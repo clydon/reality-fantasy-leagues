@@ -10,7 +10,7 @@ import { PEOPLE, face } from "../kit/shows.js";
 
 /** What's said of each of the four by where it stands, and who else is on it. */
 const SAID = [
-  { you: (s) => `${s.at?.says || "On now"}. You’re one behind`, who: ["maya", "dev"], words: "Maya’s two ahead of you, and not saying a word" },
+  { you: (s) => (s.at?.is === "soon" ? s.at.says : `${s.at?.says || "On now"}. You’re one behind`), who: ["maya", "dev"], words: (s) => (s.at?.is === "soon" ? "Maya’s seen the first season twice" : "Maya’s two ahead of you, and not saying a word") },
   { you: () => "You left off at Episode 3", who: ["sam"], words: "Sam just started this one too" },
   { you: (s) => (s.at?.is === "soon" ? s.at.says : "Whenever you like"), who: ["riley", "maya", "dev"], words: "Everybody’s waiting for this one" },
   { you: () => "Riley’s on Episode 2", who: ["riley"], words: "You’d never heard of it. Riley can’t stop" },
@@ -22,7 +22,7 @@ export function channels(el, shows) {
     b.textContent = shows[i].name;
     b.classList.toggle("long", shows[i].name.length > 12);
   });
-  $$("em", now).forEach((e, i) => (e.textContent = SAID[i].words));
+  $$("em", now).forEach((e, i) => (e.textContent = typeof SAID[i].words === "function" ? SAID[i].words(shows[i]) : SAID[i].words));
   const rail = $(".c-rail", el);
   rail.innerHTML = shows.map((s, i) => `<li><span class="c-pic" style="--c:${s.c}">${s.art?.poster ? `<img ${src(s.art.poster)} alt="">` : `<b class="cap"></b>`}</span><span class="c-on">${SAID[i].who.map((k) => face(k, 26)).join("")}</span></li>`).join("");
   $$(".c-pic > b", rail).forEach((b) => (b.textContent = shows[$$("li", rail).indexOf(b.closest("li"))].name));
@@ -125,11 +125,11 @@ export function stats(el) {
   }
   function run(p) {
     if (picked == null) {
-      const k = p > 0.84 ? 1 : p > 0.62 ? 2 : 0;
+      const k = p > 0.82 ? 1 : p > 0.64 ? 2 : 0;
       if (ep) set(ep, k);
       else by = -1;
     }
-    if (held == null) drag(1 + between(p, 0.06, 0.5) * 4.3);
+    if (held == null) drag(1 + between(p, 0.04, 0.56) * 4.3);
   }
   const from = (x) => {
     const b = track.getBoundingClientRect();

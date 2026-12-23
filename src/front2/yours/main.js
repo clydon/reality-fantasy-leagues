@@ -36,8 +36,8 @@ const SPORTS = sports(today).map((x) => ({ ...dress(LEAGUES[x.league]), at: { is
 // One of the first four is a sport; the next ones come round later.
 const lead = lineup(list, today);
 SPORTS.filter((s) => s.on).forEach((s, i) => lead.splice(1 + i * 6, 0, s));
-/** One that's in no list, for the page to make as you watch. */
-const NOTIN = "The Great British Sewing Bee";
+/** The one the page types and makes as you watch: people know it, it has a picture, and it isn't one of the first few they've just seen. */
+const TYPED = ["bakeoff", "whitelotus", "amazingrace", "bigbrother", "taskmaster"].map((k) => list.find((s) => s.key === k)).find((s) => s?.art?.near && !lead.slice(0, 5).includes(s)) ?? lead[5];
 const ownOf = (name) => dress({ ...anyShow(name) });
 
 /** Somebody's own, once they've said. */
@@ -62,9 +62,10 @@ function plan() {
   // Whoever's in a game is somebody: a show whose people we can show, a different one each time.
   // Survivor's always one: the number's Survivor's.
   const number = list.find((s) => s.key === "survivor");
-  const cast = lead.filter((s) => s.cast && !SMALL.has(s.key) && (s === number || s.key !== soon?.key)).sort((a, b) => (b === number) - (a === number) || (a.turn ?? 9) - (b.turn ?? 9)).slice(0, 4);
+  const cast = lead.filter((s) => s.cast && !SMALL.has(s.key) && s !== TYPED && (s === number || s.key !== soon?.key)).sort((a, b) => (b === number) - (a === number) || (a.turn ?? 9) - (b.turn ?? 9)).slice(0, 4);
   cast.forEach((s) => used.add(s.key));
-  show.made = only(ownOf(NOTIN));
+  show.made = only(TYPED);
+  used.add(TYPED.key);
   show.along = only(next(has("drama")));
   show.pace = only(next((s) => s.at.is === "on" && s.kind !== "sport"));
   show.night = only(next((s) => s.kind === "baking" || s.kind === "competition"));
@@ -163,10 +164,13 @@ const hang = () => {
   lanes = $$(".y-lane");
 };
 const box = $("[data-name-one] span");
+const scoreList = $(".y-scores");
+/** What's come to rest still gives a little under a thumb: a held picture goes by a few pixels with it, whatever else it's doing. */
+const give = (el, real) => put(el, { y: mix(17, -17, real) });
 const wall = (p) => {
   lanes.forEach((l, i) => put(l, { x: (i % 2 ? -1 : 1) * (p - 0.5) * view.w * (0.7 + (i % 3) * 0.16) }));
-  const n = Math.round(between(p, 0.4, 0.8) * NOTIN.length);
-  if (box.textContent.length !== n) box.textContent = NOTIN.slice(0, n);
+  const n = Math.round(between(p, 0.4, 0.7) * TYPED.name.length);
+  if (box.textContent.length !== n) box.textContent = TYPED.name.slice(0, n);
   put($(".y-notin"), { y: mix(90, 0, out(between(p, 0.14, 0.32))), o: between(p, 0.14, 0.24) });
   fade($(".y-wall .y-say p"), 1 - between(p, 0.2, 0.32));
 };
@@ -176,7 +180,8 @@ const nameIt = () => {
 };
 $("[data-name-one]").addEventListener("click", nameIt);
 
-const scoresIn = (p) => {
+const scoresIn = (p, _, __, real) => {
+  give(scoreList, real);
   $$(".y-scores li").forEach((li, i) => {
     const t = out(between(p, i * 0.11, 0.16 + i * 0.11));
     put(li, { x: mix(view.w * 0.9, 0, t), o: clamp(t * 3) });
@@ -231,7 +236,7 @@ const GAMES = wide
 const changes = changing($(".y-kinds"), () => table, $(".y-tally"));
 const kinds = changes.kinds;
 /** How long each has the screen, the number last: the two everybody asks for (the first and the last of them) the longest. */
-const HOLDS = [1.3, 1, 0.75, 1.05, 1.4, 0.3];
+const HOLDS = [1.35, 1.05, 0.6, 1.1, 1.45, 0.14];
 const ENDS = HOLDS.reduce((l, h) => [...l, l.at(-1) + h], [0]);
 const LONG = ENDS.at(-1);
 /** How far through the part a game is: 1.5 is halfway through the second. And back. */
@@ -243,7 +248,9 @@ const partAt = (t) => {
   const i = Math.min(Math.floor(t), HOLDS.length - 1);
   return (ENDS[i] + (t - i) * HOLDS[i]) / LONG;
 };
-const games = (p) => {
+const dealt = $(".y-deal");
+const games = (p, _, __, real) => {
+  give(dealt, real);
   const t = gameAt(p);
   changes.set(t);
   table?.run(Math.min(t, 5));
@@ -264,26 +271,27 @@ const allFields = $(".m-fields");
 const asks = $(".m-said");
 const ASKS = asks.innerHTML;
 let league = 0;
-const sport = (p, px) => {
-  // The two sides come in from their own ends and meet; the next league's do it over them.
+const sport = (p, _, __, real) => {
+  // The next league's two sides come in from their own ends, over the last one's, and meet.
   const at = p * (fields.length - 0.72);
   // Never quite still: a swipe that finds a match just looked at still moves it.
-  put(allFields, { s: mix(1, 1.05, p) });
+  put(allFields, { s: mix(1, 1.05, real) });
   fields.forEach((f, i) => {
-    const t = i ? both(clamp((at - i + 0.66) / 0.66)) : out(clamp((px + view.h * 0.75) / (view.h * 0.95)));
-    const far = view.w * (i ? 1.12 : 0.62);
+    const t = i ? both(clamp((at - i + 0.66) / 0.66)) : 1;
+    const far = view.w * 1.12;
     put(f.halves[0], { x: mix(-far, 0, t) });
     put(f.halves[1], { x: mix(far, 0, t) });
-    fade(f.tag, clamp(t * 4 - 3));
+    // One tag at a time: the last one's gone before the next's there.
+    f.come = t;
     f.el.style.pointerEvents = t > 0.5 ? "" : "none";
   });
+  fields.forEach((f, i) => fade(f.tag, Math.min(clamp(f.come * 5 - 4), 1 - clamp((fields[i + 1]?.come ?? 0) * 5))));
   const now = clamp(Math.floor(at + 0.25), 0, fields.length - 1);
   if (now !== league) {
     league = now;
     asks.innerHTML = ASKS;
     $$(".m-half").forEach((b) => b.setAttribute("aria-pressed", "false"));
   }
-  put($(".m-bug"), { y: mix(26, 0, out(between(p, 0.01, 0.08))), o: between(p, 0.01, 0.06) });
 };
 $(".m-fields").addEventListener("click", (e) => {
   const b = e.target.closest(".m-half");
@@ -294,7 +302,11 @@ $(".m-fields").addEventListener("click", (e) => {
 });
 
 const playing = partyOf(part("party"));
-const party = (p) => playing.run(p);
+const scene = $(".g-scene");
+const party = (p, _, __, real) => {
+  give(scene, real);
+  playing.run(p);
+};
 let home;
 const watch = (p) => home?.run(p);
 const counted = statsOf(part("stats"));
@@ -324,7 +336,7 @@ function hero(s) {
   if (first) return come();
   // Once its people can be drawn, so nobody's late to their own entrance.
   const near = $(".w-near", el);
-  return Promise.race([near?.decode ? near.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 900))]).then(() => stops[0].show === s && (come(), page.draw(scrollY)));
+  return Promise.race([near?.decode ? near.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 900))]).then(() => stops[0].show === s && (come(), clock.draw()));
 }
 let unset = false;
 const aside = wide ? 0 : -view.w * 0.3;
@@ -340,16 +352,20 @@ const stops = [
 ];
 function lay() {
   stops.length = 2;
-  const add = (id, s, pose, at = top(id)) => stops.push({ id, show: s, at, pose });
-  add("made", show.made, () => ({ x: show.made.art?.near ? aside : 0, o: show.made.art?.near ? 1 : 0.5, y: wide ? 0 : H() * 0.05, veil: 0.3, far: 1.06 }));
-  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : view.w * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => top("games")() + (part("games").offsetHeight - view.h) * partAt(i - (i > 4 ? 0.2 : 0.06)) + view.h * 0.36 : top("games")));
+  const add = (id, s, pose, at = top(id), over = null) => stops.push({ id, show: s, at, pose, over });
+  // Several people stand over their points; one stands beside them.
+  const crowd = show.made.art?.near && (show.made.art.size[0] * show.made.art.at[2]) / (show.made.art.size[1] * show.made.art.at[3]) > 1.6;
+  add("made", show.made, () => ({ x: show.made.art?.near && !crowd ? aside : 0, o: show.made.art?.near ? 1 : 0.5, y: wide ? 0 : H() * (crowd ? -0.15 : 0.05), veil: 0.3, far: 1.06 }));
+  // Inside a held part, the next one's comes in with it.
+  const within = (id, a, b) => () => [a, b].map((x) => top(id)() + (part(id).offsetHeight - view.h) * x);
+  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : view.w * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => within("games", partAt(i), 1)()[0] : top("games"), i ? within("games", partAt(i - 0.59), partAt(i)) : null));
   add("typed", show.typed, () => ({ x: wide ? -view.w * 0.3 : view.w * 0.1, o: 0.3, veil: 0.74 }));
   add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
   add("party", { ...lead[0], c: "#2f7d3a", deep: "#06120c", glow: "#d9f27a", kind: "sport", lines: [], when: "", name: "Football", art: SPORTS.find((x) => x.league === "nfl").art }, (p) => ({ o: 0, far: mix(1.02, 1.12, p), foot: 0.5, veil: 0.2 }));
   add("pace", show.pace, (p) => ({ x: wide ? -view.w * 0.06 : 0, y: wide ? 0 : -H() * 0.02, s: mix(1, 1.07, p), foot: 0.8 }));
   add("along", show.along, (p) => ({ x: wide ? 0 : view.w * 0.1, s: mix(1.02, 1.14, p), veil: 0.22 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
-  show.watch.forEach((s, i) => add(`watch${i}`, s, (p) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: wide ? 0 : -H() * 0.03, s: mix(1, 1.05, p), veil: 0.06 }), i ? () => top("watch")() + (part("watch").offsetHeight - view.h) * ((i - 0.35) / 3.25) + view.h * 0.36 : top("watch")));
+  show.watch.forEach((s, i) => add(`watch${i}`, s, (p) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: wide ? 0 : -H() * 0.03, s: mix(1, 1.05, p), veil: 0.06 }), i ? () => within("watch", (i + 0.03) / 3.25, 1)()[0] : top("watch"), i ? within("watch", (i - 0.65) / 3.25, (i + 0.03) / 3.25) : null));
   add("stats", { ...lead[0], c: "#23315c", deep: "#080c18", glow: "#ffb45a", kind: "sport", lines: [], art: null, when: "", name: "Survivor" }, () => ({ veil: 0 }));
   if (show.soon) add("soon", show.soon, (p) => ({ x: wide ? 0 : view.w * 0.16, s: mix(1, 1.05, p), veil: 0.12 }));
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : view.w * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
@@ -368,10 +384,10 @@ plan();
 lay();
 let barAt;
 /** Every part by the name it goes by, and how far into it there's the most to see. */
-const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "Our AI sets it up", 0.8], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", "Play one right now", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
+const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "Our AI sets it up", 0.8], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", ROOMS ? "Call the game together" : "Beat the bots", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
 const where = steps(PARTS.map(([id, name, to]) => ({ el: id === "hero" ? $("#hero") : part(id), name, to })));
 const clock = scroller([
-  { el: $("#page"), run: (_, y) => (page.draw(y), barAt?.(y), where?.run(y)) },
+  { el: $("#page"), run: (_, y, real) => (page.draw(y), barAt?.(real), where?.run(real)) },
   { el: part("wall"), run: wall },
   { el: part("made"), run: scoresIn },
   { el: part("pace"), run: pace },
@@ -382,7 +398,27 @@ const clock = scroller([
   { el: part("party"), run: party },
   { el: part("watch"), run: watch },
   { el: part("stats"), run: stats },
-]);
+], () => {
+  /** A stretch of a held part, from one share of it to another, as places on the page. */
+  const of = (id, ...l) => {
+    const e = part(id);
+    if (e.hidden) return [];
+    const [t, long] = [e.getBoundingClientRect().top + scrollY, e.offsetHeight - view.h];
+    return l.map(([a, b]) => [t + a * long, t + b * long]);
+  };
+  const n = fields.length;
+  return [
+    ...page.wipes(),
+    ...of("wall", [0.13, 0.33]),
+    ...of("made", [0, 0.62], [0.64, 0.77]),
+    ...of("games", ...[0, 1, 2, 3].map((i) => [partAt(i + 0.41), partAt(i + 1)]), [partAt(4.41), 1]),
+    ...of("sport", ...Array.from({ length: n - 1 }, (_, i) => [(i + 0.34) / (n - 0.72), (i + 1) / (n - 0.72)])),
+    ...of("party", [0, 0.185], [0.195, 0.55], [0.65, 0.91]),
+    ...of("pace", [0.05, 0.12], [0.12, 0.31], [0.33, 0.53], [0.55, 0.75], [0.76, 0.93]),
+    ...of("watch", ...[0, 1, 2].map((i) => [(i + 0.35) / 3.25, (i + 1.03) / 3.25])),
+    ...of("soon", [0, 0.55]),
+  ];
+});
 
 // ---------- saying a show ----------
 
@@ -393,6 +429,8 @@ let wait;
 const roll = (soonest) => {
   clearTimeout(wait);
   if (!alone || mine) return;
+  // Gone by, it waits: nobody's looking, and it's work for a phone that's scrolling.
+  if (looked()) return void (wait = setTimeout(roll, 700));
   turn = (turn + 1) % lead.length;
   const s = lead[turn];
   const ahead = lead[(turn + 1) % lead.length].art;

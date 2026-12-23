@@ -90,7 +90,12 @@ export function stage(stops, told) {
   let marks = [];
   const up = new Map();
   let now = -1;
-  const measure = () => (marks = stops.map((s) => s.at()));
+  /** From where to where each comes in over the last: as its part's top comes up the screen, or its own (`over`), for one inside a held part. */
+  let spans = [];
+  const measure = () => {
+    marks = stops.map((s) => s.at());
+    spans = stops.map((s, i) => s.over?.() ?? [marks[i] - view.h * 0.72, marks[i] - view.h * 0.12]);
+  };
   const mount = (i) => {
     const s = stops[i];
     if (!s) return null;
@@ -106,12 +111,13 @@ export function stage(stops, told) {
     return el;
   };
   function draw(y) {
+    if (!spans.length) return;
     const vh = view.h;
     let j = stops.length - 1;
-    while (j > 0 && y < marks[j] - vh * 0.72) j--;
-    const w = j ? both(clamp((y - marks[j] + vh * 0.72) / (vh * 0.6))) : 1;
-    const end = j + 1 < stops.length ? marks[j + 1] - vh * 0.72 : marks[j] + vh;
-    const p = clamp((y - marks[j]) / Math.max(1, end - marks[j]));
+    while (j > 0 && !(y > spans[j]?.[0])) j--;
+    const w = j ? both(clamp((y - spans[j][0]) / (spans[j][1] - spans[j][0]))) : 1;
+    const end = j + 1 < stops.length ? (spans[j + 1]?.[0] ?? y + vh) : marks[j] + vh;
+    const p = clamp((y - (marks[j] ?? 0)) / Math.max(1, end - (marks[j] ?? 0)));
     for (const [i, el] of up) {
       const d = i === j || (i === j - 1 && w < 1) ? "" : "none";
       if (el.style.display !== d) el.style.display = d;
@@ -163,5 +169,7 @@ export function stage(stops, told) {
     }, reduce ? 0 : 760);
     now = -1;
   }
-  return { draw, ahead, measure, again, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
+  /** Where each comes in over the last. */
+  const wipes = () => spans.slice(1);
+  return { draw, ahead, measure, again, wipes, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
 }

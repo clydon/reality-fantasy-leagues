@@ -35,7 +35,7 @@ test("four letters are nothing till there are rooms; then a show we know still w
   assert.deepEqual(codeOf("KQRM", { rooms: true }), { code: "KQRM", room: true, first: true });
   assert.equal(codeOf("RPDR", { rooms: true, known: true }).first, false);
   assert.equal(doorOf(codeOf("KQRM", { rooms: true })), "https://gameyourshow.com/KQRM");
-  assert.equal(codeOf("LOST", { rooms: true }), null);
+  for (const t of ["LOST", "KQSM", "KVRM"]) assert.equal(codeOf(t, { rooms: true }), null, t);
 });
 
 test("what fans call a show is that show, before it's anybody's code", () => {

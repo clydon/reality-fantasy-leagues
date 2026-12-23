@@ -2,12 +2,13 @@
 // what each computer said and what it won or lost are /play's own engine's, on the game that comes with it (Denver at Las Vegas, December 20, two minutes from
 // halftime: src/play/kept-game.json); no names of people, and it's football whatever the month.
 //
-// ROOMS: friends with four letters to send. It isn't built yet, so it's off, and nothing on the page says it (docs/PLAN-guests.md); true turns the part, the
-// first box and its words over to it. On a page of our own, #see-friends shows it.
+// ROOMS: friends with four letters to send. The page says it only while they're open: who hands it out says so on it (`<html data-rooms>`, src/lib/server/
+// front.ts), and with them shut it's you and the bots, and nothing anywhere offers more. On a page of our own it's drawn open, and #see-bots shows it shut.
 import { $, $$, between, both, clamp, fade, make, mix, out, put, reduce } from "./kit.js";
 import { PEOPLE, face } from "./shows.js";
 
-export const ROOMS = false || /^#see-friends/.test(location.hash);
+const said = document.documentElement.dataset;
+export const ROOMS = !/^#see-bots/.test(location.hash) && (said.rooms != null || said.signups == null);
 
 const pet = (name, animal, colour) => ({ name, html: `<span class="k-face" style="background:${colour}"><img src="${animal}" alt=""></span>` });
 const PLAY = "https://gameyourshow.com/play";
@@ -58,7 +59,6 @@ export function party(el) {
   };
   sides.forEach((b) => b.addEventListener("click", () => choose(b.dataset.say)));
   const came = $(".g-came", el);
-  if (ROOMS) $(".g-go", el).textContent = "Start a room";
   const code = $$(".g-code b", el);
   function run(p) {
     had = p;
@@ -69,7 +69,7 @@ export function party(el) {
       if (!spots[i]) return;
       const turn = i ? 0.2 + ((i * 5) % 7) * 0.035 : 0.42;
       const t = both(between(p, turn, turn + 0.12));
-      const drop = ROOMS && i ? out(between(p, 0.04 + i * 0.03, 0.14 + i * 0.03)) : 1;
+      const drop = ROOMS && i ? out(between(p, 0.02 + i * 0.02, 0.1 + i * 0.02)) : 1;
       const [a, b] = [spots[i].from, spots[i].to];
       put(el, { x: mix(a[0], b[0], t), y: mix(a[1], b[1], t) - Math.sin(t * Math.PI) * 34 - (1 - drop) * 220, o: clamp(drop * 2) });
     });

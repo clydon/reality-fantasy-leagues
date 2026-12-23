@@ -80,7 +80,7 @@ body { background: #07080d; }
 /* What scores, as a broadcast says it */
 /* How many there are */
 .y-wall { height: 165svh; }
-.y-wall .y-say { position: absolute; z-index: 3; inset: 74px 16px auto; }
+.y-wall .y-say { position: absolute; z-index: 3; inset: 82px 16px auto; }
 .y-wall .y-say h2 { font-size: 74px; }
 .y-wall .pin::before { content: ""; position: absolute; z-index: 2; inset: 0; background: linear-gradient(180deg, #07080d 14%, rgba(7, 8, 13, .72) 30%, transparent 46%, transparent 54%, rgba(7, 8, 13, .82) 70%, #07080d 84%); }
 .y-rows { position: absolute; inset: 0; display: grid; align-content: center; gap: 9px; transform: rotate(-7deg) scale(1.16); }
@@ -100,7 +100,7 @@ body { background: #07080d; }
 .y-notin button i { width: 2.5px; height: 24px; margin-left: 2px; background: #c0271c; }
 
 .y-made { height: 150svh; }
-.y-made .y-say { position: absolute; inset: 74px 16px auto; }
+.y-made .y-say { position: absolute; inset: 82px 16px auto; }
 .y-scores { position: absolute; left: 0; right: 0; bottom: calc(var(--foot) + 92px); display: grid; gap: 7px; justify-items: end; }
 .y-scores li { display: flex; align-items: center; min-width: 74%; height: 54px; background: rgba(255, 255, 255, .97); color: #121018; clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%); padding-right: 16px; }
 .y-scores b { align-self: stretch; display: grid; place-items: center; width: 92px; padding-right: 8px; background: var(--c); color: #fff; font-size: 28px; clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
@@ -111,7 +111,7 @@ body { background: #07080d; }
 
 /* Four friends, one picture */
 .y-pace { height: 205svh; }
-.y-pace .y-say { position: absolute; inset: 74px 16px auto; z-index: 3; }
+.y-pace .y-say { position: absolute; inset: 82px 16px auto; z-index: 3; }
 .y-pace .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 44%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 92%, transparent) 34%, transparent); z-index: 2; }
 .y-strips { position: absolute; inset: 0; }
 .y-strip1 { position: absolute; inset: 0; }
@@ -129,7 +129,7 @@ body { background: #07080d; }
 /* The games */
 /* One that hasn't started */
 .y-soon { height: 135svh; }
-.y-soon .y-say { position: absolute; z-index: 2; inset: 74px 16px auto; }
+.y-soon .y-say { position: absolute; z-index: 2; inset: 82px 16px auto; }
 .y-soon .pin::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 88%, transparent) 22%, transparent 44%, transparent 48%, color-mix(in oklab, var(--deep) 90%, transparent) 72%); }
 .y-days { position: absolute; left: 16px; bottom: calc(var(--foot) + 228px); display: flex; align-items: flex-end; gap: 14px; }
 .y-days b { font-size: 34vw; line-height: .74; color: var(--glow); }
@@ -139,7 +139,7 @@ body { background: #07080d; }
 .y-todo b { display: block; font-size: 18px; }
 
 .y-games { height: 300svh; }
-.y-kinds > div { position: absolute; inset: 74px 16px auto; }
+.y-kinds > div { position: absolute; inset: 82px 16px auto; }
 .y-kinds h2 { font-size: 53px; white-space: nowrap; }
 .y-kinds p { margin-top: 8px; min-height: 2.6em; font-size: 17px; font-weight: 500; line-height: 1.3; color: #eef1f7; }
 /* What can be changed about it, as Start a game has it: a tick for what's on, a plus for what isn't. */
@@ -174,7 +174,7 @@ body { background: #07080d; }
 .v-stake { font-size: 50px; text-shadow: 0 3px 14px rgba(0, 0, 0, .5); }
 .v-link { width: 4px; height: 1px; background: #fff; transform-origin: 50% 0; }
 .v-both { width: 5.6em; font-size: 25px; }
-.y-deal { position: absolute; left: 14px; right: 14px; top: 260px; bottom: calc(var(--foot) + 50px); }
+.y-deal { position: absolute; left: 14px; right: 14px; top: 268px; bottom: calc(var(--foot) + 50px); }
 .y-count { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; text-align: center; padding: 0 16px 40px; }
 .y-count .cap span { display: block; font-size: 44px; }
 .y-count .cap b { display: block; font-size: 25.5vw; margin: 8px 0 12px; }
@@ -187,9 +187,9 @@ body { background: #07080d; }
 
 /* Watch along */
 .y-along { height: 180svh; }
-.y-along .y-say { position: absolute; inset: 74px 16px auto; z-index: 2; }
+.y-along .y-say { position: absolute; inset: 82px 16px auto; z-index: 2; }
 .y-along .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 46%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 94%, transparent) 58%, transparent); z-index: 1; }
-.y-talk { position: absolute !important; z-index: 2; left: 16px; right: 16px; bottom: calc(var(--foot) + 92px); top: 330px; }
+.y-talk { position: absolute !important; z-index: 2; left: 16px; right: 16px; bottom: calc(var(--foot) + 92px); top: 338px; }
 .y-talk { -webkit-mask: linear-gradient(180deg, transparent, #000 22%); mask: linear-gradient(180deg, transparent, #000 22%); }
 .y-clock { position: absolute; inset: auto 16px calc(var(--foot) + 14px); z-index: 2; display: flex; align-items: center; gap: 14px; }
 .y-clock b { font-size: 34px; min-width: 3.1em; }
@@ -202,7 +202,7 @@ body { background: #07080d; }
 
 /* The party game */
 .y-party { height: 200svh; }
-.y-party .pin { display: flex; flex-direction: column; padding: 74px 16px calc(var(--foot) + 10px); }
+.y-party .pin { display: flex; flex-direction: column; padding: 82px 16px calc(var(--foot) + 10px); }
 .g-rooms { display: none; }
 .rooms .g-rooms { display: block; }
 .rooms .g-alone { display: none; }
@@ -229,11 +229,15 @@ body { background: #07080d; }
 .g-pet b { margin-top: 4px; font-size: 13px; line-height: 1.1; }
 .g-pet em { position: absolute; top: 9px; padding: 3px 7px 2px; font-size: 21px; background: #0b0e15; color: #ffb3b8; }
 .g-pet em.up { background: var(--go); color: #121018; }
-.g-go { flex: none; align-self: stretch; }
+.g-doors { flex: none; display: flex; gap: 4px; }
+.g-doors > * { flex: 1; padding: 0 22px 0 14px; }
+.g-start { display: none; }
+.rooms .g-start { display: inline-flex; }
+.rooms .g-go { background: rgba(255, 255, 255, .94); }
 
 /* Or just watch */
 .y-watch { height: 220svh; }
-.y-watch .y-say { position: absolute; z-index: 2; inset: 74px 16px auto; }
+.y-watch .y-say { position: absolute; z-index: 2; inset: 82px 16px auto; }
 .y-watch .pin::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklab, #07080d 82%, transparent) 16%, transparent 40%, transparent 46%, color-mix(in oklab, #07080d 88%, transparent) 72%); }
 .c-now { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: calc(var(--foot) + 172px); height: 128px; }
 .c-now > div { position: absolute; inset: auto 0 0; }
@@ -253,7 +257,7 @@ body { background: #07080d; }
 
 /* The stats */
 .y-stats { height: 185svh; }
-.y-stats .pin { display: flex; flex-direction: column; padding: 74px 16px calc(var(--foot) + 8px); }
+.y-stats .pin { display: flex; flex-direction: column; padding: 82px 16px calc(var(--foot) + 8px); }
 .y-stats .y-say h2 { font-size: 50px; }
 .y-stats .y-say p { margin-top: 8px; }
 .q-box { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; }
@@ -314,14 +318,11 @@ body { background: #07080d; }
 .m-field { position: absolute; inset: 0 0 calc(var(--foot) + 206px); display: grid; grid-template-rows: 1fr 1fr; }
 .m-half { display: flex; align-items: center; }
 .m-mark { width: min(74vw, 33svh); }
-/* The score bug: what it says is what you get, till you've watched. */
-.m-bug { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--foot) + 206px + (100svh - var(--foot) - 206px) / 2); translate: -50% 50%; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 22px; background: #0b0e15; font-size: 16px; font-weight: 700; white-space: nowrap; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
-.m-bug i { font-size: 26px; }
 .m-half.a { padding: 46px 0 0 10px; background: radial-gradient(90% 120% at 26% 60%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 58%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 54px), 0 100%); margin-bottom: -27px; z-index: 1; }
 .m-half.b { padding: 20px 10px 0 0; justify-content: flex-end; background: radial-gradient(90% 120% at 74% 50%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 56%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 54px, 100% 0, 100% 100%, 0 100%); margin-top: -27px; }
 /* Which league it is, and whether it's on. */
-.m-fields { position: absolute; inset: 0; transform-origin: 50% 36%; }
-.m-tag { position: absolute; z-index: 2; right: 14px; top: 72px; display: grid; justify-items: end; gap: 6px; font-size: 14.5px; font-weight: 700; text-align: right; }
+.m-fields { position: absolute; inset: 0; transform-origin: 50% 0; }
+.m-tag { position: absolute; z-index: 2; right: 16px; top: 82px; display: grid; justify-items: end; gap: 6px; font-size: 14.5px; font-weight: 700; text-align: right; }
 .m-tag b { padding: 6px 13px 4px 10px; background: #fff; color: #121018; font-size: 22px; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .m-tag span { max-width: 5.6em; line-height: 1.2; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
 .y-sport .y-say { position: absolute; z-index: 3; inset: auto 0 0; height: calc(var(--foot) + 206px); padding: 20px 16px 0; background: #07080c; }
@@ -434,7 +435,6 @@ body { background: #07080d; }
   .n-table { width: 460px; }
   .m-field { inset: 0 0 240px; grid-template-rows: none; grid-template-columns: 1fr 1fr; }
   .m-mark { width: 36vw; }
-  .m-bug { height: 60px; font-size: 20px; bottom: 300px; }
   .m-half.a { padding: 0 0 0 48px; clip-path: polygon(0 0, 100% 0, calc(100% - 140px) 100%, 0 100%); margin: 0 -70px 0 0; }
   .m-half.b { padding: 0 48px 0 0; clip-path: polygon(140px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -70px; }
   .y-sport .y-say { height: 240px; padding: 34px 48px 0; }
@@ -445,7 +445,8 @@ body { background: #07080d; }
   .m-tag b { font-size: 34px; padding: 9px 20px 6px 15px; }
   .y-party .pin { display: grid; grid-template: auto auto 1fr / 1fr 1.1fr; gap: 0 60px; padding: 150px 48px 110px; }
   .y-party .g-scene { grid-area: 1 / 2 / 4 / 3; margin: 0; }
-  .g-go { justify-self: start; margin-top: 30px; align-self: start; }
+  .g-doors { justify-self: start; margin-top: 30px; align-self: start; gap: 10px; }
+  .g-doors > * { padding: 0 40px 0 30px; }
   .g-ask { padding: 24px 28px 20px; }
   .g-ask small { font-size: 18px; }
   .g-ask b { font-size: 62px; }
@@ -492,7 +493,7 @@ body { background: #07080d; }
   .y-doors .k-alt { padding: 0 6px; font-size: 14.5px; }
 }
 /* Four letters, a question and everybody in it, on a phone that isn't tall. */
-@media (max-height: 820px) and (max-width: 899px) {
+@media (max-height: 880px) and (max-width: 899px) {
   .rooms .y-say h2 { font-size: 46px; }
   .rooms .y-say p { margin-top: 8px; font-size: 16px; line-height: 1.3; }
   .y-say .g-code b { width: 44px; height: 46px; font-size: 34px; }
@@ -506,7 +507,7 @@ body { background: #07080d; }
 @media (max-height: 739px) and (max-width: 899px) {
   .pin { min-height: 0; }
   .k-top::before { bottom: 0; }
-  .y-wall .y-say, .y-soon .y-say { top: 60px; }
+  .y-wall .y-say, .y-soon .y-say { top: 77px; }
   .y-wall .y-say h2 { font-size: 58px; }
   #page { --foot: calc(74px + env(safe-area-inset-bottom, 0px)); }
   .y-notin { bottom: calc(var(--foot) + 8px); }
@@ -520,7 +521,7 @@ body { background: #07080d; }
   .y-say h2, .y-kinds h2 { font-size: 46px; }
   .y-say h2.long { font-size: 36px; }
   .y-say p, .y-kinds p { font-size: 15.5px; margin-top: 7px; line-height: 1.3; }
-  .y-made .y-say, .y-pace .y-say, .y-along .y-say, .y-kinds > div { top: 60px; }
+  .y-made .y-say, .y-pace .y-say, .y-along .y-say, .y-kinds > div { top: 77px; }
   .y-scores { bottom: calc(var(--foot) + 74px); gap: 5px; }
   .y-scores li { height: 42px; }
   .y-scores b { font-size: 23px; width: 80px; }
@@ -532,26 +533,25 @@ body { background: #07080d; }
   .y-sw { margin-top: 5px; min-height: 40px; }
   .y-sw button, .y-sw em, .y-sw.many button { min-height: 40px; font-size: 13px; padding: 0 9px 0 8px; gap: 5px; }
   .y-sw.many button { padding: 0 7px 0 6px; gap: 4px; }
-  .y-deal { top: 208px; bottom: calc(var(--foot) + 38px); }
+  .y-deal { top: 222px; bottom: calc(var(--foot) + 38px); }
   .y-tally { bottom: calc(var(--foot) + 1px); }
   .y-tally b { font-size: 25px; }
   .v-hearts svg { width: 30px; }
   .v-stake { font-size: 38px; }
   .v-both { font-size: 20px; }
-  .y-talk { top: 250px; bottom: calc(var(--foot) + 66px); }
+  .y-talk { top: 262px; bottom: calc(var(--foot) + 66px); }
   .y-clock { bottom: calc(var(--foot) + 10px); }
   .n-ask h2 { font-size: 42px; }
   .n-ask p { font-size: 16px; margin: 8px 0 14px; }
   .m-field { bottom: calc(var(--foot) + 158px); }
-  .m-bug { height: 38px; font-size: 14px; bottom: calc(var(--foot) + 158px + (100svh - var(--foot) - 158px) / 2); }
   .y-sport .y-say { height: calc(var(--foot) + 158px); padding-top: 14px; }
   .y-sport .y-say p { font-size: 15.5px; margin-top: 6px; }
   .y-count .cap span { font-size: 36px; }
   .y-line { margin-bottom: 10px; min-height: 44px; }
   .rooms .y-say h2 { font-size: 38px; }
   .rooms .y-say p:not(.g-code) { display: none; }
-  .m-tag { top: 62px; }
-  .y-party .pin, .y-stats .pin { padding-top: 60px; }
+  .m-tag { top: 80px; }
+  .y-party .pin, .y-stats .pin { padding-top: 77px; }
   .y-party .y-say p, .y-stats .y-say p { font-size: 15.5px; }
   .g-scene { margin: 10px 0 8px; }
   .g-ask { padding: 9px 12px 8px; }
@@ -565,7 +565,7 @@ body { background: #07080d; }
   .g-pet .k-face, .g-pet .k-face img { width: 34px !important; height: 34px !important; }
   .g-card { top: 50px; }
   .y-say .g-code b { width: 46px; height: 50px; font-size: 38px; }
-  .y-watch .y-say { top: 60px; }
+  .y-watch .y-say { top: 77px; }
   .c-now { bottom: calc(var(--foot) + 142px); height: 104px; }
   .c-now b { font-size: 40px; }
   .c-now b.long { font-size: 31px; }

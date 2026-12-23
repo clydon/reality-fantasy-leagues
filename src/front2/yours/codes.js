@@ -1,7 +1,7 @@
 // The first box takes a show or a friend's code, since somebody told "go to gameyourshow.com and type KQ7RMX" types it in the first box they see. A couch's or
-// a game's is six (src/lib/server/league-codes.ts: no I, O, 0 or 1); a room's is four with no vowels, once there are rooms (kit/party.js ROOMS). tests/front-codes.test.js.
+// a game's is six (src/lib/server/league-codes.ts: no I, O, 0 or 1); a room's is four, with no vowels and no S, V or Y, while there are rooms (kit/party.js ROOMS). tests/front-codes.test.js.
 const SIX = /^[A-HJ-NP-Z2-9]{6}$/;
-const FOUR = /^[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
+const FOUR = /^[BCDFGHJKLMNPQRTWXZ]{4}$/;
 
 /** What's been typed, if it could be a code: { code, first }, where `first` is that it's likelier that than a show. `known`: it's a show we've heard of;
  *  `asked`: they've said it's a code. */

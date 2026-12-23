@@ -57,37 +57,70 @@ export function put(el, { x = 0, y = 0, s = 1, r = 0, o = 1, sx = 1, sy = 1 }) {
   fade(el, o);
 }
 
-/** The page's one clock. Each part is told how far through it you are (0 as its top meets the screen's, 1 as its foot does), as the thumb goes; a wheel's
+/** The page's one clock. Each part is told how far through it you are (0 as its top meets the screen's, 1 as its foot does), as the thumb goes, and last how far the thumb itself has got; a wheel's
  *  notches are eased. `parts`: [{ el, run(p, px) }]. */
-export function scroller(parts) {
+export function scroller(parts, busy = () => []) {
   let tops = [];
   let at = scrollY;
+  /** Where nothing may stay (the user, 2026-12-23: "sports came to rest half way"): the stretches of the page in which something's between two states. Once
+   *  the scroll has stopped in one, what's drawn goes on to its nearer end by itself: `off` is how far that is from where the page really is. */
+  let between_ = [];
+  let off = 0;
+  let from = null;
+  let moved = -1e4;
+  let held = false;
+  const rest = (y) => {
+    const b = between_.find(([a, z]) => y > a - 0.5 && y < z + 0.5);
+    return !b ? y : y - b[0] < (b[1] - b[0]) * 0.36 ? b[0] - 1 : b[1] + 1;
+  };
   let on = false;
   let wheel = -1e4;
   const draw = (all) =>
     parts.forEach((part, i) => {
       const { top, h } = tops[i];
+      const y = at + off;
       const near = at + view.h * 1.2 > top && at < top + h + view.h * 0.2;
       if (!near && !all && !part.near) return;
       // One that's nowhere near isn't kept drawn (kit.css .far).
       if (near !== part.near) part.el.classList.toggle("far", !near);
       part.near = near;
-      part.run(clamp((at - top) / Math.max(1, h - view.h)), at - top);
+      part.run(clamp((y - top) / Math.max(1, h - view.h)), y - top, at, clamp((at - top) / Math.max(1, h - view.h)));
     });
   const size = () => {
     tops = parts.map(({ el }) => {
       const b = el.getBoundingClientRect();
       return { top: b.top + scrollY, h: b.height };
     });
+    // One that runs into the next is one with it.
+    between_ = busy()
+      .sort((a, b) => a[0] - b[0])
+      .reduce((l, b) => (l.length && b[0] < l.at(-1)[1] + 8 ? ((l.at(-1)[1] = Math.max(l.at(-1)[1], b[1])), l) : [...l, [...b]]), []);
     draw(true);
   };
   const step = () => {
     const to = scrollY;
+    const now = performance.now();
+    const was = at;
     // A finger's own movement is followed as it is; a wheel's notch is walked to.
-    at = performance.now() - wheel < 700 && !reduce ? mix(at, to, 0.2) : to;
+    at = now - wheel < 700 && !reduce ? mix(at, to, 0.2) : to;
     if (Math.abs(at - to) < 0.4) at = to;
+    if (at !== was) {
+      // Moving again: what it had gone on by is given back over the next bit of the swipe, so nothing jumps.
+      moved = now;
+      from = null;
+      off *= Math.max(0, 1 - Math.abs(at - was) / 150);
+      if (Math.abs(off) < 0.5) off = 0;
+    } else if (!held && now - moved > 90) {
+      const goal = rest(at) - at;
+      if (reduce) off = goal;
+      else if (Math.abs(goal - off) > 0.5) {
+        from ??= [now, off];
+        const t = Math.min(1, (now - from[0]) / 270);
+        off = t < 1 ? mix(from[1], goal, 1 - (1 - t) ** 3) : goal;
+      } else off = goal;
+    }
     draw(false);
-    on = at !== to;
+    on = at !== to || held || now - moved < 120 || Math.abs(rest(at) - at - off) > 0.5;
     if (on) requestAnimationFrame(step);
   };
   const ask = () => {
@@ -96,6 +129,9 @@ export function scroller(parts) {
     requestAnimationFrame(step);
   };
   addEventListener("wheel", () => (wheel = performance.now()), { passive: true });
+  // (A finger that's down and still is somebody looking: it's theirs till it's lifted.)
+  addEventListener("touchstart", () => (held = true), { passive: true });
+  for (const k of ["touchend", "touchcancel"]) addEventListener(k, (e) => ((held = e.touches.length > 0), (moved = performance.now()), ask()), { passive: true });
   addEventListener("scroll", ask, { passive: true });
   let [w, h] = [innerWidth, innerHeight];
   addEventListener("resize", () => {
