@@ -32,3 +32,6 @@ CREATE INDEX IF NOT EXISTS library_imports_season ON library_imports (season_id)
 -- What a season's own network calls it, where that isn't TVmaze's number: "5" for the sixth, or a name, "New Blood" (src/lib/game/season-name.js).
 -- Null: its number. The number stays what a season is known by everywhere (a game's settings, the listings).
 ALTER TABLE show_seasons ADD COLUMN IF NOT EXISTS called text CHECK (called IS NULL OR (length(called) BETWEEN 1 AND 40 AND called = btrim(called)));
+
+-- "Just watching": somebody follows a season and doesn't mean to play it, so its page stops asking them to (src/new/show/tonight/coming.tsx).
+ALTER TABLE show_follows ADD COLUMN IF NOT EXISTS watch_only boolean NOT NULL DEFAULT false;

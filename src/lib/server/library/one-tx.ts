@@ -16,6 +16,8 @@ interface Held {
   saves: number;
   /** The query before: one client answers one at a time, however many are asked at once. */
   last: Promise<unknown>;
+  /** What only happens if this is kept: telling somebody. */
+  kept: (() => void)[];
 }
 const held = new AsyncLocalStorage<Held>();
 const now = () => {
@@ -66,18 +68,28 @@ function inner(h: Held): PoolClient {
   return { query, release: () => undefined } as unknown as PoolClient;
 }
 
+/** Somebody's told of something once it's really so: now, or when the transaction round it is kept, or never (a try). */
+export function whenKept(f: () => void): void {
+  const h = now();
+  if (h) h.kept.push(f);
+  else f();
+}
+
 /** `fn` in one transaction: kept when `keep` says so of what it answers, else taken back. A throw takes it back and is thrown on. */
 export async function inOneTx<T>(fn: (db: PoolClient) => Promise<T>, keep: (out: T) => boolean): Promise<T> {
   if (now()) throw new Error("inOneTx: already in one");
   wrap();
   const client = await pool.connect();
-  const h: Held = { client, over: false, saves: 0, last: Promise.resolve() };
+  const h: Held = { client, over: false, saves: 0, last: Promise.resolve(), kept: [] };
   try {
     await client.query("BEGIN");
     const own = inner(h);
     const out = await held.run(h, () => fn(own));
     await h.last;
-    await client.query(keep(out) ? "COMMIT" : "ROLLBACK");
+    const kept = keep(out);
+    await client.query(kept ? "COMMIT" : "ROLLBACK");
+    h.over = true;
+    if (kept) for (const f of h.kept) f();
     return out;
   } catch (e) {
     await client.query("ROLLBACK").catch(() => undefined);

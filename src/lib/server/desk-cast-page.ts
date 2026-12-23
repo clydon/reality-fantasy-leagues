@@ -22,6 +22,8 @@ import type { MoveLine } from "./desk-episode";
 import { deskSetup, type SeasonDelete } from "./desk-setup";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { castAnchor, castPhotosFor, notThisSeason } from "./show-art";
+import { whenKept } from "./library/one-tx";
+import { notifyCastIn } from "./push-events";
 import { applyApprovedCastToLeagues, NAMES_CAME, renameInSeasonDecisions, seasonCastRows } from "./season-cast";
 import { syncSeasonLeagues } from "./season-decisions";
 
@@ -708,7 +710,8 @@ export async function fillCastDetails(id: string): Promise<number> {
 export async function toGames(id: string, removed: string[] = []): Promise<void> {
   const s = await seasonRow(id);
   const cast = s.cast_approved_at ? await seasonCastRows(id) : [];
-  await applyApprovedCastToLeagues(s.slug, s.season_number, cast, s.tribes_from_episode ?? null, { removed });
+  const waited = (await applyApprovedCastToLeagues(s.slug, s.season_number, cast, s.tribes_from_episode ?? null, { removed })).filter((g) => g.first).map((g) => g.leagueId);
+  if (waited.length) whenKept(() => notifyCastIn(id, waited));
   if (s.cast_approved_at) await syncSeasonLeagues(id, null);
 }
 

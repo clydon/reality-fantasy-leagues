@@ -142,6 +142,8 @@ export function useShow(seasonId: string) {
     /** "Not yet" to the behind question (behind-ask.tsx): the latest aired episode then, so it isn't asked again until a newer
      *  one airs. Kept with your mark on the server (show_follows.not_yet), so every phone of yours knows. */
     notYet: space.data?.you.notYet ?? null,
+    /** "Just watching": you've said you don't mean to play this season. */
+    watchOnly: !!space.data?.you.watchOnly,
     /** You play this season (here or elsewhere): where you are moves with your games' reveals. */
     plays: space.data ? !!space.data.you.plays : !!cached?.games.length,
     /** Set up as a game (step 10): false is "Not a game yet". */

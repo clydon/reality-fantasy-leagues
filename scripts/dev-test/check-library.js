@@ -271,9 +271,15 @@ async function main() {
   const inIt = async () => (await q("SELECT jsonb_array_length(state->'castaways') AS n FROM leagues WHERE id = $1", [ahead.leagueId]))[0].n;
   check((await inIt()) === 0 && (await Fill.fillsNextAt()) !== null, "a game started before anybody's announced: our bot is still asked who's in it", { n: await inIt() });
   const announced = { ...early8, cast: fileOf().cast, unknown: [] };
+  await I.importSeason(announced, { go: false });
+  while (globalThis.__afterPending?.length) await globalThis.__afterPending.shift();
+  check(!(await q("SELECT 1 FROM notifications")).length, "a try of it tells nobody");
   out = await I.importSeason(announced, { go: true });
   check(out.kept && out.adds.join() === "10 people in it" && (await q("SELECT cast_size FROM show_seasons WHERE id = $1", [out.seasonId]))[0].cast_size === 10, "announced, a later file puts them in", out);
   check((await inIt()) === 10, "and into the game that was waiting for them", { n: await inIt() });
+  while (globalThis.__afterPending?.length) await globalThis.__afterPending.shift();
+  const told = await q("SELECT title, body, link, user_id FROM notifications WHERE key = $1", [`castin:${out.seasonId}`]);
+  check(told.length === 1 && told[0].user_id === uid && / are announced$/.test(told[0].title) && / can draft now$/.test(told[0].body), "whoever's in it is told once that they can draft", told);
   const twice = await I.importSeason(announced, { go: true });
   check(!twice.kept && (await inIt()) === 10, "the same file again changes nothing there", twice);
   await own.query("DELETE FROM leagues WHERE id = $1", [ahead.leagueId]);

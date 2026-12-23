@@ -200,6 +200,29 @@ export function notifyDraftOpen(leagueId: string, state: LeagueState, actorUserI
   });
 }
 
+/** The people of a season that hasn't started are announced: whoever's in a game that was waiting to draft them hears, once, however many of
+ *  their games were ("The queens are announced" / "RuPaul's Drag Race 19 · Outlast can draft now"). Nobody else: the season's page shows them. */
+export function notifyCastIn(seasonId: string, leagueIds: string[]) {
+  sendLater("cast in", async () => {
+    const { rows } = await pool.query(
+      "SELECT s.name AS show_name, s.castaway_term, s.castaway_plural, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND ss.status = 'upcoming'",
+      [seasonId]
+    );
+    if (!rows[0]) return;
+    const { rows: games } = await pool.query<{ id: string; name: string; state: LeagueState }>("SELECT id, name, state FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY created_at", [leagueIds]);
+    const theirs = new Map<string, { id: string; name: string }[]>();
+    for (const g of games) {
+      if (StateLogic.gameOf(g.state).get?.by !== "draft" || StateLogic.isDraftStarted(g.state)) continue;
+      for (const u of await leagueMemberUserIds(g.id)) theirs.set(u, [...(theirs.get(u) ?? []), { id: g.id, name: g.name }]);
+    }
+    const w = showWords({ castaway: rows[0].castaway_term, people: rows[0].castaway_plural });
+    for (const [userId, gs] of theirs) {
+      const names = gs.length > 2 ? `Your ${gs.length} games` : gs.map((g) => g.name).join(" and ");
+      await sendPush(pool, [userId], "gameStarted", { title: `The ${w.people.toLowerCase()} are announced`, body: `${seasonLabel(rows[0])} · ${names} can draft now`, url: "/", next: gs.length === 1 ? `/show/${seasonId}/game/${gs[0].id}` : `/show/${seasonId}/games`, tag: `cast-${seasonId}`, key: `castin:${seasonId}`, seasonId } as Parameters<typeof sendPush>[3], { seasonId });
+    }
+  });
+}
+
 /** Whether a game's teams are set by a draft of any kind that's over: a snake's last pick in, a blind draft revealed, an auction settled, a
  *  draw made. */
 export const draftOver = (state: LeagueState): boolean =>
