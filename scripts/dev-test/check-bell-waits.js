@@ -3,12 +3,15 @@
 // morning, only that it's there to see; caught up (the score shown), how it went, once, as new. Somebody holding scores and live on
 // nothing hears the held line at the final, as ever; somebody who shows scores and is live, or has no clock on it, how it went, at once. One
 // watching it as if live hears nothing either. And the bell's dot counts what its list shows (a draft's turn already taken is no longer new).
+// While he's behind, what's said of the game waits too: a friend's words in its thread reach his phone as who wrote, never what; a call
+// made on it isn't pushed to him (it comes into his watch along at its moment); a player's log leaves the game out.
 //
 // Needs redesign-map-world.js up, its stand-in ESPN running, and the app at BASE:
 //   node scripts/dev-test/redesign-map-world.js up --few --props --squares --shown=alex
 //   BASE=http://localhost:3041 node scripts/dev-test/check-bell-waits.js [--shots=<dir>] [--keep]
 // Its notices go when it ends (--keep leaves the morning's), and Alex and Riley are left holding scores again, live, with the game shown to Alex,
-// as the world made them. Nothing is pushed: what would go to a phone is caught and read here. --shots: the bell as each step leaves it, at 390.
+// as the world made them. No push leaves the machine: what would go to a phone is caught here (a friend's words by fake-push.js, a stand-in
+// push service, with keys made for the run). --shots: the bell as each step leaves it, at 390.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
 process.env.VAPID_PRIVATE_KEY = "";
@@ -94,6 +97,59 @@ const SHOTS = arg("shots", "");
     return pages.filter(Boolean).length + rows.filter((x) => x.over || x.picks.some((y) => y.outcome !== "waiting")).length;
   };
   const heard = (who) => pushed.filter((x) => x.who === who);
+  /** What each phone gets of a friend's words in the game's thread, and of a call made on it: Alex as he is, Sam live and showing scores, Jordan
+   *  holding them. Couch chat's on every message for the while: on Skip possible spoilers, as it is until it's changed, one held isn't pushed at all. */
+  const talk = async (first) => {
+    const { notifyLeagueChat, pushLiveCall } = jiti("../../src/lib/server/push-events.ts");
+    const core = jiti("../../src/lib/server/push-core.js");
+    const sam = { id: (await pool.query("SELECT id FROM \"user\" WHERE username = 'zt_nd_sam'")).rows[0].id, ...(await api({ user: "zt_nd_sam", pass: "zt-pass-12345", headers: w.headers })) };
+    const { couch_id: couchId } = (await pool.query("SELECT couch_id FROM leagues WHERE id = $1", [games[0].leagueId])).rows[0];
+    const push = await require("./fake-push").start();
+    const keys = require("web-push").generateVAPIDKeys();
+    Object.assign(process.env, { VAPID_PRIVATE_KEY: keys.privateKey, NEXT_PUBLIC_VAPID_PUBLIC_KEY: keys.publicKey, VAPID_SUBJECT: "mailto:zt@example.com" });
+    core._setWebPushForTests({});
+    const on = { alex: alex.id, jordan: jordan.id, sam: sam.id };
+    const { rows: chat } = await pool.query("SELECT user_id, chat_notify FROM couch_members WHERE couch_id = $1 AND user_id = ANY($2::text[])", [couchId, Object.values(on)]);
+    try {
+      await scores(sam, true);
+      await pool.query("UPDATE couch_members SET chat_notify = 'all' WHERE couch_id = $1 AND user_id = ANY($2::text[])", [couchId, Object.values(on)]);
+      for (const [k, id] of Object.entries(on)) {
+        const x = push.subscription(k);
+        await pool.query("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent) VALUES ($1, $2, $3, $4, 'zt bell check')", [id, x.endpoint, x.p256dh, x.auth]);
+        await pool.query("INSERT INTO sports_watching (couch_id, game_id, user_id, league) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [couchId, event, id, LEAGUE]);
+      }
+      notifyLeagueChat({ messageId: "0", authorId: riley.id, authorName: "Riley", text: "TOUCHDOWN BILLS, 24 to 17", couchId, league: LEAGUE, event, eventName: "Bills at Chiefs" });
+      await push.until((got) => got.length >= 3);
+      const words = Object.fromEntries(Object.keys(on).map((k) => [k, push.of(k).map((x) => x.body)]));
+      push.clear();
+      await pool.query("DELETE FROM notifications WHERE key LIKE $1", [`livecall:${couchId}:${event}:%`]);
+      await pushLiveCall({ couchId, league: LEAGUE, event, leagueId: games[0].leagueId, seasonId: games[0].seasonId, byUserId: riley.id, byName: "Riley", text: "Do the Bills hold on?" });
+      const calls = Object.fromEntries(Object.keys(on).map((k) => [k, push.of(k).map((x) => x.body)]));
+      if (first) say(words.jordan.length === 1 && !/TOUCHDOWN/.test(words.jordan[0]), "a friend's words: someone holding scores hears who wrote, as ever", words);
+      say(words.sam.length === 1 && /TOUCHDOWN/.test(words.sam[0]) && calls.sam.length === 1, "someone live who shows scores hears them, and the call", [words, calls]);
+      return { words: words.alex, calls: calls.alex };
+    } finally {
+      for (const c of chat) await pool.query("UPDATE couch_members SET chat_notify = $3 WHERE couch_id = $1 AND user_id = $2", [couchId, c.user_id, c.chat_notify]);
+      await pool.query("DELETE FROM push_subscriptions WHERE user_agent = 'zt bell check'");
+      await pool.query("DELETE FROM sports_watching WHERE couch_id = $1 AND game_id = $2 AND user_id = ANY($3::text[])", [couchId, event, Object.values(on)]);
+      await pool.query("DELETE FROM notifications WHERE key LIKE $1", [`livecall:${couchId}:${event}:%`]);
+      process.env.VAPID_PRIVATE_KEY = "";
+      core._setWebPushForTests({});
+      await scores(sam, false);
+      await push.down();
+    }
+  };
+  /** How many games a player's log lists for each, with one line of this game's kept for them. */
+  const logged = async () => {
+    const seasonId = games[0].seasonId;
+    const { episode } = (await pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2", [seasonId, event])).rows[0];
+    await pool.query("INSERT INTO game_lines (season_id, episode, provider, athlete, name, team, tables, event_id) VALUES ($1, $2, 'zt', 'zt1', 'ZT Receiver', 'Bills', $3::jsonb, $4)", [seasonId, episode, JSON.stringify([{ name: "receiving", labels: ["REC", "YDS", "TD"], values: ["8", "112", "2"] }]), event]);
+    try {
+      return Object.fromEntries(await Promise.all(Object.entries(people).map(async ([k, p]) => [k, (await p.call("GET", `/api/seasons/${seasonId}/player-log?name=ZT%20Receiver`)).body.games?.length])));
+    } finally {
+      await pool.query("DELETE FROM game_lines WHERE season_id = $1 AND provider = 'zt'", [seasonId]);
+    }
+  };
   const finals = (only = games) => pushSportsFinals({ only: only.map((g) => g.leagueId), providers: sportsProviders({ base }), send });
   try {
     await wipe();
@@ -126,6 +182,17 @@ const SHOTS = arg("shots", "");
     say(r.length >= 3 && r.every((n) => !n.held && n.unread) && lines(r).some((l) => /You were (right|wrong)/.test(l)), "someone live who shows scores hears how it went at once", lines(r));
     say(heard("riley").length === r.length && heard("riley").some((x) => TOLD.test(`${x.title} ${x.body}`)), "his phone too", heard("riley"));
     await shot(riley, "2-live");
+
+    // What's said of the game meanwhile.
+    const said = await talk(true);
+    say(said.words.length === 1 && /Riley wrote in Bills at Chiefs/.test(said.words[0]) && !/TOUCHDOWN/.test(said.words[0]), `his phone hears who wrote, never what: ${said.words[0]}`, said);
+    say(!said.calls.length, "and no call made on it live", said.calls);
+    const log = await logged();
+    say(log.alex === 0 && log.jordan === 0 && log.riley === 1, "a player's log leaves the game out for him, and for someone holding scores; someone live has it", log);
+    await place(alex, null);
+    const back = await talk();
+    say(/TOUCHDOWN/.test(back.words[0] ?? "") && back.calls.length === 1 && (await logged()).alex === 1, "live again: all of it", back);
+    await place(alex, ...left);
 
     // The next morning.
     const morning = Number(kept[0].safe.wait.morning);
