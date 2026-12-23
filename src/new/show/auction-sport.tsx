@@ -14,6 +14,7 @@ import { Segmented } from "../settings/controls";
 import { PlayerRow } from "../stats/pick-list";
 import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/sport-pick";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -114,7 +115,9 @@ function TeamSheet({
           <button type="button" onClick={() => onFace(c)} className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-2.5 text-left">
             <Face src={c.photo} name={c.name} className={`size-9 flex-none rounded-[3px] ${set ? "max-[359px]:hidden" : ""}`} />
             <span className="min-w-0">
-              <span className={`type-row block truncate ${who.length > 11 ? "tracking-[-0.03em]" : ""}`}>{who}</span>
+              <span className="type-row block leading-tight">
+                <FitName px={15}>{who}</FitName>
+              </span>
               {(worth(main) !== null || points(c.id)) && <small className="block truncate text-detail leading-tight text-muted-foreground">{worth(main) !== null ? `priced at ${cash(worth(main)!)}` : points(c.id)}</small>}
             </span>
           </button>
@@ -132,9 +135,8 @@ function TeamSheet({
             b && (
               <button key={r.castawayId} type="button" data-backup={name(b.name)} onClick={() => onFace(b)} className={`nd-press flex min-h-11 w-full items-center gap-2.5 pb-1.5 pl-[57px] text-left ${set ? "pr-1" : "pr-4"}`}>
                 <Face src={b.photo} name={b.name} className="size-7 flex-none rounded-[3px]" />
-                <span className="min-w-0 flex-1 truncate text-body-small">
-                  {name(b.name)}
-                  <small className="ml-1.5 text-detail text-muted-foreground">if outbid</small>
+                <span className="min-w-0 flex-1 text-body-small leading-tight">
+                  {name(b.name)} <small className="whitespace-nowrap text-detail text-muted-foreground">if outbid</small>
                 </span>
                 <b className={`type-num flex-none text-num-row text-muted-foreground ${set ? "mr-11 w-12 text-center" : ""}`}>{cash(r.bid)}</b>
               </button>
