@@ -26,7 +26,7 @@ export function Here({ here, alone, note, onCatchUp }: { here: InIt[]; alone: st
   const odd = few ? (here.find((h) => h.state === "lost") ?? here.find((h) => STOPPED.includes(h.state))) : undefined;
   // In a crowd, how many have dropped off; the list says who.
   const lost = here.filter((h) => h.state === "lost").length;
-  const words = odd ? `${odd.name} ${SAID[odd.state]}` : few ? `${here.length} ${here.length === 1 ? "friend" : "friends"} here` : lost ? `${lost} dropped off` : null;
+  const words = odd ? `${odd.name} ${SAID[odd.state]}` : `${here.length - lost} ${here.length - lost === 1 ? "friend" : "friends"} here${lost ? `, ${lost} dropped off` : ""}`;
   const faces = odd ? [odd] : [...here].sort(byGoing).slice(0, FACES);
   if (!here.length)
     return (
@@ -52,8 +52,7 @@ export function Here({ here, alone, note, onCatchUp }: { here: InIt[]; alone: st
             </span>
           ))}
         </span>
-        {!few && <span className="type-num text-num-row text-foreground">+{here.length - FACES}</span>}
-        {words && <span className="min-w-0 truncate">{words}</span>}
+        <span className="min-w-0 truncate">{words}</span>
       </button>
       {open && <HereList here={here} note={note} onCatchUp={onCatchUp} onClose={() => setOpen(false)} />}
     </>

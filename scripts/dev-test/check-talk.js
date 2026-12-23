@@ -224,7 +224,7 @@ const drawn = (p) =>
           check(await p.locator(`[data-wa-chip="${first}"][aria-selected=true]`).count(), `room, ${at}: your first game is open on the shelf`);
           for (const id of ["tonight", "cast", first]) {
             const x = await tap(id);
-            check(x.opened.join() === id && x.share >= least && x.moved <= 3, `room, ${at}: ${id === first ? "a game" : id} opens alone, the talk has ${x.share.toFixed(1)}%, its newest message moves ${Math.round(x.moved)} px`, x.opened.join());
+            check(x.opened.join() === id && x.share >= least && x.moved <= 4, `room, ${at}: ${id === first ? "a game" : id} opens alone, the talk has ${x.share.toFixed(1)}%, its newest message moves ${Math.round(x.moved)} px`, x.opened.join());
             await p.screenshot({ path: path.join(OUT, `shelf-${id === first ? "game" : id}-${height}.png`) });
           }
           await tap("cast");

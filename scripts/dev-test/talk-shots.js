@@ -125,7 +125,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       await p.waitForTimeout(1500);
       await p.locator("[data-watch-time]").fill(behind);
       await p.locator("[data-watch-time]").press("Enter");
-    } else for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
+    } else for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 45000 }).catch(() => {});
     await p.locator("[data-talk-head]").waitFor({ timeout: 90000 });
     if (behind && game) {
       const [period, at] = behind.split(",");

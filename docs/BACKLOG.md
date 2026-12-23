@@ -1830,6 +1830,24 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
 - **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
   on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
+- **723. A tap is never lost** (the user, 2026-12-23: "There might be a moment where the user's device gets disconnected from the Internet (dead zone on a
+  train, wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their
+  experience"): a call's answer, a Score it, a word in the talk or a reaction made with no signal is lost with an error today. It goes on the screen at once and in a
+  small queue on the phone (it survives a closed tab), sent in order when there's signal, each once however often it's tried (a key of its own; the server answers the
+  second try with the first's result). [M · after the watch along's release]
+- **724. Tapped in time counts, for five minutes after** (with 723): an answer to a call carries the moment it was tapped, by the watch's clock as the server last set it.
+  Late, it's taken if the call was open then, it's within five minutes, and that phone hadn't been heard from as it closed. The call closes on time on the phone by itself. A
+  call they never saw costs nothing and breaks no streak. [M]
+- **725. What it looks like with no signal** (with 723): the tap lands as always, with a small "No signal. It'll count."; back, "You're back, and it's sent". The show's clock
+  goes on, and what friends and Reddit said meanwhile comes in at its own moment, folded. The same five minutes for a pick before an episode's lock, only where nothing of
+  the episode is known yet: write down what that reaches, don't build it there. The check drops the phone before a tap, between the tap and the send, across a settled call, for
+  six minutes, and with the tab closed. [S · M]
+- **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
+- **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
+- **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"
+  reads as a sign, not a button ("Pause for ads"?); "On your square, 4–7" under a 24–17 reads as another score ("24–17 is on your square"); a kickoff's TOUCHBACK label runs past the field's
+  edge; a pick-six is drawn as "Intercepted, 16-yd return" and never says touchdown. And seen by us: opening a game while a scoring play is drawn showed 24–10 for a moment, then
+  24–17 (the field's `hold`, live-view.tsx). [each S · design]
 - **605. A show with only post-episode threads** (a streaming drop: The Traitors USA's double episodes) finds none, on purpose (its
   comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
 - **Noticed, not lane R's (for the main session):** the unit-test failures on the redesign branches (21 on `redesign` at

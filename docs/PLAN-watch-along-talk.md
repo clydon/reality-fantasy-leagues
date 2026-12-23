@@ -1,9 +1,9 @@
 # Plan: the watch along's talk, and the screen around it
 
-> **Status (2026-12-23): built on branch `watch-along-build` (over release-5), all six slices, each its own commits; nothing is live.** The
-> user picked A ("one conversation, and people always win") on 12-22 and hasn't said yes or no to the whole story yet: it waits on their
-> look at the film. The order built was 1, 4, 2, 3, 5, 6 (the show night on Monday the 28th sits in this screen). What was decided while
-> building is under "As built".
+> **Status (2026-12-23): built, and the user said yes ("release the watch along")** to the film at
+> https://claude.ai/artifact/3K3TLSeupxETJsrvYrBFxG. Branch `watch-along-build`, over release 5; it goes out in a release of its own once that's
+> live: [RELEASE-WATCH-ALONG.md](RELEASE-WATCH-ALONG.md). The slices were built 1, 4, 2, 3, 5, 6, then the shelf (below). **Next: a tap made with
+> no signal** (BACKLOG 723 to 725).
 
 ## Where the design is
 
@@ -125,8 +125,26 @@ four or so, the one who's paused or lost is said beside the faces.
   one process, and the next poll fills them in again after a restart. If the app ever runs as two, this needs a table.
 - **Held a minute short of a moment you went back to:** a comment that had come while you were further on was shown up to your moment itself.
 - **Behind live, a thread a friend added isn't named** ("Its title waits until you're live"): a title can tell what happens.
-- **A cast member's strip is as tall as what's in it,** so the show night's row of glasses, 30 px taller, needs nothing changed here: 48% of the phone is
-  the talk's at 844 and 35% at 667 with it (`check-talk.js --only=room`).
+
+## The shelf (the user, 2026-12-23)
+
+*"One thing I worry about with the scoring tiles that countdown is they need to be able to collapse when game tiles open and vise versa. Because I think the
+user will still want to see part of the chat."* And: *"how does a user get to the cast view (who's in) for the watch along. It's very good for users who don't
+know the entire cast at the moment"*. One answer to both, `src/new/ui/shelf.tsx`:
+
+- **The chips are its doors:** your games, Tonight, Cast (a game: your games, Calls, Players, under the field, which always stays). A tap opens one and
+  folds the other in the same movement; a tap on the open one closes it. What you're reading doesn't move.
+- **The talk's share is a promise,** measured with the tallest one open: half of an 844 phone, 39% of a 667 (`check-talk.js --only=room`). A panel is 166 px
+  at most (154 on a short phone), then it scrolls. A game's is tighter: 47% and 32%.
+- **What opens first:** Tonight if something waits for an answer; else whatever was open last on this phone; else your first game; else the cast. Closed, it's closed
+  for that night.
+- **What's folded says its news on its chip** (the number rolls, a dot) and never opens itself.
+- **Games fit whole or aren't there:** three by name on one line, then "+2 Games", which brings the next in.
+- **A door's look** (a game's card, everything tonight, the cast's Stats) opens the top further, as before, with the shelf folded over it. The bar's own Tonight
+  and the split's compact stop went: Tonight's a door, and compact is the shelf closed.
+- **Tonight is a stand-in** (`TonightPanel`, watch-overview.tsx): your calls, what's happened, the bingo card. A show's night
+  ([PLAN-show-night.md](PLAN-show-night.md), branch `guests`) takes its place, and whatever it is, it's one panel and one number on a door.
+- **Nobody's marked on the cast's faces** (the user, 2026-12-02: "don't mark players at all").
 
 ## Open
 

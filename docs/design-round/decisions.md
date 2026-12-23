@@ -6885,3 +6885,12 @@ check-watched-results.
   where there's already a thread from that subreddit, another one is for you and your couch, never everyone.
 - **Numbers it rests on:** the Survivor 51 finale's thread ran 392 comments a minute at the reveal; the most a couch has written in one episode is seven lines.
 - The plan: [PLAN-watch-along-talk.md](../PLAN-watch-along-talk.md). The story: https://claude.ai/artifact/DNhoUsp5U41Yg548u7SYB9. Built on `watch-along-build` on 2026-12-23, nothing live: waiting on the user's look (what was settled while building: the plan's "As built").
+
+## 2026-12-23 · The watch along goes out, and one thing's open over the talk at a time
+
+- **"release the watch along"** (the user, about 1 PM, relayed by the main session): a yes to the film as it is, https://claude.ai/artifact/3K3TLSeupxETJsrvYrBFxG.
+- **The shelf** answers two asks of the same day: the tiles "need to be able to collapse when game tiles open and vise versa", and "how does a user get to the cast view". Doors for your games,
+  Tonight and the cast, one open at a time; the talk keeps half of a tall phone with the tallest open.
+- **Decided while building, for the user to overrule:** a game's field stays on top with the shelf under it, so the app's calls come out under the doors; nobody's marked on the cast (their 12-02
+  words stand); a thing that's folded never opens itself; closed lasts for the night on that phone; games show whole or not at all ("2 more").
+- **What a tap made with no signal does** is next (BACKLOG 723 to 725): never lost, and in time if it was tapped in time, for five minutes.

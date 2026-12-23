@@ -103,8 +103,8 @@ export function Tag({ id, name, on = false, square = false, wrap = false, cut = 
 /** About how wide a chip is with its whole name on one line (condensed caps at 11 px, about 4.8 px a letter, plus its padding):
  *  never narrower than its place ("TIED 2ND"), and past the widest a long name is cut at a word's room, never the row. */
 const chipWidth = (name: string) => Math.min(118, Math.max(58, Math.round(chipName(name).length * 4.8 + 13)));
-/** The cell for the games there's no room for: "+2" under GAMES. */
-const MORE_W = 46;
+/** The cell for the games there's no room for: "2 more" under GAMES (never "+2", which is points everywhere else). */
+const MORE_W = 48;
 /** Your games in turns of what fits whole, each turn with its MORE cell where there's more than one. */
 function turnsOf(games: Game[], room: number): Game[][] {
   const w = games.map((g) => chipWidth(g.name));
@@ -122,7 +122,7 @@ function turnsOf(games: Game[], room: number): Game[][] {
 /**
  * Row 1: your games as chips, one connected strip (a tablist): the game's tag over your place, the chosen one lifted. One game is
  * one wide chip with its whole name. The Calls chip is pinned at the end (your right calls tonight, the needs-you dot while one waits
- * on you). What doesn't fit whole is behind one cell ("+2", GAMES), which brings the next ones in: nothing's ever half there. A change: the place rolls, "+1.5" rises beside it,
+ * on you). What doesn't fit whole is behind one cell ("2 more", GAMES), which brings the next ones in: nothing's ever half there. A change: the place rolls, "+1.5" rises beside it,
  * a green rule along the chip's foot for 8 s. They're the shelf's doors (ui/shelf.tsx): the one that's open is lifted, none while it's
  * closed, and `doors` are the others pinned after your games (Tonight, the cast).
  */
@@ -288,7 +288,9 @@ export function GameChips({
           className="nd-press relative flex h-12 flex-none flex-col items-center justify-center gap-[3px] border-l border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
         >
           <small className="type-caption text-badge text-muted-foreground">{others.length === 1 ? "Game" : "Games"}</small>
-          <b className="type-num flex h-5 items-center text-num leading-none text-muted-foreground">+{others.length}</b>
+          <b className="flex h-5 items-center gap-1 leading-none text-muted-foreground">
+            <DoorCount n={others.length} unit="more" />
+          </b>
           {others.some((g) => unseen.has(g.leagueId)) && <i aria-hidden data-wa-unseen className="absolute right-1 top-1 size-1.5 rounded-full bg-good" />}
         </button>
       )}

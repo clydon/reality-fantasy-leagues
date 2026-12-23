@@ -137,18 +137,21 @@ const byNight = (league: string, now: PlayersNow, lines: Record<string, Stats>) 
     .map((id) => ({ id, line: lineAt(id, lines, league, 3) }))
     .filter((x): x is { id: string; line: string } => !!x.line)
     .sort((a, b) => sizeOf(b.line) - sizeOf(a.line));
-/** The players' door on the shelf: who's having the night, with their number ("Cousins 176"). */
+/** What a line's first number counts, in its last word ("176 pass yds" is yds). */
+const unitOf = (line: string) => line.split(" · ")[0].split(" ").at(-1)!;
+/** The players' door on the shelf: who's having the night, with their number ("Cousins 176 yds"). */
 export function playersDoor(league: string, game: LiveGame, now: PlayersNow, lines: Record<string, Stats>): ShelfDoor {
   const best = byNight(league, now, lines)[0] ?? null;
   const name = best ? surname(game.people[best.id].name) : null;
   return {
     id: "players",
     label: "Players",
-    width: best ? 96 : undefined,
+    width: best ? 114 : undefined,
     value: best ? (
       <>
         <span className="max-w-[60px] truncate text-detail font-semibold">{name}</span>
         <span className="type-num text-num-row">{/\d+(\.\d+)?/.exec(best.line)?.[0]}</span>
+        <small className="text-badge font-bold text-muted-foreground">{unitOf(best.line)}</small>
       </>
     ) : null,
     aria: best ? `The players. ${game.people[best.id].name} leads: ${best.line}` : "The players",

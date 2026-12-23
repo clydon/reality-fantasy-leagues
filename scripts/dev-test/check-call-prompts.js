@@ -6,7 +6,7 @@
 //              seconds; two computer players' answers after; only the face to the Calls chip; the row and its bar; the result back for
 //              four seconds with +1 or how close; the chip's count and "Calls tonight" the same
 //   ignored    it goes by itself, waits in the Calls row till the next play, and can be answered there; put away, the switch is offered
-//   together   riley live and alex behind on his own clock: the same question at the same play, who's answered but not what, till his is in;
+//   together   riley live and sam behind on a clock of their own: the same question at the same play, who's answered but not what, till theirs is in;
 //              riley's own call over the app's
 //   short      at 390 by 667 the row asks, and tells how it went; reduced: the plate fades in, nothing slides
 //   off        the switch, first in the panel the sliders open
@@ -45,6 +45,9 @@ const PLATE = "[data-mid-plate] [data-mid-ask]";
 const browsers = [];
 async function as(who, w, o = {}) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: W, height: 844, headers: w.headers, ...o });
+  // The game jumps on by minutes here, which the page takes for having been away: carry on, as somebody watching would be.
+  const on = b.page.getByRole("button", { name: /carry on live/i });
+  await b.page.addLocatorHandler(on, () => on.click());
   await b.page.context().addInitScript(() =>
     document.addEventListener("DOMContentLoaded", () => {
       const st = document.createElement("style");
@@ -299,7 +302,8 @@ async function main() {
     if (ONLY.includes("together")) {
       await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
       const x = plan.find((y) => y.kind === "drive") ?? plan[1];
-      // Alex has said he's watching, so riley isn't alone.
+      // Alex has said they're watching, so riley isn't alone. (Sam's the one behind: in the first part alex saw this game to its end, and nobody's asked what
+      // they've been told.)
       await reader.call("POST", `/api/sports/watching?couch=${w.couchId}`, { league: w.league, game: w.event, on: true });
       const { page: r } = await as("riley", w);
       await back(x.at - 60_000);
@@ -309,11 +313,11 @@ async function main() {
       const hers = await r.locator(PLATE).getAttribute("data-mid-ask").catch(() => null);
       await r.locator(`${PLATE} [data-mid-answer]`).nth(1).click();
       await r.waitForTimeout(6500);
-      // The live game's far on when alex gets there on his own clock.
+      // The live game's far on when sam gets there on a clock of their own.
       w.replay.set(x.at + 25 * 60_000);
-      const { page: p } = await as("alex", w);
+      const { page: p } = await as("sam", w);
       await goLive(p, w, { mode: "synced", at: x.at - 12_000, wall: Date.now(), running: true });
-      ok(await there(p, PLATE, 60000), "alex, behind on his own clock, is asked at his own moment", await words(p));
+      ok(await there(p, PLATE, 60000), "sam, behind on a clock of their own, is asked at their own moment", await words(p));
       ok((await p.locator("[data-sport-clock]").getAttribute("data-sport-clock")) === "synced", "...on his own clock");
       ok((await p.locator(PLATE).getAttribute("data-mid-ask").catch(() => null)) === hers, "...the same call at the same play");
       await p.waitForTimeout(700);
@@ -336,7 +340,7 @@ async function main() {
       // Three first answers in the same moment: one call. And what can't be one is refused.
       const z = plan.find((q) => q.id !== x.id);
       const put = async (who, more = {}) => (await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers })).call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: z.id, at: z.at, make: z.make, answer: Object.keys(z.odds)[0], moment: z.at + 9000, ...more });
-      const all = await Promise.all(["alex", "riley", "sam"].map((who) => put(who)));
+      const all = await Promise.all(["jordan", "riley", "sam"].map((who) => put(who)));
       const at = (await rows()).filter((q) => q.play === z.id);
       ok(all.every((q) => q.status === 200) && at.length === 1 && Object.keys(at[0].said).length === 3, "three first answers at once are one call", JSON.stringify(all.map((q) => q.status)));
       const bad = [await put("sam", { answer: "maybe" }), await put("sam", { play: "p1", at: z.at - 40 * 60_000, make: { ...z.make, call: "drive" } }), await put("sam", { moment: Date.now() }), await put("casey")];

@@ -1817,8 +1817,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         label: "Tonight",
         width: 64,
         // What it counts, in words: your calls once they've come in, else what's happened.
-        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : shown.length ? <DoorCount n={shown.length} unit={shown.length === 1 ? "result" : "results"} /> : <small className="self-center whitespace-nowrap text-badge font-semibold text-muted-foreground">Nothing yet</small>,
-        aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : shown.length ? `${shown.length} ${shown.length === 1 ? "result" : "results"}` : "nothing yet"}${waiting ? ", one waits for your answer" : ""}`,
+        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : shown.length ? <DoorCount n={shown.length} unit={shown.length === 1 ? "result" : "results"} /> : <small className="self-center whitespace-nowrap text-badge font-semibold text-muted-foreground">Not scored</small>,
+        aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : shown.length ? `${shown.length} ${shown.length === 1 ? "result" : "results"}` : "nothing scored yet"}${waiting ? ", one waits for your answer" : ""}`,
         news: `${shown.length}|${callsDecided.length}|${lines}`,
         waiting: !!waiting,
       },

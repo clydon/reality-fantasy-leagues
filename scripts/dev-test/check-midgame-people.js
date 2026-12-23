@@ -53,6 +53,9 @@ const db = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
 const browsers = [];
 async function phone(who, w, o = {}) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: 390, height: 844, headers: w.headers, ...o });
+  // The game jumps on by minutes here, which the page takes for having been away: carry on, as somebody watching would be.
+  const on = b.page.getByRole("button", { name: /carry on live/i });
+  await b.page.addLocatorHandler(on, () => on.click());
   browsers.push(b);
   b.who = who;
   return b;

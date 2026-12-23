@@ -44,9 +44,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
     await p.goto(BASE + (GAME ? w.url : `/show/${w.seasonId}/tonight?page=watch&ep=${w.episode}`), { waitUntil: "load", timeout: 120000 });
     if (!GAME) await p.getByRole("button", { name: /live/i }).first().click({ timeout: 60000 });
     else {
-      const asks = p.locator("[data-watch-other=live]");
-      await p.locator(":is([data-sport-chat],[data-talk])").or(asks).first().waitFor({ timeout: 90000 });
-      if (await asks.count()) await asks.click().then(() => p.locator("[data-watch-show]").click()).catch(() => {});
+      // (Its score's held until you say.)
+      const jump = p.getByRole("button", { name: /jump to live/i }).first();
+      await jump.or(p.locator("[data-sport-top] [data-wa-overview]")).first().waitFor({ timeout: 60000 });
+      if (await jump.count()) await jump.click();
+      await p.getByRole("button", { name: /show it/i }).first().click({ timeout: 8000 }).catch(() => {});
     }
     await p.locator(":is([data-sport-chat],[data-watch-chat],[data-talk])").first().waitFor({ timeout: 90000 });
     // To the moment.
@@ -89,7 +91,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
     clearInterval(beats);
     const v = p.video();
     await b.close();
-    fs.renameSync(await v.path(), path.join(OUT, `${NAME}.webm`));
+    // (Windows can hold it a moment after the browser's gone.)
+    for (let i = 0; ; i++) {
+      try {
+        fs.renameSync(await v.path(), path.join(OUT, `${NAME}.webm`));
+        break;
+      } catch (e) {
+        if (i > 9) throw e;
+        await wait(1000);
+      }
+    }
   }
   console.log(`${NAME}: ${fs.readFileSync(path.join(OUT, `${NAME}.json`), "utf8")}`);
   process.exit(0);

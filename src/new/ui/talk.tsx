@@ -127,13 +127,15 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
   );
 }
 
-/** A comment. `two`: no more than two lines of it. A tap opens it: whole, with the way to answer it on Reddit. */
+/** A comment. `two`: no more than two lines of it, on its own under your friends' words, so it says whose it is (the cold read took it for
+ *  one of theirs). A tap opens it: whole, with the way to answer it on Reddit. */
 function Comment({ c, text, cover, fresh, two, open, onOpen }: { c: RedditComment; fresh?: boolean; two?: boolean; open: boolean; onOpen: () => void } & Words) {
   return (
     <div data-reddit-id={c.id} data-reddit-sub={c.sub} data-reddit-at={c.at} onClick={onOpen} className={`flex flex-none gap-2 px-1 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
       <Dot sub={c.sub} className="mt-1.5" />
       <span className="min-w-0 flex-1 text-body-small leading-[1.4] text-foreground/75 [overflow-wrap:anywhere]">
         <span className={two && !open ? "line-clamp-2" : ""}>
+          {two && <span className="mr-1.5 text-detail text-muted-foreground">Reddit</span>}
           <RedditBody body={plain(c.body)} text={text} cover={cover} />
         </span>
         <a
