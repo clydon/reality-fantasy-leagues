@@ -268,7 +268,6 @@ const FAR = [0, 20, 40, 60];
 /** How far behind, and the two ways to put it right: nobody knows it in seconds, everybody knows when they've been told too soon. */
 export function BehindSheet({ open, onClose, g }: { open: boolean; onClose: () => void; g: Together }) {
   const b = g.behind;
-  const set = (s: number) => g.setBehind(s, Date.now());
   return (
     <Sheet open={open} onClose={onClose} title="Is your TV behind?" line="A stream runs 20 to 60 seconds late. Cable and an antenna hardly do">
       <div data-behind-sheet={b}>
@@ -281,16 +280,16 @@ export function BehindSheet({ open, onClose, g }: { open: boolean; onClose: () =
         <p className="mt-1.5 text-body text-muted-foreground">{b > 60 ? "Past a minute, some questions are gone before your TV gets to them." : b ? "The plays, the points and what everyone types all wait till your TV’s there. You’ve as long to answer as anybody." : "You see everything as it comes."}</p>
         <div role="radiogroup" aria-label="How far behind" className="mt-4 grid grid-cols-4 gap-[3px]">
           {FAR.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={b === s} data-far={s} onClick={() => set(s)} className={`nd-press h-12 rounded-[3px] text-body-small font-bold focus-visible:outline-2 focus-visible:outline-foreground ${b === s ? "chosen" : "bg-foreground/[.06] text-muted-foreground"}`}>
+            <button key={s} type="button" role="radio" aria-checked={b === s} data-far={s} onClick={() => g.setBehind(s, Date.now())} className={`nd-press h-12 rounded-[3px] text-body-small font-bold focus-visible:outline-2 focus-visible:outline-foreground ${b === s ? "chosen" : "bg-foreground/[.06] text-muted-foreground"}`}>
               {s ? `${s} s` : "Level"}
             </button>
           ))}
         </div>
         <div className="mt-2.5 flex gap-2.5">
-          <Btn data="later" onClick={() => set(b + 10)}>
+          <Btn data="later" onClick={() => g.setBehind(b + 10, Date.now())}>
             It came too soon
           </Btn>
-          <Btn data="sooner" disabled={!b} onClick={() => set(b - 10)}>
+          <Btn data="sooner" disabled={!b} onClick={() => g.setBehind(b - 10, Date.now())}>
             It’s all late
           </Btn>
         </div>

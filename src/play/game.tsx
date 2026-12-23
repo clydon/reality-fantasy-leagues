@@ -40,7 +40,7 @@ export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone:
         <b className="type-title">
           <Fit max={64}>{card.teams.map((t) => t.name).join(" at ")}</Fit>
         </b>
-        <p role="status" className="gl-22 mt-3 font-bold">{late ? "Getting the game" : `You and ${COMPUTERS.length} computer players`}</p>
+        <p role="status" className="gl-22 mt-3 font-bold">{late ? "Getting the game" : `You and ${COMPUTERS.length} bots`}</p>
         <ul className="mt-auto flex items-end justify-between" aria-hidden>
           {[YOU, ...COMPUTERS.map((c) => c.id)].map((id, i) => (
             <li key={id} className="gl-land" style={{ animationDelay: `${i * 55}ms` }}>
@@ -241,7 +241,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="mb-2.5 flex items-start gap-2.5">
         <Mark v={v} sides={sides} league={LEAGUE} />
         <span className="min-w-0 flex-1" aria-live="polite">
-          <span className="type-small block text-muted-foreground">{closed ? (g.dark ? "Closed" : g.room ? `Closed. ${call!.answers.length} of ${g.others(now).length + 1} answered` : "The computers are in") : v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
+          <span className="type-small block text-muted-foreground">{closed ? (g.dark ? "Closed" : g.room ? `Closed. ${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in") : v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
           <b className="type-head mt-0.5 block text-balance font-bold">
             <Big text={v.ask} n={v.track?.to} />
           </b>
@@ -286,7 +286,7 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
   const names = had.map((x) => x.name);
   const few = names.length > 2 ? `${names.length} ${a.mine ? "others" : "of you"}` : names.join(" and ");
   const theirs = off ? `${r.how}. ${bet?.bet ? `Your ${bet.bet} came back` : "It counts for nobody"}` : had.length ? `${few} had it${won ? " too" : ""}` : !won ? "Nobody had it" : call.answers.length > 1 ? "Nobody else had it" : "";
-  const line = g.room ? theirs : r.right == null ? `${r.how}. Your ${bet?.bet ? bet.bet : "points"} came back` : had.length ? `${had.length > 2 ? `${had.length} of the computers` : had.map((x) => x.name).join(" and ")} had it${won ? " too" : ""}` : won ? "None of the computers had it" : "Nobody had it";
+  const line = g.room ? theirs : r.right == null ? `${r.how}. Your ${bet?.bet ? bet.bet : "points"} came back` : had.length ? `${had.length > 2 ? `${had.length} of the bots` : had.map((x) => x.name).join(" and ")} had it${won ? " too" : ""}` : won ? "None of the bots had it" : "Nobody had it";
   return (
     <div role="status" data-came={r.right == null ? "off" : won ? "won" : "lost"} data-came-of={a.q.id} className="pb-3 pl-3 pr-5 pt-2.5">
       <div className="mb-2 flex items-start gap-2.5">
@@ -373,7 +373,7 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
         : asked < 2 && !g.saved.asked.some((x) => x.told && x.mine)
           ? g.mode === "back"
             ? `${day} from the start, in about 20 minutes. It waits when you look away.`
-            : "A question at every break. The computers answer too, by the odds."
+            : "A question at every break. The bots answer too, by the odds."
           : null;
   if (!text) return null;
   return (
@@ -417,7 +417,7 @@ export function Table({ rows, me, room = false, notes }: { rows: NightRow[]; me:
           </span>
           <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
             {r.you ? calledOf(me) : r.name}
-            <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "computer"}</span>
+            <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "bot"}</span>
           </b>
           <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
           <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>

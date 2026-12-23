@@ -93,7 +93,7 @@ export class RoomLink {
   /** Why the room said no to the last thing that needed a yes, and to what. */
   no: { k: In["k"]; why: No; wait?: number; at: number } | null = null;
   version = 0;
-  onChange: (() => void) | null = null;
+  private onChange: (() => void) | null = null;
   /** The room's clock less this phone's own: the least that's been seen, since every message takes a little to come. */
   private off: number | null = null;
   /** The room's time as it was last heard. */
@@ -123,7 +123,8 @@ export class RoomLink {
     return !!this.s.me && this.s.me === this.s.meta?.host;
   }
 
-  start() {
+  start(onChange: () => void) {
+    this.onChange = onChange;
     this.stopped = false;
     this.connect();
     addEventListener("online", this.now);
@@ -131,6 +132,7 @@ export class RoomLink {
   stop(leave = false) {
     if (leave) this.send({ k: "leave" });
     this.stopped = true;
+    this.onChange = null;
     removeEventListener("online", this.now);
     if (this.timer) clearTimeout(this.timer);
     if (this.deaf) clearTimeout(this.deaf);

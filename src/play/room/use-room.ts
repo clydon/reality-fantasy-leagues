@@ -61,8 +61,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
 
   // The line, and the clock everything's drawn by.
   useEffect(() => {
-    link.onChange = () => setNow(Date.now());
-    link.start();
+    link.start(() => setNow(Date.now()));
     let [version, second] = [-1, 0];
     const timer = window.setInterval(() => {
       const at = Date.now();
@@ -87,7 +86,6 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     addEventListener("online", signal);
     addEventListener("offline", signal);
     return () => {
-      link.onChange = null;
       link.stop();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", seen);

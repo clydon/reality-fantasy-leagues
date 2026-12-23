@@ -88,7 +88,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const canStart = r.ready && (host || mine);
   const quiet = going ? "invisible" : "";
   const starts = host ? "" : mine ? "" : `. ${name} starts it`;
-  const crowned = useMemo(() => new Set(z?.crowns ?? []), [z?.crowns]); // eslint-disable-line react-hooks/preserve-manual-memoization -- the set, only when who's in it changes
+  const crowned = useMemo(() => new Set(z?.crowns ?? []), [z?.crowns]);
   const page = (
     <main data-lobby={who.length} data-host={host || undefined} className="dark relative isolate flex h-[100dvh] min-h-[560px] flex-col overflow-hidden bg-[#06080c] text-white">
       <span className="absolute inset-0 -z-10">

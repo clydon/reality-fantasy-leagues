@@ -164,7 +164,7 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
               <b className="type-caption gl-34 mt-1.5 block leading-none [text-shadow:0_2px_10px_rgba(0,0,0,.45)]">{nameOf(lead)}</b>
               <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                 {live && <Dot />}
-                {live ? lead.when : "On your own, with six computer players"}
+                {live ? lead.when : "On your own, against six bots"}
               </span>
             </span>
           )}

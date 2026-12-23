@@ -1,7 +1,7 @@
 # Guests: playing with no account
 
-> **Status (2026-12-22): slice 1, playing alone, is built on branch `party` and not released** ("Slice 1 as built", below; its release:
-> [RELEASE-PLAY.md](RELEASE-PLAY.md)). **The rest is designed and drawn, and waits.** The user, 2026-12-22: "yes, start building playing alone at
+> **Status (2026-12-23): slice 1, playing alone, is live. A friends' room (2a to 2c), with the lobby's trivia, is built on branch `rooms` and not released** ("2a to 2c as built", below; its
+> release: [RELEASE-ROOMS.md](RELEASE-ROOMS.md)). **The rest is designed and drawn, and waits.** The user, 2026-12-22: "yes, start building playing alone at
 > /play". The story:
 > https://claude.ai/artifact/W5U9bgMypR5kZLkdvfC1jK (private). Every screen: `/welcome/guests-lab` (development only, 404 anywhere else),
 > `scripts/dev-test/guests-lab-shots.js --list`. The design's papers: [guests-intent.md](design-round/guests-intent.md),
@@ -196,7 +196,65 @@ three questions: a goal before the period ends, who scores next, and shots.
 *Where these are from:* read 2026-12-22 from ESPN's scoreboards (NBA from October 22, NHL from October 8, to December 21) and 24 whole games of each, one in eighteen or
 twenty-three through the season. The last-minutes and by-minutes-left counts are small: enough to say what to ask, not to set odds by.
 
+## 2a to 2c as built (2026-12-23)
+
+> The user, 2026-12-23: "yes, start building the party rooms", then "the party game with trivia", and "We want their actions to be able to be submitted a little late so brief
+> disconnections like this don't ruin their experience." Branch `rooms`; its release: [RELEASE-ROOMS.md](RELEASE-ROOMS.md). In it: a room (2a), who's here and trouble (2b),
+> typing (2c), the lobby's trivia and its crown (from 2f), a television that's behind, and dead zones. Not in it: drafts, squares, three picks, rooting, shows, sign-in, public rooms.
+
+**Where it all is**
+
+| | |
+|---|---|
+| `rooms/` | On its own, with its own package.json: the app's build, types and install never read it |
+| · `src/room.ts` | A room, pure: who's in it, when things arrived, what the host's set. No football, no score, no result |
+| · `src/worker.ts` | Cloudflare's part: the door, one Durable Object a room, its storage and its alarm, and a small one a connection (`Gate`: rooms opened today, letters guessed wrong) |
+| · `src/filter.ts` | Names, words, links and numbers; the letters no room gets |
+| · `src/protocol.ts` | Everything a phone and a room can say to each other |
+| `src/play/room/together.ts` | A game with a room, on `Alone`: its football, results and points, with the room's clock and everybody's answers |
+| `src/play/room/questions.ts` | Which question's real, and a played-back night's times |
+| `src/play/room/` the rest | The line to the room (`link.ts`), the lobby, the night, people, trivia |
+
+**How it keeps together**
+
+- **Live, a break's question is named by the phones.** Each works out the app's own question from the plays; the room opens it when a second person's phone names the same break. Every
+  phone checks what it's handed against its own plays and odds, and shows nothing it couldn't have asked. A question only one phone has opens by itself in six seconds.
+- **Started between breaks,** the host's phone asks the best there is that moment, so nobody waits five minutes for the first.
+- **Played back, there's nothing to name:** the host's phone hands the room the night's questions and how long the plays between them run. The room's clock opens and shuts each, and every
+  phone reads where it is from that clock alone. Somebody late is at the same play as the rest. The host can hurry everyone on to the next question.
+- **It shuts when everyone looking at it is in,** with a moment to change your mind. Otherwise 25 seconds live, 30 played back.
+- **The plays and the talk are one column** in a friends' room too (it was drawn for public ones): with two people, a talk by itself was a blank half page.
+
+**A television that's behind.** Asked once, as a live game starts: "Watching on a stream?" Yes is 40 seconds, to put right by tens. It isn't a delay on messages: each thing carries when it
+happened, and every phone works out what its television has reached. So a play, and all that comes of it (the points, who's in front, what a question came to), waits; so does whatever a person typed,
+did or is called, unless they were as far behind as you. **You've as long to answer as anybody:** your twenty-five seconds start when you see the break, up to a minute behind, as long as you'd said so before it
+was asked. Past a minute some questions are gone before your television gets there, and it says so.
+
+**No signal.** A question shuts on time on a phone in a tunnel, by its own countdown. What it tapped counts for five minutes after, at the moment it was tapped, where its connection was down as the question
+shut. The room goes by when it last heard from that phone and when it came back, since a dead line can look open for a while. If everyone else was in and it shut early, that phone still had the whole of
+its time. Eight a night. Everybody's table takes it as it comes: "Mo's answer came in, +22". One that was missed costs nothing. What was typed goes too. If somebody's out at the final, the last page says the table could
+still change, and till when. The time is the phone's own steady clock, never the one that can be set.
+
+**Trivia** is made on each phone from ESPN's page of what each team's players have done, which the night's questions read already: no job on our server, and nothing written. The host's phone deals which ones, by
+number alone; each phone writes them out from its own numbers. It starts by itself with two people in, shuts when everyone's tapped, and rests when nobody has for three.
+
+**What Cloudflare's pages say** (read 2026-12-23), and what was built for where they don't:
+
+| | They say | Built for |
+|---|---|---|
+| Work a message | 10 ms a request on the free plan ([limits](https://developers.cloudflare.com/workers/platform/limits/)); 30 s for a Durable Object, with no word on plans ([limits](https://developers.cloudflare.com/durable-objects/platform/limits/)) | 10 ms. Ours is 0.1 in the middle and 6.5 at the very most, for 100 people on this PC |
+| Twenty messages as one | "For compute requests billing-only" ([pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)); nothing about the free day's count | One each. A talkative night of 25 is some 550 for 14 questions |
+| The day used up | "Further operations on your Durable Objects may fail with an error"; error 1027 for a Worker ([errors](https://developers.cloudflare.com/workers/observability/errors/)); no status given | Anything but a yes is "Rooms are full for today" |
+| Asleep | After 10 seconds with nothing to do, and not charged for those either ([lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)); timers keep it awake | No timer over half a second: what's due later is an alarm |
+| Still-here messages | Answered without waking a room; whether they count isn't said | None are sent: a phone asks only after it's said something, or been picked up |
+
+**The page is at the app's own address now,** not one of its own, so what keeps it from our server is one lock, in two places: the page says what it may reach, and Caddy says it again by folder (`scripts/server/Caddyfile`,
+`party`). Its scripts and pictures come from /play's own two folders, it may ask ESPN and the rooms, and a window of the app's opened from it can't be read. The build refuses a page with one of our
+routes in it. Every route was tried from its own console, every way a page has (`check-rooms-page.js lock`).
+
 ## How it runs: the phone does the work
+
+> Where this says `play.gameyourshow.com`, it's gameyourshow.com/play now, and only the room is at Cloudflare.
 
 **The page is a file.** `play.gameyourshow.com` is a small static site on Cloudflare: our own components and our own pure code
 (`src/lib/sports/`: the plays read, `promptsOf`, `bestCalls`, `call-points`), built from this repo as its own small export. gameyourshow.com/play and
@@ -725,6 +783,7 @@ to one person, the board gone after. What isn't ours to guess, and goes to them:
 | Get letters that spell something | A blocked list, as well as no vowels | `codes` |
 | Win with a changed phone | Its score is its own. The room stamps the time, takes one answer a call, and only 10, 20 or 40 that they'd have left. Everybody else's phone adds up the same list | `phone-lies`: a phone that claims, answers late, twice, and with points it hasn't got |
 | Answer once it's happened | The room's clock closes a call, never the phone's, and an answer stamped after the play that settled it counts for nothing | `closed-is-closed`: an answer sent a second late, and one held back by no signal |
+| Answer in a dead zone, or pretend to have been in one | It counts for five minutes, only from a phone whose connection was down as the question shut, at a moment inside it, eight a night. None in a public room | `dead-zone`: dropped before a tap, between the tap and the send, across a settled one, across two, for six minutes, at the end; and a phone that was connected all along |
 | Lose everything and come back new | The same phone is the same seat. From another it works: everyone late gets 200 (the user's), and the list and the table say when each one came. There's nothing to win but the table | by hand |
 | Reach the real site from the party's page | It's another address with nothing of ours in it. Its page can't read gameyourshow.com's cookies (they're for that address alone; keep Better Auth's cross-subdomain cookies off), and it's never on `trustedOrigins`. But the two are one *site* to a browser, so a request from it would carry them: every route that changes something has to check where it came from | `play-cannot-act`: a page on play. posting to each of our routes, signed in |
 | Be told a score they were saving | The door never shows one, nor does Start a room's list; only a game you've opened. The couch's own people land here too, signed out | `door-tells-nothing`: the page's bytes for the live score and every cast name |
@@ -773,7 +832,7 @@ to one person, the board gone after. What isn't ours to guess, and goes to them:
 | Email somebody else through us | The email has no typed words in it; one an address each ten minutes, three a phone a day; "Never email me again" sticks | `mail-limits` |
 | Use up our 100 emails a day | At 70, Google only; 30 kept for people signing back in and password resets | `mail-limits`, its second half |
 
-**Can't be stopped, and said so:** someone who's already seen the episode, is at the game, or has a faster stream; one person playing both answers
+**Can't be stopped, and said so:** a changed page that lies about when it tapped, while it's really off the line (a few points among friends, eight times a night); someone who's already seen the episode, is at the game, or has a faster stream; one person playing both answers
 on two phones (one loses what the other wins, and there's nothing to win but the table); a host who lies to a room that doesn't argue; more than half a room lying together; somebody well ahead
 who types what they've seen after saying they're behind; somebody reading their own phone's traffic for what it's holding; and whoever's shouting in the same living room.
 

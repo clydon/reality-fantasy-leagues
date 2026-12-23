@@ -110,7 +110,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
 /** Your points after each question, over the middle of the computers'; and the one you had that fewest of them did. */
 function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number }) {
   const others = g.others(now);
-  const them = !g.room ? "Computers" : others.length === 1 ? others[0].name : "Room";
+  const them = !g.room ? "Bots" : others.length === 1 ? others[0].name : "Room";
   const steps = useMemo(
     () =>
       calls.map((c, k) => {
@@ -151,7 +151,7 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
       <p className="gl-20 mt-2 font-semibold" data-right={`${right}/${of}`}>
         {right} of {of} right
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points after each of ${calls.length} questions, from 200 to ${end.bank}. The middle one of ${g.room ? "the room" : "the computers"} ended on ${end.mid}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points after each of ${calls.length} questions, from 200 to ${end.bank}. The middle one of ${g.room ? "the room" : "the bots"} ended on ${end.mid}`}>
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />
         <path d={line("bank")} fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => i > 0 && p.right != null && <circle key={i} cx={x(i)} cy={y(p.bank)} r={5} fill={p.right ? "var(--good)" : "#06080c"} stroke={p.right ? "#06080c" : "#fff"} strokeWidth="2" />)}
@@ -167,7 +167,7 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
           <h3 className="text-body font-semibold text-white/80">Your best answer</h3>
           <b className="gl-20 mt-1.5 block font-bold leading-snug">{cameOf(g, a, v, now).what}</b>
           <span className="mt-1.5 block text-body text-white/85">
-            You said {said}, a {best.pc}% chance{won?.bet ? `, for +${won.win}` : ""}. {g.room ? (best.others === 0 ? "Nobody else did" : `So did ${best.others} of the other ${others.length}`) : best.others === 0 ? "None of the computers did" : best.others === COMPUTERS.length ? "So did all of them" : `So did ${best.others} of the ${COMPUTERS.length} computers`}.
+            You said {said}, a {best.pc}% chance{won?.bet ? `, for +${won.win}` : ""}. {g.room ? (best.others === 0 ? "Nobody else did" : `So did ${best.others} of the other ${others.length}`) : best.others === 0 ? "None of the bots did" : best.others === COMPUTERS.length ? "So did all of them" : `So did ${best.others} of the ${COMPUTERS.length} bots`}.
           </span>
         </div>
       )}

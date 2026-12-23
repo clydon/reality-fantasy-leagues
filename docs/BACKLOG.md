@@ -3211,6 +3211,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **780** A kind on the dial with a budget or bids (Salary cap, Auction draft, Buy and sell) has no first pick on its card: Start it, then the picks on its page. Give the card a budget that counts down as faces are tapped.
 - **781** Head to head with an odd number of you: the dial doesn't say who sits out a week, nor who you'd face first. Say both where it's turned on.
 - **782** A sport's kinds that need a team's games (a draft, squares, a bank) open their older setup from the dial ("Set it up"), where a show's are set on it.
+- **790** (S) A room's story hasn't been read cold, nor its new screens put through impeccable's critique: the one column of plays and talk for friends, "Is your TV behind?", Start a room, trivia in a lobby of two (docs/RELEASE-ROOMS.md).
+- **791** (S) "Same again?" after a room's game: today the letters are done and the host starts another. Drawn in the guests lab (`again`).
+- **792** (S) Cloudflare's own check for a person before a room can be opened (PLAN-guests.md, "Use up the day"): it needs a script of theirs on /play, so the page's rule would have to let one more address in.
+- **793** (S) The three reactions in a room, drawn and not built: each one is a message, so capped, and held for a television that's behind like everything else.
+- **794** (S) "Is your TV behind?" set by the game clock on your television (clock.ts momentAtClock has the sum): kinder than tens of seconds, wrong when the clock's stopped.
+- **795** (S) On the field, a play whose words the log can't take apart ("Direct snap to ...", "reported in as eligible") is cut to fit in a room's column (src/play/room/night.tsx plainly): the play log itself shows it whole (src/lib/sports/football-log.ts).
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)
 

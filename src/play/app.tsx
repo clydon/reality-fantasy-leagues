@@ -21,9 +21,20 @@ import { LEAGUE } from "./sports";
 import { openRoom, tidy } from "./room/link";
 import { useGame } from "./use-game";
 
-/** A room's own screens: fetched when there's one to be in. */
-const RoomPage = lazy(() => import("./room/room").then((m) => ({ default: m.RoomPage })));
-const StartRoom = lazy(() => import("./room/start").then((m) => ({ default: m.StartRoom })));
+/** A room's own screens: fetched when there's one to be in. One that isn't there any more is a page from before a release: it's opened again, once. */
+const own = <T,>(get: () => Promise<T>) =>
+  get().catch((e) => {
+    try {
+      if (sessionStorage.getItem("gys-play:again")) throw e;
+      sessionStorage.setItem("gys-play:again", "1");
+    } catch {
+      throw e;
+    }
+    location.reload();
+    return new Promise<T>(() => {});
+  });
+const RoomPage = lazy(() => own(() => import("./room/room")).then((m) => ({ default: m.RoomPage })));
+const StartRoom = lazy(() => own(() => import("./room/start")).then((m) => ({ default: m.StartRoom })));
 
 /** ESPN has this long before the door offers the game that came with the page; a list that comes later still goes on it, under that. */
 const PATIENCE_MS = 2_500;
@@ -105,6 +116,9 @@ function toPlay(list: List | null): Card[] {
 const eventIn = () => /^#(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
 /** The letters in the address: gameyourshow.com/KQRM is the door with them in (scripts/server/Caddyfile). */
 const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.[1].toUpperCase() ?? "";
+/** Past the door, for a link that's said what it's for (the front page's two): #bots is straight into the best game there is, #start is Start a room.
+ *  With the rooms shut there's nothing to start, and #start is the door. */
+const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
 /** Where somebody is with rooms: at the door, starting one, or in one. */
 type Where = { at: "door" } | { at: "start" } | { at: "room"; code: string };
 const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
@@ -117,9 +131,14 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
   const [where, setWhere] = useState<Where>({ at: "door" });
+  /** Sent straight to the bots: into whatever would lead the door, once that's known. */
+  const [bots, setBots] = useState(false);
   /* eslint-disable react-hooks/set-state-in-effect -- the phone's own: who you were, and the game in the address, known only once it's here */
   useEffect(() => {
     setMe(readMe() ?? anyone());
+    const way = wayIn();
+    if (way) history.replaceState(way === "start" && rooms ? { start: true } : null, "", location.pathname + location.search);
+    if (way === "bots") setBots(true);
     const go = () => {
       setEvent(eventIn());
       if (rooms) setWhere(whereIn());
@@ -190,11 +209,23 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
   }, [list, event, held, where.at]);
   if (event ? held : offer?.lead && offer.lead.event !== held) setHeld(event ? null : offer!.lead!.event);
 
+  /* eslint-disable react-hooks/set-state-in-effect -- the one tap the link has already been */
+  useEffect(() => {
+    if (!bots || !offer?.lead) return;
+    setBots(false);
+    play(offer.lead);
+  }, [bots, offer, play]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   return (
     <MeContext value={me}>
       <div className="dark relative mx-auto min-h-[100svh] w-full max-w-[430px] bg-[#06080c]">
         {event ? (
           <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} />
+        ) : bots ? (
+          <div data-door="bots" className="relative h-[100dvh] min-h-[520px] overflow-hidden">
+            <Landing card={{ teams: [{ name: "", color: null }, { name: "", color: null }] }} gone={false} late />
+          </div>
         ) : !rooms ? (
           <Door me={me} onMe={onMe} offer={offer} onPlay={play} />
         ) : (
