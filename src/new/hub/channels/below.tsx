@@ -10,7 +10,7 @@ import { farOf, hasNew, isLeague, saysOf, weekOn, type Lately, type OnCard, type
 import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "../../clock";
-import { guide, useCouchTeams, useLeagueNames, useListingsWeek, useOnNow, useSetGuideHidden, type Couch, type Home } from "../../data";
+import { guide, useCouchTeams, useLeagueNames, useListingsWeek, useOnNow, useSetGuideHidden, useWatchAsk, type Couch, type Home } from "../../data";
 import { TeamsFollowed } from "../../couch/person-sheet";
 import { followedHere, personSheet, personShows, seasonLabel } from "../../couch/where";
 import { openPlan } from "../../couch/watch-plans";
@@ -126,9 +126,12 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   const [at, setAt] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
   const firsts = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-guide-day]") ?? [])];
+  // A day tapped is the day it says, wherever its row could stop (the last few stand side by side at its end), till a finger moves it on.
+  const tapped = useRef(false);
+  const byHand = () => (tapped.current = false);
   const onScroll = () => {
     const el = box.current;
-    if (!el) return;
+    if (!el || tapped.current) return;
     // The day of the first poster that's more than half in sight; at the row's end, the last.
     const end = el.scrollLeft >= el.scrollWidth - el.clientWidth - 4;
     const k = end ? days.length - 1 : firsts().reduce((n, e, i) => (e.offsetLeft - 16 <= el.scrollLeft + 80 ? i : n), 0);
@@ -136,6 +139,8 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   };
   const go = useCallback((k: number, still = false) => {
     const el = box.current?.querySelectorAll<HTMLElement>("[data-guide-day]")[k];
+    tapped.current = true;
+    setAt(k);
     if (el) box.current?.scrollTo({ left: k ? el.offsetLeft + 4 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, []);
   // The TV guide's old address (?page=guide&day=2) is here, at that day.
@@ -145,9 +150,12 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   const ready = days.length > 0;
   useEffect(() => {
     if (asked == null || !ready) return;
-    top.current?.scrollIntoView({ block: "start" });
-    go(Math.max(0, days.findIndex((d) => d.offset === asked)), true);
-    router.replace(paths.home, { scroll: false });
+    const f = requestAnimationFrame(() => {
+      top.current?.scrollIntoView({ block: "start" });
+      go(Math.max(0, days.findIndex((d) => d.offset === asked)), true);
+      router.replace(paths.home, { scroll: false });
+    });
+    return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
   }, [asked, ready]);
   const d = days[Math.min(at, days.length - 1)];
@@ -169,7 +177,7 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
           </button>
         ))}
       </div>
-      <div ref={box} data-below-week data-guide-reel onScroll={onScroll} className="relative mt-4 flex snap-x scroll-pl-4 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
+      <div ref={box} data-below-week data-guide-reel onScroll={onScroll} onTouchStart={byHand} onWheel={byHand} onPointerDown={byHand} onKeyDown={byHand} className="relative mt-4 flex snap-x scroll-pl-4 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
         {days.map((x, i) => (
           <div key={x.offset} data-guide-day={x.offset} className={`flex flex-none gap-3 ${i ? "ml-3 border-l border-border pl-5" : ""}`}>
             {x.cards.map((c) => (
@@ -457,10 +465,14 @@ const meTo = ({ w, n }: Lately) => (w.mine === n ? "You’re level" : `You’re 
 /** Nobody shares a thing I haven't got: the one way to find out is to ask, and their own Home asks them, once (hub/watch-ask.tsx). */
 function AskThem({ people, couch }: { people: PersonOn[]; couch: Couch }) {
   const [asked, setAsked] = useState(false);
+  const watch = useWatchAsk();
   const one = people.length === 1 ? people[0].p.name : null;
+  // (It says so till Home's left, then it's gone: Home knows there's nobody left to ask.)
+  const done = useRef(false);
+  useEffect(() => () => void (done.current && watch.asked(couch.id)), [watch, couch.id]);
   const ask = async () => {
-    const res = await fetch(`/api/couches/${couch.id}/watch-ask`, { method: "POST" });
-    if (!res.ok) throw new Error("Couldn’t ask them. Try again");
+    await watch.ask(couch.id);
+    done.current = true;
     setAsked(true);
   };
   return (

@@ -4,21 +4,25 @@
 // Home that is. Yes opens the first evening's own page of posters (welcome/first-run.tsx, ?asked), which asks how far you are in each; Not now, or
 // putting it away, is an answer too.
 import { useState } from "react";
-import type { Home } from "../data";
+import { useWatchAsk, type Home } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 
-/** It's answered: nobody's asked twice. (One that doesn't get through is asked again next time.) */
-const answered = () => void fetch("/api/me/watch-ask", { method: "POST" }).catch(() => {});
-
 export function WatchAsk({ home }: { home: Home }) {
   const nav = useNav();
+  const { answered } = useWatchAsk();
+  // Who asked stays on it as it goes: an answer takes the question off Home at once.
+  const [by, setBy] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
   // The tour first, for somebody who hasn't had it: one thing at a time.
-  const [open, setOpen] = useState(home.user.watchAsk != null && home.user.tourSeen !== false);
-  if (home.user.watchAsk == null) return null;
-  const by = home.user.watchAsk;
+  const asked = home.user.tourSeen !== false ? (home.user.watchAsk ?? null) : null;
+  if (asked != null && by == null) {
+    setBy(asked);
+    setOpen(true);
+  }
+  if (by == null) return null;
   const close = () => {
     setOpen(false);
     answered();

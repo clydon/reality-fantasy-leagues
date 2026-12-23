@@ -484,6 +484,26 @@ export function useHome(enabled = true) {
   return q;
 }
 
+/** "What do you watch?" (hub/watch-ask.tsx, lib/server/watch-ask.ts), as the kept Home has it: `answered` takes the question off it at once, so it isn't
+ *  put again by a page opened from the phone; `asked`: the couch I've just asked has nobody left to ask. */
+export function useWatchAsk() {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const put = (f: (h: Home) => Home) => client.setQueryData<Home>(HOME_KEY, (h) => h && f(h));
+    return {
+      answered: () => {
+        put((h) => ({ ...h, user: { ...h.user, watchAsk: undefined } }));
+        void fetch("/api/me/watch-ask", { method: "POST", keepalive: true }).catch(() => {});
+      },
+      ask: async (couchId: string) => {
+        const res = await fetch(`/api/couches/${couchId}/watch-ask`, { method: "POST" });
+        if (!res.ok) throw new Error("Couldn’t ask them. Try again");
+      },
+      asked: (couchId: string) => put((h) => ({ ...h, askable: h.askable?.filter((x) => x !== couchId) })),
+    };
+  }, [client]);
+}
+
 /** Home's champion plate closed for a season (l1-views-shape.md §4; /api/me/champ), at once here and kept on the account; `open`
  *  brings it back (the close's Undo). */
 export function useCloseChamp() {

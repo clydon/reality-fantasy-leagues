@@ -66,7 +66,7 @@ export function StartScreen({ step, way, error, asked = false }: { step: number;
   const chosen = picks.picked.filter((id) => byId.has(id) || !!picks.extra?.[id]);
   const { run } = useAction();
   // Nobody waiting to get in is asked for a game.
-  const steps = (way.me ? way.me.approved : way.signups === "open") ? START_GAME : START_STEPS;
+  const steps = asked ? 1 : (way.me ? way.me.approved : way.signups === "open") ? START_GAME : START_STEPS;
   /** From step 1: saved now for somebody signed in (they may have come back to it from Home), kept on the phone for anybody else. */
   const goOn = () => {
     if (!way.me) return nav.push(paths.start(2));
@@ -101,7 +101,7 @@ export function StartScreen({ step, way, error, asked = false }: { step: number;
         </div>
         <span className="w-8" />
       </header>
-      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} />}
+      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} asked={asked} />}
       {step === 2 && <WhoAreYou way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
       {step === START_STEPS && way.me && <WhoWith way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
       {step === START_GAME && way.me && <FirstGame me={way.me} Heading={Heading} Foot={Foot} />}
@@ -127,6 +127,7 @@ function PickShows({
   update,
   openSearch,
   onNext,
+  asked,
 }: {
   /** There's a list to get in: said first, before anything's asked. */
   list: boolean;
@@ -135,6 +136,8 @@ function PickShows({
   update: (p: Omit<FirstRunPicks, "at">) => void;
   openSearch: boolean;
   onNext: () => void;
+  /** It's all that's asked: done, not next. */
+  asked?: boolean;
 }) {
   const [searching, setSearching] = useState(false);
   const opened = useRef(false);
@@ -300,7 +303,7 @@ function PickShows({
             </Btn>
             {/* A show picked and never answered for is asked about before going on: it's what keeps it unspoiled. */}
             <Btn tone="must" wide className="h-14 text-body" disabled={!n} data-next onClick={() => (unsaid.some((id) => on.has(id)) ? setAsking(unsaid.find((id) => on.has(id))!) : onNext())}>
-              {n > 1 ? `Next, with ${n}` : "Next"}
+              {asked ? (n > 1 ? `Add all ${n}` : "Add it") : n > 1 ? `Next, with ${n}` : "Next"}
             </Btn>
           </div>
         )}
