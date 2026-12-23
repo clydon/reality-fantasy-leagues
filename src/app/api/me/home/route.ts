@@ -22,8 +22,6 @@ import { draftSoonOf } from "@/lib/game/draft-soon";
 import type { LeagueState } from "@/lib/game/types";
 import { isTimeZone, keepTimeZone, unreadNotes } from "@/lib/server/notify-prefs";
 import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
-import { withThemeCookie } from "@/lib/server/appearance";
-import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
 import { stopwatch } from "@/lib/server/timing";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
@@ -47,9 +45,6 @@ import { firstSport } from "@/lib/server/sports/first";
 //
 // Notifications (step 15 part 2): how many notices are new in the bell since you last looked (`notes`), and `?tz=` keeps the
 // time zone your phone is in, so a push says your time (written only when it's changed).
-//
-// Appearance (step 15 part 4): your theme rides on your own face (`user.theme`), and this device's cookie is written when it
-// differs (appearance.ts), so a second device catches up on its first visit.
 //
 // Channels' first visit (docs/PLAN-hub.md): `?first=<the phone's couch, or 1>` from a phone on Channels that has none of its sport yet, and the
 // answer carries `first` (sports/first.ts: my teams and their leagues' days as they're kept, never a score), read beside the steps below so it
@@ -114,7 +109,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
+      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
@@ -303,7 +298,6 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   }
 
   const sport = await first;
-  const theme = isTheme(face.rows[0]?.theme) ? face.rows[0].theme : DEFAULT_THEME;
   sw.mark(via ? `shows(${via.lists.size} cards, ${via.made} made${via.joined ? `, ${via.joined} joined` : ""})` : "shows");
   sw.done();
   const body = {
@@ -314,7 +308,6 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       colour: (face.rows[0]?.colour as string | null) ?? null,
       picture: face.rows[0]?.picture == null ? null : Number(face.rows[0].picture),
       face: (face.rows[0]?.face as string | null) ?? null,
-      theme,
       // A check's browser says gys_tour=off (scripts/dev-test/browser.js): Home as it is, as if the tour were seen.
       tourSeen: !!face.rows[0]?.tour_seen || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(req.headers.get("cookie") ?? ""),
       shareWhere: face.rows[0]?.share_where !== false,
@@ -381,8 +374,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     ...(sport ? { first: sport } : {}),
   };
   const res = NextResponse.json(body);
-  // An admin viewing as someone keeps their own device's theme.
-  return { body, where: via?.where ?? new Map<string, string>(), res: isImpersonating(session) ? res : withThemeCookie(res, theme, req) };
+  return { body, where: via?.where ?? new Map<string, string>(), res: res };
 }
 
 /** The couch with the most going on (data.ts busiest): the most games, then the most people. */

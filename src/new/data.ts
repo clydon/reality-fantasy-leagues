@@ -79,7 +79,6 @@ import type { SharePreset, Sharing } from "@/lib/sharing";
 import type { Note, ShowNotify } from "@/lib/server/notify-prefs";
 import type { ChatMode, MomentId } from "@/lib/moments";
 import type { Face as PersonFace } from "@/lib/people";
-import type { Theme } from "@/lib/appearance";
 
 export type { CastFace, GameView, LineupMove, LineupWeek, PickMove, TableRow, WeekProgress } from "@/lib/game/game-view";
 export type { EpisodeSeen, GameNight, Happened, OutFace, RevealGame, RevealTable, Scorer } from "@/lib/game/episode-view";
@@ -317,9 +316,9 @@ export interface CouchShow extends SeasonHeader {
 }
 
 export interface Home {
-  /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
+  /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -1770,24 +1769,6 @@ function faceIn(h: Home, userId: string): PersonFace | null {
   return null;
 }
 
-/** Your Appearance as the home read last said it, without reading it (ThemeSync: a second device catches up). */
-export function useHomeTheme(): Theme | null {
-  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: (h: Home) => h.user.theme ?? null });
-  return data ?? null;
-}
-
-/** After saving your Appearance: the profile as answered and the home's copy, so nothing reads it back as it was. */
-export function useAfterTheme() {
-  const qc = useQueryClient();
-  return useCallback(
-    (profile: Profile) => {
-      qc.setQueryData(PROFILE_KEY, profile);
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, theme: profile.theme } } : h));
-    },
-    [qc]
-  );
-}
-
 /** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what Channels opens on is asked for
  *  there and then, so it's on the phone by the time they're back on Home. */
 export function useAfterHub() {
@@ -1802,7 +1783,7 @@ export function useAfterHub() {
 }
 
 export const profileApi = {
-  /** Any of your name, colour, AI, spoiler setting, a notification moment, What your couch sees or Appearance; answers the profile
+  /** Any of your name, colour, AI, spoiler setting, a notification moment, or What your couch sees; answers the profile
    *  as it now is. */
   save: (body: {
     name?: string;
@@ -1814,7 +1795,6 @@ export const profileApi = {
     redditNamesHidden?: boolean;
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
-    theme?: Theme;
     hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
   /** Your picture, already made small (256 by 256). Answers its version. */

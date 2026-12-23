@@ -6,7 +6,7 @@
 //       kept, with what differs in red. Their Channels switch is put off first
 //       (On a fresh copy, run it twice: a first visit can catch a mark up, and the build opened second is without what that takes away)
 //   node scripts/dev-test/home-copy.js look --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3] [--heights=844] [--light]
-//       Channels, turned on as they'd turn it on (Settings, Appearance): every channel of the row in turn, what each says, then the page under
+//       Channels, turned on as they'd turn it on (Settings, Home): every channel of the row in turn, what each says, then the page under
 //       the first view, whole; anything cut short, wider than the phone, with no picture, or an error. Then turned off again: today's Home,
 //       word for word as before
 //   node scripts/dev-test/home-copy.js walk --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3]

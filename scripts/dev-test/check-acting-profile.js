@@ -124,7 +124,6 @@ async function actAs(id) {
     check(gone.status === 200, "acting: their picture taken down", JSON.stringify(gone.body));
     for (const [body, what] of [
       [{ hideScores: false }, "When results show"],
-      [{ theme: "studio" }, "Appearance"],
       [{ notify: { chat: "all" } }, "a notification"],
       [{ face: "initial", hideSportsScores: false }, "a face beside a setting"],
     ]) {
@@ -149,7 +148,7 @@ async function actAs(id) {
       check(!!line && line.user_id === ids.desk, `History: "${text}", by the desk admin`, texts.join(" | "));
     }
     check(l.find((x) => x.action === "account")?.undo === true, "the rename keeps the desk's Undo");
-    check(!texts.some((t) => /setting|notif|theme/i.test(t)), "nothing refused is in History");
+    check(!texts.some((t) => /setting|notif/i.test(t)), "nothing refused is in History");
     // Back to their name, so the screens say zt_ap_andy.
     await as.call("PUT", "/api/me/profile", { name: U("andy") });
 

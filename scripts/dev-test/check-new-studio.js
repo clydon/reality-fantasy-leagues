@@ -1,3 +1,6 @@
+// RETIRED with light mode (the user, 2026-12-23): nothing can reach Studio any more, so its half of this fails by design. The Night sweep
+// (--themes=night) is what's worth keeping when the clean-up takes Studio's colours out. Don't run it for a release.
+//
 // Dev-only check for Appearance and the Studio theme (docs/PLAN-new-design.md step 15 part 4), against the dev server, on
 // new-fixture.js's couch ("ZT Survivor 51": alex runs its three games, riley, jordan and sam on it; a ZT Traitors season it only
 // watches), draft-fixture.js's couch about to draft, and a desk admin of its own (zt_nd_desk, removed with new-fixture's down).

@@ -761,7 +761,6 @@ const ROUTES = {
       { id: "notifications-down", say: "Look down Notifications", do: (c) => c.scroll(700) },
       { id: "results", say: "Back, then the one for spoilers (When results show)", do: (c) => settingsRow(c, "results", /results|spoil/i) },
       { id: "privacy", say: "Back, then who sees what (Privacy)", do: (c) => settingsRow(c, "privacy", /Privacy|sees/i) },
-      { id: "appearance", say: "Back, then the look (Appearance)", do: (c) => settingsRow(c, "appearance", /Appearance|Dark|Light/i) },
       { id: "yours", say: "Back, then your shows and couches", do: (c) => settingsRow(c, "yours", /shows, couches|Your shows/i) },
       { id: "account", say: "Back, then your account", do: (c) => settingsRow(c, "account", /account|Signing in/i) },
       { id: "phones", say: "Your phones (from your account)", do: (c) => c.tap(c.p.locator("[data-group=phones]").first()) },

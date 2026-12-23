@@ -83,7 +83,7 @@ export function HomeScreen() {
     window.history.replaceState(window.history.state, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startAsked, ready]);
-  // Which Home is theirs (user_settings.hub, 0497: Settings, Appearance): Channels, one show filling the phone (docs/PLAN-hub.md), unless
+  // Which Home is theirs (user_settings.hub, 0497: Settings, Home): Channels, one show filling the phone (docs/PLAN-hub.md), unless
   // nobody here watches a show yet; the layout's own read says it before the home's is in, so neither shows in the other's place. A look
   // asked for by address (`?hub=`) is today's.
   // (Or nothing of theirs is on after all, a sport out of season and no show: known only once their sport's reads are in. Until they add one.)
