@@ -23,11 +23,13 @@ test("one matchup is one card, however many games are on it", () => {
   }
 });
 
-test("tonight first: what's on or just over, then what closes or starts soonest, a show's and a sport's alike", () => {
+test("tonight first: what's on, then what closes or starts soonest, a show's and a sport's alike, then what's just over", () => {
   const sports = [game("a"), game("b", "Bills at Jets"), game("c", "Rams at Bears"), game("d", "Lions at Colts")];
   const times = [on("a", "e1", 2.25), on("b", "e2", -1, { live: ["e2"], ended: false }), on("c", "e3", 26), on("d", "e4", -5)];
   const due = [{ leagueId: "s1", text: "Set your lineup", deadline: at(2) }];
-  assert.deepEqual(keys(row({ shows: [show("s1"), show("s2")], sports, times, due })), ["e4", "e2", "s1", "e1", "e3", "s2"]);
+  assert.deepEqual(keys(row({ shows: [show("s1"), show("s2")], sports, times, due })), ["e2", "s1", "e1", "e4", "e3", "s2"]);
+  // Two on at once: the later start leads.
+  assert.deepEqual(keys(row({ sports: [sports[1], sports[0]], times: [times[1], on("a", "e1", -0.2)] })), ["e1", "e2"]);
   // A move with no time on it is waiting now.
   assert.deepEqual(keys(row({ shows: [show("s1")], sports: [sports[0]], times: [times[0]], due: [{ ...due[0], deadline: null }] })), ["s1", "e1"]);
 });

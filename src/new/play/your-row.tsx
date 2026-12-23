@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { shortFact, dueWords } from "@/lib/game/your-words";
 import { yourRow, type RowGame, type YourItem } from "@/lib/game/your-row";
 import { matchupWords } from "@/lib/sports/game-glance";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { openStartGame } from "../couch/start-game";
 import { useMySportsGames, type Couch, type Home, type useCouchHub } from "../data";
 import { isDanger } from "../hub/plate-rows";
@@ -60,7 +61,7 @@ export function YourRow({ home, hub, couch }: { home: Home | undefined; hub: Hub
     const shows = home?.shows ?? [];
     const sport = new Set(shows.filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
     // On a couch, that couch's (another's are one tap away, on it); on none, your own.
-    const sports = shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && (!couch || g.couchId === couch.id)).map((g): RowGame => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: g.on?.what ?? null })));
+    const sports = shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && (!couch || g.couchId === couch.id)).map((g): RowGame => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: g.on?.what ?? null, name: sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null }).split(" · ")[0], season: s.show.name })));
     const going = (hub?.games ?? []).filter((g) => g.life !== "archived" && g.life !== "end" && !g.archived && !sport.has(g.seasonId) && !g.when);
     // (Filling in a result is whoever runs it's, and Home's alone.)
     const due = (home?.moves ?? []).filter((m) => m.kind !== "results").map((m) => ({ leagueId: m.leagueId, text: dueWords(m.text), deadline: m.deadline ?? null }));
@@ -74,7 +75,7 @@ export function YourRow({ home, hub, couch }: { home: Home | undefined; hub: Hub
   return (
     <section aria-label="Your games" data-games-yours={items.length} className="relative z-10 mt-2">
       <div className="flex gap-2 overflow-x-auto px-4 pb-1 [scroll-padding-inline:16px] [scrollbar-width:none]">
-        {items.map((x) => (x.kind === "matchup" ? <MatchupCard key={x.key} x={x} one={one} couch={!!couch} now={now} /> : x.kind === "sport" ? <SportCard key={x.key} x={x} one={one} g={glance.get(x.key)} /> : <ShowCard key={x.key} x={x} one={one} g={glance.get(x.key)!} />))}
+        {items.map((x) => (x.kind === "matchup" ? <MatchupCard key={x.key} x={x} one={one} couch={!!couch} now={now} /> : x.kind === "sport" ? <SportCard key={x.key} x={x} one={one} /> : <ShowCard key={x.key} x={x} one={one} g={glance.get(x.key)!} />))}
         <button type="button" data-games-all onClick={() => openStartGame({ couchId: couch?.id ?? null })} className={`${CARD} items-center gap-1 text-left ${items.length ? "w-[104px]" : "!h-14 w-full justify-between"}`}>
           <span className="text-body-small font-bold leading-snug">All your games</span>
           <ChevronRight className="ml-auto size-5 flex-none text-muted-foreground" aria-hidden />
@@ -100,12 +101,12 @@ function ShowCard({ x, g, one }: { x: Extract<YourItem, { kind: "show" }>; g: Hu
 }
 
 /** A sport's longer game: a season, a week's picks. Its place is said as its league says it, held where its scores are. */
-function SportCard({ x, g, one }: { x: Extract<YourItem, { kind: "sport" }>; g: HubGame | undefined; one: boolean }) {
+function SportCard({ x, one }: { x: Extract<YourItem, { kind: "sport" }>; one: boolean }) {
   return (
     <NavLink href={paths.gamePage(x.game.seasonId, x.game.leagueId)} data-games-one={x.game.leagueId} className={`${CARD} ${wide(one, "w-[238px]")}`}>
       <Words
-        name={g?.name ?? x.game.what ?? ""}
-        under={x.game.what && x.game.what !== g?.name ? x.game.what : g?.label}
+        name={x.game.name ?? x.game.what ?? ""}
+        under={x.game.what && !x.game.name?.includes(x.game.what) ? x.game.what : x.game.season}
         line={x.due.length ? <Due>{x.due[0].text}</Due> : quiet(<SportGlanceLine league={x.league} leagueId={x.game.leagueId} fallback={null} />)}
         end={<SportGlanceChip league={x.league} leagueId={x.game.leagueId} />}
       />
@@ -123,9 +124,12 @@ function MatchupCard({ x, one, couch, now }: { x: Extract<YourItem, { kind: "mat
   const n = x.games.length;
   const said = x.games.map((y) => glances.get(y.leagueId)).filter((y) => y !== undefined);
   const s = scores({ id: x.event, league: x.league, at: g?.at ?? x.at, final: g?.final ?? false, state: g?.final ? "post" : x.at && Date.parse(x.at) <= now ? "in" : "pre" });
-  // The count is the card's end, so its line says only how they stand.
-  const line = said.length ? matchupWords(said, { final: g?.final && s.open }).replace(/^\d+ games · /, "").replace(/(^|· )game score hidden$/i, "$1score hidden") : "";
-  const words = line.charAt(0).toUpperCase() + line.slice(1);
+  // The count is the card's end, so its line says only how they stand; one game's own words, whole, before that its score is hidden.
+  const all = said.length ? matchupWords(said, { final: g?.final && s.open }) : "";
+  const line = (n === 1 ? all.replace(/ · game score hidden$/, "") : all.replace(/^\d+ (games|picks?) · /, "")).replace(/^game score hidden$/i, "score hidden");
+  // In the room beside the count: past it, the last thing it says, whole.
+  const fits = line.length > 22 ? line.split(" · ").at(-1)! : line;
+  const words = fits.charAt(0).toUpperCase() + fits.slice(1);
   // Both names whole, or both short: never half of one.
   const what = x.what.length > 22 && g?.sides.length === 2 ? g.sides.map((y) => y.abbreviation ?? y.short).join(" at ") : x.what;
   const first = x.games[0];

@@ -2,14 +2,18 @@
 // one matchup one card between them (organize by the game: a draft, Squares and a pick'em on Texans at Eagles are one place to be), a
 // sport's longer game (a season, a week's Pick'em) a card of its own. Pure, for its test.
 //
-//   1. what needs you, by when it closes, and what's on today, by when it starts: one that's on or just over leads them
+//   1. what's on, the latest to start first; then what needs you, by when it closes, and what's on later today, by when it starts; then what's just over
 //   2. a matchup tomorrow
 //   3. the rest of your games, as they come
 //   4. matchups further off, the next three
 
 const HOUR = 3_600_000;
+/** A game's on this long from its start, for the row's order: whether it's over is never said by it (a held one's place would tell). */
+const ON_FOR = 4.5 * HOUR;
 /** A matchup stays by tonight's games this long past its start: its end, and the morning after a late one. */
 const AFTER = 16 * HOUR;
+/** Before, or after, any time a card has. */
+const AGES = 1e15;
 /** Matchups further off than tomorrow in the row; the rest are on the whole list. */
 const LATER = 3;
 
@@ -18,6 +22,10 @@ export interface RowGame {
   seasonId: string;
   /** What it's on: "Texans at Eagles". */
   what: string | null;
+  /** A sport's, by what you do in it: "Week 16 picks". */
+  name?: string;
+  /** The league it's in, as its season is named ("NFL"). */
+  season?: string;
 }
 export interface RowTimes {
   leagueId: string;
@@ -78,7 +86,10 @@ export function yourRow(o: { shows: RowGame[]; sports: RowGame[]; times: RowTime
     const near = m.live || (at <= now && at >= now - AFTER) || sameDay(at, now);
     const tomorrow = sameDay(at, now + 24 * HOUR);
     const item: YourItem = { kind: "matchup", key: m.event, league: m.league, event: m.event, what: m.games.find((g) => g.what)?.what ?? "", at: Number.isNaN(at) ? null : new Date(at).toISOString(), games: m.games, due };
-    put(item, near || due.length ? 1 : tomorrow ? 2 : 4, near ? at || now : due.length ? closes(due) : at || Infinity);
+    // Begun: the latest first, ahead of everything still to come; one that's likely over, after it.
+    const begun = near && at <= now;
+    const when = begun ? (now - at < ON_FOR ? now - at - AGES : now - at + AGES) : near ? at || now : due.length ? closes(due) : at || Infinity;
+    put(item, near || due.length ? 1 : tomorrow ? 2 : 4, when);
   }
   for (const g of o.shows) {
     const due = dueOf([g.leagueId]);

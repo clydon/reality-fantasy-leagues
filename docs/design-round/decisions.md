@@ -6944,3 +6944,14 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - Decided by: the cold read (somebody who'd never seen it, read as Grandma and as the data lover)
 - Why: she thought she was in a game with strangers and coming second; he took the place for his own. "If you three had played · made up" is over every replay on the wall.
 - With it: pretend money is called that; nothing that wants a season is dealt with two episodes to go; a game just made reads as it stands, and asks "Have you started watching?" only once you go to change your pick.
+
+## 2026-12-23 · Your sports games are in Games' row by their matchup, and tonight decides the order
+- Decided by: the main session (the merge had left them off: "on a Thursday night somebody with a draft, Squares and a pick'em on Texans at Eagles can't find them"), after the user's "organize by the game" (2026-12-06)
+- How: one card a matchup, both marks, when it's played, how many games of yours, how they stand (never that it's on or over where its score is held). On now first, the latest to start leading; then what closes and what starts tonight by the clock, a show's and a sport's alike; then what's just over; tomorrow's; your other games; three further off. A tap opens the matchup.
+- A sport's longer game (a week's picks, a season) is a card too; it was there only while it needed you.
+- Rejected: a second row for sports (two places to look on the night both are due); a card a game (twelve cards of one evening).
+
+## 2026-12-23 · Start a game offers nothing whose next move has no screen
+- Decided by: the main session, from the dead-code list ("Alive and broken")
+- How: one list, `start-gallery/no-screen.js`, read by the gallery's check, its changes, the bot's menu and manual; the screens are BACKLOG 750 to 754. Asked for by name, a rotating host or a keeper league says it isn't ready and offers the closest.
+- Your own question on a show is a yes or no, or a person, about one of the show's moments, which research settles. On a sport it isn't offered: nothing could settle it.
