@@ -147,7 +147,7 @@ async function write(page, all) {
   const whole = [...reach(entry, ["import-statement", "dynamic-import"])];
   const first = [...reach(entry, ["import-statement"]), ...whole.filter((f) => page.ahead.some((a) => a.test(path.basename(f))))];
   const js = whole.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
-  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$/.test(x)).map(([x]) => path.join(ROOT, x))))];
+  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$|^src\/front\/season\.json$/.test(x)).map(([x]) => path.join(ROOT, x))))];
   let css = await styles(used, js, page.css);
 
   // The fonts, by their contents' name, so a phone keeps them for good.

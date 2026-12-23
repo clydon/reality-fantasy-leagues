@@ -61,7 +61,17 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
 - **Games played back for the wall** (2026-12-23, branch `games-page`, not released): the first time somebody opens Games or Start a game on a show, the server plays its season back as
   eleven kinds of game, one at a time in a process of its own at the lowest priority: 135 MB while one plays (1 to 13 seconds of the core each), 8 seconds' rest between, so about four minutes a season for a size of couch, and
-  again after each episode when someone looks. Kept in `what_ifs`, 3 to 40 KB a run, about 80 KB a season for each size of couch: 10 seasons and three sizes are 2.4 MB in Neon. `WHAT_IFS=off` in the app's settings stops it;
+  again after each episode when someone looks. **Measured on a machine the live one's size** (2026-12-23, `scripts/dev-test/cold-wall.js`: a built release in a
+  container on 1/3.2 of a core, 555 MB free with the app up, 16 ms to the database, the wall opened cold while Home and a show were asked for without a pause):
+  | | The Traitors 3, a couch of 3 | The Challenge 42, a couch of 3 | The Traitors 3, a couch of 6 |
+  |---|---|---|---|
+  | The first kind in, and all eleven | 56 s, 5 min 10 s | 101 s, 4 min 35 s | 49 s, 6 min 25 s |
+  | The slowest kind | Knockouts, 18 s | Picks for points, 8 s | Betting pool, 40 s |
+  | The app and a replay together, of | 535 of 865 MB | 521 of 861 MB | 621 of 887 MB |
+  | Home, before and meanwhile (the middle one; the slowest tenth) | 1.4 s, 1.5 s; 1.6 s, 2.3 s | 2.9 s, 1.6 s; this PC was busy before it began | 1.7 s, 1.6 s; 2.3 s, 2.4 s |
+
+  Nothing was stopped, no swap was used, nothing was killed for memory. The heap, the eight seconds' rest and the eleven kinds stay as they are; the longest a kind may take went
+  from 90 seconds to 180, for a core that has used up its burst (1/8 of one). What it can't say: how the real machine's burst holds. Kept in `what_ifs`, 3 to 40 KB a run, about 80 KB a season for each size of couch: 10 seasons and three sizes are 2.4 MB in Neon. `WHAT_IFS=off` in the app's settings stops it;
   what's kept still shows. Watch the machine's memory the first evening it's live (`scripts/server/status.sh`).
 - **Pages kept on the phone** (PLAN-speed step 2, not released yet): a show's pages are kept in the browser (IndexedDB `gys-kept`, about 0.4 MB
   a show, six shows), nothing on the server but migration 0493's `user_hidden_again` (and 0496's, a sports game watched behind live): a row each time something is hidden from a person

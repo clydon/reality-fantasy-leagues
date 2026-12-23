@@ -6955,3 +6955,14 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - Decided by: the main session, from the dead-code list ("Alive and broken")
 - How: one list, `start-gallery/no-screen.js`, read by the gallery's check, its changes, the bot's menu and manual; the screens are BACKLOG 750 to 754. Asked for by name, a rotating host or a keeper league says it isn't ready and offers the closest.
 - Your own question on a show is a yes or no, or a person, about one of the show's moments, which research settles. On a sport it isn't offered: nothing could settle it.
+
+## 2026-12-23 · The front page plays a season with the app's real card, kept as markup
+- Decided by: Claude, on the main session's brief (Survivor 49, nobody real, nothing asked of our server)
+- How: Knockouts, since its picture is the plainest (the lowest falls) and names nobody on the show, so it can't tell somebody who hasn't watched. The engine played it on the real results; the card's markup is kept at each step and one is turned into the next in place. 3 KB, against the 40 KB allowed.
+- It stops with two left and an episode to go: what's open is the reason to start one.
+- Rejected: the app's card bundled into the page (its reads, its session and some hundreds of KB with it); a film of it (heavier, no sharper than the phone, and it can't have your own animal in it).
+
+## 2026-12-23 · A first game is asked of somebody whose couch is made, never of somebody alone
+- Decided by: Claude
+- Why: a game lives on a couch, and somebody who said "Just me for now" has none; making one behind that answer would be an answer to another question. Home's one next thing already asks them, and says so as it makes it.
+- How: `/start/4`, the ready card with only games one person's first move starts, and no computer players in the seats: the first game is theirs and their people's.

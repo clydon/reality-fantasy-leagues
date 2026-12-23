@@ -51,8 +51,11 @@ by your own mark (`what_ifs.happens`), so no card stands still. The show is the 
 | Memory: a process playing seventeen | 258 to 372 MB | too much beside the app |
 | Kept | 3 to 12 KB a kind (Survivor's largest 40 KB) | about 80 KB a season for a couch of three |
 
+**Tried on a machine the live one's size** (HOSTING.md has the table): the first kind is in about a minute after somebody opens the wall on a new show, all eleven in five to six and a
+half with the app busy the whole time, 40 seconds the slowest, 621 MB of 887 at the most, and Home answers as it did.
+
 **Chosen: made on the server, when somebody first opens the wall on a show, one kind at a time in a process of its own at the lowest priority, 8 seconds' rest between, and kept in a table for
-everybody** (`what_ifs`, migration 0498; `src/lib/server/what-ifs.ts`). Eleven kinds are in within about four minutes on the server and the first within ten seconds or so.
+everybody** (`what_ifs`, migration 0498; `src/lib/server/what-ifs.ts`). Eleven kinds are in within about six minutes on the server and the first within a minute or so.
 Nothing's made for a show nobody opens, and after an episode the next look asks for it again while the last one still shows.
 
 - **A run belongs to nobody.** It's made for a season, a kind and a number of seats, its people named Seatone and Seattwo; each couch's names and faces go on as it's read, you first,
@@ -74,7 +77,8 @@ SELECT coalesce(detail->'made'->>'door', 'elsewhere') AS door, count(*) FROM lea
 ### The seam for the front door's session
 
 `ReadyCard` (`src/new/couch/ready/ready-card.tsx`) draws a game and its first move and reads nothing: hand it the question, the people and what to do with the move. `Replay` (`src/new/play/replay.tsx`) is a kind played back
-on a season; signed out there's no couch or mark to cut it at, so a finished season would need choosing on the desk first.
+on a season; signed out there's no couch or mark to cut it at, so the front page has a file of its own: that card, drawn an episode at a time over Survivor 49 and
+kept as markup (`src/front/season.tsx`; `scripts/play/keep-season.js` makes it).
 
 ## Where it runs
 

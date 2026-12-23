@@ -8,6 +8,7 @@
 //     tap     a tap before the page's code has come
 //     votes   who goes home: right, wrong, and the count
 //     pace    two friends a night apart: the one behind is told nothing, in the page's text too
+//     season  a season played by the app's own card: to its end, again, at once with less motion, and nobody on that show named
 //     back    come back: as you left it, and nothing asked twice
 //     keys    the keyboard alone, and what a screen reader is told
 //     still   less motion asked for: the end at once
@@ -144,6 +145,29 @@ const CHECKS = {
         const saw = await p.evaluate(() => ({ how: document.querySelector("[data-show]").dataset.show, labels: [...document.querySelectorAll("[data-vote]")].map((e) => e.getAttribute("aria-label")) }));
         ok(saw.how === (g.id === NIGHT.out ? "won" : "lost") && GOT.every((x) => saw.labels.some((l) => l.startsWith(`${x.name}, ${x.votes} votes${x.id === NIGHT.out ? ", voted out" : ""}`))), `${g.name}: ${saw.how}, the votes as they were`, saw);
       });
+  },
+  season: async () => {
+    const kept = require("../../src/front/season.json");
+    for (const motion of ["on", "reduce"])
+      await visit(
+        async (p, asked) => {
+          await here(p);
+          ok(!asked.some((u) => /season-/.test(u)), "its card isn't asked for with the question");
+          await p.locator(".fd-season").scrollIntoViewIfNeeded();
+          await p.locator(".fd-season-card").scrollIntoViewIfNeeded();
+          const from = Date.now();
+          await p.waitForSelector('[data-season="played"]', { timeout: 20_000 });
+          const card = () => p.locator(".fd-season-card").evaluate((e) => e.textContent);
+          const took = Date.now() - from;
+          ok(motion === "reduce" ? took < 1500 : took < 9000, `${motion === "reduce" ? "less motion: at its end" : "played"} in ${(took / 1000).toFixed(1)} s`);
+          ok((await card()).includes(`Episode ${kept.to}`) && kept.gone.every((g) => g.name), "it ends with two left", await card());
+          await p.locator("[data-season-again]").click();
+          if (motion === "on") ok(!(await card()).includes(`Episode ${kept.to}`), "again, from the start");
+          await p.waitForSelector('[data-season="played"]', { timeout: 20_000 });
+        },
+        { motion }
+      );
+    ok(!GOT.some((g) => JSON.stringify(kept).includes(g.name)) && !/Savannah|Sage|Sophi|Kristina|Soph/.test(JSON.stringify(kept)), "nobody on that season is in it");
   },
   pace: () =>
     visit(async (p) => {

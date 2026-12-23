@@ -95,3 +95,6 @@ html[data-signups="open"] [data-when]:not([data-when="open"]), html[data-signups
   .fd-part .fd-say > p { max-width: 30em; }
   .fd-foot { max-width: 1180px; margin-top: 40px; }
 }
+/* The season: the app's own card, its room kept till it's come. */
+.fd-season-card { min-height: 306px; }
+@media (min-width: 900px) { .fd-season { padding: 112px 0; } .fd-season .fd-say { padding: 0; } .fd-season .fd-thing { padding: 0; } }
