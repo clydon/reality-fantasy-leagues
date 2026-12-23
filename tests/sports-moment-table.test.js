@@ -92,6 +92,17 @@ test("Squares' pay held for your own clock: kept till the next period's first pl
   assert.equal(shownAt(kept, null, behind(0, 0, 0)), kept);
 });
 
+test("a final you were behind on waits in the bell till you catch up, or the next morning (lane 6 part 65)", () => {
+  const w = { events: ["1", "2"], morning: 900 };
+  const { waitedAt } = jiti("../src/lib/sports/moment-table.ts");
+  const all = (ids) => (e) => ids.includes(e);
+  assert.equal(waitedAt(100, w, all(["1"]), () => null, 500), null, "behind on one of its games");
+  assert.deepEqual(waitedAt(100, w, all([]), (e) => ({ 1: 300, 2: 450 })[e], 500), { at: 450, waiting: false }, "caught up: new from the last one");
+  assert.deepEqual(waitedAt(100, w, all(["1"]), () => null, 1000), { at: 900, waiting: true }, "still behind the next morning: that it's there to see");
+  assert.deepEqual(waitedAt(100, w, all([]), () => 1500, 1600), { at: 900, waiting: false }, "caught up after it: the same line, where it was");
+  assert.deepEqual(waitedAt(100, w, all([]), () => null, 500), { at: 100, waiting: false }, "live again");
+});
+
 test("a week's Pick'em at your moment: the slate's tally over the finals you've seen, this game at your moment (lane 6 part 34)", () => {
   const { weekShare, tableAtMoment } = jiti("../src/lib/sports/moment-table.ts");
   // Three games: g1 final (BUF won), g2 final (DAL won) but held for you, g3 this game, on now.
@@ -179,4 +190,24 @@ test("a season's picks wait at the week before the first game you're behind on; 
   assert.equal(waitsBefore([row({ taped: true })], now), 4, "watched as if live, no clock kept yet");
   assert.equal(waitsBefore([row({ clock: clock(90) }), row({ episode: 1, clock: clock(300, false) })], now), 0, "two at once: before the earlier");
   assert.equal(waitsBefore([], now), null);
+});
+
+test("walked off with the clock running, you're where you left it, not where the clock ran on to by itself (lane 6 parts 64 and 65)", () => {
+  const { behindAt, seenAt, waitsBefore } = jiti("../src/lib/sports/moment-table.ts");
+  const MIN = 60_000;
+  const now = Date.parse("2026-12-20T20:00:00Z");
+  // Left two hours ago, 90 minutes behind, the clock running; the game ended an hour ago. By itself the clock is past the end by now.
+  const wall = now - 120 * MIN;
+  const at = wall - 90 * MIN;
+  const clock = { mode: "synced", at, wall, running: true };
+  const place = { mode: "synced", moment: at, wall, running: true };
+  const finalAt = now - 95 * MIN;
+  assert.equal(behindAt(clock, place, finalAt, now), false, "the clock alone says he's past it");
+  assert.equal(seenAt(place, now), wall);
+  assert.equal(behindAt(clock, place, finalAt, seenAt(place, now)), true);
+  const row = { episode: 5, clock, place, taped: false, startsAt: now - 400 * MIN, finalAt };
+  assert.equal(waitsBefore([row], now), 4, "his picks wait");
+  // Seen with it up ten minutes ago, he's watching: his clock counts to now. No place kept: the clock's own word.
+  assert.equal(seenAt({ wall: now - 10 * MIN }, now), now);
+  assert.equal(seenAt(null, now), now);
 });

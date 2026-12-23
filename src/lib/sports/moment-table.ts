@@ -62,10 +62,16 @@ export interface BehindRow {
   finalAt: number | null;
 }
 
+/** Away from a game longer than this, you aren't watching it now (the watch along's Welcome back: watch-from.tsx AWAY_MS). */
+const WATCHING_MS = 15 * 60_000;
+/** The time to read someone's clock on a game at. Gone longer than that with it left running, you're where you left it, as the page's own
+ *  words say ("You're at Q2 6:10"): the clock ran on to the end by itself, and the bell and the game's page told how it ended. */
+export const seenAt = (place: { wall: number } | null | undefined, now: number): number => (place && now - place.wall >= WATCHING_MS ? place.wall : now);
+
 /** The mark a season's picks wait at for someone behind live on its games: the week before the first of them, as someone holding that
  *  week's scores reads it; null when they're behind on none. */
 export function waitsBefore(rows: BehindRow[], now: number): number | null {
-  const held = rows.filter((r) => (r.startsAt === null || r.startsAt <= now) && (r.taped || behindAt(r.clock, r.place, r.finalAt, now)));
+  const held = rows.filter((r) => (r.startsAt === null || r.startsAt <= now) && (r.taped || behindAt(r.clock, r.place, r.finalAt, seenAt(r.place, now))));
   return held.length ? Math.max(0, Math.min(...held.map((r) => r.episode)) - 1) : null;
 }
 
@@ -88,6 +94,24 @@ export function periodEndAt(plays: { at?: string | number | null; period: number
 export function shownAt(kept: number, until: { event: string; at: number } | null, yours: { moment: number; reached: (m: number) => number } | undefined): number | null {
   if (!until || !yours) return kept;
   return yours.moment < until.at ? null : Math.max(kept, yours.reached(until.at));
+}
+
+/** A final kept from someone behind live on one of its games as it ended: `events` theirs to catch up on, `morning` when it's said anyway. */
+export interface Waits {
+  events: string[];
+  morning: number;
+}
+
+/**
+ * When a final's line shows in the bell of someone who was behind on it as it ended (lane 6 part 65; the main session, 2026-12-22: "a late
+ * notice costs nothing, an early one spoils it"), and whether it may only say that it's over. Not before they've caught up on every
+ * game of it (`behind` false: their clock at its end, live again, or the score shown), new from when they did (`caught`); still behind the
+ * next morning, from then, as a line that says it's there to see. Null while it waits.
+ */
+export function waitedAt(kept: number, w: Waits, behind: (event: string) => boolean, caught: (event: string) => number | null, now: number): { at: number; waiting: boolean } | null {
+  if (w.events.some(behind)) return now < w.morning ? null : { at: Math.max(kept, w.morning), waiting: true };
+  const at = Math.max(kept, ...w.events.map((e) => caught(e) ?? 0));
+  return { at: Math.min(at, Math.max(kept, w.morning)), waiting: false };
 }
 
 /**

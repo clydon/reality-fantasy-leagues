@@ -286,6 +286,14 @@ function leftOf(league: string, game: LiveGame, clock: GameClock, wall: number):
   return { moment, words, mode: clock.mode === "live" ? "live" : "synced", running: clock.mode === "live" || (clock.mode === "synced" && clock.running) };
 }
 
+/** Back after a while away with the clock left running: where you left it, which Welcome back holds the game under until you say; else null. */
+function awayOn(event: string, clock: GameClock | null): { ms: number; left: Left } | null {
+  const was = readLeft(event);
+  if (!was || !clock || was.moment == null || !was.running) return null;
+  const runs = clock.mode === "live" || (clock.mode === "synced" && clock.running);
+  return runs && Date.now() - was.wall >= AWAY_MS ? { ms: Date.now() - was.wall, left: was } : null;
+}
+
 const halfName = (inning: number, half: "top" | "bottom") => `${half === "top" ? "Top" : "Bottom"} ${ordinalOf(inning)}`;
 
 function SportLive({ league, event, goLive: openLive = false, onClose }: { league: string; event: string; goLive?: boolean; onClose: () => void }) {
@@ -390,13 +398,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const heldAsk = hidden;
   // Back after a while away with the clock running (BACKLOG 306): held under Welcome back until you say. Read as the view opens
   // (the app opened again on it) and as the page comes back (below).
-  const [away, setAway] = useState<{ ms: number; left: Left } | null>(() => {
-    const was = readLeft(event);
-    const c = readClock(key);
-    if (!was || !c || was.moment == null || !was.running) return null;
-    const runs = c.mode === "live" || (c.mode === "synced" && c.running);
-    return runs && Date.now() - was.wall >= AWAY_MS ? { ms: Date.now() - was.wall, left: was } : null;
-  });
+  const [away, setAway] = useState(() => awayOn(event, readClock(key)));
   // Where you'd got to when you skipped to the end (the recap's "You stopped here").
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   // Nothing ticks but your own clock while it runs (the game's own clock stops and starts; a play arrives at its broadcast gap).
@@ -427,20 +429,25 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     };
   }, [running]);
   // Your account's clock arriving after the view opened (place.ts usePlacesSync: a new phone opened straight to the watch along) is
-  // taken up while you hold none here, so the view resumes where your other phone left off instead of asking Watch from.
+  // taken up while you hold none here, so the view resumes where your other phone left off instead of asking Watch from; left a while ago
+  // with it running, under Welcome back, as on that phone (it had run on to the end by itself and told the whole game).
   const places = useLeftPlaces();
   const [placesSeen, setPlacesSeen] = useState(places);
   if (places !== placesSeen) {
     setPlacesSeen(places);
     const c = kept ? null : readClock(key);
-    if (c) setKept(c);
+    if (c) {
+      setKept(c);
+      setAway(awayOn(event, c));
+    }
   }
   // Where you are, kept as you leave (place.ts): the page hidden or closed, and every 15 s while it's up. Coming back to it, the time
   // you were away is read before anything newer is drawn. Only a clock you hold (`kept`): the stand-in live clock of a game still read
   // as to come is nobody's place, and remembering it forgot your account's place, then saved you as live (the NBA live test's repro
-  // of the NFL lane's bug: a new phone, the watch along by its link).
+  // of the NFL lane's bug: a new phone, the watch along by its link). And not under Welcome back: you're where you left it till you say
+  // (lane 6 part 65: the clock had run on past the end meanwhile, so opening it told your pages and the bell you'd seen it all).
   useEffect(() => {
-    if (!game || !clock || !kept) return;
+    if (!game || !clock || !kept || away) return;
     const remember = (hiding = false) => {
       if (!hiding && document.visibilityState !== "visible") return;
       // A game still read as to come (its first read, before the live one) is no reason to forget where you are.
@@ -448,27 +455,28 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       const v = leftOf(league, game, clock, Date.now());
       writeLeft(event, v ? { ...v, wall: Date.now() } : null, { league, flush: hiding });
     };
-    const onVis = () => {
-      if (document.visibilityState === "hidden") return remember(true);
-      const was = readLeft(event);
-      const runs = clock.mode === "live" || (clock.mode === "synced" && clock.running);
-      if (was && runs && was.running && was.moment != null && Date.now() - was.wall >= AWAY_MS) setAway({ ms: Date.now() - was.wall, left: was });
-      remember();
+    // Gone a while, whatever wakes the page first (it's shown again, the 15 s, it's closed, this effect's own end as Welcome back comes up):
+    // your place stays as you left it.
+    const look = (hiding = false) => {
+      const gone = awayOn(event, clock);
+      if (!gone) return remember(hiding);
+      if (!hiding && document.visibilityState === "visible") setAway(gone);
     };
-    const onHide = () => remember(true);
+    const onVis = () => look(document.visibilityState === "hidden");
+    const onHide = () => look(true);
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("pageshow", onVis);
     window.addEventListener("pagehide", onHide);
     remember();
-    const t = window.setInterval(() => remember(), 15_000);
+    const t = window.setInterval(() => look(), 15_000);
     return () => {
-      remember(true);
+      look(true);
       window.clearInterval(t);
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pageshow", onVis);
       window.removeEventListener("pagehide", onHide);
     };
-  }, [game, clock, kept, league, event]);
+  }, [game, clock, kept, away, league, event]);
   // Watching it live here is seeing it (its final shows when it ends, as the strip and the cards do).
   const known = useHideSportsKnown();
   const liveHere = !!game && game.status !== "pre" && clock?.mode === "live" && !away && !heldAsk;
@@ -477,13 +485,14 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   }, [known, liveHere, event]);
   // Watched to the end on your own clock: its score is yours now everywhere (it was "I've watched it"; reaching the end is having
   // watched it), and nothing's kept to come back to.
-  const endedOnClock = !!game && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= momentOf(clock, now));
+  const endedOnClock = !!game && !away && clock?.mode === "synced" && (game.final || game.status === "post") && game.plays.every((p) => p.final || (playMoment(p) ?? -Infinity) <= momentOf(clock, now));
   useEffect(() => {
-    if (!endedOnClock) return;
+    // (Not on a tick that comes in before the page knows it was away.)
+    if (!endedOnClock || awayOn(event, clock)) return;
     showScore(event, league);
     if (recording) void setRecording(event, league, false);
     writeLeft(event, null, { league });
-  }, [endedOnClock, event, league, recording, setRecording]);
+  }, [endedOnClock, clock, event, league, recording, setRecording]);
   // The screen stays on (WATCHING, AFTER): one hold until the game's over at your moment, then the shorter one.
   const overForYou = endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post"));
   useWakeLock(!overForYou, WATCHING);

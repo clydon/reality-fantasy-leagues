@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
 import { toast } from "../ui/toast";
-import { useLeftPlaces, type Left } from "./place";
+import { onBehind, useLeftPlaces, type Left } from "./place";
 
 // Sports scores too (docs/PLAN-start-a-game-gpt.md, "Sports spoilers: Hide scores" and the user's calls of 2026-11-09): with it
 // on, a game that has begun says only when it started (never live or final, its clock, period, overtime, score, winner or a team's
@@ -172,6 +172,31 @@ export function seenBefore(id: string): boolean {
   seenAtLoad ??= new Set(Object.keys(seenStore()));
   return seenAtLoad.has(id) && !read().has(id);
 }
+
+/** Behind on it now, on your own clock: seen by watching it live no longer counts. A score you asked for is your account's, and stays. */
+function forgetSeen(id: string) {
+  const s = new Set(read());
+  if (s.delete(id)) {
+    shown = s;
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify([...s]));
+    } catch {
+      /* private mode: kept in memory for the visit */
+    }
+  }
+  try {
+    const kept = seenStore();
+    if (id in kept) {
+      delete kept[id];
+      localStorage.setItem(SEEN, JSON.stringify(kept));
+    }
+  } catch {
+    /* storage off */
+  }
+  if (seenAtLoad?.has(id)) seenAtLoad = new Set([...seenAtLoad].filter((x) => x !== id));
+  listeners.forEach((l) => l());
+}
+onBehind(forgetSeen);
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

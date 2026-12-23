@@ -3,7 +3,8 @@
 // kept 3 days (nobody comes back to a game much past that); now and then the older rows go.
 import { HttpError, pool } from "@/lib/server/db";
 import { once } from "@/lib/server/request-once";
-import { behindAt, ownMoment, waitsBefore, type BehindRow } from "@/lib/sports/moment-table";
+import { behindAt, ownMoment, seenAt, waitsBefore, type BehindRow, type Waits } from "@/lib/sports/moment-table";
+import { morningAfter } from "@/lib/sports/morning-after";
 
 export interface PlaceRow {
   game: string;
@@ -66,7 +67,8 @@ export async function setPlace(userId: string, body: { game?: unknown; league?: 
  * to someone a quarter behind): a place kept with a synced clock whose moment now hasn't reached the game's final. The final's moment
  * isn't kept, so its final_at stands for it (the end came before the job marked it final: an upper bound); the app forgets the place
  * and shows the score as your clock reaches the end (live-view.tsx endedOnClock), sooner. A game not final yet: behind while the
- * clock's yours.
+ * clock's yours. Walked off with the clock running, you're where you left it (moment-table.ts seenAt), as your pages have it. One you're
+ * watching as if live (recordings.ts) waits until you've watched it, a clock kept or not: the phone holds its score, so the bell does.
  */
 export async function behindOn(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Set<string>> {
   if (!events.length) return new Set();
@@ -75,9 +77,23 @@ export async function behindOn(userId: string, events: string[], now = Date.now(
        FROM sports_places p WHERE p.user_id = $1 AND p.game_id = ANY($2::text[]) AND p.updated_at > now() - interval '${KEEP}'`,
     [userId, events]
   );
-  const out = new Set<string>();
-  for (const r of rows) if (behindAt(clockOf(r.clock) as never, placeOf(r.place), r.final_at ? new Date(r.final_at).getTime() : null, now)) out.add(String(r.game_id));
+  const { rows: taped } = await db.query("SELECT game_id FROM sports_recordings WHERE user_id = $1 AND game_id = ANY($2::text[])", [userId, events]);
+  const out = new Set<string>(taped.map((r) => String(r.game_id)));
+  for (const r of rows) {
+    const place = placeOf(r.place);
+    if (behindAt(clockOf(r.clock) as never, place, r.final_at ? new Date(r.final_at).getTime() : null, seenAt(place, now))) out.add(String(r.game_id));
+  }
   return out;
+}
+
+/** What a final's line waits for in the bell of someone behind live on some of its games as it ends (moment-table.ts waitedAt), or null. A
+ *  game whose score they've shown isn't one, wherever their clock on it is. */
+export async function waitsFor(userId: string, events: string[], now = Date.now(), db: { query: typeof pool.query } = pool): Promise<Waits | null> {
+  const behind = await behindOn(userId, events, now, db);
+  if (behind.size) for (const r of (await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [userId, [...behind]])).rows) behind.delete(String(r.event_id));
+  if (!behind.size) return null;
+  const { rows } = await db.query("SELECT tz FROM user_settings WHERE user_id = $1", [userId]);
+  return { events: [...behind], morning: morningAfter(now, rows[0]?.tz) };
 }
 
 /**
@@ -95,10 +111,11 @@ export async function momentsOn(userId: string, events: string[], now = Date.now
   for (const r of rows) {
     const clock = clockOf(r.clock) as { mode: string; at?: number; wall?: number; running?: boolean } | null;
     const place = placeOf(r.place);
-    const moment = ownMoment(clock, place, now);
+    const seen = seenAt(place, now);
+    const moment = ownMoment(clock, place, seen);
     if (moment === null) continue;
     const [at, wall, running] = clock?.mode === "synced" ? [clock.at!, clock.wall!, !!clock.running] : [place!.moment!, place!.wall, place!.running];
-    out.set(String(r.game_id), { moment, reached: (m) => Math.min(now, running ? wall + Math.max(0, m - at) : wall) });
+    out.set(String(r.game_id), { moment, reached: (m) => Math.min(seen, running ? wall + Math.max(0, m - at) : wall) });
   }
   return out;
 }
