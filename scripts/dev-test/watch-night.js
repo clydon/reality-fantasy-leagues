@@ -389,8 +389,10 @@ class Real {
       await wait(2_500);
       await this.shut();
     } else if (what === "here") {
-      await this.press("[data-host-people]");
-      await wait(1_100);
+      await this.press("[data-you-bar]");
+      await wait(900);
+      await this.press('[data-tab-of="here"]');
+      await wait(900);
       await this.frame("tapped how many are here");
       await wait(2_000);
       await this.shut();
@@ -667,7 +669,7 @@ class Real {
     const end = until ? (game.plays.find((x) => x.period > until)?.at ?? game.end) : game.end;
     const tell = setInterval(() => console.log(`  ${JSON.stringify(night.clock())} ${night.watcher.s.calls.length} questions, ${night.watcher.s.who.filter((w) => w.line === "here" && !w.out).length} here, ${(os.freemem() / 2 ** 30).toFixed(1)} GB free`), 60_000);
     while (Date.now() < end + FEED_MS + 25_000) await wait(500);
-    if (until) (await sam.body.press("[data-host-people]"), await wait(500), await sam.body.press("[data-end-all]"), await wait(500), await sam.body.press('[data-btn="end-it"]'));
+    if (until) (await sam.body.press("[data-you-bar]"), await wait(500), await sam.body.press('[data-tab-of="here"]'), await wait(500), await sam.body.press("[data-end-all]"), await wait(500), await sam.body.press('[data-btn="end-it"]'));
     await wait(until ? 9_000 : 45_000);
     over = true;
     clearInterval(tell);

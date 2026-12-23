@@ -168,7 +168,7 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
               disabled={z.phase !== "ask"}
               onClick={() => onPick(i as 0 | 1)}
               style={{ clipPath: CUT[i], background: right ? "color-mix(in oklab, var(--good) 34%, #0b1018)" : wrong ? "#0f141e" : on ? "#3a4457" : "#141a26" }}
-              className={`relative flex ${small ? "h-[58px]" : "h-[70px]"} min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:shadow-[inset_0_0_0_3px_#fff] focus-visible:outline-none ${i ? "-ml-[11px] flex-row-reverse pl-7 pr-3 text-right" : "pl-3 pr-6"} nd-press`}
+              className={`relative flex ${small ? "min-h-[58px]" : "min-h-[70px]"} py-1.5 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:shadow-[inset_0_0_0_3px_#fff] focus-visible:outline-none ${i ? "-ml-[11px] flex-row-reverse pl-7 pr-3 text-right" : "pl-3 pr-6"} nd-press`}
             >
               <span aria-hidden className={`absolute inset-x-0 top-0 z-10 block ${right ? "h-1 bg-good" : on ? "h-1 bg-white" : "h-px bg-white/50"}`} />
               {/* The floor swings down from under them, with its own words beneath: never a hole beside the answer. */}

@@ -64,7 +64,7 @@ const ours = {
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
     if (FAST !== 1)
-      b.onLoad({ filter: /[\/](call-prompt|use-room)\.ts$/ }, (a) => ({
+      b.onLoad({ filter: /[\\/](call-prompt|use-room)\.ts$/ }, (a) => ({
         loader: "ts",
         contents: PACED[path.basename(a.path)].reduce((s, name) => {
           const to = s.replace(new RegExp(`(const ${name} = )([^;]+);`), (_, set, n) => `${set}(${n}) / ${name === "EVERY_MS" ? 4 : FAST};`);

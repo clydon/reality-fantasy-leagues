@@ -3,7 +3,7 @@
 // Round the game, in a room (docs/design-round/guests-shape.md, "A public room's board", "Who's here, and doing something about somebody"; drawn
 // in the lab: play.tsx, board.tsx, people.tsx): one column of what's happening and what everyone says about it, the host's row, the night's one
 // sheet, and how far behind your television is. The field, the question and the points are game.tsx's, as they are for somebody alone.
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, FastForward } from "lucide-react";
 import type { Line, Who } from "../../../rooms/src/protocol";
 import { footballLog, type LogPlay } from "../../lib/sports/football-log";
@@ -139,6 +139,8 @@ function LateLine({ g, id, who, name, now }: { g: Together; id: string; who: str
 type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "drive"; f: Fold } | { k: "part"; words: string } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string });
 /** How much of the night it keeps: enough to scroll back through a few drives and what was said over them. */
 const PLAYS = 60;
+/** Up the column and not touching it this long: they've read it, or a thumb slipped. */
+const READING_MS = 30_000;
 /** The newest plays are a line each. Before them, and before the last thing anybody said, a drive's one line. */
 const NEWEST = 3;
 type Played = Extract<Item, { k: "play" }>;
@@ -174,7 +176,8 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
   const [up, setUp] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const plays = g.plays;
-  const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length).map((a) => a.q.id).join();
+  // Not while the graphic's still saying it, over this.
+  const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && g.up.key === a.q.id)).map((a) => a.q.id).join();
   const lates = g.lates(now);
   const held = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
   const items = useMemo<Item[]>(() => {
@@ -197,6 +200,18 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
     const el = box.current;
     if (el && stuck.current) el.scrollTop = el.scrollHeight;
   }, [items]);
+  /** Back down to what's happening: at a tap, and by itself once they've stopped reading. */
+  const down = useCallback(() => {
+    stuck.current = true;
+    setUp(false);
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+  }, []);
+  const [read, setRead] = useState(0);
+  useEffect(() => {
+    if (!up) return;
+    const id = window.setTimeout(down, READING_MS);
+    return () => window.clearTimeout(id);
+  }, [up, read, down]);
   const at = g.link.time(now);
   const newest = lines.at(-1);
   return (
@@ -208,6 +223,7 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
           const el = e.currentTarget;
           stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
           setUp(!stuck.current);
+          if (!stuck.current) setRead((n) => n + 1);
         }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]"
         tabIndex={0}
@@ -261,11 +277,7 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
         <button
           type="button"
           data-to-newest
-          onClick={() => {
-            stuck.current = true;
-            setUp(false);
-            box.current?.scrollTo({ top: box.current.scrollHeight });
-          }}
+          onClick={down}
           className="nd-press absolute bottom-2.5 left-1/2 z-10 flex h-11 max-w-[80%] -translate-x-1/2 items-center gap-1.5 rounded-full bg-plate pl-4 pr-3.5 text-body-small font-bold text-plate-foreground shadow-[var(--plate-shadow)] focus-visible:outline-2 focus-visible:outline-foreground"
         >
           <span className="min-w-0 truncate">{newest && newest.who !== g.link.s.me && at - g.lineAt(newest) < 60_000 ? `${names.get(newest.who)?.name ?? ""} said something` : "Back to now"}</span>

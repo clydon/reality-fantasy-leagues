@@ -206,7 +206,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
                   {g.behind ? `${g.behind} s behind` : "Live"}
                 </button>
               ),
-              bar: host ? <HostBar here={inIt.length} lost={who.filter((w) => seenOf(w, at).line === "lost").length} asks={s.asks.length} g={g} onPeople={() => setTab("here")} /> : undefined,
+              // Live there's nothing to hurry on: who's here is a tap under the points, as it is for everybody.
+              bar: host && m.game.mode === "back" ? <HostBar here={inIt.length} lost={who.filter((w) => seenOf(w, at).line === "lost").length} asks={s.asks.length} g={g} onPeople={() => setTab("here")} /> : undefined,
               column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">

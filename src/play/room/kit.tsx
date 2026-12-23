@@ -76,7 +76,7 @@ export function CodeSheet({ code, teams, open, onClose, hid, onHide }: { code: s
 
 export function Btn({ children, onClick, red = false, data, disabled = false }: { children: ReactNode; onClick?: () => void; red?: boolean; data?: string; disabled?: boolean }) {
   return (
-    <button type="button" data-btn={data} disabled={disabled} onClick={onClick} className={`nd-press h-12 min-w-0 flex-1 rounded-[3px] px-3 text-row font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground disabled:opacity-45 ${red ? "text-live" : ""}`}>
+    <button type="button" data-btn={data} disabled={disabled} onClick={onClick} className={`nd-press min-h-12 min-w-0 flex-1 rounded-[3px] px-3 py-1 text-row font-bold leading-tight outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground disabled:opacity-45 ${red ? "text-live" : ""}`}>
       {children}
     </button>
   );

@@ -3,7 +3,7 @@
 // The lobby (docs/design-round/guests-shape.md, "One lobby", "The lobby talks"; drawn in the lab: lobby.tsx): one page for everyone in a room
 // before it starts. Whoever runs it has the letters as large as the phone is wide; whoever's come in is told they're in, and who starts it. Then
 // everybody standing on the two teams' ground, trivia, the night's own talk from the first of them in, and Start it.
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Layers2, MessageSquare, Settings2, X } from "lucide-react";
 import { tallest } from "../../../rooms/src/piles";
 import type { Who } from "../../../rooms/src/protocol";
@@ -42,6 +42,12 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const [open, setOpen] = useState(false);
   const [how, setHow] = useState(false);
   const [near, setNear] = useState<string | null>(null);
+  // Who they've tapped, for a few seconds: then the line's the lobby's again.
+  useEffect(() => {
+    if (!near) return;
+    const id = window.setTimeout(() => setNear(null), 7_000);
+    return () => window.clearTimeout(id);
+  }, [near]);
   const [hops, setHops] = useState<Record<string, number>>({});
   const [read, setRead] = useState(0);
   const left = m.started == null ? null : m.started - at;
@@ -68,6 +74,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const tight = quiz && !big && (!tall || who.length > 12);
   // Nobody who's in needs telling how to get in: theirs are small, and large at a tap, to hold up for somebody else.
   const small = !big && (tight || !host);
+  const roomy = !(low && quiz);
   const still = z?.phase === "ask" ? who.filter((w) => z.grey.has(w.id) && w.line === "here" && (z.k < 2 || [1, 2].some((n) => link.s.quiz?.said[z.k - n]?.some((x) => x[0] === w.id)))) : [];
   const wait = still.length > 0 && still.length <= 2 && who.length > still.length ? still.map((w) => (w.id === link.s.me ? "you" : w.name)) : null;
   const top = z?.table[0] && z.table[0].right >= 3 ? z.table[0] : null;
@@ -92,11 +99,17 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
         <div className={`flex items-center justify-between gap-2 px-4 pt-[calc(12px+env(safe-area-inset-top,0px))] ${quiet}`}>
           {/* Tight, whoever runs it knows whose room it is: the letters have the place. */}
           {!(tight && host) && (
-            <span className="flex h-11 min-w-0 flex-1 items-center gap-2.5 text-body font-bold">
-              <span className={host ? "" : "max-[379px]:hidden"}>
-                <Pet id={m.host} size={30} />
-              </span>
-              <span className="min-w-0 truncate">{name}&rsquo;s room</span>
+            <span className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-body font-bold">
+              {(host || roomy) && <Pet id={m.host} size={30} />}
+              {host || roomy ? (
+                <span className="min-w-0 truncate">{name}&rsquo;s room</span>
+              ) : (
+                // No room for it under here: the two things somebody who's just come in has to know.
+                <span data-in className="min-w-0 leading-tight">
+                  <h1 className="truncate text-body font-bold">You&rsquo;re in</h1>
+                  <span className="block truncate text-body-small font-semibold text-white/90">{mine ? "You can start it" : `${name} starts it`}</span>
+                </span>
+              )}
             </span>
           )}
           {small && (
@@ -134,14 +147,14 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
           </>
         ) : (
           <>
-            {small && !(low && quiz) && (
+            {small && roomy && (
               <div data-in className={`px-4 pt-3 ${quiet}`}>
                 <h1 className="type-title gl-44 leading-none">You&rsquo;re in</h1>
                 <p className="gl-20 mt-1.5 font-semibold leading-snug">{mine ? "You can start it" : `${name} starts it when everyone’s here`}</p>
               </div>
             )}
-            <button type="button" data-how onClick={() => setHow(true)} className={`nd-press mx-4 ${low && quiz ? "mt-1" : "mt-2.5"} flex h-11 items-center justify-between gap-3 border-y border-white/25 text-left focus-visible:outline-2 focus-visible:outline-white ${quiet}`}>
-              <b className="min-w-0 truncate text-body font-bold">
+            <button type="button" data-how onClick={() => setHow(true)} className={`nd-press mx-4 ${low && quiz ? "mt-1" : "mt-2.5"} flex min-h-11 items-center justify-between gap-3 border-y border-white/25 py-1.5 text-left focus-visible:outline-2 focus-visible:outline-white ${quiet}`}>
+              <b className="min-w-0 text-body font-bold leading-tight">
                 {gameLine(m.game.teams)}, {whenLine(m.game, now)}
               </b>
               <span className="flex-none text-body-small font-bold underline underline-offset-4">How it works</span>
@@ -170,7 +183,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               </span>
             </span>
           ) : quiz ? (
-            <span className="min-w-0 truncate text-body-small font-semibold text-white/85">Get the most right, get a crown</span>
+            <span className="min-w-0 truncate text-body-small font-semibold text-white/85">Most right gets a crown</span>
           ) : high > 2 ? (
             <span key={high} className="gl-roll" data-high={high}>
               <b className="type-num gl-26">{high}</b> high
@@ -256,7 +269,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
 
 /** Asked while there's time to answer it: a television that's late is told what happened by a phone that isn't. */
 export function HowWatching({ onSay, row = false, className = "" }: { onSay: (late: boolean) => void; /** On one line, where a question has the room. */ row?: boolean; className?: string }) {
-  const b = `nd-press min-w-0 rounded-[3px] bg-white/[.16] font-bold focus-visible:outline-2 focus-visible:outline-white ${row ? "h-11 flex-none px-3 text-body-small" : "h-12 flex-1 px-2 text-row"}`;
+  const b = `nd-press min-w-0 rounded-[3px] bg-white/[.16] font-bold focus-visible:outline-2 focus-visible:outline-white ${row ? "min-h-11 flex-none px-3 text-body-small" : "min-h-12 flex-1 px-2 py-1 text-row leading-tight"}`;
   return (
     <div data-how-watching role="group" aria-labelledby="how-watching" className={`${row ? "flex items-center gap-1.5" : ""} ${className}`}>
       <p id="how-watching" className={row ? "min-w-0 flex-1 text-body-small font-bold leading-tight" : "text-body font-bold"}>
