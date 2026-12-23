@@ -2331,7 +2331,8 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
           <b className="block text-[13.5px]">
             <FitName px={13.5}>{firstName(castOf(x.id)?.name)}</FitName>
           </b>
-          <small className="block truncate text-badge text-muted-foreground">{x.why[0] ?? "—"}</small>
+          {/* Two lines: every one of six read "Zero votes at Rou…". */}
+          <small className="line-clamp-2 text-badge leading-tight text-muted-foreground">{x.why[0] ?? "—"}</small>
         </span>
         <b className={`type-num text-num-row ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</b>
       </button>

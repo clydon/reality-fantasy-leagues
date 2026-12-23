@@ -187,7 +187,7 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
         )}
         {best != null && (
           <span className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-detail text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
-            {ordinal(best)}
+            {/^T/.test(here[0].rank ?? "") ? `Tied ${ordinal(best)}` : ordinal(best)}
           </span>
         )}
         {show.games.length > 0 && <GamesMark due={due} className="relative -mr-1 -mt-0.5 flex-none" />}
