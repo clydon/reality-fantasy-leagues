@@ -5,13 +5,14 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, Send } from "lucide-react";
 import { Wordmark } from "../../ui/bars";
+import { Board, Say, type Moment, type Script } from "./board";
 import { Door } from "./door";
 import { Lobby, LETTERS } from "./lobby";
 import { Code, Play } from "./play";
 import { LAST, Me, quick } from "./me";
 import { Pet } from "./pet";
 import { Bar, Crowd, Fields, Fit, useFilm } from "./room";
-import { answersOf, isBot, strangersOf, type Guest, type Night } from "./night";
+import { answersOf, isBot, roomOf, strangersOf, type Guest, type Night } from "./night";
 import { Tonight, type Watching } from "./tonight";
 
 type Where = "door" | "tonight" | "mine" | "theirs" | "now" | "audience";
@@ -44,25 +45,61 @@ export function Audience({ night }: { night: Night }) {
   );
 }
 
+/** A public room's people: by their animal, and by their name for whoever's signed in. */
+export function publicOf(n: number, bots = 0): Guest[] {
+  const names = roomOf(n);
+  return strangersOf(n, bots).map((g, i) => ([3, 5, 10, 13].includes(i) ? (names[i] ?? g) : g));
+}
+
+/** A public room, inside: the field, the call when there is one, and the board. */
+export function Public({ night, n, script, at, moment, bots = 0, film = false, asking = false }: { night: Night; n: number; script: Script; /** How far into the plays. */ at: number; moment: Moment; bots?: number; film?: boolean; asking?: boolean }) {
+  const t = useFilm(film, 80);
+  const [mine, setMine] = useState<string | null>(null);
+  const room = useMemo(() => publicOf(n, bots), [n, bots]);
+  const tonight = useMemo(() => ({ ...night, calls: night.drop ? [night.drop] : night.calls }), [night]);
+  const calls = useMemo(() => answersOf(tonight, room), [tonight, room]);
+  const still = film && t < 700 ? 101 : at;
+  return (
+    <div data-public={n} className="dark relative h-[100svh] min-h-[600px] overflow-hidden bg-[#06080c] text-white">
+      <Play
+        night={tonight}
+        room={room}
+        calls={calls}
+        k={0}
+        at={asking ? undefined : still + 1}
+        phase={asking ? "ask" : "watch"}
+        board={<Board night={night} room={room.filter((g) => !isBot(g.id))} script={script} film={film} mine={mine} />}
+        say={<Say moment={film && t < 900 ? "close" : moment} onSay={setMine} />}
+        note={bots > 0 ? <Quiet n={n} bots={bots} /> : undefined}
+      />
+    </div>
+  );
+}
+/** Who's here while it's quiet, and which of them are computers. */
+function Quiet({ n, bots, replay = false }: { n: number; bots: number; replay?: boolean }) {
+  return (
+    <p role="status" className="flex flex-none items-center gap-3 border-b border-border px-4 py-3 text-row font-semibold leading-snug">
+      <Pet id="bot:0" size={26} />
+      {replay ? `Sunday’s game from the start, in about 20 minutes. You and ${bots} computer players` : `${n === 1 ? "Just you so far" : `You and ${n - 1} ${n === 2 ? "other" : "others"}`}, with ${bots} computer players till more people come`}
+    </p>
+  );
+}
+
 // ---- on now: tonight's game, with whoever's there ----
 
 /** Straight in, mid-game: everyone there drops onto the field for a moment, then the game, with a question already up. */
-export function Now({ night, n, bots = 0, film = false, replay = false, still = "in" }: { night: Night; n: number; bots?: number; film?: boolean; replay?: boolean; still?: "landing" | "in" | "table" }) {
+export function Now({ night, n, bots = 0, film = false, replay = false, second = false, still = "in" }: { /** The first room's full. */ second?: boolean; night: Night; n: number; bots?: number; film?: boolean; replay?: boolean; still?: "landing" | "in" | "table" }) {
   const t = useFilm(film, 60);
-  const room = useMemo(() => strangersOf(n, bots), [n, bots]);
+  const room = useMemo(() => publicOf(n, bots), [n, bots]);
   const tonight = useMemo(() => ({ ...night, calls: night.drop && !replay ? [night.drop] : night.calls }), [night, replay]);
   const calls = useMemo(() => answersOf(tonight, room), [tonight, room]);
   const come = useMemo(() => (film ? room.slice(0, Math.min(room.length, 6 + Math.floor(t / 24))) : room), [film, t, room]);
+  const [mine, setMine] = useState<string | null>(null);
   const landing = film ? t < 1900 : still === "landing";
   const phase = film ? (t < 2300 ? "watch" : t < 5600 ? "ask" : t < 7600 ? "mine" : "closed") : "ask";
   return (
     <div data-now={landing ? "landing" : phase} className="dark relative h-[100svh] min-h-[600px] overflow-hidden bg-[#06080c] text-white">
-      <Play night={tonight} room={room} calls={calls} k={0} phase={phase as "ask"} strangers replay={replay} note={bots > 0 ? (
-        <p role="status" className="flex flex-none items-center gap-3 border-b border-border px-4 py-3 text-row font-semibold leading-snug">
-          <Pet id="bot:0" size={26} />
-          {replay ? `Sunday’s game from the start, in about 20 minutes. You and ${bots} computer players` : `${n === 1 ? "Just you so far" : `You and ${n - 1} ${n === 2 ? "other" : "others"}`}, with ${bots} computer players till more people come`}
-        </p>
-      ) : undefined} />
+      <Play night={tonight} room={room} calls={calls} k={0} phase={phase as "ask"} strangers replay={replay} note={bots > 0 ? <Quiet n={n} bots={bots} replay={replay} /> : undefined} board={replay || n < 3 ? undefined : <Board night={night} room={room.filter((g) => !isBot(g.id))} script="now" mine={mine} />} say={replay || n < 3 ? undefined : <Say moment="close" onSay={setMine} />} />
       <div className={`absolute inset-0 z-40 ${landing ? "" : "pointer-events-none"}`} aria-hidden={!landing}>
         <Fields sides={night.sides} parted={!landing} />
         <div className={`absolute inset-0 flex flex-col px-4 pb-8 pt-10 transition-opacity duration-200 ${landing ? "" : "opacity-0"}`}>
@@ -70,6 +107,7 @@ export function Now({ night, n, bots = 0, film = false, replay = false, still = 
             <Fit max={64}>{`${night.sides[0].short} at ${night.sides[1].short}`}</Fit>
           </b>
           <p className="gl-22 mt-3 font-bold">You and {come.filter((g) => !isBot(g.id)).length - 1} others</p>
+          {second && <p className="mt-1 text-body font-semibold text-white/85">The first room&rsquo;s full, so this is a second one.</p>}
           <Crowd people={come} all={room} said={null} cap={56} className="mt-4 min-h-0 flex-1" />
         </div>
       </div>

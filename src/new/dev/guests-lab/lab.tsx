@@ -3,7 +3,7 @@
 // The guests round's lab (docs/design-round/guests-shape.md): the watch party's door from the link to the end, on a real game's plays and the
 // app's own calls and points, with a made-up room. Local development only; nothing here is kept or sent.
 //   /welcome/guests-lab?f=<frame>&n=4|12|25|61|100[&play=1][&k=<which call>]
-//   the door        front front-new front-code front-quiet front-few front-pick root · tonight tonight-wed tonight-host find-show find-later find-none find-team mine-show · tonight · mine mine-guest mine-changed mine-tools mine-hidden · now now-quiet now-replay now-landing · front-bad front-wrong front-full front-early audience · again again-in reopens gone
+//   the door        front front-new front-code front-quiet front-few front-pick root · tonight tonight-wed tonight-host find-show find-later find-none find-team mine-show · tonight · mine mine-guest mine-changed mine-tools mine-hidden · now now-quiet now-replay now-landing now-second · pub-busy pub-call pub-dead pub-joined pub-line pub-gate pub-show · front-bad front-wrong front-full front-early audience · again again-in reopens gone
 //   the party   lobby said count · ask mine closed result back talk talk-inside talk-sent table
 //   the host    host host-count host-play people ending line someone burst
 //   a game's link   text card ask early turning behind picked picked-inside later taken solo · email mailed saved saved-solo watched right wrong season · for-one for-any
@@ -16,7 +16,8 @@ import { MotionConfig } from "motion/react";
 import { Sheet } from "../../ui/sheet";
 import { Landing } from "../../welcome/landing";
 import { End, Offer, Podium } from "./end";
-import { Audience, Front, Gone, Now, Reopens } from "./front";
+import { ShowGate, ShowRoom } from "./board";
+import { Audience, Front, Gone, Now, Public, publicOf, Reopens } from "./front";
 import { Lobby } from "./lobby";
 import { AskPage, Card, Email, HowItWent, Invite, Mailed, Saved, Text, Watched, type Ask } from "./ask";
 import { Back, Beside, HasItsPeople, LetIn, Seat, Waiting } from "./draft";
@@ -127,6 +128,14 @@ function doorPage(f: string, film: boolean, night: Night, room: Guest[], here?: 
     case "now-landing": return <Now night={night} n={38} still="landing" />;
     case "now-quiet": return <Now night={night} n={here ?? 4} bots={7 - (here ?? 4)} />;
     case "now-replay": return <Now night={night} n={1} bots={6} replay />;
+    case "now-second": return <Now night={night} n={12} still="landing" second />;
+    case "pub-busy": return <Public night={night} n={50} script="busy" at={102} moment="score" film={film} />;
+    case "pub-call": return <Public night={night} n={50} script="now" at={101} moment="close" asking />;
+    case "pub-dead": return <Public night={night} n={3} bots={4} script="dead" at={50} moment="slow" />;
+    case "pub-joined": return <Public night={night} n={31} script="joined" at={50} moment="slow" />;
+    case "pub-line": return <><Public night={night} n={50} script="busy" at={102} moment="score" /><Line g={publicOf(50)[10]} open text="LEFT SIDE" /></>;
+    case "pub-gate": return <ShowGate />;
+    case "pub-show": return <ShowRoom night={night} room={publicOf(41)} />;
     case "again": return <Offer joined={false} start={0} again />;
     case "again-in": return <Offer joined={false} start={0} again inAlready />;
     case "reopens": return <Reopens />;

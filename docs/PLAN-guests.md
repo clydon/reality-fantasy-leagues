@@ -16,7 +16,14 @@ on our server. Is this possible securely" · "The giant picture is a bit overkil
 display name and Avatar, then if they're creating one they should have a view of all live sports about to be on within the next hour. And then a
 search for TV shows as well, hopefully only once airing again within the next hour. For now we should limit TV shows to only the ones that we
 already have on the website so we don't have to pull data for anonymous users we can just piggyback off what we have" · "For the invite code, party
-game, think of it like a jackbox.tv invite", and then: "Idk if I meant jackbox as in there'd be a screen on a big tv." So everything happens on phones.
+game, think of it like a jackbox.tv invite", and then: "Idk if I meant jackbox as in there'd be a screen on a big tv." So everything happens on phones. · "We might
+want some public rooms too. Keep a reasonable limit to have an active message board but not crazy. So maybe 50? 100?" · On public rooms and votes: "we can at
+least ban them from chat (on there end they think they are still talking, that way they don't get mad)".
+
+**Asked for since, and not drawn yet** (the next session's; the user, 2026-12-22, ~7:15 and 7:25 PM): "I think the host can organize the game, specific one
+episode games. Or season long (season long requires sign up). Then in the "lobby" they can kick people out, join ban them. Other plays can vote kick
+(majority goes) and join banned. Then allow late joiners toggle (on by default) who can just play the 200 point betting. There'll need to be a way for the
+host and other players to view people in the watch along and vote kick, or see if they disconnected, etc." · "We can do drafts too, exclusive or blind shared".
 
 **Is it possible securely? Yes.** Someone with no account never reaches our server at all, so there's nothing of ours for them to get at. What
 they can still do to each other, and to the free allowance the rooms run on, is in the table below.
@@ -24,7 +31,7 @@ they can still do to each other, and to the free allowance the rooms run on, is 
 ## What the user still has to say
 
 1. **Build this, or change it?**
-2. **A link made for one named person is enough by itself,** no sign-up (recommended). Drawn both ways. Without it, slice 5 loses its anonymous
+2. **A link made for one named person is enough by itself,** no sign-up (recommended). Drawn both ways. Without it, slice 4 loses its anonymous
    account and its one-person links, and nothing else changes.
 3. **The faces on a link to anyone stay turned over until "I've seen Episode 11"** (recommended): one tap before the pick, on public links
    only, because who's left is a spoiler. A link made for one person opens with them face up: whoever made it knows. Faces that turn over by
@@ -39,14 +46,15 @@ after it is better for there being people at the door.
 |---|---|---|
 | **1. Play** | gameyourshow.com/play with no code yet: you in one row, what's on now, its calls and points with computer players, how you did. A game played back when nothing's on | the static page (below), football's calls run on the phone, one finished game kept with it |
 | **2. A room** | The code, first on the door: the fourth letter says whose room it is. Start a room (every game on or within the hour), the lobby, climbing, the start, the table, who won, and the audience past the limit. 25 people, football first, then each sport as its calls exist | the room (below), the code's rules, the limits on opening |
-| **3. On now** | Play with whoever's there: rooms of 50 with no host, made-up names, computer players until people come | slice 2, and the door's counts |
-| **4. Sign in** | Google and an email link as the app's sign-in, for everyone. With it: up to 250, talk, opening early, the letters again next week, and keeping your night | `magicLink` (Better Auth), the user's Google keys (below), our own page for the email's link, the name check, a signed ticket for the room, a place on the desk for reports |
-| **5. A game's link** | Ask someone (one person, or anyone), the link's own picture, the page, the pick, saving it, the same link on Thursday. First for who goes home, pools and shared teams | `guest_links`, `waiting_picks`; for one-person links, `anonymous` (Better Auth) and its fence |
-| **6. A show's room** | Start a room's search, the shows file, a show's questions, the host saying what happened | slice 2; `callOffers` (src/lib/game/show-calls.ts) written out per season |
-| **7. The offer** | The night's last screen, starting a show from it, and the night coming with them. gameyourshow.com signed out becomes the same door | slice 4, and the hub's slice 1 (PLAN-hub.md) |
+| **3. Sign in** | Google and an email link as the app's sign-in, for everyone. With it: up to 250, talk, opening early, the letters again next week, and keeping your night | `magicLink` (Better Auth), the user's Google keys (below), our own page for the email's link, the name check, a signed ticket for the room, a place on the desk for reports |
+| **4. A game's link** | Ask someone (one person, or anyone), the link's own picture, the page, the pick, saving it, the same link on Thursday. First for who goes home, pools and shared teams | `guest_links`, `waiting_picks`; for one-person links, `anonymous` (Better Auth) and its fence |
+| **5. A show's room** | Start a room's search, the shows file, a show's questions, the host saying what happened | slice 2; `callOffers` (src/lib/game/show-calls.ts) written out per season |
+| **6. Public rooms** | One a game, 50 people, a board with ready-made lines anyone can say and typing for whoever's signed in | slice 3, the desk's page for them, and **advice on children first** (below) |
+| **7. The offer** | The night's last screen, starting a show from it, and the night coming with them. gameyourshow.com signed out becomes the same door | slice 3, and the hub's slice 1 (PLAN-hub.md) |
 | **8. Drafts** | Seats, asking without being on the couch, the waiting room, the organizer's one line; your own team beside theirs; whose team wins | `game_join_requests` opened to people off the couch; a shared-pick game made beside the draft from its rules |
 
-5 and 8 need nothing from the party and can go beside it. 6 can go before 4 if a show matters sooner than a crowd does.
+4 and 8 need nothing from the party and can go beside it. **Everything here can open without public rooms, and they open last of all if that's how
+long the advice takes.** Until they do, Play goes into the game with computer players, and the door says where the game is, not how many are playing.
 
 ## How it runs: the phone does the work
 
@@ -81,6 +89,48 @@ nobody's own photo shows in any room.
 
 **Signing up is the first our server hears of anyone.** What a phone says it won before that is a souvenir: it goes on their own page and
 counts for nothing.
+
+### Public rooms
+
+**One a game, fifty people.** Full, a second opens, and it says so as you land: "The first room's full, so this is a second one." Never a queue. Fifty is one number.
+
+**Two thin ones join** when they come to 35 or fewer between them, in the gap after a call is settled and before the next: the smaller one's phones
+are told to go to the other, and both notebooks become one, so everybody keeps their points and the table's right. "Another room joined yours. 31 of you
+now." It never happens during a call, and a second opens again only at fifty, so they can't go back and forth.
+
+**Anyone can say something without typing.** Four ready lines at a time, by the moment: after a score, a punt, in a dull stretch, in a close 4th. None can
+be aimed at anyone. The same line from many people is one row that counts them, so a touchdown at fifty is five rows and not forty. One every three seconds.
+
+> Let's go · Oh come on · I called it · Too easy · Punt again? · Just run it · Where's the offense · Who's everyone got? · Wake me in the 4th · This is going to the wire · I can't watch · Here we go
+
+**Typing takes an account.** Five seconds between messages, 140 letters, no links, no numbers that could be a phone's, no pictures or GIFs. A word filter the room
+runs itself (a list, after look-alike letters and spacing are undone; no AI, which would cost by the message). If the filter can't run, typing's off and the ready
+lines stay. Names pass the same one.
+
+**The board and the plays are one column.** With few people talking, every play is a line in it, so a quiet room still moves and can be followed with
+no TV. In a busy minute only the ones that score are.
+
+**Silenced, and not told** (the user's). In a public room a person can be silenced: they type and see their own words, their ready lines count one more on
+their own phone, and nobody else gets any of it. They go on playing and keep their place in the table.
+
+- *By reports:* five different people at fifty, a tenth of the room and never fewer than three. People from one connection count once, and only if
+  they've been in ten minutes. For this game. The line they reported goes at once.
+- *By whoever runs the site:* as long as they say.
+- *Where it lives:* in the room, which simply doesn't pass their words on. Nothing it sends their phone is different, so there's nothing on the phone to find.
+  From a second phone they'd see themselves missing, and can know in ten seconds. It doesn't matter much: the second phone comes from the same connection, so it's
+  silenced with them, and most people never look.
+- *Your own mute* is only for you, and separate.
+- *In a friends' room "Quiet them" stays seen.* They know each other: someone would ask out loud why nobody's answering, and then it's a trick
+  between friends. They see "Sam's turned your talking off".
+
+**The board goes when the game does.** Only reports are kept, with the line and the two before it.
+
+**On the desk, one page, phone first:** public rooms on or off, all at once; the rooms open now, how many in each, Shut; the reports; and who's silenced, by what,
+with what they wrote, and Undo. Our server reads it from Cloudflare when somebody opens that page, and at no other time. It ships with public rooms or they don't.
+
+**A show's public room: not before a show has calls.** Drawn once, to see it (`f=pub-show`): with nothing to play it's a chat with strangers, all of the risk and
+none of the game. When there are calls, one room a showing (Eastern and Pacific are three hours apart), and a page before it: "Watching live? 41 people in here are,
+and they'll say what happens as it does", with a room of your own for whoever's behind.
 
 ### The shows file
 
@@ -124,7 +174,9 @@ it's built the way they ask (their WebSocket hibernation); ours gathers a second
 - **The shows file** is one write an hour of a thousand a day, and a read each time the door opens, of a hundred thousand.
 - **If a night ever fills it:** $5 a month, then about two cents for a room that works a whole game. The user has said $0 while nobody pays, and the free plan
   can't surprise anyone, so it stays free until then.
-- **The promise: 25 in a friend's room, 250 in a signed-in host's, 50 in each of On now's, any number in an audience.** Before 250 is said out
+- **A full public room** talks more: with ready lines and typing capped at forty each, up to 7,000 messages, and it never rests. Eight of them for a
+  whole game each is all of a day's time. They stop opening at half the day's, so friends' rooms always have the rest.
+- **The promise: 25 in a friend's room, 250 in a signed-in host's, 50 in a public room, any number in an audience.** Before 250 is said out
   loud, a recorded game is played through by 250 pretend phones from this PC (`room-load`, slice 2).
 
 ### When something's away
@@ -154,7 +206,7 @@ Messages, WhatsApp, Slack and mail scanners open links before the person does. S
 - **It signs in only the browser that opens it.** The one that asked is never signed in from afar: that would let someone type your email and
   wait for you to press the button.
 - **Google can't sign anyone in from inside another app's browser** (its rule since 2021). Where we can tell, only the email is offered; if Google
-  refuses anyway, its error comes back to the email, with the pick still there. Try Discord, Instagram and Messages on a real phone in slice 1.
+  refuses anyway, its error comes back to the email, with the pick still there. Try Discord, Instagram and Messages on a real phone in slice 3.
 
 ## The Google keys: what the user does, once
 
@@ -169,13 +221,26 @@ Messages, WhatsApp, Slack and mail scanners open links before the person does. S
 
 The names are the checks' (to be written with their slice; each one tries the attack and fails if it works).
 
+### First of all: strangers talking to children
+
+**Public rooms don't open until somebody who knows this has said how. Everything else can.** A page open to anyone, with chips and odds, where strangers
+type to each other, will have children in it. What's here already: no typing without an account, no links, no numbers, no pictures, nobody's photo, no way to write
+to one person, the board gone after. What isn't ours to guess, and goes to them:
+
+- whether to ask an age, where, and what the answer changes;
+- what a page like this has to say, and who a parent writes to;
+- how long reports are kept, and what has to be passed on, to whom, how fast;
+- hiding what someone posts without telling them: the EU's Digital Services Act (Article 17, my reading) asks that they're given the reasons, no later
+  than when it's hidden. Whether telling them once the game's over would do is the question, and what's true of people outside the EU;
+- points with odds, in front of a child, with nothing to win.
+
 ### At the door, and in a room
 
 | They try | What stops it | Check |
 |---|---|---|
-| Use up the day for everyone | Three rooms a day from one connection, one at a time from one phone; a connection that asks too fast is refused before it counts (the free plan's one rule: so many requests in ten seconds from an address, then ten seconds shut); every person's messages are capped by the room. On now is first in line: when half the day's gone, only signed-in hosts can open a new room. And playing alone never needs it | `day-gone`: a script burning the allowance, then what the door says |
-| Fill On now with fake animals, so it's full all night or one person owns the table | Rooms of 50, three seats from one connection, and a seat that lets three calls by is given up | `fake-crowd` |
-| Say something foul with a name | On now's names are made up unless you're signed in ("Quick Owl"). In a room: one name a night, no handles, no long numbers, and the name check | `names`: slurs in four alphabets, the host's name with look-alike letters, spacing, a duplicate |
+| Use up the day for everyone | Three rooms a day from one connection, one at a time from one phone; a connection that asks too fast is refused before it counts (the free plan's one rule: so many requests in ten seconds from an address, then ten seconds shut); every person's messages are capped by the room. When half the day's gone no more public rooms open. And playing alone never needs it | `day-gone`: a script burning the allowance, then what the door says |
+| Fill a public room with fake animals, so it's full all night or one person owns the table | A second opens; three seats from one connection, and a seat that lets three calls by is given up | `fake-crowd` |
+| Say something foul with a name | In a public room you're your animal unless you're signed in. In any other: one name a night, no handles, no long numbers, and the name check | `names`: slurs in four alphabets, the host's name with look-alike letters, spacing, a duplicate |
 | Guess four letters and walk in on friends | Eighteen letters, none a vowel and never three the same: about 105,000. Five wrong tries and that connection waits a minute. Before you've joined it says the game, the host and how many, and nobody else's name; nobody's own photo is in any room. The host can let nobody new in, at any time, and remove whoever got there | `codes`, `stranger-sees` |
 | Join a hundred times | Past four from one connection the rest wait for the host, but the host's own Wi-Fi comes straight in: that's a party at a house | `burst` |
 | Pick on one person: climb them, hide them, hop off, again | One climb every two seconds, five high, and once you've hopped off nobody can climb you for half a minute. The host can turn climbing off | `climb` |
@@ -188,7 +253,9 @@ The names are the checks' (to be written with their slice; each one tries the at
 | Lose everything and come back new | Someone late starts with what last place has, once the first call has closed | `late-bank` |
 | Reach the real site from the party's page | It's another address with nothing of ours in it. Its page can't read gameyourshow.com's cookies (they're for that address alone; keep Better Auth's cross-subdomain cookies off), and it's never on `trustedOrigins`. But the two are one *site* to a browser, so a request from it would carry them: every route that changes something has to check where it came from | `play-cannot-act`: a page on play. posting to each of our routes, signed in |
 | Be told a score they were saving | The door never shows one, nor does Start a room's list; only a game you've opened. The couch's own people land here too, signed out | `door-tells-nothing`: the page's bytes for the live score and every cast name |
-| Ruin the talk | It takes an account; it slows for everyone when it's fast; Hide and Report on every line; quiet covers reactions too, which are one every three seconds each and drawn as a total | `talk` |
+| Ruin the talk | It takes an account; five seconds between; no links or numbers; the filter; Hide and Report on every line; silenced covers ready lines and reactions too | `talk`, `filter-closed`: the filter broken on purpose, and typing goes off |
+| Gang up to silence somebody | It takes a tenth of the room from different connections, ten minutes in; it's for this game; Undo is on the desk; and they don't know, so there's nothing to enjoy | `gang` |
+| Find out they're silenced | Only by looking from a second phone, which is silenced too | `silenced-same-bytes`: what the room sends a silenced phone and any other |
 
 ### On a game's link, and in the post
 
@@ -204,12 +271,9 @@ The names are the checks' (to be written with their slice; each one tries the at
 **Can't be stopped, and said so:** someone who's already seen the episode, is at the game, or has a faster stream; one person playing both answers
 on two phones (one loses what the other wins, and there's nothing to win but the table).
 
-**Needs someone who knows the law before slice 3:** children. A door open to anyone, with odds and chips, that asks a name. On now has no talk and no
-typed names, which is most of it; whether to ask an age, and what a page like this must say, isn't ours to guess.
-
 ## What our server keeps
 
-Nothing about a room. For slices 4, 5 and 8: `guest_links` (what it opens, who made it, who it's for, its key hashed, the user it bound to and
+Nothing about a room. For slices 3, 4 and 8: `guest_links` (what it opens, who made it, who it's for, its key hashed, the user it bound to and
 when, ended) · `waiting_picks` (the token hashed, the link, the pick, the name, gone in 7 days) · `kept_nights` (an account's own souvenirs) ·
 `reports`.
 

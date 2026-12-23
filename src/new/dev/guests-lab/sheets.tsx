@@ -144,10 +144,10 @@ export function People({ room, ending = false }: { room: Guest[]; ending?: boole
 }
 
 /** A line in the talk, tapped, by anyone: gone for you, or told to us. */
-export function Line({ g }: { g: Guest }) {
+export function Line({ g, open: pub = false, text = "They always run it here" }: { g: Guest; /** A public room: there's no host to tell. */ open?: boolean; text?: string }) {
   const row = "nd-press flex min-h-[64px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0";
   return (
-    <Sheet open onOpenChange={() => {}} title={g.name} subtitle="“They always run it here”">
+    <Sheet open onOpenChange={() => {}} title={g.name} subtitle={`“${text}”`}>
       <div data-line>
         <button type="button" className={row}>
           <EyeOff className="size-6 flex-none text-muted-foreground" aria-hidden />
@@ -160,7 +160,7 @@ export function Line({ g }: { g: Guest }) {
           <Flag className="size-6 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             <b className="block text-body font-bold">Report this</b>
-            <span className="block text-body-small text-muted-foreground">To Sam, and to us</span>
+            <span className="block text-body-small text-muted-foreground">{pub ? "To us. A few reports take it down" : "To Sam, and to us"}</span>
           </span>
         </button>
       </div>

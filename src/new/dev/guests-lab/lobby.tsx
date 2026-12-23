@@ -105,7 +105,7 @@ export function Lobby({ night, room, name = "Sam", film = false, host = false, n
         )}
       </div>
       <p className={`px-4 text-body font-semibold ${hide}`}>
-        {pre ? `${away.short} at ${home.short}, kicks off at 4:25` : show ? (own ? "Survivor, each at your own pace" : "Survivor, starts at 8") : `${away.short} at ${home.short}, ${far ? "4th" : "3rd"} quarter`}
+        {pre ? `${away.short} at ${home.short}, 4:25 PM` : show ? (own ? "Survivor, each at your own pace" : "Survivor, starts at 8") : `${away.short} at ${home.short}, ${far ? "4th" : "3rd"} quarter`}
       </p>
       <div className={`px-4 pt-3 ${hide}`}>
         <Letters />

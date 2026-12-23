@@ -58,9 +58,9 @@ from the user's own example ("think of it like a jackbox.tv invite"; and not a s
 - **One lobby,** the host's and everyone's: "Go to gameyourshow.com/play and enter", the letters as wide as the phone, a tap to cover them. It's what
   a stream shows. The host has two settings (points, who can join; a show adds watching together or any time) that look like the buttons they
   are. **Send it is yellow till somebody comes, then Start it is,** and neither moves.
-- **On now:** everyone lands on the field for a second and a half, it parts, and a question is already up: the best one there is at that moment
-  (the app's own `bestCalls`), since the next one could be five minutes away. No names, no talk; the app's own play log runs where the talk would be,
-  so it can be played with no TV on. Quiet: computer players, said so inside, who go as people come.
+- **On now is a public room,** fifty at most: everyone lands on the field for a second and a half, it parts, and a question is already up: the best one there is at that moment
+  (the app's own `bestCalls`), since the next one could be five minutes away. Its board is below; the plays run through it, so it can be
+  followed with no TV on. Quiet: computer players, said so inside, who go as people come.
 - **Nothing on:** last Sunday's game from the start, a play every few seconds, in about 20 minutes. It's in the page, so it works with ESPN away.
 - **Full is the audience:** the same questions, your own points, no place in the table.
 - **The letters are beside "Live" all night.** A tap covers them.
@@ -70,6 +70,18 @@ from the user's own example ("think of it like a jackbox.tv invite"; and not a s
 - **The warm-up is picked by the moment:** who wins, while it's within two touchdowns; past that, who scores next.
 - **Same again?** is the end's first page, before "your own people": the room's animals, who's said they're in, and the same letters. In is "Put it
   in my calendar", since there's no other way to remind someone with no account.
+
+### A public room's board
+
+One column under the field: what happened, and what people say about it. **The same ready line from many people is one row that counts them,** which is
+what makes fifty people readable: a touchdown is its own caption, then "Let's go 23", "Oh come on 11", and the few things people typed. With three
+people in the 2nd quarter every play is a line, so it still moves. **What you can say is four lines, a thumb each, and they change with the game.**
+A call comes over the top of it, as it does over the talk; on a 667 phone it leaves two rows, which is enough to see the room's awake.
+
+The live view's own split is being redone in a session of its own (the user, ~7:15 PM). This takes its result when it's there.
+
+**A show's public room was drawn once and isn't recommended** until a show has calls. The page before it asks "Watching live?", because everyone inside
+is about to say what happened.
 
 ### How long the letters last
 

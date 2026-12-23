@@ -27,7 +27,7 @@ export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
 /** How long each lasts in the film of a call. */
 const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
 
-export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, audience = false, replay = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, board, say, audience = false, replay = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A public room's board and what you can say on it, in place of the plays and the three reactions. */ board?: ReactNode; say?: ReactNode; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
   const t = useFilm(film);
   const phase = useMemo(() => {
     if (!film) return still;
@@ -101,10 +101,15 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
           {phase !== "watch" && <Plate key={`${k}`}>{phase === "result" ? <Came night={night} k={k} room={room} call={call} /> : <Asked night={night} k={k} room={room} call={call} phase={phase} left={me?.bank ?? 200} />}</Plate>}
         </div>
-        {!strangers && note}
-        {strangers ? <Plays night={night} upTo={plays.length} under={phase !== "watch"} live={!replay} note={note} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
+        {!strangers && !board && note}
+        {board ? (
+          <div className={`absolute inset-0 flex flex-col ${phase !== "watch" ? "pt-[206px]" : ""}`}>
+            {note}
+            <div className="relative min-h-0 flex-1">{board}</div>
+          </div>
+        ) : strangers ? <Plays night={night} upTo={plays.length} under={phase !== "watch"} live={!replay} note={note} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
       </div>
-      {strangers ? <Reactions /> : <Composer talk={talk} onTalk={onTalk} />}
+      {say ? say : strangers ? <Reactions /> : <Composer talk={talk} onTalk={onTalk} />}
     </div>
   );
 }
