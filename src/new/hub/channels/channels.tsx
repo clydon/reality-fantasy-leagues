@@ -448,7 +448,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
                     <span key={p.id} className={`relative ${j ? "-ml-2.5" : ""}`} style={{ zIndex: steps ? 5 : p.you ? 3 : 2 - j }}>
                       <Steps dx={steps ? (k > 0 || w.over ? -110 : -46) : 0}>
                         {/* Not on since the last one came out: they may have seen it. */}
-                        <Face p={p} size={36} live={live(p)} className={away(p) ? "opacity-60 saturate-50" : ""} />
+                        <Face p={p} size={36} live={live(p)} className={away(p) ? "brightness-[.55] saturate-50" : ""} />
                         {sealed(p) && <Envelope className="absolute -right-1.5 -top-1.5" />}
                       </Steps>
                     </span>

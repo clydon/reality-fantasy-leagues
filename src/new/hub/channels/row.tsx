@@ -76,7 +76,7 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
               </span>
             ))}
           </span>
-          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished</span>
+          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length > 1 ? `${finished.length} finished` : "Finished"}</span>
         </button>
       )}
       <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press w-[70px] flex-none text-center">

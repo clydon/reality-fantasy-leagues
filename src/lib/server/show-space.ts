@@ -48,6 +48,8 @@ export interface SeasonHeader {
     /** A landscape image for headers and wide cards (TMDB's backdrop or the desk's: show-art.ts), framed as the cards are;
      *  null without one. */
     backdropUrl: string | null;
+    /** Whose edition it is, as its listing says ("AU"): two of one name are told apart by it. */
+    country?: string;
     /** The person cut out of it, where our machine has made one and the desk hasn't switched it off (show-cuts.ts). */
     cut?: ShowCut;
     /** What it calls its people, their groups and its episodes (0142: "Game" for a baseball series): lib/game/show-words.ts. */
@@ -87,7 +89,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
                       AND NOT EXISTS (SELECT 1 FROM season_cast c WHERE c.season_id = ss.id) THEN 'missing'
             END AS filling,
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
-            CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.sports_league,
+            CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.listing->>'country' AS country, s.sports_league,
             (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate,
             CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
@@ -121,6 +123,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
         kind: r.kind,
         artUrl: framedCard(r.art_url, r.art_style, r.own_art) ?? leagueArt?.src ?? null,
         backdropUrl: framedHeader(r.backdrop_url, r.backdrop_style) ?? leagueArt?.src ?? null,
+        ...(r.country ? { country: r.country as string } : {}),
         // The person cut out of it, for Channels (0499).
         ...((cut) => (cut ? { cut } : {}))(cutFor(r.cut, r.backdrop_url)),
         // A slate's episode is its cadence's (a week of games, a round's, a day's: BACKLOG 382), never one game: the league's show

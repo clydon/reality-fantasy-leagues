@@ -61,7 +61,7 @@ test("an episode that has started is on now before the server says so, and over 
 test("results of one I haven't seen: it's one to watch, quietly, with its reveal for having seen it; before a move, except one that locks by tonight", () => {
   const s = (o) => show("s", { latestAired: 8, games: [game()], results: { reveal: { episode: 8, stage: "final", finalAt: null }, final: null }, ...o });
   const wait = the(make({ shows: [s()], moves: [lineup({ deadline: at(7) })] }), "s");
-  assert.deepEqual([wait.act.kind, wait.act.due, wait.act.title, wait.act.line], ["watch", false, "Watch Episode 8", "Your results are in, then 1 move"]);
+  assert.deepEqual([wait.act.kind, wait.act.due, wait.act.title, wait.act.line], ["watch", false, "Watch Episode 8", "Your results open after, then 1 move"]);
   assert.match(wait.act.seen, /page=reveal&ep=8$/, "it asks first: never &watched=1");
   assert.equal(the(make({ shows: [s({ seenThrough: 8 })] }), "s").act.kind, "reveal", "one I've seen is mine to reveal");
   assert.equal(the(make({ shows: [s()], moves: [lineup({ deadline: at(0, 22) })] }), "s").act.kind, "move");
@@ -161,10 +161,10 @@ test("three of us: each by name over the episode, the next one waiting at the en
 });
 
 test("six or more: who's behind, me with whoever's level, who's ahead; one person alone in a group is their name", () => {
-  assert.deepEqual(stops(6, { a: 6, b: 5, c: 4, d: 7, e: 7 }), ["2: 2 behind", "2: You and A 6", "2: 2 ahead"]);
+  assert.deepEqual(stops(6, { a: 6, b: 5, c: 4, d: 7, e: 7 }), ["2: 2 are behind", "2: You and A 6", "2: 2 are ahead"]);
   assert.deepEqual(stops(6, { a: 6, b: 5, c: 6, d: 6, e: 6 }), ["1: B 5", "5: You and 4 6"]);
   const twelve = Object.fromEntries("abcdefghijk".split("").map((x, i) => [x, i < 6 ? 7 : i < 9 ? 3 : 5]));
-  assert.deepEqual(stops(5, twelve), ["3: 3 behind", "3: You and 2 5", "6: 6 ahead"]);
+  assert.deepEqual(stops(5, twelve), ["3: 3 are behind", "3: You and 2 5", "6: 6 are ahead"]);
 });
 
 test("whoever's in the one that's on stands on it", () => {
@@ -294,6 +294,9 @@ test("the finale's out and the listing still says it's airing: the season's over
   const won = (id, o = {}) => ({ leagueId: id, seasonId: "s", name: id, ended: true, won: true, fact: "You won", line: "You won", ...o });
   const h = make({ shows: [show("s", aired)], hub: { watching: [], games: [won("Lineup League"), won("Pool Party"), won("Bank Night", { won: false })] } });
   assert.deepEqual([the(h, "s").w.over, the(h, "s").head, the(h, "s").act.title], [true, "You won Lineup League and 1 more", "See how it ended"]);
+  const swept = (n) => the(make({ shows: [show("s", aired)], hub: { watching: [], games: ["A", "B", "C"].slice(0, n).map((x) => won(x)) } }), "s").head;
+  assert.deepEqual([swept(1), swept(2), swept(3)], ["You won A", "You won both games", "You won all 3 games"]);
+  assert.equal(the(make({ shows: [show("s", { ...aired, seenThrough: 12, finishedAt: null })] }), "s").act.title, "Watch the finale");
   // One that's on now, or a count that's behind the season, isn't.
   assert.equal(the(make({ shows: [show("s", { ...aired, upNext: { number: 14, airAt: at(1), runtimeMin: 60, live: false } })] }), "s").w.over, false);
 });
@@ -321,6 +324,9 @@ test("two seasons of one show are told apart; a finished one a friend has just f
   const t = (id, n, o = {}) => show(id, { seasonNumber: n, ...o, show: { name: "The Traitors" } });
   const h = make({ shows: [t("t5", 5), t("t3", 3, { seenThrough: 4 }), show("other")] });
   assert.deepEqual(h.watches.map((w) => w.name), ["The Traitors 5", "The Traitors 3", "other"]);
+  const au = make({ shows: [t("us", 5), show("au", { seasonNumber: 3, show: { name: "The Traitors", country: "AU" } })] });
+  assert.deepEqual(au.watches.map((w) => [w.name, w.full]), [["The Traitors", "The Traitors 5"], ["The Traitors Australia", "The Traitors Australia 3"]]);
+  assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "All 13 out");
   const done = make({ shows: [show("s", over)], people: [member("casey", { s: 13 }, { s: at(0, 19) })] });
   assert.equal(the(done, "s").tag, "Casey’s done");
   // Last week's finale, one behind: only finishing it. Weeks after, the season's back; a long name's left to its face.

@@ -31,14 +31,15 @@ const LEAD = 5;
 
 export function numbersIn(d: Pick<CastStats, "stats" | "cast" | "through">): SeasonNumber[] {
   return d.stats.flatMap((st): SeasonNumber[] => {
-    if (st.key === "points" || st.amount) return [];
+    // (Nine of "Zero votes at Tribal Council" is a riddle, not a number.)
+    if (st.key === "points" || st.amount || /^(zero|no|not|never)\b/i.test(st.name)) return [];
     const [a, z] = d.cast
       .map((c) => ({ c, n: c.counts[st.key] ?? 0 }))
       .filter((x) => x.n > 0)
       .sort((x, y) => y.n - x.n);
     if (!a || a.n < LEAST || (z && z.n === a.n)) return [];
     const goes = (c: typeof a.c) => c.goesBy ?? c.first;
-    return [{ key: st.key, name: st.name, who: a.c.name, goes: goes(a.c), photo: a.c.photo, n: a.n, next: z ? { goes: goes(z.c), n: z.n } : null, lately: a.c.events.some((e) => e[0] >= d.through - 1 && e[1] === st.key) }];
+    return [{ key: st.key, name: st.name.replace(/^Each (\w)/, (_, c: string) => c.toUpperCase()), who: a.c.name, goes: goes(a.c), photo: a.c.photo, n: a.n, next: z ? { goes: goes(z.c), n: z.n } : null, lately: a.c.events.some((e) => e[0] >= d.through - 1 && e[1] === st.key) }];
   });
 }
 

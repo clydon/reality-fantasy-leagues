@@ -33,7 +33,7 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
 /** Everyone on a show, furthest first; a tap opens them. Whoever's level with me can be asked; whoever's behind, left a note further on. */
 function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x: Leaving) => void; read: (x: Note) => void; h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking; seen: (w: Watch, n: number) => void }) {
   const stats = useStatsPage();
-  const game = hub?.games.find((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line));
+  const games = (hub?.games ?? []).filter((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line)).sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || (parseInt(a.chip ?? "", 10) || 99) - (parseInt(b.chip ?? "", 10) || 99));
   const me = w.mine;
   // My own row steps me on too, where the channel's bar does it on the spot.
   const act = h.row.find((c) => c.id === w.id)?.act;
@@ -85,11 +85,11 @@ function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x
       </div>
       <Between h={h} w={w} couchId={couch?.id ?? null} read={(x) => (close(), read(x))} />
       {/* For whoever wants more than where we are: my place in the game on it, and the season's own numbers, up to my episode. */}
-      {game && (
-        <NavLink href={paths.gamePage(game.seasonId, game.leagueId)} data-who-game className="nd-press mt-2 flex min-h-[60px] items-center gap-3.5 border-t border-border">
+      {games.slice(0, 3).map((game) => (
+        <NavLink key={game.leagueId} href={paths.gamePage(game.seasonId, game.leagueId)} data-who-game className="nd-press mt-2 flex min-h-[60px] items-center gap-3.5 border-t border-border">
           <More icon={<span className="type-num text-num">{game.rank ? ordinal(Number(game.rank.replace(/^T/, ""))) : ""}</span>} title={game.name} line={(game.fact || game.line || "").replace(/ · /g, ", ")} />
         </NavLink>
-      )}
+      ))}
       {(me ?? 0) > 0 && (
         <button
           type="button"

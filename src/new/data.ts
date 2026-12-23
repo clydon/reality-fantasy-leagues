@@ -211,6 +211,8 @@ export interface SeasonHeader {
     artUrl: string | null;
     /** A landscape image for the show bar (TMDB's backdrop), else null: the bar uses the poster. */
     backdropUrl?: string | null;
+    /** Whose edition it is ("AU"), where its listing says. */
+    country?: string;
     /** The person cut out of it, for Channels: where their head is, how much of the name they'd hide, their pictures' version (show-cuts.ts). */
     cut?: ShowCut;
     terms: { castaway: string | null; tribe: string | null };

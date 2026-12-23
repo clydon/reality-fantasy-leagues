@@ -64,7 +64,9 @@ export const NightSheet = memo(function NightSheet({ x, onClose }: { x: Night | 
 
 function Said({ x }: { x: Night }) {
   const q = useNightSaid(x.w.id, x.n);
-  const text = useRedditText();
+  const masked = useRedditText();
+  // (Reddit keeps the slash that kept a mark from being one.)
+  const text = (t: string) => masked(t.replace(/\\([*_~^#>\\])/g, "$1"));
   const cover = useNameCover(q.data?.names ?? []);
   const said = q.data?.said ?? [];
   if (q.isPending)

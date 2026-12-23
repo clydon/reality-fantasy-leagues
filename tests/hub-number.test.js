@@ -14,6 +14,8 @@ const show = (counts, team = [], o) => numberFor([{ seasonId: "s", numbers: of(c
 test("three or more, led alone: a tie, a small count and an amount are no number", () => {
   assert.deepEqual(of({ Ori: 4, Rizo: 4, Kate: 1 }), []);
   assert.deepEqual(of({ Ori: 2 }), []);
+  assert.deepEqual(of({ Ori: 9 }, { stats: [{ key: "won", name: "Zero votes at Tribal Council" }] }), [], "nine of nothing");
+  assert.equal(of({ Ori: 9 }, { stats: [{ key: "won", name: "Each jury vote received" }] })[0].name, "Jury vote received");
   assert.deepEqual(of({ Ori: 40 }, { stats: [{ key: "won", name: "Gratuity", amount: true }] }), []);
   assert.deepEqual(of({ Ori: 4, Rizo: 3 }).map((x) => [x.goes, x.n, x.next]), [["Ori", 4, { goes: "Rizo", n: 3 }]]);
 });

@@ -222,6 +222,16 @@ export interface Hub {
   read: boolean;
 }
 
+/** An edition's country in words, but for the one people here mean without saying. */
+const placeName = (code: string | undefined) => {
+  if (!code || code === "US") return null;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region", style: "short" }).of(code) ?? null;
+  } catch {
+    return null;
+  }
+};
+
 const time = (s: string | null | undefined) => (s ? Date.parse(s) : null);
 
 /** Your place in a game as a sentence ("You're 2nd, 7 points behind Riley"), or how it stands where a place isn't the point. */
@@ -303,7 +313,8 @@ const leftAlone = (w: Watch, news: News[], now: number) => (w.outAt == null || n
 
 /** Who's ahead of you on it is the reason to watch it; else who's waiting with you, or where you left off. */
 function seenBy(w: Watch, n: number, now: number): string {
-  const said = (xs: Watch["who"]) => (xs.length > 2 ? `${xs.length} of you` : names(xs.map((x) => x.p)));
+  // (It shares its line with I've seen it: two long names are how many.)
+  const said = (xs: Watch["who"]) => ((s) => (xs.length > 2 || s.length > 11 ? `${xs.length} of you` : s))(names(xs.map((x) => x.p)));
   const ahead = w.who.filter((x) => !x.p.you && x.n >= n);
   if (ahead.length) return `${said(ahead)} ${ahead.length > 1 ? "have" : "has"} seen it`;
   const level = w.who.filter((x) => !x.p.you && x.n === n - 1);
@@ -329,9 +340,15 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     ...own.map((s) => watchOf(s, s, all, now, played.has(s.seasonId))),
     ...home.couchShows.filter((s) => s.show.kind !== "sport" && !own.some((m) => m.seasonId === s.seasonId)).map((s) => watchOf(s, null, all, now, played.has(s.seasonId))),
   ];
-  // Two seasons of one show here: each by its season too ("The Traitors 3"), or nothing on the page says which is which.
-  const twins = watches.filter((w) => watches.some((y) => y.id !== w.id && y.name === w.name));
-  for (const w of twins) w.name = w.full;
+  // Two of one name here: an edition from somewhere else by where ("The Traitors Australia"), and two seasons of one show by their seasons too
+  // ("The Traitors 5"), or nothing on the page says which is which.
+  const twins = () => watches.filter((w) => watches.some((y) => y.id !== w.id && y.name === w.name));
+  const from = new Map([...own, ...home.couchShows].map((s) => [s.seasonId, s.show.country]));
+  for (const w of twins()) {
+    const place = placeName(from.get(w.id));
+    if (place) [w.name, w.full] = [`${w.name} ${place}`, w.full.replace(w.name, `${w.name} ${place}`)];
+  }
+  for (const w of twins()) w.name = w.full;
   const of = (id: string | undefined) => watches.find((w) => w.id === id) ?? null;
   const yours = watches.filter((w) => w.yours);
   const moves = movesByDue(home.moves);
@@ -550,7 +567,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   if (w.left > 0) {
     const n = firstOf(w);
     const results = reveal?.episode === n;
-    return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: `Watch ${ep(n)}`, line: results ? `Your results are in${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
+    return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: n === w.total && w.out === w.total ? "Watch the finale" : `Watch ${ep(n)}`, line: results ? `Your results open after${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
   }
   const back = justOver(w, now) ? undefined : starterOf(w, x);
   if (back && canLeave(x.leaves, w, back.p, back.n)) return { kind: "note", due: false, title: `Leave ${back.p.name} a note`, line: `It waits at the ${w.word.toLowerCase()} you pick`, href: paths.show(w.id), to: back.p };
@@ -599,7 +616,10 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   // How my game on it ended ("You won Lineup League"), once the couch's read has it.
   const last = justOver(w, now) ? endedOf(w, x) : undefined;
   const mine = last ? wonWords(here.filter((g) => g.ended), x.you) : null;
-  const ended = !last ? null : mine ? mine.text : last.winners?.length === 1 ? `${last.winners[0].name} won ${last.name}` : null;
+  // Every one of them mine, that's the whole of it.
+  const all = here.filter((g) => g.ended);
+  const swept = all.length > 1 && all.every((g) => g.won && !g.waiting && !g.together && (g.winners ?? []).length < 2) ? `You won ${all.length > 2 ? `all ${all.length}` : "both"} games` : null;
+  const ended = !last ? null : swept ? swept : mine ? mine.text : last.winners?.length === 1 ? `${last.winners[0].name} won ${last.name}` : null;
   const head =
     starter ? `${starter.p.name} ${starter.n > 3 ? "is watching" : "just started"} it`
     : live ? ep(w.next!.n)
@@ -618,7 +638,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : live ? (w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
     : w.old && w.left > 0 ? `From ${w.year}, any night is its night`
     : w.out === 0 ? nextLine
-    : w.over && w.left === 0 ? (w.finishedAt ? `${cap(finishedWords(w.finishedAt, now))}, all ${eps(w, w.total)}` : null)
+    : w.over && w.left === 0 ? (w.finishedAt ? `Finished ${finishedWords(w.finishedAt, now)}, all ${eps(w, w.total)}` : null)
     : act && act.kind !== "start" && act.kind !== "game" ? place
     : set;
   let pace: string | null = null;
@@ -629,7 +649,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : live ? "On now"
     : w.left > 0 ? (w.old ? `${w.ep} ${w.mine! + 1} next` : w.left === 1 ? `${w.ep} ${w.out} out` : `${w.left} to watch`)
     : near != null ? (tonight ? (new Date(near).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
-    : w.over ? (x.hot?.w.id === w.id && x.hot.n >= w.out ? tagOf(x.hot.p.name, "’s done", "Just done") : "Finished")
+    : w.over ? (x.hot?.w.id === w.id && x.hot.n >= w.out ? tagOf(x.hot.p.name, "’s done", "Just done") : w.yours ? "Finished" : `All ${w.total} out`)
     : w.out ? "Up to date"
     : "Soon";
   return {
@@ -684,7 +704,7 @@ export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
   const people = (key: string, who: Person[], label: string, ep: number | null): Stop => ({ key, who, label, ep, dot: null });
   if (w.who.length > 5 && me) {
     const level = w.who.filter((x) => x.n === me.n && !x.p.you);
-    const group = (key: string, xs: Watch["who"]) => (!xs.length ? [] : xs.length === 1 ? [people(key, [xs[0].p], xs[0].p.name, xs[0].n || null)] : [people(key, xs.map((x) => x.p), `${xs.length} ${key}`, null)]);
+    const group = (key: string, xs: Watch["who"]) => (!xs.length ? [] : xs.length === 1 ? [people(key, [xs[0].p], xs[0].p.name, xs[0].n || null)] : [people(key, xs.map((x) => x.p), `${xs.length} are ${key}`, null)]);
     return [
       ...group("behind", w.who.filter((x) => x.n < me.n)),
       people("you", [me.p, ...level.map((x) => x.p)], level.length ? `You and ${level.length > 1 ? level.length : level[0].p.name}` : "You", me.n || null),

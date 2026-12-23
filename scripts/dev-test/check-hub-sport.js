@@ -79,7 +79,8 @@ const warm = async (page) => (await home(page), await page.evaluate(() => sessio
 const channel = (page) => page.locator("[data-channel]").getAttribute("data-channel");
 const tile = (page) => page.locator('[data-tile^="team:"]');
 /** Every word of the page, and every label a screen reader has. */
-const words = (page) => page.locator("[data-channels]").evaluate((e) => [e.innerText, ...[...e.querySelectorAll("[aria-label],[alt],[title]")].map((x) => `${x.getAttribute("aria-label") ?? ""} ${x.getAttribute("alt") ?? ""} ${x.getAttribute("title") ?? ""}`), ...[...e.querySelectorAll(".sr-only")].map((x) => x.textContent)].join("\n"));
+/** (But for how I stand in my own games, whose places read like downs.) */
+const words = (page) => page.locator("[data-channels]").evaluate((e) => [e.innerText.replace(e.querySelector("[data-my-games]")?.innerText ?? "\0", ""), ...[...e.querySelectorAll("[aria-label],[alt],[title]")].map((x) => `${x.getAttribute("aria-label") ?? ""} ${x.getAttribute("alt") ?? ""} ${x.getAttribute("title") ?? ""}`), ...[...e.querySelectorAll(".sr-only")].map((x) => x.textContent)].join("\n"));
 const NE = "team:football/nfl:17";
 
 const PARTS = {
