@@ -4,7 +4,7 @@
 // --jobs runs explicit generate_image/edit_image/continue_editing jobs and saves image bytes to workspace paths.
 // Reads Codex's nano-banana entry and private env; does not change client configuration.
 // --generate makes one provider call and stores any returned image in ignored captures/nano-banana-check/.
-// Requires MCP SDK already available in node_modules. Package startup may need network access.
+// The MCP SDK is in devDependencies for this script (until 2026-12-23 it only came along with shadcn). Package startup may need network access.
 const fs=require('fs'),path=require('path');
 const {Client}=require('@modelcontextprotocol/sdk/client/index.js');
 const {StdioClientTransport}=require('@modelcontextprotocol/sdk/client/stdio.js');
