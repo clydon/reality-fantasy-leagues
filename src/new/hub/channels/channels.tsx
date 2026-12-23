@@ -19,7 +19,6 @@ import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
-import { openStartGame } from "../../couch/start-game";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
@@ -144,7 +143,10 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting, onProfile 
   const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
   const { seen, stepped, still, says } = useSeenIt();
   const couchId = couch?.id ?? null;
-  const onStart = useCallback(() => openStartGame({ couchId }), [couchId]);
+  // Games is a page of its own (docs/PLAN-play.md): what the couch is playing, and something new to play.
+  // One function for good: the top is drawn once and this page is always Home, so where it moves from never changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const onStart = useCallback(() => nav.push(paths.games), []);
   const here = useMemo(() => {
     const by = new Map<string, Person[]>();
     for (const x of h.here) if (x.w) by.set(x.w.id, [...(by.get(x.w.id) ?? []), x.p]);

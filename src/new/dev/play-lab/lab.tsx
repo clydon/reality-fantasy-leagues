@@ -22,7 +22,7 @@ import type { Overlay } from "../home-lab/r3/kit";
 import { colourField } from "../../sports/team-field";
 import { First } from "./first";
 import type { Run } from "../../play/run-card";
-import { Reel, WhatIf } from "./what-if";
+import { Reel, WhatIf } from "../../play/what-if";
 
 export function PlayLab({ runs, tiles, overlay }: { runs: Run[]; tiles: Run[]; overlay: Overlay | null }) {
   clockFor(false);

@@ -60,6 +60,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { askWords, firstAsk, readyGames, sharedDraft, whyWords } from "../ready/ready";
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
+import { Replay } from "../../play/replay";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -290,6 +291,8 @@ export interface StartCtx {
   /** "next": every game opens on just the next episode or game (a team's Next game); "season": on the season (a team's Their
    *  season), where the game can run it. */
   length: "next" | "season" | null;
+  /** The kind the front opens on (the wall's Play it for real); null: the first that fits. */
+  ready?: string | null;
   /** The door it was opened from (Start sends it with the game: "did the games page lead to a game" is one query). */
   door?: string | null;
   /** C4 (solo): a game to open on (its base's id), with `bots` computer players in it ("A draft of Lions players, you and computer
@@ -873,13 +876,15 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [readyAt, setReadyAt] = useState(0);
   // A card dealt after the first slides in: another one, not a change to the last.
   const [dealt, setDealt] = useState(false);
+  // The wall's own kind first, whatever the order: a kind the front doesn't deal by itself (a market) too.
+  const asked = start.ready && !dealt ? bases.find((b) => b.id === start.ready && ["plays", "small"].includes(verdicts.get(b.id)?.state ?? "")) : null;
   const readyNow = ((r) => {
     const g = r ? gameFor(r.base, undefined, undefined, "base", undefined, r.bots ? { n: r.bots, level: "normal" } : null) : null;
     if (!g || askOf(g.spec)) return g;
     // Shared, where that lets one person start it with their own team, and it plays.
     const spec = sharedDraft(gm, g.spec, g.base);
     return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0 }).ok ? { ...g, spec, fitted: null } : g;
-  })(ready[readyAt] ?? null);
+  })(asked ? { base: asked, bots: (verdicts.get(asked.id) as { bots?: number } | undefined)?.bots ?? 0 } : (ready[readyAt] ?? null));
 
   // ---------- the levels ----------
   // Every view says which of the three steps it's in (Choose a game, Set it up, Start) and what it's for (Round 2c).
@@ -1079,6 +1084,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
               off={cantStart(g.spec, g.bots?.n ?? 0)}
               wait={people.length ? null : `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.`}
               onMove={(m) => (setGame(g), void startGame(g, {}, false, m))}
+              replay={input.couch.id ? <Replay seasonId={input.seasonId} couchId={input.couch.id} kind={g.base.id} title={false} className="mt-3" /> : null}
               onAnother={ready.length > 1 ? () => (setDealt(true), setReadyAt((readyAt + 1) % ready.length)) : null}
               onChange={() => (setGame(g), push({ k: "base" }))}
             />
@@ -1087,6 +1093,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           <div aria-busy className="h-[440px] animate-pulse rounded-[4px] bg-secondary" />
         )}
         <div className="mt-6 border-t border-border pt-5">
+          {g && input.couch.id && people.length > 0 && askOf(g.spec) && <Replay key={`r-${g.base.id}`} seasonId={input.seasonId} couchId={input.couch.id} kind={g.base.id} className="mb-6" />}
           <SayIt value={typed} onChange={setTyped} onGo={sayIt} tries={[]} fieldRef={sayRef} placeholder="Say the game you want" label="Say the game you want, and our AI sets it up" />
           <button type="button" data-gallery-all onClick={() => push({ k: "gallery" })} className={`nd-press mt-2.5 flex min-h-[52px] w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left ${FOCUS}`}>
             <span className="min-w-0 flex-1 text-row font-bold">Every game</span>

@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
@@ -70,6 +72,7 @@ export function HomeScreen() {
   // on Home, in the address's place.
   const allGamesAsked = useSearchParams().get("page") === "break";
   const router = useRouter();
+  const nav = useNav();
   const ready = !!home;
   useEffect(() => {
     if (!allGamesAsked || !ready) return;
@@ -104,7 +107,7 @@ export function HomeScreen() {
     );
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
-      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
+      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => nav.push(paths.games)} />
       {error ? (
         <EmptyState title="Couldn't load your couch" line={error.message} action={<Btn wide onClick={() => refetch()}>Try again</Btn>} />
       ) : (

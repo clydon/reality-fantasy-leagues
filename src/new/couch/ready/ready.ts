@@ -93,7 +93,7 @@ export function readyGames(bases: Base[], verdicts: Map<string, { state: string;
 export function whyWords(id: string, couch: number, ep: string): string {
   if (WHY[id]) return WHY[id].replace(/episode/, ep);
   if (id === "coop") return couch > 1 ? `All ${couch} of you against the show` : "You against the show";
-  return "Something new here";
+  return "Another way to play";
 }
 const WHY: Record<string, string> = {
   pool: "One tap an episode",
@@ -112,6 +112,8 @@ const WHY: Record<string, string> = {
   host: "You ask the questions",
   cap: "A team on a budget",
   calls: "Two calls an episode",
+  market: "Buy low, sell before they go home",
+  h2h: "You against one of your people each week",
 };
 
 /** The question on the card, in the show's words: "Who's still aboard after Episode 7?", "Pick your 5", "Who wins?". */

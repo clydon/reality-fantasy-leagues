@@ -41,6 +41,7 @@ import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from
 import type { SportsOn } from "@/lib/sports/game-title";
 import type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
 import type { FirstMove } from "@/lib/server/first-move";
+import type { WhatIfs } from "@/lib/server/what-ifs";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
 import type { KeepUp } from "@/lib/server/keep-up";
@@ -2262,6 +2263,27 @@ export function useWizardOptions(seasonId: string | null, couchId: string | null
     // A team's season just added fills its players after the add: read again until they're in, so the sheet can count them.
     refetchInterval: (q) => (q.state.data?.wizard?.scope?.filling ? 3000 : false),
     refetchIntervalInBackground: false,
+  });
+}
+
+/** What if you'd played it (server/what-ifs.ts): the kinds of game there are to see on a season you watch, and one kind's season week by
+ *  week, never past your own mark. While more are being made it looks again. */
+export function useWhatIfs(seasonId: string | null, couchId: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "what-ifs", seasonId, couchId],
+    queryFn: () => get<WhatIfs>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId! })),
+    enabled: !!seasonId && !!couchId,
+    staleTime: 5 * 60_000,
+    refetchInterval: (q) => (q.state.data?.making ? (q.state.data.kinds.length ? 20_000 : 4_000) : false),
+    refetchIntervalInBackground: false,
+  });
+}
+export function useWhatIf(seasonId: string | null, couchId: string | null, kind: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "what-if", seasonId, couchId, kind],
+    queryFn: () => get<unknown>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId!, kind: kind! })),
+    enabled: !!seasonId && !!couchId && !!kind,
+    staleTime: 30 * 60_000,
   });
 }
 

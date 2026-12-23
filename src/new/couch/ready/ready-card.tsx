@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Shuffle, SlidersHorizontal } from "lucide-react";
 import { BusyBits, useHeld } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
@@ -50,6 +50,8 @@ export interface ReadyCardProps {
   off?: string | null;
   /** With no move to make yet, what it waits for ("The cast isn't out yet"). */
   wait?: string | null;
+  /** It played back on this season (play/replay.tsx): in the picture's place where there's no move to make, else under the card. */
+  replay?: ReactNode;
   onAnother?: (() => void) | null;
   onChange?: (() => void) | null;
 }
@@ -85,6 +87,7 @@ export function ReadyCard(p: ReadyCardProps) {
       <h3 id={`ready-${p.id}`} className="text-balance text-num-lead font-extrabold leading-[1.08] tracking-[-0.01em]">
         {p.question}
       </h3>
+      {!ask && <p className="mt-1.5 text-body leading-snug text-muted-foreground">{p.line}</p>}
       {/* What the tap does, said before it and over the faces, so a cast of twenty-four doesn't push it off a small phone. */}
       {ask && !p.off && (
         <p data-ready-how role="status" className="mt-1.5 text-body font-bold leading-snug">
@@ -153,10 +156,10 @@ export function ReadyCard(p: ReadyCardProps) {
           ))}
         </div>
       )}
+      {!ask && p.replay}
       {!ask && (
-        <div className="mt-4 flex items-center gap-4 rounded-[4px] bg-secondary p-4">
+        <div className="mt-4 flex [[data-replay-of]+&]:hidden items-center gap-4 rounded-[4px] bg-secondary p-4">
           <Pictogram id={p.id} className="size-14 flex-none" />
-          <p className="text-body leading-snug">{p.line}</p>
         </div>
       )}
 
