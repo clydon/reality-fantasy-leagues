@@ -287,9 +287,9 @@ body { background: #07080d; }
 .m-half.a { padding: 46px 0 0 10px; background: radial-gradient(90% 120% at 26% 60%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 58%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 54px), 0 100%); margin-bottom: -27px; z-index: 1; }
 .m-half.b { padding: 20px 10px 0 0; justify-content: flex-end; background: radial-gradient(90% 120% at 74% 50%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 56%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 54px, 100% 0, 100% 100%, 0 100%); margin-top: -27px; }
 /* Which league it is, and whether it's on. */
-.m-tag { position: absolute; z-index: 2; left: 16px; top: 66px; display: flex; align-items: center; font-size: 15px; font-weight: 700; }
+.m-tag { position: absolute; z-index: 2; right: 14px; top: 72px; display: grid; justify-items: end; gap: 6px; font-size: 14.5px; font-weight: 700; text-align: right; }
 .m-tag b { padding: 6px 13px 4px 10px; background: #fff; color: #121018; font-size: 22px; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
-.m-tag span { padding: 0 0 0 9px; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
+.m-tag span { max-width: 5.6em; line-height: 1.2; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
 .y-sport .y-say { position: absolute; z-index: 3; inset: auto 0 0; height: calc(var(--foot) + 206px); padding: 20px 16px 0; background: #07080c; }
 .y-sport .y-say h2 { font-size: min(9.8vw, 54px); white-space: nowrap; }
 .y-sport .y-say p { margin-top: 9px; font-size: 17px; }
@@ -375,7 +375,8 @@ body { background: #07080d; }
   .y-sport .y-say { height: 240px; padding: 34px 48px 0; }
   .y-lane .y-tile { width: 150px; height: 222px; }
   .y-line { margin-bottom: 20px; }
-  .m-tag { left: 48px; top: 108px; font-size: 20px; }
+  .m-tag { left: 48px; right: auto; top: 104px; display: flex; align-items: center; gap: 14px; font-size: 20px; }
+  .m-tag span { max-width: none; }
   .m-tag b { font-size: 34px; padding: 9px 20px 6px 15px; }
   .y-party .pin { display: grid; grid-template: auto auto 1fr / 1fr 1.1fr; gap: 0 60px; padding: 150px 48px 110px; }
   .y-party .g-scene { grid-area: 1 / 2 / 4 / 3; margin: 0; }
@@ -425,6 +426,18 @@ body { background: #07080d; }
   .y-doors .k-go { padding: 0 26px 0 16px; }
   .y-doors .k-alt { padding: 0 6px; font-size: 14.5px; }
 }
+/* Four letters, a question and everybody in it, on a phone that isn't tall. */
+@media (max-height: 820px) and (max-width: 899px) {
+  .rooms .y-say h2 { font-size: 46px; }
+  .rooms .y-say p { margin-top: 8px; font-size: 16px; line-height: 1.3; }
+  .y-say .g-code b { width: 44px; height: 46px; font-size: 34px; }
+  .rooms .g-scene { margin: 8px 0; }
+  .rooms .g-ask b { font-size: 28px; }
+  .rooms .g-ask { padding: 10px 13px 9px; }
+  .rooms .g-says button { padding-top: 9px; }
+  .rooms .g-says b { font-size: 28px; }
+  .rooms .g-came { top: 13px; font-size: min(13.4vw, 60px); }
+}
 @media (max-height: 739px) and (max-width: 899px) {
   .pin { min-height: 0; }
   .k-top::before { bottom: 0; }
@@ -460,7 +473,9 @@ body { background: #07080d; }
   .y-sport .y-say p { font-size: 15.5px; margin-top: 6px; }
   .y-count .cap span { font-size: 36px; }
   .y-line { margin-bottom: 10px; min-height: 44px; }
-  .m-tag { top: 56px; }
+  .rooms .y-say h2 { font-size: 38px; }
+  .rooms .y-say p:not(.g-code) { display: none; }
+  .m-tag { top: 62px; }
   .y-party .pin, .y-stats .pin { padding-top: 60px; }
   .y-party .y-say p, .y-stats .y-say p { font-size: 15.5px; }
   .g-scene { margin: 10px 0 8px; }

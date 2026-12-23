@@ -11,6 +11,8 @@ const load = (f) => {
   return m.exports;
 };
 const { codeOf, doorOf } = load("yours/codes.js");
+const { ours } = load("kit/shows.js");
+const { shows } = require("../src/front2/shows.json");
 const { tonight } = load("yours/line.js");
 
 test("a couch's or a game's six are a code, and Join comes first", () => {
@@ -32,7 +34,12 @@ test("four letters are nothing till there are rooms; then a show we know still w
   assert.equal(codeOf("KQRM"), null);
   assert.deepEqual(codeOf("KQRM", { rooms: true }), { code: "KQRM", room: true, first: true });
   assert.equal(codeOf("RPDR", { rooms: true, known: true }).first, false);
+  assert.equal(doorOf(codeOf("KQRM", { rooms: true })), "https://gameyourshow.com/KQRM");
   assert.equal(codeOf("LOST", { rooms: true }), null);
+});
+
+test("what fans call a show is that show, before it's anybody's code", () => {
+  for (const [t, key] of Object.entries({ RPDR: "dragrace", gbbo: "bakeoff", TAR: "amazingrace", DWTS: "dwts", LIB: "loveisblind", bb: "bigbrother", AGT: "americasgottalent", MAFS: "marriedatfirstsight" })) assert.equal(ours(t, shows)?.key, key, t);
 });
 
 test("somebody who's said it's a code is believed", () => assert.ok(codeOf("Arcane", { asked: true }).first));

@@ -14,4 +14,4 @@ export function codeOf(typed, { known = false, asked = false, rooms = false } = 
   const odd = room || (/\d/.test(code) && /[A-Z]/.test(code)) || !/[AEIOUY]/.test(code) || (t === code && /[A-Z]/.test(code));
   return { code, room, first: asked || (!known && odd) };
 }
-export const doorOf = ({ code, room }) => (room ? `https://gameyourshow.com/play/${code}` : `https://gameyourshow.com/join/${code}`);
+export const doorOf = ({ code, room }) => (room ? `https://gameyourshow.com/${code}` : `https://gameyourshow.com/join/${code}`);

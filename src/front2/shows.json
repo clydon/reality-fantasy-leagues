@@ -2626,8 +2626,9 @@
     },
     {
      "n": 25,
-     "from": "2027-02-08",
+     "from": "2027-02-07",
      "dates": [
+      "2027-02-07",
       "2027-02-08",
       "2027-02-15",
       "2027-02-22"
@@ -3908,6 +3909,20 @@
      "from": "2027-01-11",
      "dates": [
       "2027-01-11"
+     ],
+     "cast": [
+      "a/cast/australiansurvivor-15/0.webp",
+      "a/cast/australiansurvivor-15/1.webp",
+      "a/cast/australiansurvivor-15/2.webp",
+      "a/cast/australiansurvivor-15/3.webp",
+      "a/cast/australiansurvivor-15/4.webp",
+      "a/cast/australiansurvivor-15/5.webp",
+      "a/cast/australiansurvivor-15/6.webp",
+      "a/cast/australiansurvivor-15/7.webp",
+      "a/cast/australiansurvivor-15/8.webp",
+      "a/cast/australiansurvivor-15/9.webp",
+      "a/cast/australiansurvivor-15/10.webp",
+      "a/cast/australiansurvivor-15/11.webp"
      ]
     }
    ],
@@ -3915,9 +3930,9 @@
     "poster": "a/australiansurvivor.small.webp"
    },
    "look": {
-    "c": "#af4e1d",
-    "deep": "#170d08",
-    "glow": "#f4b89a"
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
    }
   },
   {

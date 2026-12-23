@@ -24,7 +24,7 @@ export function sports(today) {
   const order = [...finals, ...(football ? ["nfl", ...(md >= "08-01" && md <= "11-03" ? ["mlb"] : []), ...turn] : md <= "03-31" ? turn : ["mlb", ...turn]), "nfl", "nba", "nhl", "mlb"];
   const list = [...new Set(order)].map((league) => {
     const on = PLAYED[league].on(today, md);
-    return { league, on, says: on ? (finals.includes(league) ? "The finals are on" : "On now") : PLAYED[league].back };
+    return { league, on, says: on ? (finals.includes(league) ? "The finals are on" : "In season") : PLAYED[league].back };
   });
   // One that isn't playing is last, and says when it's back. (Football leads August: everybody's getting ready.)
   return [list[0], ...list.slice(1).filter((x) => x.on), ...list.slice(1).filter((x) => !x.on)];

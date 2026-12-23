@@ -186,7 +186,8 @@ const MORE = {
   comedy: "abbott elementary|ted lasso|the office|parks and recreation|friends|seinfeld|scrubs|only murders in the building|hacks|what we do in the shadows|the simpsons|bob's burgers|brooklyn nine-nine|new girl|schitt's creek|the studio|curb your enthusiasm|south park|bluey|always sunny",
 };
 const clean = (s) => s.toLowerCase().replace(/[’']/g, "'").replace(/^(the|rupaul's)\s+/, "").replace(/\s+(us|usa|uk|au|australia)$/, "").replace(/[^a-z0-9' ]/g, "").trim();
-const OTHER = { "great british bake off": "bakeoff", "great british baking show": "bakeoff", gbbo: "bakeoff", dwts: "dwts", rupaul: "dragrace", "rupaul's drag race": "dragrace", bachelorette: "bachelor", bb: "bigbrother", "below deck med": "belowdeck", "below deck mediterranean": "belowdeck" };
+/** What its fans call it, and what else it's called. */
+const OTHER = { rpdr: "dragrace", tar: "amazingrace", lib: "loveisblind", "li": "loveisland", "liusa": "loveisland", hk: "hellskitchen", gbbs: "bakeoff", bbus: "bigbrother", "mtv the challenge": "challenge", agt: "americasgottalent", mafs: "marriedatfirstsight", rhoslc: "housewives", wl: "whitelotus", "great british bake off": "bakeoff", "great british baking show": "bakeoff", gbbo: "bakeoff", dwts: "dwts", rupaul: "dragrace", "rupaul's drag race": "dragrace", bachelorette: "bachelor", bb: "bigbrother", "below deck med": "belowdeck", "below deck mediterranean": "belowdeck" };
 /** One of the list's by what's been typed, if it's surely that. */
 export const ours = (typed, list) => {
   const t = clean(typed);
