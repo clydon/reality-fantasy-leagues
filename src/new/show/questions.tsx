@@ -676,6 +676,11 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         <p data-question-later className="mt-2.5 text-sm leading-snug text-muted-foreground">
           This one is answered in Call it.
         </p>
+      ) : q.status === "open" && ((q.answer === "person" || q.answer === "confidence") && !d.cast.length) ? (
+        // A season nobody's been announced for (docs/design-round/coming-season.md): there's nobody to name yet.
+        <p data-question-nobody className="mt-2.5 text-sm leading-snug text-muted-foreground">
+          Opens when the show says who&rsquo;s in it.
+        </p>
       ) : q.status === "open" ? (
         <div className="mt-2.5">
           <Answer q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />

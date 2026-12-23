@@ -851,7 +851,7 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
 
 // ---------- How it works, this week ----------
 
-function HowRow({ show, name }: { show: ShowData; name: string }) {
+export function HowRow({ show, name }: { show: ShowData; name: string }) {
   const how = usePushedPage("how-it-works");
   const page = useHowItWorks(show.header?.seasonId ?? "", show.couch?.id ?? null, !!show.header);
   const parts = (page.data?.how.jump ?? [])

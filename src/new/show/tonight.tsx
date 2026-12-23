@@ -47,6 +47,7 @@ import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
+import { comingNow, ComingPage } from "./tonight/coming";
 import { TonightBody, useBodyReads } from "./tonight/body";
 import { useEpisodesAhead } from "./record/ahead";
 import { FixedLine } from "./tonight/fixed-line";
@@ -89,6 +90,15 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
+  const now = useNow(false);
+  // Not started (tonight/coming.tsx): a page of its own until its first night, when this is it again.
+  if (!sit && comingNow(show, now))
+    return (
+      <>
+        <ComingPage show={show} lab={lab} open={open} />
+        {drill.sheets}
+      </>
+    );
   return (
     <>
       <BingoLink show={show} />

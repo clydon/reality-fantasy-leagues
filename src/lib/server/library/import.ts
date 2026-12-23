@@ -156,11 +156,12 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   const { rows: shows } = await db.query("SELECT * FROM shows WHERE id = $1 FOR NO KEY UPDATE", [showId]);
   const show = shows[0];
   if (show.kind === "sport") throw new Refused([`${hit.name} is a sport: its people and results come from the sports data`]);
-  // Its art, where there's none: never over one somebody chose, nor any while it's off.
+  // Its art, where there's none: never over one somebody chose, nor any while it's off. A show it brings has the wide picture the file chose, or none
+  // (the page uses the poster), held as chosen: TMDB's first can be years old (docs/IMPORT-A-SHOW.md).
   if (!show.art_off) {
     const { art } = file.show;
     await db.query(
-      `UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2), art_url = CASE WHEN $6 THEN COALESCE($3, art_url) ELSE COALESCE(art_url, $3) END, backdrop_url = COALESCE(backdrop_url, $4),
+      `UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2), art_url = CASE WHEN $6 THEN COALESCE($3, art_url) ELSE COALESCE(art_url, $3) END, backdrop_url = CASE WHEN $6 THEN $4 ELSE COALESCE(backdrop_url, $4) END, backdrop_by_hand = backdrop_by_hand OR $6,
               logo_url = COALESCE(logo_url, $5), art_checked_at = CASE WHEN $6 THEN now() ELSE art_checked_at END, subreddit = COALESCE(subreddit, $7) WHERE id = $1`,
       [showId, file.show.tmdb, art.poster, art.backdrop, art.logo, !!added.show, file.show.subreddit ?? null]
     );

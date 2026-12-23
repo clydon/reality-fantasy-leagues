@@ -57,6 +57,7 @@ import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { TonightAction } from "../show/tonight/action";
+import { comingNow, ComingHeader } from "../show/tonight/coming";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // A show space (/show/[seasonId]/[tab]): the show bar (the show's art, where the next episode is, the ⋯ menu), the
@@ -341,6 +342,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
   // A show's Episodes is an episode at a time (docs/PLAN-episodes-tab.md): its header holds the season's strip, Tonight's own, and the
   // episode the page under it is on. A sport's keeps the bar.
+  // A season that hasn't started: how long until it does, in the answer's place, and its own page under it (show/tonight/coming.tsx).
+  const minute = useNow(false);
+  const coming = a2 && !sitAny && comingNow(show, minute);
   const eps = tab === "episodes" && !!show.header && show.header.show.kind !== "sport";
   const lab = useTonightLab(show, a2 || eps);
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
@@ -369,7 +373,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
     <LookProvider {...looking} people={people}>
     {/* The strip and Last time's pager (part 2) on one episode (A 2.0: a tap on a box opens its card; the pager moves the ring). */}
     <EpisodeFocus start={a2 ? (lab?.last?.number ?? null) : null}>
-      {a2 ? (
+      {coming ? (
+        <ComingHeader show={show} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
+      ) : a2 ? (
         // The page appears once (the user, 2026-12-18): the answer and the strip with the rest of Tonight, their places held till then.
         <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : eps ? (
@@ -393,8 +399,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact />}
         <div data-under-control hidden={tab === "tonight" && !known}>
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
-          {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
-          {a2 && !ro && <TonightAction show={show} sit={sit} />}
+          {a2 && !ro && !coming && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
+          {a2 && !ro && !coming && <TonightAction show={show} sit={sit} />}
           {a2 && !ro && <RunnerJobs show={show} />}
           {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
           {tab === "tonight" && !a2 && !ro && <LeftRevealRow show={show} />}
