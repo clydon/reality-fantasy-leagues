@@ -100,6 +100,14 @@ Thien An Nguyen on the desk. [M · redesign]
 - **A guillotine that cuts every two episodes or more says nothing of its next cut** until that episode is in the game: game-twists.ts `nextCut` stops at the last episode the game holds, not the season's. "1st" stood
   alone on the plate. [S]
 
+And at the second join (2026-12-23: part 21, the live test, release 4.1):
+- **A show's game some of the season's people are in** (one tribe, say) counts everyone who's scored among its people, on its page's row, its table and a tap on a name: week-view.ts `castWeeks` adds whoever has a moment.
+  A sport's is right. [S]
+- **A game at your own pace ends its reveal on white buttons** (pace-plate.tsx), where every other reveal's one way on is yellow. [XS]
+- **A week's picks read which games had begun by themselves** (answer-points.ts `missedGames`): one more trip in a row on each. [S · speed]
+- **The bell's dot reads the whole list** whenever a line that lapses is new (notify-prefs.ts `unreadNotes`), on Home's own read. [S · speed]
+- **Channels says one line of how you stand,** so the rest of a long one is left out ("Riley needs 29", after "40 points to the finish"). [XS]
+
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
   moment it doesn't report counts against it, "no" and "unknown" alike (fact-status.ts coversFact, settleFact). In the backup of 2026-12-22,

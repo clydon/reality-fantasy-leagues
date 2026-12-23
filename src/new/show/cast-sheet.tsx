@@ -211,8 +211,10 @@ function weekColumns(g: GameView, id: string | null, n: number, out: number | nu
 function gameHeadline(g: GameView, name: string): string {
   const face = g.cast.find((x) => same(x.name, name));
   const mine = face?.points ?? 0;
-  const p = placeOf(g.cast.map((x) => x.points ?? 0), mine);
-  return `${signed(mine)} so far · ${placeWord(p)} of ${g.cast.length}`;
+  // Who can be in this game, as its page's row and table count them (castWeeks: a draft of one game's two teams, never "3rd of 530").
+  const cast = g.castWeeks ? g.cast.filter((x) => x === face || x.id in g.castWeeks!.points) : g.cast;
+  const p = placeOf(cast.map((x) => x.points ?? 0), mine);
+  return `${signed(mine)} so far · ${placeWord(p)} of ${cast.length}`;
 }
 
 function ChartHead({ left, right }: { left: ReactNode; right: ReactNode }) {
