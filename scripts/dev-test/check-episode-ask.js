@@ -127,7 +127,7 @@ function check(ok, label, detail) {
     check(anon.status === 401, "signed out: refused", String(anon.status));
 
     // ---- the browser: Reveal with no results opens the sheet ----
-    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, keep: true, width, height: 844, patient: true });
+    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, keep: true, width, height: 844 });
     const errors = [];
     b.page.on("pageerror", (e) => errors.push(e.message));
     const quiet = () => b.page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
@@ -149,6 +149,14 @@ function check(ok, label, detail) {
     };
     /** The control's Reveal; with a pick left open it asks first, and the answer is yes. */
     const reveal = async () => {
+      // Once it's held its place a moment: a tap as the page is still being drawn lands on what's gone (src/new/kept-reads.tsx onTap).
+      await b.page.waitForFunction(() => {
+        const y = document.querySelector("[data-progress-pace]")?.getBoundingClientRect().top;
+        const w = (window.__held ??= { y: null, n: 0 });
+        w.n = y && y === w.y ? w.n + 1 : 0;
+        w.y = y;
+        return w.n >= 5;
+      }, null, { polling: 200, timeout: 30000 });
       await b.page.locator("[data-progress-pace]").first().click();
       const anyway = b.page.locator("[data-pace-reveal-anyway]");
       await anyway.waitFor({ timeout: 2500 }).catch(() => {});

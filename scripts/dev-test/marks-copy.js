@@ -5,7 +5,10 @@
 //
 //   node scripts/restore-leagues.js <backup> --into=restore_fix_<name>
 //   the server on that copy, cards off (CARDS_HOME=off and the rest), pushes, AI keys, the bot and outside services blank
-//   BASE=http://localhost:<port> node scripts/dev-test/marks-copy.js --db=restore_fix_<name> --seasons=survivor:51,the-traitors:5
+//   BASE=http://localhost:<port> node scripts/dev-test/marks-copy.js --db=restore_fix_<name> --seasons=survivor:51,the-traitors:5 [--page]
+//
+//   --page   Tonight too, drawn: each seen episode's box on the strip (who left, or the night's moment, or who its write-up is about) and Last time's
+//            cards say the same with everything after the mark gone, its write-ups with it
 //
 // It empties the copy's later results as it goes, so it refuses any database but restore_fix_<name> on this machine, dropped after. Prints
 // marks and paths, never a person's name. Exits 1 on a failure.
@@ -33,6 +36,20 @@ const paths = (a, b, at = "") => (JSON.stringify(a) === JSON.stringify(b) ? [] :
   const token = crypto.randomBytes(24).toString("base64url");
   await pool.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '3 hours', now(), now())`, [crypto.randomUUID(), token, user]);
   const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
+  const { page, quiet, close } = process.argv.includes("--page") ? await require("./browser").open({ width: 390, height: 844, motion: "reduce" }) : {};
+  if (page) await page.context().addCookies([{ name: "better-auth.session_token", value: cookie.split("=")[1], url: BASE }]);
+  /** What Tonight says of the nights up to `m`. */
+  const tonight = async (season, m) => {
+    if (!m) return null;
+    await page.goto(`${BASE}/show/${season}/tonight`, { waitUntil: "load" });
+    await page.locator("[data-season-strip]").first().waitFor({ timeout: 60000 });
+    await quiet(500, 15000);
+    await page.waitForTimeout(400);
+    return page.evaluate((m) => ({
+      boxes: Object.fromEntries([...document.querySelectorAll("[data-season-strip] [data-ep]")].filter((e) => Number(e.dataset.ep) <= m).map((e) => [e.dataset.ep, [e.innerText.replace(/\s+/g, " "), e.querySelector("[data-box]")?.getAttribute("aria-label") ?? ""]])),
+      cards: [...document.querySelectorAll("[data-recap-pager] article")].map((e) => e.innerText.replace(/\s+/g, " ")),
+    }), m);
+  };
   for (const one of arg("seasons").split(",")) {
     const [slug, n] = one.split(":");
     const season = (await q("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number::text = $2", [slug, n]))[0]?.id;
@@ -54,8 +71,9 @@ const paths = (a, b, at = "") => (JSON.stringify(a) === JSON.stringify(b) ? [] :
       await pool.query("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = ANY($2::uuid[])", [user, games.map((g) => g.id), m]);
     };
     const tail = couch ? `?couch=${couch}` : "";
-    const read = async () => {
+    const read = async (m) => {
       const o = {};
+      if (page) o.page = await tonight(season, m);
       for (const p of ["record", "every-stat", "fixes"]) {
         const r = await fetch(`${BASE}/api/seasons/${season}/${p}${tail}`, { headers: { cookie } });
         o[p] = r.status === 200 ? sorted(await r.json()) : { status: r.status };
@@ -65,7 +83,7 @@ const paths = (a, b, at = "") => (JSON.stringify(a) === JSON.stringify(b) ? [] :
     const whole = [];
     for (let m = 0; m <= last; m++) {
       await mark(m);
-      whole.push(await read());
+      whole.push(await read(m));
     }
     let facts = 0;
     for (let m = 0; m < last; m++) {
@@ -90,6 +108,7 @@ const paths = (a, b, at = "") => (JSON.stringify(a) === JSON.stringify(b) ? [] :
     let differ = 0;
     for (let m = last - 1; m >= 0; m--) {
       await pool.query("DELETE FROM season_decisions WHERE season_id = $1 AND episode_number > $2", [season, m]);
+      if (page) await pool.query("UPDATE season_episodes SET summary = NULL, headline = NULL WHERE season_id = $1 AND number > $2", [season, m]);
       await pool.query("DELETE FROM episode_research WHERE episode_number > $2 AND (show_id, season_number) = (SELECT show_id, season_number FROM show_seasons WHERE id = $1)", [season, m]);
       for (const g of games) {
         const [{ state }] = await q("SELECT state FROM leagues WHERE id = $1", [g.id]);
@@ -99,14 +118,15 @@ const paths = (a, b, at = "") => (JSON.stringify(a) === JSON.stringify(b) ? [] :
         await pool.query("UPDATE leagues SET state = $2::jsonb, updated_at = now() WHERE id = $1", [g.id, JSON.stringify(state)]);
       }
       await mark(m);
-      const d = paths(whole[m], await read());
+      const d = paths(whole[m], await read(m));
       if (d.length && ++differ <= 4) check(false, `${one} at ${m}: the same with everything after it gone`, [...new Set(d.map((p) => p.replace(/\.\d+/g, "[]")))].slice(0, 12));
     }
     // (That taking results out shows at all: at the last mark the read is another one.)
     await mark(last);
-    const moved = paths(whole[last], await read()).length > 0;
+    const moved = paths(whole[last], await read(last)).length > 0;
     check(moved && facts > 0 && !differ, `${one}: ${last} marks, ${facts} results and counts read${telling.size ? `, ${telling.size} kinds that tell a secret role` : ""}; nothing past any mark`, { moved, facts, differ });
   }
+  if (close) await close();
   await pool.query("DELETE FROM session WHERE token = $1", [token]);
   await pool.end();
   console.log(bad ? `\n${bad} failed` : "\neverything passes");
