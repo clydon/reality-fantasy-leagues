@@ -1210,6 +1210,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 (branch `clean-up`, cut from release 5 at 2d4bc28a2, not released; no migration): code nobody uses taken out** ([DEAD-CODE.md](DEAD-CODE.md)). It goes live after release 5, never with it.
+  - **The language model is gone from the server.** After every stored episode it turned the research into vectors for one button of the old design (7 s of the one
+    core the first time, 2 to 3 s after, for nobody). Nothing fetches it at build, nothing traces it into a route, and `episode_text_chunks` gets no new rows (the old ones stay).
+  - **A release is 44.8 MB zipped and 161 MB unpacked** (release 5 as it was built the same way: 97.8 MB and 264 MB): the model 35 MB, its runtime 44, its library 19, and the old `/mock` 4.
+  - Eleven API routes, a push nobody could send (Remind everyone) and `/mock` answer 404 now. No clock, job, table or service is new; nothing polls more.
+  - **Look the day it's released:** every kept card of a game still being played is made again once (the packages and the engine's files are part of what they're kept by):
+    `[cards] warmed after the start` says how many. After the next episode is stored, its research is there and the log says nothing of `embedded`.
 - **2026-12-23 3:32 AM ET, released on the user's standing word (270ba0cea, gys-270ba0cea-x64, no migration): release 4.2, swiping between episodes, no score reaching somebody behind on a game by any door, "couldn't tell" said of nothing in new answers, dark for everyone** ([RELEASE-4.2.md](RELEASE-4.2.md)). Live 49 s after the upload began; no errors; the app holds 223 MB.
   - **The build is 96 MB again (254 unpacked; 4.1's was 130):** two development-only reads no longer have the whole repo traced into it (`turbopackIgnore` beside `process.cwd()`), and `build.sh` copies public/ into its folder, not beneath it.
   - **gameyourshow.com/play** offers last weekend's games now, not the week before's (ESPN's board moves on a day before its calendar does), and no name on a card is cut. Looked at from outside at 390.

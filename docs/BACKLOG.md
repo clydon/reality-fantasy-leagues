@@ -134,6 +134,9 @@ is still white on a phone set to light. [S]
 
 **686. Light mode's leftovers.** `user_settings.theme` is read by nobody now (the light colours went 2026-12-23). Drop the
 column in a later release than the one that stops reading it, after a backup. [S · cleanup]
+**And two places still wear light's deep green and red on a plate, which has been dark since December 19** (found by check-every-screen.js, 2026-12-23): Check the
+results' "In every game here" (backstage/results.tsx:253) and a scoring play in the football play log (sports/play-log.tsx:20, 99, 100). They read at 2.7:1 and 2.6:1
+where 4.5 is wanted; `text-good` and `text-live` read 8.2 and 4.7. Left alone by the clean-up, which changes nothing on a screen. [XS · design]
 
 **687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
 check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
@@ -141,6 +144,10 @@ check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow
 check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
 check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u still taps the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
+
+Found since, on a built release (the clean-up, 2026-12-23): check-every-screen.js's rows for a due lineup, sam's reveal and the quiet toast; check-questions.js at its side
+bet (none since the redesign), and check-new-episode-games.js, which expects calls to close as an episode airs and a bingo card's free square in the centre (it falls
+anywhere, so how far that check gets is luck).
 
 **688. Undo after Archive all is slow on a couch with dozens of games** (2026-12-23). Looked into: it brings every one back. It does them one at a time, each
 settled again: 57 took 28 seconds on a busy PC (archiving them, 13), and check-game-settings.js stopped looking after 20; it waits 90 now. Nothing on the
