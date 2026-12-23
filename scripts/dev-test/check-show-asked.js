@@ -50,7 +50,6 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
     await named("episode facts", async () => (await require("../../db/facts-research.js").factsFor(db, ss.id, 1)).showName);
     await named("couch moments", async () => (await require("../../db/moments-research.js").aboutEpisode(db, ss.id, 1)).showName);
     await named("calls", async () => (await require("../../db/show-call-research.js").aboutCalls(db, ss.id, 1)).showName);
-    await named("season rule check", async () => require("../../db/season-rule-changes.js").checkPrompt(db, ss.id));
     await db.query("UPDATE shows SET set_up_at = NULL WHERE id = $1", [s.id]);
     await named("rules, Make it a game", async () => (await jiti("../../src/lib/server/make-game.ts").makePrompt({ id: "zt-show-asked", role: "admin" }, ss.id, "rules")).prompt);
 

@@ -4,8 +4,6 @@
 // truth generated from it.
 import type { FormatData, SeasonChange } from "./formats/index";
 import type { ArtStyle } from "@/lib/show-art-style";
-// Season rule changes as the admin API returns them (db/season-rule-changes.js).
-export type { SeasonRuleChange, SeasonRuleChangeStatus, SeasonRuleChangeWithReview } from "@db/season-rule-changes";
 import type { Proposal, Review, ReviewNote } from "./formats/proposal";
 
 export interface Player {
