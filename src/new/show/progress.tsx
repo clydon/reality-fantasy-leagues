@@ -28,6 +28,7 @@ import { WaitBar } from "./wait-bar";
 import { chipWidth, dayWord, keptRoom, placeChips } from "./ruler-chips";
 import { WatchRow } from "./tonight/parts";
 import { clock, markWords, until, when } from "./tonight/words";
+import { SeenPair, WatchButton, watchingIt } from "./next-watch";
 
 // The progress control (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares";
 // Phase 0's decision 3): the show's one statement of where you are. Your mark and what's next in one line, the couch on one
@@ -70,7 +71,8 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   if (show.dropAt != null && show.dropAt > now) next = sport ? `Drops ${airTime(show.dropAt)}` : `Drops ${at(show.dropAt).slice(2)}`;
   else if (up?.live && !(seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · ${sport ? "on air now" : "on now"}`;
   else if (total > 0 && seen != null && seen >= total && seen >= aired) next = over;
-  else if (show.plays && show.episodes?.reveal) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
+  // (Results in are news once it's the newest one: further behind it's the next one to watch, below.)
+  else if (show.plays && show.episodes?.reveal && (sport || seen == null || seen >= aired - 1)) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
   // Only once they're up to it: somebody on Episode 6 is told what's next for them, never that 11 has aired.
   else if (show.plays && show.episodes?.waiting && (seen == null || seen >= show.episodes.waiting.episode - 1)) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
   // Some out you haven't seen: the next one for you, never that they're out (the user, 2026-12-22, at their own pace: "I know"). A sport says its own.
@@ -89,11 +91,13 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
 export function watchAction(show: ShowData): { kind: "reveal" | "watched" | "pace" | "live"; n: number; primary: boolean } | null {
   if (show.readOnly) return null;
   const up = upNextEpisode(show);
+  // A sport's week isn't an episode to watch: what shows its results is never the yellow one (partway-spec.md; a show's says Watch instead).
+  const sport = show.header?.show.kind === "sport";
   const waits = (m: ShowData["moves"][number]) => !m.late && (show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst ?? null) != null;
-  if (up) return { kind: up.play ? "reveal" : "watched", n: up.n, primary: up.play && show.moves.filter(isRequired).every(waits) };
+  if (up) return { kind: up.play ? "reveal" : "watched", n: up.n, primary: !sport && up.play && show.moves.filter(isRequired).every(waits) };
   // At your own pace: yellow once your move for it is in, nothing else is due, and no waiver moment asks you to wait.
   const pace = paceReveal(show);
-  if (pace) return { kind: "pace", n: pace.n, primary: pace.moved && !pace.waits && stripState(show)?.tone !== "due" };
+  if (pace) return { kind: "pace", n: pace.n, primary: !sport && pace.moved && !pace.waits && stripState(show)?.tone !== "due" };
   // Watch along while it's on, unless you've watched it already (E3: after the finale it still offered Watch along).
   const seen = knownMark(show);
   if (show.upNext?.live && (show.following || show.plays) && !(seen != null && seen >= show.upNext.number)) return { kind: "live", n: show.upNext.number, primary: false };
@@ -215,18 +219,30 @@ export function ProgressControl({
   const [later, setLater] = useCatchingUp(seasonId, latest, show.notYet);
   const asking = behind && !later;
   // The guard (Yes, or after Not yet the line's Seen Ep N): the next episode named, Up to… for more.
-  const [guard, setGuard] = useState(false);
+  const [guard, setGuard] = useState<boolean | "pick">(false);
+  // Somebody with an episode to watch, on a show: Watch Episode 8 is the way on, everywhere this control stands (partway-spec.md: the yellow
+  // is never the one that gives it away), and I've seen it opens the same asks Reveal did. A sport's week isn't watched whole: its own words.
+  const sport = show.header?.show.kind === "sport";
+  const revealWord = sport ? "Show" : "Reveal";
+  const toWatch = !sport && action && action.kind !== "live" && seen != null && action.n <= Math.max(latest, seen + 1) ? (action.kind === "pace" ? action.n : seen + 1) : null;
+  // A waiver moment that asks you to wait for the others is what's next, not the episode.
+  const watchYellow = !moveFirst && !(action?.kind === "pace" && pace?.waits) && !(toWatch != null && watchingIt(show, toWatch));
   if (compact) {
     // One action, the same one the tall control has (the behind question's Yes is the reveal's own ask here).
     const act = !ready ? (
       <WaitBar compact stuck={show.stuck} onRetry={show.retry} />
+    ) : toWatch != null ? (
+        // (Having seen it is the mark's, beside it: a tap opens where you are.)
+        <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} onClick={() => openWatch(toWatch)}>
+          Watch {epName(show.words, toWatch, "short")}
+        </SmallButton>
     ) : action?.kind === "pace" && pace ? (
         <SmallButton primary={action.primary} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start}>
-          {paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}
+          {paced.busy ? (sport ? "Showing…" : "Revealing…") : `${revealWord} ${epName(show.words, action.n, "short")}`}
         </SmallButton>
       ) : action?.kind === "reveal" ? (
         <SmallButton primary={action.primary || behind} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
-          Reveal {epName(show.words, action.n, "short")}
+          {revealWord} {epName(show.words, action.n, "short")}
         </SmallButton>
       ) : action?.kind === "watched" ? (
         <SmallButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
@@ -298,7 +314,7 @@ export function ProgressControl({
       action && !behind && action.kind !== "live" ? (
         action.kind === "pace" && pace ? (
           <GroundButton primary={action.primary} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start}>
-            {paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}
+            {paced.busy ? (sport ? "Showing…" : "Revealing…") : `${revealWord} ${epName(show.words, action.n, "short")}`}
             {!paced.busy && (pace.ahead || pace.games.length > 1) && (
               <small data-progress-ahead className="text-detail font-semibold opacity-75">
                 {pace.ahead ?? `${pace.games.length} games`}
@@ -307,7 +323,7 @@ export function ProgressControl({
           </GroundButton>
         ) : action.kind === "reveal" ? (
           <GroundButton primary={action.primary} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
-            Reveal {epName(show.words, action.n, "short")}
+            {revealWord} {epName(show.words, action.n, "short")}
             <small className="font-semibold opacity-75">every game</small>
           </GroundButton>
         ) : action.kind === "watched" ? (
@@ -316,6 +332,35 @@ export function ProgressControl({
           </GroundButton>
         ) : null
       ) : null;
+    if (toWatch != null && action) {
+      const several = behind && latest > toWatch;
+      return (
+        <div data-progress data-progress-ground className="px-4 pt-3">
+          <WatchButton show={show} n={toWatch} yellow={watchYellow} data={{ "data-start-yellow": watchYellow || undefined }} side={pace?.ahead ? <span data-progress-ahead>{pace.ahead}</span> : null} onClick={() => startWatch(toWatch)} />
+          <SeenPair
+            show={show}
+            n={toWatch}
+            busy={paced.busy}
+            one={
+              action.kind === "pace"
+                ? { run: paced.start, data: { "data-progress-pace": toWatch } }
+                : behind
+                  ? { run: () => setGuard(true), data: { "data-start-seen": toWatch } }
+                  : { run: () => setConfirm(true), data: { [action.kind === "reveal" ? "data-progress-reveal" : "data-progress-watched"]: toWatch } }
+            }
+            upTo={several ? { run: () => setGuard("pick"), data: { "data-start-upto": latest } } : null}
+          />
+          {behind && seasonId && (
+            <StepGuard open={!!guard} onOpenChange={(o) => !o && setGuard(false)} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} picker={guard === "pick"} />
+          )}
+          {paced.node}
+          {watchLock}
+          {!behind && (action.kind === "reveal" || action.kind === "watched") && seasonId && (
+            <WatchedSheet open={confirm} onOpenChange={setConfirm} show={show} seasonId={seasonId} n={action.n} play={action.kind === "reveal"} onReveal={() => openReveal(action.n)} />
+          )}
+        </div>
+      );
+    }
     return (
       <div data-progress data-progress-ground className="px-4 pt-3">
         {/* Behind, the question about the next one (its styles are the art's, so on the ground it sits on the night's plate). */}
@@ -331,7 +376,7 @@ export function ProgressControl({
         {reveal}
         {watchN != null && !behind && ready && <WatchRow n={watchN} sub={sub} onClick={() => startWatch(watchN)} />}
         {behind && seasonId && (
-          <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} />
+          <StepGuard open={!!guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} />
         )}
         {paced.node}
         {watchLock}
@@ -403,13 +448,13 @@ export function ProgressControl({
         <div className="mt-3 flex gap-2">
           {action.kind === "reveal" ? (
             <PlateButton primary={action.primary} fill={!moveFirst} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
-              Reveal {epName(show.words, action.n, "short")}
+              {revealWord} {epName(show.words, action.n, "short")}
               <small className="font-semibold opacity-75">every game</small>
             </PlateButton>
           ) : action.kind === "pace" && pace ? (
             <PlateButton primary={action.primary} fill={!moveFirst} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start} className="h-auto min-h-12 py-1.5">
               <span className="flex flex-col items-center leading-tight">
-                <span className="whitespace-nowrap">{paced.busy ? "Revealing…" : `Reveal ${epName(show.words, action.n, "short")}`}</span>
+                <span className="whitespace-nowrap">{paced.busy ? (sport ? "Showing…" : "Revealing…") : `${revealWord} ${epName(show.words, action.n, "short")}`}</span>
                 {!paced.busy && (pace.ahead || pace.games.length > 1) && (
                   <small data-progress-ahead className="text-detail font-semibold opacity-75">
                     {pace.ahead ?? `${pace.games.length} games`}
@@ -428,7 +473,7 @@ export function ProgressControl({
         </div>
       )}
       {behind && seasonId && (
-        <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} />
+        <StepGuard open={!!guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} />
       )}
       {paced.node}
       {watchLock}

@@ -59,6 +59,7 @@ import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
+import { WatchOrSeen } from "./next-watch";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -89,7 +90,7 @@ export interface LeagueProps {
   /** Today's reveal, for the behind alert's button: its words, its action, its note. */
   /** The behind card's reveal; at your own pace, the episode's move first while it's undone (`move`) or its line once it's in
    *  (`made`): round e3b, the reveal. */
-  reveal: { label: string; note: string; busy: boolean; go: () => void; move?: { label: string; go: () => void } | null; made?: { label: string; go: () => void } | null } | null;
+  reveal: { /** Its results so far are the early ones. */ early: boolean; busy: boolean; go: () => void; move?: { label: string; go: () => void } | null; made?: { label: string; go: () => void } | null } | null;
   news: boolean;
   firstVisit: boolean;
   waivers: WaiverWeek | undefined;
@@ -557,26 +558,23 @@ function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
   );
 }
 
-/** Behind: the episodes out past your mark, with today's reveal as the button (own pace: "I've watched Ep 7 · Reveal", in place; else
- *  "Reveal Ep 7", the episode's reveal across your games). The page holds at your mark. */
+/** Behind: the next episode to watch, and I've seen it beside it (partway-spec.md: the yellow is what they'll really do next, never the one
+ *  that gives it away), which asks and plays its reveal. The page holds at your mark, and this is short so the game stays on the screen. */
 function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   if (!reveal) return null;
   const out = Math.max(show.latestAired ?? 0, wg.through + 1);
   const from = wg.through + 1;
   const left = out - wg.through;
+  const seen = { "data-week-reveal": true };
   return (
-    <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-chyron/10 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--chyron-line)]">
-      <span>
-        {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"), as the control says it. */}
-        <b className="block text-row">Up next: {epName(show.words, from, "long")}</b>
-        <small className="text-detail text-muted-foreground">
-          {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
-          {left} to watch ·{" "}
-          {wg.through > 0 ? <>results wait for you</> : <>watch it to see how you did</>} · {reveal.note}
-        </small>
+    <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-card px-3 py-2.5">
+      {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"); which one is the button's to say. */}
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <b className="text-row">{left} to watch</b>
+        <small className="text-detail text-muted-foreground">{reveal.early ? "Early results are in" : "Results wait until you've seen it"}</small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
-          until you start watching), the reveal under it, plain; once the move's in, the reveal is the yellow again with the move's line. */}
+          until you start watching), then watching it; once the move's in, watching it is the yellow, with the move's line. */}
       {reveal.move ? (
         <>
           <span>
@@ -585,9 +583,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
             </button>
             <small className="mt-1 block text-center text-detail text-muted-foreground">Open until you start watching</small>
           </span>
-          <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-secondary px-4 text-row font-semibold disabled:opacity-60">
-            {reveal.busy ? "Revealing…" : reveal.label}
-          </button>
+          <WatchOrSeen show={show} n={from} yellow={false} onSeen={reveal.go} seen={seen} busy={reveal.busy} />
         </>
       ) : (
         <>
@@ -599,9 +595,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
               </button>
             </p>
           )}
-          <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-chyron px-4 text-row font-extrabold text-chyron-foreground disabled:opacity-60">
-            {reveal.busy ? "Revealing…" : reveal.label}
-          </button>
+          <WatchOrSeen show={show} n={from} yellow onSeen={reveal.go} seen={seen} busy={reveal.busy} />
         </>
       )}
     </div>

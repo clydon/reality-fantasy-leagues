@@ -357,16 +357,24 @@ export function stripState(show: ShowData): StripState | null {
 }
 
 /** The strip, and under it a runner's job when there's one (Settings Round 3b: manage/jobs.tsx RunnerLine, quiet, never a second
- *  yellow). */
-export function MovesStrip({ show, tab, night = true }: { show: ShowData; tab?: string; night?: boolean }) {
+ *  yellow). `jobs={false}`: a show's Tonight says them under the one action, so watching the next episode and having seen it stay in the
+ *  first view (partway-spec.md). */
+export function MovesStrip({ show, tab, night = true, jobs = true }: { show: ShowData; tab?: string; night?: boolean; jobs?: boolean }) {
   return (
     <>
       <PlayerStrip show={show} tab={tab} night={night} />
-      <MomentVoteLine show={show} />
-      <RunnerLine show={show} />
+      {jobs && <RunnerJobs show={show} />}
     </>
   );
 }
+
+/** What whoever runs a game here has to do, quiet. */
+export const RunnerJobs = ({ show }: { show: ShowData }) => (
+  <>
+    <MomentVoteLine show={show} />
+    <RunnerLine show={show} />
+  </>
+);
 
 /** What a tap on the strip does, for anything that offers the strip's move (the reveal's last beat, round e3f): one way in. */
 export function useStripGo(show: ShowData): (s: StripState) => void {

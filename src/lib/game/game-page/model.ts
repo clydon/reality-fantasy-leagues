@@ -355,8 +355,8 @@ export function worthWords(points: number, each: boolean): string {
   return each ? `+${points} for each one right` : `+${points} if right`;
 }
 
-/** A due move under the held week's Show (lane 6 part 55, One yellow a screen): the Show keeps the yellow, the move's tag goes quiet;
- *  a call on another week than the plate above says its own ("Wk 13 · Who wins?" under Wk 12's matchup, its first game Monday). */
+/** A due move under a held week whose own Show is the yellow (lane 6 part 55, One yellow a screen): the move's tag goes quiet; a call on
+ *  another week than the plate above says its own ("Wk 13 · Who wins?"). No page asks for it since a Show is never the yellow (2026-12-23). */
 export function quietStrip(strip: StripM, callWeek: number | null, plateWeek: number | null, words: PageContext["words"]): StripM {
   const week = callWeek !== null && plateWeek !== null && callWeek !== plateWeek ? `${epName(words, callWeek, "tag")} · ` : "";
   return { ...strip, tone: "quiet", title: `${week}${strip.title}` };

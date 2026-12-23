@@ -24,6 +24,7 @@ import { EpisodeSlider, Select } from "./cast";
 import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
 import { useGameDrill, type Door } from "./game-sheets";
 import { first } from "./moves";
+import { WatchOrSeen } from "./next-watch";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { epName } from "@/lib/game/show-words";
@@ -521,7 +522,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
       ) : week.revealFirst ? (
         <EmptyState
           icon={ArrowLeftRight}
-          title={`Reveal Episode ${week.revealFirst} first`}
+          title={`${epName(show.words, week.revealFirst)} comes first`}
           line={
             // Round e3m: the week's time is everyone's, and what's owed is said from what you've seen; nothing past your mark.
             <>
@@ -545,9 +546,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           }
           action={
             <>
-              <Btn tone="must" wide data-waivers-reveal={week.revealFirst} onClick={() => revealAsk.ask(week.revealFirst!)}>
-                Reveal Ep {week.revealFirst}
-              </Btn>
+              <WatchOrSeen show={show} n={week.revealFirst} yellow seen={{ "data-waivers-reveal": week.revealFirst }} onSeen={() => revealAsk.ask(week.revealFirst!)} />
               {revealAsk.node}
             </>
           }

@@ -18,6 +18,7 @@ import { prefetchReveal } from "./reveal-prefetch";
 import { airedOn, StepGuard } from "./step-through";
 import { seenStakes } from "./card-words";
 import { stripState } from "./strip";
+import { watchingIt } from "./next-watch";
 import { playsWaivers } from "./waivers";
 
 // Live's question on Tonight (keep-up.ts, db/migrations/0141): on a show you keep up with live, when a new episode has ended past
@@ -49,6 +50,9 @@ export function resultsAsk(show: ShowData): { from: number; n: number } | null {
   if (r.episode >= on) return null;
   const n = Math.max(r.episode, ...ready);
   if (show.notYet != null && show.notYet >= n) return null;
+  // Further behind than last night, it isn't news that they're in (the user, 2026-12-22: "I know that episode 8 is out"): Tonight's way in
+  // says the next one to watch, with I've seen it and I've seen up to… under it (start-card.tsx), and nothing asks over it.
+  if (n > seen + 1) return null;
   return { from: seen + 1, n };
 }
 
@@ -92,9 +96,12 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   // When the first one out aired, to know it by (the user: a watcher doesn't always count episodes).
   const firstAired = airedOn(aired.data?.episodes.find((e) => e.number === from)?.airAt);
   const many = n > from;
+  // Several out on a show you only watch: the way in under this asks (above, resultsAsk). (A sport's Tonight has no such way in.)
+  if (many && show.header?.show.kind !== "sport") return null;
   const w = show.words;
-  // One yellow a screen: a move due holds it (the strip); revealing locks nothing when you play together, so the ask waits beside it.
-  const yellow = !play || stripState(show)?.tone !== "due";
+  // The yellow is never the one that gives the episode away (partway-spec.md): both answers are plain, Watch under them holds it. Said
+  // to be watching it already (Lock in, the watch along), having seen it is the next thing they'll say: then it's this one's, a move due aside.
+  const yellow = play && watchingIt(show, n) && stripState(show)?.tone !== "due";
   const answer = async (seen: boolean) => {
     if (busy) return;
     // Playing: Seen it plays the reveal, which moves where you are. Written here first, the button moving and the page held under a

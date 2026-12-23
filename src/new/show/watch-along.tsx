@@ -128,6 +128,7 @@ import { CallTally } from "../sports/call-card";
 import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal, useRevealAsk } from "./reveal";
+import { movedIn, moveWordOf, paceReveal, usePaceReveal } from "./pace-plate";
 import { buzz } from "./buzz";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
@@ -2418,6 +2419,10 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   }, [locking, header.seasonId, show.couch?.id, n]);
   const shownLocks = locking ? (locks ?? []) : [];
   const unsetLock = shownLocks.some((l) => !l.set.length);
+  // At your own pace a move not made for it (bets, answers, a pick), said here too: this is the last screen before the episode, and the way
+  // in on Tonight is right beside it.
+  const paceOn = resume ? null : paceReveal(show);
+  const unmade = paceOn?.n === n && (!locking || locks) ? paceOn.games.filter((g) => !movedIn(g) && !shownLocks.some((l) => l.leagueId === g.leagueId)) : [];
   const ahead = onIt.filter((w) => w.at > 5000).sort((a, b) => b.at - a.at)[0] ?? null;
   const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
   // Until the episode's own read is in, which way in fits isn't known (still to air, on now, aired): a wordless place, never a guess
@@ -2480,6 +2485,25 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
       {/* What locks: above the start when a pick isn't set (PFD's fix: the commitment where the action is), else after it, so a
           long list never pushes the start out of the first view. */}
       {!!shownLocks.length && unsetLock && locksPanel(true)}
+      {unmade.length > 0 && (
+        <section data-start-unmade={unmade.length} className="mb-4">
+          <p className="type-label text-muted-foreground">Before you start</p>
+          <ul className="mt-2 divide-y divide-border rounded-[4px] bg-card">
+            {unmade.slice(0, 3).map((g) => (
+              <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-row font-semibold">{moveWordOf(g) === "bets" ? "Your bets aren't in" : moveWordOf(g) === "answers" ? "Your answers aren't in" : moveWordOf(g) === "lineup" ? "Your lineup isn't set" : "Your pick isn't in"}</b>
+                  <small className="block truncate text-body-small text-muted-foreground">{g.name}</small>
+                </span>
+                <a href={paths.game(header.seasonId, g.leagueId, n)} data-lock-change className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5">
+                  {moveWordOf(g) === "bets" ? "Bet" : moveWordOf(g) === "answers" ? "Answer" : moveWordOf(g) === "lineup" ? "Set it" : "Pick"}
+                </a>
+              </li>
+            ))}
+          </ul>
+          {unmade.length > 3 && <p className="mt-1.5 text-body-small text-muted-foreground">And {unmade.length - 3} more</p>}
+        </section>
+      )}
       {!known && !resume ? (
         <div aria-busy data-start-wait className="h-[52px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
       ) : resume ? (
@@ -2710,8 +2734,11 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
   const [busy, setBusy] = useState(false);
   const seen = info?.you.seen ?? (show.seenThrough ?? 0) >= n;
   const toReveal = show.plays && !seen && show.episodes?.reveal?.episode === n;
-  // A game at your own pace on this episode (docs/PLAN-own-pace-games.md part 2): its plate on Tonight reveals it, one tap.
-  const paced = show.plays && !seen && (show.play ?? []).some((g) => g.ownPace && g.catchUp?.week === n);
+  // Your games at your own pace on this episode: its reveal, here and now, as Tonight's I've seen it plays it (back on Tonight, the
+  // biggest button was the episode they'd just watched).
+  const pace = paceReveal(show);
+  const paced = show.plays && !seen && pace?.n === n;
+  const paceRun = usePaceReveal(show, paced ? pace : null);
   const waiting = show.plays && !seen && !toReveal && !paced;
   const react = async () => {
     if (busy) return;
@@ -2797,7 +2824,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         {!nights.length && (
           <p data-watch-end-line className="text-row leading-normal text-muted-foreground">
             {paced
-              ? "Reveal it on Tonight to see how your pick did."
+              ? "See who went home, then how your games did."
               : waiting
                 ? "Your scores come with the results. Reveal them on Tonight once they're in."
                 : toReveal
@@ -2812,8 +2839,8 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
       </div>
       <div className="mt-auto grid grid-cols-[1fr_auto] gap-2.5 px-4 pt-6">
         {paced ? (
-          <Btn tone="must" wide data-watch-reveal-pace onClick={onBack}>
-            Back to Tonight to reveal it
+          <Btn tone="must" wide data-watch-reveal-pace disabled={paceRun.busy} onClick={paceRun.start}>
+            Reveal Episode {n}
           </Btn>
         ) : toReveal ? (
           <Btn tone="must" wide data-watch-reveal onClick={() => revealAsk.ask(n)}>
@@ -2835,6 +2862,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         Keep watching
       </button>
       {revealAsk.node}
+      {paceRun.node}
     </div>
   );
 }

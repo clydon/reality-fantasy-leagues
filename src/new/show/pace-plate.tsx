@@ -84,8 +84,8 @@ export function goToMove(g: GameView, seasonId: string) {
 }
 
 /**
- * The ask when you reveal with a move undone (round e3b, the reveal: docs/design-round/e3b-reveal-spec.md "The ask"): only you know
- * whether you've started the episode, so it asks that, with two right answers. Not yet: your move (open until you start watching).
+ * The ask when you've seen it with a move undone (round e3b, the reveal: docs/design-round/e3b-reveal-spec.md "The ask"): the same question
+ * every "I've seen it" asks, then what's missing, with two right answers. Not yet: your move (open until you start watching).
  * Yes: the reveal, the move left unmade (never a move after you've seen it). A betting pool says what's lost, once.
  */
 export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, onReveal, error }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; reach: string; busy: boolean; onReveal: () => void; error?: string | null }) {
@@ -102,14 +102,14 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const one = noun === "lineup" || noun === "pick";
   return (
-    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
+    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Watched all of ${ep != null ? epName(show.words, ep, "long") : "it"}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
       <div data-pace-ask className="flex flex-col gap-2">
         <p className="text-row leading-normal text-muted-foreground">
           {sport
             ? `Your ${noun} for ${name} ${one ? "is" : "are"} open until you show its results. Show them without ${one ? "one" : "them"} and ${name} counts for nothing for you.`
             : <>
-                Your {noun} for {name} {one ? "is" : "are"} open until you do.
-                {bonus > 0 ? ` Reveal without them and ${name}'s ${bonus} bonus bets are lost.` : ` Reveal without ${one ? "one" : "them"} and ${name} counts for nothing for you${many ? " in those games" : ""}.`}
+                Your {noun} for it {one ? "isn't" : "aren't"} in.
+                {bonus > 0 ? ` Go on without them and its ${bonus} bonus bets are lost.` : ` Go on without ${one ? "one" : "them"} and it counts for nothing for you${many ? " in those games" : ""}.`}
               </>}
         </p>
         {/* How far its Yes reaches, as the Watched-all-of-it ask says it (playsNextLine: every game the write reveals, the review of the
@@ -135,7 +135,7 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
             {error}
           </p>
         )}
-        <BusyYes tone="optional" className="" data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : `Yes · Reveal ${name}`} />
+        <BusyYes tone="optional" className="" data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : "Yes, show me"} />
       </div>
     </Sheet>
   );
@@ -170,6 +170,16 @@ export function paceReveal(show: ShowData): PaceReveal | null {
     }
   const ahead = aheadWords(n, [...others].map(([name, week]) => ({ name, week })));
   return { n, games, moved: games.every(movedIn), waits: games.some((g) => !!g.pace!.gather && !g.pace!.gather.open), ahead: ahead?.replace(/^you'll be /, "") ?? null };
+}
+
+/** One game's page's own-pace reveal: the whole night's (paceReveal) where what this game's reveal carries is every game it covers (the
+ *  server's catchUp.along), so it's told once, whole; else this game's alone. Never a mark more than this game's own reveal moves. */
+export function paceRevealOf(show: ShowData, g: GameView): PaceReveal | null {
+  if (!g.catchUp || g.catchUp.latest < g.catchUp.week) return null;
+  const all = paceReveal(show);
+  const along = new Set([g.leagueId, ...(g.catchUp.along ?? [])]);
+  if (all && all.n === g.catchUp.week && all.games.some((x) => x.leagueId === g.leagueId) && all.games.every((x) => along.has(x.leagueId))) return all;
+  return { n: g.catchUp.week, games: [g], moved: movedIn(g), waits: false, ahead: null };
 }
 
 /** The control's reveal for games at your own pace. `start()` always asks first (the user, 2026-12-18): with a move for it missing,

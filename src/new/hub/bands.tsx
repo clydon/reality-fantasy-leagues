@@ -157,6 +157,9 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
     ? null
     : show.upNext?.live
     ? "On now"
+    : show.show.kind !== "sport" && show.seenThrough != null && show.seenThrough < show.latestAired
+    ? // Yours, never the show's next airing ("Ep 12 · Mon 8 PM" to somebody on Ep 4).
+      `${show.latestAired - show.seenThrough} to watch`
     : show.upNext?.airAt
       ? `${ep(show.upNext.number)} · ${comingTime(Date.parse(show.upNext.airAt))}`
       : show.status === "completed"
