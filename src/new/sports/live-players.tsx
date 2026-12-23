@@ -16,6 +16,7 @@ import { PlayerSheet } from "../stats/player-sheet";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "../stats/stats-table";
 import { useHeldFrom } from "./scores";
+import { lineAt, SportsYoursRow, type Answer } from "./watch-yours";
 import { useLeagueWeek } from "./sheets";
 import type { Side } from "./live-strip";
 import { whenOf } from "./play-words";
@@ -31,22 +32,20 @@ import { whenOf } from "./play-words";
 // aren't marked, the same as the show's card.
 
 /** The card's statuses and the line's words, on your clock: `plays` the ones that have reached you, `lines` each person's counts so far. */
-export function usePlayersNow(game: LiveGame, plays: Play[], lines: Record<string, Stats>, sides: Side[]) {
-  const people = game.people;
-  const injuries = game.injuries;
-  const teams = game.teams;
-  return useMemo(() => {
-    const { list, latest } = statusesAt({ injuries, plays, people: Object.values(people), teams: teams.map((t) => ({ id: t.id, abbreviation: t.abbreviation })), lines });
-    const status = new Map(list.map((x) => [x.id, x]));
-    const out = new Set(list.filter((x) => x.kind === "out" || x.kind === "list").map((x) => x.id));
-    // Who's played by your moment, each side's: people (a side's own line, football's "def:25", is the Stats side's, not a person's).
-    const lined = Object.keys(lines).filter((id) => people[id] && Object.keys(lines[id]).length);
-    const played = lined.filter((id) => !id.includes(":"));
-    const per = sides.map((s) => ({ side: s, n: played.filter((id) => people[id].team === s.id && !out.has(id)).length }));
-    const fact = played.length ? per.map((x) => `${x.side.abbr ?? x.side.short} ${x.n}`).join(" · ") + " active" : plays.length ? "Nobody's touched the ball yet" : "Before the start";
-    const change: FoldChange | null = latest ? { key: latest.key, line: noteWords(latest.name, latest.kind) } : null;
-    return { list, status, played, lined, counts: countsOf(list), fact, change };
-  }, [injuries, plays, people, teams, lines, sides]);
+export function usePlayersNow({ people, injuries, teams }: LiveGame, plays: Play[], lines: Record<string, Stats>, sides: Side[]) {
+  return useMemo(() => playersAt({ people, injuries, teams }, plays, lines, sides), [injuries, plays, people, teams, lines, sides]);
+}
+export function playersAt({ people, injuries, teams }: Pick<LiveGame, "people" | "injuries" | "teams">, plays: Play[], lines: Record<string, Stats>, sides: Side[]) {
+  const { list, latest } = statusesAt({ injuries, plays, people: Object.values(people), teams: teams.map((t) => ({ id: t.id, abbreviation: t.abbreviation })), lines });
+  const status = new Map(list.map((x) => [x.id, x]));
+  const out = new Set(list.filter((x) => x.kind === "out" || x.kind === "list").map((x) => x.id));
+  // Who's played by your moment, each side's: people (a side's own line, football's "def:25", is the Stats side's, not a person's).
+  const lined = Object.keys(lines).filter((id) => people[id] && Object.keys(lines[id]).length);
+  const played = lined.filter((id) => !id.includes(":"));
+  const per = sides.map((s) => ({ side: s, n: played.filter((id) => people[id].team === s.id && !out.has(id)).length }));
+  const fact = played.length ? per.map((x) => `${x.side.abbr ?? x.side.short} ${x.n}`).join(" · ") + " active" : plays.length ? "Nobody's touched the ball yet" : "Before the start";
+  const change: FoldChange | null = latest ? { key: latest.key, line: noteWords(latest.name, latest.kind) } : null;
+  return { list, status, played, lined, counts: countsOf(list), fact, change };
 }
 export type PlayersNow = ReturnType<typeof usePlayersNow>;
 
@@ -126,6 +125,31 @@ const gameChips = (chips: TableChip[]): TableChip[] =>
       return { ...c, qualify: undefined, cols };
     })
     .filter((c) => c.cols.length);
+
+/** The numbers of a line's words added up, for who's done the most ("212 pass yds · 2 pass TD"). Kicks and returns are long yards that
+ *  aren't what anybody means by it. */
+const sizeOf = (line: string) => line.split(" · ").reduce((t, x) => t + (/punt|kick|ret\b/i.test(x) ? 0 : Number(/\d+(\.\d+)?/.exec(x)?.[0] ?? 0)), 0);
+/** The players on the shelf (ui/shelf.tsx), both sides in one row (the field over it stays, so there's a row's room): whoever's done the
+ *  most by your moment first, each their face, surname, number, side and line. A tap opens Stats. */
+export function PlayersPanel({ league, game, sides, now, lines, onOpen }: { league: string; game: LiveGame; sides: Side[]; now: PlayersNow; lines: Record<string, Stats>; onOpen: () => void }) {
+  const { games } = useLeagueWeek(league);
+  const held = useHeldFrom(games);
+  const season = useLeaguePlayers(league, held.from, held.known, null).data ?? null;
+  const byId = useMemo(() => new Map((season?.rows ?? []).map((r) => [r.id, r])), [season]);
+  const answers = now.played
+    .map((id) => ({ id, line: lineAt(id, lines, league, 3) }))
+    .filter((x): x is { id: string; line: string } => !!x.line)
+    .sort((a, b) => sizeOf(b.line) - sizeOf(a.line))
+    .slice(0, 16)
+    .map(({ id, line }): Answer => {
+      const [p, r] = [game.people[id], byId.get(id)];
+      const side = sides.find((s) => s.id === p.team);
+      const name = surname(p.name);
+      return { key: `p:${id}`, label: `${name}${r?.number ? ` #${r.number}` : ""}`, second: [side?.abbr, line.split(" · ")[0]].filter(Boolean).join(" · "), state: null, mark: { photo: r?.photo ?? null, name: p.name }, opens: "stats", person: { name, number: r?.number ?? null }, aria: `${p.name}, ${side?.short ?? ""}, ${line}` };
+    });
+  const per = sides.map((s) => `${now.played.filter((id) => game.people[id].team === s.id).length} ${s.short}`).join(" · ");
+  return <SportsYoursRow id="players" kicker={`${per} in it so far`} answers={answers} league={league} waiting={null} door="Open Stats" onDoor={onOpen} onOpen={onOpen} onAnswer={onOpen} />;
+}
 
 export function PlayersCard({
   league,

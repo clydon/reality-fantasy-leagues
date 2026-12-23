@@ -54,8 +54,11 @@ function Dot({ sub, className = "" }: { sub: string; className?: string }) {
   return <i aria-hidden className={`size-2 flex-none rounded-full ${className}`} style={{ background: useContext(Dots).of(sub) }} />;
 }
 
+/** A link as its words, or the site it's to: a picture's address ran three lines of letters. */
+const linked = (t: string) =>
+  t.replace(/(?<!!)\[([^\]]+)\]\(https?:[^)\s]+\)/g, "$1").replace(/(?<!\()https?:\/\/(?:www\.)?([^/\s)]+)[^\s)]*/g, (_, site: string) => (/redd\.it$|imgur/.test(site) ? "(a picture)" : site));
 /** Reddit's stars and tildes round a word taken out. */
-const plain = (t: string) => t.replace(/(\*{1,3}|~~)(\S[^*~]*?)\1/g, "$2");
+const plain = (t: string) => linked(t).replace(/(\*{1,3}|~~)(\S[^*~]*?)\1/g, "$2");
 /** A comment's words on one line, its line breaks and markup taken out. */
 const flat = (t: string) =>
   plain(t.replace(/!\[[^\]]*\]\([^)]*\)/g, "GIF"))
@@ -378,9 +381,19 @@ export function Talk({
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setRoom(el.clientHeight));
+    // While the shelf over it folds, its height moves every frame: the newest stays at the foot (the list's own observer), and what fits is
+    // worked out once it's still.
+    let t: number | undefined;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => setRoom(el.clientHeight), 70);
+    });
+    setRoom(el.clientHeight);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      window.clearTimeout(t);
+      ro.disconnect();
+    };
   }, []);
 
   const said = amount === "off" ? NONE : reddit.said;
@@ -476,10 +489,20 @@ export function Talk({
   useEffect(() => {
     const el = list.current;
     if (!el) return;
-    const ro = new ResizeObserver(settle);
+    // The shelf over it opens and closes at its top: the words stay where they are on the phone, read back or at the newest, and are only
+    // covered or uncovered there.
+    let was = el.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const d = was - el.clientHeight;
+      was = el.clientHeight;
+      if (pinned.current) settle();
+      else if (d) el.scrollBy({ top: d, behavior: "instant" });
+      topWas.current = el.scrollTop;
+      mark();
+    });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [list, settle]);
+  }, [list, settle, mark]);
   const press = () => {
     touching.current = true;
   };

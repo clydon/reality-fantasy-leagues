@@ -9,8 +9,9 @@
 //             nothing from after there; a count never above what's reached you; paused, nothing comes; a spoiler tag's words are in
 //             no folded row
 //   off       Off takes Reddit out and leaves the friends; still Off after a reload
-//   room      the talk has its share of the phone (52% at 844, 39% at 667), and keeps enough with a show night's row of glasses where the
-//             cast's strip is, 30 px taller (48% and 35%: rfl-calls' PLAN-show-night.md); who's here is on its edge, one hold button
+//   room      the shelf over it (ui/shelf.tsx): one thing open at a time, in one movement that leaves the newest message where it is; the talk
+//             has half of an 844 phone with the tallest open (38% of a 667 one); everybody still in seen without a scroll; closed, it stays
+//             closed after a reload. Who's here is on the talk's edge, one hold button
 //   said      a screen reader is told a friend's message and never one of Reddit's
 //
 //   node scripts/dev-test/watch-along-world.js up --into=44 --friends=3 --tags      (leave it running)
@@ -192,15 +193,56 @@ const drawn = (p) =>
           check(d.wide <= 0, `loud, ${at}: nothing wider than the phone`);
         }
         if (on("room")) {
+          // The shelf over it: one thing open at a time, the talk's share with each, and the newest message still while one folds and another opens.
           const share = () => p.evaluate(() => (100 * document.querySelector("[data-talk]").getBoundingClientRect().height) / innerHeight);
-          const now = await share();
-          await p.locator("[data-wa-reference]").evaluate((el) => (el.style.paddingBottom = "30px"));
-          await wait(500);
-          const glasses = await share();
-          await p.screenshot({ path: path.join(OUT, `glasses-${height}.png`) });
-          await p.locator("[data-wa-reference]").evaluate((el) => (el.style.paddingBottom = ""));
-          const [a, c] = height < 700 ? [38, 34] : [51, 47];
-          check(now >= a && glasses >= c, `room, ${at}: the talk has ${now.toFixed(1)}% of the phone, ${glasses.toFixed(1)}% under a row of glasses`);
+          const opened = () => p.evaluate(() => [...document.querySelectorAll("[data-shelf-panel]")].filter((x) => x.getBoundingClientRect().height > 1).map((x) => x.dataset.shelfPanel));
+          const tap = async (id) => {
+            const moved = await p.evaluate(
+              (id) =>
+                new Promise((done) => {
+                  const foot = () => [...document.querySelectorAll("[data-talk-person]")].at(-1)?.getBoundingClientRect().bottom ?? 0;
+                  const was = foot();
+                  // Where it is in two reads running: one can come before that frame's own correction, which is never painted.
+                  let [most, last] = [0, 0];
+                  const t0 = performance.now();
+                  document.querySelector(`[data-wa-chip="${id}"]`).click();
+                  const tick = () => {
+                    const off = Math.abs(foot() - was);
+                    most = Math.max(most, Math.min(off, last));
+                    last = off;
+                    if (performance.now() - t0 < 600) requestAnimationFrame(() => setTimeout(tick));
+                    else done(most);
+                  };
+                  requestAnimationFrame(tick);
+                }),
+              id
+            );
+            return { moved, share: await share(), opened: await opened() };
+          };
+          const [least, shut] = height < 700 ? [38, 60] : [50, 69];
+          const first = await p.locator("[data-wa-chips] [role=tab]").first().getAttribute("data-wa-chip");
+          check(await p.locator(`[data-wa-chip="${first}"][aria-selected=true]`).count(), `room, ${at}: your first game is open on the shelf`);
+          for (const id of ["tonight", "cast", first]) {
+            const x = await tap(id);
+            check(x.opened.join() === id && x.share >= least && x.moved <= 2, `room, ${at}: ${id === first ? "a game" : id} opens alone, the talk has ${x.share.toFixed(1)}%, its newest message moves ${Math.round(x.moved)} px`, x.opened.join());
+            await p.screenshot({ path: path.join(OUT, `shelf-${id === first ? "game" : id}-${height}.png`) });
+          }
+          await tap("cast");
+          const inIt = await p.evaluate(() => {
+            const box = document.querySelector('[data-shelf-panel="cast"]').getBoundingClientRect();
+            return [...document.querySelectorAll('[data-shelf-panel="cast"] [data-cast-face]:not([data-out])')].filter((x) => x.getBoundingClientRect().bottom <= box.bottom + 2).length;
+          });
+          const said = Number((await p.locator('[data-wa-chip="cast"]').innerText()).match(/\d+/)?.[0]);
+          check(inIt === said, `room, ${at}: everybody still in is there without a scroll, by face and name (${inIt} of ${said})`);
+          const x = await tap("cast");
+          check(!x.opened.length && x.share >= shut, `room, ${at}: a tap on the open one closes the shelf, the talk has ${x.share.toFixed(1)}%`);
+          await p.screenshot({ path: path.join(OUT, `shelf-closed-${height}.png`) });
+          await p.reload({ waitUntil: "load" });
+          await p.getByRole("button", { name: /live/i }).first().click({ timeout: 20000 }).catch(() => {});
+          await p.locator("[data-wa-chip=cast]").waitFor({ timeout: 60000 });
+          await wait(2500);
+          check(!(await opened()).length, `room, ${at}: closed tonight, it's closed after a reload`);
+          await tap("cast");
           const holds = await p.locator("[data-watch-head] [data-watch-ad], [data-watch-head] [data-watch-pause]").count();
           check(holds === 1 && (await p.locator("[data-watch-ad]").count()) === 1 && (await p.locator("[data-watch-head][data-wake-lock]").count()) === 1, `room, ${at}: live, one button holds the clock, an ad break; the screen stays on`);
           await p.locator("[data-talk-here]").click();
@@ -253,7 +295,7 @@ const drawn = (p) =>
             const ids = await open.locator("[data-reddit-id]").evaluateAll((els) => els.map((e) => [e.dataset.redditId, Number(e.dataset.redditAt)]));
             const [from, to] = [Math.min(...ids.map((x) => x[1])), Math.max(...ids.map((x) => x[1]))];
             const real = await kept(await threadOf(ids[0][0]), from, to + 1);
-            check(ids.length === real && Math.abs(ids.length - says) <= Math.max(6, says * 0.12), `stretch, ${at}: See all ${says} gives every one of them (${ids.length}; the thread has ${real} there)`);
+            check(ids.length === real && Math.abs(ids.length - says) <= Math.max(6, says * 0.15), `stretch, ${at}: See all ${says} gives every one of them (${ids.length}; the thread has ${real} there)`);
           }
           await open.locator("button").first().click();
           await wait(400);

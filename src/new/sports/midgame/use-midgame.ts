@@ -45,7 +45,7 @@ const NEWS_MS = 90_000;
 const DRAWN_MS = 5_000;
 /** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
 const LAND_MS = 3_000;
-/** Under this much chat (a small phone, the split drawn down) the plate would be most of it: your games' row asks instead. */
+/** Under this much chat (a small phone, the split drawn down) the plate would be most of it: the shelf's open row asks instead. */
 const SHORT_PX = 280;
 
 /** The chat's input has the keyboard. */
@@ -281,7 +281,7 @@ export function useMidgame(o: {
     window.clearTimeout(gone.current);
     hold(false);
     setPut(TAP);
-    setUp({ bet: null, row: short && !!document.querySelector("[data-wa-row]"), stays: false, leaving: false, ...x });
+    setUp({ bet: null, row: short && !!document.querySelector("[data-shelf-panel][data-open] [data-wa-row]"), stays: false, leaving: false, ...x });
   };
 
   /** Asked on this phone already, by its break's time: only then is it one let go by. */

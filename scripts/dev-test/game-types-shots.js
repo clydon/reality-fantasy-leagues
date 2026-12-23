@@ -432,7 +432,7 @@ const STEPS = {
           if (!(await chip.count())) return "none";
           await tap(chip);
           await p.waitForTimeout(500);
-          if (!(await tap(p.locator("[data-wa-door]").first()))) return "none";
+          if (!(await tap(p.locator("[data-open] [data-wa-door]").first()))) return "none";
           await settle(p, 1500);
         },
       },
@@ -450,7 +450,7 @@ const STEPS = {
           if (!(await chip.count())) return "none";
           await tap(chip);
           await p.waitForTimeout(500);
-          if (!(await tap(p.locator("[data-wa-door]").first()))) return "none";
+          if (!(await tap(p.locator("[data-open] [data-wa-door]").first()))) return "none";
           await settle(p, 1500);
           const card = `[data-game-card="${league(w)}"]`;
           const face = p.locator(`${card} [data-compare-face]`).first();
@@ -478,7 +478,7 @@ const STEPS = {
         const yours = p.locator("[data-wa-yours]").first();
         await yours.screenshot({ path: path.join(dir, `row-${w}.png`) });
         said[w] = [(await yours.innerText()).replace(/\s+/g, " ")];
-        if (!(await tap(p.locator("[data-wa-door]").first()))) continue;
+        if (!(await tap(p.locator("[data-open] [data-wa-door]").first()))) continue;
         await p.waitForTimeout(1100);
         await p.screenshot({ path: path.join(dir, `look-${w}.png`) });
         const card = p.locator(`[data-game-card="${league(w)}"]`).first();

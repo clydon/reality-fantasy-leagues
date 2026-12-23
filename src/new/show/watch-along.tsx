@@ -89,7 +89,8 @@ import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
 import { SportLiveForEpisode, useNameCover, useRedditText } from "../sports/live-view";
-import { ChatCallLine, ChatNote, Seam, useStopLayout, useStops, type CallLineStatus } from "../ui/live-chat";
+import { ChatCallLine, ChatNote, Seam, useStops, type CallLineStatus } from "../ui/live-chat";
+import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
@@ -112,8 +113,8 @@ import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
 import { openBingo } from "./bingo";
-import { GameChips, lensOf, MomentCard, useChipChanges, useLens, YoursPanel, YoursRow, type YourCall } from "./watch-overview";
-import { CastRail, momentsOf } from "./live-cast-card";
+import { DoorCount, GameChips, MomentCard, TonightPanel, useChipChanges, YoursPanel, YoursRow, type ShelfDoor, type YourCall } from "./watch-overview";
+import { castCount, CastPanel, momentsOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
 import { carriedOn, carryingOn, endWatching, writeWatching } from "./watch-return";
 import { useGameDrill } from "./game-sheets";
@@ -393,12 +394,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const sp = useStops("show", useMe().id ?? null);
   // The overview (docs/design-round/wa-overview-shape.md): the chosen chip, kept per season; the pinned overview and its people row,
   // measured for the split's stops; a door's look into the top (the part it opened, and a game's card to open there).
-  const [lensKept, setLens] = useLens(seasonId);
   // Bingo for everyone watching (the gallery pass, part 3): the episode's card, dealt when the watch along opens, no game to start.
   const bingoQ = useEpisodeBingo(seasonId, couchId, n);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const shelfRef = useRef<HTMLDivElement>(null);
+  const shelfOf = useShelf(seasonId, String(n));
   const [deep, setDeep] = useState<{ part: string; focus: string | null } | null>(null);
   // Community scoring (docs/PLAN-community-scoring.md slice 3): the season's Score it, the couch's results as they reach you (the
   // poll's `rv` keeps them: nothing new while their version holds), where Score it is open, and the reactions you haven't seen.
@@ -1610,8 +1611,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   };
   // The night's parts, drawn where the layout puts them (today: the top pane; A and B: a sheet; C: a tab).
   const gamesShown = games?.games ?? [];
-  // A door's look into the top (the bar's Tonight, the row's door, the rail's opener, a call): the split opened for that one look (never
-  // kept), the part scrolled into view under the pinned overview; the same door again, or a drag, puts the kept stop back.
+  // A door's look into the top (a row's door, the cast's Stats, a call): the split opened for that one look (never
+  // kept), the shelf folded over it, the part scrolled into view under the pinned overview; the same door again, or a drag, puts the kept stop back.
   const lookInto = (part: string, focus: string | null) => {
     if (deep?.part === part && deep.focus === focus && sp.looking) {
       setDeep(null);
@@ -1660,6 +1661,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         ) : null}
     </>
   );
+  /** One of the night's stages, tapped before anything's scored there. */
+  const scoreStage = (id: string) => {
+    const st = stages.find((s) => s.id === id);
+    if (!st) return;
+    setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
+    if (st.outcome) setStageOpen({ k: "stage", stage: st });
+    else setScoreOpen({ k: "what", seg: st.id });
+  };
   const feedEl = (
     <>
         {sc && shown.length ? (
@@ -1688,11 +1697,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 <button
                   type="button"
                   data-result-slot={st.id}
-                  onClick={() => {
-                    setStartedAt(Math.floor(clockAt(clockRef.current, wallClock()) / 1000) * 1000);
-                    if (st.outcome) setStageOpen({ k: "stage", stage: st });
-                    else setScoreOpen({ k: "what", seg: st.id });
-                  }}
+                  onClick={() => scoreStage(st.id)}
                   className="nd-press relative flex h-9 items-center gap-2 rounded-[2px] px-2.5 text-detail font-bold uppercase tracking-[0.04em] text-muted-foreground outline-1 -outline-offset-1 outline-border after:absolute after:-inset-1"
                 >
                   <Plus className="size-3.5" aria-hidden />
@@ -1773,19 +1778,69 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       );
     return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => void takeBack(r) : undefined } };
   };
-  // The overview (wa-overview-shape.md): Yours (your games' chips, tonight's calls pinned last, the chosen one's people) over the cast
-  // rail, pinned at the top's head while you watch; the deeper parts scroll under it once the split's open.
+  // The overview (wa-overview-shape.md): the shelf, pinned at the top's head while you watch; the deeper parts scroll under it once the
+  // split's open.
   const overviewOn = phase === "on" && !preAir;
-  const lay = useStopLayout({ top: topRef, pane: talkPane, over: overRef, row: rowRef, stop: sp.stop, nonce: sp.nonce, pad: 6, on: overviewOn });
+  const settle = useShelfLayout({ top: topRef, pane: talkPane, over: overRef, panel: shelfRef, stop: sp.stop, nonce: sp.nonce, pad: 6, on: overviewOn });
   const yourCalls: YourCall[] = (calls?.calls ?? []).map((v) => ({ id: v.id, question: v.question, yours: v.yours, openness: v.openness, segmentName: v.segmentName, decision: v.decision ? { answer: v.decision.answer, covered: v.decision.covered } : null }));
   const callsDecided = yourCalls.filter((c) => c.yours && c.decision?.answer && !c.decision.covered);
   // A Bingo Night game already has the card on its own chip; otherwise the card is pinned last when the show has squares.
   const bingoCard = bingoQ.data && bingoQ.data.status !== "none" && bingoQ.data.squares.length && !gamesShown.some((g) => g.picture?.kind === "card") ? bingoQ.data : null;
-  const bingoChip = bingoCard ? { squares: bingoCard.squares, ticked: bingoCard.ticked, lines: bingoCard.calls ? bingoCard.called.length : fullLines(bingoCard.squares, new Set(bingoCard.ticked)).length } : null;
-  const lensIds = [...gamesShown.map((g) => g.leagueId), ...(yourCalls.length ? ["calls"] : []), ...(bingoChip ? ["bingo"] : [])];
-  const chosen = lensOf(lensKept, lensIds);
-  const chosenGame = gamesShown.find((g) => g.leagueId === chosen) ?? null;
-  const stopText = sp.stop === "compact" ? "Chat largest" : sp.stop === "reference" ? "Overview" : "Overview open";
+  // The shelf (ui/shelf.tsx): your games, Tonight and the cast, one open at a time over the talk. While a door's look has the top further
+  // open, that's the one thing open, and the shelf's folded over it.
+  const doorIds = [...gamesShown.map((g) => g.leagueId), ...(sc ? ["cast", "tonight"] : [])];
+  const shelf = shelfOf({ ids: doorIds, ask: waiting ? "tonight" : null, ready: !!info && scAsked && !!calls });
+  const shelfOpen = sp.looking ? null : shelf.open;
+  const closeShelf = () => {
+    setDeep(null);
+    sp.keep("reference");
+    shelf.close();
+  };
+  const openShelf = (id?: string) => {
+    if (sp.looking) {
+      setDeep(null);
+      sp.unwiden();
+    }
+    shelf.show(id);
+  };
+  const row = { sc, n, night: { seasonId, couchId, ...momentsOf(shown, sc) }, onFace: (name: string) => drill.open({ kind: "cast", name }), onAnswer: showCallCard };
+  const panels: Record<string, React.ReactNode> = {};
+  for (const g of gamesShown) panels[g.leagueId] = <YoursRow {...row} game={g} calls={null} onDoor={() => lookInto("stack", `g:${g.leagueId}`)} />;
+  const doors: ShelfDoor[] = [];
+  if (sc) {
+    const right = callsDecided.filter((c) => c.decision!.answer === c.yours).length;
+    const lines = bingoCard ? (bingoCard.calls ? bingoCard.called.length : fullLines(bingoCard.squares, new Set(bingoCard.ticked)).length) : 0;
+    const cast = castCount(sc, shown, n);
+    doors.push(
+      {
+        id: "tonight",
+        label: "Tonight",
+        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : <DoorCount n={shown.length} unit="so far" />,
+        aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : `${shown.length} so far`}${waiting ? ", one waits for your answer" : ""}`,
+        news: `${shown.length}|${callsDecided.length}|${lines}`,
+        waiting: !!waiting,
+      },
+      { id: "cast", label: "Cast", value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n) }
+    );
+    panels.tonight = (
+      <TonightPanel
+        calls={yourCalls.length ? <YoursRow {...row} game={null} calls={yourCalls} onDoor={() => lookInto("stack", null)} /> : null}
+        bingo={bingoCard ? <YoursRow {...row} game={null} calls={null} bingo onDoor={() => openBingo({ seasonId, couchId, episode: n, label, solo: show.solo })} /> : null}
+        results={shown}
+        sc={sc}
+        stages={stages}
+        onStage={scoreStage}
+        onCovered={(id) => {
+          setCoverOpen(id);
+          lookInto("tonight", null);
+        }}
+        onFace={(name) => drill.open({ kind: "cast", name })}
+        onAll={() => lookInto("tonight", null)}
+      />
+    );
+    panels.cast = <CastPanel sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onStats={() => lookInto("stack", "cast")} />;
+  }
+  const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
 
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
@@ -1839,8 +1894,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       </header>
 
       {/* The bar: how far in, and tonight's results where they happened (yours, the couch's, and covered ones). */}
-      <div className={overviewOn ? "mx-4 flex h-8 flex-none items-center gap-3" : "contents"}>
-      <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-watch-bar>
+      <div className={`relative mx-4 h-4 ${overviewOn ? "my-1" : "mt-3"}`} aria-hidden data-watch-bar>
         <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
         <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: pct(pos) }} />
         {shown.map((r) => (
@@ -1849,21 +1903,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         {/* Your place: white, as everything yours is (Prime Time); yellow is only the move. */}
         <span data-watch-you className="absolute top-0 h-[17px] w-[3px] -ml-px rounded-[1px] bg-foreground" style={{ left: pct(pos) }} />
       </div>
-      {overviewOn && sc && (
-        <button
-          type="button"
-          data-wa-tonight={shown.length}
-          aria-expanded={deep?.part === "tonight" && sp.looking}
-          onClick={() => lookInto("tonight", null)}
-          className="nd-press relative flex h-8 flex-none items-center gap-1 text-detail font-bold text-muted-foreground after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-['']"
-        >
-          Tonight
-          {shown.length > 0 && <span className="type-num text-num-row text-foreground">{shown.length}</span>}
-          <ChevronRight className={`size-4 transition-transform ${deep?.part === "tonight" && sp.looking ? "rotate-90" : ""}`} aria-hidden />
-        </button>
-      )}
-      </div>
-
       {together && phase === "on" && (holdLine || flash) && (
         <div data-watch-together-bar={hold ? hold.what : "said"} className="mx-4 mt-2 flex min-h-11 items-center gap-2 rounded-[3px] bg-plate py-1.5 pl-3 pr-1.5 text-detail font-bold text-plate-foreground">
           {hold?.what === "ad" ? <Tv className="size-4 flex-none" aria-hidden /> : hold ? <Pause className="size-4 flex-none" aria-hidden /> : <Users className="size-4 flex-none" aria-hidden />}
@@ -1887,39 +1926,17 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         {overviewOn && (
           <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
             {/* Its ground reaches up over the pane's top padding (lane 7 part 4: a card's words showed through above the chips). */}
-            {/* What isn't read yet holds its place, without a word, so nothing on the screen changes what it is (Bingo stood alone where your
-                games would be). */}
-            {!info && <div aria-busy data-wa-waiting="yours" className="mx-4 h-[107px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />}
-            {!!info && lensIds.length > 0 && (
-              <YoursPanel
-                rowRef={rowRef}
-                chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} bingo={bingoChip} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
-                row={
-                  sp.stop === "compact" ? null : (
-                    <YoursRow
-                      game={chosen === "calls" || chosen === "bingo" ? null : chosenGame}
-                      calls={chosen === "calls" ? yourCalls : null}
-                      bingo={chosen === "bingo"}
-                      sc={sc}
-                      n={n}
-                      night={{ seasonId, couchId, ...momentsOf(shown, sc) }}
-                      onFace={(name) => drill.open({ kind: "cast", name })}
-                      onDoor={() => (chosen === "bingo" ? openBingo({ seasonId, couchId, episode: n, label, solo: show.solo }) : chosen === "calls" ? lookInto("stack", null) : chosenGame ? lookInto("stack", `g:${chosenGame.leagueId}`) : undefined)}
-                      onAnswer={showCallCard}
-                    />
-                  )
-                }
-                said={chipChanges.line}
-              />
-            )}
-            {/* The reference's place (wa-overview-shape.md): the cast's strip here, a game's field on its own view. As tall as what's in it: the
-                split measures it (useStopLayout), so a show night's row of glasses, 30 px taller, takes its room from the talk and from
-                nothing else (check-talk.js --only=room). */}
-            {!sc && !scAsked && <div aria-busy data-wa-waiting="cast" className="mx-4 h-[82px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />}
-            {sc && (
-              <div data-wa-reference className="mx-4">
-                <CastRail sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onCard={() => lookInto("stack", "cast")} />
-              </div>
+            {/* What isn't read yet holds its place, without a word, so nothing on the screen changes what it is. */}
+            {!info || !scAsked ? (
+              <div aria-busy data-wa-waiting="yours" className={`mx-4 animate-pulse rounded-[4px] bg-card motion-reduce:animate-none ${shelf.open === null && doorIds.length ? "h-12" : "h-[107px]"}`} />
+            ) : (
+              doorIds.length > 0 && (
+                <YoursPanel
+                  chips={<GameChips games={gamesShown} doors={doors} chosen={sp.looking && deep ? (deep.focus?.startsWith("g:") ? deep.focus.slice(2) : deep.focus === "cast" ? "cast" : "tonight") : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={chipChanges.fresh} />}
+                  row={<ShelfPanels open={shelfOpen} panels={panels} moved={shelf.moved} boxRef={shelfRef} />}
+                  said={chipChanges.line}
+                />
+              )
             )}
           </div>
         )}
@@ -1938,7 +1955,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         {/* Under the overview: a waiting call, the games' cards, Tonight, then the cast card (the cold read: the cast card came first). */}
         {(() => {
           const tonight = (
-            <div data-wa-part="tonight" className={overviewOn ? "-mx-4 pb-2" : "pb-4"}>
+            <div data-wa-part="tonight" className={overviewOn ? `-mx-4 pb-2 ${UNDER}` : "pb-4"}>
               {sc && phase === "on" && !preAir && <h2 className="mx-4 mt-4 type-label text-muted-foreground">Tonight</h2>}
               {feedEl}
             </div>
@@ -1948,7 +1965,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             <>
               {/* A door's look (lane 7 part 4): room under the last card, so the game it opened can come up under the overview (the last
                   games' doors showed the bottom of the game before them). Only while looking; it goes with the look. */}
-              <div data-wa-part="stack" className="pb-4" style={deep?.focus ? { paddingBottom: "70dvh" } : undefined}>
+              <div data-wa-part="stack" className={`pb-4 ${overviewOn ? UNDER : ""}`} style={deep?.focus ? { paddingBottom: "70dvh" } : undefined}>
                 {stack}
               </div>
               {(!overviewOn || !stack) && tonight}
@@ -1963,15 +1980,18 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             <Seam
               split={typeof sp.stop === "number" ? sp.stop : 0.3}
               onKeep={(v, px) => {
+                const to = settle(v, px);
+                if (to === "closed") return closeShelf();
                 setDeep(null);
-                sp.keep(lay.settle(v, px));
+                sp.keep(to === "open" ? "reference" : to);
+                if (to === "open") shelf.show();
               }}
               chat={{ pane: talkPane, list: talkList }}
               stops={{
                 text: stopText,
-                reset: () => sp.keep("reference"),
-                step: (dir) => sp.keep(dir < 0 ? (sp.stop === "reference" ? "compact" : typeof sp.stop === "number" ? "reference" : "compact") : sp.stop === "compact" ? "reference" : 0.6),
-                home: () => sp.keep("compact"),
+                reset: () => (sp.keep("reference"), shelf.show()),
+                step: (dir) => (typeof sp.stop === "number" ? dir < 0 && sp.keep("reference") : dir < 0 ? closeShelf() : shelf.open ? sp.keep(0.6) : shelf.show()),
+                home: closeShelf,
                 end: () => sp.keep(0.8),
               }}
             />

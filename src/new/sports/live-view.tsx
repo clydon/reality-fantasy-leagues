@@ -20,7 +20,8 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
-import { FilterSwitch, Seam, useStopLayout, useStops } from "../ui/live-chat";
+import { FilterSwitch, Seam, useStops } from "../ui/live-chat";
+import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
@@ -45,7 +46,7 @@ import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
 import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
-import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
+import { PlayersCard, playersLine, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
 import { NightTable, Tray } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
@@ -61,7 +62,7 @@ import { noteSeen, showScore, useHideSports, useHideSportsKnown, useNow, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
-import { GameChips, lensOf, useLens, YoursPanel } from "../show/watch-overview";
+import { DoorCount, GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, matchHere, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
@@ -366,10 +367,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // A call made on the game is one of the Calls, never a game's chip of its own ("Call · Chiefs' next drive", "Nothing scored yet"), nor
   // its side a pick of who wins.
   const model = useMemo(() => ({ ...read, games: read.games.filter((g) => g.join.call === undefined) }), [read]);
-  const [lensKept, setLens] = useLens(`${league}:${event}`);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
-  const rowRef = useRef<HTMLDivElement>(null);
+  const shelfRef = useRef<HTMLDivElement>(null);
+  const shelfOf = useShelf(`${league}:${event}`, event);
   const [deep, setDeep] = useState<{ part: "plays" | "stats"; focus: string | null } | null>(null);
   /** A part of the top brought into view just under the pinned overview, once a door's widening has laid out: the first of `sels`
    *  there is, else the game's part. */
@@ -573,6 +574,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   });
   const st: GameState = game.stateAt(m === -Infinity ? 0 : m);
   const last = clock ? st.last : null;
+  const playersNow = playersAt(game, seenPlays, st.lines, sides);
   const started = game.status !== "pre";
   const left = game.plays.filter((p) => !p.final).length - seenPlays.filter((p) => !p.final).length;
   const atEnd = (game.final || game.status === "post") && !!clock && left <= 0;
@@ -751,9 +753,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
             )}
     </>
   );
-  // The overview (wa-overview-shape.md, "The sports twin"), pinned at the top's head while you watch: the Yours panel (a chip a game of
-  // yours here with your place, the Calls chip for the couch's calls on it, the chosen one's answers with how each stands at your
-  // moment) over the field, never hidden at any stop. Plays · Stats sit under it, a door's look away.
+  // The overview (wa-overview-shape.md, "The sports twin"), pinned at the top's head while you watch: the field, never hidden, over the shelf
+  // (a chip a game of yours here with your place, the Calls chip for the couch's calls on it, the players; what's open under them, each
+  // answer with how it stands at your moment). Plays · Stats sit under it, a door's look away.
   const overviewOn = !!clock && !away;
   // A call just made on the game that you're not in yet (YourGames' three minutes, at your moment): the Calls chip's dot, and Answer
   // leads its row.
@@ -769,11 +771,26 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // games, once there's a call to show (never the one still on its plate, so nothing moves under it).
   const onPlate = mid.up && !mid.up.leaving && mid.up.phase !== "result" ? mid.up.item?.key : null;
   const hasCalls = yourCalls.some((a) => a.key !== onPlate) || !!waitingCall || (mid.on && mid.asks && !atEnd && yourGames.length > 0);
-  const lensIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : [])];
-  const chosen = lensOf(lensKept, lensIds);
-  const chosenGame = yourGames.find((g) => g.leagueId === chosen) ?? null;
+  // The shelf (ui/shelf.tsx), under the field, which always stays: your games, your calls, the players; one open at a time over the talk.
+  const doorIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : []), ...(playersNow.played.length ? ["players"] : [])];
+  const shelf = shelfOf({ ids: doorIds, ask: waitingCall ? "calls" : null, ready: model.ready || !model.couchId });
+  const shelfOpen = sp.looking ? null : shelf.open;
+  const closeShelf = () => {
+    setDeep(null);
+    sp.keep("reference");
+    shelf.close();
+  };
+  const openShelf = (id?: string) => {
+    if (sp.looking) {
+      setDeep(null);
+      sp.unwiden();
+    }
+    shelf.show(id);
+  };
+  /** A call that's asking or telling in the row, whatever's open there. */
+  const midRow = midRowOn(mid, false);
   const picked = pickedSides(model);
-  const stopText = sp.stop === "compact" ? "Chat largest" : sp.stop === "reference" ? "Overview" : "Overview open";
+  const stopText = typeof sp.stop === "number" ? "Overview open" : shelf.open ? "Overview" : "Chat largest";
   const playsCount = seenPlays.filter((p) => !p.final && p.text).length;
   // A door's look into the top (the bar's Plays and Stats, the row's door, an answer): the split opened for that one look (never kept),
   // the part scrolled in under the pinned overview (`focus`: a game's card, or "calls"); the same door again, or a drag, puts the kept
@@ -803,45 +820,51 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
     const chip = bank ? bankSaid(bank, at).chip : squaresWords(g, at, league)?.chip;
     return chip ? { ...g, lead: { ...g.lead, chip } } : g;
   });
+  const doors: ShelfDoor[] = playersNow.played.length ? [{ id: "players", label: "Players", value: <DoorCount n={playersNow.played.length} unit="in" />, aria: `The players, ${playersNow.played.length} in it so far`, news: playersNow.change?.key ?? "" }] : [];
+  const panelOf = (id: string) => {
+    if ((midRow && id === shelfOpen) || (id === "calls" && midRowOn(mid, true))) return <MidRow mid={mid} sides={sides} league={league} callsOn={id === "calls"} more={yourCalls.length - 1} onDoor={() => lookInto("plays", "calls")} onAsk={mid.reopen} onCard={answerCall} />;
+    if (id === "players") return <PlayersPanel league={league} game={game} sides={sides} now={playersNow} lines={st.lines} onOpen={() => lookInto("stats")} />;
+    if (id === "calls")
+      return (
+        <SportsYoursRow
+          id="calls"
+          kicker={byPoints && ranked > 1 ? topOf(night).map((r) => `${r.you ? "You" : r.name} ${r.bank ?? "–"}`).join(" · ") : decided ? `Your calls · ${right} of ${decided} right` : yourCalls.length ? "Your calls" : "Your calls · none yet"}
+          answers={yourCalls}
+          league={league}
+          waiting={waitingCall && !mid.up ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
+          door="Open your calls"
+          onDoor={() => lookInto("plays", "calls")}
+          onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? "calls" : null)}
+          onAnswer={answerCall}
+        />
+      );
+    const g = yourGames.find((x) => x.leagueId === id);
+    if (!g) return null;
+    const m = model.games.find((x) => x.leagueId === id);
+    return (
+      <SportsYoursRow
+        id={id}
+        // Pick a few's picks say how they stand at your moment (lane 6 part 23), behind live too: they're your moment's lines. A
+        // sheet's one top-player pick isn't the game (lane 6 part 38): its kicker stays the game's standing.
+        // A Betting pool (lane 6 part 49): your bank's fact over a chip a bet, each at your moment.
+        kicker={(m?.bank ? bankSaid(m.bank, at).fact : null) ?? (m?.tally ? null : namedWords(namedAnswers(g, at))) ?? squaresWords(g, at, league)?.kicker ?? gameKicker(g, m?.kind === "week")}
+        answers={m?.bank ? betAnswers({ leagueId: id, bank: m.bank, named: g.named }, at) : m?.tally ? sheetAnswers(m, g.named, at) : [...gameAnswers(model, id, at), ...teamAnswers(g, at, league), ...namedAnswers(g, at)]}
+        league={league}
+        waiting={null}
+        door={`Open ${g.name}`}
+        onDoor={() => lookInto("plays", id)}
+        onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? id : null)}
+        onAnswer={answerCall}
+      />
+    );
+  };
   const yoursEl =
     !model.ready && model.couchId ? (
       <YoursLoading />
-    ) : lensIds.length > 0 ? (
+    ) : doorIds.length > 0 ? (
       <YoursPanel
-        rowRef={rowRef}
-        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} chosen={midRowOn(mid, false) ? "calls" : chosen} onChoose={setLens} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} /> : null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}` : null} callsBet={rowBet} />}
-        row={
-          sp.stop === "compact" ? null : midRowOn(mid, chosen === "calls") ? (
-            <MidRow mid={mid} sides={sides} league={league} callsOn={chosen === "calls"} more={yourCalls.length - 1} onDoor={() => lookInto("plays", "calls")} onAsk={mid.reopen} onCard={answerCall} />
-          ) : chosen === "calls" ? (
-            <SportsYoursRow
-              id="calls"
-              kicker={byPoints && ranked > 1 ? topOf(night).map((r) => `${r.you ? "You" : r.name} ${r.bank ?? "–"}`).join(" · ") : decided ? `Your calls · ${right} of ${decided} right` : yourCalls.length ? "Your calls" : "Your calls · none yet"}
-              answers={yourCalls}
-              league={league}
-              waiting={waitingCall && !mid.up ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
-              door="Open your calls"
-              onDoor={() => lookInto("plays", "calls")}
-              onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? "calls" : null)}
-              onAnswer={answerCall}
-            />
-          ) : chosenGame ? (
-            <SportsYoursRow
-              id={chosenGame.leagueId}
-              // Pick a few's picks say how they stand at your moment (lane 6 part 23), behind live too: they're your moment's lines. A
-              // sheet's one top-player pick isn't the game (lane 6 part 38): its kicker stays the game's standing.
-              // A Betting pool (lane 6 part 49): your bank's fact over a chip a bet, each at your moment.
-              kicker={((m) => (m?.bank ? bankSaid(m.bank, at).fact : null))(model.games.find((x) => x.leagueId === chosenGame.leagueId)) ?? (model.games.find((x) => x.leagueId === chosenGame.leagueId)?.tally ? null : namedWords(namedAnswers(chosenGame, at))) ?? squaresWords(chosenGame, at, league)?.kicker ?? gameKicker(chosenGame, model.games.find((x) => x.leagueId === chosenGame.leagueId)?.kind === "week")}
-              answers={((m) => (m?.bank ? betAnswers({ leagueId: chosenGame.leagueId, bank: m.bank, named: chosenGame.named }, at) : m?.tally ? sheetAnswers(m, chosenGame.named, at) : [...gameAnswers(model, chosenGame.leagueId, at), ...teamAnswers(chosenGame, at, league), ...namedAnswers(chosenGame, at)]))(model.games.find((x) => x.leagueId === chosenGame.leagueId))}
-              league={league}
-              waiting={null}
-              door={`Open ${chosenGame.name}`}
-              onDoor={() => lookInto("plays", chosenGame.leagueId)}
-              onOpen={(a) => lookInto(a.opens, a.opens === "plays" ? chosenGame.leagueId : null)}
-              onAnswer={answerCall}
-            />
-          ) : null
-        }
+        chips={<GameChips games={chipGames} calls={hasCalls ? { right, decided } : null} doors={doors} chosen={midRow && shelfOpen ? "calls" : sp.looking && deep ? (deep.part === "stats" ? "players" : (deep.focus ?? null)) : shelfOpen} onChoose={(id) => (id === shelfOpen ? closeShelf() : openShelf(id))} fresh={NO_CHANGES} waiting={!!waitingCall && !mid.up} callsFill callsMark={mid.watched || mid.points ? <MidChip w={mid.watched} sides={sides} league={league} bank={mid.points ? mid.bank : null} /> : null} callsWide={mid.points} callsTag={place} callsLabel={mid.points ? `Tonight's calls. You have ${mid.bank} points${place ? `, ${place} of ${ranked}` : ""}` : null} callsBet={rowBet} />}
+        row={<ShelfPanels open={shelfOpen} panels={Object.fromEntries(doorIds.map((id) => [id, panelOf(id)]))} moved={shelf.moved} boxRef={shelfRef} />}
         said={null}
       />
     ) : null;
@@ -1017,7 +1040,6 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           <>
             <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
               {/* Its ground reaches up over the pane's top padding, as the show's does (lane 6 part 62: the recap showed through above the chips). */}
-              {yoursEl}
               {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx); before the
                   first play, the matchup and when it starts or how it stands. */}
               <div className="[&>section]:mt-0">
@@ -1028,8 +1050,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
                   end={sides.length === 2 ? <EndStrip league={league} sides={[sides[0], sides[1]]} plays={seenPlays} score={st.score} regulation={reg} periodWord={game.sport.periods.word} onRecap={() => lookInto("plays")} /> : null}
                 />
               </div>
+              {yoursEl}
             </div>
-            <div data-wa-part="game" className="pb-4">
+            <div data-wa-part="game" className={`pb-4 ${UNDER}`}>
               <LiveTabs on={tab} onTab={setTab} />
               {gameBody}
             </div>
@@ -1042,7 +1065,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
         <LiveChat
           names={surnames(Object.values(game.people).map((x) => x.name))}
           sides={sides}
-          overview={{ stops: sp, top: topRef, over: overRef, row: rowRef, text: stopText, onDrag: () => setDeep(null) }}
+          overview={{ stops: sp, top: topRef, over: overRef, panel: shelfRef, text: stopText, onDrag: () => setDeep(null), isOpen: !!shelf.open, onShelf: (x) => (x ? shelf.show() : closeShelf()) }}
           league={league}
           event={event}
           eventAt={game.startsAt ? new Date(game.startsAt).toISOString() : null}
@@ -2081,9 +2104,9 @@ function LiveChat(p: {
   sides: Side[];
   /** Its players' surnames, covered in Reddit's comments when you've chosen to hide names (useNameCover). */
   names: string[];
-  /** The overview's split (wa-overview-shape.md): its stops, the top and its pinned overview and people row (measured, so the seam
-   *  never cuts a row), the seam's words for where it is, and a drag (which ends a door's look). */
-  overview: { stops: ReturnType<typeof useStops>; top: React.RefObject<HTMLDivElement | null>; over: React.RefObject<HTMLDivElement | null>; row: React.RefObject<HTMLDivElement | null>; text: string; onDrag: () => void };
+  /** The overview's split (wa-overview-shape.md): its stops, the top, its pinned overview and the shelf's open panel (so the seam never
+   *  cuts a row), the seam's words for where it is, a drag (which ends a door's look), and the shelf opened or closed by it. */
+  overview: { stops: ReturnType<typeof useStops>; top: React.RefObject<HTMLDivElement | null>; over: React.RefObject<HTMLDivElement | null>; panel: React.RefObject<HTMLDivElement | null>; text: string; onDrag: () => void; isOpen: boolean; onShelf: (open: boolean) => void };
 }) {
   const roomRead = useLeagueRoom(p.league, p.couchId);
   const room = roomRead.data;
@@ -2164,9 +2187,9 @@ function LiveChat(p: {
 
   const talkPane = useRef<HTMLDivElement>(null);
   const talkList = useRef<HTMLOListElement>(null);
-  // The top sized from its stop: the overview's own measured height (without its people row at compact), or open's share.
+  // The top sized from its stop: the overview's own height, or open's share.
   const sp = p.overview.stops;
-  const lay = useStopLayout({ top: p.overview.top, pane: talkPane, over: p.overview.over, row: p.overview.row, stop: sp.stop, nonce: sp.nonce, pad: 6, on: true });
+  const settle = useShelfLayout({ top: p.overview.top, pane: talkPane, over: p.overview.over, panel: p.overview.panel, stop: sp.stop, nonce: sp.nonce, pad: 6, on: true });
 
   const send = async () => {
     const t = draft.trim();
@@ -2191,14 +2214,16 @@ function LiveChat(p: {
         split={typeof sp.stop === "number" ? sp.stop : 0.3}
         onKeep={(v, px) => {
           p.overview.onDrag();
-          sp.keep(lay.settle(v, px));
+          const to = settle(v, px);
+          sp.keep(typeof to === "number" ? to : "reference");
+          if (typeof to !== "number") p.overview.onShelf(to === "open");
         }}
         chat={{ pane: talkPane, list: talkList }}
         stops={{
           text: p.overview.text,
-          reset: () => sp.keep("reference"),
-          step: (dir) => sp.keep(dir < 0 ? (sp.stop === "reference" ? "compact" : typeof sp.stop === "number" ? "reference" : "compact") : sp.stop === "compact" ? "reference" : 0.6),
-          home: () => sp.keep("compact"),
+          reset: () => (sp.keep("reference"), p.overview.onShelf(true)),
+          step: (dir) => (typeof sp.stop === "number" ? dir < 0 && sp.keep("reference") : dir < 0 ? p.overview.onShelf(false) : p.overview.isOpen ? sp.keep(0.6) : p.overview.onShelf(true)),
+          home: () => p.overview.onShelf(false),
           end: () => sp.keep(0.8),
         }}
       />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
 import { inkOf } from "../games";
 import { pieces, type NameCover } from "./name-cover";
@@ -19,14 +19,13 @@ export const clampSplit = (x: number) => Math.min(0.8, Math.max(0.2, x));
 
 // ---- the overview's stops (docs/design-round/wa-overview-shape.md) ----
 
-/** Where the split settles: compact (Yours' chips and the reference; the people row folds away), the reference (the whole overview,
- *  the default: the seam never cuts a row) or open (a share of the two, the top scrolling under its pinned overview). */
-export type Stop = "compact" | "reference" | number;
+/** Where the split settles: the reference (the overview at its own height, whatever its shelf has open: ui/shelf.tsx; the seam never cuts
+ *  a row) or open (a share of the two, the top scrolling under its pinned overview). */
+export type Stop = "reference" | number;
 
 function readStop(key: string): Stop {
   try {
     const v = localStorage.getItem(key);
-    if (v === "compact" || v === "reference") return v;
     const x = Number(v);
     return v && x > 0 && x < 1 ? clampSplit(x) : "reference";
   } catch {
@@ -61,56 +60,6 @@ export function useStops(kind: "show" | "sport", userId: string | null) {
   return { stop: (look ?? st.stop) as Stop, kept: st.stop, looking: look != null, keep, widen, unwiden, nonce: st.nonce };
 }
 
-/** The top and the chat sized for a stop: a fixed stop's measured height (the chat takes the rest), or open's share of the two. */
-function sizeTop(t: HTMLElement | null, c: HTMLElement | null, stop: Stop, px: number) {
-  if (!t || !c) return;
-  if (typeof stop === "number") {
-    t.style.flex = `${stop} 1 0`;
-    t.style.height = "";
-    t.style.overflowY = "auto";
-    c.style.flex = `${1 - stop} 1 0`;
-    return;
-  }
-  t.style.flex = "0 0 auto";
-  t.style.height = px ? `${px}px` : "";
-  t.style.overflowY = "hidden";
-  c.style.flex = "1 1 0";
-  t.scrollTop = 0;
-}
-
-/**
- * The overview's measured heights and the top's size from its stop: the top is the overview's own height at the reference (and
- * without its people row at compact), so no row is ever cut on any phone; open, a share. Applied by hand, as the seam's drag sets it.
- * `over`: the pinned overview; `row`: its people row's block (gone at compact); `pad`: the top's own padding above the overview.
- */
-export function useStopLayout({ top, pane, over, row, stop, nonce, pad, on }: { top: React.RefObject<HTMLElement | null>; pane: React.RefObject<HTMLElement | null>; over: React.RefObject<HTMLElement | null>; row: React.RefObject<HTMLElement | null>; stop: Stop; nonce: number; pad: number; on: boolean }) {
-  const [h, setH] = useState({ over: 0, row: 0, kept: 0 });
-  useLayoutEffect(() => {
-    const o = over.current;
-    if (!on || !o) return;
-    const measure = () => {
-      const r = row.current?.offsetHeight ?? 0;
-      setH((x) => (x.over === o.offsetHeight && x.row === r ? x : { over: o.offsetHeight, row: r, kept: r || x.kept }));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(o);
-    return () => ro.disconnect();
-  }, [on, over, row]);
-  const refH = h.over ? h.over + pad + (h.row ? 0 : h.kept) : 0;
-  const compactH = h.over ? h.over + pad - h.row : 0;
-  useLayoutEffect(() => {
-    if (on) sizeTop(top.current, pane.current, stop, stop === "compact" ? compactH : refH);
-  }, [on, stop, refH, compactH, nonce, top, pane]);
-  /** Where a drag let go settles: within 24 px of compact or the reference, that stop; past the reference, open where it is. */
-  const settle = (share: number, px: number): Stop => {
-    if (!refH || px <= compactH + 24) return "compact";
-    if (px <= refH + 24) return px - compactH < (refH - compactH) / 2 ? "compact" : "reference";
-    return share;
-  };
-  return { refH, compactH, settle };
-}
-
 /**
  * Dragging the seam between the night and the chat: the two panes follow the finger directly (no render a frame), and the share is
  * kept when it lifts. The top is the seam's sibling ([data-live-top]); reading the newest, the chat stays at the newest.
@@ -130,7 +79,10 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
     const top = () => el.parentElement?.querySelector<HTMLElement>("[data-live-top]") ?? null;
     const show = (x: number) => {
       const t = top();
-      if (t) t.style.flex = `${x} 1 0`;
+      if (t) {
+        t.style.flex = `${x} 1 0`;
+        t.setAttribute("data-dragged", "");
+      }
       if (pane.current) pane.current.style.flex = `${1 - x} 1 0`;
       if (pinned && list.current) list.current.scrollTop = list.current.scrollHeight;
     };
@@ -156,11 +108,14 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
       const t = tEl.getBoundingClientRect();
       const free = t.height + cEl.getBoundingClientRect().height - pad(tEl) - pad(cEl);
       if (free <= 0) return;
-      v = clampSplit((e.clientY - grab - t.top - pad(tEl)) / free);
+      // Up past the shelf's doors, too: let go there, it closes (ui/shelf.tsx).
+      v = Math.min(0.8, Math.max(0.02, (e.clientY - grab - t.top - pad(tEl)) / free));
       show(v);
     };
     const up = () => {
-      if (v != null && v >= 0) done.current(v, top()?.getBoundingClientRect().height ?? 0);
+      const t = top();
+      if (v != null && v >= 0) done.current(v, t?.getBoundingClientRect().height ?? 0);
+      t?.removeAttribute("data-dragged");
       v = null;
     };
     el.addEventListener("pointerdown", down);

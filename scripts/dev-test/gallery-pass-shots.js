@@ -147,9 +147,9 @@ async function session(fx, user = "zt_nd_jordan") {
         const start = p.locator("[data-watch-start] [data-start]").first();
         await Promise.race([start.waitFor({ timeout: 120000 }), p.locator("[data-wa-yours]").waitFor({ timeout: 120000 })]);
         if (await start.isVisible().catch(() => false)) await start.click();
-        await p.locator('[data-wa-chip="bingo"]').waitFor({ timeout: 60000 });
+        await p.locator('[data-wa-chip="tonight"]').waitFor({ timeout: 60000 });
         await p.locator("[data-wa-chips]").waitFor({ timeout: 30000 }).catch(() => {});
-        await p.locator('[data-wa-chip="bingo"]').click();
+        await p.locator('[data-wa-chip="tonight"]').click();
         await p.waitForTimeout(900);
       };
       await api(null);

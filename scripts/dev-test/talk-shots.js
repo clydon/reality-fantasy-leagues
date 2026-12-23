@@ -31,6 +31,17 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     await p.waitForTimeout(400);
     if (k) await p.locator(`[data-reddit-amount=${k}]`).click();
   };
+  const door = async (id) => {
+    const on = p.locator("[data-wa-yours] [role=tab][aria-selected=true]");
+    if (id === "closed") await on.first().click();
+    else {
+      const chip = id ? p.locator(`[data-wa-chip="${id}"]`) : p.locator('[data-wa-chips] [role=tab]').nth(Number(opt("nth", "0")));
+      if ((await chip.getAttribute("aria-selected")) !== "true") await chip.click();
+    }
+    await p.waitForTimeout(700);
+    const [talk, shelf] = await p.evaluate(() => [document.querySelector("[data-talk]"), document.querySelector("[data-shelf-panel][data-open]")].map((x) => Math.round(x?.getBoundingClientRect().height ?? 0)));
+    console.log(`   the talk ${talk} px, ${((100 * talk) / p.viewportSize().height).toFixed(1)}%; the panel ${shelf} px`);
+  };
   const STEPS = {
     first: async () => {},
     stretch: async () => {
@@ -41,6 +52,13 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       await p.locator("[data-talk-stretch-open]").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
     pick: () => amount(null),
+    // The shelf over the talk: each door opened, whatever's open closed; the talk's share of the phone said beside each.
+    game: () => door(null),
+    tonight: () => door("tonight"),
+    cast: () => door("cast"),
+    calls: () => door("calls"),
+    players: () => door("players"),
+    closed: () => door("closed"),
     // Reddit's panel: one thread switched off (--off=<sub>), adding one (what's busy now, words, a link that's no thread, one picked).
     silenceall: async () => {
       if (!(await p.locator("[data-reddit-panel]").count())) await amount(null);
