@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 . scripts/server/target.sh
 scp -q -i "$GYS_KEY" scripts/server/Caddyfile "$GYS_SERVER:/tmp/Caddyfile.new"
-gys_ssh 'sudo bash -s' "${1:-}" <<'REMOTE'
+gys_ssh 'sudo bash -s --' "${1:-}" <<'REMOTE'
 set -euo pipefail
 new=/tmp/Caddyfile.new; live=/etc/caddy/Caddyfile
 sed -i 's/\r$//' "$new"
