@@ -113,7 +113,7 @@ column in a later release than the one that stops reading it, after a backup. [S
 check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
 `[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
 check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
-check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
