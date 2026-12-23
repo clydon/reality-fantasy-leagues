@@ -936,7 +936,7 @@ export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: Ga
   // What a call paid, once it's settled ("+5"), beside whoever made it (lane 8 part 4).
   const paid = (q: QuestionView, pid: string) => (q.verdict?.state === "known" ? (q.people.find((p) => p.playerId === pid)?.earned ?? 0) : null);
   const sealed = qs.every((q) => q.status !== "closed");
-  if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
+  if (sealed) return <p className="type-row text-muted-foreground">Calls show once it starts</p>;
   const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
   // An answer that's nobody's name ("Over 5.5", a number, Yes) in its words.
   const faces = new Map(d.cast.map((c) => [c.id, c]));

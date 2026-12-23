@@ -1701,7 +1701,7 @@ function botsWhy(spec) {
     return null;
   }
   const not = (full.ask || []).filter((q) => !isCalls(q)).find((q) => !botAnswers(q));
-  return not ? `Computer players don't answer "${not.ask || 'that question'}" yet` : null;
+  return not ? `Bots don't answer "${not.ask || 'that question'}" yet` : null;
 }
 /** Whether a question's faces come from the server's facts (answers.ts factFaces): about each game, a trivia round, a side, a
  *  bracket. A person's answer and a computer player's are checked against the same ones. */

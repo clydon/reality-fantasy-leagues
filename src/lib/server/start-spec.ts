@@ -195,7 +195,7 @@ export async function startFromSpec(
   // Side bets went (BACKLOG 607; the user, 2026-12-20): no game starts with them, typed, made again or from the gallery, whatever its
   // preset carries (an Outlast's and a Weekly Lineup's did), in the game and each of its stages.
   noSideBets(spec);
-  // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here (own-moments.ts), once the game is made.
+  // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here, for our AI to look for (own-moments.ts), once the game is made.
   const own = ownMomentsOf(body.own, spec, couch);
   // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on
   // now: its games still to come are open, the ones begun locked (they score nothing). Any other game includes a week only while
@@ -262,7 +262,7 @@ export async function startFromSpec(
   const wv = isObj(spec.extras) && isObj(spec.extras.waivers) ? (spec.extras.waivers as { windows?: { swaps?: number } }) : null;
   if (team !== null && wv?.windows && typeof wv.windows.swaps === "number" && wv.windows.swaps > team) spec.extras = { ...(spec.extras as object), waivers: { ...wv, windows: { ...wv.windows, swaps: team } } };
   const bots = typeof body.bots === "number" && Number.isInteger(body.bots) ? body.bots : 0;
-  if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} computer players`);
+  if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} bots`);
   // Computer players are players (round e2r; the gallery's check counts them: start-gallery check's pg.bots): a couch of one with five
   // of them is six for head to head's playoffs (BACKLOG 469 g: "The playoffs take the top 2, and there are 1 of you" refused it).
   const counted = bots && typeof ctx.couch === "number" ? { ...ctx, couch: ctx.couch + bots } : ctx;
@@ -350,7 +350,7 @@ export async function startFromSpec(
       // Game settings' Recommended (BACKLOG 234): the sizes of the base it was started from, never one set for every game.
       const rec = baseSizes(made?.base);
       if (Object.keys(rec).length) (s.settings as unknown as { recommended?: unknown }).recommended = rec;
-      if (bots && !botsPlay(s)) throw new HttpError(409, "Computer players don't play this game");
+      if (bots && !botsPlay(s)) throw new HttpError(409, "Bots don't play this game");
       if (StateLogic.readsPhases(s) || StateLogic.startPhase(s) || StateLogic.endPhase(s)) {
         settleIn(s, await leaguePhases(client, id, seasonId), await scheduleOf(seasonId, now), now);
         settled = StateLogic.startEpisode(s);
@@ -407,7 +407,7 @@ export async function startFromSpec(
     });
   }
   if (own) {
-    await addOwnMoments(user, seasonId, couch!, leagueId, own).catch(async (e) => {
+    await addOwnMoments(user, seasonId, couch!, leagueId, own, typeof span.from === "number" ? span.from : opts.from, o.bot).catch(async (e) => {
       await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
       await placeBack(user.id, seasonId, placeWas);
       throw e;
@@ -424,7 +424,7 @@ export async function startFromSpec(
   // Computer players answering questions (E1b): a write through the league's lock runs them, so their answers to the first open
   // questions are in from the start (bots.ts answerForBots).
   // A failure here doesn't undo a game that's made: their answers then come with the next write to it.
-  if (bots) await withLeagueLock(leagueId, () => undefined).catch((e) => console.error(`[start-spec] computer players' first answers for ${leagueId}:`, e));
+  if (bots) await withLeagueLock(leagueId, () => undefined).catch((e) => console.error(`[start-spec] bots' first answers for ${leagueId}:`, e));
   const linked = await linkIn(leagueId, here, user.id).catch((e) => {
     console.error(`[start-spec] couldn't link ${leagueId}:`, e);
     return false;

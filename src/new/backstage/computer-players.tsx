@@ -40,7 +40,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
   const many = mine.length > 1;
   const consequence = ({ game, bot }: Out) => {
     const n = bot ? 1 : game.computer.bots.length;
-    const who = n === 1 ? (bot ?? game.computer.bots[0]).name : n === 2 ? "Both computer players" : `All ${n} computer players`;
+    const who = n === 1 ? (bot ?? game.computer.bots[0]).name : n === 2 ? "Both bots" : `All ${n} bots`;
     const [it, its, leaves] = n === 1 ? ["it", "its", "leaves"] : ["they", "their", "leave"];
     if (game.gameType === "pickem")
       return `${who} ${leaves} ${game.gameName} and ${its} picks with ${n === 1 ? "it" : "them"}. ${game.computer.add ? "" : "You can add more until its first results."}`.trim();
@@ -50,7 +50,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
   };
   return (
     <section data-computer-players className="mt-[26px] px-4">
-      <SectionHead title="Computer players" flush />
+      <SectionHead title="Bots" flush />
       <div className="flex flex-col gap-4">
         {mine.map((g) => (
           <div key={g.leagueId} data-bots-game={g.gameName}>
@@ -92,7 +92,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
               ) : (
                 <Btn data-bot-add={g.gameName} onClick={() => setAdding(g)} className="h-11">
                   <Plus className="size-4" aria-hidden />
-                  Add a computer player
+                  Add a bot
                 </Btn>
               )}
               {g.computer.bots.length > 1 && !g.computer.remove && (
@@ -134,7 +134,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
           if (!out) return;
           const r = await gameAdmin.bots(seasonId, couchId, out.game.leagueId, out.bot ? { action: "remove", playerId: out.bot.playerId } : { action: "remove", all: true });
           await after();
-          toast(r.names.length > 1 ? `${r.names.length} computer players are out of ${out.game.name || out.game.gameName}` : `${r.names[0]} is out of ${out.game.name || out.game.gameName}`, undo(r.batch, r.names.length > 1 ? "They're back" : `${r.names[0]} is back`));
+          toast(r.names.length > 1 ? `${r.names.length} bots are out of ${out.game.name || out.game.gameName}` : `${r.names[0]} is out of ${out.game.name || out.game.gameName}`, undo(r.batch, r.names.length > 1 ? "They're back" : `${r.names[0]} is back`));
           setOut(null);
         }}
       />
@@ -181,7 +181,7 @@ function AddSheet({ seasonId, couchId, game, onClose }: { seasonId: string; couc
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a computer player" subtitle={game.name || game.gameName}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="Add a bot" subtitle={game.name || game.gameName}>
       <div data-bot-add-sheet className="flex flex-col gap-3 pb-2">
         <p className="type-label text-muted-foreground">How sharp it plays</p>
         <LevelChoice value={level} onChange={setLevel} data="data-bot-add-level" />
@@ -208,7 +208,7 @@ function BotSheet({ seasonId, couchId, game, bot, onClose, onOut }: { seasonId: 
     }
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={bot.name} subtitle={`Computer player · ${game.name || game.gameName}`}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={bot.name} subtitle={`Bot · ${game.name || game.gameName}`}>
       <div data-bot-sheet className="flex flex-col gap-3 pb-2">
         <p className="type-label text-muted-foreground">How sharp it plays</p>
         <LevelChoice value={bot.level} onChange={set} data="data-bot-level" />

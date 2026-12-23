@@ -43,7 +43,8 @@ export function contextOf(book: CallBook): SpecContext {
   const aliases = book.aliases as { events?: Record<string, string> } | null | undefined;
   const kind = kindOf(blocks);
   return {
-    moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, defaultPoints: m.defaultPoints, answeredBy: m.answeredBy, auto: !!m.auto, off: !!m.off })),
+    // A couch's own moment our AI looks up (aiFrom) can score and settle like any other; one only the couch answers can't.
+    moments: momentsFor(blocks).map((m) => ({ id: aliases?.events?.[m.id] ?? m.id, label: m.label, defaultPoints: m.defaultPoints, answeredBy: m.aiFrom ? ("research" as const) : m.answeredBy, auto: !!m.auto, off: !!m.off })),
     results: kind !== "series" && kind !== "talk",
     winner: (blocks.waysOut ?? []).some((w) => w.means === "winner"),
     calls: kind === "talk" ? "couch" : "results",

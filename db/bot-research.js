@@ -1146,7 +1146,10 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       const filed = again && (replaces || slot === WATCHED_SLOT) ? { ...run, submitted: run.payload } : run;
       const sent = await send.full({ seasonId: season.id, episode, run: filed, source: kind === "tiebreak" ? "tiebreak" : "autopilot", ...(replaces ? { replaces } : {}), ...(slot === WATCHED_SLOT ? { reached: true } : {}) });
       const lead = kind === "tiebreak" ? "Tie-break: " : "";
-      return finish(true, `${lead}${sent.count} of ${sent.facts} result(s) in every league${again ? " (the stored answers merged too)" : ""}${moments ? `. ${moments.line}` : ""}${calls ? `. ${calls.line}` : ""}`, { ...result, submission: sent.researchId, live: sent.count });
+      // The moments couches on the season added of their own (own-looks.ts), once the results are in, so nobody's wait on them. Its
+      // failing doesn't fail the run.
+      const own = send.own ? await send.own({ seasonId: season.id, episode, again, ask }).catch((e) => ({ line: `Couches' own moments: ${e.message}` })) : null;
+      return finish(true, `${lead}${sent.count} of ${sent.facts} result(s) in every league${again ? " (the stored answers merged too)" : ""}${moments ? `. ${moments.line}` : ""}${calls ? `. ${calls.line}` : ""}${own ? `. ${own.line}` : ""}`, { ...result, ...(own ? { own } : {}), submission: sent.researchId, live: sent.count });
     }
     return finish(true, `${result.inserted} new result(s) to review${again ? " (merged into the earlier answers)" : ""}${moments ? `. ${moments.line}` : ""}${calls ? `. ${calls.line}` : ""}`, result);
   } catch (e) {

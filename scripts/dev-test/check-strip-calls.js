@@ -66,7 +66,7 @@ async function goLive(p, w) {
   await p.waitForTimeout(1500);
   await p.locator("[data-game-live] button").first().click({ timeout: 8000 });
   await p.locator('[data-watch-other="live"]').click({ timeout: 15000 });
-  await p.locator("[data-sport-chat-send]").waitFor({ timeout: 20000 });
+  await p.locator("[data-sport-chat-input]").waitFor({ timeout: 20000 });
   await p.waitForTimeout(2000);
 }
 

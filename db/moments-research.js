@@ -8,6 +8,9 @@
 // kind of its own: an episode with no stored answer has nothing to fill, and the next full run asks again. What it still can't
 // settle is void for a game's question on it (answers.js).
 //
+// A couch's own moments (src/lib/server/own-looks.ts) are asked by the same prompt, in an ask of their own, and filed for that couch
+// alone: one counted every time it happens (`counted: "eachTime"`) also asks how many times for each person.
+//
 // The prompt's words are the user's to approve when it merges, as the facts run's are.
 //
 // The prompt and parse are pure (tests/added-moments.test.js); aboutEpisode and storeMoments read and write the database.
@@ -36,6 +39,9 @@ function answerObject(text) {
   return objectIn(text).value;
 }
 
+/** The most times a person can have in one episode, as a couch's own answer holds it (couch-answers.ts). */
+const MOST_TIMES = 20;
+
 /** A moment's question for the prompt: addedOf's (its own, or the rulebook's questionFor), else its label as a who. */
 const questionOf = (m) => str(m.question) || `This episode, who ${String(m.label || m.id).replace(/^./, (c) => c.toLowerCase())}?`;
 /** The longest the short ask may take (it holds the full run's results back from the leagues while it asks). */
@@ -46,6 +52,7 @@ const ASK_MS = 150_000;
  * answer left unsure), the names research was asked about (`cast`), and the JSON to answer in. Pure.
  */
 function buildMomentsPrompt({ showName, season, episode, title = null, cast = [], called = {}, term = "cast members", moments = [] }) {
+  const each = (m) => m.counted === "eachTime";
   return [
     `${showName} season ${season}, episode ${episode}${title ? `, titled "${title}"` : ""}.`,
     "",
@@ -53,17 +60,18 @@ function buildMomentsPrompt({ showName, season, episode, title = null, cast = []
     "question below from what they say happened in this episode, not from memory or other episodes.",
     "",
     "The questions:",
-    ...moments.map((m, i) => `${i + 1}. ${m.id}: ${questionOf(m)}`),
+    ...moments.map((m, i) => `${i + 1}. ${m.id}: ${questionOf(m)}${each(m) ? " And how many times each?" : ""}`),
     "",
     `The ${term} in this episode (use their names exactly as written):`,
     ...listed(cast, called).map((name, i) => `${i + 1}. ${name}`),
     ...(listedNote(cast, called) ? [listedNote(cast, called)] : []),
     "",
     "Reply with only this JSON, in a ```json code block, one entry for each question by its id:",
-    `{"episodeTitle": "", "moments": {${moments.map((m) => `"${m.id}": {"happened": "unknown", "who": [], "sure": "low", "source": null}`).join(", ")}}}`,
+    `{"episodeTitle": "", "moments": {${moments.map((m) => `"${m.id}": {"happened": "unknown", "who": [], ${each(m) ? '"times": {}, ' : ""}"sure": "low", "source": null}`).join(", ")}}}`,
     "- happened: \"yes\" if a source says it happened to someone in this episode; \"no\" only if the recaps cover the episode in detail and it",
     "  plainly didn't happen; \"unknown\" if you can't tell from what's written (a recap not mentioning something isn't a no).",
     "- who: the names from the list it happened to, exactly as written; [] unless happened is \"yes\".",
+    ...(moments.some(each) ? ["- times: how many times for each name in who, as many as what you read says ({\"Ann\": 2}); leave out a name whose count nobody gives."] : []),
     "- sure: \"high\" only if a source you read says it plainly; \"low\" if you're piecing it together or going from memory.",
     "- source: the URL of the page that says it, or null.",
   ].join("\n");
@@ -72,7 +80,8 @@ function buildMomentsPrompt({ showName, season, episode, title = null, cast = []
 /**
  * The run's answer, read loosely: { moments: { [id]: { happened, who, sure, source } } }, or the entries at the top. Only the
  * moments asked (`ids`) are kept; a bad value is read as unknown (and said in `repairs`), a name not on the list (`cast`, nor what the
- * show calls someone on it: `called`) is left out (said too). { found, moments, episodeTitle, repairs }; throws only when there's no JSON at all. Pure.
+ * show calls someone on it: `called`) is left out (said too). A count asked for (`times`) is kept for whoever it names, 2 or more; one nobody gave is
+ * once. { found, moments, episodeTitle, repairs }; throws only when there's no JSON at all. Pure.
  */
 function parseMomentsAnswer(text, ids = [], cast = [], called = {}) {
   const raw = answerObject(text);
@@ -95,7 +104,12 @@ function parseMomentsAnswer(text, ids = [], cast = [], called = {}) {
       } else repairs.push(`${id}: "${n}" isn't on the list`);
     }
     const sure = a.sure === "high" ? "high" : "low";
-    out[id] = { happened, who: happened === "yes" ? who : [], sure, source: str(a.source) };
+    const times = {};
+    for (const [n, v] of happened === "yes" && isObj(a.times) ? Object.entries(a.times) : []) {
+      const found = cast.length ? whoIs(n, cast, called) : str(n);
+      if (found && who.includes(found) && Number.isInteger(Number(v)) && Number(v) > 1) times[found] = Math.min(MOST_TIMES, Number(v));
+    }
+    out[id] = { happened, who: happened === "yes" ? who : [], sure, source: str(a.source), ...(Object.keys(times).length ? { times } : {}) };
   }
   const found = Object.keys(out).length > 0;
   return { found, moments: found ? out : null, episodeTitle: str(raw.episodeTitle), repairs };

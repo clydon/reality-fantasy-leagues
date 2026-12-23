@@ -12,6 +12,7 @@ import { applyHeldTribesIfDue } from "./season-cast";
 import { settleBetsByResearch } from "./bet-settle";
 import { notifyBingoLines, notifyEpisodeResults, notifyFlagsSettled, notifyResultsChanged, type ChangedGame } from "./push-events";
 import { finalAtOf, seasonSchedules, type SeasonSchedule } from "./schedule";
+import { applyOwnMoments } from "./own-settled";
 
 // Applying a season's ACCEPTED episode decisions (db/migrations/0019) to its leagues.
 //
@@ -369,7 +370,7 @@ export async function syncLeagueDecisions(client: PoolClient, leagueId: string, 
     for (const n of restage) {
       const ep = state.episodes.find((e) => e.number === n);
       if (!ep) continue;
-      const scored = finals.has(n) || fixed.some((f) => f.was && f.n === n) || (ep.scoringEvents ?? []).some((e) => !putIn.has(e.id));
+      const scored = finals.has(n) || fixed.some((f) => f.was && f.n === n) || (ep.scoringEvents ?? []).some((e) => !putIn.has(e.id) && !e.couch);
       StateLogic.setResultsStage(state, ep.id, !StateLogic.episodeHasResults(ep) || scored ? "final" : "early");
     }
   }
@@ -379,6 +380,8 @@ export async function syncLeagueDecisions(client: PoolClient, leagueId: string, 
   if (season) await settleBetsByResearch(client, state, { showId: season.showId, season: season.season });
   result.episodes = [...touched].sort((a, b) => a - b);
   Object.assign(result, await logSync(client, leagueId, before, state, result.episodes, corrected, opts));
+  // Last, its couch's own moments as they're settled (own-settled.ts): found, or said, before this game had the episode.
+  await applyOwnMoments(client, leagueId, state);
   return result;
 }
 

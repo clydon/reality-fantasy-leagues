@@ -92,6 +92,9 @@ export function About({ onReport }: { onReport?: () => void }) {
         </p>
         <p>Sports scores don’t come from AI. They’re ESPN’s.</p>
       </Part>
+      <Part id="seen" title="What we can see">
+        <p>{SMALL.seen}</p>
+      </Part>
       <Part id="apart" title="We’re not official">
         <p>{SMALL.apart} None of them has endorsed us, either.</p>
         <p>Names, pictures and logos belong to their owners. They’re here so you know what a game’s about.</p>

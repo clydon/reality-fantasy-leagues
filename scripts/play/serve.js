@@ -11,7 +11,7 @@ const path = require("path");
 const zlib = require("zlib");
 
 const ROOT = path.join(__dirname, "..", "..");
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 
 /** What the page may reach, as the server says it over the page's own word (the Caddyfile), with this PC's addresses in it. */
 function rule(site, page) {
@@ -35,7 +35,7 @@ function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", s
       res.writeHead(404, { "content-type": "text/plain" });
       return res.end("Not here\n");
     }
-    const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}" `)) : fs.readFileSync(full);
+    const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}"${rooms ? " data-rooms" : ""} `)) : fs.readFileSync(full);
     const ext = path.extname(full);
     const small = /\.(html|js|svg|txt)$/.test(ext) && /gzip/.test(req.headers["accept-encoding"] ?? "");
     res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(/^(index|rooms)\.html$/.test(file) ? { "content-security-policy": rule(`http://${req.headers.host}`, body.toString("utf8", 0, 200)).replace("; frame-ancestors 'none'", ""), "cross-origin-opener-policy": "same-origin" } : {}), ...(small ? { "content-encoding": "gzip" } : {}) });

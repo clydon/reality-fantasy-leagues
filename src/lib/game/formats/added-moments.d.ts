@@ -11,6 +11,8 @@ export interface MomentAnswer {
   happened: "yes" | "no" | "unknown";
   who: string[];
   sure: "high" | "low";
+  /** How many times, 2 or more, for whoever a count was given for (a moment counted every time it happens). */
+  times?: Record<string, number>;
   source?: string | null;
 }
 export const MAX_ADDED: number;

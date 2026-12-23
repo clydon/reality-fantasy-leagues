@@ -1,4 +1,4 @@
-import { BEAT_WRITE_MS, COUNTDOWN_MS, MAX_RUNTIME_MS, PRESENT_MS, type TogetherChange, type Watcher, type WatchMode } from "@/lib/game/watch-along";
+import { BEAT_WRITE_MS, COUNTDOWN_MS, GONE_MS, MAX_RUNTIME_MS, PRESENT_MS, type Dropped, type TogetherChange, type Watcher, type WatchMode } from "@/lib/game/watch-along";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
 
@@ -80,28 +80,43 @@ export async function beatOwnSession(userId: string, seasonId: string, episode: 
   return (rowCount ?? 0) > 0;
 }
 
-type WatcherRow = Watcher & { seasonId: string };
+type WatcherRow = Watcher & { seasonId: string; agoMs: number };
 
 /**
  * Who else on a couch is watching now: each person once (their freshest session), on the couch they opened it on, following its
  * show openly and sharing When I'm watching, still on the couch. Narrowed to a season, and to an episode of it, when asked. Each clock is read at the database's
  * now (where it stood, plus how long it's run since).
  */
-export async function watchersOn(viewerId: string, couchId: string, where: { seasonId?: string; episode?: number } = {}): Promise<WatcherRow[]> {
+export const watchersOn = (viewerId: string, couchId: string, where: { seasonId?: string; episode?: number } = {}): Promise<WatcherRow[]> => watchersSince(PRESENT_MS, viewerId, couchId, where);
+
+/** Who's on an episode with you, and who has dropped off it: heard from in the last five minutes, and never closed it (docs/PLAN-watch-along-
+ *  talk.md, slice 5). One read for both. */
+export async function whoIsOn(viewerId: string, couchId: string, where: { seasonId: string; episode: number }): Promise<{ now: Watcher[]; gone: Dropped[] }> {
+  const rows = await watchersSince(GONE_MS, viewerId, couchId, where);
+  return {
+    now: rows.filter((r) => r.agoMs < PRESENT_MS).map(asWatcher),
+    gone: rows.filter((r) => r.agoMs >= PRESENT_MS).map((r) => ({ userId: r.userId, name: r.name, agoMs: r.agoMs, pausedAt: r.running || r.ad ? null : r.at })),
+  };
+}
+
+async function watchersSince(within: number, viewerId: string, couchId: string, where: { seasonId?: string; episode?: number }): Promise<WatcherRow[]> {
   const params: unknown[] = [couchId, viewerId];
   const and: string[] = [];
   if (where.seasonId) and.push(`s.season_id = $${params.push(where.seasonId)}`);
   if (where.episode) and.push(`s.episode = $${params.push(where.episode)}`);
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (p.user_id) p.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, s.season_id, s.episode, s.mode, s.ad,
-            s.running_since IS NOT NULL AS running,
+            s.running_since IS NOT NULL AS running, (EXTRACT(EPOCH FROM (now() - p.seen_at)) * 1000)::int AS ago,
             LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
                   ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END) AS at
        FROM watch_session_people p
        JOIN watch_sessions s ON s.id = p.session_id
        JOIN "user" u ON u.id = p.user_id
-      WHERE p.seen_at > now() - interval '${PRESENT_MS} milliseconds' AND p.left_at IS NULL
+      WHERE p.seen_at > now() - interval '${within} milliseconds' AND p.left_at IS NULL
         AND s.couch_id = $1 AND p.user_id <> $2
+        ${within > PRESENT_MS ? `-- An older one of theirs left open behind one they closed since isn't them dropping off.
+        AND NOT EXISTS (SELECT 1 FROM watch_session_people q JOIN watch_sessions t ON t.id = q.session_id
+                         WHERE q.user_id = p.user_id AND t.season_id = s.season_id AND t.episode = s.episode AND q.left_at > p.seen_at)` : ""}
         AND p.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $1)
         AND ${sharesSql("now", "p.user_id", "s.season_id")}
         ${and.map((c) => `AND ${c}`).join(" ")}
@@ -118,6 +133,7 @@ export async function watchersOn(viewerId: string, couchId: string, where: { sea
       at: Number(r.at),
       running: !!r.running,
       ad: !!r.ad,
+      agoMs: Number(r.ago),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

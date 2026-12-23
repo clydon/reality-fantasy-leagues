@@ -78,7 +78,7 @@ const check = (ok, what, detail = "") => {
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     const shot = (name) => p.screenshot({ path: path.join(OUT, `${name}.png`) });
-    const lines = p.locator("[data-watch-chat] [data-chat-reddit]");
+    const lines = p.locator("[data-watch-chat] [data-reddit-id]");
     const until = async (want, ms = 15000) => {
       const end = Date.now() + ms;
       while (Date.now() < end) {

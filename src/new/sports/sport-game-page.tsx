@@ -129,7 +129,7 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
   const sides = useSides(league, game);
   // Its start as stored until the live read's first answer (lane 6 part 60: a game in its 3rd quarter said "Not set yet" for that moment).
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : startsAt;
-  const sc = useGameScore(game ? { id: event, at, state: game.status, final: game.status === "post" } : null);
+  const sc = useGameScore(game ? { id: event, league, at, state: game.status, final: game.status === "post" } : null);
   const openLive = useOpenSportLive();
   if (!game || (sc.started && game.asOf === null && !game.failures)) return <div aria-busy data-sport-game-card="" className="relative mx-4 mt-4 h-[200px] animate-pulse rounded-[10px] bg-card" />;
   const held = sc.started && !sc.open;
@@ -214,7 +214,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   const startedAt = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
-  const sc = useGameScore(game ? { id: event, at: startedAt, state: game.status, final: game.status === "post" } : null);
+  const sc = useGameScore(game ? { id: event, league, at: startedAt, state: game.status, final: game.status === "post" } : null);
   const held = sc.started && !sc.open;
   const [busy, setBusy] = useState<string | null>(null);
   const options = optionsOf(q, sides);

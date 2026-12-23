@@ -27,7 +27,7 @@ test("places as a fan says them, and a computer player named whole", () => {
   assert.equal(W.placeWords("T1"), "Tied 1st");
   assert.equal(W.placeWords("2"), "2nd");
   assert.equal(W.placeWords("12"), "12th");
-  assert.equal(W.whoWords({ name: "Ada", you: false, bot: true }), "Ada, the computer player");
+  assert.equal(W.whoWords({ name: "Ada", you: false, bot: true }), "Ada, a bot");
   assert.equal(W.whoWords({ name: "Fan", you: true, bot: false }), "You");
 });
 
@@ -40,7 +40,7 @@ test("how it was won: one left, several lasting the season, everyone out (the la
   const allOut = W.howWonWords(seats([row("Drive", { outAt: 13, lives: 0 }), row("Forg", { outAt: 13, lives: 0 }), row("Fan", { outAt: 12, lives: 0 })]), true);
   assert.equal(allOut.line, "Drive and Forg went out last, in Ep 13 · tied");
   assert.deepEqual(allOut.winners.map((w) => w.name), ["Drive", "Forg"]);
-  assert.equal(W.howWonWords(seats([row("Ada", { bot: true, lives: 2 }), row("You", { you: true, outAt: 6, lives: 0 })]), true).line, "Last one standing: Ada, the computer player · 2 lives left");
+  assert.equal(W.howWonWords(seats([row("Ada", { bot: true, lives: 2 }), row("You", { you: true, outAt: 6, lives: 0 })]), true).line, "Last one standing: Ada, a bot · 2 lives left");
 });
 
 test("your own finish: won, a tie, or out with whoever lasted just longer", () => {

@@ -14,6 +14,7 @@ import { syncWaivers } from "./waivers";
 import { justProcessed, sendProcessed, snapshot as waiverSnapshot } from "./waiver-pushes";
 import { recordChange, type ChangeOf } from "./change-log";
 import { recordSeatMove, seatRoom } from "./shared-seats";
+import { moved } from "./visits";
 import { settleGroupSlots } from "./group-slots";
 import { settleDueAuction } from "./auction";
 import { revealAtClose } from "./blind-draft";
@@ -223,6 +224,8 @@ export async function withLeagueLock(
       await recordChange(client, leagueId, state, spec);
     }
     await client.query("COMMIT");
+    // Their own move, for the desk's "What they've been doing" (visits.ts): that one was saved, never which or what.
+    if (move) moved(move.userId, leagueId);
     // A waiver week that processed here -- its time came (lazily, on this write or a load), or the
     // commissioner's Process now -- is announced once it's committed (waiver-pushes.js). The hourly job
     // announces the ones it processes itself, so each week is announced by whoever processed it.

@@ -3,12 +3,14 @@
 // live or final, its clock, period, overtime, score, winner or a team's record); open (sports live, or Show the score tapped this
 // visit), On now or Final. Pure: the phone's sports screens (src/new/sports/scores.tsx) and the tests share it.
 
+import { ON_FOR } from "../game/your-row";
 import { agedOut } from "./hold";
 
 export interface GameMoment {
   id: string;
-  /** Its league ("football/nfl"): which hold window it's in (the spoiler shield, hold.ts). Without it a game is never aged out. */
-  league?: string;
+  /** Its league ("football/nfl"): which hold window it's in (the spoiler shield, hold.ts). Always said: ten screens that left it out held last
+   *  week's scores after the week's own page had stopped (2026-12-23). Null, a game nobody knows the league of, is never aged out. */
+  league: string | null;
   at: string | null;
   state: "pre" | "in" | "post";
   final: boolean;
@@ -17,6 +19,15 @@ export interface GameMoment {
 
 /** Whether a game has begun (by the provider, or by the clock). */
 export const begun = (g: Pick<GameMoment, "state" | "at">, now = Date.now()) => g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
+
+/**
+ * Whether a game's over, for where it's listed, what's offered on it and what's counted: its own state when you may see it; held from you
+ * (`held`), the clock alone, over once ON_FOR has gone by since it started. A held game that moved, dropped off a list or put a count up as
+ * it ended said it was over (the Schedule, a team's page and Start a game each did: 2026-12-23).
+ */
+export const isOver = (g: Pick<GameMoment, "state" | "at" | "final">, held: boolean, now = Date.now()) => (held ? !!g.at && now >= Date.parse(g.at) + ON_FOR : g.state === "post" || g.final);
+/** Whether it counts as on: begun, and not over by the same rule. A held one is "Started 8:15 PM", never "On now": nobody can say. */
+export const isOn = (g: Pick<GameMoment, "state" | "at" | "final">, held: boolean, now = Date.now()) => begun(g, now) && !isOver(g, held, now);
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -80,9 +91,9 @@ export function lineHeld(
  * own clock ("132 – 124 Final": release 1's final cut, on the NBA live test's game, which ran past midnight into the next week). Null
  * only when neither is known, and the caller holds it then.
  */
-export function finishedMoment(week: GameMoment | null, result: { id: string; at: string | null; final: boolean } | null): GameMoment | null {
+export function finishedMoment(week: GameMoment | null, result: { id: string; at: string | null; final: boolean } | null, league: string): GameMoment | null {
   if (week) return week;
-  return result ? { id: result.id, at: result.at, state: result.final ? "post" : "in", final: result.final } : null;
+  return result ? { id: result.id, league, at: result.at, state: result.final ? "post" : "in", final: result.final } : null;
 }
 
 /** A game's words for you and why it's held (src/new/sports/scores.tsx useGameScore's). */

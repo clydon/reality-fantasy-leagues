@@ -89,7 +89,7 @@ can add their own options ... the gpt bot is buried ... airy ... a case for an a
     count either way. "Votes against" reads research's vote record only when it's sure, as bounties do.
 25. **The couch settles a season game's own question or moment as this game's own:** one of the couch says it; research never asks
     it, and no other couch sees it.
-26. **One rule for the couch's word everywhere, the couch's own moments' (live since step 6b):** whoever runs the game settles it
+26. (Since 2026-12-23 a moment of your own on a show is our AI's to look up, one person's word over it: own-looks.ts, RELEASE-OWN-MOMENTS.md. This rule is a sport's moments', and your own questions'.) **One rule for the couch's word everywhere, the couch's own moments' (live since step 6b):** whoever runs the game settles it
     alone; otherwise the answer two or more of you give stands; one answer waits for a second (couch-word.js mirrors
     couch-answers.ts). The user first chose "stands unless disputed within 24 hours", asked without knowing the live rule existed;
     on seeing both, "the live rule for both". A question tied on votes takes the lower number, else waits for whoever runs it.

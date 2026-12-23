@@ -6966,3 +6966,22 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - Decided by: Claude
 - Why: a game lives on a couch, and somebody who said "Just me for now" has none; making one behind that answer would be an answer to another question. Home's one next thing already asks them, and says so as it makes it.
 - How: `/start/4`, the ready card with only games one person's first move starts, and no computer players in the seats: the first game is theirs and their people's.
+## 2026-12-22 · The watch along's talk: one conversation, and people always win
+
+- **The user picked A** (the first sheet, about 8:30 PM, relayed by the main session): "For the reddit decision, I agree A I best. However we need a way to manually add a reddit thread, and
+  optionally silence one thread (for sports teamA vs teamB), or turn it off all together." B (Couch and the subreddit as two tabs) is out.
+- **No ready-made lines** (the user, 8 PM: "canned responses in the party watch along should stay out. I feel it lessens the authenticity"). The fold is Reddit's alone.
+- **Decided in the round, for the user to overrule:** 90 seconds is quiet; Reddit's share of the chat (two lines, 60% when quiet, a third at All while people talk); which comment stands for a stretch
+  (live, the newest with something to say; later, the most upvoted; never called best); a switch is by subreddit and lasts; who gets an added thread, with one row the user didn't ask for:
+  where there's already a thread from that subreddit, another one is for you and your couch, never everyone.
+- **Numbers it rests on:** the Survivor 51 finale's thread ran 392 comments a minute at the reveal; the most a couch has written in one episode is seven lines.
+- The plan: [PLAN-watch-along-talk.md](../PLAN-watch-along-talk.md). The story: https://claude.ai/artifact/DNhoUsp5U41Yg548u7SYB9. Built on `watch-along-build` on 2026-12-23, nothing live: waiting on the user's look (what was settled while building: the plan's "As built").
+
+## 2026-12-23 · The watch along goes out, and one thing's open over the talk at a time
+
+- **"release the watch along"** (the user, about 1 PM, relayed by the main session): a yes to the film as it is, https://claude.ai/artifact/3K3TLSeupxETJsrvYrBFxG.
+- **The shelf** answers two asks of the same day: the tiles "need to be able to collapse when game tiles open and vise versa", and "how does a user get to the cast view". Doors for your games,
+  Tonight and the cast, one open at a time; the talk keeps half of a tall phone with the tallest open.
+- **Decided while building, for the user to overrule:** a game's field stays on top with the shelf under it, so the app's calls come out under the doors; nobody's marked on the cast (their 12-02
+  words stand); a thing that's folded never opens itself; closed lasts for the night on that phone; games show whole or not at all ("2 more").
+- **What a tap made with no signal does** is next (BACKLOG 723 to 725): never lost, and in time if it was tapped in time, for five minutes.
