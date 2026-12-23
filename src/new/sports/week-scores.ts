@@ -43,7 +43,7 @@ export function useWeekWithScores(from: string | null, leagues: string[], enable
   const fromDay = wanted.length ? wanted.map((w) => w.day).sort()[0] : null;
   const toDay = wanted.length ? wanted.map((w) => w.day).sort().at(-1)! : null;
   // Last: only once the page is on screen (ui/loaded.tsx), so a page never waits on a score.
-  const scores = useSportsScores(leagues, fromDay, toDay, ids, enabled && shown, o.live);
+  const scores = useSportsScores(leagues, fromDay, toDay, ids, enabled && shown, o.live ? wanted.filter((w) => w.begun).map((w) => w.id) : undefined);
   const results = scores.data?.games;
   const key = ids.join(",");
   return useMemo(() => {

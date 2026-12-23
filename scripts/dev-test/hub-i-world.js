@@ -240,7 +240,13 @@ function backup(folder) {
 }
 
 async function down(pool) {
-  await pool.query("DELETE FROM leagues WHERE slug LIKE 'zt-hi-%'");
+  await pool.query("DELETE FROM leagues WHERE slug LIKE 'zt-hi-%' OR couch_id IN (SELECT id FROM couches WHERE created_by IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%'))");
+  // (And the seasons a game started here made, a team's or a league's, with the facts kept of their games that no other season has.)
+  await pool.query(`DELETE FROM sports_events f USING season_events e JOIN show_seasons ss ON ss.id = e.season_id JOIN shows s ON s.id = ss.show_id JOIN "user" u ON u.id = s.created_by
+     WHERE u.username LIKE 'zt\\_hi\\_%' AND f.league = e.league AND f.event_id = e.event_id
+       AND NOT EXISTS (SELECT 1 FROM season_events o JOIN show_seasons os ON os.id = o.season_id JOIN shows x ON x.id = os.show_id LEFT JOIN "user" v ON v.id = x.created_by
+                        WHERE o.league = f.league AND o.event_id = f.event_id AND v.username NOT LIKE 'zt\\_hi\\_%')`);
+  await pool.query("DELETE FROM shows WHERE created_by IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%')");
   await pool.query("DELETE FROM couches WHERE created_by IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%')");
   await pool.query("DELETE FROM shows WHERE slug LIKE 'zt-hi-%'");
   await pool.query("DELETE FROM show_formats WHERE id LIKE 'made-zt-hi-%'");
@@ -343,6 +349,8 @@ async function sport(pool, { couchId, users, owner, follows, alone, watching, at
   const [, league, team] = follows[0];
   const day = new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
   const own = (await (await fetch(`${site(league)}/scoreboard?dates=${day}&limit=300`)).json()).events.find((e) => e.competitions[0].competitors.some((c) => c.team.id === team));
+  // (What's kept of that one game is from after this minute: it says it's over.)
+  if (own) await pool.query("DELETE FROM sports_events WHERE league = $1 AND event_id = $2 AND NOT EXISTS (SELECT 1 FROM season_events e WHERE e.league = $1 AND e.event_id = $2)", [league, own.id]);
   if (own) await pool.query("INSERT INTO sports_watching (user_id, couch_id, league, game_id, created_at) VALUES ($1, $2, $3, $4, now() + interval '3 hours')", [users[watching], couchId, league, own.id]);
   return own?.id ?? null;
 }

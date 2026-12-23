@@ -57,6 +57,14 @@ export function outSince(t: number | null, now: number): string {
   return `Out since ${d === 0 ? (evening(t) ? "tonight" : "today") : d === -1 ? (evening(t) ? "last night" : "yesterday") : d > -7 ? long(t) : dated(t, now)}`;
 }
 
+/** Words to fit `n` letters, cut after a whole one ("He was right the…"). */
+export function cutAt(text: string, n: number): string {
+  const s = text.replace(/\s+/g, " ").trim();
+  if (s.length <= n) return s;
+  const at = s.lastIndexOf(" ", n - 1);
+  return `${s.slice(0, at > n * 0.5 ? at : n - 1).replace(/[\s,.;:!?'"“”‘’(-]+$/, "")}…`;
+}
+
 /** Someone's waiting on these now (next-show.ts movesByDue puts them first too). */
 export const NOW_KINDS = new Set(["draftStart", "draftTurn", "blindDraft"]);
 

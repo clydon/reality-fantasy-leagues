@@ -38,11 +38,11 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `fan` is made anew each time, by meId
     [couch, couchQ.data, ownQ.data, meId]
   );
-  // Each game of mine's league, by its season's; the one game it's on, where it's on one.
+  // Each game of mine's league, by its season's (the home read's own word, so a game just started is on its channel with its move); the one
+  // game it's on, where it's on one.
   const plays = useMemo<Sports["plays"]>(() => {
-    const of = new Map((mineQ.data?.seasons ?? []).map((s) => [s.seasonId, s.league]));
-    const on = new Map((mineQ.data?.times ?? []).map((t) => [t.leagueId, t.event]));
-    return new Map(home.shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && of.has(s.seasonId)).map((g) => [g.leagueId, { league: of.get(s.seasonId)!, events: on.get(g.leagueId) ? [on.get(g.leagueId)!] : [] }] as const)));
+    const one = new Map((mineQ.data?.times ?? []).map((t) => [t.leagueId, t.event]));
+    return new Map(home.shows.flatMap((s) => (s.show.kind === "sport" && s.sportsLeague ? s.games.filter((g) => !g.archived).map((g) => [g.leagueId, { league: s.sportsLeague!, events: ((e) => (e ? [e] : []))(one.get(g.leagueId)) }] as const) : [])));
   }, [mineQ.data, home.shows]);
   const followed = couch ? (couchQ.data?.leagues ?? NONE).filter((l) => l.you).map((l) => l.league) : (ownQ.data?.leagues ?? NONE);
   const leagues = [...new Set([...followed, ...teams.map((t) => t.league), ...[...plays.values()].map((p) => p.league)])].sort();
@@ -77,7 +77,7 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
         const n = nows[i]?.data ?? null;
         const l = couchQ.data?.leagues.find((x) => x.league === league);
         const art = artInUse(league, artQ.data, { id: meId, name: home.user.name }).art;
-        return { league, name: n?.leagueName ?? leagueName(league), follows: followed.includes(league), fans: fan(l?.followers ?? NONE), art: { src: art.src, position: art.position }, week: n?.week ?? null, weeks: n?.weeks ?? NONE, on: n?.on ?? true, back: n?.back ?? null };
+        return { league, name: n?.leagueName ?? leagueName(league), follows: followed.includes(league), fans: fan(l?.followers ?? NONE), art: { src: art.src, position: art.position }, week: n?.week ?? null, weeks: n?.weeks ?? NONE, on: n?.on ?? true, post: n?.stage === "post", back: n?.back ?? null };
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `nows` by when each was read, the rest by what they're made of
     [lineKey, followKey, nowKey, couchQ.data, artQ.data, meId]

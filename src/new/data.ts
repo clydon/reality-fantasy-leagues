@@ -2963,7 +2963,7 @@ export function useSportsSchedule(from: string | null, leagues: string[], enable
  * (shown, or with hiding off), and only once `enabled` (the page is up: scores come last). A change of the games keeps the results
  * already in until the new ones land.
  */
-export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true, live = false) {
+export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true, begun: string[] = []) {
   const extra = [...new Set(leagues)].sort().join(",");
   const ids = [...new Set(events)].sort().join(",");
   return useQuery({
@@ -2971,7 +2971,8 @@ export function useSportsScores(leagues: string[], from: string | null, to: stri
     queryFn: () => get<{ games: GameResult[] }>(`/api/sports/week?part=scores&from=${from}&to=${to}&also=${encodeURIComponent(extra)}&events=${encodeURIComponent(ids)}`),
     enabled: enabled && !!extra && !!ids && !!from && !!to,
     staleTime: 60_000,
-    refetchInterval: (q) => (live && q.state.data?.games.some((g) => g.state === "in") ? 60_000 : false),
+    // Each minute while one of `begun` isn't over.
+    refetchInterval: (q) => (q.state.data && begun.some((id) => q.state.data!.games.find((g) => g.id === id)?.state !== "post") ? 60_000 : false),
     placeholderData: keepPreviousData,
     retry: 1,
   });

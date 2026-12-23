@@ -25,7 +25,9 @@ export const GET = apiRoute(async (req) => {
     const read = await sportsWeek({ from: q.get("from"), to: q.get("to"), also, only: true, ...(sports ? { providers: sportsProviders({ base: sports }) } : {}) });
     if (part === "schedule") return NextResponse.json(scheduleOnly(read), { headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" } });
     const games = resultsOf(read, events);
-    const live = games.some((g) => g.state === "in");
+    // (Or should be by now: its first minutes.)
+    const now = Date.now();
+    const live = games.some((g) => g.state === "in") || read.days.some((d) => d.games.some((g) => events.has(g.id) && g.state === "pre" && !!g.at && Date.parse(g.at) <= now));
     return NextResponse.json({ games }, { headers: { "Cache-Control": live ? "public, s-maxage=60, stale-while-revalidate=120" : "public, s-maxage=300, stale-while-revalidate=900" } });
   }
   const only = q.get("only") === "1" && also.length > 0;

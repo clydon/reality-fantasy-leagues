@@ -33,7 +33,9 @@ const hostOf = (p) => (p.startsWith("/v2/") ? "https://sports.core.api.espn.com"
 async function real(url) {
   const f = path.join(DIR, `${crypto.createHash("sha1").update(url).digest("hex").slice(0, 16)}.json`);
   const had = json(f);
-  if (had) return had.body;
+  // One that could still change (tonight's own games: a world on the real clock) isn't kept past a minute.
+  const over = (b) => (b?.events ? b.events.every((e) => e.status?.type?.completed) : b?.header ? !!b.header.competitions?.[0]?.status?.type?.completed : true);
+  if (had && (over(had.body) || Date.now() - fs.statSync(f).mtimeMs < 60_000)) return had.body;
   const r = await fetch(hostOf(url) + url);
   if (!r.ok) return null;
   const body = await r.json();

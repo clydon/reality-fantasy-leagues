@@ -7,7 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 const { hubOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
-const { byWords, when, startsIn } = jiti("../src/lib/hub/words.ts");
+const { byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
 
 const NOW = new Date(2026, 10, 10, 19, 30).getTime(); // a Tuesday evening, on this machine's clock
@@ -301,7 +301,7 @@ const raw = (id, away, home, when, o = {}) => ({
 const say = (g, o = {}) => matchOf(g, { open: true, waiting: false, place: null, now: NOW, key: (l, id) => `team:${l}:${id}`, ...o });
 const held = (g, now = NOW) => say(g, { open: false, now });
 const team = (k, o = {}) => ({ league: NFL, id: T[k][0], name: T[k][1], abbr: T[k][2], color: "002244", key: k, first: true, since: Date.parse(at(-30)), fans: [], ...o });
-const nfl = (o = {}) => ({ league: NFL, name: "NFL", follows: true, fans: [], art: null, week: "Week 10", weeks: [{ label: "Week 10", from: "2026-11-04", to: "2026-11-10" }, { label: "Week 11", from: "2026-11-11", to: "2026-11-17" }], on: true, back: null, ...o });
+const nfl = (o = {}) => ({ league: NFL, name: "NFL", follows: true, fans: [], art: null, week: "Week 10", weeks: [{ label: "Week 10", from: "2026-11-04", to: "2026-11-10" }, { label: "Week 11", from: "2026-11-11", to: "2026-11-17" }], on: true, post: false, back: null, ...o });
 const sportsOf = (o = {}) => ({ teams: [team("NE")], leagues: [nfl()], matches: [], seen: () => false, plays: new Map(), ...o });
 const NEID = `team:${NFL}:17`;
 const all = (h) => JSON.stringify(h, (k, v) => (v instanceof Map ? [...v] : v));
@@ -348,9 +348,15 @@ test("told, the clock and the score; over, who won and the next one", () => {
   assert.doesNotMatch([c.tag, c.full, c.head, c.act.title, c.act.line].join(), /\b10\b/, "its words never carry the score");
   const over = (score) => the(make({ sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(0, 13), { score, final: true })), say(raw("n", "NE", "CHI", at(2)))] }) }), NEID);
   assert.deepEqual([over([19, 26]).head, over([19, 26]).under, over([19, 26]).act, over([19, 26]).tag], ["The Patriots won", "Next: at the Bears, Thursday", null, "Final"]);
-  assert.deepEqual([over([26, 19]).head, over([20, 20]).head], ["The Patriots lost", "It ended level"]);
+  assert.deepEqual([over([26, 19]).head, over([20, 20]).head], ["The Patriots lost", "It ended in a tie"]);
   const waits = the(make({ sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(0, 18)), { waiting: true })] }) }), NEID);
   assert.deepEqual([waits.head, waits.under, waits.match.told], ["On now", "On CBS", false], "on its way: no score, and nothing to ask for");
+});
+
+test("in the playoffs a held one says nothing of the next: that there is one is how it went", () => {
+  const go = (g, post) => the(make({ sports: sportsOf({ leagues: [nfl({ post })], matches: [g, say(raw("n", "NE", "CHI", at(6)))] }) }), NEID).under;
+  const [hid, told] = [held(raw("g", "NYJ", "NE", at(0, 12), { score: [1, 2], final: true })), say(raw("g", "NYJ", "NE", at(0, 12), { score: [1, 2], final: true }))];
+  assert.deepEqual([go(hid, false), go(hid, true), go(told, true)], ["Next: at the Bears, Monday", "The score’s hidden till you ask", "Next: at the Bears, Monday"]);
 });
 
 test("which game: today's before one that's over; that one a day and a half, till it's been seen; then the next; none in sight, no channel", () => {
@@ -399,7 +405,7 @@ test("two teams: one poster for a game they're both in, my own team's; a league 
   const alone = make({ sports: sportsOf({ teams: [], leagues: [nfl({ fans: [{ id: "riley", name: "Riley", you: false }] })], matches: [say(raw("g", "NYJ", "NE", at(2))), say(raw("k", "KC", "CHI", at(5)))] }) });
   const c = the(alone, `league:${NFL}`);
   assert.deepEqual([c.full, c.head, c.under, c.act.title, c.games.length], ["NFL, Week 11", "2 games, from Thursday", "Week 11", "See the games", 2]);
-  assert.deepEqual([lineOf(alone, c).title, lineOf(alone, c).under, alone.leagues], ["Riley follows it too", "The NFL, same as you", []], "said there, so not again in a line");
+  assert.deepEqual([lineOf(alone, c).title, lineOf(alone, c).under, alone.leagues], ["Riley follows it too", "2 of you on the couch", []], "said there, so not again in a line");
   const off = make({ shows: [show("s")], sports: sportsOf({ teams: [], leagues: [nfl({ on: false, week: null, back: "2027-08-05" })] }) });
   assert.deepEqual([order(off), off.leagues[0].line], [["s"], "Back August 5"]);
 });
@@ -415,6 +421,10 @@ test("a sport's due move is on the team its game is on, else my own in its leagu
   assert.equal(the(go({ teams: [] }), `league:${NFL}`).act.kind, "move");
   const two = go({ plays: new Map([["n", { league: NFL, events: ["k"] }]]), teams: [team("NE"), team("KC", { first: false })], matches: [say(raw("g", "NYJ", "NE", at(5))), say(raw("k", "KC", "CHI", at(5)))] });
   assert.deepEqual([the(two, NEID).act.kind, the(two, `team:${NFL}:12`).act.kind], ["matchup", "move"]);
+  // A game on one matchup: on its own channel it's the Pick'em; on any other it says whose.
+  const one = { ...m, leagueName: "Pick'em · Jets at Patriots, Week 10" };
+  const say1 = (events, when) => the(make({ shows: [season], moves: [one], sports: sportsOf({ plays: new Map([["n", { league: NFL, events }]]), matches: [when] }) }), NEID).act.line;
+  assert.deepEqual([say1(["g"], say(raw("g", "NYJ", "NE", at(5)))), say1(["later"], say(raw("g", "NYJ", "NE", at(5)))), say1(["g"], held(raw("g", "NYJ", "NE", at(0, 12))))], ["Pick'em, by 10 PM tonight", "Jets at Patriots, by 10 PM tonight", "Jets at Patriots, by 10 PM tonight"]);
   const on = go({ matches: [held(raw("g", "NYJ", "NE", at(0, 18)))] });
   const l = lineOf(on, the(on, NEID));
   assert.deepEqual([the(on, NEID).act.title, l.kind, l.title, l.under, l.chan], ["Watch along", "sport", "Make your picks", "Week 10 picks, by 10 PM tonight", null]);
@@ -444,17 +454,20 @@ test("each league in a line: its week's games past mine, the next week's once th
   const okc = team("OKC", { league: "basketball/nba" });
   const g = (id, when, o) => raw(id, "DAL", "OKC", when, { league: "basketball/nba", ...o });
   const daily = lines([say(g("a", at(1, 20))), say({ ...g("b", at(1, 21)), sides: raw("b", "KC", "CHI", at(1, 21)).sides }), say({ ...g("c", at(2)), sides: raw("c", "KC", "CHI", at(2)).sides })], { teams: [okc], leagues: [nba] });
-  assert.deepEqual(daily, ["NBA Week 4: 1 more game, tomorrow at 9 PM"]);
+  assert.deepEqual(daily, ["NBA: 1 more game, tomorrow at 9 PM"]);
   const h = make({ shows: [show("s")], sports: sportsOf({ matches: [held(raw("g", "NYJ", "NE", at(0, 18))), held(raw("a", "KC", "CHI", at(0, 18))), say(raw("b", "DET", "KC", at(0, 18), { score: [7, 3] }))] }) });
   assert.deepEqual([h.leagues[0].line, h.leagues[0].held, h.leagues[0].told.map((m) => m.id)], ["2 more on now", ["a"], ["b"]]);
   assert.deepEqual(lines([mine], { leagues: [nfl(), nba] }).length, 2);
+  // Only my own game's still to come: what's on is all there is, not "more". One asked for as on, by the clock, that had ended stays, last.
+  const late = make({ shows: [show("s")], sports: sportsOf({ matches: [mine, say(raw("a", "KC", "CHI", at(0, 17), { score: [1, 0], final: true })), say(raw("b", "DET", "KC", at(0, 18), { score: [7, 3] }))] }) }).leagues[0];
+  assert.deepEqual([late.line, late.told.map((m) => m.id)], ["1 on now", ["b", "a"]]);
 });
 
 test("where a game is, and what a score was, in the sport's own words", () => {
   const c = (league, period, display, o = {}) => clockWords(league, { period, display, detail: null, half: false, ...o });
   assert.deepEqual([c(NFL, 5, "3:10"), c(NFL, 2, "0:00"), c(NFL, 2, "0:00", { half: true }), c("hockey/nhl", 4, "1:00"), c("basketball/nba", 3, "4:12")], ["3:10 left · overtime", "End of the 2nd", "Halftime", "1:00 left · overtime", "4:12 left · 3rd"]);
   assert.equal(c("baseball/mlb", 5, null, { detail: "Top 5th" }), "Top 5th");
-  assert.deepEqual([scoredWords(NFL, 6), scoredWords(NFL, 3), scoredWords(NFL, 1), scoredWords("hockey/nhl", 1), scoredWords("basketball/nba", 2), scoredWords("baseball/mlb", 3)], ["Touchdown", "Field goal", null, "Goal", null, "3 runs in"]);
+  assert.deepEqual([scoredWords(NFL, 6), scoredWords(NFL, 3), scoredWords(NFL, 1), scoredWords("hockey/nhl", 1), scoredWords("basketball/nba", 2), scoredWords("baseball/mlb", 3)], ["Touchdown", "Field goal", null, "Goal", null, "3 runs score"]);
 });
 
 // ---- words
@@ -466,6 +479,13 @@ test("by when, and when", () => {
   assert.equal(byWords({ kind: "lineup", deadline: at(3), late: true }, NOW), "before you watch it");
   assert.equal(when(at(0, 20, 7) && Date.parse(at(0, 20, 7)), NOW), "in 35 minutes");
   assert.deepEqual(startsIn(Date.parse(at(21, 21)), NOW), ["Starts in three weeks", "Tuesday, December 1 at 9 PM"]);
+});
+
+test("what someone said, cut after a whole word", () => {
+  assert.equal(cutAt("Victor and his Fruitgate theory. He was right the whole time?", 44), "Victor and his Fruitgate theory. He was…");
+  assert.equal(cutAt("Bye  Tomica.", 44), "Bye Tomica.");
+  assert.equal(cutAt("NOOOOOOOOOOOOOOOOOOOOOOOOOOOOO", 10), "NOOOOOOOO…");
+  assert.equal(cutAt("One thing, another", 11), "One thing…");
 });
 
 test("my place, as a sentence", () => {

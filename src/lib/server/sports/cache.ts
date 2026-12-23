@@ -81,7 +81,10 @@ export function keepDay(events: SportsEvent[], date: string, now: number): Keep 
   if (events.some((e) => e.state === "in" || e.parts.some((p) => p.state === "in"))) return 3 * MIN;
   const past = date < easternDay(new Date(now), -1);
   if (past && events.every((e) => e.state === "post")) return 30 * DAY;
-  return HOUR;
+  // To the next one's start and no further: a day read ten minutes before tip-off said "to come" of a game most of an hour old, so a score
+  // someone asked for never came. One that should have begun and hasn't (a delay): a few minutes at a time.
+  const starts = events.filter((e) => e.state === "pre" && e.at && !e.called && !e.tbd).map((e) => Date.parse(e.at!) - now);
+  return starts.length ? Math.min(HOUR, Math.max(3 * MIN, Math.min(...starts) + MIN)) : HOUR;
 }
 
 /** How long a team's schedule is good for (see the top). */

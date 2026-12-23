@@ -14,7 +14,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMem
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { fullOf, hubOf, isShow, lineOf, nameOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
-import { when } from "@/lib/hub/words";
+import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -29,18 +29,20 @@ import { startTuneIn } from "../../tune-in";
 import { Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
+import { hourOf } from "../../clock";
 import { useMinute } from "../guide";
 import { NotesBell } from "../notes";
 import "./channels.css";
 import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
 import { Row } from "./row";
+import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
 import { isShort, Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
 import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
 import { SportSays } from "./team";
-import { SportPoster } from "./team-picture";
+import { BandLinks, SportPoster } from "./team-picture";
 import { Under } from "./under";
 
 /** Where I was in the row, while the app's open: back from a show lands on the channel I left by, its posters where they were. Gone after
@@ -155,11 +157,11 @@ export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: 
           <Pictures row={row} i={shown} dir={dir} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
           <Top you={h.you} couch={couch} due={h.dueCount} yellow={!!on.act?.due} onProfile={onProfile} onStart={onStart} />
-          <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />
+          {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
           <p role="status" className="sr-only">
-            {dir ? [fullOf(on), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
+            {dir ? [fullOf(on), on.kind === "team" && on.match.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
           </p>
           <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
             <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
@@ -170,7 +172,7 @@ export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: 
                   <Where h={h} c={on} open={setWho} stepped={stepped?.id === on.id ? stepped : null} />
                 </div>
               ) : (
-                <SportSays c={on} hold={hold} />
+                <SportSays c={on} hold={hold} enter={enter} />
               )}
               <Do c={on} seen={seen} couchId={couchId} />
             </div>
@@ -267,29 +269,6 @@ function useAfresh(again: () => void) {
     document.addEventListener("visibilitychange", look);
     return () => document.removeEventListener("visibilitychange", look);
   }, []);
-}
-
-/** Where a channel goes: the show; a team's game; a league's page. */
-const hrefOf = (c: Chan) => (isShow(c) ? paths.show(c.id) : c.kind === "team" ? paths.matchup(c.league, c.match.id) : paths.league(c.league));
-
-/** Into the show, from anywhere on its picture: a link like any other (its page fetched as a finger comes down on it), the tune in its way. */
-function Enter({ c, enter, className, children }: { c: Chan; enter: () => void; className: string; children?: ReactNode }) {
-  return (
-    <NavLink
-      href={hrefOf(c)}
-      data-enter
-      // The picture is the head line's link again, for a thumb: once in the tab order.
-      {...(children ? {} : { tabIndex: -1, "aria-hidden": true })}
-      onClick={(e) => {
-        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        enter();
-      }}
-      className={`focus-visible:outline-2 focus-visible:outline-white ${className}`}
-    >
-      {children}
-    </NavLink>
-  );
 }
 
 // ---------- the top, over the picture ----------
@@ -611,6 +590,8 @@ const doneWords = (move: string) => (/lineup/i.test(move) ? "Your lineup is set"
 
 // ---------- the one living line ----------
 
+/** About how many letters one line of it holds beside a face and an arrow. */
+const ONE_LINE = 36;
 const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
@@ -709,26 +690,30 @@ const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: 
         x.news.open ? <AskPill a={x.news} asking={asking} className={PILL} /> : null,
         x.other ? () => go(x.news.w.id) : undefined
       );
-    case "said":
+    case "said": {
+      // Two lines in all, whatever was said: a short word over its episode; a longer one with its episode at its end, cut at a word (it's
+      // whole in the chat).
+      const long = !!x.said.text && x.said.p.name.length + x.said.text.length > ONE_LINE;
       return (
         <NavLink href={placeOf(x.said)} data-living="said" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
           <Face p={x.said.p} size={40} ring="none" />
           <span className="min-w-0 flex-1">
-            {/* Two lines of it fit the room every channel's line has. */}
-            <span className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
+            <span data-word={long ? "long" : "short"} className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
               {x.said.text ? (
                 <>
-                  <b className="font-bold">{x.said.p.name}:</b> {x.said.text}
+                  <b className="font-bold">{x.said.p.name}:</b> {cutAt(x.said.text, 2 * ONE_LINE - 6 - x.said.p.name.length - x.under.length)}
+                  {long && <span className="whitespace-nowrap text-body-small text-white/85"> {x.under}</span>}
                 </>
               ) : (
                 <b className="font-bold">{x.title}</b>
               )}
             </span>
-            <span className="block text-body-small text-white/85">{x.under}</span>
+            {!long && <span className="block text-body-small text-white/85">{x.under}</span>}
           </span>
           {x.said.gif ? <SmallGif x={x.said} /> : <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />}
         </NavLink>
       );
+    }
     case "ahead":
       return line(<LockedFace p={x.ahead.p} />, null);
   }
