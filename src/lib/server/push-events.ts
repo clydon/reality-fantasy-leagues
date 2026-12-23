@@ -3,7 +3,6 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
 import { restToCome } from "@/lib/season-fill";
-import { startWord } from "@/lib/sports/make-game";
 import { surname } from "@/lib/sports/matchup-game";
 import { stampCastProps } from "./cast-props";
 import { pool } from "./db";
@@ -11,14 +10,14 @@ import { draftOn, draftPickLine, sendOpened } from "./draft-pushes";
 import { notifyAfter, userIdsForPlayers, leagueMemberUserIds, leagueName, leftOutOfBroadcasts } from "./push-targets";
 import { sendPush, type PushMessage, type PushReader } from "./push-core";
 import { groupLeagueIds } from "./league-groups";
-import { hiddenFromGroup, outOfGroupChat } from "./late-join";
+import { hiddenFromGroup } from "./late-join";
 import { EVERYTHING, seenThrough, shares } from "./guard";
 import { AUTHOR_SEEN } from "./chat";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { finalWhen } from "@/lib/game/final-results.js";
 import { after } from "next/server";
-import { clock, nudgeMessage, resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
+import { clock, resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
@@ -43,14 +42,8 @@ import { someNamed } from "@/lib/game/people-named";
 // Notifications by moment (docs/PLAN-new-design.md step 15 part 2): each push is worded per reader. What it may say about an
 // episode is what the spoiler guard lets out for that reader (guard.ts seenThrough: their mark on the season, or everything if
 // they see results straight away), never one audience split in two; a time is in the reader's own zone (kept from their
-// phone); and it opens the design the reader is on (push-core.js: `next` for the new design, `url` for classic). Everyone it's
+// phone); and it opens the page it's about (`next`). Everyone it's
 // for gets it in the bell, whatever their switches say.
-
-// Every classic link carries ?league=, which AuthGate honours on load -- so a push about League B opens League B, not whichever
-// league the app would have loaded first.
-function link(path: string, leagueId: string) {
-  return `${path}?league=${encodeURIComponent(leagueId)}`;
-}
 
 function truncate(text: string, max = 120) {
   return text.length > max ? text.slice(0, max - 1) + "…" : text;
@@ -166,7 +159,6 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
         // is in the body (BACKLOG 471, 11: a 3-round draft sent the same words three times), "pick 2 of 5" of your team's size.
         title: "Your turn in the draft",
         body: draftPickLine(ls.leagueName, turn.personalPickNumber ?? null, StateLogic.GhostLogic.teamSize(state)),
-        url: link("/draft", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
         tag: `draft-${leagueId}`,
         // Its pick (lane 6 part 21): the bell drops the turn once that pick is made (notify-prefs.ts readNotes), never "Your turn"
@@ -216,7 +208,7 @@ export function notifyDraftDone(leagueId: string, state: LeagueState, actorUserI
       if (r.user_id === actorUserId) continue;
       const line = draftedLine(named, r.player_id, ls.sport);
       if (!line) continue;
-      await sendPush(pool, [r.user_id], "gameStarted", { ...draftedWords(ls.leagueName, line, ls.sport), url: link("/draft", leagueId), next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `draft-${leagueId}`, key: `ddone:${leagueId}`, seasonId: ls.seasonId } as Parameters<typeof sendPush>[3], { seasonId: ls.seasonId });
+      await sendPush(pool, [r.user_id], "gameStarted", { ...draftedWords(ls.leagueName, line, ls.sport), next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `draft-${leagueId}`, key: `ddone:${leagueId}`, seasonId: ls.seasonId } as Parameters<typeof sendPush>[3], { seasonId: ls.seasonId });
     }
   };
   sendLater("draft done", send);
@@ -252,7 +244,6 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
     message: {
       title: "Your turn in the draft",
       body: `${ls.leagueName} · ${byName} nudged you`,
-      url: link("/draft", leagueId),
       next: ls.seasonId ? `/show/${ls.seasonId}/draft?game=${leagueId}` : "/home",
       tag: `draft-${leagueId}`,
       // Its pick, as the turn's (lane 6 part 26): the bell drops the nudge once that pick is made (notify-prefs.ts readNotes).
@@ -264,7 +255,6 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
 }
 
 // ---------- results ----------
-
 
 /**
  * An episode's results came in (or moved on): the season's moments, Early results are in and Final results are in, once per
@@ -331,7 +321,6 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
           : safe;
       return {
         ...words,
-        url: sees ? link("/episodes", leagueId) : link("/", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/tonight` : "/home",
         tag: `results-${scope}-${n}`,
         key: kind === "early" ? R : F,
@@ -510,7 +499,7 @@ interface Row {
   /** Its finale's points count more ("Finale counts double"). */
   counts?: string | null;
   rest?: string;
-  message: Omit<PushMessage, "url"> & { url?: string };
+  message: PushMessage;
 }
 const sendRow = (userId: string, r: Row, push: boolean) => sendPush(pool, [userId], r.type, r.message as Parameters<typeof sendPush>[3], { seasonId: r.message.seasonId, push });
 
@@ -713,17 +702,6 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
 // ---------- waivers ----------
 
 /**
- * The commissioner's Nudge on the Waivers page: one push to that player, worded for what they may know (waiver-pushes.js
- * nudgeMessage). False when they have no account to reach.
- */
-export async function notifyWaiverNudge(leagueId: string, state: LeagueState, playerId: string, byName: string): Promise<boolean> {
-  const target = await nudgeMessage(pool, leagueId, state, playerId, byName);
-  if (!target) return false;
-  notifyAfter("waiverReminder", async () => target);
-  return true;
-}
-
-/**
  * The commissioner opened, changed or turned off a waiver window: the rotation hears the window's no-names line, anyone whose
  * claim it trimmed hears that instead (waiver-pushes.js windowMessages). `before` is windowSnapshot from inside the lock,
  * before the change.
@@ -733,36 +711,6 @@ export function notifyWaiverWindow(leagueId: string, state: LeagueState, before:
 }
 
 // ---------- predictions ----------
-
-/**
- * A guess was graded right or wrong: tell the person who made it, if they've seen that episode (right or wrong gives it away;
- * anyone else finds out when they reveal it).
- */
-export function notifyBetResult(leagueId: string, state: LeagueState, epId: string, betId: string, predId: string, correct: boolean) {
-  notifyAfter("betResult", async () => {
-    const ep = state.episodes.find((e) => e.id === epId);
-    const bet = ep && (ep.bets || []).find((b) => b.id === betId);
-    const pred = bet && bet.predictions.find((p) => p.id === predId);
-    if (!ep || !bet || !pred) return null;
-    const ls = await leagueSeason(leagueId);
-    return {
-      userIds: await userIdsForPlayers(leagueId, [pred.playerId]),
-      seasonId: ls.seasonId,
-      message: async (reader: PushReader) =>
-        (await markOf(reader.userId, ls.seasonId, leagueId)) >= ep.number
-          ? {
-              title: correct ? `You got it right (+${bet.points})` : "Missed that one",
-              body: truncate(`${ls.label} · "${bet.label}" · you guessed ${pred.guess}`),
-              url: link("/", leagueId),
-              next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home",
-              tag: `bet-result-${betId}`,
-              key: `bet:${betId}:${predId}`,
-              seasonId: ls.seasonId,
-            }
-          : null,
-    };
-  });
-}
 
 // ---------- the couch chat ----------
 
@@ -817,7 +765,7 @@ export function notifyCouchChat(posted: ChatPosted) {
     if (!couchId && !leagueIds.length) return null;
 
     const [{ rows: players }, { rows: followers }, { rows: msg }, couch] = await Promise.all([
-      pool.query("SELECT DISTINCT user_id, league_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagueIds]),
+      pool.query("SELECT DISTINCT user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagueIds]),
       couchId && seasonId
         ? pool.query(
             `SELECT cm.user_id FROM couch_members cm JOIN show_follows f ON f.user_id = cm.user_id AND f.season_id = $2 AND f.following
@@ -831,11 +779,9 @@ export function notifyCouchChat(posted: ChatPosted) {
     ]);
     const message = msg[0];
     if (!message) return null;
-    // Out of the conversation: a ghost the games can't see (both designs), and in classic also someone catching up.
-    const [ghosts, catchingUp] = leagueIds.length ? await Promise.all([hiddenFromGroup(leagueIds), outOfGroupChat(leagueIds)]) : [new Set<string>(), new Set<string>()];
-    const leagueOf = new Map<string, string>();
-    for (const p of players) if (!leagueOf.has(p.user_id)) leagueOf.set(p.user_id, p.league_id);
-    const userIds = [...new Set([...leagueOf.keys(), ...followers.map((f) => f.user_id as string)])].filter((id) => id !== posted.authorId && !ghosts.has(id));
+    // Out of the conversation: a ghost the games can't see.
+    const ghosts = leagueIds.length ? await hiddenFromGroup(leagueIds) : new Set<string>();
+    const userIds = [...new Set([...players.map((p) => p.user_id as string), ...followers.map((f) => f.user_id as string)])].filter((id) => id !== posted.authorId && !ghosts.has(id));
     if (!userIds.length) return null;
     const episodes = seasonId ? ((await seasonSchedules([seasonId])).get(seasonId)?.episodes ?? []).map((e) => ({ number: e.number, airAt: e.airAt })) : [];
     // "Survivor 51 · Couch Council" (a couch named for the show says it once).
@@ -851,9 +797,6 @@ export function notifyCouchChat(posted: ChatPosted) {
       couchId,
       bell: false,
       message: async (reader: PushReader): Promise<PushMessage | null> => {
-        const inGames = leagueOf.get(reader.userId);
-        // Classic shows only a game's chat, and not to someone catching up there.
-        if (reader.ui !== "new" && (!inGames || catchingUp.has(reader.userId))) return null;
         const fold = seasonId ? foldFor(episodes, await seenThrough(reader.userId, seasonId), null) : null;
         const folded = isFolded(message, fold, reader.userId);
         if (folded && reader.chat === "quiet") return null;
@@ -864,7 +807,6 @@ export function notifyCouchChat(posted: ChatPosted) {
               ? `${posted.authorName} sent a message from further along. Catch up to read it.`
               : `${posted.authorName} sent a message. It may be about ${pushEp(await namesNow(), fold!.episode)}: catch up when you reveal.`
             : truncate(`${posted.authorName}: ${posted.text}`),
-          url: inGames ? link("/chat", inGames) : "/",
           next: seasonId ? `/show/${seasonId}/chat` : "/home",
           tag,
           seasonId,
@@ -898,8 +840,7 @@ interface LeagueChatPosted {
  * a team followed follows its league too), not its author. A thread's message holds its words back from anyone hiding sports
  * scores, watching that game as if live or behind on it on their own clock (what's said there is live's: "TOUCHDOWN" reached somebody a
  * quarter behind): "Riley wrote in Eagles at Jets"; with Couch chat on Skip possible spoilers it
- * isn't pushed to them at all. One notification per room on a device; never in the bell (the tab has its count). The new design
- * only: classic has no league room.
+ * isn't pushed to them at all. One notification per room on a device; never in the bell (the tab has its count).
  */
 export function notifyLeagueChat(posted: LeagueChatPosted) {
   notifyAfter("chat", async () => {
@@ -928,7 +869,6 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
       couchId: posted.couchId,
       bell: false,
       message: async (reader: PushReader): Promise<PushMessage | null> => {
-        if (reader.ui !== "new") return null;
         const hold = held.has(reader.userId);
         if (hold && reader.chat === "quiet") return null;
         return {
@@ -936,7 +876,6 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
           body: hold
             ? `${posted.authorName} wrote in ${posted.eventName ?? "a game's thread"}. Show the score to read it.`
             : truncate(`${posted.authorName}${posted.eventName ? ` in ${posted.eventName}` : ""}: ${posted.text}`),
-          url: next,
           next,
           tag: `chat-${posted.couchId}-${posted.league}`,
         };
@@ -986,7 +925,6 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
           if (!names.length) return null;
           return {
             ...joinedNotice(names, gameName),
-            url: link("/setup/players", leagueId),
             next: ls.seasonId ? `/show/${ls.seasonId}/games` : "/home",
             tag: `joined-${leagueId}`,
             key: `joined:${leagueId}:${day}`,
@@ -1001,7 +939,6 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
       seasonId: ls.seasonId,
       message: {
         ...joinedNotice([joinerFirst], gameName, returning),
-        url: link("/setup/players", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/games` : "/home",
         tag: `joined-${leagueId}`,
         seasonId: ls.seasonId,
@@ -1026,7 +963,6 @@ export function notifyLateJoinerStarted(leagueId: string, name: string, startEpi
       message: {
         title: "A late joiner started",
         body: `${name} is playing ${ls.leagueName} from ${from}, out of sight until you add them.`,
-        url: link("/setup/players", leagueId),
         next: ls.seasonId ? manageNext(ls.seasonId, leagueId) : "/home",
         tag: `joined-${leagueId}`,
         seasonId: ls.seasonId,
@@ -1053,8 +989,6 @@ export function notifyInvite(leagueIds: string | string[], identifier: string, i
       message: {
         title: ids.length > 1 ? "League invites" : "League invite",
         body: `${inviterName} invited you to ${andList(names)}.`,
-        // Pending invites are shown on classic's Dashboard, not inside a league.
-        url: "/dashboard",
         next: "/home",
         tag: `invite-${ids[0]}`,
       },
@@ -1076,7 +1010,6 @@ export function notifyJoinRequest(leagueId: string, seasonId: string | null, nam
       message: {
         title: `${name} asked to join ${gameName}`,
         body: "Let them in, or not, on Manage this game.",
-        url: link("/setup/players", leagueId),
         next: seasonId ? manageNext(seasonId, leagueId) : "/home",
         tag: `join-request-${leagueId}`,
         seasonId,
@@ -1093,7 +1026,6 @@ export function notifyLetIn(leagueId: string, seasonId: string | null, userId: s
     message: {
       title: `You're in: ${gameName}`,
       body: `${byName} let you in. Pick where you start.`,
-      url: link("/", leagueId),
       next: seasonId ? `/show/${seasonId}/games` : "/home",
       tag: `let-in-${leagueId}`,
       seasonId,
@@ -1117,7 +1049,6 @@ export function notifyHandedOn(o: { userId: string; leagueIds: string[]; games: 
         title: `You run ${o.games} now`,
         // Results settle by themselves (docs/PLAN-results-settle.md), so they aren't the runner's to list.
         body: `You're ${many ? "their" : "its"} Commissioner: ${many ? "their" : "its"} rules, waivers and who plays are yours.`,
-        url: link("/", o.leagueIds[0]),
         next: ls.seasonId ? `/show/${ls.seasonId}/backstage` : "/home",
         tag: `handed-${o.key}`,
         key: `handed:${o.key}:${o.userId}`,
@@ -1140,7 +1071,6 @@ export function notifyDeskSeat(o: { userId: string; leagueId: string; title: str
       message: {
         title: o.title,
         body: o.body,
-        url: link("/", o.leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/games` : "/home",
         tag: `seat-${o.leagueId}`,
         key: `seat:${o.key}:${o.userId}`,
@@ -1162,7 +1092,6 @@ export function notifyGameDeleted(o: { userIds: string[]; leagueId: string; name
     message: {
       title: `${o.name} was deleted`,
       body: `A site admin took it off ${o.couch ?? "the app"}. Your team, picks and scores in it are kept for 30 days, in case it comes back.`,
-      url: "/",
       next: "/home",
       tag: `game-deleted-${o.leagueId}`,
       key: `game-deleted:${o.batch}`,
@@ -1182,7 +1111,6 @@ export function notifyCouchDeleted(o: { userIds: string[]; couchId: string; name
     message: {
       title: `${o.name} was deleted`,
       body: `A site admin took it down${o.games ? `, with its ${o.games === 1 ? "game" : `${o.games} games`}` : ""}. Everything on it is kept for 30 days, in case it comes back.`,
-      url: "/",
       next: "/home",
       tag: `couch-deleted-${o.couchId}`,
       key: `couch-deleted:${o.key}`,
@@ -1201,7 +1129,6 @@ export function notifyCouchJoined(couchId: string, joinerUserId: string, joinerN
       message: {
         title: `${joinerName} joined ${rows[0].name}`,
         body: "Say hi, and ask them what they're watching.",
-        url: "/",
         next: "/home",
         tag: `couch-joined-${couchId}`,
         key: `couch-joined:${couchId}:${joinerUserId}`,
@@ -1210,7 +1137,7 @@ export function notifyCouchJoined(couchId: string, joinerUserId: string, joinerN
   });
 }
 
-// ---------- the couch's own moments (step 15 part 2; the new design's alone: moments.js NEW_ONLY) ----------
+// ---------- the couch's own moments (step 15 part 2) ----------
 
 /** Tell the couch (Start a game): everyone else on it hears, with a link to the show's Games tab, where they join. */
 export function notifyGameStarted(o: {
@@ -1344,7 +1271,8 @@ export function notifyPoll(o: { pollId: string; couchId: string; seasonId: strin
           ? {
               title: `${o.byName} started a poll`,
               body: truncate(`${info.label} · ${ep}: ${o.question}`),
-              next: `/show/${o.seasonId}/tonight`,
+              // The poll itself, up over the tab its row is on (show/polls.tsx PollSheets): Tonight, where this went, has no polls.
+              next: `/show/${o.seasonId}/games?poll=${o.pollId}&couch=${o.couchId}`,
               tag: `poll-${o.pollId}`,
               key: `poll:${o.pollId}`,
               seasonId: o.seasonId,
@@ -1575,7 +1503,6 @@ export function notifyResultsChanged(o: { seasonId: string; batch: string; games
       return {
         title: seen.length === 1 ? `${pushEp(names, seen[0], "tag")} results changed` : `Eps ${andList(seen.map(String))} results changed`,
         body: `${info.label} · ${what}${pointsLine}`,
-        url: link("/episodes", mine[0].game.leagueId),
         next: episodePage(o.seasonId, seen[seen.length - 1]),
         tag: `changed-${o.seasonId}-${o.batch}`,
         key: `changed:${o.seasonId}:${o.batch}`,
@@ -1682,27 +1609,6 @@ export function notifyOpinion(o: { id: string; seasonId: string; episode: number
 }
 
 /**
- * A rivalry's challenge (docs/PLAN-sports-couch.md C1): the first fan's call on a meeting of two couch members' teams reaches the
- * other fan, once (an invite: invites always reach). Nothing of the margin: it's hidden until kickoff. Found rivalries send nothing.
- */
-export function notifyRivalryCall(o: { to: string; from: string; matchup: string; league: string; href: string; key: string; couchId: string; seasonId: string }) {
-  notifyAfter("invite", async () => ({
-    userIds: [o.to],
-    seasonId: o.seasonId,
-    couchId: o.couchId,
-    message: {
-      title: `${o.from} made a call on ${o.matchup}`,
-      body: `Your call? Sides are public; margins stay hidden until ${startWord(o.league)}.`,
-      url: o.href,
-      next: o.href,
-      tag: `rivalry-${o.key}`,
-      key: o.key,
-      seasonId: o.seasonId,
-    },
-  }));
-}
-
-/**
  * A call made in a game's watch along (Make a game step 5; BACKLOG 308, the user's answer 1: "only push for those watching"): the
  * couch's people marked watching this game hear it, never its maker, nobody who's had the game's chat open in the last 2 minutes
  * (they've the card in front of them), and nobody more than once in 15 minutes on one game. Nor anyone behind on the game on their own
@@ -1765,4 +1671,3 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
     };
   });
 }
-

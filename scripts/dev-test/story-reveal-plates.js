@@ -105,7 +105,6 @@ function shape(st, s, kind) {
     for (const [name, s] of Object.entries(SITUATIONS)) {
       if (ONLY && !new RegExp(ONLY).test(name)) continue;
       const f = await fx.up(pool, { through: s.n, seen: { alex: s.n - 1, riley: s.n, jordan: s.n, sam: s.n - 2 } });
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [f.users.alex]);
       for (const kind of ["outlast", "lineup", "pool"]) {
         const st = (await pool.query("SELECT state FROM leagues WHERE id = $1", [f.leagues[kind]])).rows[0].state;
         await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [f.leagues[kind], JSON.stringify(shape(st, s, kind))]);

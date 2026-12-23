@@ -4,7 +4,7 @@
 // route as anyone's.
 //
 //   node scripts/dev-test/story-midgame.js --out=<dir> [--game=<a recording: an ESPN summary's json, from the repo's root>] [--only=ask,settled,...]
-//   --only=film: the chips in motion, with a thumb (put, change, win, miss: <out>/<name>.webm, film.js); --only=looks: the chips in light mode, at 320 wide and with reduced motion
+//   --only=film: the chips in motion, with a thumb (put, change, win, miss: <out>/<name>.webm, film.js); --only=looks: the chips at 320 wide and with reduced motion
 // Default game: .ui-atlas/midgame/week15/401873136.json (Cowboys at Rams, 2026-12-20: call-prompts-replay.js --keep saves it).
 // Needs the dev server (BASE) running this checkout and the local database. Rows: the fixture's only; removed after.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -81,10 +81,10 @@ async function main() {
           await p.goto(`${BASE}/offline.html`);
           await p.evaluate(([k, at, keep]) => { if (!keep) for (const x of Object.keys(localStorage)) if (/prompt/.test(x)) localStorage.removeItem(x); localStorage.setItem(k, JSON.stringify({ mode: "synced", at, wall: Date.now(), running: true })); }, [`gys-sport-clock:${w.league}:${w.event}`, t, keep]);
           await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, { waitUntil: "load" });
-          await p.locator("[data-sport-chat-send]").waitFor({ timeout: 90000 });
+          await p.locator("[data-sport-chat-input]").waitFor({ timeout: 90000 });
         },
         shot: async (name) => (await p.waitForTimeout(500), await p.screenshot({ path: path.join(OUT, `${name}.png`) }), console.log(`   ${name}`)),
-        calls: () => p.locator('[data-wa-chip="calls"]').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),
+        calls: () => p.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),
         wait: (sel, timeout = 45000) => p.locator(sel).first().waitFor({ timeout }).catch(() => console.log(`   never came: ${sel}`)),
       };
     };
@@ -187,13 +187,11 @@ async function main() {
       await answer("riley", one, other(one, settles(one).answer), 40);
       await answer("sam", one, settles(one).answer, 10);
       const clear = () => pool.query('DELETE FROM midgame_call_answers WHERE who = (SELECT id FROM "user" WHERE username = $1)', [fixture.username("alex")]);
-      for (const [name, o] of [["light", {}], ["320", { width: 320 }], ["320-short", { width: 320, height: 667 }], ["reduced", { motion: "reduce" }]]) {
+      for (const [name, o] of [["320", { width: 320 }], ["320-short", { width: 320, height: 667 }], ["reduced", { motion: "reduce" }]]) {
         await clear();
         const b = await phone(o);
         await b.at(one.at - 14_000);
         await b.wait("[data-mid-answer]");
-        // The watch along is dark in either theme: light's tokens, for a chip that's ever outside it.
-        if (name === "light") await b.p.evaluate(() => [document.documentElement, ...document.querySelectorAll(".dark")].forEach((e) => (e.classList.remove("dark"), e.classList.add("light"))));
         await b.shot(`look-${name}-ask`);
         await b.p.locator('[data-mid-answer="no"]').click();
         if (name === "reduced") console.log(`   reduced: ${await b.p.evaluate(() => `chip there ${getComputedStyle(document.querySelector("[data-chip-on]")).opacity}, ${document.querySelector("[data-chip-on]").getAnimations().length} moving`)}`);
@@ -299,7 +297,8 @@ async function main() {
       await a.shot("a8-solo");
     }
     if (wants("off")) {
-      await a.p.locator("[data-chat-filter]").click();
+      await a.p.locator('[data-sport-door="plays"]').click();
+      await a.p.waitForTimeout(700);
       await a.shot("a0-off");
     }
     if (wants("short")) {

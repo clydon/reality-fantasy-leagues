@@ -118,9 +118,14 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     return <EmptyState icon={Users} title={`No ${people} yet`} line={`The ${people} show up here once the season's cast is in.`} />;
   }
   // Where you are, in the words every tab says it in; it opens where to change it, and what's waiting to be revealed.
+  const [at, left] = (all.seenThrough === null ? "Results as they come" : markWords(all.seenThrough, show.latestAired, show.header?.episodeCount ?? 0)).split(" · ");
   const where = (
     <button type="button" data-cast-where onClick={() => openWhere(show, openReveal)} className="nd-press type-row -ml-1 flex min-h-11 min-w-0 flex-1 items-center gap-1 px-1 text-left">
-      <span className="line-clamp-2 leading-tight [text-wrap:balance]">{all.seenThrough === null ? "Results as they come" : markWords(all.seenThrough, show.latestAired, show.header?.episodeCount ?? 0)}</span>
+      {/* What's left under it, as the show's other tabs have it: its dot began the second line at 390. */}
+      <span className="min-w-0 leading-tight">
+        {at}
+        {left && <span className="block text-body-small font-normal text-muted-foreground">{left}</span>}
+      </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </button>
   );

@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Dev-only: the couch's week for the hub's design round (docs/design-round/hub-r2-*.md; src/new/dev/home-lab/): a zt couch following
+// Dev-only: the couch's week for the hub (made for its design round: docs/design-round/hub-r2-*.md): a zt couch following
 // real seasons as they really went (real-season.js: casts, photos, exits, headlines, air dates from a local copy of the show research),
 // at a real moment of November or December 2026, one situation of the round's at a time:
 //   a       Sunday 15 November, 4:10 PM. A couch of three: Alex and Jordan play Survivor 51 (two moves due by Wednesday), Casey only
@@ -22,7 +22,7 @@
 // On new-fixture.js's zt_nd people (sign in as zt_nd_alex, zt_nd_casey, ...; password zt-pass-12345): local database, zt rows and zt
 // shows only, one world at a time. The shows are zt copies wearing the real ones' names and art. The couch's lines are this fixture's,
 // each about what the research says happened in its episode. Real casts and pictures are read from the local copy and never committed.
-// Writes .ui-atlas/ti/world.json { scene, at, couchId, seasons: { survivor, ... }, users }. Shots: hub-round-shots.js.
+// Writes .ui-atlas/ti/world.json { scene, at, couchId, seasons: { survivor, ... }, users }. Shots: hub-shots.js.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -132,7 +132,7 @@ const SAID_12 = [
   ["survivor", 8, "christopher", "Cristian's Shot in the Dark actually worked, I screamed", 2.5],
   ["belowdeck", 5, "nadia", "Matt and Alex can't share a boat", 3],
 ];
-/** Three of KLIPY's GIFs this repo already names (tools/ui-atlas/mocks/tonight-assets/provenance.json). */
+/** Three of KLIPY's GIFs, picked for November's Tonight mocks. */
 const GIF = {
   fall: { id: "zt-fall", url: "https://static.klipy.com/ii/35ccce3d852f7995dd2da910f2abd795/77/6b/ZuakiCL7.gif", w: 498, h: 498, title: "Gaming Chair Fall" },
   sad: { id: "zt-sad", url: "https://static.klipy.com/ii/4493325008d34b7bf8cd6813cd5c1619/ce/d6/P1UD5mURRZYgCHe.gif", w: 320, h: 320, title: "Triste" },

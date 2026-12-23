@@ -8,8 +8,9 @@ import { agedOut } from "./hold";
 
 export interface GameMoment {
   id: string;
-  /** Its league ("football/nfl"): which hold window it's in (the spoiler shield, hold.ts). Without it a game is never aged out. */
-  league?: string;
+  /** Its league ("football/nfl"): which hold window it's in (the spoiler shield, hold.ts). Always said: ten screens that left it out held last
+   *  week's scores after the week's own page had stopped (2026-12-23). Null, a game nobody knows the league of, is never aged out. */
+  league: string | null;
   at: string | null;
   state: "pre" | "in" | "post";
   final: boolean;
@@ -90,9 +91,9 @@ export function lineHeld(
  * own clock ("132 – 124 Final": release 1's final cut, on the NBA live test's game, which ran past midnight into the next week). Null
  * only when neither is known, and the caller holds it then.
  */
-export function finishedMoment(week: GameMoment | null, result: { id: string; at: string | null; final: boolean } | null): GameMoment | null {
+export function finishedMoment(week: GameMoment | null, result: { id: string; at: string | null; final: boolean } | null, league: string): GameMoment | null {
   if (week) return week;
-  return result ? { id: result.id, at: result.at, state: result.final ? "post" : "in", final: result.final } : null;
+  return result ? { id: result.id, league, at: result.at, state: result.final ? "post" : "in", final: result.final } : null;
 }
 
 /** A game's words for you and why it's held (src/new/sports/scores.tsx useGameScore's). */

@@ -34,6 +34,7 @@ const os = require("os");
 const path = require("path");
 const { Pool } = require("pg");
 const sharp = require("sharp");
+const Ways = require("./game-ways");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
@@ -161,7 +162,7 @@ async function drafted(pool, w, d, jordan) {
           const x = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
           for (const id of ids) {
             const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [id])).rows[0].join_code;
-            const j = await x.call("POST", "/api/leagues/join", { code });
+            const j = await Ways.join(x, { code });
             if (j.status !== 200) throw new Error(`${who} didn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 200)}`);
           }
           return x;
@@ -348,7 +349,7 @@ async function drafted(pool, w, d, jordan) {
       const made = await alex.call("POST", `/api/sports/start?couch=${couch}`, { game: "make", tell: false, league: L, team: world.home.id, games: [E], only: true, make: makeOf(drive) });
       if (made.status !== 200) throw new Error(`alex's call: ${made.status} ${JSON.stringify(made.body).slice(0, 200)}`);
       const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [made.body.leagueId])).rows[0].join_code;
-      await sam.call("POST", "/api/leagues/join", { code });
+      await Ways.join(sam, { code });
       const began = windowOpenedAt(plays, drive);
       world.replay.set(began + 90_000);
       const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "yes" }, ...(at ? { at } : {}) });
@@ -735,7 +736,8 @@ async function drafted(pool, w, d, jordan) {
         return out;
       };
       world.replay.set(world.last - 6 * MIN);
-      // Once each first: a show's own move settles on somebody's first visit, which isn't the game's doing.
+      // Once each first (their pages loaded). A show's own move is settled by Home only where it reads cards: run the server with CARDS_HOME=on and
+      // CARDS_HUB=on, as live has them, or "Replace Ana" comes between the two reads and isn't the game's doing.
       for (const b of Object.values(looks)) {
         await b.page.goto(`${BASE}/home`, { waitUntil: "load" });
         await b.quiet(900, 20_000);

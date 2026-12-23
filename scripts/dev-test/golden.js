@@ -16,7 +16,7 @@
 // this lane's database once (LLM_BROWSER_API_URL=http://127.0.0.1:8765 node scripts/dev-test/tapes.js load <show> <season>: a
 // load names only the local bot, and asks it nothing). The tapes are copied first and never written: a load gives the season
 // this database's id, so the copy's season.json points at it. Both trees go in the OS temp folder, sharing this folder's
-// node_modules and .models by directory links, taken out (links first, never their targets) at the end unless --keep-trees.
+// node_modules by a directory link, taken out (the link first, never its target) at the end unless --keep-trees.
 // No dev server; it uses zt-pt- rows only (playtest.js), so it can run beside a check on the zt_nd_ fixture. Exit 1 on any
 // difference. About 5 minutes for five seasons.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -44,7 +44,7 @@ const run = (cmd, argv, o = {}) => {
   return r.stdout;
 };
 
-/** A code tree: `ref`'s files (git archive), or the working tree's (null). Shares node_modules and .models by directory links. */
+/** A code tree: `ref`'s files (git archive), or the working tree's (null). Shares node_modules by a directory link. */
 function tree(dir, ref) {
   fs.mkdirSync(dir, { recursive: true });
   fs.mkdirSync(work, { recursive: true });
@@ -62,16 +62,13 @@ function tree(dir, ref) {
     }
   }
   fs.copyFileSync(path.join(ROOT, ".env.local"), path.join(dir, ".env.local"));
-  for (const link of ["node_modules", ".models"]) {
-    const target = fs.realpathSync(path.join(ROOT, link));
-    fs.symlinkSync(target, path.join(dir, link), "junction");
-  }
+  fs.symlinkSync(fs.realpathSync(path.join(ROOT, "node_modules")), path.join(dir, "node_modules"), "junction");
   return dir;
 }
-/** Takes a tree's directory links out (never what they point at), then the tree; a link that won't come out leaves the tree
+/** Takes a tree's directory link out (never what it points at), then the tree; a link that won't come out leaves the tree
  *  where it is (false), so nothing ever deletes through it. */
 function untree(dir) {
-  for (const link of ["node_modules", ".models"]) {
+  for (const link of ["node_modules"]) {
     const p = path.join(dir, link);
     if (!fs.existsSync(p)) continue;
     try {

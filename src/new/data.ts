@@ -2,11 +2,12 @@
 
 import { noteCalled } from "@/lib/game/cast-name.js";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { api, phoneTimeZone } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
+import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
 import type { LeagueArtState } from "@/lib/sports/league-art";
@@ -32,10 +33,10 @@ import type { GameSettings, LockState, ScoringRules, WaiverAdminGame, WaiverActi
 import type { CouchMoments } from "@/lib/server/couch-answers";
 import type { ShowChange } from "@/lib/server/show-changes";
 import type { Members, OutPreview } from "@/lib/server/backstage-members";
-import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind";
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { WatchingNow } from "@/lib/server/watching-now";
 import type { HubNumber } from "@/lib/hub/number";
 import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
@@ -55,7 +56,7 @@ import type { Roster } from "@/lib/server/rosters";
 import type { StepEpisode } from "@/lib/server/schedule";
 import type { ListingSeason } from "@/lib/server/listings";
 import type { MakeState } from "@/lib/server/make-game";
-import type { Started, StartOptions } from "@/lib/server/start-game";
+import type { StartOptions } from "@/lib/server/start-game";
 import type { SpecStarted, WizardOptions } from "@/lib/server/start-spec";
 import type { SavedGame } from "@/lib/server/saved-games";
 import type { GameWordsResult } from "@/lib/server/game-words";
@@ -66,7 +67,7 @@ import type { PlanAnswerOut, PlanHow, PlanOptions, WatchPlan } from "@/lib/serve
 import type { EpisodeGifs } from "@/lib/server/episode-gifs";
 import type { EpisodeCalls } from "@/lib/server/calls";
 import type { GameQuestions } from "@/lib/server/answers";
-import type { Poll, SeasonPolls, ThisWeekShow } from "@/lib/server/polls";
+import type { SeasonPolls } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
@@ -78,7 +79,7 @@ import type { FixChange, FixVerb } from "@/lib/game/result-fix";
 export type { FixesRead, FixView, OpinionView, Outcome } from "@/lib/server/result-fixes";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
-import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
+import type { Gif, TogetherChange, Dropped, Watcher, WatchMode } from "@/lib/game/watch-along";
 import type { Profile } from "@/lib/server/profile";
 import type { SharePreset, Sharing } from "@/lib/sharing";
 import type { Note, ShowNotify } from "@/lib/server/notify-prefs";
@@ -103,7 +104,6 @@ export type { OurRules } from "@/lib/server/ours";
 export type { CouchMoments } from "@/lib/server/couch-answers";
 export type { ShowChange } from "@/lib/server/show-changes";
 export type { Member, MemberGame, Members, OutPreview } from "@/lib/server/backstage-members";
-export type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind";
 export type { BotSeat, GameBots } from "@/lib/server/computer-players";
 export type { AskRun, Ways } from "@/lib/server/results-ways";
 export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/lib/game/draft-view";
@@ -128,7 +128,7 @@ export type { PlanAnswer, PlanEpisode, PlanHow, PlanOptions, PlanPerson, WatchPl
 export type { EpisodeGifFace, EpisodeGifLine, EpisodeGifs } from "@/lib/server/episode-gifs";
 export type { CallPerson, CallSay, EpisodeCalls } from "@/lib/server/calls";
 export type { CallOption, CallQuestion, Verdict } from "@/lib/game/calls";
-export type { Poll, PollOption, SeasonPolls, ThisWeekShow } from "@/lib/server/polls";
+export type { Poll, PollOption, SeasonPolls } from "@/lib/server/polls";
 export type { BingoDidIt, BingoMate, BingoPerson, EpisodeBingo } from "@/lib/server/bingo";
 export type { BingoSquare, LineCount, Truth } from "@/lib/game/bingo";
 export type { BingoMove } from "@/lib/game/game-view";
@@ -246,7 +246,10 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  href: string;
+  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  drop?: string;
+  /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
+  href?: string;
   leagueId: string;
   leagueName: string;
   episode?: number;
@@ -322,8 +325,9 @@ export interface Couch {
     moved?: Record<string, string>;
   }[];
   games: GameRef[];
-  /** The seasons its games are on, newest first ("Survivor 51"), for its line in the switcher. */
-  seasons: { seasonId: string; label: string; status: string | null }[];
+  /** The seasons its games are on, newest first ("Survivor 51"), for its sheet and its line in the switcher (couch/where.ts playedRows). `league`: a
+   *  sport's season's ("football/nfl"), absent on a home kept from before it was sent. */
+  seasons: { seasonId: string; label: string; status: string | null; league?: string }[];
 }
 
 export interface CouchShow extends SeasonHeader {
@@ -502,6 +506,20 @@ export function useCouchHub(couchId: string | null) {
     enabled: !!couchId,
   });
 }
+
+/** The games people on the couch are watching now, as its read last said (watching-now.ts), while that's news. Only what this phone has: a sheet
+ *  says who's watching without asking for all of Home's read. */
+export function useGamesOn(couchId: string | null, now: number): WatchingNow[] {
+  const { data, dataUpdatedAt } = useQuery({
+    queryKey: ["new-design", "couch-hub", couchId],
+    queryFn: () => get<CouchHub>(`/api/couches/${couchId}/hub`),
+    enabled: false,
+    select: gamesOn,
+  });
+  return data && now - dataUpdatedAt < 5 * 60_000 ? data : NO_GAMES;
+}
+const gamesOn = (h: CouchHub) => h.watching.filter((w) => w.kind === "sport");
+const NO_GAMES: WatchingNow[] = [];
 
 /** Notes left at an episode (lib/server/episode-notes.ts): leave one, take back one nobody's read, and say one's been shown to me. The couch's
  *  read, which brings them, is asked again after. */
@@ -769,6 +787,30 @@ export type ChatRead = CouchChat | { out: true };
 const roomUrl = (league: string, couchId: string, rest = "", query: Record<string, string> = {}) =>
   `/api/sports/league/chat${rest}?${new URLSearchParams({ league, couch: couchId, ...query })}`;
 
+/** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
+ *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
+type OnGame = { event: string; clock: number | null; running: boolean; /** Live, with the plays as of a moment ago: how the game stands has reached this phone. */ told: boolean };
+const onGame = new Map<string, () => OnGame>();
+/** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
+export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
+  const ref = useRef(place);
+  useEffect(() => {
+    ref.current = place;
+  });
+  useEffect(() => {
+    if (!couchId) return;
+    const key = `${league}|${couchId}`;
+    onGame.set(key, () => ({ event, ...ref.current() }));
+    const bye = () => void fetch(roomUrl(league, couchId, "/left", { on: event }), { method: "POST", keepalive: true }).catch(() => {});
+    window.addEventListener("pagehide", bye);
+    return () => {
+      window.removeEventListener("pagehide", bye);
+      onGame.delete(key);
+      bye();
+    };
+  }, [league, couchId, event]);
+}
+
 /** A league's room, polled every 5 s while it's on screen (a `v` each time: an unchanged room keeps what's here). `since`: once
  *  you've read back, everything from the message the first window started at. */
 export function useLeagueRoom(league: string, couchId: string | null, since: Pick<RoomLine, "id" | "at"> | null = null) {
@@ -781,8 +823,10 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       const query: Record<string, string> = {};
       if (since) Object.assign(query, { since: since.id, at: since.at });
       if (have?.v) query.v = have.v;
-      const body = await get<RoomChat | { unchanged: true; v: string }>(roomUrl(league, couchId as string, "", query));
-      return "unchanged" in body && have ? have : (body as RoomChat);
+      const on = onGame.get(`${league}|${couchId}`)?.();
+      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
+      const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
+      return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
     },
     enabled: !!couchId,
     refetchInterval: 5_000,
@@ -799,16 +843,6 @@ export function useRoomBadge(league: string, couchId: string | null) {
     staleTime: 20_000,
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
-  });
-}
-
-/** The room's newest few, read once (This week's line: never polled). */
-export function useRoomLatest(league: string, couchId: string | null) {
-  return useQuery({
-    queryKey: ["new-design", "room-latest", league, couchId],
-    queryFn: () => get<{ messages: RoomLine[] }>(roomUrl(league, couchId as string, "", { latest: "1" })),
-    enabled: !!couchId,
-    staleTime: 60_000,
   });
 }
 
@@ -914,7 +948,7 @@ export const nightWatching = new Set<string>();
  *  renew (read the night again), 404 while the ask is off (back to the polls). */
 export const nightApi = {
   ask: (seasonId: string, n: number, q: { t: string; beat: boolean; on: boolean; together: string | null }) =>
-    get<{ v: string; now?: Watcher[] }>(
+    get<{ v: string; now?: Watcher[]; gone?: Dropped[] }>(
       `/api/night/${seasonId}/${n}?${new URLSearchParams({ t: q.t, ...(q.beat ? { beat: "1" } : {}), ...(q.on ? { on: "1" } : {}), ...(q.together ? { together: q.together } : {}) })}`
     ),
 };
@@ -1057,11 +1091,10 @@ export function useHowItWorks(seasonId: string, couchId: string | null, enabled 
   });
 }
 
-// ---- the moves' writes: the league routes the classic app uses, asked for `?quiet` so the answer is { ok } rather
-// than the league's whole state (which holds results you may not have revealed: guard.ts) ----
+// ---- the moves' writes: the answer is only { ok } (api-route.ts `saved`), so what changed is read again after ----
 
 async function send(path: string, method: "PUT" | "POST" | "PATCH" | "DELETE", body?: unknown) {
-  const res = await fetch(`${path}?quiet`, {
+  const res = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -1450,8 +1483,6 @@ export const useGameSettings = (seasonId: string, couchId: string | null, enable
 export const useScoringRules = (seasonId: string, couchId: string | null) =>
   useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
 export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
-/** Backstage home's Reminders card (backstage-remind.ts): who still has a move open in the games you run here, and who heard lately. */
-export const useRemindPreview = (seasonId: string, couchId: string | null, enabled = true) => useBs<RemindPreview>("remind", seasonId, couchId, enabled);
 
 /** `keepalive`: the write outlives the page (a reload, the app swiped away), for an answer the screen shows before it's saved
  *  (BACKLOG 111: Not yet said, then the app closed at once). Only for small bodies: the browser caps keepalive at 64 KB. */
@@ -1475,8 +1506,6 @@ export const gameAdmin = {
    *  lockWrite. The batch is its typed Undo. */
   lock: (seasonId: string, couchId: string, leagueId: string, state: LockState) =>
     sendJson<{ state: LockState; closed: boolean; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, lock: state }),
-  /** Remind everyone (backstage-remind.ts): one push to each person with a move still open in a game you run here. */
-  remind: (seasonId: string, couchId: string) => sendJson<RemindResult>(seasonUrl(seasonId, "/backstage/remind", { couch: couchId }), "POST", {}),
   /** Lock it down (step 15 part 4): competitive mode for every game you run here, one batch. */
   lockDown: (seasonId: string, couchId: string, on: boolean) =>
     sendJson<{ batch: string | null; games: number }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { lockDown: on }),
@@ -1485,8 +1514,6 @@ export const gameAdmin = {
   /** The game's pace, live or strict (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): backstage-games.ts paceWrite. */
   pace: (seasonId: string, couchId: string, leagueId: string, mode: "live" | "strict") =>
     sendJson<{ mode: "live" | "strict"; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, pace: mode }),
-  remove: (seasonId: string, couchId: string, userId: string, preview = false) =>
-    sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, `/backstage/members/${encodeURIComponent(userId)}/remove`, { couch: couchId }), "POST", { preview }),
   leave: (seasonId: string, couchId: string, preview = false, league?: string) =>
     sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, "/leave", { couch: couchId, ...(league ? { league } : {}) }), "POST", { preview }),
   /** A game's computer players (computer-players.ts): add one, set one's level, take one or all of them out. */
@@ -1667,13 +1694,6 @@ export function useCouchForSeason(home: Home | undefined, seasonId: string): Cou
   const playing = home.couches.filter((c) => c.games.some((g) => g.seasonId === seasonId));
   if (current && playing.includes(current)) return current;
   return busiest(playing) ?? current;
-}
-
-/** The older design's way out (its own menus still have it, till its pages go): a full load, so this one's shell starts clean. There's no way
- *  back in (the user, 2026-12-23: "definitely retire that!"). */
-export async function switchDesign(ui: "new") {
-  await api.setMySettings({ ui });
-  window.location.assign("/home");
 }
 
 // ---- couches and joining their games (step 9; couch-joins.ts). Read when a sheet or page opens; nothing polls. ----
@@ -1974,11 +1994,11 @@ export function useCatalog(enabled = true) {
 
 /** First run's shows for the account just made (or signed into), and the new design as the one it opens on. A show from the
  *  TV listings, or one added by name (step 10), is made if it has to be. */
-export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
+export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
 
 /** The animal and colour a new account was made with, waiting to be let in or not. */
-export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {
@@ -2024,6 +2044,8 @@ export const watching = {
    *  Kept alive past the page: Not yet and Seen it show at once and save behind (BACKLOG 111). */
   follow: (seasonId: string, change: { following?: boolean; private?: boolean; seenThrough?: number; nudgeOff?: boolean; keepUp?: KeepUp; notYet?: number; results?: "wait" | "now" | null }) =>
     sendJson<{ seenThrough: number; following: boolean; private: boolean; keepUp: KeepUp; notYet: number | null; results: "wait" | "now" | null }>(`/api/me/follows/${seasonId}`, "PUT", change, { keepalive: true }),
+  /** Watch several seasons privately, or openly, in one write (a league's switch: every season of it you're on). */
+  hide: (seasons: string[], priv: boolean) => sendJson<{ changed: number }>("/api/me/follows", "PUT", { seasons, private: priv }),
 };
 
 export type { KeepUp } from "@/lib/server/keep-up";
@@ -2388,13 +2410,6 @@ export function useEndGames(seasonId: string, couchId: string | null, enabled = 
 export const gamesApi = {
   /** A game at your own pace with teams (docs/PLAN-own-pace-games.md part 3a): your team, from who was in before your start. */
   team: (leagueId: string, castawayIds: string[]) => post<unknown>(`/api/leagues/${leagueId}/team`, { castawayIds }),
-  /** `to`: the last episode it plays (a span, step 6 of docs/PLAN-sports-data.md); null to the season's end. */
-  start: (
-    seasonId: string,
-    couchId: string,
-    body: { game: string; tell: boolean; again?: string | null; from?: number; phase?: string; to?: number | null; bots?: number; level?: BotLevel; late?: boolean; questions?: string[] }
-  ) =>
-    post<Started>(seasonUrl(seasonId, "/start", { couch: couchId }), body),
   archive: (seasonId: string, couchId: string, leagueId: string) => post<{ batch: string }>(seasonUrl(seasonId, "/backstage/end", { couch: couchId }), { action: "archive", leagueId }),
   unarchive: (seasonId: string, couchId: string, leagueId: string) => post<{ batch: string }>(seasonUrl(seasonId, "/backstage/end", { couch: couchId }), { action: "unarchive", leagueId }),
   /** B4: several at once (Game settings' Finished fold), one batch for one Undo. */
@@ -2499,7 +2514,7 @@ export const callsApi = {
 };
 
 /** After calls or a say: the sheet's answer put in place, and what counts them read again (the games, the home's moves, the
- *  pool, Commercial break). */
+ *  pool). */
 export function useAfterCalls() {
   const client = useQueryClient();
   return useCallback(
@@ -2507,7 +2522,6 @@ export function useAfterCalls() {
       client.setQueryData(["new-design", "calls", c.seasonId, couchId, c.episode], c);
       void client.invalidateQueries({ queryKey: ["new-design", "games", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "pool", c.seasonId] });
-      void client.invalidateQueries({ queryKey: ["new-design", "this-week"] });
       void client.invalidateQueries({ queryKey: ["new-design", "episodes", c.seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
     },
@@ -2660,16 +2674,6 @@ export function useSeasonPolls(seasonId: string | null, couchId: string | null, 
   });
 }
 
-/** Commercial break's This week only: your shows with an episode coming up (and your calls on each), the couch's polls. */
-export function useCouchThisWeek(couchId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ["new-design", "this-week", couchId],
-    queryFn: () => get<{ shows: ThisWeekShow[]; polls: Poll[] }>(`/api/couches/${couchId}/this-week`),
-    enabled: enabled && !!couchId,
-    staleTime: 30_000,
-  });
-}
-
 export const pollsApi = {
   start: (seasonId: string, couchId: string, body: { question: string; cast: true } | { question: string; options: string[] }) =>
     post<SeasonPolls & { id: string }>(seasonUrl(seasonId, "/polls", { couch: couchId }), body),
@@ -2677,13 +2681,12 @@ export const pollsApi = {
   remove: (pollId: string) => post<SeasonPolls>(`/api/polls/${pollId}`, { remove: true }),
 };
 
-/** After a poll's started, voted in or taken down: the season's polls put in place, Commercial break's read again. */
+/** After a poll's started, voted in or taken down: the season's polls put in place. */
 export function useAfterPoll() {
   const client = useQueryClient();
   return useCallback(
     (seasonId: string, couchId: string, polls: SeasonPolls) => {
       client.setQueryData(["new-design", "polls", seasonId, couchId], polls);
-      void client.invalidateQueries({ queryKey: ["new-design", "this-week"] });
     },
     [client]
   );
@@ -2734,15 +2737,14 @@ export function useRefreshBingo() {
   );
 }
 
-/** After a tick: the card put in place, and what counts it read again (the games' tables, Commercial break; on a talk show a tick
- *  is a say, so the calls too). */
+/** After a tick: the card put in place, and what counts it read again (the games' tables; on a talk show a tick is a say, so
+ *  the calls too). */
 export function useAfterBingo() {
   const client = useQueryClient();
   return useCallback(
     (b: EpisodeBingo, couchId: string | null) => {
       client.setQueryData(["new-design", "bingo", b.seasonId, couchId, b.episode], b);
       void client.invalidateQueries({ queryKey: ["new-design", "games", b.seasonId] });
-      void client.invalidateQueries({ queryKey: ["new-design", "this-week"] });
       if (b.by === "couch") void client.invalidateQueries({ queryKey: ["new-design", "calls", b.seasonId] });
     },
     [client]
@@ -2819,12 +2821,14 @@ export function useOnNow(couchId: string | null) {
 
 export const watchApi = {
   /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. */
-  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null) =>
+  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null, heard: number | null = null) =>
     get<WatchRead>(
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
         at: String(Math.floor(at)),
         since: String(Math.floor(since)),
+        // The last answer's own time: what's been said since at a moment already passed comes too.
+        ...(heard !== null ? { heard: String(heard) } : {}),
         ...(open ? { open: "1" } : {}),
         ...(beat ? { beat: "1" } : {}),
         ...(together ? { together: together.id, ...(together.version != null ? { sv: String(together.version) } : {}) } : {}),
@@ -2944,10 +2948,7 @@ export const togetherApi = {
 export type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 export type { SportsWeek, WeekGame, WeekSide } from "@/lib/server/sports/week";
 export type { CouchLeague, CouchTeam, FollowedTeam, YourFollows } from "@/lib/server/sports/team-follows";
-export type { RailGame } from "@/lib/sports/start-games";
 export type { SportStarted } from "@/lib/server/sports/start";
-export type { LeagueSlates } from "@/lib/server/sports/slate";
-import type { LeagueSlates } from "@/lib/server/sports/slate";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 import type { SportsWeek } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
@@ -2957,7 +2958,6 @@ import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
 import type { Situation } from "@/lib/sports/situation";
-import type { RailGame } from "@/lib/sports/start-games";
 import type { SportStarted } from "@/lib/server/sports/start";
 
 /** Teams, a matchup and leagues some words name, asked once typing pauses (the edge keeps each an hour). */
@@ -3088,16 +3088,6 @@ export function useAnswerAsk(couchId: string | null, league: string) {
   );
 }
 
-/** What a league's slate can be (its season now, its stages and cadences). */
-export function useLeagueSlates(league: string | null) {
-  return useQuery({
-    queryKey: ["new-design", "league-slates", league],
-    queryFn: () => get<LeagueSlates>(`/api/sports/league?league=${encodeURIComponent(league!)}`),
-    enabled: !!league,
-    staleTime: 10 * 60_000,
-  });
-}
-
 /** A week of games from `from` (a day in the East), the pro leagues and `also`'s. */
 /**
  * A week's schedule for these leagues alone (/api/sports/week?part=schedule; src/lib/sports/week-parts.ts): who plays and when,
@@ -3169,17 +3159,6 @@ export function useCouchTeams(couchId: string | null) {
     enabled: !!couchId,
     // Changed by your own follows and recordings, which refresh it at once (round 475: asked less on each return to the app).
     staleTime: 10 * 60_000,
-  });
-}
-
-/** The sport's standard games for `count` of a league's games (a slate's: `slate`). */
-export function useSportRail(league: string | null, count: number, slate = false) {
-  return useQuery({
-    queryKey: ["new-design", "sport-rail", league, count, slate],
-    queryFn: () => get<{ games: RailGame[] }>(`/api/sports/start?league=${encodeURIComponent(league!)}&count=${count}${slate ? "&slate=1" : ""}`),
-    enabled: !!league && count >= 1,
-    staleTime: 3600_000,
-    placeholderData: keepPreviousData,
   });
 }
 
@@ -3255,6 +3234,19 @@ export function useLeaguesNow(leagues: string[]) {
       retry: 1,
     })),
   });
+}
+
+/** What each league is called: its code where that's its name ("NFL"), else as its calendar has it ("Premier League" for "soccer/eng.1"), which is
+ *  asked for only then; null while that's on its way. */
+export function useLeagueNames(leagues: string[]): Record<string, string | null> {
+  const ask = leagues.filter((l) => leagueName(l) !== l.split("/").pop()!.toUpperCase());
+  const nows = useLeaguesNow(ask);
+  return Object.fromEntries(
+    leagues.map((l) => {
+      const q = nows[ask.indexOf(l)];
+      return [l, q ? (q.data?.leagueName ?? (q.fetchStatus === "fetching" ? null : leagueName(l))) : leagueName(l)];
+    })
+  );
 }
 
 /** The couch's table in a league (/api/sports/league/teams: each team's record, last five and meetings with the others; a league's
@@ -3451,40 +3443,6 @@ export const momentVotes = {
     sendJson<{ batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, moment: { id, to } }),
 };
 
-// ---- a rivalry's game (docs/PLAN-sports-couch.md C1: src/lib/server/sports/rivalry.ts) ----
-
-export type { RivalryGame } from "@/lib/server/sports/rivalry";
-
-/** The couch's rivalry games in a league, with every pick (sides public; margins only once begun, yours always). */
-export function useRivalryGames(couchId: string | null, league: string) {
-  return useQuery({
-    queryKey: ["new-design", "rivalries", couchId, league],
-    queryFn: () => get<{ games: import("@/lib/server/sports/rivalry").RivalryGame[] }>(`/api/sports/rivalry?couch=${couchId}&league=${encodeURIComponent(league)}`),
-    enabled: !!couchId,
-    staleTime: 30_000,
-  });
-}
-
-/** Make, change or take back (side null) a pick on a rivalry; the read put in place, and what counts games read again. */
-export function useRivalryPick(couchId: string | null, league: string) {
-  const client = useQueryClient();
-  return useCallback(
-    async (body: { event: string; team: string; side: string | null; margin?: number | null; name?: string; rival?: string }) => {
-      const r = await post<{ game: import("@/lib/server/sports/rivalry").RivalryGame | null }>(`/api/sports/rivalry?couch=${couchId}`, { league, ...body });
-      client.setQueryData<{ games: import("@/lib/server/sports/rivalry").RivalryGame[] }>(["new-design", "rivalries", couchId, league], (old) => {
-        const rest = (old?.games ?? []).filter((g) => g.event !== body.event);
-        return { games: r.game ? [...rest, r.game] : rest };
-      });
-      void client.invalidateQueries({ queryKey: HOME_KEY });
-      void client.invalidateQueries({ queryKey: ["new-design", "mine"] });
-      // A fan's rivalry call is one of their calls (C2's record).
-      void client.invalidateQueries({ queryKey: ["new-design", "calls", couchId, league] });
-      return r.game;
-    },
-    [client, couchId, league]
-  );
-}
-
 // ---- a fan's call, and I'm watching (docs/PLAN-sports-couch.md C2: src/lib/server/sports/calls.ts, watching.ts) ----
 
 export type { CallGame } from "@/lib/sports/fan-call";
@@ -3569,35 +3527,66 @@ export function useCallPick(couchId: string | null, league: string) {
 export type RedditWindow = { from: number; to: number };
 export const redditWindow = (moment: number): RedditWindow => ({ from: Math.floor((moment - 5 * 60_000) / 60_000) * 60_000, to: Math.ceil((moment + 60_000) / 60_000) * 60_000 });
 
-/** Where a Reddit thread is pasted for (/api/reddit/pick): an episode, or a game (its teams' abbreviations and its start, ISO). */
-export type RedditPlace = { season: string; n: number } | { league: string; teams: string[]; at: string };
-export type ThreadInUse = import("@/lib/server/reddit").RedditThread & { pasted?: true };
+/** Where a Reddit thread is for: an episode, or a game (its teams' abbreviations and short names, and its start, ISO). */
+export type RedditPlace = { season: string; n: number } | { league: string; teams: string[]; names?: string[]; at: string };
+export type ThreadInUse = import("@/lib/server/reddit").RedditThread & { added?: true };
+export type AddedThread = import("@/lib/server/reddit-place").AddedThread;
+type OfferedThread = import("@/lib/server/reddit").OfferedThread;
 const placeKey = (p: RedditPlace) => ("season" in p ? `ep:${p.season}:${p.n}` : `game:${p.league}:${[...p.teams].sort().join(",")}:${p.at}`);
-/** When you last pasted or put back a thread here: sent as `v`, a fresh key at the edge, so your own change shows at once (everyone
+const placeQuery = (p: RedditPlace) => new URLSearchParams("season" in p ? { season: p.season, n: String(p.n) } : { league: p.league, teams: p.teams.join(","), names: (p.names ?? []).join(","), at: p.at });
+/** When you last added a thread here or took one out: sent as `v`, a fresh key at the edge, so your own change shows at once (everyone
  *  else's within the edge's minute). */
 const pickedAt = new Map<string, number>();
-const pickedV = (p: RedditPlace) => (pickedAt.has(placeKey(p)) ? `&v=${pickedAt.get(placeKey(p))}` : "");
+/** ...with the threads your couch added (`t`, their ids), read in the finder's place. */
+const pickedV = (p: RedditPlace, t = "") => `${t ? `&t=${t}` : ""}${pickedAt.has(placeKey(p)) ? `&v=${pickedAt.get(placeKey(p))}` : ""}`;
 
-async function pickSend<T>(method: "POST" | "DELETE", place: RedditPlace, extra: Record<string, string>): Promise<T> {
-  const res = await fetch("/api/reddit/pick", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...place, ...extra }) });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || "Reddit didn't answer. Try again.");
-  pickedAt.set(placeKey(place), Date.now());
-  return body as T;
+async function pickSend<T>(method: "POST" | "DELETE", body: Record<string, unknown>): Promise<T> {
+  const res = await fetch("/api/reddit/pick", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const got = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(got.error || "Reddit didn't answer. Try again.");
+  return got as T;
 }
 
-/** Paste a Reddit thread's link for an episode or a game; it stands for its subreddit there, for everyone watching. */
-export function useRedditPick(place: RedditPlace) {
+/**
+ * The threads people added here by hand that you see (/api/reddit/pick): your couch's and yours, and which of everyone's are yours to take
+ * out. Read as the talk opens and once a minute (a friend may add one). `ids`: what the reads below ask for in the finder's place;
+ * `ready`: they're known, so the first read is the right one. And finding one, adding it, taking it out.
+ */
+export function useRedditAdded(place: RedditPlace, couchId: string | null, on: boolean) {
   const client = useQueryClient();
-  const again = () => client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
+  const q = useQuery({
+    queryKey: ["new-design", "reddit-added", placeKey(place), couchId],
+    queryFn: () => get<{ added: AddedThread[] }>(`/api/reddit/pick?${placeQuery(place)}${couchId ? `&couch=${couchId}` : ""}`),
+    enabled: on,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 50_000,
+    retry: 0,
+  });
+  const added = q.data?.added ?? [];
+  const again = async () => {
+    pickedAt.set(placeKey(place), Date.now());
+    await client.invalidateQueries({ queryKey: ["new-design", "reddit-added"] });
+    if ("season" in place) void client.invalidateQueries({ queryKey: ["new-design", "reddit-history"] });
+    await client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
+  };
   return {
-    paste: async (link: string) => {
-      const r = await pickSend<{ thread: ThreadInUse }>("POST", place, { link });
+    ready: !on || q.isFetched,
+    added,
+    ids: added
+      .filter((t) => t.whose !== "everyone")
+      .map((t) => t.id)
+      .join(","),
+    /** `upto`: behind live, your moment in the thread's own time. */
+    look: (ask: { q?: string; link?: string }, upto: number | null) =>
+      get<{ threads: OfferedThread[]; why: string | null }>(`/api/reddit/find?${placeQuery(place)}${ask.q ? `&q=${encodeURIComponent(ask.q)}` : ""}${ask.link ? `&link=${encodeURIComponent(ask.link)}` : ""}${upto != null ? `&upto=${Math.round(upto)}` : ""}`),
+    add: async (link: string) => {
+      const r = await pickSend<{ whose: AddedThread["whose"] }>("POST", { ...place, couch: couchId, link });
       await again();
-      return r.thread;
+      return r.whose;
     },
-    putBack: async (sub: string) => {
-      await pickSend("DELETE", place, { sub });
+    takeOut: async (t: AddedThread) => {
+      await pickSend("DELETE", { ...place, couch: couchId, sub: t.sub, whose: t.whose });
       await again();
     },
   };
@@ -3605,14 +3594,15 @@ export function useRedditPick(place: RedditPlace) {
 
 /** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 10 s while
  *  the live view's open live, 20 s behind (shared at the edge: one read a game, whoever's watching). */
-export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null) {
+export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null, theirs = "") {
   const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
   return useQuery({
-    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null],
+    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null, theirs],
     queryFn: () =>
       get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(
-        `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" })}`
+        `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" }, theirs)}`
       ),
+    placeholderData: keepPreviousData,
     enabled: on && !!startsAt && teams.length > 0,
     refetchInterval: win ? 20_000 : 10_000,
     refetchIntervalInBackground: false,
@@ -3637,15 +3627,17 @@ export function useRedditBest(league: string, teams: string[], names: string[], 
   });
 }
 
-/** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), at
- *  your pace: asked once when you open the watch along or jump (`upto`, a whole minute, shared at the edge), and again every few
- *  seconds only while the server's still reading the thread in (`filling`). */
-export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, pace: "all" | number, on: boolean) {
+/** The words a history brings: the best few of each minute (the rest are counted, and read when a stretch is opened whole). */
+const HISTORY_A_MINUTE = 5;
+/** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"): the
+ *  best of each minute and how many there were, asked once when you open the watch along or jump (`upto`, a whole minute, shared at the
+ *  edge), and again every few seconds only while the server's still reading the thread in (`filling`). */
+export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, on: boolean, theirs = "") {
   return useQuery({
-    queryKey: ["new-design", "reddit-history", seasonId, n, upto, pace],
+    queryKey: ["new-design", "reddit-history", seasonId, n, upto, theirs],
     queryFn: () =>
-      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${pace}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
+      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; upto?: number; counts?: import("@/lib/server/reddit").RedditCounts[]; subs: string[]; airAt: number | null; names?: string[] }>(
+        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${HISTORY_A_MINUTE}${seasonId ? pickedV({ season: seasonId, n }, theirs) : ""}`
       ),
     placeholderData: keepPreviousData,
     enabled: on && !!seasonId && upto != null,
@@ -3656,14 +3648,18 @@ export function useRedditHistory(seasonId: string | null, n: number, upto: numbe
   });
 }
 
+/** Part of a thread, whole, for a stretch of the talk opened whole ("See all 77"): the same reads someone at that moment has. */
+export const readReddit = (place: RedditPlace, theirs: string, win: RedditWindow) =>
+  get<{ comments: import("@/lib/server/reddit").RedditComment[] }>(`/api/reddit/${"season" in place ? "episode" : "game"}?${placeQuery(place)}&from=${win.from}&to=${win.to}&whole=1${pickedV(place, theirs)}`).then((r) => r.comments);
+
 /** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
  *  every 20 s while the watch along's on (shared at the edge). */
-export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null) {
+export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null, theirs = "") {
   return useQuery({
-    queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null],
+    queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null, theirs],
     queryFn: () =>
       get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
+        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }, theirs) : ""}`
       ),
     placeholderData: keepPreviousData,
     enabled: on && !!seasonId,
@@ -3672,35 +3668,6 @@ export function useRedditEpisode(seasonId: string | null, n: number, on: boolean
     staleTime: 15_000,
     retry: 1,
   });
-}
-
-/** Suggested's dismissals (docs/PLAN-sport-show.md slice 5; /api/sports/suggested): the keys you've dismissed, and dismissing one
- *  (put in place at once; it never shows again, on any device). */
-export function useSuggestDismissed() {
-  const client = useQueryClient();
-  const q = useQuery({
-    queryKey: ["new-design", "suggest-dismissed"],
-    queryFn: () => get<{ dismissed: string[] }>("/api/sports/suggested"),
-    staleTime: 5 * 60_000,
-  });
-  const dismiss = useCallback(
-    async (key: string) => {
-      client.setQueryData<{ dismissed: string[] }>(["new-design", "suggest-dismissed"], (d) => ({ dismissed: [...(d?.dismissed ?? []), key] }));
-      await post("/api/sports/suggested", { key }).catch(() => client.invalidateQueries({ queryKey: ["new-design", "suggest-dismissed"] }));
-    },
-    [client]
-  );
-  // The dismissal's Undo (BACKLOG 287): it's back at once, and on the server.
-  const restore = useCallback(
-    async (key: string) => {
-      client.setQueryData<{ dismissed: string[] }>(["new-design", "suggest-dismissed"], (d) => ({ dismissed: (d?.dismissed ?? []).filter((k) => k !== key) }));
-      await fetch("/api/sports/suggested", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) }).catch(() =>
-        client.invalidateQueries({ queryKey: ["new-design", "suggest-dismissed"] })
-      );
-    },
-    [client]
-  );
-  return { dismissed: new Set(q.data?.dismissed ?? []), known: q.isFetched, dismiss, restore };
 }
 
 /** A call from any game card, by anyone on the couch (docs/PLAN-sport-show.md slice 1; POST /api/sports/call): the first tap

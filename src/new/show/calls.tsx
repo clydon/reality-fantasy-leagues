@@ -547,7 +547,7 @@ export function CallsSaid({ target }: { target: CallTarget }) {
   if (d.status === "open")
     return (
       <p data-calls-said="open" className="type-row text-muted-foreground">
-        {d.called ? `${d.called} ${d.called === 1 ? "has" : "have"} called it · calls show at the lock` : "Nobody has called it yet · calls show at the lock"}
+        {d.called ? `${d.called} ${d.called === 1 ? "has" : "have"} called it · calls show once it starts` : "Nobody has called it yet · calls show once it starts"}
       </p>
     );
   if (!d.verdicts) return <p data-calls-said="held" className="type-row text-muted-foreground">{d.catchUp ? `See Ep ${d.catchUp} first` : "Calls show once you've seen it"}</p>;

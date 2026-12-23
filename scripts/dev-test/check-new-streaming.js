@@ -70,7 +70,6 @@ function check(ok, what, detail = "") {
     const so = await soloFixture.up(pool);
     const S = st.seasons;
     for (const u of [...Object.values(fx.users), ...Object.values(so.users)]) {
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     }
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
@@ -214,14 +213,9 @@ function check(ok, what, detail = "") {
     check((await markOf(wireLine)) === 4, "Old Wire (finished, no game): jordan's message carries 4");
     c = await chatOf("alex", S.wire);
     check(c.fold?.byMark === true && c.messages.find((m) => m.id === wireLine)?.folded === true, "alex (not watching it) has it folded, by its mark", JSON.stringify(c.fold));
-    // A weekly season with games: no mark (the airtime fold), whether posted here or in classic.
+    // A weekly season with games: no mark (the airtime fold).
     const weekly = (await say("alex", fx.seasonId, "N-ALEX weekly")).id;
     check(!!weekly && (await markOf(weekly)) === null, "Survivor's weekly season: no mark (the airtime fold)");
-    const leagueId = Object.values(fx.leagues)[0];
-    r = await as.alex.call("POST", `/api/leagues/${leagueId}/chat`, { text: "N-ALEX classic" });
-    check(r.status === 200 && (await markOf(r.body.message.id)) === null && !("author_seen" in r.body.message), "classic's chat route: posts through the same place, no mark on a weekly season, none sent", JSON.stringify(r.body.message));
-    r = await as.alex.call("GET", `/api/leagues/${leagueId}/chat`);
-    check(r.status === 200 && !/author_seen/.test(JSON.stringify(r.body)), "classic's chat read never sends a mark");
     // The hub's feed folds the same.
     r = await as.alex.call("GET", `/api/couches/${fx.couchId}/hub`);
     const feedTexts = (r.body.feed ?? []).filter((i) => i.kind === "said").map((i) => i.text ?? "");
@@ -346,7 +340,7 @@ function check(ok, what, detail = "") {
       let [kind, words] = await tagOf(S.severed);
       check(kind === "continue" && /^Continue · Ep 4$/i.test(words) && (await chip(S.severed).locator("[data-rail-progress]").getAttribute("data-rail-progress")) === "30", "Severed: Continue · Ep 4, his own progress (30%)", words);
       [kind, words] = await tagOf(S.fresh);
-      check(kind === "new" && /New · all 6 out/i.test(words), "Fresh Drop: New · all 6 out", words);
+      check(kind === "new" && /New · all 6 episodes/i.test(words), "Fresh Drop: New · all 6 episodes", words);
       [kind, words] = await tagOf(S.wire);
       check(kind === "plan" && /^Watch along · \w{3} 9:00 PM$/i.test(words), "Old Wire: jordan's planned night", words);
       [kind, words] = await tagOf(S.done);

@@ -5,7 +5,7 @@
 //
 //   GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require <abs path>/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
 //   the file: { "at": "2026-10-14T16:58:00-04:00", "set": <Date.now() when written> }: the clock reads `at` at `set` and runs on
-//   from there; no file, or { "at": null }, is the real time. tonight-lab-world.js writes it; tonight-lab-shots.js sets the browser's.
+//   from there; no file, or { "at": null }, is the real time. tonight-lab-world.js writes it; a check sets the browser's from it.
 //
 // Never in production: it does nothing without GYS_CLOCK_FILE, and nothing outside scripts/dev-test loads it.
 const fs = require("fs");

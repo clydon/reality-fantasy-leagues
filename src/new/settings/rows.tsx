@@ -102,10 +102,12 @@ export function ValueRow({ href, onClick, busy, unfolds, ...p }: RowProps & { hr
   );
 }
 
-/** A row that's on or off. */
-export function ToggleRow({ on, onChange, disabled, ...p }: Omit<RowProps, "value" | "due" | "leave"> & { on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+/** A row that's on or off. `waits`: it moves once its write is saved, so the tap shows as heard and the page is held till then (ui/busy.tsx). */
+export function ToggleRow({ on, onChange, waits, disabled, ...p }: Omit<RowProps, "value" | "due" | "leave"> & { on: boolean; onChange: (on: boolean) => unknown; waits?: boolean; disabled?: boolean }) {
+  const { state, run, id } = useAction();
   return (
-    <button type="button" role="switch" aria-checked={on} data-row={p.data} data-setting={p.data} data-on={on ? "on" : "off"} disabled={disabled} onClick={() => onChange(!on)} className={`${ROW} disabled:opacity-60`}>
+    <button type="button" role="switch" aria-checked={on} aria-busy={state === "busy" || undefined} data-row={p.data} data-setting={p.data} data-on={on ? "on" : "off"} disabled={disabled} onClick={() => void (waits ? run(() => onChange(!on)) : onChange(!on))} className={`${ROW} disabled:opacity-60`}>
+      {waits && <BusyBits state={state} id={id} />}
       <Body {...p} end={<Switch on={on} />} />
     </button>
   );

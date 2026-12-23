@@ -67,7 +67,8 @@ async function main() {
             SET air_time = to_char((now() + make_interval(secs => $2)) AT TIME ZONE air_tz, 'HH24:MI')::time,
                 premiere_date = ((now() + make_interval(secs => $2)) AT TIME ZONE air_tz)::date - ($3 - 1) * 7
           WHERE id = $1`,
-        [sid, Math.round(mins * 60), n]
+        // (Five seconds into that minute: a hair short of it, the time to the minute was the one before, and it aired a minute early.)
+        [sid, Math.round(mins * 60) + 5, n]
       );
       let closed = false;
       for (const end = Date.now() + 60_000; !closed && Date.now() < end; await sleep(3000)) closed = (await games()).every((g) => g.late?.episode !== n);

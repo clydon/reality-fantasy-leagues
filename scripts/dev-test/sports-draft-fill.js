@@ -12,6 +12,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").split("=").slice(1).join("=") || d;
 
@@ -29,7 +30,7 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
   const key = Object.fromEntries(seats.map((s) => [s.player_id, Object.keys(users).find((k) => users[k] === s.username)]));
   const want = arg("want", "").split(",").filter(Boolean).map((x) => x.split(":"));
   const owner = seats.find((s) => key[s.player_id] === Object.keys(users)[0]);
-  const started = await as[owner.player_id].call("POST", `/api/leagues/${g.leagueId}/draft/force-start`, {});
+  const started = await Ways.startDraft(as[owner.player_id], g.leagueId);
   console.log("start", started.status, started.status === 200 ? "" : JSON.stringify(started.body).slice(0, 200));
   let s = await stateNow();
   const size = s.settings.teamSize;
@@ -54,7 +55,7 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
     const at1 = open.map(fits).filter((x) => x.length).sort((a, b) => a.length - b.length)[0]?.[0] ?? null;
     const pick = asked ?? at1 ?? free[0];
     if (!pick) break;
-    const r = await as[turn].call("POST", `/api/leagues/${g.leagueId}/draft/pick`, { castawayId: pick.id });
+    const r = await Ways.pick(as[turn], g.leagueId, pick.id);
     if (r.status !== 200) {
       console.log(`pick ${n + 1} (${key[turn]}: ${pick.name}) ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
       break;

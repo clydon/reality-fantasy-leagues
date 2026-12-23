@@ -73,7 +73,6 @@ async function newcomer(pool, who, approved = true) {
     id,
     await hashPassword(PASSWORD),
   ]);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
   return id;
 }
 
@@ -89,7 +88,6 @@ async function newcomer(pool, who, approved = true) {
     const tsid = fx.traitorsSeasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam", "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD, headers });
     const anon = (url) => fetch(BASE + url, { headers }).then(async (r) => ({ status: r.status, headers: r.headers, body: await r.json().catch(() => null) }));

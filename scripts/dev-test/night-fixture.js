@@ -112,7 +112,7 @@ async function up(pool, { phase = "onair", moves = "set", pace = "live", owed = 
   // goes in through the real route, so nothing's owed there.
   const claim = async (id) => {
     const home = (await jordan.call("GET", "/api/me/home")).body;
-    const due = (home.moves ?? []).find((m) => m.leagueId === id && m.kind === "pickup" && /\/claim\?drop=/.test(m.href));
+    const due = (home.moves ?? []).find((m) => m.leagueId === id && m.kind === "pickup" && m.drop);
     if (!due) return;
     const drop = decodeURIComponent(due.href.split("drop=")[1]);
     const cup = await stateOf(id);

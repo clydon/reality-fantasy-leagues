@@ -42,143 +42,9 @@ const impliedRules = [
   { whenExit: 'Medically removed', award: 'medicallyRemoved' },
 ];
 
-// ---------- wiki (db/wiki-sync.js) ----------
-
-// Only captaincy is read as an event directly; the rest come from the Elimination chart's rows
-// (derivedEvents), which the schema captures as the chart states them.
+// ---------- wiki ----------
+// What's left for the old wiki read (gone 2026-10-29; its code 2026-12-23): the names stored formats and rulebooks still carry.
 const wikiEventTypes = ['captain'];
-
-function episodesSchema(z) {
-  const person = z.string().describe("The person's FULL name, from the image link target (link=Full Name) or the Contestants table.");
-  return z.object({
-    episodes: z.array(
-      z.object({
-        number: z.number().int().describe("Episode number, from the Elimination chart's # column, starting at 1."),
-        title: z.string().nullable().describe("The episode's title, from the Episodes table. Null if absent."),
-        airDate: z.string().nullable().describe("Air date exactly as printed in the Episodes table. Null if absent."),
-        eliminations: z
-          .array(
-            z.object({
-              name: person,
-              method: z
-                .enum(exitMethods)
-                .describe(
-                  "Lost an elimination (or was eliminated at a challenge) -> Eliminated; disqualified for " +
-                    "conduct -> Disqualified; withdrew / quit -> Quit; removed or disqualified for injury or " +
-                    "medical reasons -> Medically removed; completed the Final without winning (second, third, " +
-                    "... place, runner-up) -> Finalist; won the Final -> Winner. Use Other only if none fit."
-                ),
-            })
-          )
-          .describe(
-            "Everyone who left the game in THIS episode, from the Elimination chart's Eliminated column, the " +
-              "Episode Progress grid's exit cells (OUT, QUIT, DQ, MED and the like, per the season's key) and " +
-              "the Contestants table's Finish. For the Final, list everyone who finished it in finishing " +
-              "order, LAST place first and the winner(s) last. Someone still 'In the Game' is left out."
-          ),
-        dailyWinners: z
-          .array(z.object({ name: person }))
-          .describe(
-            "Everyone who won THIS episode's daily challenge, individually or as a member of the winning " +
-              "team or pair. When the chart names a team ('Gray Team'), list its members from the Episode " +
-              "Progress grid's cells for this episode whose key meaning is a win. Not the Final."
-          ),
-        eliminationRound: z
-          .array(
-            z.object({
-              name: person,
-              via: z
-                .enum(["nominated", "volunteer"])
-                .describe("'nominated' if voted in, nominated or otherwise sent in; 'volunteer' if they chose to go in."),
-              result: z
-                .enum(["won", "lost", "not needed"])
-                .describe("'not needed' for a nominee who didn't end up competing (another nominee was picked)."),
-            })
-          )
-          .describe(
-            "Everyone who was nominated for or went into THIS episode's elimination (the Arena, the Jungle, " +
-              "...), from the Elimination chart's Arena contestants and outcome columns and the Episode " +
-              "Progress key. Empty if the episode had no elimination."
-          ),
-        groupChanges: z
-          .array(
-            z.object({
-              name: person,
-              group: z
-                .string()
-                .nullable()
-                .describe(
-                  "Their team from this episode, by its name ('Gray', 'Yellow Team'); for a pair, both " +
-                    "partners' first names as 'A & B'; null if they now play as an individual."
-                ),
-            })
-          )
-          .describe(
-            "Everyone whose team, partner or individual status in THIS episode differs from the previous " +
-              "episode's -- from the Team Progress or Partner Progress grid, the Episode Progress colours " +
-              "and the season's key, or the Elimination chart. Teams formed at the start of the season " +
-              "(the draft) are not changes; a team disbanding or merging is. Only people still in the game."
-          ),
-        events: z
-          .array(
-            z.object({
-              type: z.enum(wikiEventTypes),
-              name: person,
-              confidence: z.enum(["high", "low"]).describe("'high' only when the text states it directly."),
-            })
-          )
-          .describe(
-            "captain: everyone listed as a team captain or leader for THIS episode (the Elimination chart's " +
-              "captain columns, or the season's key). Omit if the season has no captains."
-          ),
-      })
-    ),
-  });
-}
-
-function episodesPrompt(terms) {
-  return {
-    system:
-      "You extract structured data from MediaWiki wikitext about a season of The Challenge. Report only " +
-      "what the wikitext actually states. Never infer, complete or correct anything from outside " +
-      "knowledge of the show -- if a field isn't in the text, return null, and if you cannot tell whether " +
-      "something happened, omit it rather than guessing.\n\n" +
-      "The rules change every season. The text starts with this season's Format section: read it first " +
-      "to learn how this season works (teams, pairs, captains, nominations, the elimination's name) " +
-      "before reading the tables. Then comes the Episodes table (number, title, air date); the " +
-      "Contestants table's Finish names the episode someone left in by its TITLE, so use this table to " +
-      "turn a title into a number.\n\n" +
-      "The Game Summary section holds an Elimination chart (one row per episode: challenge, winners, " +
-      "captains, who went into the elimination, who won and who was eliminated), an Episode Progress grid " +
-      `(a row per ${terms.castaway}, a column per episode, coloured cells) and further grids. The meaning ` +
-      "of each Episode Progress colour is given by THIS season's own key (the ':{{colorbox|<colour>}} " +
-      "...' lines after the grid) -- colours mean different things in different seasons, so use the key, " +
-      "never an assumption. The Contestants section has each person's Finish.\n\n" +
-      "These tables use rowspan and colspan heavily: work out which episode each cell belongs to before " +
-      "reporting it. Cells show short names; always report the FULL name from the image link target " +
-      "(link=Full Name) or the Contestants table.",
-    user:
-      "Extract the per-episode record for this season: who left each episode and how, who won each daily " +
-      "challenge, who was nominated for or went into each elimination and how it went, who was captain, " +
-      "and whose team or partner changed.",
-  };
-}
-
-// Results that follow from the chart's rows, worked out here rather than asked for separately.
-// `same(a, b)` compares two names by who they resolve to.
-function derivedEvents(ep, extracted, same) {
-  const out = [];
-  const left = (ep.eliminations || []).map((el) => el.name);
-  for (const w of ep.dailyWinners || []) out.push({ type: 'dailyWin', name: w.name, confidence: 'high' });
-  for (const r of ep.eliminationRound || []) {
-    if (r.result === 'won') out.push({ type: 'eliminationWin', name: r.name, confidence: 'high' });
-    // A nominee who didn't have to go in but left the game anyway (quit, removed) didn't survive.
-    if (r.via === 'nominated' && r.result !== 'lost' && !left.some((n) => same(n, r.name))) {
-      out.push({ type: 'nominatedSurvived', name: r.name, confidence: 'high' });
-    }
-  }
-  return out;
-}
 
 // ---------- research (db/episode-research.js) ----------
 
@@ -343,12 +209,6 @@ const data = {
 };
 
 module.exports = defineFormat(data, {
-  wiki: {
-    episodesSchema,
-    episodesPrompt,
-    rejectEvent: () => null,
-    derivedEvents,
-  },
   research: {
     entryProblems: researchEntryProblems,
     notes: researchNotes,

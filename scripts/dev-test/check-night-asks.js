@@ -72,7 +72,6 @@ function kindOf(method, url, sid) {
     const sid = fx.seasonId;
     const A = fx.couchId;
     const U = fx.users;
-    for (const id of Object.values(U)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
     // Episode 6 three days off, as check-new-watch-along.js has it: Episode 4 aired, everyone's to watch.
     await pool.query("UPDATE show_seasons SET premiere_date = current_date + 3 - 35, air_time = '20:00' WHERE id = $1", [sid]);
 

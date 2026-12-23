@@ -38,7 +38,7 @@ export function gameBots(s: LeagueState): GameBots | null {
   if (!botsPlay(s) && !bots.length) return null;
   return {
     bots: bots.map((p) => ({ playerId: p.id, name: p.name, level: levelOf(p) })),
-    add: botsPlay(s) ? addProblem(s) : "Computer players don't play this game",
+    add: botsPlay(s) ? addProblem(s) : "Bots don't play this game",
     remove: removeProblem(s),
     drafted: !!s.draftPicksMade || StateLogic.BlindDraftLogic.isRevealed(s),
   };
@@ -52,7 +52,7 @@ async function yours(user: SessionUser, seasonId: string, couchId: string | null
   if (!couchId) throw new HttpError(400, "couch required");
   if (typeof leagueId !== "string") throw new HttpError(400, "leagueId required");
   const { runs } = await couchGames(user, seasonId, couchId);
-  if (!runs.has(leagueId)) throw new HttpError(403, "Only whoever runs this game changes its computer players");
+  if (!runs.has(leagueId)) throw new HttpError(403, "Only whoever runs this game changes its bots");
   return leagueId;
 }
 
@@ -66,7 +66,7 @@ export type BotAction = { leagueId?: unknown; action?: unknown; level?: unknown;
  *  join nor go (a stage's open draft would shift under whoever's waiting). Null otherwise. */
 async function stagesProblem(s: LeagueState, client: PoolClient, leagueId: string): Promise<string | null> {
   if (!StateLogic.StageLogic.on(s)) return null;
-  return (await stagesBegun(client, leagueId)) ? "The game's stages have begun: computer players join or go before they do" : null;
+  return (await stagesBegun(client, leagueId)) ? "The game's stages have begun: bots join or go before they do" : null;
 }
 
 export async function changeBots(user: SessionUser, seasonId: string, couchId: string | null, body: BotAction): Promise<{ names: string[]; batch: string }> {
@@ -79,14 +79,14 @@ export async function changeBots(user: SessionUser, seasonId: string, couchId: s
     await withLeagueLock(
       leagueId,
       async (s, client) => {
-        if (!botsPlay(s)) throw new HttpError(409, "Computer players don't play this game");
+        if (!botsPlay(s)) throw new HttpError(409, "Bots don't play this game");
         const problem = addProblem(s) ?? (await stagesProblem(s, client, leagueId));
         if (problem) throw new HttpError(409, problem);
         const bot = addBot(s, level);
         names.push(bot.name);
         undo = { type: "bot", action: "add", playerId: bot.id };
       },
-      () => ({ ...plainChange(user.id, "players", `Added a computer player, ${names[0]} (${LEVEL_WORDS[level]})`), batch, undo })
+      () => ({ ...plainChange(user.id, "players", `Added a bot, ${names[0]} (${LEVEL_WORDS[level]})`), batch, undo })
     );
   } else if (body.action === "level") {
     if (!isLevel(body.level)) throw new HttpError(400, "level must be easy, normal or sharp");
@@ -95,7 +95,7 @@ export async function changeBots(user: SessionUser, seasonId: string, couchId: s
       leagueId,
       (s) => {
         const bot = botsIn(s).find((p) => p.id === body.playerId);
-        if (!bot) throw new HttpError(404, "That computer player isn't in this game");
+        if (!bot) throw new HttpError(404, "That bot isn't in this game");
         undo = { type: "bot", action: "level", playerId: bot.id, before: bot.botLevel, after: BOT_LEVEL[level] };
         bot.botLevel = BOT_LEVEL[level];
         names.push(bot.name);
@@ -109,7 +109,7 @@ export async function changeBots(user: SessionUser, seasonId: string, couchId: s
         const problem = removeProblem(s) ?? (await stagesProblem(s, client, leagueId));
         if (problem) throw new HttpError(409, problem);
         const out = botsIn(s).filter((p) => body.all === true || p.id === body.playerId);
-        if (!out.length) throw new HttpError(404, body.all === true ? "There are no computer players in this game" : "That computer player isn't in this game");
+        if (!out.length) throw new HttpError(404, body.all === true ? "There are no bots in this game" : "That bot isn't in this game");
         undo = { type: "bot", action: "remove", seats: out.map((bot) => botSnapshot(s, bot.id)) };
         for (const bot of out) {
           // As classic's DELETE: the seat, whoever it drafted (free again), and any blind lock-in it made.
@@ -120,7 +120,7 @@ export async function changeBots(user: SessionUser, seasonId: string, couchId: s
         }
       },
       () => ({
-        ...plainChange(user.id, "players", names.length > 1 ? `Took out the computer players (${names.join(", ")})` : `Took out ${names[0]}, a computer player`, 3),
+        ...plainChange(user.id, "players", names.length > 1 ? `Took out the bots (${names.join(", ")})` : `Took out ${names[0]}, a bot`, 3),
         batch,
         undo,
         undoUntil: new Date(Date.now() + 30 * 24 * 3600 * 1000),

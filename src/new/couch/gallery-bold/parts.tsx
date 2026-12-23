@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Heart, Minus, Plus } from "lucide-react";
+import { Check, ChevronDown, Heart, Minus, Plus } from "lucide-react";
 import type { Base, ChangeState, Control } from "@/lib/game/start-gallery/index.js";
 import { Recommended } from "../../ui/recommended";
 import { Pictogram } from "./icons";
@@ -32,25 +32,6 @@ export function Radio({ on }: { on: boolean }) {
   return (
     <span aria-hidden className={`grid size-[22px] flex-none place-items-center rounded-full transition-colors duration-150 ${on ? "bg-foreground text-background" : "outline-2 -outline-offset-2 outline-edge"}`}>
       {on ? <Check className="size-[14px]" strokeWidth={3.5} /> : null}
-    </span>
-  );
-}
-
-// ---------- where you are (Round 2c: docs/design-round/wizard-r2c-steps.md) ----------
-
-/** The three steps of starting a game, lit up to this one (DESIGN.md: progress segments in chyron-line), then where you are. Inline:
- *  it sits in the sheet's subtitle, a paragraph. */
-export function StepLine({ step, text }: { step: 1 | 2 | 3; text: string }) {
-  return (
-    <span data-gallery-step={step} className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="inline-flex items-center gap-1" aria-hidden>
-        {[1, 2, 3].map((n) => (
-          <span key={n} className={`inline-block h-1 w-6 rounded-full ${n <= step ? "bg-chyron-line" : "bg-edge/50"}`} />
-        ))}
-      </span>
-      <span>
-        <span className="font-semibold text-foreground">Step {step} of 3</span> · {text}
-      </span>
     </span>
   );
 }
@@ -171,56 +152,12 @@ export function BaseSquare({ base, state, why, line, icon, onOpen }: { base: Bas
 
 // ---------- a base's screen ----------
 
-/** How much a game asks of everyone each week, as three bars (PFD R4: seen before it's read). */
-export function EffortMark({ level }: { level: 0 | 1 | 2 | 3 }) {
-  return (
-    <span aria-hidden className="flex h-4 flex-none items-end gap-[3px]">
-      {[1, 2, 3].map((i) => (
-        <i key={i} className={`w-[5px] rounded-[1px] ${i <= level ? "bg-foreground" : "bg-input"}`} style={{ height: 5 + i * 3.5 }} />
-      ))}
-    </span>
-  );
-}
-
 /** A small label over a part of a screen, in the captions' caps. */
 export function Label({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-2 flex items-baseline justify-between gap-3">
       <span className="type-caption text-row tracking-[0.04em] text-muted-foreground">{children}</span>
       {aside}
-    </div>
-  );
-}
-
-/** The strip of the season: the stages named over their runs, the aired run as one cell, the next episodes with their dates, the
- *  rest, the finale; the game's stretch filled. */
-export function Strip({ cells, stages }: { cells: Cell[]; stages: { id: string; label: string; under: string; cells: number }[] }) {
-  const cols = `repeat(${cells.length}, minmax(0, 1fr))`;
-  return (
-    <div data-gallery-strip>
-      {stages.length > 0 && (
-        <div className="mb-1.5 grid gap-1" style={{ gridTemplateColumns: cols }}>
-          {stages.map((s, i) => (
-            <div key={`${s.id}${i}`} className="min-w-0 border-b border-foreground/60 pb-1" style={{ gridColumn: `span ${s.cells}` }}>
-              <b className="block text-[12px] font-semibold leading-tight">{s.label}</b>
-              <span className="block text-badge leading-tight text-muted-foreground">{s.under}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="grid gap-1" style={{ gridTemplateColumns: cols }}>
-        {cells.map((c) => (
-          <div
-            key={c.key}
-            data-cell={c.key}
-            data-in={c.in ? "" : undefined}
-            className={`flex min-h-[52px] min-w-0 flex-col justify-center rounded-[3px] px-1.5 ${c.aired ? "border border-dashed border-edge text-muted-foreground" : c.in ? "border-2 border-foreground bg-secondary" : "bg-secondary/50 text-muted-foreground"}`}
-          >
-            <b className="type-caption truncate text-[17px] leading-none">{c.top}</b>
-            <span className="mt-1 truncate text-badge text-muted-foreground">{c.under}</span>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -253,32 +190,6 @@ export function ChipRow({ items, value, onPick, data }: { items: { id: string; l
   );
 }
 
-/** A setting that opens: its icon, its name, what it says now, and a mark when it changed (with Undo). */
-export function RowLink({ icon, title, line, changed, onClick, onUndo, data }: { icon: string; title: string; line: string; changed?: boolean; onClick: () => void; onUndo?: () => void; data: string }) {
-  return (
-    <div className="flex items-center border-t border-border first:border-t-0">
-      <button type="button" data-gallery-row={data} onClick={onClick} className="nd-press flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
-        <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-          <Pictogram id={icon} className="size-6" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <b className="flex items-center gap-2 text-row font-semibold">
-            {title}
-            {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
-          </b>
-          <small className="mt-0.5 block truncate text-detail text-muted-foreground">{line}</small>
-        </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-      </button>
-      {changed && onUndo && (
-        <button type="button" data-gallery-undo={data} onClick={onUndo} className="ml-1 min-h-11 px-2 text-detail font-semibold underline decoration-1 underline-offset-[3px]">
-          Undo
-        </button>
-      )}
-    </div>
-  );
-}
-
 // ---------- the bold pass's base screen (docs/design-round/wizard-r2b-shape.md) ----------
 
 /** The title card: the game's name in title-card caps over the show's art, as the started game's own page opens (the same object:
@@ -303,58 +214,6 @@ export function TitleCard({ name, kicker, art, aka, said, sentence, mark, small 
         {said && <p data-gallery-said className="mt-2 text-body font-semibold leading-snug">You said &ldquo;{said}&rdquo;</p>}
         <p data-gallery-about className="mt-2 text-body leading-snug">{sentence}</p>
       </div>
-    </div>
-  );
-}
-
-/** Make it…: a goal per row, its next step said before the tap; it acts in place (a plus, not a chevron); dashed with why when
- *  nothing's left that way. */
-export function MakeIt({ items }: { items: { goal: string; label: string; icon: ReactNode; next: string | null; why: string | null; onTap: () => void }[] }) {
-  return (
-    <div data-gallery-makeit className="flex flex-col">
-      {items.map((it) => (
-        <button key={it.goal} type="button" data-gallery-make={it.goal} data-off={it.next ? undefined : ""} aria-disabled={!it.next} onClick={() => it.next && it.onTap()} className={`nd-press flex min-h-16 w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 ${FOCUS} ${it.next ? "" : "cursor-default"}`}>
-          <span className={`grid size-10 flex-none place-items-center rounded-[3px] ${it.next ? "bg-secondary" : "border border-dashed border-edge text-muted-foreground"}`}>{it.icon}</span>
-          <span className="min-w-0 flex-1">
-            <b className={`block text-row font-semibold ${it.next ? "" : "text-muted-foreground"}`}>{it.label}</b>
-            <small className="block text-body-small leading-snug text-muted-foreground">{it.next ? `Next: ${it.next}` : it.why}</small>
-          </span>
-          {it.next && (
-            <span className="grid size-9 flex-none place-items-center rounded-full outline-1 -outline-offset-1 outline-input">
-              <Plus className="size-[18px]" strokeWidth={2.5} aria-hidden />
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** A rule, read as a line: what it is (small caps), what it's set to (the value, bold), the rest of its line; it opens its change.
- *  Changed with Undo where it changed. */
-export function RuleLine({ icon, label, value, changed, onClick, onUndo, data }: { icon: string; label: string; value: string; changed?: boolean; onClick: () => void; onUndo?: () => void; data: string }) {
-  const [head, ...rest] = value.split(" · ");
-  return (
-    <div className="flex items-center border-t border-border first:border-t-0">
-      <button type="button" data-gallery-row={data} onClick={onClick} className={`nd-press flex min-h-[64px] min-w-0 flex-1 items-center gap-3 py-2 text-left ${FOCUS}`}>
-        <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-          <Pictogram id={icon} className="size-6" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="type-caption text-detail tracking-[0.05em] text-muted-foreground">{label}</span>
-            {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
-          </span>
-          <b className="block text-row font-semibold leading-snug">{head}</b>
-          {rest.length > 0 && <small className="block text-detail leading-snug text-muted-foreground">{rest.join(" · ")}</small>}
-        </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-      </button>
-      {changed && onUndo && (
-        <button type="button" data-gallery-undo={data} onClick={onUndo} className="ml-1 min-h-11 px-2 text-detail font-semibold underline decoration-1 underline-offset-[3px]">
-          Undo
-        </button>
-      )}
     </div>
   );
 }
@@ -654,27 +513,4 @@ export function ControlView({ k, onSet, asked = false }: { k: Control; onSet: (v
     );
   }
   return null;
-}
-
-/** A change's controls under its square: the common ones, then More options. */
-export function Controls({ controls, onSet }: { controls: Control[]; onSet: (id: string, v: unknown) => void }) {
-  const [more, setMore] = useState(false);
-  const main = controls.filter((k) => !k.more);
-  const rest = controls.filter((k) => k.more);
-  if (!controls.length) return null;
-  return (
-    <div data-gallery-controls className="col-span-2 flex flex-col gap-4 rounded-[4px] bg-secondary/60 p-3">
-      {main.map((k) => (
-        <ControlView key={k.id} k={k} onSet={(v) => onSet(k.id, v)} />
-      ))}
-      {rest.length > 0 && (
-        <>
-          <button type="button" data-gallery-more-options onClick={() => setMore(!more)} className="flex items-center gap-1 text-detail font-semibold text-muted-foreground">
-            More options <ChevronDown className={`size-4 transition-transform ${more ? "rotate-180" : ""}`} aria-hidden />
-          </button>
-          {more && rest.map((k) => <ControlView key={k.id} k={k} onSet={(v) => onSet(k.id, v)} />)}
-        </>
-      )}
-    </div>
-  );
 }

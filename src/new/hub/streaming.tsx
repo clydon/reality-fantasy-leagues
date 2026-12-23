@@ -94,7 +94,7 @@ function Tag({ item }: { item: RailItem }) {
       : t.kind === "continue"
         ? [`Continue · Ep ${t.episode}`, "bg-chyron py-0.5 pl-[5px] pr-[9px] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]"]
         : t.kind === "new"
-          ? [t.episodes ? `New · all ${t.episodes} out` : "New · all out", "text-chyron-line"]
+          ? [t.episodes ? `New · all ${t.episodes} episodes` : "New · every episode", "text-chyron-line"]
           : t.kind === "plan"
             ? [`Watch along · ${airTime(t.at)}`, "text-good"]
             : t.kind === "finished"

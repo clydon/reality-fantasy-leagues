@@ -1,5 +1,5 @@
 // What the engine plays and the app has no screen for yet: somebody could choose it in Start a game, and then nobody could press what comes
-// next (BACKLOG 750 to 754: the screen each one wants). So no new game is made with one, whichever way it was
+// next (BACKLOG 750 to 754, and 800: the screen each one wants). So no new game is made with one, whichever way it was
 // asked for: the gallery's check says why, its change or control isn't offered, and the bot's menu and manual leave it out. A game that
 // already has one plays on as it did, and its own settings still show it. When a screen is built, its line here goes, and `kept` or
 // `noScreen` where the choice is defined.
@@ -17,6 +17,7 @@ const NO_SCREEN = [
   { id: 'host', at: 'card.from', on: (s) => isObj(s.card) && s.card.from === 'host', why: "There's nowhere for a host to set the questions yet" },
   { id: 'keepers', at: 'get.keep', on: (s) => isObj(s.get) && isObj(s.get.keep), why: "There's nowhere to choose who you keep yet", without: (s) => ({ ...s, get: less(s.get, 'keep') }) },
   { id: 'askedChange', at: 'extras.changes.ok', on: (s) => isObj(s.extras) && isObj(s.extras.changes) && ['maker', 'vote'].includes(s.extras.changes.ok), why: "There's nowhere to say yes to a new draft yet: it starts by itself", without: (s) => ({ ...s, extras: less(s.extras, 'changes') }) },
+  { id: 'share', at: 'extras.seats', on: (s) => isObj(s.extras) && isObj(s.extras.seats), why: "There's nowhere to join somebody's team yet, so nobody could share one", without: (s) => ({ ...s, extras: less(s.extras, 'seats') }) },
 ];
 
 /** Whether the couch's own word can settle a question of a new game: there's a screen to say it on. */

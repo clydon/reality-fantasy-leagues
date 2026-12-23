@@ -315,7 +315,7 @@ async function askerOf(user: SessionUser, seasonId: string, couchId: string | nu
   // Side by side, the door's own answer first.
   const asked = Promise.all([
     games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }),
-    // A test couch (test-couch.ts) mimics a real one's games: never a couch of its own here.
+    // A test couch (retired 2026-10-31; its rows may stand: BACKLOG 36) mimics a real one's games: never a couch of its own here.
     pool.query<{ n: number }>(
       `SELECT count(DISTINCT COALESCE(l.couch_id::text, l.id::text))::int AS n FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
          JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'

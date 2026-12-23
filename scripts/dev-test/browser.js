@@ -62,8 +62,8 @@ function findChrome() {
 // (check-new-tour.js).
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
-// THEME=studio (light) or night, and TEXT=2 (the phone's text size at 200%, as Android's and Safari's setting scales every size, px ones
-// too), for any script that opens a page here (lane 7 part 19).
+// TEXT=2 (the phone's text size at 200%, as Android's and Safari's setting scales every size, px ones too), for any script that opens a
+// page here (lane 7 part 19).
 // SIGN_IN_RETRY=1: a production server's sign-in limit (three every ten seconds) is waited out, for a check that signs in often.
 // `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
 // `quiet` (what open gives back): waits until the page's own reads are in, and none has gone out for half a second. `patient: true`: every click
@@ -84,7 +84,6 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     ...(phone && fs.existsSync(phone) ? { storageState: phone } : {}),
   });
   await motionTools.install(context, { mode: motion, watch });
-  if (process.env.THEME) await context.addInitScript((theme) => (document.cookie = `gys_theme=${theme}; path=/`), process.env.THEME);
   if (process.env.TEXT)
     await context.addInitScript((k) => {
       const size = () => {
@@ -113,6 +112,8 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
   // Start a game opens on one game already made, its first move the start (first-card-shape.md); a check that taps through the gallery and
   // Start it gets those (the page reads this note, bold-sheet.tsx), unless it's about the front (START_FRONT=1, or `front: true`).
   if (!front) await context.addInitScript(() => { try { localStorage.setItem("gys_start", "gallery"); } catch {} });
+  // A replayed game is in a made-up league (football/zt-live) with real players: their real pictures.
+  await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", `headshots/${process.env.ZT_SPORT || "nfl"}/`) }));
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
   if (!beside) await context.addCookies([{ name: "gys_beside", value: "off", url: BASE }]);

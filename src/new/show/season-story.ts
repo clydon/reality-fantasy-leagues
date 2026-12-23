@@ -57,7 +57,7 @@ export function howTheyWon(wg: GameView, champ: TableRow, second: TableRow | nul
   const who = champ.you ? "You" : champ.name.split(" ")[0];
   const whose = champ.you ? "your" : `${who}'s`;
   // The end card above names the winner and the ladder below their total: this line is what neither says (that it was the computer, too).
-  const won = (how: string) => (o.bot ? `${who}, the computer, ${how}` : how.replace(/^won · /, "").replace(/^./, (c) => c.toUpperCase()));
+  const won = (how: string) => (o.bot ? `${who}, a bot, ${how}` : how.replace(/^won · /, "").replace(/^./, (c) => c.toUpperCase()));
   const by = second ? champ.total - second.total : 0;
   if (o.tie) parts.push(`${Array.isArray(o.tie) ? someNamed([who, ...o.tie]) : who} tied for 1st`);
   else if (o.how) parts.push(won(o.how));

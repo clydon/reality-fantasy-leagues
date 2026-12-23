@@ -51,69 +51,6 @@ const seasonKey = (league: string, team: string) => `season:${league}/${team}`;
 const timeOf = (iso: string, tbd?: boolean) => (tbd || new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) === "12:00 AM" ? "TBD" : clockOf(iso));
 const RIVALS = 3;
 
-/** The screen: the bar, then the page, or its loading, failed and no-such-team states. */
-export function TeamPageScreen({ league, team, against }: { league: string; team: string; against: string | null }) {
-  const nav = useNav();
-  const sched = useTeamSchedule(league, team);
-  const s = sched.data;
-  // Back is where you came from (any page of this visit), else up to the league's This week.
-  const back = () => nav.back(paths.league(league), () => true);
-  return (
-    <>
-      <TeamBar league={league} team={team} s={s ?? null} onBack={back} />
-      <main data-team-page-root style={{ paddingBottom: "calc(40px + env(safe-area-inset-bottom, 0px))" }} className="px-4">
-        {sched.isLoading ? (
-          <div aria-busy data-team-page-loading>
-            <div className="mt-3 h-12 animate-pulse rounded-[3px] bg-card" />
-            <div className="mt-1 h-7 w-40 animate-pulse rounded-b-[3px] bg-card" />
-            <div className="mt-5 h-[76px] animate-pulse rounded-[4px] bg-card" />
-            <div className="mt-3.5 h-16 animate-pulse rounded-[4px] bg-card" />
-            <div className="mt-6 h-28 animate-pulse rounded-[4px] bg-card" />
-          </div>
-        ) : !s ? (
-          <div data-team-page-failed className="mt-10 text-row text-muted-foreground">
-            {sched.error ? (
-              <>
-                <p>Their season didn’t load.</p>
-                <button type="button" onClick={() => void sched.refetch()} className="nd-press mt-2 inline-flex h-11 items-center rounded-[3px] px-3.5 text-body-small font-semibold text-foreground outline-1 -outline-offset-1 outline-edge">
-                  Try again
-                </button>
-              </>
-            ) : (
-              <p>
-                No such team here.{" "}
-                <NavLink href={paths.league(league)} className="font-semibold text-foreground underline underline-offset-[3px]">
-                  The league’s page
-                </NavLink>
-              </p>
-            )}
-          </div>
-        ) : (
-          <TeamPageBody league={league} team={team} s={s} against={against} />
-        )}
-      </main>
-    </>
-  );
-}
-
-/** The page's own bar: Back and Follow, Night in both themes (the league bar's ground); the plate below is the title. */
-function TeamBar({ league, team, s, onBack }: { league: string; team: string; s: TeamSchedule | null; onBack: () => void }) {
-  const f = useTeamFollow(league, team, s && { short: s.team.short, leagueName: s.leagueName });
-  return (
-    <header data-team-bar className="dark sticky top-[var(--nd-top,0px)] z-20 flex h-[calc(56px+env(safe-area-inset-top,0px))] items-center gap-1.5 bg-[linear-gradient(135deg,#1a2030,#080a10)] px-2 pt-[env(safe-area-inset-top,0px)] text-foreground">
-      <button type="button" data-team-back onClick={onBack} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
-        <ChevronLeft className="size-5" aria-hidden />
-        Back
-      </button>
-      {s && (
-        <span className="ml-auto">
-          <FollowToggle on={f.on} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />
-        </span>
-      )}
-    </header>
-  );
-}
-
 /**
  * One team's schedule, inside the league's Schedule tab (docs/PLAN-sport-show.md slice 3b; casual-r1-spec.md: "No team pages. Tapping
  * a team opens its schedule"): the team's head (its plate, record and standing in words, Follow and its fans), the season, and the
@@ -173,7 +110,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23).
   const scores = useGameScores();
   const heldGame = (g: Game) => {
-    const x = scores({ ...asRow(g), league });
+    const x = scores(asRow(g, league));
     return x.started && !x.open && (x.recording || !!x.place || !told);
   };
   const heldIds = s.games.filter(heldGame).map((g) => g.id).join();
@@ -324,7 +261,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           color={s.team.color}
           sub={sub}
           action={
-            // On the team's own dark field in both themes.
+            // On the team's own dark field.
             <span className="dark flex-none text-foreground">
               <FollowToggle on={f.on} disabled={!f.ready} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />
             </span>
@@ -424,7 +361,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <OpenRow
             data="solo-draft"
             title={`A draft of ${s.team.short} players`}
-            line="You and computer players · the rest of the season"
+            line="You and bots · the rest of the season"
             onClick={() => openSports({ kind: "start", target: { kind: "team", league, team, teamName: s.team.short, when: { kind: "season" }, base: SOLO_DRAFT, bots: SOLO_BOTS } })}
           />
           <CouchLine />
@@ -477,7 +414,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
   const couch = useCurrentCouch(homeQ.data);
   const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
   const liveWho = useWhoWins(live ? league : null, live?.id ?? null);
-  const liveScore = useGameScore(live ? { ...asRow(live), league } : null);
+  const liveScore = useGameScore(live ? asRow(live, league) : null);
   // The longer games' art: the couch's games read (Play's own; one read, kept a minute).
   const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
   const team = { id: s.team.id, short: s.team.short };
@@ -916,7 +853,7 @@ function SchedRow({
   talk: number;
   onOpen: () => void;
 }) {
-  const sc = useGameScore(asRow(g));
+  const sc = useGameScore(asRow(g, league));
   const live = g.state === "in" && !g.calledOff;
   // Shown when the game may be told: its own Show, or, once it's over, the season's (a game on now keeps its own ask, as the bug
   // above it does; never a game being watched as if live).
@@ -1075,7 +1012,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
 }
 
 function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: Game; d: number; league: string; today: boolean; told: boolean; recorded: boolean; band: { first: boolean; last: boolean; color: string | null } | null; onOpen: () => void }) {
-  const sc = useGameScore(asRow(g));
+  const sc = useGameScore(asRow(g, league));
   const open = !recorded && (sc.open || told) && g.final && !!g.result;
   const away = g.home === false;
   return (

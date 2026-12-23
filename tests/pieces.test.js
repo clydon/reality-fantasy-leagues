@@ -16,7 +16,6 @@ const S = require("../src/lib/game/state-logic.js");
 const G = require("../src/lib/game/game-spec/index.js");
 const T = require("../scripts/engine-capabilities.js");
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
-const { inClassicList } = jiti("../src/lib/game/classic-list.ts");
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // The flags the screens read off the league type (state-logic.d.ts LeagueType), which the pieces carry too.
@@ -185,7 +184,6 @@ test("what reads the games scored outside the state chooses them by their pieces
     const settings = G.withSpec(S.defaultState().settings, game);
     leagues.push([x.row.id, { ...S.defaultState(), settings }], [`${x.row.id}, carried`, { ...S.defaultState(), settings: { ...settings, game } }]);
   }
-  const OUTSIDE = ["weekly-calls", "weekly-bingo", "questions"];
   const kinds = new Set();
   for (const [label, state] of leagues) {
     const type = state.settings.leagueTypeId;
@@ -196,22 +194,17 @@ test("what reads the games scored outside the state chooses them by their pieces
     assert.equal(!!p.hasCalls, type === "weekly-calls", `${label}: Weekly Calls`);
     assert.equal(!!p.hasQuestions, type === "questions", `${label}: a game of questions`);
     assert.equal(!!p.hasBingo, type === "weekly-bingo", `${label}: Weekly Bingo`);
-    // Classic's list (/api/me), which left those three out by the stored type in SQL; it reads a league's settings only.
-    assert.equal(inClassicList(state), !OUTSIDE.includes(type), `${label}: in classic's list`);
-    assert.equal(inClassicList({ settings: state.settings }), !OUTSIDE.includes(type), `${label}: in classic's list, from its settings`);
   }
   assert.deepEqual([...kinds].sort(), ["active-roster", "classic-draft", "pickem", "questions", "stages", "weekly-bingo", "weekly-calls"]);
 });
 
 // What still reads a league type or compares one by name, outside the spec's own vocabulary (game-spec/) and the screens
-// (src/components, src/new): each file and the step that takes it. Everything else under src/lib and src/app/api reads the
+// (src/new): each file and the step that takes it. Everything else under src/lib and src/app/api reads the
 // pieces. A file that no longer needs its line fails this test until the line goes, so the list only shrinks. R1 part 2 took
 // the games scored outside the state (answer-points.ts, answers.ts, bingo.ts, calls.ts, season-games.ts, the me route's list,
 // and couch-joins.ts's end of a game scored outside it).
 const STILL = {
-  // R3: the type field's writers (Start a game, the lab, the practice couch, the tours, classic's setup) and the screens' readers:
-  // the me route's label for each game in classic's list among them ("Active Roster": the league type's name).
-  "src/app/api/me/route.ts": "R3",
+  // R3: the type field's writers (Start a game, the lab, the practice couch) and the screens' readers.
   "src/lib/server/backstage-games.ts": "R3",
   "src/lib/server/backstage.ts": "R3",
   "src/lib/server/end-game.ts": "R3",
@@ -220,13 +213,7 @@ const STILL = {
   "src/lib/server/start-spec.ts": "R3",
   "src/lib/game/action-items.js": "R3",
   "src/lib/game/commissioner-items.ts": "R3",
-  "src/lib/game/league-tabs.ts": "R3",
-  "src/lib/game/status-plate.ts": "R3",
   "src/lib/game/demo-season-builder.ts": "R3",
-  "src/lib/overview-layout.ts": "R3",
-  "src/lib/tour/practice.ts": "R3",
-  "src/lib/tour/practice-steps.ts": "R3",
-  "src/lib/tour/use-practice-round.ts": "R3",
 };
 const TYPE_IDS = "classic-draft|active-roster|pickem|weekly-calls|weekly-bingo|questions|stages";
 const COMPARED = new RegExp(`[!=]==\\s*["'](${TYPE_IDS})["']|["'](${TYPE_IDS})["']\\s*[!=]==`);

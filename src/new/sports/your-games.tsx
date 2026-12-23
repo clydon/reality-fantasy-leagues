@@ -312,7 +312,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
       second={
         <>
           {alone ? (
-            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a computer player" : `${bots} computer players`} ·` : "Just you ·"}</small>
+            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a bot" : `${bots} bots`} ·` : "Just you ·"}</small>
           ) : (
             faces && faces.length > 0 && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
           )}
@@ -443,7 +443,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
     const g = m.g;
     const fin = res.byId.get(m.event) ?? null;
     // Held as its game is, the week's or (a week gone by) the result's own; held too when neither is known (hide.ts finishedMoment).
-    const sc = scores(finishedMoment(g ? { id: g.id, at: g.at, state: g.state, final: g.final } : null, fin));
+    const sc = scores(finishedMoment(g ? { id: g.id, league, at: g.at, state: g.state, final: g.final } : null, fin, league));
     const held = !res.ready || !(g || fin) ? { when: "Final" } : sc.started && !sc.open ? { when: sc.when } : null;
     return (
       <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">

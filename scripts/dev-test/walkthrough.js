@@ -271,10 +271,10 @@ async function showWorld(pool, fx) {
       { you: "Look at the box", expect: "My draft is still there, nothing sent", do: async () => {}, check: async (a, b2, p) => (await p.locator("[data-watch-say]").first().inputValue().catch(() => "")).includes("wait what") },
     ]);
 
-    await scenario("filter-back", "Open the chat's filter, then Back", "Back on a panel should close the panel, not leave the episode.", b, [
+    await scenario("filter-back", "Open Reddit's panel, then Back", "Back on a panel should close the panel, not leave the episode.", b, [
       { you: "Start watching", expect: "The live view", do: watching, wait: 1500 },
-      { you: "Tap the filter on the seam (Couch · …)", expect: "What shows in the chat: swearing, Reddit", do: (p) => p.locator("[data-chat-filter]").first().click({ timeout: 8000 }), wait: 500, check: async (a, b2, p) => (await p.locator("[data-chat-filter-panel]").count()) === 1 },
-      { you: "Phone Back", expect: "The filter closes; I'm still watching", do: phoneBack, wait: 1500, check: async (a, b2, p) => /page=watch/.test(a.path) && (await p.locator("[data-chat-filter-panel]").count()) === 0 },
+      { you: "Tap Reddit's word on the talk's edge", expect: "How much of Reddit, and its threads", do: (p) => p.locator("[data-talk-reddit]").click({ timeout: 8000 }), wait: 500, check: async (a, b2, p) => (await p.locator("[data-reddit-panel]").count()) === 1 },
+      { you: "Phone Back", expect: "The filter closes; I'm still watching", do: phoneBack, wait: 1500, check: async (a, b2, p) => /page=watch/.test(a.path) && (await p.locator("[data-reddit-panel]").count()) === 0 },
     ]);
 
     // Round 18 (2026-12-02, a human walkthrough design session: a game made during an episode, the show's version of the sports
@@ -1669,9 +1669,9 @@ async function watchWorld(pool) {
         const n = (await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE text = $1", ["ZT round 19: double send"]).catch(() => ({ rows: [{ n: -1 }] }))).rows[0].n;
         return { note: `${n} sent` };
       }, wait: 300, check: async () => (await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE text = $1", ["ZT round 19: double send"]).catch(() => ({ rows: [{ n: -1 }] }))).rows[0].n === 1 },
-      { you: "Open the filter; turn Reddit off; tap outside", expect: "Reddit's lines go; the filter shows a dot", do: async (p) => {
-        await p.locator("[data-chat-filter]").click();
-        await p.locator('[data-chat-filter-panel] button[role="switch"]').last().click({ timeout: 4000 }).catch(() => {});
+      { you: "Open Reddit's word; Off; tap outside", expect: "Reddit's lines go; the word says off", do: async (p) => {
+        await p.locator("[data-talk-reddit]").click();
+        await p.locator("[data-reddit-amount=off]").click({ timeout: 4000 }).catch(() => {});
         await tapOutside(p);
       }, wait: 800 },
     ]);
@@ -2573,7 +2573,6 @@ async function diyWorld(pool, fx) {
   const fakeListings = require("./fake-listings");
   const { LIBRARY } = require("../../src/lib/game/formats/library/index.js");
   const A = `couch=${couch}`;
-  await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
   const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
   // Thursday morning: Episode 6 (weekly from the premiere) started 14 hours ago.
   await pool.query(

@@ -33,7 +33,6 @@ async function siteAdmin(db) {
     id,
     await hashPassword(fixture.PASSWORD),
   ]);
-  await db.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
 }
 
 /** Taps the admin header's Back up to five times; the path after each tap. */

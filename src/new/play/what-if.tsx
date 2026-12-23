@@ -5,7 +5,7 @@
 // and the one yellow way in. Dev only.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
-import { m, AnimatePresence } from "@/components/motion";
+import { m, AnimatePresence } from "@/new/ui/motion";
 import type { GameView } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { FitLine } from "../ui/fit-line";
@@ -112,8 +112,8 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false,
           <ChevronRight className="mr-2 size-6" strokeWidth={2.75} aria-hidden />
         </button>
         <p className="mt-2 type-small text-white/75">
-          {under ? "" : `${run.label}, as it happened. `}{last.table.some((x) => x.team.length) ? "Teams dealt at random." : "The computer picked for you."}
-          {run.bots ? ` ${run.bots} computer players.` : ""}
+          {under ? "" : `${run.label}, as it happened. `}{last.table.some((x) => x.team.length) ? "Teams dealt at random." : "A bot picked for you."}
+          {run.bots ? ` ${run.bots} ${run.bots === 1 ? "bot" : "bots"}.` : ""}
         </p>
       </div>
     </section>

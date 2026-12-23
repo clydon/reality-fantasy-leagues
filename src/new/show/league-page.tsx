@@ -293,7 +293,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
-      {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
+      {/* On the art. */}
       <div className="dark relative mt-3 text-foreground">
         <GameTitleCard
           kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
@@ -1109,7 +1109,8 @@ function LineupEntry(p: LeagueProps) {
             </>
           ) : L.set && editable && n.state !== "due" && !empty ? (
             <>
-              <span data-lineup-set className="text-foreground">All set</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
+              {/* A lineup nobody touched says whose it is here, once: over the starters it broke their heading onto two lines at 390. */}
+              <span data-lineup-set className="text-foreground">{L.carried ? "Same as last time" : "All set"}</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
             </>
           ) : (
             lockWords(p)
@@ -1140,7 +1141,6 @@ function LineupEntry(p: LeagueProps) {
         <span className="min-w-0 flex-1">
           {/* Nobody starts for someone who can't score any more, so nothing reads as one short (lane 7 part 12). */}
           {wg.done ? "Still on the show" : `Starting${starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}`}
-          {L.carried && editable ? " · your last lineup carries over" : ""}
         </span>
         {/* The sparks' column named once (lane 3 part 5: the cold read couldn't say what the little bars were). */}
         {scored && !wg.market && starters.some((c) => !c.left) && (
@@ -1459,7 +1459,7 @@ function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
             <button key={x.playerId} type="button" data-still-standing={x.name} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className="nd-press grid w-full grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left">
               <PersonTile id={wg.table.find((r) => r.playerId === x.playerId)?.userId ?? x.playerId} name={x.name} size={34} bot={x.bot} />
               <span className="min-w-0">
-                <b className="block truncate text-row">{firstName(x.name)}{x.bot ? <span className="font-normal text-muted-foreground"> · computer player</span> : null}</b>
+                <b className="block truncate text-row">{firstName(x.name)}{x.bot ? <span className="font-normal text-muted-foreground"> · bot</span> : null}</b>
                 <small className="text-detail text-muted-foreground">{x.streak ? `${x.streak} in a row` : "no streak yet"}</small>
               </span>
               <Tally items={poolTally(x, pool.livesOf).filter((it) => it.kind === "lives")} size="md" />
@@ -1673,19 +1673,6 @@ let resultsOpenAt: number | null = null;
 
 /** What the results bodies need: the show, the game, its glance, the episode, a way to open a door; `compact` on Tonight's board. */
 type PlaysProps = { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: { open: (d: Door) => void }; compact?: boolean };
-
-/**
- * Everyone's plays in an episode by kind (game-compare.md): a box of plays and points, who picked whom, who said what, a pair's
- * starter against starter; the results tab draws it whole, Tonight's opened board row compactly (no "vs you", no why, no foot).
- */
-export function NightPlays(p: PlaysProps) {
-  const k = p.gl.design.compare;
-  if (k === "picked") return <PickedBody {...p} />;
-  if (k === "said" || k === "called") return <SaidBody {...p} />;
-  // An Outlast's night is its boot and who's still in (Tonight's row opened in place, as its Scores).
-  if (outlastOf(p.wg)) return <OutlastNight show={p.show} wg={p.wg} gl={p.gl} ep={p.ep} drill={p.drill} />;
-  return <BoxBody {...p} />;
-}
 
 /** Everyone's plays an episode with their points, the night's best first; yours with why and your bench. Tap anyone for you and them. */
 function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
@@ -1960,7 +1947,7 @@ function NextPicks({ show, wg, gl, ep, onMine, said = false }: PlaysProps & { on
   return (
     <div data-next-picks={ep} className="nd-nudge-in-r">
       {/* One gate with the watch along's door (A4): everyone's pick shows at the lock, as the episode plays. */}
-      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show at the lock` : "Picks show when it locks"}</p>
+      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show once it starts` : "Picks show once it starts"}</p>
       {rows.map((q) => {
         const picked = !!set[q.playerId];
         const body = (

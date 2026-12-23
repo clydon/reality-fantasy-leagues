@@ -202,11 +202,6 @@ export function sortRows(rows: TableRow[], chip: TableChip | null, col: TableCol
   return out;
 }
 
-/** The leader's value among ranked rows (for a bar against the leader), or null. */
-export function leaderOf(sorted: { value: number | null; rank: number | null }[]): number | null {
-  return sorted.find((x) => x.rank === 1)?.value ?? null;
-}
-
 /**
  * A bar's share of the leader's, 0 to 1: higher-is-better against the top; lower-is-better (fewest votes first) as how far below
  * the most anyone ranked has, so the best still has the longest bar.

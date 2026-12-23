@@ -28,13 +28,9 @@
 //   /desk/show/[id]/sites                    a page under a show: its Research sites (depth 3: step 7, part 7a)
 //   /desk/show/[id]/art                      its Art and photos: each frame's source and framing, cast photos (depth 3: part 7b)
 //
-// Classic owns everything else ("/", /account, /waivers, /setup, /admin...); the two designs never share a path.
+// "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
-/** This device's copy of which design the account opens on (src/lib/server/ui-choice.ts); next.config.ts's
- *  redirect of "/" reads it. */
-export const UI_COOKIE = "gys_ui";
-
-/** The paths the new design owns. AuthGate (classic's shell) leaves these alone. */
+/** The first parts of the app's own addresses. */
 export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
@@ -251,10 +247,9 @@ export function depthOf(href: string): number {
 }
 
 /**
- * Up from a page: where its own Back button leads, without the page you came from (src/components/phone-back.tsx,
+ * Up from a page: where its own Back button leads, without the page you came from (src/new/app/phone-back.tsx,
  * the phone's back once the trail has run out). Null at the top: the hub, the landing. A page pushed over the screen
- * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says. Classic's
- * pages aren't here (lib/nav-trail.ts has theirs).
+ * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says.
  */
 export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean } = {}): string | null {
   const [path, query = ""] = href.split("#")[0].split("?");

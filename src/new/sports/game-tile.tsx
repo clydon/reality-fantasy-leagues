@@ -57,22 +57,3 @@ export function GameTile(p: { data: string; icon: string; colors?: (string | nul
 export function GameTiles({ children, count }: { children: ReactNode; count: number }) {
   return <div className={`grid gap-2 ${count === 2 || count === 4 ? "grid-cols-2" : "grid-cols-3"}`}>{children}</div>;
 }
-
-/** This week's Up next: one game suggested for your team's next game, its picture saying what it is; Play starts it. */
-export function UpNextCard(p: { data: string; icon: string; colors?: (string | null | undefined)[]; title: string; line: string; onPlay: () => void }) {
-  return (
-    <button
-      type="button"
-      data-up-next={p.data}
-      onClick={p.onPlay}
-      className="nd-press grid w-full grid-cols-[52px_1fr_auto] items-center gap-3 rounded-[6px] bg-card py-2.5 pl-2.5 pr-3 text-left focus-visible:outline-2 focus-visible:outline-foreground"
-    >
-      <GameArt icon={p.icon} colors={p.colors} />
-      <span className="min-w-0">
-        <b className="block text-row leading-tight">{p.title}</b>
-        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{p.line}</small>
-      </span>
-      <span className="rounded-full px-3 py-2 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">Play</span>
-    </button>
-  );
-}

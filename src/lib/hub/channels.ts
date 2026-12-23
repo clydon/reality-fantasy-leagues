@@ -6,7 +6,7 @@
 // A sport's channels, and each league's line, are ./sports.ts's: hubOf puts them in the row beside the shows', by the same rules.
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
-import { showWords } from "@/lib/game/show-words";
+import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
 import type { Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
@@ -528,7 +528,14 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
 }
 
 /** "5 episodes", in the show's own word. */
-const eps = (w: Watch, n: number) => `${n} ${w.word.toLowerCase()}${n === 1 ? "" : "s"}`;
+export const eps = (w: Watch, n: number) => epCount(w.word, n);
+/** How much of it there is to watch: "8 of 13 episodes out", "all 13 episodes are out". Said of its episodes wherever it's said: "13 of 13 out" on
+ *  Survivor is everybody gone home. */
+export const outWords = (w: Watch) =>
+  !w.out ? `no ${w.word.toLowerCase()}s out yet`
+  : w.out < w.total ? `${w.out} of ${eps(w, w.total)} out`
+  : w.over ? allOutWords(w.word, w.total)
+  : `${eps(w, w.out)} out`;
 /** A move on a sport opens its game's page, not the season it's filed under. */
 const sportHref = (m: Move, seasonId: string) => toTheMove(gameDoor(moveHref(m, seasonId), seasonId, m.leagueId), m.kind);
 const cardOf = (m: Move, w: Watch) => moveCard(m, w.id, false, false, w.word);
@@ -584,7 +591,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
   const ep = (n: number) => `${w.word} ${n}`;
   const moves = x.due.filter((y) => y.w.id === w.id).map((y) => y.m);
   const others = w.who.filter((y) => !y.p.you);
-  if (!w.yours) return { kind: "start", due: false, title: "Start it", faces: others.map((y) => y.p), line: w.out === 0 ? "Before it begins" : w.out === w.total && w.over ? `All ${eps(w, w.total)} are out` : `${eps(w, w.out)} out`, href: paths.show(w.id) };
+  if (!w.yours) return { kind: "start", due: false, title: "Start it", faces: others.map((y) => y.p), line: w.out ? cap(outWords(w)) : "Before it begins", href: paths.show(w.id) };
   const m = moves[0];
   const at = time(m?.deadline);
   const reveal = w.home?.results?.reveal;
@@ -698,7 +705,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     // known: "Wed 8 PM"), while there's more to come; finished, once its last one's out and I've seen it (watchOf `over`).
     : w.left > 0 ? `${w.left} to watch`
     : near != null ? (tonight ? (new Date(near).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
-    : w.over ? (w.yours ? "Finished" : `All ${w.total} out`)
+    : w.over ? (w.yours ? "Finished" : eps(w, w.total))
     : w.out ? "Up to date"
     : "Soon";
   return {

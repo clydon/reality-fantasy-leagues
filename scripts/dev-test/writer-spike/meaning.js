@@ -1,5 +1,5 @@
 // The writer spike's "meaning" reader: a typed request to an ORDER (order.js) by sentence embeddings instead of word lists. It uses
-// the app's existing local model (db/embeddings.js: bge-small-en-v1.5, 8-bit, already in .models/), embeds the menu once per run
+// a small local model (embed.js: bge-small-en-v1.5, 8-bit, in .models/), embeds the menu once per run
 // (each base's name, square line and sentences; each change's name and line; each segment option's label; each question kind's
 // name, and on each page each moment-settled kind crossed with the page's moments: "Who won the Immunity challenge?"), then
 // matches the whole request to a base and each of its clauses to a change, an option, a question or the base. Numbers are bound by
@@ -8,15 +8,14 @@
 // nothing well, a number has no slot here, or the menu or the engine refuses the result. With opt.current (an order) it reads a
 // sentence as ops on that game (edit), through the words reader's shared ops step.
 //
-// Needs: the model's files in .models/Xenova/bge-small-en-v1.5 (db/fetch-embedding-model.js put them there) and
+// Needs: the model's files in .models/Xenova/bge-small-en-v1.5 (node scripts/dev-test/writer-spike/embed.js puts them there) and
 // @huggingface/transformers in node_modules. No network: this file sets transformers.js's allowRemoteModels to false and replaces
 // fetch with one that throws and records the attempt (networkTried()), so a missing file fails loudly instead of downloading.
-// db/embeddings.js loads .env.local; nothing here reads or prints it.
 //   const R = require("./meaning.js");  await R.init(pg)  await R.read(text, pg)  await R.edit(text, currentOrder, pg)
 //   node scripts/dev-test/writer-spike/meaning.js "a pool with 2 lives"   (reads it on Survivor 51)
 //
-// Thresholds (TH): the model's own calibration (db/embeddings.js: a right match 0.62 to 0.80, off-topic 0.46 to 0.58, so 0.62 is
-// its floor) is for research notes against questions; these were tuned on the tracker's examples, stretch rows, dials and
+// Thresholds (TH): the model's own calibration (on research notes against questions: a right match 0.62 to 0.80, off-topic 0.46 to 0.58, so 0.62 is
+// its floor) isn't this job's; these were tuned on the tracker's examples, stretch rows, dials and
 // edits.json, never on its corpus.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, like the catalog (src/lib/game/start-gallery) */
 const path = require("path");
@@ -61,8 +60,7 @@ async function model() {
     const t0 = Date.now();
     const tf = await import(pathToFileURL(path.join(ROOT, "node_modules", "@huggingface", "transformers", "dist", "transformers.node.mjs")).href);
     tf.env.allowRemoteModels = false;
-    if (path.resolve(process.cwd()) !== path.resolve(ROOT)) process.chdir(ROOT); // db/embeddings.js reads .models/ from the working directory
-    const E = require(path.join(ROOT, "db", "embeddings.js"));
+    const E = require("./embed.js");
     await E.embedTexts(["warm up"], "query");
     loadMs = Date.now() - t0;
     return E;

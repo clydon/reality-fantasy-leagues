@@ -46,7 +46,7 @@ export function NewPassword({ token, link, reset }: { token: string | null; link
     // A full load: the app reads who's signed in for itself, and the link's address isn't what Back goes to.
     if (!out.in) return window.location.replace(paths.signin());
     const me = await api.me().catch(() => null);
-    window.location.replace(me && !me.user.approved ? paths.start(START_STEPS) : me && me.user.ui !== "new" ? "/" : paths.home);
+    window.location.replace(me && !me.user.approved ? paths.start(START_STEPS) : paths.home);
     // Held till it's gone.
     await new Promise(() => {});
   };

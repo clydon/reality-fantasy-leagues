@@ -7,7 +7,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { create } from "zustand";
 import { ExternalLink, PencilLine, Plus, X } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
+import { AnimatePresence, m, useReducedMotion } from "@/new/ui/motion";
 import { chatLink } from "@/lib/ai-brief";
 import { resultFixes, useAfterResults, type FixView, type OpinionView } from "../../data";
 import { Btn } from "../../ui/parts";

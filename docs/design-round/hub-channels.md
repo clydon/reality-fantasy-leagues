@@ -45,6 +45,8 @@ says "then 1 more" and Games wears a 2; the second move has no line of its own.
   a note. Someone who hides where they are is on none of it.
 - **I've seen it** is on the bar beside Watch: the hub lives on people moving their mark, and most episodes are watched on a TV.
 - **Said once.** News that only repeats the bar ("Riley has seen it") gives its line to the note, or the last word about the show.
+- **Episodes are said as episodes:** "8 of 13 episodes out", "all 13 episodes are out", never "13 of 13 out", which on Survivor is everybody gone
+  home (2026-12-23; lib/hub/channels.ts outWords).
 - **The fifth line, in order:** (a due move, when something live took the page); who's in it now; a note I've just reached; who just
   finished one; a note waiting further on; the last word or GIF, with its episode; the night it aired, for someone alone. News of another
   show wears that show's poster, and a tap goes to its channel. Play's what-if (being designed beside this) goes here when all of those

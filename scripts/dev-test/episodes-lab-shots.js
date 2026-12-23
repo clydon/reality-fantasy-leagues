@@ -1,17 +1,16 @@
-// Dev-only: phone shots of a show's Episodes tab as it is and of its design lab (the Episodes round, 2026-12-21:
-// docs/design-round/episodes-*.md, src/new/dev/episodes-lab/), for a world brought up by episodes-lab-world.js. A shot is an address and
-// the taps that lead to it, in SHOTS; each is <name>.png (the phone's first view, or what a sheet shows) and, with `whole`, the page
-// scrolled through (<name>-whole.png).
+// Dev-only: phone shots of a show's Episodes tab (episodes-tab-sets.js; docs/PLAN-episodes-tab.md) and of Castaways' Stats
+// (every-stat-sets.js; docs/PLAN-every-stat.md), for a world brought up by episodes-lab-world.js. A shot is an address and the taps that
+// lead to it, in SHOTS; each is <name>.png (the phone's first view, or what a sheet shows) and, with `whole`, the page scrolled through
+// (<name>-whole.png). (The two were drawn in a lab first: src/new/dev/episodes-lab, in git until 2026-12-23.)
 //
-//   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=before [--sets=tab: the real tab, episodes-tab-sets.js] [--only=a-ep6,b-ep6] [--who=alex]
-//        [--world=.ui-atlas/ti/world.json] [--out=.ui-atlas/episodes/shots] [--height=844] [--slow]
+//   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=pages|fix|fix-other|around|open|next|real|real-other|doors
+//        [--only=ep6,ep8] [--who=alex] [--world=.ui-atlas/ti/world.json] [--out=.ui-atlas/episodes-tab] [--height=844] [--slow]
 //
 // Each frame's overlapping words are listed (overlaps.js). --slow: the slow filmstrip instead (docs/DESIGN-PROCESS.md): the set's first
 // shot loaded with every read held 12 s, its screen at 1, 4 and 10 s and loaded (slow-<s>.png).
 //
-// The browser's clock is the world's (.ui-atlas/ti/clock.json, fake-clock.cjs). Needs the world up and the app at BASE. Reads only: the
-// lab's fixes are kept in the page, never sent. zt people only (zt_nd_<who>); the frames show real show pictures, so they stay in
-// .ui-atlas (ignored).
+// The browser's clock is the world's (.ui-atlas/ti/clock.json, fake-clock.cjs). Needs the world up and the app at BASE. zt people only
+// (zt_nd_<who>); the frames show real show pictures, so they stay in .ui-atlas (ignored).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -22,10 +21,10 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "ti", "world.json")), "utf8"));
 const H = Number(arg("height", "844"));
-const SETS = require(`./episodes-${arg("sets", "lab")}-sets`);
-const SHOTS = SETS[arg("set", "before")];
+const SETS = { ...require("./episodes-tab-sets"), ...require("./every-stat-sets") };
+const SHOTS = SETS[arg("set", "pages")];
 const only = arg("only", null)?.split(",");
-const OUT = path.join(arg("out", path.join(".ui-atlas", "episodes2", "shots")), WORLD.stage + (H === 844 ? "" : `-${H}`) + (arg("who", null) ? `-${arg("who")}` : ""));
+const OUT = path.join(arg("out", path.join(".ui-atlas", "episodes-tab")), WORLD.stage + (H === 844 ? "" : `-${H}`) + (arg("who", null) ? `-${arg("who")}` : ""));
 const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {}).then(() => p.waitForTimeout(ms));
 
 (async () => {
@@ -52,7 +51,7 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
   try {
     if (args.includes("--slow")) {
       const s = SHOTS.find((x) => !only || only.includes(x.name));
-      await page.route(/\/api\/seasons\/|\/episodes-lab\/record/, async (r) => {
+      await page.route(/\/api\/seasons\//, async (r) => {
         await new Promise((ok) => setTimeout(ok, 12000));
         await r.continue().catch(() => {});
       });

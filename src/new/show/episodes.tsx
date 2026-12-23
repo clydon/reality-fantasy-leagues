@@ -9,11 +9,12 @@ import { useMe } from "../session";
 import { Faces } from "../ui/bars";
 import { useEpisodeResults, useFill, useSeasonWaivers, type EpisodeRow, type GameNight, type WaiverRunView, type WaiverWeek } from "../data";
 import { midLine, useFinalLine } from "../final-words";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { NavLink, useCameFrom, useNav } from "../nav";
 import { paths, type ShowTab } from "../routes";
 import { episodesOf, isTabOf, type ShowData } from "../screens/show-space";
-import { epName, type GameLabel } from "@/lib/game/show-words";
+import { allOutWords, epName, type GameLabel } from "@/lib/game/show-words";
+import { cap } from "@/lib/hub/words";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { ShowArt, tabLabel } from "../ui/show-bar";
@@ -52,8 +53,8 @@ import { ExitTag } from "./exit-tag";
 // this episode?" it ends with (step 6b, something-wrong.tsx), never lines in this list. Each episode you've seen carries
 // a few of its GIFs, yours first (React with a GIF, react.tsx; docs/PLAN-gif-reactions.md): a show you only watch opens the
 // GIF sheet from the row, a show you play from its page.
-// A streaming season (step 14; the mock's streaming.js wEpisodes): the drop instead of this week's episode, "All 8 out ·
-// Netflix", and a season you only watch from Episode 1 down, the way you'll watch it.
+// A streaming season (step 14; the mock's streaming.js wEpisodes): the drop instead of this week's episode, "All 8 episodes are
+// out · Netflix", and a season you only watch from Episode 1 down, the way you'll watch it.
 // Where everyone is (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
 // (the last episode they've seen, as they share it: couch/where.ts), yours lifted with "You're here"; under the list, who
 // hasn't started and who plays here without sharing where they are. Never on the desk's read-only view.
@@ -147,7 +148,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const aside = show.streaming
     ? drop
       ? `${n ? `All ${n} drop` : "Drops"} ${dayOf(t!)}`
-      : `${n ? `All ${n} out` : "All out"}${network ? ` · ${network}` : ""}`
+      : [n ? cap(allOutWords(show.words.episode, n)) : null, network].filter(Boolean).join(" · ") || null
     : eps?.stillIn != null
       ? `${eps.stillIn} still in`
       : null;
@@ -527,7 +528,7 @@ export function GameLine({ l, href }: { l: GameNight; href: string }) {
     <NavLink href={href} data-game-line={l.leagueId} className="nd-press grid grid-cols-[118px_1fr_auto] gap-x-2.5 gap-y-0.5 border-t border-border py-3">
       <span
         className="type-caption row-span-2 self-center text-detail tracking-[0.04em]"
-        style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameInk(l.gameName) }}
+        style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameColour(l.gameName) }}
       >
         {nameOf(l)}
       </span>

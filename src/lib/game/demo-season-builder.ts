@@ -4,14 +4,6 @@ import StateLogic from "@/lib/game/state-logic.js";
 
 export type DemoLeagueTypeId = "classic-draft" | "active-roster" | "pickem";
 
-// Shared display label for a demo league type -- used by both the picker (choosing one) and the
-// "Previewing demo data" banner (saying which one is currently loaded).
-export const DEMO_LEAGUE_TYPE_LABELS: Record<DemoLeagueTypeId, string> = {
-  "classic-draft": "Classic Draft",
-  "active-roster": "Active Roster",
-  pickem: "Eliminator Pool",
-};
-
 // Turns one researched demo season (db/migrations/0026_demo_seasons_generic.sql, fetched via
 // /api/demo-seasons/:id) into a real LeagueState, for whichever league type the Demo Season picker's
 // second step chose and at whichever episode the viewer has scrubbed to. Unlike mock-state.ts's
@@ -76,14 +68,6 @@ const epId = (n: number) => `demo_ep_${n}`;
 
 function buildPlayers(data: DemoSeasonData): Player[] {
   return data.players.map((p) => ({ id: pid(p.key), name: p.name, color: p.color }));
-}
-
-// "You" for the demo -- the store gives this player a real membership (see chooseDemoSeason) so the
-// demo plays from inside the league (your roster/picks highlighted, able to set lineups and make
-// picks) rather than pure commissioner god-mode. Always the season's first listed player; there's no
-// real basis to prefer any other fictional player over another.
-export function demoSelfPlayerId(data: DemoSeasonData): string {
-  return pid(data.players[0].key);
 }
 
 const MERGED_TRIBE_KEY = "__merged";

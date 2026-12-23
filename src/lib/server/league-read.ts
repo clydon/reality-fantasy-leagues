@@ -15,8 +15,8 @@ import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
 import { note, once } from "./request-once";
 
-// What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
-// design's show space (season-games.ts) both read through here, so a league moves on whichever design is open.
+// What a league read does before it answers: a show's games (season-games.ts) read through here, so a league moves on when anybody
+// opens it.
 
 // Who's on the clock in the draft, to tell whether a bot's picks passed the turn on to someone (read
 // on a copy: currentDraftTurn tidies draftOrder as it goes).
@@ -178,7 +178,7 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   // Computer players' answers or a turn to host that came due with no write (E1b: a card that came out, a window the clock opened).
   const botsWaiting = () =>
     botsDue(pool, leagueId, state).catch((e) => {
-      console.error(`[league-read] couldn't tell whether computer players have something due in ${leagueId}:`, e);
+      console.error(`[league-read] couldn't tell whether bots have something due in ${leagueId}:`, e);
       return false;
     });
   // A sport's game whose latest episode's results arrive with no write (its finals, stamped on the read: stampStats): its next episode

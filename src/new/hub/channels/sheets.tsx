@@ -3,7 +3,7 @@
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
 import { memo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, ChevronRight } from "lucide-react";
-import { canAsk, canLeave, factOf, stepAside, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
+import { canAsk, canLeave, eps, factOf, outWords, stepAside, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import { finishedWords } from "@/lib/hub/words";
 import type { Couch, CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -24,7 +24,7 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
   const w = h.watches.find((x) => x.id === (id ?? last));
   const n = w?.who.length ?? 0;
   return (
-    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you" : `${n} of you`} on it, ${w.out} of ${w.total} out` : ""}>
+    <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you watches" : `${n} of you watch`} it · ${outWords(w)}` : ""}>
       {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} seen={seen} leave={leave} read={read} />}
     </Sheet>
   );
@@ -134,7 +134,7 @@ export function ShelfSheet({ watches, now, open, onOpenChange }: { watches: Watc
               <Poster w={w} />
             </span>
             <span className="mt-2 block text-row font-semibold leading-tight">{w.full}</span>
-            <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? finishedWords(w.finishedAt, now).replace(/^./, (x) => x.toUpperCase()) : `All ${w.total}`}</span>
+            <span className="mt-0.5 block text-detail text-muted-foreground">{w.finishedAt ? finishedWords(w.finishedAt, now).replace(/^./, (x) => x.toUpperCase()) : `All ${eps(w, w.total)}`}</span>
           </NavLink>
         ))}
       </div>

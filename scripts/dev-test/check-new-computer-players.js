@@ -47,7 +47,6 @@ function check(ok, what, detail = "") {
   const closers = [];
   try {
     const fx = await fixture.up(pool);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const sid = fx.seasonId;
     const q = `?couch=${fx.couchId}`;
     const as = {};

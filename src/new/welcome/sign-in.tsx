@@ -15,8 +15,7 @@ import { AskForLink } from "./password";
 
 // Signing in (/signin, docs/PLAN-new-design.md step 9 part 2; the mock's landing.js signinRoute): Continue with Google
 // when it's set up, else a username or email and a password (Better Auth; auth-client.ts picks the endpoint), Forgot
-// password (Better Auth's reset email when the server can send one, resetBy()), and Start free. Then on to `next`, or to
-// the design the account opens on (GET /api/me says which, and sets this device's cookie for it).
+// password (Better Auth's reset email when the server can send one, resetBy()), and Start free. Then on to `next`, or Home.
 
 export function SignInScreen({ way, next, error, forgot: asking = false }: { way: WayIn; next: string | null; error: string | null; forgot?: boolean }) {
   const nav = useNav();
@@ -29,10 +28,10 @@ export function SignInScreen({ way, next, error, forgot: asking = false }: { way
   const invalid = problem ? { "aria-invalid": true, "aria-describedby": "signin-error" } : {};
 
   async function arrive() {
-    // Which design this account opens on, and whether it's been let in yet (early access).
+    // Whether it's been let in yet (early access).
     const me = await api.me().catch(() => null);
-    const dest = to ?? (me && !me.user.approved ? paths.start(START_STEPS) : me?.user.ui === "new" ? paths.home : "/");
-    // A full load: each design reads who's signed in for itself.
+    const dest = to ?? (me && !me.user.approved ? paths.start(START_STEPS) : paths.home);
+    // A full load: everything reads who's signed in from the start.
     window.location.assign(dest);
   }
 

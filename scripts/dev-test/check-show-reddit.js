@@ -6,10 +6,9 @@
 // real one):
 //   desk      a pasted address sets r/zt_survivor; a name that isn't one is refused (400)
 //   chat      Join the live airing: the chat brings comments from the episode's thread, a minute behind where alex is (the votes
-//             in; the last few from before he came in at once: check-watch-ads.js), each stamped with alex's episode clock when it reached him (never ahead of him), a buried one never, swearing
-//             masked; the seam's chip names r/zt_survivor, and the filter's Reddit switch takes them out (the couch's stay)
+//             in; the last few from before he came in at once: check-watch-ads.js), a buried one never, swearing masked; Off, behind Reddit's word, takes them out
 //   pause     Live TV paused: nothing comes, then it carries on from there; an ad break doesn't hold them; set back, it says how far behind
-//   pace      the default, Top 5: only a minute's five most upvoted; All (the panel's pace row): every comment, still a minute behind
+//   all       All: every comment as it comes due, still a minute behind (a few: check-talk.js)
 // Puts back the season's air time and the show's subreddit after. Local database only; zt rows only.
 //
 //   node scripts/dev-test/check-show-reddit.js [--ep=6] [--ago=30] [--width=390] [--out=<dir>]
@@ -82,64 +81,63 @@ const check = (ok, what, detail = "") => {
     const p = b.page;
     await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });
     await p.locator('[data-start="join-live"]').click({ timeout: 30000 });
-    const lines = p.locator("[data-watch-chat] [data-chat-reddit]");
+    const lines = p.locator("[data-watch-chat] [data-reddit-id]");
     const lined = await lines.first().waitFor({ timeout: 25000 }).then(() => true, () => false);
     check(lined, "chat: Join the live airing, and the episode's thread comes a comment at a time");
     await p.waitForTimeout(14000);
     const n = await lines.count();
     check(n >= 2, `chat: more come as the minutes pass (${n})`);
+    // Paused on live TV: from the clock's sheet, the one button being an ad break; the way back is the button.
+    const pauseLive = async () => {
+      await p.locator("[data-watch-clock]").click();
+      await p.locator("[role=dialog] [data-watch-pause]").click();
+      await p.waitForTimeout(500);
+      if (await p.locator("[data-watch-time]").count()) await p.keyboard.press("Escape");
+      await p.waitForTimeout(500);
+    };
     const ats = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).map((t) => Date.now() - t);
     // (Since 2026-12-20 it opens with the thread up to there, so they go back to the airing's start.)
     check(ats.length > 0 && ats.every((ago) => ago >= 59_000) && Math.min(...ats) <= 200_000, `chat: a minute behind where alex is, live (${ats.length}, the newest ${Math.round(Math.min(...ats) / 1000)} s ago)`);
-    // Top 5 (the default): one about every 12 s, each among the most upvoted of the minute before it came (the top third of 12).
-    const byId = new Map(comments.map((c) => [c.id, c]));
-    const saidIds = await lines.evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-id")));
-    const low = saidIds.filter((id) => (byId.get(id)?.score ?? 99) < 8);
-    check(saidIds.length > 0 && low.length === 0, `pace: Top 5, only the most upvoted (${saidIds.map((id) => byId.get(id)?.score).join(", ")})`);
-    // Live, a comment carries alex's episode clock when it reached him: never ahead of his clock.
-    const clock = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
-    const stamps = await lines.locator("[data-reddit-stamp]").allTextContents();
-    const secs = stamps.map((t) => t.split(":").reduce((a, x) => a * 60 + Number(x), 0));
-    check(secs.length > 0 && secs.every((x) => x <= clock + 1), `chat: stamped in the episode's time, never ahead of alex's ${clock} s (${stamps.join(", ")})`);
     const text = (await p.locator("[data-watch-chat]").textContent()) ?? "";
     check(!/buried|shit/i.test(text), `chat: nothing buried, swearing masked`);
-    const chip = (await p.locator("[data-chat-filter]").first().textContent()) ?? "";
-    check(/r\/zt_survivor/.test(chip), `the chat's filter names the thread (${chip})`);
     await p.screenshot({ path: path.join(OUT, "show-chat.png") });
-    // The filter: Reddit off takes its lines out of the chat.
-    await p.locator("[data-chat-filter]").first().click();
-    await p.locator('[data-chat-switch="reddit"]').click({ timeout: 10000 });
-    await p.waitForTimeout(400);
-    check((await lines.count()) === 0, "filter: Reddit off, and its lines leave the chat");
-    await p.screenshot({ path: path.join(OUT, "show-chat-filter.png") });
-    await p.locator('[data-chat-switch="reddit"]').click();
-    // All: every comment comes, still a minute behind.
-    await p.locator('[data-reddit-pace-option="all"]').click();
-    check((await p.locator('[data-reddit-pace-option="all"]').getAttribute("aria-checked")) === "true", "pace: All chosen in the panel");
-    await p.screenshot({ path: path.join(OUT, "show-pace.png") });
-    await p.mouse.click(W / 2, 60);
-    const before = await lines.count();
+    // Off, behind Reddit's word: its lines go. All: every comment comes, still a minute behind.
+    const amount = async (k) => {
+      if (!(await p.locator("[data-reddit-panel]").count())) await p.locator("[data-talk-reddit]").click();
+      await p.locator(`[data-reddit-amount=${k}]`).click();
+      await p.waitForTimeout(300);
+    };
+    await amount("off");
+    check((await lines.count()) === 0, "off: Reddit's lines leave the talk");
+    await p.screenshot({ path: path.join(OUT, "show-chat-off.png") });
+    check((await p.locator("[data-reddit-switch=zt_survivor]").count()) === 1, "off: the panel names the thread");
+    await amount("all");
+    await p.locator("[data-reddit-panel] button[aria-label=Close]").click();
+    await p.waitForTimeout(1500);
+    // Its newest, and when it was posted: at All the talk draws the last forty.
+    const newest = async () => Math.max(...(await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))));
+    const before = await newest();
     await p.waitForTimeout(20000);
-    const allAts = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).slice(before).map((t) => Date.now() - t);
+    const allAts = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).filter((t) => t > before).map((t) => Date.now() - t);
     check(allAts.length >= 3 && allAts.every((ago) => ago >= 59_000), `pace: All, every comment as it comes due, a minute behind (${allAts.length} more in 20 s, the newest ${Math.round(Math.min(...allAts) / 1000)} s ago)`);
     // Paused (Live TV, the header's button): nothing more comes, then it carries on from there, the pause's length behind.
     const agesNow = () => lines.evaluateAll((els) => els.map((e) => Date.now() - Number(e.getAttribute("data-reddit-at"))));
-    await p.locator("header [data-watch-pause]").click();
+    await pauseLive();
     await p.waitForTimeout(1500);
-    const held = await lines.count();
+    const held = await newest();
     await p.screenshot({ path: path.join(OUT, "show-paused.png") });
     await p.waitForTimeout(20000);
-    check((await lines.count()) === held, `pause: Live TV paused 20 s, and no comment came (${held}, ${await lines.count()})`);
+    check((await newest()) === held, "pause: Live TV paused 20 s, and no comment came");
     await p.locator("header [data-watch-pause]").click();
     await p.waitForTimeout(8000);
     const after = Math.min(...(await agesNow()));
-    check((await lines.count()) > held && after >= 80_000, `pause: resumed, they carry on from there (the newest ${Math.round(after / 1000)} s old, not 60)`);
+    check((await newest()) > held && after >= 80_000, `pause: resumed, they carry on from there (the newest ${Math.round(after / 1000)} s old, not 60)`);
     // An ad break isn't a pause: the airing, and its thread, go on.
     await p.locator("header [data-watch-ad]").click();
-    const adAt = await lines.count();
+    const adAt = await newest();
     await p.waitForTimeout(11000);
-    check((await lines.count()) > adAt, "ad break: they keep coming");
-    await p.locator("header [data-watch-ad]").click();
+    check((await newest()) > adAt, "ad break: they keep coming");
+    await p.locator("header [data-watch-pause]").click();
     // Five minutes behind (the clock set back): read from around there, and said.
     const c0 = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
     const to = c0 - 300;
@@ -149,7 +147,6 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(6000);
     check(/5 min behind/.test((await p.locator("[data-watch-top]").textContent()) ?? ""), "behind: the header says 5 min behind");
     await p.screenshot({ path: path.join(OUT, "show-behind.png") });
-    await p.evaluate(() => localStorage.removeItem("gys-reddit-pace"));
     // The watch along's Score it read answers 409 for this fixture's episode (community scoring's, not Reddit's: PLAN-live-view.md's
     // Noticed list), so it's left out here.
     const errs = b.errors.filter((e) => !e.includes("/score-it"));

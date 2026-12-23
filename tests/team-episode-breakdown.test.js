@@ -7,7 +7,6 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const { scoredEpisodes, teamEpisodeBreakdown } = jiti("../src/lib/game/team-episode-breakdown.ts");
-const { episodePlayerPoints } = jiti("../src/lib/game/active-roster-rows.ts");
 const S = require("../src/lib/game/state-logic.js");
 
 const EPISODES = 12;
@@ -30,7 +29,8 @@ test("scored episodes are newest first and never past the reveal", () => {
 
 test("an episode's lineup points match the episode points everywhere else", () => {
   for (const ep of scoredEpisodes(state)) {
-    for (const { player, points } of episodePlayerPoints(state, ep.id)) {
+    for (const player of state.players) {
+      const points = S.ActiveRosterLogic.episodeScore(state, ep, player.id).total;
       const b = teamEpisodeBreakdown(state, ep.id, player.id);
       assert.equal(b.lineup, points, `ep ${ep.number} ${player.name}`);
       assert.equal(b.total, S.roundPoints(b.lineup + b.predictions));

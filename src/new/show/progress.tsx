@@ -1,6 +1,7 @@
 "use client";
 
-import { epName } from "@/lib/game/show-words";
+import { allOutWords, epName } from "@/lib/game/show-words";
+import { cap } from "@/lib/hub/words";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
 import { airTime, calmWhen, dayDiff, justAired, lockTime, ticks } from "../clock";
@@ -40,7 +41,8 @@ export interface ProgressWords {
   /** "Watched Ep 4", "Watched Ep 3 · 2 to watch", "You haven't started", "Watched all 13" (a sport: "Through Ep 4", "You finished it"); null when
    *  your mark isn't yours to show. */
   mark: string | null;
-  /** What's next, once: "Ep 5 · Sun 8 PM, in 2 days", "Ep 5 · on now", "Ep 5 results are in", "Up next: Ep 4" (a sport: "Ep 4 and 5 are out"). */
+  /** What's next, once: "Ep 5 · Sun 8 PM, in 2 days", "Ep 5 · on now", "Ep 5 results are in", "Up next: Ep 4" (a sport: "Ep 4 and 5 are out"); a season
+   *  with nothing left to air, for somebody who hasn't said where they are, "All 13 episodes are out". */
   next: string | null;
   live: boolean;
 }
@@ -79,7 +81,7 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   else if (seen != null && seen < aired) next = !sport ? `Up next: ${epName(show.words, seen + 1, "short")}` : aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
   // (Watched while it's still on: nothing more to say about it.)
   else if (up && t != null && !(up.live && seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} ${at(t)}`;
-  else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = `All ${total} are out`;
+  else if (show.ownPace && !up && total > 0 && (seen ?? 0) < total) next = sport ? over : cap(allOutWords(show.words.episode, total));
   else if (seasonOver(show)) next = over;
   return { mark, next, live: !!up?.live && !(seen != null && seen >= up.number) };
 }
@@ -495,7 +497,7 @@ export function ProgressControl({
   );
 }
 
-/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate; either theme. */
+/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate. */
 function GroundButton({ primary, className = "", children, ...props }: React.ComponentProps<"button"> & { primary?: boolean }) {
   return (
     <button

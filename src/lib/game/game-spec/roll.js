@@ -687,7 +687,7 @@ function rollSpec(page, locks, seed, opts = {}) {
   if (nearest && nearest.v.plays) return { ok: true, seed: start, tries, ...nearest.r, describe: describeSpec(nearest.r.spec, pg.ctx), problems: [], waits: [], why: null };
   // A game that played (every lock held) went again only because computer players don't play it: that's what stands in the way,
   // whatever the tries that didn't play said.
-  if (botsOut) return { ok: false, seed: start, tries, spec: null, base: null, win: null, twists: [], length: null, describe: null, problems: [], waits: [], why: "Computer players don't play the games this show rolls yet: roll without them" };
+  if (botsOut) return { ok: false, seed: start, tries, spec: null, base: null, win: null, twists: [], length: null, describe: null, problems: [], waits: [], why: "Bots don't play the games this show rolls yet: roll without them" };
   if (!nearest) return { ok: false, seed: start, tries, spec: null, base: null, win: null, twists: [], length: null, describe: null, problems: [], waits: [], why: 'Nothing fits those locks on this show: unlock one and roll again' };
   const { s, r, v } = nearest;
   const first = v.problems[0] || v.waits[0];

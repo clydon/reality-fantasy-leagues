@@ -85,7 +85,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const sid = fx.seasonId;
     const tsid = fx.traitorsSeasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
 
     // ---- the stand-ins: a week of ZT listings around the guide's own days (from 3 AM, in this machine's zone: the browser's) ----
     const today = G.startOfLocalDay(Date.now());

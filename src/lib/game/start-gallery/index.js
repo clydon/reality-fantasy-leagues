@@ -160,7 +160,7 @@ function couchProblem(spec, pg) {
       }
       if (why && /needs \d+ or more of you/.test(why)) return why;
     }
-    if (seats < 2 && isDraft(full) && full.get.own === 'exclusive') return 'A draft nobody shares needs 2 or more of you, or a computer player';
+    if (seats < 2 && isDraft(full) && full.get.own === 'exclusive') return 'A draft nobody shares needs 2 or more of you, or a bot';
   }
   return null;
 }
@@ -662,7 +662,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'share', row: 'who', name: 'Share a team', line: 'Two to four of you hold one team', icon: 'pair',
+    id: 'share', row: 'who', kept: true, name: 'Share a team', line: 'Two to four of you hold one team', icon: 'pair',
     fits: (s) => fitsOr(isDraft(s) || isQuestions(s) || isPick(s), 'A shared team needs something to share'),
     on: (s) => isObj(s.extras) && isObj(s.extras.seats),
     apply: (s) => ({ ...s, extras: openJoin({ ...(s.extras || {}), seats: { people: S.SEATS.people } }) }),
@@ -678,7 +678,7 @@ const CHANGES = [
     off: (s) => ({ ...s, extras: openJoin(s.extras) }) },
   // E1a: computer players beside you (how many, how sharp: the sheet's own, outside the spec; Start sends them as `bots`, `level`).
   // B0: its controls are the start's, not the spec's (`on: 'start'`): read and written on what Start sends ({ bots: { n, level } }).
-  { id: 'bot', row: 'who', name: 'Computer players', line: 'Seats our bot plays, beside you', icon: 'bot', start: 'bot', fits: (s) => botsFit(s), on: () => false,
+  { id: 'bot', row: 'who', name: 'Bots', line: 'Seats our bot plays, beside you', icon: 'bot', start: 'bot', fits: (s) => botsFit(s), on: () => false,
     controls: [
       { ...stepper('n', 'How many', [1, MAX_BOTS], 1, startField('n', 1)), on: 'start' },
       { ...segment('level', 'How sharp', null, [['easy', 'Easy'], ['normal', 'Normal'], ['sharp', 'Sharp']], 'normal', startField('level', 'normal')), on: 'start' },
@@ -1881,7 +1881,7 @@ const MAKE_IT = {
 /** A shortcut's name and what it sets once on: [name, control, value] (a name with {later}: the season's next stage). */
 const MAKE_IT_SAYS = {
   matchups: ['Head to head'], race: ['A race to 50', 'to', 50], traitors: ['A secret traitor', 'count', 1], bank: ['With bets'],
-  teams: ['In teams'], redraft: ['Redraft at {later}'], standing: ['Last one standing'], bot: ['Computer players'], second: ['A second pick'],
+  teams: ['In teams'], redraft: ['Redraft at {later}'], standing: ['Last one standing'], bot: ['Bots'], second: ['A second pick'],
   knockouts: ['Knockouts'], host: ['A rotating host'], beatbot: ['Beat the bot'], majority: ['Match the majority'], coop: ['Together, against the show'],
 };
 /** Make it… for this game: each shortcut that fits it and isn't on yet, { id, name, row }, the first four and the rest (More ways). */
