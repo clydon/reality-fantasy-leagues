@@ -177,8 +177,9 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 - ~~The Schedule says "Final · not seen" on a held game~~ **done** (2026-12-23), and eight more like it: one rule now (lib/sports/hide.ts `isOn`, `isOver`: a held game is on, and over, by the clock alone) for the
   order of a day's games, the yellow Watch along, a team's page (which gave its record and "Season over" to somebody behind on their own clock), its rows ("Played"), Start a game's On now & soon, a followed team's next
   game, the search's cards, Your picks' "2 hidden" and its rows, a week you're not in, "Playing alone" (which said Live and Final to anyone), and Make a game, which asks before it says how far along a held game is.
-- **A week's page says "No picks yet" under games long finished** where nobody picked (live-games.ts). Live. [XS]
-- **Last week's scores stay held on some screens after football's week has turned** (a matchup, the Games sheet), where the week's own page shows them. The safe way round. Live. [S]
+- ~~A week's page says "No picks yet" under games long finished~~ **done** (2026-12-23): "Nobody picked" once it's begun (sports/slate.tsx).
+- ~~Last week's scores stay held on some screens after football's week has turned~~ **done** (2026-12-23): ten screens asked whether a game is held without saying its league, so it never aged out. hide.ts `GameMoment` now
+  has to be told.
 - **The older start** (start-game.ts) takes your place back on a finished season too, and only the new one's Undo is mended (start-spec.ts `placeBack`). [S, if anything still uses it]
 - **`first-evening-walk.js` never ends after a failure,** and the next one waits behind it for good. [XS, test bank]
 
@@ -186,6 +187,18 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 - **Watch from says "Skip to the result" once a held game is over,** "Jump to live" while it's on, and its quarters open as they're played, under "Nothing about the game shows until you start". The user's own journey
   (docs/design-round/spoiler-shield-journey.md), so theirs to say: one line for both ("Skip ahead · shows the score") would hide it. [XS · a question]
 - **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
+
+**742. The first Home of a visit still makes some cards** (2026-12-23). In the week to December 23, 33 people came back to Home after half an hour or more away and nearly every one waited 6 to 21 seconds, release or no
+release, while about 19 cards were made. **The main cause is mended** (server/cards.ts `atRest`): a sport's game never knew it was over, so a week's game long final was made again every six hours for good; it's kept a week now.
+On the copy, the user's Home seven hours on makes 3 of its 35 cards where it made most of them. Left:
+- **A betting line that moves on a season's next game makes every card on that season stale,** its finished weeks' too (0480's trigger on `sports_events.odds`; a card reads only its over/under). Look at a day's log after the
+  release first (`[timing] home ... (35 cards, N made)`): if it's still more than a few, narrow the trigger to the over/under, a migration. [S]
+
+**743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
+"show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
+- **A game with secret roles opens its Players on the first challenge's numbers** ("Shared the reward 2, Contributed to money earned 15,000"), where every other game's opens on what it counts. [XS]
+- **A Survival pool's Players says "Picked 1"** and nothing of who or when: "Picked by 1 of you" would. [XS]
+- **"5 to watch · Results wait until you've seen it"**: it's five, so what's "it"? "each result waits until you've seen its episode". [XS · words]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]

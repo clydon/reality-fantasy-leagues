@@ -169,7 +169,7 @@ export function CallRow(p: {
   const solo = !p.couchId;
   const pickOn = useCallPick(p.couchId, league);
   const ownPick = useOwnPick(league);
-  const s = useGameScore({ id: m.id, at: m.at, state: m.state, final: m.final, called: m.called });
+  const s = useGameScore({ id: m.id, league, at: m.at, state: m.state, final: m.final, called: m.called });
   const open = s.open && !p.hidden;
   const begun = s.started || m.state !== "pre" || !!e.game?.begun;
   const postponed = m.called === "postponed";

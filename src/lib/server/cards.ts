@@ -130,6 +130,25 @@ export const CARDS_FORMAT = 38;
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
 const SIX_HOURS = 6 * 3600_000;
+const DAY = 24 * 3600_000;
+/** How long after its last game a sport's game is at rest (atRest). */
+const REST_AFTER = 2 * DAY;
+/**
+ * How long a card or a kept mark of something still running is served before it's made again whatever else, so a moment nobody named heals itself:
+ * six hours, or a week for one at rest (`last`: when the last of its games started; null, something's still to come). Whatever is written there, a
+ * correction or another game, moves its version and makes it stale at once.
+ */
+export const heldFor = (last: number | null, now: number) => (last !== null && last < now - REST_AFTER ? 7 * DAY : SIX_HOURS);
+/**
+ * When the last of a game's sports games started, once every one up to its end (its season's, with none of its own) is final or was called off; null
+ * while one's still to come, or on a show. The state as it's stored can't say: a sport's finals are stamped on as it's read, so gameOver is false for
+ * good, and a couch's one-week games were made again every six hours long after their week (19 of the user's 35 cards on nearly every first Home of
+ * the week to December 23, 2026: 6 to 21 seconds each).
+ */
+export function atRest(clock: SeasonClock | undefined, end: number | null): number | null {
+  const mine = (clock?.episodes ?? []).filter((e) => end === null || e.n <= end);
+  return mine.length && mine.every((e) => !e.open) && (end === null || mine.some((e) => e.n === end)) ? Math.max(...mine.map((e) => e.last)) : null;
+}
 /** How soon a card one of whose parts threw is made again (homeList): a database blip heals, and a part that throws every time costs a
  *  making every ten minutes, not one a look. */
 const PART_RETRY_MS = 10 * 60_000;
@@ -1403,8 +1422,8 @@ export async function homeList(
   }
   // The view's own instants too (each question's lock, each game's start: the sheet and the lineup read them).
   const moment = nextMoment([s1, s0, list, worked, column ? JSON.parse(column) : null], o.now);
-  // Never more than six hours off while the game runs, nor ten minutes where a part threw, and never final then.
-  const cap = partFailed ? PART_RETRY_MS : running ? SIX_HOURS : null;
+  // Never more than six hours off while the game runs (a week once a sport's game is at rest: atRest), nor ten minutes where a part threw, and never final then.
+  const cap = partFailed ? PART_RETRY_MS : running ? heldFor(atRest(o.clock, StateLogic.endEpisode(s0)), o.now) : null;
   const nextAt = cap === null ? moment : Math.min(moment ?? Infinity, o.now + cap);
   const final = cap === null && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
   return { list, view: column, mark, nextAt, final, kept: !caught, readsLive: partsLive || (sheetMove !== undefined && sheetReadsLive) };
@@ -1423,11 +1442,13 @@ export function resultsOf(state: LeagueState): HomeList["results"] {
 }
 
 /** A season's sports games' starts, for the moments a card's next moment works out from them: each episode's first and last start (of
- *  every game, and of those played: a game called off is no start to sports/pace.ts), and the season's next game. */
+ *  every game, and of those played: a game called off is no start to sports/pace.ts), and the season's next game. And each episode's last start,
+ *  and whether any of its games is still to be final (`open`). */
 export interface SeasonClock {
   next: number | null;
   firsts: number[];
   lasts: number[];
+  episodes?: { n: number; last: number; open: boolean }[];
 }
 
 /** The clocks of these seasons (a season with no sports games has none), in one read, at `now` (cardContexts'). */
@@ -1436,11 +1457,12 @@ export async function seasonClocks(seasonIds: string[], db: Queryable = pool, no
   if (!seasonIds.length) return out;
   const { rows } = await db.query(
     `WITH g AS (
-       SELECT e.season_id, e.episode, e.starts_at, NOT COALESCE(f.state = 'post' AND NOT f.final, false) AS played
+       SELECT e.season_id, e.episode, e.starts_at, NOT COALESCE(f.state = 'post' AND NOT f.final, false) AS played,
+              NOT COALESCE(f.final OR f.state = 'post', false) AS open
          FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
         WHERE e.season_id = ANY($1::uuid[]) AND e.starts_at IS NOT NULL
      )
-     SELECT season_id, extract(epoch FROM min(starts_at)) * 1000 AS first, extract(epoch FROM max(starts_at)) * 1000 AS last,
+     SELECT season_id, episode, bool_or(open) AS open, extract(epoch FROM min(starts_at)) * 1000 AS first, extract(epoch FROM max(starts_at)) * 1000 AS last,
             extract(epoch FROM min(starts_at) FILTER (WHERE played)) * 1000 AS played_first,
             extract(epoch FROM max(starts_at) FILTER (WHERE played)) * 1000 AS played_last,
             extract(epoch FROM min(starts_at) FILTER (WHERE starts_at > $2)) * 1000 AS next
@@ -1449,9 +1471,11 @@ export async function seasonClocks(seasonIds: string[], db: Queryable = pool, no
   );
   const ms = (x: unknown) => (x === null || x === undefined ? null : Number(x));
   for (const r of rows) {
-    const c = out.get(r.season_id) ?? { next: null, firsts: [], lasts: [] };
+    const c = out.get(r.season_id) ?? { next: null, firsts: [], lasts: [], episodes: [] };
     for (const f of [ms(r.first), ms(r.played_first)]) if (f !== null) c.firsts.push(f);
     for (const l of [ms(r.last), ms(r.played_last)]) if (l !== null) c.lasts.push(l);
+    const last = ms(r.last);
+    if (last !== null) c.episodes!.push({ n: Number(r.episode), last, open: !!r.open });
     const next = ms(r.next);
     if (next !== null && (c.next === null || next < c.next)) c.next = next;
     out.set(r.season_id, c);
