@@ -14,6 +14,7 @@ import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
 import { namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment } from "@/lib/sports/moment-table";
+import { countedOnly } from "@/lib/sports/full-lines";
 import { statWords } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
@@ -261,7 +262,7 @@ const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 export function lineAt(id: string, lines: Record<string, Stats>, league: string | null, most = 3): string | null {
   const l = lines[id.replace(/^[a-z]+:/, "")];
   if (!l) return null;
-  const said = statWords(Object.entries(l).filter(([, v]) => typeof v === "number" && v !== 0).map(([key, value]) => ({ key, value })), league);
+  const said = statWords(Object.entries(countedOnly(league, l)).filter(([, v]) => typeof v === "number" && v !== 0).map(([key, value]) => ({ key, value })), league);
   return said ? said.split(" · ").slice(0, most).join(" · ") : null;
 }
 
