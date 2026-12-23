@@ -114,27 +114,29 @@ const check = (ok, what, detail = "") => {
     await amount("all");
     await p.locator("[data-reddit-panel] button[aria-label=Close]").click();
     await p.waitForTimeout(1500);
-    const before = await lines.count();
+    // Its newest, and when it was posted: at All the talk draws the last forty.
+    const newest = async () => Math.max(...(await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))));
+    const before = await newest();
     await p.waitForTimeout(20000);
-    const allAts = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).slice(before).map((t) => Date.now() - t);
+    const allAts = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).filter((t) => t > before).map((t) => Date.now() - t);
     check(allAts.length >= 3 && allAts.every((ago) => ago >= 59_000), `pace: All, every comment as it comes due, a minute behind (${allAts.length} more in 20 s, the newest ${Math.round(Math.min(...allAts) / 1000)} s ago)`);
     // Paused (Live TV, the header's button): nothing more comes, then it carries on from there, the pause's length behind.
     const agesNow = () => lines.evaluateAll((els) => els.map((e) => Date.now() - Number(e.getAttribute("data-reddit-at"))));
     await pauseLive();
     await p.waitForTimeout(1500);
-    const held = await lines.count();
+    const held = await newest();
     await p.screenshot({ path: path.join(OUT, "show-paused.png") });
     await p.waitForTimeout(20000);
-    check((await lines.count()) === held, `pause: Live TV paused 20 s, and no comment came (${held}, ${await lines.count()})`);
+    check((await newest()) === held, "pause: Live TV paused 20 s, and no comment came");
     await p.locator("header [data-watch-pause]").click();
     await p.waitForTimeout(8000);
     const after = Math.min(...(await agesNow()));
-    check((await lines.count()) > held && after >= 80_000, `pause: resumed, they carry on from there (the newest ${Math.round(after / 1000)} s old, not 60)`);
+    check((await newest()) > held && after >= 80_000, `pause: resumed, they carry on from there (the newest ${Math.round(after / 1000)} s old, not 60)`);
     // An ad break isn't a pause: the airing, and its thread, go on.
     await p.locator("header [data-watch-ad]").click();
-    const adAt = await lines.count();
+    const adAt = await newest();
     await p.waitForTimeout(11000);
-    check((await lines.count()) > adAt, "ad break: they keep coming");
+    check((await newest()) > adAt, "ad break: they keep coming");
     await p.locator("header [data-watch-pause]").click();
     // Five minutes behind (the clock set back): read from around there, and said.
     const c0 = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock"));

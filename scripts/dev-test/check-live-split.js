@@ -1,10 +1,10 @@
 // Dev-only: the live view's adjustable split (src/new/ui/live-chat.tsx's seam, shared by a sport's live view and a show's watch
 // along since docs/PLAN-watch-along-split.md W1; the user, 2026-11-29: "we should have the adjustable split"). On a real game that's on now, signed in as new-fixture.js's alex (its up()
-// run when alex isn't there yet, under watch-live.js's lock; nothing real is touched), at --width: the split starts at 60/40;
-// dragging the seam up gives the chat more and the page doesn't move; the share is kept across a reload (on this phone); the arrow
-// keys move it 5 points; a double tap puts it back to 60/40; it never goes past 20/80. Shots in --out.
+// run when alex isn't there yet, under watch-live.js's lock; nothing real is touched), at --width: the split starts at its overview's own
+// height (its stops: live-chat.tsx useStops); dragging the seam up gives the chat its most and the page doesn't move; that's kept across a
+// reload (on this phone); an arrow key goes a stop; dragged to the bottom, the chat keeps a fifth; a double tap puts it back. Shots in --out.
 // --show: the same on a show, new-fixture.js's ZT Survivor 51 with Episode 6 on air 30 minutes in (alex joins the live airing), plus
-// the chat's filter chip on the seam: a tap opens the filter and moves nothing. The season's air time is put back after.
+// Reddit's word on the talk's edge: a tap opens its panel and moves nothing. The season's air time is put back after.
 //
 //   node scripts/dev-test/check-live-split.js [--game=football/nfl:401873086] [--width=390] [--out=<dir>]
 //   node scripts/dev-test/check-live-split.js --show [--width=390] [--out=<dir>]
@@ -106,13 +106,13 @@ async function gameNow() {
     p.evaluate(() => {
       const t = document.querySelector("[data-live-top]").getBoundingClientRect().height;
       const c = document.querySelector("[data-sport-chat], [data-watch-chat]").parentElement.getBoundingClientRect().height;
-      return { share: Math.round((100 * t) / (t + c)), value: Number(document.querySelector("[data-live-split]").getAttribute("data-live-split")), scrollY: window.scrollY };
+      return { share: Math.round((100 * t) / (t + c)), value: document.querySelector("[data-live-split]").getAttribute("data-live-split"), scrollY: window.scrollY };
     });
   const shot = (n) => p.screenshot({ path: path.join(OUT, `${n}.png`) });
 
   const s0 = await share();
   await shot("1-start");
-  check(Math.abs(s0.share - 60) <= 3 && s0.value === 60, "it starts at 60/40", s0);
+  check(s0.value === "Overview" && s0.share < 60, "it starts at the overview's own height", s0);
 
   const box = await seam.boundingBox();
   const y = box.y + box.height / 2;
@@ -123,9 +123,7 @@ async function gameNow() {
   await p.waitForTimeout(600);
   const s1 = await share();
   await shot("2-dragged-up");
-  const fingerAt = await p.evaluate(() => document.querySelector("[data-live-split]").getBoundingClientRect());
-  check(s1.share < s0.share - 10, "dragging the seam up 150 px gives the chat more", s1);
-  check(Math.abs(fingerAt.y + fingerAt.height / 2 - (y - 150)) <= 4, "the seam ends under the finger", { seam: Math.round(fingerAt.y + fingerAt.height / 2), finger: y - 150 });
+  check(s1.share < s0.share - 5 && s1.value === "Chat largest", "dragging the seam up gives the chat its most", s1);
   check(s1.scrollY === s0.scrollY, "the page doesn't move", { before: s0.scrollY, after: s1.scrollY });
 
   await p.reload({ waitUntil: "load" });
@@ -139,7 +137,7 @@ async function gameNow() {
   await p.keyboard.press("ArrowDown");
   await p.waitForTimeout(300);
   const s3 = await share();
-  check(s3.value === s2.value + 5, "ArrowDown gives the game 5 more", s3);
+  check(s3.value === "Overview", "ArrowDown gives the top a stop more", s3);
 
   const b2 = await seam.boundingBox();
   await p.mouse.move(W / 2, b2.y + b2.height / 2);
@@ -149,13 +147,13 @@ async function gameNow() {
   await p.waitForTimeout(400);
   const s4 = await share();
   await shot("3-dragged-down");
-  check(s4.value === 80, "dragged to the bottom, it stops at 80/20", s4);
+  check(s4.value === "Overview open" && s4.share <= 88, "dragged to the bottom, the chat keeps its fifth", s4);
 
   await seam.dblclick();
   await p.waitForTimeout(400);
   const s5 = await share();
   await shot("4-reset");
-  check(s5.value === 60 && Math.abs(s5.share - 60) <= 3, "a double tap puts it back to 60/40", s5);
+  check(s5.value === "Overview" && Math.abs(s5.share - s0.share) <= 2, "a double tap puts it back", s5);
 
   if (SHOW) {
     // Reddit's word sits on the talk's edge, under the seam: a tap opens its panel, a tap outside closes it, and the split doesn't move.
@@ -164,7 +162,7 @@ async function gameNow() {
     const panel = await p.locator("[data-reddit-panel]").waitFor({ timeout: 3000 }).then(() => true, () => false);
     await shot("5-reddit");
     const s6 = await share();
-    check(panel && s6.value === s5.value, "a tap on Reddit's word opens its panel and moves nothing", s6);
+    check(panel && s6.value === s5.value && s6.share === s5.share, "a tap on Reddit's word opens its panel and moves nothing", s6);
     await p.mouse.click(W / 2, 200);
     check(await p.locator("[data-reddit-panel]").waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false), "a tap outside closes it");
   }
