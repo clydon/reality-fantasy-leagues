@@ -76,7 +76,7 @@ async function look(db) {
   try {
     for (const [i, p] of rows.entries()) {
       const token = crypto.randomBytes(24).toString("base64url");
-      await db.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now(), now())`, [crypto.randomUUID(), token, p.id]);
+      await db.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '3 days', now(), now())`, [crypto.randomUUID(), token, p.id]);
       tokens.push(token);
       const sig = crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64");
       const headers = { cookie: `better-auth.session_token=${encodeURIComponent(`${token}.${sig}`)}` };
