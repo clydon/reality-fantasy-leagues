@@ -77,7 +77,7 @@ export function Door({ me, onMe, offer, onPlay, code }: { me: Me | null; onMe: (
                 </b>
                 <span className="mt-2 flex items-center gap-2 text-body-small font-semibold">
                   {live && <Dot />}
-                  {live ? lead.when : lead.mode === "back" ? `${lead.when}, played back` : lead.when}
+                  {live ? lead.when : lead.mode === "back" ? `${lead.when}, play by play` : lead.when}
                 </span>
               </div>
             )}
@@ -87,7 +87,7 @@ export function Door({ me, onMe, offer, onPlay, code }: { me: Me | null; onMe: (
             data="play"
             disabled={!lead}
             title={offer?.going != null ? "Carry on" : "Play"}
-            line={!lead ? "Finding a game" : offer?.going != null ? `Where you left it, with ${offer.going} points` : live ? "Straight in, with six computers" : "From the start, in about 20 minutes"}
+            line={!lead ? "Finding a game" : offer?.going != null ? `Where you left it, with ${offer.going} points` : live ? "Straight in, beside your TV or without it" : "20 minutes. Drawn, not video"}
             end={lead ? <ChevronRight className="size-7" strokeWidth={2.75} aria-hidden /> : undefined}
           />
           {lead && <button type="submit" tabIndex={-1} aria-hidden data-lead-picture className="absolute inset-x-0 top-0 h-[104px]" />}

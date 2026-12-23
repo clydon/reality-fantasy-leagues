@@ -3,6 +3,7 @@
 // gameyourshow.com/play (docs/PLAN-guests.md, slice 1): the door, a game, how you did. One page, no server of ours: what's on comes from ESPN, what's
 // yours stays on the phone. Which game you're in is in the address (#401873137), so Back leaves it, a reload comes back to it and a link opens it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { gameDay, nextOn, onNow, playedBack, weeksOf, type Board, type Card } from "./board";
 import { Door, type Offer } from "./door";
 import { End } from "./end";
@@ -122,6 +123,13 @@ export function App() {
     }
   }, []);
 
+  /** The game that leads the door, till it can't be played or you come back to it: a list that comes later never changes what's under a thumb. */
+  const [held, setHeld] = useState<string | null>(null);
+  useEffect(() => {
+    const back = () => document.visibilityState === "visible" && setHeld(null);
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
   const offer = useMemo<Offer | null>(() => {
     if (!list || event) return null;
     const live = [...list.live];
@@ -129,10 +137,11 @@ export function App() {
     // One you're in the middle of leads, if it can still be played.
     const saved = lastGame();
     const going = saved && (saved.mode === "live" ? live.find((c) => c.event === saved.event) : [...list.back, ours()].find((c) => c.event === saved.event));
-    const lead = going || live[0] || back[0];
+    const lead = going || [...live, ...back].find((c) => c.event === held) || live[0] || back[0];
     const rest = (xs: Card[]) => xs.filter((c) => c.event !== lead.event);
     return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: list.next.slice(0, live.length ? 2 : 3) };
-  }, [list, event]);
+  }, [list, event, held]);
+  if (event ? held : offer?.lead && offer.lead.event !== held) setHeld(event ? null : offer!.lead!.event);
 
   return (
     <MeContext value={me}>
@@ -191,10 +200,10 @@ function Missing({ early, own, onOwn, onRetry, onLeave }: { onRetry: () => void;
   return (
     <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
       <h1 className="type-title gl-54">{early ? "It hasn’t started" : "That one isn’t coming through"}</h1>
-      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? "Come back at kickoff. There’s one to play till then." : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. This one’s already here."}</p>
-      {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} />}
+      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? "Come back at kickoff. There’s one to play till then." : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
+      {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        {[["Try it again", onRetry] as const, ["Back to the start", onLeave] as const].map(([say, run]) => (
+        {[["Try it again", onRetry] as const, ["Pick another game", onLeave] as const].map(([say, run]) => (
           <button key={say} type="button" onClick={run} className="nd-press h-12 rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
             {say}
           </button>

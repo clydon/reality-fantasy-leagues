@@ -168,7 +168,7 @@ RUN.back = async () => {
           await tap(s.page, "[data-mid-answer]", asks % 2);
           if (asks % 5 === 0) await tap(s.page, '[data-mid-size="40"]').catch(() => {});
           moments[x.ask.ask] = reached;
-        } else if (asks % 2) await tap(s.page, '[data-act="Let it go"]');
+        } else if (asks % 2) await tap(s.page, '[data-act="Skip this one"]');
       }
       if (key !== last && x.play === "result") {
         results++;
@@ -212,7 +212,7 @@ RUN.back = async () => {
 };
 
 /** A live game from a moment of it, to `to` or the end; `each` is told of every look. */
-async function watchLive(s, { until = null, each = async () => {}, answer = (n) => n % 3 !== 0, step = 2000 } = {}) {
+async function watchLive(s, { until = null, each = async () => {}, answer = (n) => n % 3 !== 0, step = 4000 } = {}) {
   let x = await look(s.page);
   let [last, asks] = ["", 0];
   for (let i = 0; i < 9000 && x.at === "game"; i++) {
@@ -524,7 +524,7 @@ RUN.door = async () => {
     for (const p of Object.values(sides.people)) if (page.includes(p.name)) ok(false, "door-tells-nothing: no player's named on it", p.name);
   }
   // No number on it but the clock's, a day's and what it promises.
-  const numbers = words.replace(/\b(1st|2nd|3rd|4th) quarter\b/g, "").replace(/\d{1,2}(:\d\d)? [AP]M/g, "").replace(/about 20 minutes|six|December \d+|Dec \d+/g, "").match(/\d+/g) ?? [];
+  const numbers = words.replace(/\b(1st|2nd|3rd|4th) quarter\b/g, "").replace(/\d{1,2}(:\d\d)? [AP]M/g, "").replace(/20 minutes|December \d+|Dec \d+/g, "").replace(/20 minutes/, "").match(/\d+/g) ?? [];
   ok(!numbers.length, "door-tells-nothing: no other number's on it", numbers.join());
   ok(!/\b(close|comeback|overtime|thriller|upset|won|beat|lead(s|ing)?|down to)\b/i.test(words), "door-tells-nothing: nor a word that hints", words);
   ok(!/\b\d{1,2}\s?[-–]\s?\d{1,2}\b/.test(files.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, "")), "door-tells-nothing: nor in the page's file");

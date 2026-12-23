@@ -32,15 +32,20 @@ export function End({ game: g, now, me, next, onAgain, onDoor }: { game: Alone; 
   const level = won.place == null;
   const colour = ((c) => (c === "#cfc8bb" ? "#7c86a3" : c))((won.you ? me?.colour : COMPUTERS.find((c) => c.id === won.who)?.colour) ?? "#39435a");
   const name = (r: typeof won) => (r.you ? calledOf(me) : r.name);
+  const [away, home] = g.facts.sides;
+  const final = [away, home].map((s) => g.plays[g.plays.length - 1]?.score[s.id] ?? 0);
   const what = g.mode === "live" ? "the night" : "this one";
   return (
-    <main data-end className="absolute inset-0 overflow-y-auto overscroll-contain bg-[#06080c] text-white" tabIndex={-1}>
-      <section data-podium className="relative isolate flex min-h-[min(100svh,760px)] flex-col overflow-hidden px-4 pb-4 pt-[calc(28px+env(safe-area-inset-top,0px))]">
+    <main data-end className="absolute inset-0 overflow-y-auto overscroll-contain bg-[#06080c] text-white outline-none" tabIndex={-1}>
+      <section data-podium className="relative isolate flex min-h-[min(calc(100svh-84px),660px)] flex-col overflow-hidden px-4 pb-4 pt-[calc(28px+env(safe-area-inset-top,0px))]">
         <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(170deg, ${colourField(colour, "lit")}, ${colourField(colour, "rest")} 62%, #06080c)` }} />
         <h1 className="type-title">
           <Fit max={104}>{level ? "All level" : name(won)}</Fit>
           {!level && <span className="gl-44 mt-1.5 block">wins {what}</span>}
         </h1>
+        <p className="mt-3 text-body font-semibold text-white/85" data-final={final.join("-")}>
+          {g.off ? "Called off" : "Final"}: {away.short} {final[0]}, {home.short} {final[1]}
+        </p>
         <div className="mx-auto mt-auto flex w-full items-end gap-1.5 pt-6" aria-hidden>
           {STAND.map((s) => {
             const r = table[s.at];
@@ -97,18 +102,17 @@ export function End({ game: g, now, me, next, onAgain, onDoor }: { game: Alone; 
 /** "Monday’s game" in the middle of a line. */
 const lower = (s: string) => s.replace(/^The /, "the ");
 
-/** Your points after each question, over the middle of the table; and the one you had that fewest of them did. */
+/** Your points after each question, over the middle of the computers'; and the one you had that fewest of them did. */
 function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number }) {
-  const ids = useMemo(() => [YOU, ...COMPUTERS.map((c) => c.id)], []);
   const steps = useMemo(
     () =>
       calls.map((c, k) => {
         const done = calls.slice(0, k + 1);
-        const banks = ids.map((id) => ledgerOf(done, id).bank).sort((a, b) => a - b);
+        const banks = COMPUTERS.map((c) => ledgerOf(done, c.id).bank).sort((a, b) => a - b);
         const mine = c.answers.find((x) => x.you);
         return { bank: ledgerOf(done, YOU).bank, mid: banks[Math.floor(banks.length / 2)], right: mine && !c.off ? !!c.right?.includes(mine.answer) : null };
       }),
-    [calls, ids]
+    [calls]
   );
   const best = useMemo(() => {
     const of = calls.flatMap((c, k) => {
@@ -117,7 +121,7 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
     });
     return of.sort((a, b) => a.pc - b.pc || a.others - b.others)[0] ?? null;
   }, [calls]);
-  const [W, H, L, R, T, B] = [358, 168, 8, 84, 14, 14];
+  const [W, H, L, R, T, B] = [358, 168, 8, 106, 14, 14];
   const pts = [{ bank: START, mid: START, right: null as boolean | null }, ...steps];
   const all = pts.flatMap((p) => [p.bank, p.mid]);
   const [min, max] = [Math.min(...all) - 12, Math.max(...all) + 12];
@@ -140,7 +144,7 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
       <p className="gl-20 mt-2 font-semibold" data-right={`${right}/${of}`}>
         {right} of {of} right
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points after each of ${calls.length} questions, from 200 to ${end.bank}. The middle of the table ended on ${end.mid}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points after each of ${calls.length} questions, from 200 to ${end.bank}. The middle one of the computers ended on ${end.mid}`}>
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />
         <path d={line("bank")} fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => i > 0 && p.right != null && <circle key={i} cx={x(i)} cy={y(p.bank)} r={5} fill={p.right ? "var(--good)" : "#06080c"} stroke={p.right ? "#06080c" : "#fff"} strokeWidth="2" />)}
@@ -148,7 +152,7 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
           You {end.bank}
         </text>
         <text x={W - R + 9} y={apart[1] + 5} className="text-body-small" fill="rgba(255,255,255,.72)">
-          Middle {end.mid}
+          Computers {end.mid}
         </text>
       </svg>
       {a && v && best && (

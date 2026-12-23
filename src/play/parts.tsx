@@ -79,7 +79,11 @@ export function Sheet({ open, onClose, title, line, children }: { open: boolean;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // Its name first, not the button that closes it.
+      d.querySelector("h2")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   const top = {
@@ -111,7 +115,7 @@ export function Sheet({ open, onClose, title, line, children }: { open: boolean;
             <i aria-hidden className="mx-auto mb-1.5 mt-2.5 block h-1 w-10 rounded-full bg-input" />
             <div className="flex items-start justify-between gap-3 px-4 pb-2.5 pt-1">
               <div className="min-w-0">
-                <h2 className="type-sheet-title">{title}</h2>
+                <h2 tabIndex={-1} className="type-sheet-title outline-none">{title}</h2>
                 {line && <p className="type-sub mt-[5px] font-medium text-muted-foreground">{line}</p>}
               </div>
               <button type="button" aria-label="Close" onClick={onClose} className="-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
