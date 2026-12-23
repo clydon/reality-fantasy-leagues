@@ -143,10 +143,6 @@ Done: how a thread is found and read, measured on real ones (2026-12-22, branch 
   by its time of day: its place in the episode would count the ads and read ahead of you).
 - ~~Vercel needs `REDDIT_CLIENT_ID` and `REDDIT_USER_AGENT`~~: both in Vercel's Production since 2026-11-29 (the user added them).
 
-- check-sport-live.js is behind the sports view (2026-12-22, found while fixing its Reddit lines): its recording is from September, and since
-  2026-12-21 a game watched live shows only what's posted now, so none of the stand-in's comments come until it's synced back (five
-  lines); the way in from the league's sheet, the Pick'em card, the 60/40 split and the held tables are older designs' (five more). For
-  whoever next works on the sports view: a recording moved to today would mend the first five.
 - check-new-watch-along.js waits for Tonight's old Watch along card (`data-watch-card`), which Tonight hasn't drawn since d91c6807:
   it throws there, after its API checks pass (seen 2026-11-29; not this plan's).
 - Behind live, your games' cards hold their tables: the phone could score them at your moment (sports/points.ts livePoints, the

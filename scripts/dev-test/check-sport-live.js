@@ -148,12 +148,11 @@ const check = (ok, what, detail = "") => {
     check(share > 0.52 && share < 0.68, `split: the game about 60% (${Math.round(share * 100)}%)`);
     await wide("live");
     await shot("live");
-    // (The row over the feed, the overview's, stays put and covers this button where the feed starts: told, not tapped.)
-    await p.locator("[data-sport-all]").dispatchEvent("click");
+    await p.locator("[data-sport-all]").click();
     const lines = await p.locator("[data-sport-feed] [data-sport-play][data-scored]").count();
     check(lines >= 1 && Math.abs(lines - scoredSoFar) <= 1 && (await p.locator("[data-sport-feed] [data-sport-play]").count()) === lines, `feed: Just the scores, the scores as lines (${lines})`);
     await shot("scores");
-    await p.locator("[data-sport-all]").dispatchEvent("click");
+    await p.locator("[data-sport-all]").click();
     check((await p.locator("[data-sport-feed] [data-sport-play]").count()) === every, "feed: and back to every play");
 
     // The chat (the user, 2026-11-29): Reddit's game threads come into it a comment at a time, none buried, deleted or unmasked.
