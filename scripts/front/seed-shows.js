@@ -4,6 +4,8 @@
 //
 //   node scripts/front/seed-shows.js [--library=<researched seasons, a JSON list: name, season, start, end, tvmazeId, front>]
 //                                                    (their dates win over TVmaze's, their order leads, and shows only they have join the wall)
+//   ... --front=<folder>                             the library's own folder for this page (scripts/library.js front): seasons.json and casts.json. A season that's
+//                                                    coming brings its own poster, so none says last season's name; its casts go to casts.json for casts.py
 //   node scripts/front/seed-shows.js                 writes src/front2/shows.json, and the posters it needs to .ui-atlas/front2/tv (then pictures.py --tv)
 //   node scripts/front/seed-shows.js --check [--on=2027-02-01] [--file=<shows.json>]
 //                                                    says what the page leads with on that day, and exits 1 when nothing's on now or starting within a month
@@ -68,6 +70,9 @@ async function rule() {
   const looks = fs.existsSync(path.join(MADE, "tv", "looks.json")) ? JSON.parse(fs.readFileSync(path.join(MADE, "tv", "looks.json"), "utf8")) : {};
   const today = day(new Date());
   const known = arg("library", "") ? JSON.parse(fs.readFileSync(arg("library", ""), "utf8")) : [];
+  const front = arg("front", "");
+  const own = front ? JSON.parse(fs.readFileSync(path.join(front, "seasons.json"), "utf8")) : [];
+  known.push(...own);
   // A show only the research has: its name, its kind by where it was put, and its poster.
   const mine = new Set(Object.values(LIST).map(([id]) => id));
   for (const s of known) {
@@ -105,15 +110,18 @@ async function rule() {
       const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^\d+\.webp$/.test(f)).sort((a, b) => parseInt(a) - parseInt(b)) : [];
       if (files.length >= 12) s.cast = files.slice(0, 12).map((f) => `a/cast/${key}-${s.n}/${f}`);
     }
-    const front = told.map((s) => s.front).filter(Boolean).sort((a, b) => a - b)[0];
+    const first = told.map((s) => s.front).filter(Boolean).sort((a, b) => a - b)[0];
     const jpg = path.join(MADE, "tv", `${key}.jpg`);
-    if (t.image && !fs.existsSync(jpg)) fs.writeFileSync(jpg, Buffer.from(await (await fetch(t.image.medium ?? t.image.original)).arrayBuffer()));
+    // The season that's coming, in its own picture.
+    const next = own.find((s) => s.tvmazeId === id && s.start > today && s.poster);
+    if (next) fs.writeFileSync(jpg, Buffer.from(await (await fetch(next.poster.replace("/t/p/w500/", "/t/p/w342/"))).arrayBuffer()));
+    else if (t.image && !fs.existsSync(jpg)) fs.writeFileSync(jpg, Buffer.from(await (await fetch(t.image.medium ?? t.image.original)).arrayBuffer()));
     const w = SHOWS[key];
     const has = STALE.has(key) ? null : where[key];
     const a = (f) => (fs.existsSync(path.join(MADE, "a", f)) ? `a/${f}` : undefined);
     const words = w && Object.fromEntries(["lines", "who", "one", "ask", "gone", "score", "bingo", "say", "chat"].map((k) => [k, w[k]]));
     shows.push({
-      key, name: called ?? w?.name ?? t.name, kind, ...(front ? { front } : {}), ...(TURN[key] ? { turn: TURN[key] } : {}), seasons,
+      key, name: called ?? w?.name ?? t.name, kind, ...(first ? { front: first } : {}), ...(TURN[key] ? { turn: TURN[key] } : {}), seasons,
       art: { poster: a(`${key}.small.webp`), ...(has ? { near: a(`${key}.near.s.webp`), nearWide: a(`${key}.near.webp`), far: a(`${key}.far.webp`), wide: a(`${key}.wide.webp`), size: [has.w, has.h], at: has.near, over: { severance: -0.17, survivor: 0.02, bakeoff: 0.1, taskmaster: -0.02, pitt: -0.1, hellskitchen: 0 }[key] ?? 0 } : { big: a(`${key}.big.webp`) }) },
       look: w ? { c: w.colour, deep: w.deep, glow: w.glow } : looks[key],
       ...words,
@@ -122,8 +130,16 @@ async function rule() {
     console.log(`${key}: ${seasons.map((s) => `${s.n} ${s.from} ${s.to ? `over ${s.to}` : `next ${(s.dates ?? []).find((d) => d >= today) ?? "?"}`}`).join(", ") || "no season within a year"}${has ? ", cut out" : ""}`);
     await new Promise((r) => setTimeout(r, 300));
   }
-  // The game on: no show, and it's on every week there's a season.
-  shows.splice(5, 0, { key: "nfl", name: "NFL Sundays", kind: "sport", lines: ["NFL", "Sundays"], seasons: [{ from: "2026-09-10", dates: Array.from({ length: 19 }, (_, i) => plus("2026-12-20", i * 7)).filter((d) => d <= "2027-02-14") }], art: { far: "a/night-football.webp", wide: "a/night-football.webp" }, look: { c: "#2f7d3a", deep: "#06120c", glow: "#d9f27a" } });
+  if (front) {
+    const file = path.join(MADE, "casts.json");
+    const casts = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+    for (const [at, list] of Object.entries(JSON.parse(fs.readFileSync(path.join(front, "casts.json"), "utf8")))) {
+      const [id, n] = at.split("-").map(Number);
+      const key = Object.keys(LIST).find((k) => LIST[k][0] === id);
+      if (key && !casts[`${key}-${n}`]) casts[`${key}-${n}`] = list;
+    }
+    fs.writeFileSync(file, JSON.stringify(casts, null, 1));
+  }
   fs.writeFileSync(FILE, JSON.stringify({ v: 1, made: today, shows }, null, 1) + "\n");
   console.log(`${shows.length} shows`);
 })();

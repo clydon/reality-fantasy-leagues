@@ -1,6 +1,6 @@
 // The shows' worlds, behind the whole page: each one's picture, its name and its people, each at its own depth. The page is a row of stops, each a show's, and
 // the next show's world comes in over the last on the house's slant, exactly as far as you've scrolled.
-import { $, $$, both, clamp, fade, make, mix, put, reduce, wideScreen } from "../kit/kit.js";
+import { $, $$, both, clamp, fade, make, mix, put, reduce, shortScreen, wideScreen } from "../kit/kit.js";
 import { own, side } from "../kit/marks.js";
 
 export const worlds = $(".worlds");
@@ -24,7 +24,7 @@ export function world(s) {
     ${far ? `<img class="w-far" src="${far}" alt="">` : `<div class="w-far w-beams"></div>`}
     <div class="w-light"></div>
     <div class="w-name cap"><span class="turn">Turn</span><em class="when"></em>${s.lines.map(() => `<span class="big"></span>`).join("")}</div>
-    ${near ? `<img class="w-near" src="${near}" alt="">` : !s.lines.length ? "" : s.kind === "sport" ? `<div class="w-near w-sides">${side("BUF")}${side("DEN")}</div>` : `<div class="w-near w-own">${own(s)}</div>`}
+    ${near ? `<img class="w-near" src="${near}" alt="">` : !s.lines.length ? "" : s.kind === "sport" ? `<div class="w-near w-sides">${s.pair.map((k) => side(s.league, k)).join("")}</div>` : `<div class="w-near w-own">${own(s)}</div>`}
     <div class="w-foot"></div>
     <div class="w-veil"></div>
   </div>`);
@@ -37,7 +37,7 @@ export function world(s) {
 export function set(el, s) {
   let y = wide ? 176 : 104;
   $$(".big", el).forEach((x) => {
-    const size = fit(x, wide ? innerWidth * 0.5 : innerWidth - 32, wide ? 210 : s.lines.length > 1 ? 132 : 150);
+    const size = fit(x, wide ? innerWidth * 0.5 : innerWidth - 32, wide ? 210 : s.lines.length > 1 ? (shortScreen() && s.kind === "sport" ? 88 : 132) : 150);
     x.style.top = `${y}px`;
     y += size * 0.83;
   });
@@ -48,9 +48,9 @@ export function set(el, s) {
   if (!s.art?.near) {
     // The letters have what's between the name's foot and "into a game", in its middle.
     const two = s.kind === "sport";
-    const box = wide ? H() * 0.62 : H() * 0.66 - y;
+    const box = wide ? H() * 0.62 : H() * 0.66 - y - ($(".y-line") ? 58 : 0);
     const w = wide ? innerWidth * (two ? 0.36 : 0.44) : Math.min(innerWidth * (two ? 0.74 : 0.9), box / (two ? 1.2 : 0.8));
-    return Object.assign(near.style, { width: `${w}px`, height: "auto", top: `${wide ? H() * 0.2 : y + (box - w * (two ? 1.16 : 0.75)) / 2}px`, left: `${wide ? innerWidth * 0.52 : (innerWidth - w) / 2}px` });
+    return Object.assign(near.style, { width: `${w}px`, height: "auto", top: `${wide ? H() * 0.2 : y + (box - w * (two ? 1.16 : 0.75)) / 2}px`, left: `${wide ? innerWidth * (two ? 0.57 : 0.52) : (innerWidth - w) / 2}px` });
   }
   const [, , nw, nh] = s.art.at;
   const shape = (s.art.size[0] * nw) / (s.art.size[1] * nh);

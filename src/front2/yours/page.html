@@ -1,7 +1,7 @@
 <title>Yours</title>
 <link rel="preload" href="a/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>/*css*/</style>
-<noscript><style>.y-part{height:auto!important}.pin{height:auto;position:static}.y-say,.y-kinds>div,.y-diy,.y-count,.y-whole{position:static!important;padding:30px 16px 0}.y-bar,.y-strips,.y-day,.y-clock,.s-card,.s-line,.y-rows{display:none}</style></noscript>
+<noscript><style>.y-part{height:auto!important}.pin{height:auto;position:static}.y-say,.y-kinds>div,.y-diy,.y-count,.y-whole{position:static!important;padding:30px 16px 0}.y-bar,.y-strips,.y-day,.y-clock,.s-card,.s-line,.y-rows,.c-rail,.q-box,.g-scene{display:none}</style></noscript>
 {{top}}
 <main id="page">
   <h1 class="k-sr">Turn any show into a game</h1>
@@ -11,10 +11,13 @@
     <p class="cap y-into" aria-hidden="true">into a game.</p>
     <form class="y-ask">
       <div class="y-field">
-        <input id="show" aria-label="Name a show, any show" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" maxlength="34" placeholder="Type any show. Any at all">
-        <button type="submit" class="y-make" aria-label="See it as a game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg></button>
+        <input id="show" aria-label="Name a show, or type a friend’s code" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" maxlength="34" placeholder="Any show, or a friend’s code">
+        <button type="submit" class="y-make" aria-label="See it as a game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" /></svg><b>Join</b></button>
       </div>
-      <p class="y-how"><b>Guess what happens. See which friend was right.</b> Our AI sets up any show, or you can. Free.</p>
+      <div class="y-under">
+        <p class="y-how"><b>Guess what happens. See which friend was right.</b> Our AI sets up any show, or you can. Free.</p>
+        <button type="button" class="y-or" hidden></button>
+      </div>
       <div class="y-doors">
         <a class="k-go" href="https://gameyourshow.com/start/1" data-door="start">{{start}}</a>
         <a class="k-alt" href="https://gameyourshow.com/play" data-door="play">Play now, no account</a>
@@ -22,13 +25,13 @@
     </form>
   </section>
 
-  <!-- How many: posters flowing past, then one that isn't there, typed. -->
+  <!-- How many: posters flowing past, and games' letters among them; then one that isn't there, typed. -->
   <section class="y-part y-wall" data-part="wall">
     <div class="pin">
       <div class="y-rows" aria-hidden="true"></div>
       <div class="y-say">
         <h2 class="cap">Literally any show.</h2>
-        <p>Competition, dating, baking, drama. What’s on tonight and what ended years ago.</p>
+        <p>Competition, dating, baking, drama, sports. What’s on tonight and what ended years ago.</p>
       </div>
       <div class="y-notin">
         <p class="cap">Not here? Type it. It still works.</p>
@@ -42,66 +45,10 @@
     <div class="pin">
       <div class="y-say">
         <h2 class="cap">Our AI read up on <span data-of>it</span>.</h2>
-        <p>Who’s in it, what can happen, and what every moment’s worth. Change any of it.</p>
+        <p data-made>Who’s in it, what can happen, and what every moment’s worth. Change any of it.</p>
       </div>
       <ol class="y-scores"></ol>
-      <p class="y-diy"><b>Rather do it yourself?</b> We write the question, any free AI chat answers it, you paste that in.</p>
-    </div>
-  </section>
-
-  <!-- Your own pace: four friends, four strips of one picture. It's whole when everybody's seen it. -->
-  <section class="y-part y-pace" data-part="pace">
-    <div class="pin">
-      <div class="y-strips" aria-hidden="true"></div>
-      <div class="y-day" aria-hidden="true"><b class="wide"></b></div>
-      <div class="y-say">
-        <h2 class="cap">Watch it whenever.</h2>
-        <p>Everybody’s on their own episode. Scores, standings and chat stay shut for you until you’ve seen it.</p>
-      </div>
-      <p class="y-whole cap">Nobody waited.<br>Nobody got spoiled.</p>
-    </div>
-  </section>
-
-  <!-- Watch along: the clock's under your thumb. -->
-  <section class="y-part y-along" data-part="along">
-    <div class="pin">
-      <div class="y-say">
-        <h2 class="cap">The comments waited.</h2>
-        <p>Three days late? What your friends said still lands on its minute, and so does Reddit. Not playing? Just watch.</p>
-      </div>
-      <div class="y-talk"></div>
-      <div class="y-clock" aria-hidden="true"><b class="wide">0:00</b><i><u></u></i></div>
-    </div>
-  </section>
-
-  <!-- Your night. -->
-  <section class="y-part y-night" data-part="night">
-    <div class="n-box">
-      <div class="n-ask">
-        <h2 class="cap">No peeking till you ask.</h2>
-        <p>Our AI adds up the points after each episode, or one of you does. Either way, the last word is yours.</p>
-        <button type="button" class="n-go k-press" data-night>Show me how I did</button>
-      </div>
-      <div class="n-bars" aria-hidden="true"><i></i><i></i><i></i></div>
-      <div class="n-slide"><p class="n-kick">You called it</p><b class="cap n-big" data-gone>Went home</b><p class="n-small">Only you and Maya saw it coming</p></div>
-      <div class="n-slide"><p class="n-kick">Your night</p><b class="wide n-num">+14</b><p class="n-small">Your best of the season</p></div>
-      <div class="n-slide"><p class="n-kick">And that puts you</p><b class="cap n-big">First.</b><ol class="n-table"></ol></div>
-    </div>
-  </section>
-
-  <!-- A season that hasn't started: there's plenty to do before it does. -->
-  <section class="y-part y-soon" data-part="soon">
-    <div class="pin">
-      <div class="y-say">
-        <h2 class="cap"><span data-of>It</span> starts <span data-date>soon</span>.</h2>
-        <p>Set it up now and be ready on night one.</p>
-      </div>
-      <p class="y-days" aria-hidden="true"><b class="wide" data-days>21</b><span class="cap">days to go</span></p>
-      <ul class="y-todo">
-        <li><b>Gather your couch.</b> One link, and they’re in.</li>
-        <li><b>Choose your game.</b> It’s ready when the show is.</li>
-        <li><b>Guess the winner early.</b> Before anybody’s even met.</li>
-      </ul>
+      <p class="y-diy" data-diy><b>Rather do it yourself?</b> We write the question, any free AI chat answers it, you paste that in.</p>
     </div>
   </section>
 
@@ -111,7 +58,7 @@
       <div class="y-kinds"></div>
       <div class="y-deal" aria-hidden="true"></div>
       <div class="y-count">
-        <p class="cap"><span>Over</span><b class="wide">5,000</b><span>ways to play Survivor alone.</span></p>
+        <p class="cap"><span>Over</span><b class="wide">5,000</b><span>ways to play.</span><span>That’s just Survivor.</span></p>
         <p class="y-then"><b>Then change the points.</b> Then change the show.</p>
       </div>
     </div>
@@ -135,13 +82,10 @@
     </div>
   </section>
 
-  <!-- Sports. -->
+  <!-- Sports: a league at a time, the one that's in season first. -->
   <section class="y-part y-sport" data-part="sport">
     <div class="pin">
-      <div class="m-field">
-        <button type="button" class="m-half a" data-team="Buffalo" data-side="BUF" aria-label="Buffalo" aria-pressed="false"><span class="m-mark" aria-hidden="true"></span></button>
-        <button type="button" class="m-half b" data-team="Denver" data-side="DEN" aria-label="Denver" aria-pressed="false"><span class="m-mark" aria-hidden="true"></span></button>
-      </div>
+      <div class="m-fields"></div>
       <p class="m-bug"><i class="num">?</i>Score’s kept for you<i class="num">?</i></p>
       <div class="y-say">
         <h2 class="cap">Works for sports, too.</h2>
@@ -151,13 +95,115 @@
     </div>
   </section>
 
-  <!-- The couch. -->
-  <section class="y-part y-couch" data-part="couch">
-    <div class="y-say">
-      <h2 class="cap">Same friends. Every show.</h2>
-      <p>Your couch is one place for everything you all watch: what’s on, what’s coming, and who’s got to where.</p>
+  <!-- The party game: a real question, everybody choosing, the points landing. -->
+  <section class="y-part y-party" data-part="party">
+    <div class="pin">
+      <div class="y-say g-alone">
+        <h2 class="cap">Play one right now.</h2>
+        <p>Call what happens next in a real football game, against six computers. No account: you’re playing in ten seconds.</p>
+      </div>
+      <div class="y-say g-rooms">
+        <h2 class="cap">Send four letters.</h2>
+        <p>Your friends type them and they’re in, each on their own phone. No accounts.</p>
+        <p class="g-code" aria-label="A room’s letters"><b class="cap">K</b><b class="cap">Q</b><b class="cap">R</b><b class="cap">M</b></p>
+      </div>
+      <div class="g-scene">
+        <div class="g-card">
+          <div class="g-ask"><small>Denver at Las Vegas, two minutes to halftime</small><b class="cap">A touchdown before halftime?</b></div>
+          <b class="g-came cap">Touchdown!</b>
+          <div class="g-says">
+            <button type="button" data-say="yes"><b class="cap">Yes</b><small>Right wins 27</small></button>
+            <button type="button" data-say="no"><b class="cap">No</b><small>Right wins 15</small></button>
+          </div>
+        </div>
+        <div class="g-pets" aria-hidden="true"></div>
+      </div>
+      <a class="k-go g-go" href="https://gameyourshow.com/play" data-door="play">Play now</a>
     </div>
-    <ul class="y-shelf"></ul>
+  </section>
+
+  <!-- Your own pace: four friends, four strips of one picture. It's whole when everybody's seen it. -->
+  <section class="y-part y-pace" data-part="pace">
+    <div class="pin">
+      <div class="y-strips" aria-hidden="true"></div>
+      <div class="y-day" aria-hidden="true"><b class="wide"></b></div>
+      <div class="y-say">
+        <h2 class="cap">Watch it whenever.</h2>
+        <p data-pace>Everybody’s on their own episode. Scores, standings and chat stay shut for you until you’ve seen it.</p>
+      </div>
+      <p class="y-whole cap">Nobody waited.<br>Nobody got spoiled.</p>
+    </div>
+  </section>
+
+  <!-- Watch along: friends and Reddit, each at the minute it was said. The clock's under your thumb. -->
+  <section class="y-part y-along" data-part="along">
+    <div class="pin">
+      <div class="y-say">
+        <h2 class="cap">The comments waited.</h2>
+        <p class="t-from">{{reddit}}<span><b>Reddit, at your minute.</b> Your friends too. Three days late, and it still lands as it happens.</span></p>
+      </div>
+      <div class="y-talk"></div>
+      <div class="y-clock" aria-hidden="true"><b class="wide">0:00</b><i><u></u></i></div>
+    </div>
+  </section>
+
+  <!-- Your night. -->
+  <section class="y-part y-night" data-part="night">
+    <div class="n-box">
+      <div class="n-ask">
+        <h2 class="cap">No peeking till you ask.</h2>
+        <p data-night-says>Our AI adds up the points after each episode, or one of you does. Either way, the last word is yours.</p>
+        <button type="button" class="n-go k-press" data-night>Show me how I did</button>
+      </div>
+      <div class="n-bars" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="n-slide"><p class="n-kick">You called it</p><b class="cap n-big" data-gone>Went home</b><p class="n-small">Only you and Maya saw it coming</p></div>
+      <div class="n-slide"><p class="n-kick">Your night</p><b class="wide n-num">+14</b><p class="n-small">Your best of the season</p></div>
+      <div class="n-slide"><p class="n-kick">And that puts you</p><b class="cap n-big">First.</b><ol class="n-table"></ol></div>
+    </div>
+  </section>
+
+  <!-- Or just watch: the app's Home. A show fills the screen; the rest are along the foot, each with whoever's on it. -->
+  <section class="y-part y-watch" data-part="watch">
+    <div class="pin">
+      <div class="y-say">
+        <h2 class="cap">Or just watch.</h2>
+        <p>No game needed. Every show you follow, where you left off, and what your friends are on.</p>
+      </div>
+      <div class="c-now"></div>
+      <ul class="c-rail" aria-hidden="true"></ul>
+    </div>
+  </section>
+
+  <!-- The stats, and where they stop. -->
+  <section class="y-part y-stats" data-part="stats">
+    <div class="pin">
+      <div class="y-say">
+        <h2 class="cap">The stats stop where you stopped.</h2>
+        <p>Every idol, win and vote, sorted your way.</p>
+      </div>
+      <div class="q-box">
+        <div class="q-lead"><div class="q-pics"></div><p><small class="q-of"></small><b class="q-name cap"></b></p><b class="q-most wide"></b></div>
+        <div class="q-heads"><span>Survivor 49</span></div>
+        <div class="q-rows"></div>
+        <div class="q-foot"><div class="q-track" role="slider" tabindex="0" aria-label="Episode" aria-valuemin="1" aria-valuemax="13" aria-valuenow="1"></div><p class="q-stop"><b>You’re here.</b> The rest waits till you’ve watched it.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- A season that hasn't started: there's plenty to do before it does. -->
+  <section class="y-part y-soon" data-part="soon">
+    <div class="pin">
+      <div class="y-say">
+        <h2 class="cap"><span data-of>It</span> starts <span data-date>soon</span>.</h2>
+        <p>Set it up now and be ready on night one.</p>
+      </div>
+      <p class="y-days" aria-hidden="true"><b class="wide" data-days>21</b><span class="cap">days to go</span></p>
+      <ul class="y-todo">
+        <li><b>Gather your couch.</b> One link, and they’re in.</li>
+        <li><b>Choose your game.</b> It’s ready when the show is.</li>
+        <li><b>Guess the winner early.</b> Before anybody’s even met.</li>
+      </ul>
+    </div>
   </section>
 
   <!-- The doors. -->

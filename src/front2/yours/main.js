@@ -2,10 +2,16 @@
 // the list beside the page (docs/FRONT-SHOWS.md, lead.js). Somebody's own, typed or picked, is all of it from then on.
 import { $, $$, between, both, clamp, during, fade, go, make, mix, out, put, reduce, scroller, src, whileSeen, wideScreen } from "../kit/kit.js";
 import { GAMES as ALL, deal } from "../kit/deal.js";
-import { SAYINGS, doors, follow, match, night, talk, typed } from "../kit/pieces.js";
+import { ROOMS, party as partyOf } from "../kit/party.js";
+import { SAYINGS, doors, follow, night, talk, typed } from "../kit/pieces.js";
+import { sports } from "../kit/seasons.js";
 import { KINDS, anyShow, face, ours } from "../kit/shows.js";
-import { side } from "../kit/marks.js";
+import { LEAGUES, SPOKEN } from "../kit/sports.js";
+import { SIDES, cityOf, lightOf, side } from "../kit/marks.js";
+import { codeOf, doorOf } from "./codes.js";
 import { castOf, lineup, standing } from "./lead.js";
+import { line } from "./line.js";
+import { channels, stats as statsOf } from "./watch.js";
 import { set, stage, world, worlds } from "./world.js";
 
 const H = () => worlds.clientHeight;
@@ -24,7 +30,11 @@ function dress(s) {
   return { ...KINDS[s.kind ?? "contest"], ...s, cast: castOf(s), c: s.look?.c ?? s.colour, deep: s.look?.deep ?? s.deep, glow: s.look?.glow ?? s.glow, lines: s.lines ?? anyShow(s.name).lines, at, when: at && at.is !== "fresh" ? at.says : "" };
 }
 const list = JSON.parse($("#shows").textContent).shows.map(dress);
+/** The four leagues, the one in season first (kit/seasons.js), each as the page has a show. */
+const SPORTS = sports(today).map((x) => ({ ...dress(LEAGUES[x.league]), at: { is: x.on ? "on" : "any", says: x.says }, when: x.says, on: x.on }));
+// One of the first four is a sport; the next ones come round later.
 const lead = lineup(list, today);
+SPORTS.filter((s) => s.on).forEach((s, i) => lead.splice(1 + i * 6, 0, s));
 /** One that's in no list, for the page to make as you watch. */
 const NOTIN = "The Great British Sewing Bee";
 const ownOf = (name) => dress({ ...anyShow(name) });
@@ -58,7 +68,7 @@ const GAMES = wide
       const a = (i / 12) * Math.PI * 2 + 0.26;
       return { x: innerWidth / 2 - $(".y-deal").offsetLeft + Math.cos(a) * innerWidth * 0.43, y: h / 2 + Math.sin(a) * h * 0.56, s: 0.9, r: Math.cos(a) * 9 };
     } }]
-  : PLAYS;
+  : [...PLAYS.slice(0, 5), { ...PLAYS[5], at: (i, w, h) => ({ x: i % 2 ? w * 1.01 : -w * 0.01, y: h * (-0.3 + (i / 11) * 1.28), s: 0.54, r: i % 2 ? 7 : -7 }) }];
 function plan() {
   used.clear();
   const only = (s) => mine ?? s;
@@ -67,27 +77,32 @@ function plan() {
   const soon = lead.find((s) => s.at.is === "soon" && s.score !== KINDS[s.kind].score) ?? lead.find((s) => s.at.is === "soon");
   if (soon) used.add(soon.key);
   // Whoever's in a game is somebody: a show whose people we can show, a different one each time.
-  const cast = lead.filter((s) => s.cast && s.key !== soon?.key).sort((a, b) => (a.turn ?? 9) - (b.turn ?? 9)).slice(0, 3);
+  // Survivor's always one: the number's Survivor's.
+  const number = list.find((s) => s.key === "survivor");
+  const cast = lead.filter((s) => s.cast && (s === number || s.key !== soon?.key)).sort((a, b) => (b === number) - (a === number) || (a.turn ?? 9) - (b.turn ?? 9)).slice(0, 3);
   cast.forEach((s) => used.add(s.key));
-  const sides = lead.find((s) => s.kind === "sport");
   show.made = only(ownOf(NOTIN));
   show.along = only(next(has("drama")));
   show.pace = only(next((s) => s.at.is === "on" && s.kind !== "sport"));
   show.night = only(next((s) => s.kind === "baking" || s.kind === "competition"));
   show.typed = only(next(has("comedy")));
-  show.games = [only(cast[0]), only(cast[1] ?? cast[0]), only(cast[2] ?? cast[0]), only(sides), only(next(has("dating")))];
+  show.games = [only(cast[0]), only(cast[1] ?? cast[0]), only(cast[2] ?? cast[0]), only(SPORTS[0]), only(next(has("dating"))), only(number ?? cast[0])];
   show.soon = mine ? (mine.at?.is === "soon" ? mine : null) : (soon ?? null);
+  // Four that anybody might have on: one that's on, one from any time, one that's coming, and one you'd never heard of.
+  const watched = [next((s) => s.at.is === "on" && s.kind !== "sport"), number, soon ?? lead.find((s) => s.kind === "drama"), list.find((s) => s.key === "taskmaster")].filter(Boolean);
+  show.watch = mine ? [mine, ...watched.filter((s) => s.key !== mine.key)].slice(0, 4) : watched;
   show.end = mine;
 }
 
 // ---------- what each part says of its show ----------
 
-/** Eight sides for the bracket, where its eight stand (deal.js), Denver yours. */
-const EIGHT = { 0: "BUF", 1: "KC", 5: "DET", 10: "GB", 9: "BAL", 7: "SF", 2: "PHI", 4: "DEN" };
+/** Where the bracket's eight stand (deal.js), the last of them yours. */
+const EIGHT = [0, 1, 5, 10, 9, 7, 2, 4];
+const eightOf = (l) => Array.from({ length: 12 }, (_, i) => (EIGHT.includes(i) ? side(l, LEAGUES[l].eight[EIGHT.indexOf(i)]) : ""));
 /** Who's on the cards, a set a game: this season's cast, each photo in its frame; the sides; or, for a show whose cast we've not been given, twelve numbers. */
 const setsOf = () => {
-  const people = (s) => (s.cast ? s.cast.map((u) => `<img class="d-photo" ${src(u)} alt="">`) : Array.from({ length: 12 }, (_, i) => `<b class="d-no wide">${i + 1}</b>`));
-  return [people(show.games[0]), people(show.games[1]), people(show.games[2]), mine ? people(mine) : Array.from({ length: 12 }, (_, i) => (EIGHT[i] ? side(EIGHT[i]) : ""))];
+  const people = (s) => s.kind === "sport" ? Object.keys(SIDES[s.league]).slice(0, 12).map((k) => side(s.league, k)) : (s.cast ? s.cast.map((u) => `<img class="d-photo" ${src(u)} alt="">`) : Array.from({ length: 12 }, (_, i) => `<b class="d-no wide">${i + 1}</b>`));
+  return [people(show.games[0]), people(show.games[1]), people(show.games[2]), mine ? people(mine) : eightOf(SPORTS[0].league)];
 };
 let table;
 let chat;
@@ -105,6 +120,7 @@ function say() {
   $$("span", scores).forEach((x, i) => (x.textContent = show.made.score[i][1]));
   chat = talk($(".y-talk"), show.along.chat);
   $("[data-gone]").textContent = show.night.gone;
+  home = channels(part("watch"), show.watch);
   const soon = part("soon");
   soon.hidden = !show.soon;
   if (show.soon) {
@@ -119,8 +135,25 @@ function say() {
   $("img", art)?.remove();
   const a = show.typed.art;
   if (a?.near) art.append(make(`<img alt="" ${src(a.near)} style="width:176px;height:${(176 * a.size[1] * a.at[3]) / (a.size[0] * a.at[2])}px;right:-6px;top:8px">`));
+  words();
   said = 0;
   if (played) type.play(show.typed.say);
+}
+/** Where what's true of a show isn't of a sport: its scores are the league's, not our AI's, and it has no episodes. */
+const OTHERWISE = {
+  "[data-made]": "Its players, its games and what they do are all in. Choose what each thing’s worth.",
+  "[data-diy]": "<b>Nobody has to keep score.</b> The points come in as they play.",
+  "[data-pace]": "Everybody’s on their own clock. Scores, standings and chat stay shut for you until you’ve watched.",
+  "[data-night-says]": "The points add themselves up as they play. You still see yours only when you ask.",
+};
+const USUAL = Object.fromEntries(Object.keys(OTHERWISE).map((k) => [k, $(k).innerHTML]));
+function words() {
+  const sport = mine?.kind === "sport";
+  for (const k of Object.keys(USUAL)) $(k).innerHTML = sport ? OTHERWISE[k] : USUAL[k];
+  const h = $("h2", part("made"));
+  h.firstChild.textContent = sport ? "Ready for " : "Our AI read up on ";
+  DAYS = sport ? LEAGUES[mine.league].days : ["Wed", "Thu", "Sat"];
+  strips.forEach((s) => s.eps.forEach((e, i) => (e.textContent = sport ? ["Later", "Seen"][i] : `Ep ${4 + i}`)));
 }
 $("[data-again]").addEventListener("click", () => type.play([show.typed.say, ...SAYINGS][++said % (SAYINGS.length + 1)]));
 
@@ -129,13 +162,17 @@ $("[data-again]").addEventListener("click", () => type.play([show.typed.say, ...
 // Posters by the dozen, each row its own way; then a name that isn't on any of them goes into the box.
 const rank = (s) => s.front ?? (s.art?.near ? 50 : 99);
 // (A phone's has sixty: as many as go past, and no more to fetch.)
-const posters = list.filter((s) => s.art?.poster).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 200 : 60);
+const posters = list.filter((s) => s.art?.poster).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 160 : 50);
+/** A side's letters as a tile, as big as a poster: every sixth one on the wall. */
+const tile = (l, k) => `<div class="y-tile" style="--b:${lightOf(l, k)}">${side(l, k)}<small class="cap">${LEAGUES[l].short}</small></div>`;
+const tiles = [0, 1, 2, 3].flatMap((i) => SPORTS.filter((s) => s.on).map((s) => tile(s.league, LEAGUES[s.league].tiles[i])));
 const LANES = wide ? 4 : 6;
 let lanes = [];
 const hang = () => {
   $(".y-rows").innerHTML = Array.from({ length: LANES }, (_, r) => {
-  const row = posters.filter((_, i) => i % LANES === r);
-  return `<div class="y-lane"><div>${[...row, ...row, ...(wide ? row : [])].map((s) => `<img ${src(s.art.poster)} alt="" fetchpriority="low" decoding="async">`).join("")}</div></div>`;
+  const row = posters.filter((_, i) => i % LANES === r).map((s) => `<img ${src(s.art.poster)} alt="" fetchpriority="low" decoding="async">`);
+  [2, 6].forEach((at, i) => tiles.length && row.splice(at + (r % 3), 0, tiles[(r + i * LANES) % tiles.length]));
+  return `<div class="y-lane"><div>${[...row, ...row, ...(wide ? row : [])].join("")}</div></div>`;
 }).join("");
   lanes = $$(".y-lane");
 };
@@ -161,6 +198,7 @@ const scoresIn = (p) => {
   put($(".y-diy"), { y: mix(26, 0, out(between(p, 0.6, 0.76))), o: between(p, 0.6, 0.72) });
 };
 
+let DAYS = ["Wed", "Thu", "Sat"];
 /** Who watches Episode 5 when: the two who couldn't wait, then the train home, then Saturday. */
 const WEEK = [["maya", "Wed"], ["dev", "Wed"], ["riley", "Thu"], ["sam", "Sat"]];
 $(".y-strips").innerHTML = WEEK.map(([who], i) => `<div class="y-strip1" style="--i:${i}"><i></i><span>${face(who, 52)}<b>${cap(who)}</b><small><em class="num">Ep 4</em><em class="num">Ep 5</em></small></span></div>`).join("");
@@ -168,7 +206,7 @@ const strips = $$(".y-strip1").map((el) => ({ blind: el.children[0], who: el.chi
 const day = $(".y-day b");
 const WHEN = [0.12, 0.18, 0.4, 0.62];
 const pace = (p) => {
-  const word = p < 0.34 ? "Wed" : p < 0.56 ? "Thu" : "Sat";
+  const word = DAYS[p < 0.34 ? 0 : p < 0.56 ? 1 : 2];
   if (day.textContent !== word) day.textContent = word;
   const beat = p < 0.34 ? 0.06 : p < 0.56 ? 0.34 : 0.56;
   put(day, { x: mix(70, 0, out(between(p, beat, beat + 0.06))), o: during(p, 0.06, 0.1, 0.78, 0.82) });
@@ -209,42 +247,47 @@ const games = (p) => {
   put($(".y-count"), { s: mix(0.7, 1, out(between(t, 4.78, 5.05))), o: between(t, 4.78, 4.97) });
 };
 
-const halves = $$(".m-half");
-halves.forEach((b) => ($(".m-mark", b).innerHTML = side(b.dataset.side)));
+$(".m-fields").innerHTML = SPORTS.map((s, i) => {
+  const l = s.league;
+  return `<div class="m-field" style="z-index:${i}" data-league="${l}">${LEAGUES[l].pair.map((k, n) => `<button type="button" class="m-half ${"ab"[n]}" data-team="${cityOf(l, k)}" style="--s:${lightOf(l, k)}" aria-label="${cityOf(l, k)}" aria-pressed="false"><span class="m-mark" aria-hidden="true">${side(l, k)}</span></button>`).join("")}<p class="m-tag"><b class="cap">${LEAGUES[l].short}</b><span>${s.says ?? s.when}</span></p></div>`;
+}).join("");
+const fields = $$(".m-field").map((el) => ({ el, halves: $$(".m-half", el), tag: $(".m-tag", el) }));
+const asks = $(".m-said");
+const ASKS = asks.innerHTML;
+let league = 0;
 const sport = (p, px) => {
-  // The two sides come in from their own ends and meet.
-  const t = out(clamp((px + innerHeight * 0.75) / (innerHeight * 0.95)));
-  put(halves[0], { x: mix(-innerWidth * 0.62, 0, t) });
-  put(halves[1], { x: mix(innerWidth * 0.62, 0, t) });
-  put($(".m-bug"), { y: mix(26, 0, out(between(p, 0.02, 0.2))), o: between(p, 0.02, 0.14) });
+  // The two sides come in from their own ends and meet; the next league's do it over them.
+  const at = p * (fields.length - 0.45);
+  fields.forEach((f, i) => {
+    const t = i ? both(clamp((at - i + 0.5) / 0.5)) : out(clamp((px + innerHeight * 0.75) / (innerHeight * 0.95)));
+    const far = innerWidth * (i ? 1.12 : 0.62);
+    put(f.halves[0], { x: mix(-far, 0, t) });
+    put(f.halves[1], { x: mix(far, 0, t) });
+    fade(f.tag, clamp(t * 4 - 3));
+    f.el.style.pointerEvents = t > 0.5 ? "" : "none";
+  });
+  const now = clamp(Math.floor(at + 0.25), 0, fields.length - 1);
+  if (now !== league) {
+    league = now;
+    asks.innerHTML = ASKS;
+    $$(".m-half").forEach((b) => b.setAttribute("aria-pressed", "false"));
+  }
+  put($(".m-bug"), { y: mix(26, 0, out(between(p, 0.01, 0.08))), o: between(p, 0.01, 0.06) });
 };
+$(".m-fields").addEventListener("click", (e) => {
+  const b = e.target.closest(".m-half");
+  if (!b) return;
+  const [a, z] = $$(".m-half", b.parentElement);
+  [a, z].forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  asks.innerHTML = `<b>You’ve got ${b.dataset.team}.</b> Sam’s got ${(b === a ? z : a).dataset.team}. It’s on.`;
+});
 
-/** The couch's shelf: something on, something coming, something from any time. Each says when, by today's date. */
-const shelfOf = () => {
-  const by = (k) => list.filter((s) => s.art?.poster && s.at.is === k && s.kind !== "sport" && s.key !== mine?.key).sort((a, b) => rank(a) - rank(b));
-  return [...(mine?.art?.poster ? [mine] : []), ...by("on").slice(0, 2), ...by("soon").slice(0, 2), ...by("any")].slice(0, 4);
-};
-const WHO = [[["maya", 1], ["dev", 0.88], ["you", 0.6], ["sam", 0.3]], [["riley", 0.9], ["you", 0.75], ["maya", 0.45]], [["sam", 0], ["dev", 0], ["you", 0]], [["riley", 0], ["you", 0]]];
-const shelf = $(".y-shelf");
-let runs = [];
-let rows = [];
-function stock() {
-  shelf.innerHTML = shelfOf().map((s, i) => {
-    const waits = s.at.is === "soon";
-    // Everybody's at the start of one that hasn't begun, side by side.
-    return `<li style="--c:${s.c}" data-key="${s.key}"><img ${src(s.art.poster)} alt="" width="84" height="118"><div><b class="cap"></b><small>${s.when || "Whenever you like"}</small><p class="y-run"><i></i>${WHO[waits ? 2 : i % 2].map(([f, x], n) => `<span data-to="${waits ? n * 0.13 : x}">${face(f, 34)}</span>`).join("")}</p></div></li>`;
-  }).join("");
-  rows = $$("li", shelf);
-  $$("b", shelf).forEach((b, i) => (b.textContent = shelfOf()[i].name));
-  runs = $$(".y-run span", shelf).map((el) => ({ el, to: Number(el.dataset.to) }));
-}
-const couch = () => {
-  if (!rows.length) return;
-  const t = clamp((innerHeight * 0.95 - shelf.getBoundingClientRect().top) / (innerHeight * 0.7));
-  const w = $(".y-run").clientWidth - 34;
-  runs.forEach((r, i) => put(r.el, { x: w * r.to * out(clamp(t * 1.5 - (i % 5) * 0.08)) }));
-  rows.forEach((li, i) => put(li, { x: mix(i % 2 ? 90 : -90, 0, out(clamp(t * 2.4 - i * 0.28))), r: mix(i % 2 ? 3 : -3, 0, out(clamp(t * 2.4 - i * 0.28))) }));
-};
+const playing = partyOf(part("party"));
+const party = (p) => playing.run(p);
+let home;
+const watch = (p) => home?.run(p);
+const counted = statsOf(part("stats"));
+const stats = (p) => counted.run(p);
 
 // ---------- the stops ----------
 
@@ -288,14 +331,16 @@ function lay() {
   stops.length = 2;
   const add = (id, s, pose, at = top(id)) => stops.push({ id, show: s, at, pose });
   add("made", show.made, () => ({ x: show.made.art?.near ? aside : 0, o: show.made.art?.near ? 1 : 0.5, y: wide ? 0 : H() * 0.05, veil: 0.3, far: 1.06 }));
+  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : innerWidth * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => top("games")() + ((part("games").offsetHeight - innerHeight) * (i - (i > 4 ? 0.2 : 0.06))) / SPAN + innerHeight * 0.36 : top("games")));
+  add("typed", show.typed, () => ({ x: wide ? -innerWidth * 0.3 : innerWidth * 0.1, o: 0.3, veil: 0.74 }));
+  add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
+  add("party", { ...lead[0], c: "#2f7d3a", deep: "#06120c", glow: "#d9f27a", kind: "sport", lines: [], when: "", name: "Football", art: SPORTS.find((x) => x.league === "nfl").art }, (p) => ({ o: 0, far: mix(1.02, 1.12, p), foot: 0.5, veil: 0.2 }));
   add("pace", show.pace, (p) => ({ x: wide ? -innerWidth * 0.06 : 0, y: wide ? 0 : -H() * 0.02, s: mix(1, 1.07, p), foot: 0.8 }));
   add("along", show.along, (p) => ({ x: wide ? 0 : innerWidth * 0.1, s: mix(1.02, 1.14, p), veil: 0.22 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
+  show.watch.forEach((s, i) => add(`watch${i}`, s, (p) => ({ x: wide ? innerWidth * 0.1 : innerWidth * 0.08, y: wide ? 0 : -H() * 0.03, s: mix(1, 1.05, p), veil: 0.06 }), i ? () => top("watch")() + (part("watch").offsetHeight - innerHeight) * ((i - 0.3) / 3.7) + innerHeight * 0.36 : top("watch")));
+  add("stats", { ...lead[0], c: "#23315c", deep: "#080c18", glow: "#ffb45a", kind: "sport", lines: [], art: null, when: "", name: "Survivor" }, () => ({ veil: 0 }));
   if (show.soon) add("soon", show.soon, (p) => ({ x: wide ? 0 : innerWidth * 0.16, s: mix(1, 1.05, p), veil: 0.12 }));
-  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : innerWidth * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => top("games")() + ((part("games").offsetHeight - innerHeight) * (i - 0.06)) / SPAN + innerHeight * 0.36 : top("games")));
-  add("typed", show.typed, () => ({ x: wide ? -innerWidth * 0.3 : innerWidth * 0.1, o: 0.3, veil: 0.74 }));
-  add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
-  add("couch", { ...lead[0], c: "#31406e", deep: "#0a0e1a", glow: "#a9b8e8", kind: "sport", lines: [], art: null, when: "", name: "Any show" }, () => ({ veil: 0 }));
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : innerWidth * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
 }
 const showing = $("[data-showing]");
@@ -320,7 +365,9 @@ const clock = scroller([
   { el: part("soon"), run: soon },
   { el: part("games"), run: games },
   { el: part("sport"), run: sport },
-  { el: part("couch"), run: couch },
+  { el: part("party"), run: party },
+  { el: part("watch"), run: watch },
+  { el: part("stats"), run: stats },
 ]);
 
 // ---------- saying a show ----------
@@ -360,17 +407,53 @@ function claim(s) {
   }
   lay();
   say();
-  stock();
   measure();
   page.again();
   clock.size();
   $(".y-now small").textContent = "Your show";
 }
 let pause;
+/** One of the list's or a league, if that's surely what's been typed. */
+const known = (t) => SPORTS.find((s) => s.league === SPOKEN[t.trim().toLowerCase()] || s.name.toLowerCase() === t.trim().toLowerCase()) ?? ours(t, list);
+let asked = false;
+let code = null;
+const other = $(".y-or");
+/** What the box makes of it: a show, or a friend's code and Join, with the other one offered under it. */
+function read() {
+  const t = input.value;
+  code = codeOf(t, { known: !!known(t), asked, rooms: ROOMS });
+  $(".y-ask").classList.toggle("join", !!code?.first);
+  $(".y-make").setAttribute("aria-label", code?.first ? "Join your friend" : "See it as a game");
+  other.hidden = !code;
+  $(".y-how").classList.toggle("off", !!code);
+  if (code) other.innerHTML = code.first ? "<b>That looks like a friend’s code.</b> Or make a game of “<span></span>”" : "Is it a friend’s code? <b>Join with <span></span></b>";
+  if (code) $("span", other).textContent = code.first ? t.trim() : code.code;
+  return code?.first;
+}
+/** The box asks for a friend's code: from Got a code? at the top. */
+const wantCode = () => {
+  asked = true;
+  input.value = "";
+  input.placeholder = "Your friend’s code";
+  input.autocapitalize = "characters";
+  read();
+  nameIt();
+};
+other.addEventListener("click", () => {
+  if (!code?.first) return (location.href = doorOf(code));
+  asked = false;
+  const t = input.value;
+  claim(known(t) ?? ownOf(t));
+  $(".y-ask").classList.remove("join");
+  other.hidden = true;
+  $(".y-how").classList.remove("off");
+  code = null;
+});
 const named = (on) => {
   clearTimeout(pause);
+  if (code?.first) return on && (location.href = doorOf(code));
   const t = input.value;
-  const s = ours(t, list) ?? (t.trim().length > 1 ? ownOf(t) : null);
+  const s = known(t) ?? (t.trim().length > 1 ? ownOf(t) : null);
   if (s) claim(s);
   if (!on || !s) return;
   input.blur();
@@ -380,8 +463,9 @@ const named = (on) => {
 };
 input.addEventListener("input", () => {
   clearTimeout(pause);
+  if (read()) return;
   // One of the list's the moment it's surely that; anything else once they've stopped for a breath.
-  if (ours(input.value, list)) return named();
+  if (known(input.value)) return named();
   pause = setTimeout(named, 480);
 });
 input.addEventListener("focus", () => (alone = false));
@@ -406,12 +490,15 @@ const open = (o) => {
   strip.inert = !o;
 };
 nowBtn.addEventListener("click", () => open(!bar.classList.contains("open")));
-const fillStrip = () => (strip.innerHTML = `<button type="button" class="y-other" data-type>Type<br>any<br>show</button>${lead.filter((s) => s.art.poster).map((s) => `<button type="button" data-k="${s.key}" aria-label="${s.name}"><img ${src(s.art.poster)} alt="" width="72" height="104"></button>`).join("")}`);
+// A show, a show, a league: whatever they came for is in the first few.
+const strung = lead.filter((s) => s.art?.poster);
+SPORTS.forEach((s, i) => strung.splice(2 + i * 3, 0, s));
+const fillStrip = () => (strip.innerHTML = `<button type="button" class="y-other" data-type>Type<br>any<br>show</button>${strung.map((s) => `<button type="button" data-k="${s.key}" aria-label="${s.name}">${s.kind === "sport" ? tile(s.league, s.pair[0]) : `<img ${src(s.art.poster)} alt="" width="72" height="104">`}</button>`).join("")}`);
 strip.addEventListener("click", (e) => {
   if (e.target.closest("[data-type]")) return open(false), nameIt();
   const b = e.target.closest("[data-k]");
   if (!b) return;
-  claim(list.find((s) => s.key === b.dataset.k));
+  claim(strung.find((s) => s.key === b.dataset.k));
   input.value = mine.name;
   open(false);
 });
@@ -422,7 +509,9 @@ open(false);
 $(".s-who").innerHTML = ["you", "maya", "riley", "dev"].map((p) => face(p, 30)).join("");
 $(".n-table").innerHTML = [["you", "102"], ["maya", "97"], ["sam", "91"]].map(([p, n]) => `<li>${face(p, 38)}<b>${cap(p)}</b><i class="num">${n}</i></li>`).join("");
 night(part("night"));
-match(part("sport"));
+const got = $(".k-top a[href='#code']");
+got.setAttribute("href", "#show");
+got.addEventListener("click", (e) => (e.preventDefault(), wantCode()));
 doors(part("end"));
 follow(bar, $("#hero"), part("end"));
 
@@ -430,6 +519,9 @@ const measure = () => {
   page.measure();
   table?.measure();
   chat?.measure();
+  playing.measure();
+  home?.measure();
+  counted.measure();
 };
 const again = () => {
   $$(".world", heroes).forEach((el) => set(el, stops[0].show));
@@ -437,6 +529,7 @@ const again = () => {
   measure();
   clock.size();
 };
+line($("#hero"));
 hero(lead[0]);
 turn = 0;
 addEventListener("load", () => setTimeout(page.ahead, 700));
@@ -444,9 +537,9 @@ measure();
 clock.size();
 document.fonts.ready.then(again);
 addEventListener("resize", again);
-const asked = decodeURIComponent(location.hash.slice(1)).replace(/[+-]/g, " ");
-if (asked && !document.getElementById(location.hash.slice(1))) {
-  input.value = asked;
+const shown = decodeURIComponent(location.hash.slice(1)).replace(/[+-]/g, " ");
+if (shown && !shown.startsWith("see ") && !document.getElementById(location.hash.slice(1))) {
+  input.value = shown;
   named();
 } else {
   // The second one's fetched with the first.
@@ -466,7 +559,6 @@ whileSeen($(".y-type"), () => {
 requestAnimationFrame(() =>
   setTimeout(() => {
     say();
-    stock();
     hang();
     fillStrip();
     measure();

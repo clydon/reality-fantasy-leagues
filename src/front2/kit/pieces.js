@@ -1,8 +1,9 @@
 // The app's own pieces, doing their one thing: the couch's words and Reddit's as you reach them, a game typed and made, your night told back, a match.
 import { $, $$, fade, make, reduce } from "./kit.js";
 import { PEOPLE, face } from "./shows.js";
+// Reddit's own icon, its shape as published (simple-icons 13.21.0, CC0), white on their orange with room round it. It says where a comment's from.
+import REDDIT from "./reddit.html";
 
-const REDDIT = `<svg class="k-face t-reddit" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#ff4500"/><path fill="#fff" d="M12 8.2c1.9 0 3.6.5 4.9 1.4a1.6 1.6 0 1 1 1.8 2.5c0 .3.1.5.1.8 0 2.7-3 4.9-6.8 4.9s-6.8-2.2-6.8-4.9c0-.3 0-.5.1-.8a1.6 1.6 0 1 1 1.8-2.5 9 9 0 0 1 4.4-1.4l.9-3.6 2.6.6a1.2 1.2 0 1 1-.2.9l-1.8-.4zM9.4 11.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2m5.2 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2M9.3 15.2c.7.6 1.7.8 2.7.8s2-.2 2.7-.8"/></svg>`;
 
 /** What was said, at the minute it was said. `at(minute)` shows it all up to there: the newest at the foot, the rest pushed up. */
 export function talk(el, list) {

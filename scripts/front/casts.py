@@ -35,6 +35,9 @@ for key, cast in json.load(open(os.path.join(MADE, "casts.json"), encoding="utf-
             except Exception as e:
                 print(key, c["name"], e)
                 continue
+            # All of them, head to foot: only their head and shoulders.
+            if i.height / i.width > 1.45:
+                i = i.crop((round(i.width * 0.22), round(i.height * 0.04), round(i.width * 0.78), round(i.height * 0.48)))
             # Their face is in the top of it: a tall one's foot goes, a wide one's sides.
             s = max(W / i.width, H / i.height)
             i = i.resize((round(i.width * s), round(i.height * s)), Image.LANCZOS)

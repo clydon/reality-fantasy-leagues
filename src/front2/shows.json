@@ -18,6 +18,20 @@
      "from": "2027-01-08",
      "dates": [
       "2027-01-08"
+     ],
+     "cast": [
+      "a/cast/dragrace-19/0.webp",
+      "a/cast/dragrace-19/1.webp",
+      "a/cast/dragrace-19/2.webp",
+      "a/cast/dragrace-19/3.webp",
+      "a/cast/dragrace-19/4.webp",
+      "a/cast/dragrace-19/5.webp",
+      "a/cast/dragrace-19/6.webp",
+      "a/cast/dragrace-19/7.webp",
+      "a/cast/dragrace-19/8.webp",
+      "a/cast/dragrace-19/9.webp",
+      "a/cast/dragrace-19/10.webp",
+      "a/cast/dragrace-19/11.webp"
      ]
     }
    ],
@@ -167,6 +181,20 @@
       "2027-03-04",
       "2027-03-11",
       "2027-03-18"
+     ],
+     "cast": [
+      "a/cast/traitors-6/0.webp",
+      "a/cast/traitors-6/1.webp",
+      "a/cast/traitors-6/2.webp",
+      "a/cast/traitors-6/3.webp",
+      "a/cast/traitors-6/4.webp",
+      "a/cast/traitors-6/5.webp",
+      "a/cast/traitors-6/6.webp",
+      "a/cast/traitors-6/7.webp",
+      "a/cast/traitors-6/8.webp",
+      "a/cast/traitors-6/9.webp",
+      "a/cast/traitors-6/10.webp",
+      "a/cast/traitors-6/11.webp"
      ]
     }
    ],
@@ -422,7 +450,21 @@
     {
      "n": 17,
      "from": "2026-09-22",
-     "to": "2026-11-24"
+     "to": "2026-11-24",
+     "cast": [
+      "a/cast/bakeoff-17/0.webp",
+      "a/cast/bakeoff-17/1.webp",
+      "a/cast/bakeoff-17/2.webp",
+      "a/cast/bakeoff-17/3.webp",
+      "a/cast/bakeoff-17/4.webp",
+      "a/cast/bakeoff-17/5.webp",
+      "a/cast/bakeoff-17/6.webp",
+      "a/cast/bakeoff-17/7.webp",
+      "a/cast/bakeoff-17/8.webp",
+      "a/cast/bakeoff-17/9.webp",
+      "a/cast/bakeoff-17/10.webp",
+      "a/cast/bakeoff-17/11.webp"
+     ]
     }
    ],
    "art": {
@@ -634,40 +676,6 @@
    ]
   },
   {
-   "key": "nfl",
-   "name": "NFL Sundays",
-   "kind": "sport",
-   "lines": [
-    "NFL",
-    "Sundays"
-   ],
-   "seasons": [
-    {
-     "from": "2026-09-10",
-     "dates": [
-      "2026-12-20",
-      "2026-12-27",
-      "2027-01-03",
-      "2027-01-10",
-      "2027-01-17",
-      "2027-01-24",
-      "2027-01-31",
-      "2027-02-07",
-      "2027-02-14"
-     ]
-    }
-   ],
-   "art": {
-    "far": "a/night-football.webp",
-    "wide": "a/night-football.webp"
-   },
-   "look": {
-    "c": "#2f7d3a",
-    "deep": "#06120c",
-    "glow": "#d9f27a"
-   }
-  },
-  {
    "key": "loveisland",
    "name": "Love Island",
    "kind": "dating",
@@ -675,7 +683,21 @@
     {
      "n": 8,
      "from": "2026-06-02",
-     "to": "2026-08-31"
+     "to": "2026-08-31",
+     "cast": [
+      "a/cast/loveisland-8/0.webp",
+      "a/cast/loveisland-8/1.webp",
+      "a/cast/loveisland-8/2.webp",
+      "a/cast/loveisland-8/3.webp",
+      "a/cast/loveisland-8/4.webp",
+      "a/cast/loveisland-8/5.webp",
+      "a/cast/loveisland-8/6.webp",
+      "a/cast/loveisland-8/7.webp",
+      "a/cast/loveisland-8/8.webp",
+      "a/cast/loveisland-8/9.webp",
+      "a/cast/loveisland-8/10.webp",
+      "a/cast/loveisland-8/11.webp"
+     ]
     }
    ],
    "art": {
@@ -801,6 +823,20 @@
       "2027-01-28",
       "2027-02-04",
       "2027-02-11"
+     ],
+     "cast": [
+      "a/cast/hellskitchen-25/0.webp",
+      "a/cast/hellskitchen-25/1.webp",
+      "a/cast/hellskitchen-25/2.webp",
+      "a/cast/hellskitchen-25/3.webp",
+      "a/cast/hellskitchen-25/4.webp",
+      "a/cast/hellskitchen-25/5.webp",
+      "a/cast/hellskitchen-25/6.webp",
+      "a/cast/hellskitchen-25/7.webp",
+      "a/cast/hellskitchen-25/8.webp",
+      "a/cast/hellskitchen-25/9.webp",
+      "a/cast/hellskitchen-25/10.webp",
+      "a/cast/hellskitchen-25/11.webp"
      ]
     }
    ],
@@ -1629,7 +1665,21 @@
     {
      "n": 35,
      "from": "2026-09-15",
-     "to": "2026-11-24"
+     "to": "2026-11-24",
+     "cast": [
+      "a/cast/dwts-35/0.webp",
+      "a/cast/dwts-35/1.webp",
+      "a/cast/dwts-35/2.webp",
+      "a/cast/dwts-35/3.webp",
+      "a/cast/dwts-35/4.webp",
+      "a/cast/dwts-35/5.webp",
+      "a/cast/dwts-35/6.webp",
+      "a/cast/dwts-35/7.webp",
+      "a/cast/dwts-35/8.webp",
+      "a/cast/dwts-35/9.webp",
+      "a/cast/dwts-35/10.webp",
+      "a/cast/dwts-35/11.webp"
+     ]
     }
    ],
    "art": {
@@ -1869,7 +1919,21 @@
     {
      "n": 28,
      "from": "2026-07-09",
-     "to": "2026-10-01"
+     "to": "2026-10-01",
+     "cast": [
+      "a/cast/bigbrother-28/0.webp",
+      "a/cast/bigbrother-28/1.webp",
+      "a/cast/bigbrother-28/2.webp",
+      "a/cast/bigbrother-28/3.webp",
+      "a/cast/bigbrother-28/4.webp",
+      "a/cast/bigbrother-28/5.webp",
+      "a/cast/bigbrother-28/6.webp",
+      "a/cast/bigbrother-28/7.webp",
+      "a/cast/bigbrother-28/8.webp",
+      "a/cast/bigbrother-28/9.webp",
+      "a/cast/bigbrother-28/10.webp",
+      "a/cast/bigbrother-28/11.webp"
+     ]
     }
    ],
    "art": {
@@ -2175,7 +2239,21 @@
     {
      "n": 11,
      "from": "2026-10-14",
-     "to": "2026-11-08"
+     "to": "2026-11-09",
+     "cast": [
+      "a/cast/loveisblind-11/0.webp",
+      "a/cast/loveisblind-11/1.webp",
+      "a/cast/loveisblind-11/2.webp",
+      "a/cast/loveisblind-11/3.webp",
+      "a/cast/loveisblind-11/4.webp",
+      "a/cast/loveisblind-11/5.webp",
+      "a/cast/loveisblind-11/6.webp",
+      "a/cast/loveisblind-11/7.webp",
+      "a/cast/loveisblind-11/8.webp",
+      "a/cast/loveisblind-11/9.webp",
+      "a/cast/loveisblind-11/10.webp",
+      "a/cast/loveisblind-11/11.webp"
+     ]
     }
    ],
    "art": {
@@ -2509,6 +2587,20 @@
      "from": "2027-02-01",
      "dates": [
       "2027-02-01"
+     ],
+     "cast": [
+      "a/cast/voice-31/0.webp",
+      "a/cast/voice-31/1.webp",
+      "a/cast/voice-31/2.webp",
+      "a/cast/voice-31/3.webp",
+      "a/cast/voice-31/4.webp",
+      "a/cast/voice-31/5.webp",
+      "a/cast/voice-31/6.webp",
+      "a/cast/voice-31/7.webp",
+      "a/cast/voice-31/8.webp",
+      "a/cast/voice-31/9.webp",
+      "a/cast/voice-31/10.webp",
+      "a/cast/voice-31/11.webp"
      ]
     }
    ],
@@ -2516,9 +2608,9 @@
     "poster": "a/voice.small.webp"
    },
    "look": {
-    "c": "#af1d1d",
-    "deep": "#170808",
-    "glow": "#f49a9a"
+    "c": "#1dafaf",
+    "deep": "#081717",
+    "glow": "#9af4f4"
    }
   },
   {

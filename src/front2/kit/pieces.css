@@ -37,7 +37,8 @@
 .t-one small i { font-size: 14px; color: #aab3c6; }
 .t-one.r p { background: #2b160d; }
 .t-one.r small { color: #ffb491; }
-.t-reddit { width: 34px; height: 34px; }
+.t-logo { flex: none; border-radius: 4px; }
+.t-one .t-logo { width: 34px; height: 34px; }
 /* A game, typed */
 .s-line { display: block; background: rgba(255, 255, 255, .97); color: #121018; border-radius: 16px 16px 4px 16px; padding: 14px 17px 15px; font-size: 21px; line-height: 1.26; font-weight: 600; min-height: 108px; }
 .s-line i { display: inline-block; width: 2.5px; height: 1.05em; vertical-align: -.18em; margin-left: 2px; background: var(--c); }
@@ -82,6 +83,7 @@
 .o-foot { margin-top: 44px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .o-foot p { margin-top: 9px; font-size: 13.5px; line-height: 1.45; color: #c3cad9; max-width: 62ch; text-wrap: pretty; }
 .o-foot .k-mark { margin-bottom: 15px; }
+.o-foot a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 700; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 [data-when] { display: none !important; }
 .o-door b [data-when] { font: inherit; line-height: inherit; }
 html[data-signups="open"] [data-when="open"], html[data-signups="invites"] [data-when="invites"], html[data-signups="approve"] [data-when="approve"], html:not([data-signups]) [data-when="invites"] { display: block !important; }
