@@ -93,6 +93,17 @@ Thien An Nguyen on the desk. [M · redesign]
   the posters; its band (hub/bands.tsx) has neither. The show's own page still says it. [S · with the hub's redesign]
 - **A write-up isn't in the clock's `next` until its episode has ended** (episode-recaps.ts recapPlans plans only what's aired), so when nothing
   else calls it comes with the next check-in, up to six hours on, where it's meant to come two hours after. [S]
+**674. The odds on the calls: what's still a little off** (2026-12-22; docs/design-round/midgame-calls-build.md, "The odds by the part of the game";
+`node scripts/dev-test/call-odds.js --by=window --habits` measures all of it):
+- **The home side's answer pays, wherever a call's between two names** (who scores next, the 2nd half, one player against another): 2 to 4 in a
+  hundred likelier than it's said. Always taking it made 11% of what was staked on the 925 asked in 2025 and 6% on the 8,063 that could have been,
+  about 7 points a game; it was so before. A home edge learned for each stat was tried and didn't hold from one half of the season to the other.
+  One shared by the three stats (3 or 4 in a hundred of a player's yards) did a little better on most of it. Wants 2026's games too. [S]
+- **The likelier of two receivers in the 2nd and 3rd quarters** comes oftener than it's said (59 said; 68 and 66 came): whoever's ahead stays ahead in
+  a short window. **Of two passers,** less often (59 said, 54 came). [S]
+- **A runner's yards in the 4th quarter:** 50 said, 41 came, of 386 that could have been asked. Barely past chance. [S]
+- **One season is all it's fitted on.** Runners made 93% of their projections in weeks 1 to 9 and 102% in 10 to 18, so odds from either half are about 9 in
+  a hundred off on the other. The live fit has both. Fit it again with 2026's games once the season's over. [S]
 
 **672. Release 4's checks: what they noticed and left** (2026-12-22; docs/RELEASE-4.md). None held it, and the first four are live today:
 - **A finale with many people runs off the reveal:** The Challenge 42's has nine, and the last two's names are under the progress bars at 390 x 844
