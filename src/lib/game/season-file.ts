@@ -154,7 +154,8 @@ export function openAnswer(skeleton: Full, a: Compact, o: { third?: boolean } = 
   if ("sourcesRead" in full) full.sourcesRead = (a.sources ?? []).map((url) => ({ url, published: null, updated: null }));
   // When the next one airs is the listing's to say: these have all aired.
   if (full.nextEpisode && typeof full.nextEpisode === "object") full.nextEpisode = Object.fromEntries(Object.keys(full.nextEpisode).map((k) => [k, null]));
-  const key = (s: string) => s.trim().toLowerCase();
+  // ("Danny Kilby (the show says Kilby)" is how the question lists him, and readers copy it.)
+  const key = (s: string) => s.replace(/\s*\(the show says [^)]*\)/i, "").trim().toLowerCase();
   const said = new Map(Object.entries(a.people ?? {}).map(([n, v]) => [key(n), v]));
   const unsure = new Map(Object.entries(a.unsure ?? {}).map(([n, v]) => [key(n), new Set(v)]));
   for (const c of full.castaways) {

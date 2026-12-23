@@ -62,7 +62,7 @@ addresses you've checked answer with an image, all from one official set if you 
 `take` holds the two casts together. Different people: settle who's in it (a third reader, or the network's own announcement) and take it again. Anything only one of
 them found, a nickname or an age, is left blank and said; a hometown or a job only one found is kept, and said.
 
-**A scripted show:** its characters come from the TV listings, with nobody asked: `take <name> cast listing`, once the rules are in.
+**A scripted show:** its characters come from TMDB's credits for that season (whoever's in half its episodes or more), with nobody asked: `take <name> cast listing`, once the rules are in.
 
 **Nobody announced yet:** leave the cast out and add a line to `unknown` in `season.json`: `"Who's in it hasn't been announced"`. The season goes in as a game with nobody in it.
 Make the cast later and import the file again: it only adds what's missing.
@@ -73,6 +73,9 @@ Make the cast later and import the file again: it only adds what's missing.
 from the season's own page and tables, the other from week-by-week recaps. One of them also answers `recaps.txt` into `answers/recaps.json`.
 
 More than about 14 episodes: give each reader a run of them at a time, in order.
+
+A show that drops several at once is recapped a batch at a time: look first for pages that go episode by episode (the listing's own summaries, the fan wiki). What can't be placed in
+one episode stays unsure. When a crowd leaves and no page names them all, say so in `unknown` yourself: two readers who both say "unsure" agree, and nothing asks again.
 
 ```
 node scripts/library.js read <name> --db=restore_library

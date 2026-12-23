@@ -144,10 +144,16 @@ const commands = {
     const f = load(name);
     const [what, from, other] = rest;
     let a = what === "cast" && from === "listing" ? null : json(from);
+    if (what === "rules" && f.scores) {
+      f.scores = null;
+      console.log("  What scores was worked out from the old rules, so it's asked again");
+    }
     if (what === "rules" || what === "scores") f[what] = { answer: a, ...(what === "rules" ? { sources: a.sources ?? [] } : {}) };
     else if (what === "cast" && !a) {
-      f.cast = { from: "listing", answer: await make().listedCast(f), credits: [] };
-      console.log(`  ${f.cast.answer.length} characters, from the listings`);
+      const answer = await make().listedCast(f);
+      if (!answer.length) throw new Error("Nobody's credited in this season yet: leave the cast out, and add \"Who's in it isn't listed yet\" to `unknown`");
+      f.cast = { from: "listing", answer, credits: [] };
+      console.log(`  ${answer.length} characters, by this season's credits: ${answer.map((c) => c.name).join(", ")}`);
     } else if (what === "cast") {
       // Two readers' casts, held together: the same people, and nothing else kept that only one of them found.
       if (!other) throw new Error("A cast takes two readers' answers: take <name> cast a.json b.json");
@@ -201,8 +207,12 @@ const commands = {
     const M = make();
     const aired = M.airedIn(f);
     const lack = (what, ns) => ns.length && out.push(`${what}: Episode ${ns.join(", ")}`);
-    if (f.cast) lack("Nobody's looked up", aired.filter((n) => !f.episodes.find((e) => e.n === n)?.readers.length));
-    lack("No write-up", aired.filter((n) => !f.episodes.find((e) => e.n === n)?.recap));
+    // Ready to play is a depth of its own: nothing of what's aired is in it, and our bot looks that up once somebody follows it.
+    if (aired.length && !f.episodes.length) warn.push(`Ready to play, not whole: ${aired.length} aired ${aired.length === 1 ? "episode isn't" : "episodes aren't"} in it`);
+    else {
+      if (f.cast) lack("Nobody's looked up", aired.filter((n) => !f.episodes.find((e) => e.n === n)?.readers.length));
+      lack("No write-up", aired.filter((n) => !f.episodes.find((e) => e.n === n)?.recap));
+    }
     if (!f.cast && !f.unknown.some((u) => /cast|who's in it/i.test(u))) out.push("Nobody's in it, and `unknown` doesn't say why");
     // The listing as it is today: an episode moved, or added since.
     const now = await M.begin(f.show.tv.id, f.season.tv.number);

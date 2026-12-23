@@ -120,6 +120,9 @@ export interface TmdbAggregateCast {
   name?: string | null;
   profile_path?: string | null;
   roles?: TmdbCastRole[] | null;
+  /** Read for a scripted season's regulars alone (seasonCharacters). */
+  total_episode_count?: number | null;
+  order?: number | null;
 }
 
 /**
@@ -132,6 +135,25 @@ export function tmdbCredits(cast: TmdbAggregateCast[] | null | undefined): Credi
     const roles = (p.roles ?? []).map((r) => r?.character ?? "");
     if (!p?.name || (roles.length && roles.every((r) => !isCastRole(r)))) continue;
     out.push({ names: [p.name, ...roles.map(characterName).filter((x): x is string => !!x)], photo: tmdbImage(p.profile_path, ART_SIZE.profile) });
+  }
+  return out;
+}
+
+/** A scripted season's regulars, from the same credits: TVmaze's cast of a show is everyone it ever had (The Pitt 3 came with people written out two
+ *  seasons ago), and TMDB's is by season. A character in half its episodes or more, who isn't playing themselves, in the credits' own order: never by how
+ *  many episodes each is in, which would say who goes early. */
+export function seasonCharacters(cast: TmdbAggregateCast[] | null | undefined, max = 24): { name: string; photoUrl: string | null; group: null; note: string | null }[] {
+  const rows = (cast ?? []).filter((p) => p?.name);
+  const most = Math.max(0, ...rows.map((p) => p.total_episode_count ?? 0));
+  const out: { name: string; photoUrl: string | null; group: null; note: string | null }[] = [];
+  const seen = new Set<string>();
+  for (const p of rows.filter((x) => (x.total_episode_count ?? 0) * 2 >= most).sort((a, b) => (a.order ?? 999) - (b.order ?? 999))) {
+    // Two parts under one credit ("Sam / The Stranger"): the first is who they are.
+    const name = (p.roles?.[0]?.character ?? "").split(" / ")[0].replace(/\s*\((voice|uncredited|archive footage)\)/gi, "").trim();
+    if (!name || /^(self|himself|herself|themselves|narrator)\b/i.test(name) || seen.has(normName(name))) continue;
+    seen.add(normName(name));
+    out.push({ name, photoUrl: tmdbImage(p.profile_path, ART_SIZE.profile), group: null, note: p.name ?? null });
+    if (out.length >= max) break;
   }
   return out;
 }

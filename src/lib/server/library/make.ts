@@ -14,7 +14,7 @@ import { recapQuestion } from "../episode-recaps";
 import { seasonListing, showCast, showListing } from "../listings";
 import { makePrompt } from "../make-game";
 import { castFromListing } from "@/lib/game/make-game";
-import { artChoices, castAnchor, fillSeasonArt, fillShowArt } from "../show-art";
+import { artChoices, castAnchor, charactersOf, fillSeasonArt, fillShowArt } from "../show-art";
 import { layDown, putEpisode, type Laid } from "./import";
 import { inOneTx } from "./one-tx";
 
@@ -114,7 +114,7 @@ export async function questions(file: SeasonFile, want: string[] = []): Promise<
       const lacking = eps.filter((n) => !file.episodes.some((e) => e.n === n && e.readers.length));
       if (lacking.length && wants("episodes", true)) ask.push({ name: "episodes", text: await seasonQuestion(laid, file, lacking) });
       const unwritten = eps.filter((n) => !file.episodes.some((e) => e.n === n && e.recap));
-      if (unwritten.length && wants("recaps", true)) ask.push({ name: "recaps", text: await recapQuestion(laid.seasonId, unwritten) });
+      if (unwritten.length && wants("recaps", true)) ask.push({ name: "recaps", text: `${await recapQuestion(laid.seasonId, unwritten)}\n\nWrite what happened, and nothing about where you read it: never that recaps leave something out or don't agree.` });
     }
     return out;
   }, never);
@@ -294,8 +294,16 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
   }, never);
 }
 
-/** A scripted show's people: its characters, as the TV listings have them now, as the app takes them (make-game.ts listingCast). */
-export const listedCast = async (file: SeasonFile) => castFromListing(await showCast(file.show.tv.id), "scripted");
+/** A scripted season's people: its characters, by TMDB's credits for that season (make-game.ts listingCast), and for a show's first season TVmaze's.
+ *  None for a later one nobody's credited in yet: TVmaze's are everyone the show ever had, and the wrong people are worse than nobody. */
+export async function listedCast(file: SeasonFile) {
+  const own = await inOneTx(async (db) => {
+    const at = await bare(db, file);
+    if (file.show.tmdb) await db.query("UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2) WHERE id = $1", [at.showId, file.show.tmdb]);
+    return charactersOf(at.seasonId);
+  }, never);
+  return own.length >= 3 ? own : file.season.tv.number === 1 ? castFromListing(await showCast(file.show.tv.id), "scripted") : [];
+}
 /** Who's in it is the listings' to say: nobody looks it up. */
 export const isScripted = (file: SeasonFile) => /^(scripted|animation)$/i.test(file.show.tv.type ?? "");
 

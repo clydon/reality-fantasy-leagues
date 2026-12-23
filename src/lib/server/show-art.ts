@@ -10,6 +10,7 @@ import {
   normName,
   pickArt,
   replaceablePhoto,
+  seasonCharacters,
   tmdbCredits,
   tvmazeCredits,
   wikiHitIs,
@@ -257,6 +258,14 @@ async function tmdbSeasonCredits(s: SeasonRow): Promise<Credit[]> {
   if (!s.tmdb_id) return [];
   const r = await tmdb<{ cast?: TmdbAggregateCast[] }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}/aggregate_credits`);
   return tmdbCredits(r?.cast);
+}
+
+/** Who's in a scripted season: its regulars by TMDB's credits for that season ([] when it has none, or TMDB isn't there). */
+export async function charactersOf(seasonId: string, listingsBase?: string): Promise<ReturnType<typeof seasonCharacters>> {
+  const s = await linkedSeason(seasonId, listingsBase);
+  if (!s?.tmdb_id || !tmdbOn()) return [];
+  const r = await tmdb<{ cast?: TmdbAggregateCast[] }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}/aggregate_credits`);
+  return seasonCharacters(r?.cast);
 }
 
 /** TVmaze's guest cast of a season's first two episodes (how it lists a reality season's people). */

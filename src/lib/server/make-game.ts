@@ -31,7 +31,7 @@ import { pool, HttpError } from "./db";
 import { logDesk } from "./desk";
 import { seenThrough } from "./guard";
 import { ListingsUnavailable, showCast } from "./listings";
-import { castAnchor, castPhotosFor, findArtLater, notThisSeason } from "./show-art";
+import { castAnchor, castPhotosFor, charactersOf, findArtLater, notThisSeason } from "./show-art";
 import { followSeason } from "./sports/season";
 import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
@@ -321,6 +321,11 @@ async function listingCast(show: Show, kind: RulebookKind, start: SeriesStart | 
   if (kind === "sport") return sportsCast(show.header.seasonId);
   if ((kind !== "series" && kind !== "talk") || !show.tvmazeId) return [];
   if (kind === "series" && start !== "scripted") return [];
+  // A scripted season's own people, where TMDB has them; TVmaze's are the whole show's, right for a first season and the best there is for another.
+  if (start === "scripted") {
+    const own = await charactersOf(show.header.seasonId, base).catch((e) => (console.error("[make-game] characters:", e), []));
+    if (own.length >= 3) return own;
+  }
   try {
     return castFromListing(await showCast(show.tvmazeId, base), start);
   } catch (e) {
