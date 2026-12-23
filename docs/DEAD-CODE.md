@@ -129,6 +129,7 @@ Inside files the app does use, 970 pieces (8,137 lines) were never reached by th
 The user's yes, the same day. Branch `old-design-out`, five commits named "Old design out ..." ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md) says
 what anybody would notice, how each part was proved, and what a branch that imports from `src/components` changes). It goes live after release 5.
 
+- **How much:** what a release runs is 1,557 files and 378,109 lines (1,815 and 413,204 after the clean-up; the new count has release 5's last work and the arrivals alert in it). API routes went from 336 to 264, pages from 82 to 36.
 - **Its addresses forward** (`src/lib/old-addresses.ts`, `src/app/was`); a tab left open since before is brought along by the service worker, and a gone
   route says to reload (`src/app/api/[...gone]`).
 - **What the app borrowed moved**: motion, the caption plate, the sheet's swipe to `src/new/ui`; the four things the root layout mounts to `src/new/app`;

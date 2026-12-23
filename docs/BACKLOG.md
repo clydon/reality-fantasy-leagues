@@ -3255,7 +3255,7 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **800** Two to four of you sharing one team: the second person joining from the couch (the team's own row, or "Play it with Riley" as they join), never by a typed name. The engine, the marks and
   leaving all work; the way onto a team was the older design's invite by name, which went on December 23 (`POST /api/leagues/[id]/invites` with a `playerId`, and `/api/invites/[id]/accept`, still do it). [M]
 - **801** Starting late in a game that's in stages (the show's next season's rules, a new draft at the merge): `/api/leagues/[id]/late-join` still says which stages you can start in and
-  puts you in, and no screen asks it since December 23. An ordinary late join is on the couch's page, as before. Nobody has done it on production. [S]
+  puts you in, and no screen asks it since December 23. So does starting from an episode in the middle: the couch's page offers the next one, or catching up from the game's first. No game on production is in stages yet (Dec 22). [S]
 
 ### Sports
 

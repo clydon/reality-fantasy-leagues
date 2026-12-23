@@ -1,6 +1,7 @@
 # The old design comes out
 
-Built 2026-12-23 on branch `old-design-out` (folder `C:\Users\conor\rfl-redesign`). It goes live **after release 5, never with it**. No migration, no setting, no DNS.
+Built 2026-12-23 on branch `old-design-out` (folder `C:\Users\conor\rfl-redesign`), with release 5 as it's live and the arrivals alert joined in, and the clean-up
+([DEAD-CODE.md](DEAD-CODE.md)), which goes up with it. **No migration of its own** (0505 is the arrivals alert's), no setting, no DNS.
 
 ## In ten lines
 
@@ -13,7 +14,7 @@ Built 2026-12-23 on branch `old-design-out` (folder `C:\Users\conor\rfl-redesign
 6. **One leak is closed.** The old design's server would hand anybody in a game everything in it, results they hadn't watched included, if they knew how to ask. That's gone.
 7. **Sharing a team is held back.** The only way onto somebody's team was the old design's invite by name, so Start a game no longer offers "Share a team" until there's a way
    on from the couch (BACKLOG 800). A game that already has one plays on.
-8. **Starting late in a game that's in stages** has no page now (an ordinary late start does, on the couch's page). Nobody has ever done it on the site (BACKLOG 801).
+8. **Starting late from an episode in the middle, or in a game that's in stages,** has no page now. On the couch's page you start from the next episode, or catch up from the game's first (BACKLOG 801).
 9. **Three invites by name from before October 12** can't be answered any more. The couch's link does that job.
 10. **Nothing anybody did is lost.** No column or table is dropped. The code is some 47,000 lines smaller.
 
@@ -50,27 +51,34 @@ With no game named it's yours when you play on one show, and Home when you play 
 
 ## Tried
 
-Before release 5 was joined, on a local copy of the December 22 backup, the build before (54f381e39) beside this one:
+On the code as it will go up: this branch with release 5 as it's live (152fdc7d1) and the arrivals alert in it, beside what's live, on a local copy of the December 22 backup or on made-up couches.
 
-- **Every read the app makes, for everybody on it:** 749 addresses for each of nine accounts, then again for the three on the couch with everyone's mark two episodes back:
-  8,988 answers, the same word for word, but for one season's Episodes, whose faces have a new made-up id at every read on both builds (BACKLOG 805).
-- **Every old address,** on a phone's size, signed out and as each person who plays (`check-old-addresses.js`): each lands where the table above says, drawn, with no error.
-- **A page left open while the release goes up** (`check-stale-tab.js`): the old design's scoreboard, an episode and its chat move to their new pages by themselves; its Episodes tapped goes
-  Home; the app's own pages stay where they are and carry on.
-- **What a page weighs and how long it takes** (`page-weight.js`, the middle of five loads each).
+- **Every read the app makes, for everybody on the couch:** some 750 addresses each, as they stand and again with everyone two episodes back: 4,494 answers, the same word for word as
+  what's live but for two things. The new alert's own switch is on the list of notifications, and one season's Episodes makes up new ids at each read on both (BACKLOG 805).
+- **Every page as each of the three sees it,** dot for dot beside what's live (Home, and Tonight, Games, Episodes, Castaways, Chat and a game of three shows each): the same, but for GIFs
+  caught at another moment and a count of players that grows as they load.
+- **Every old address,** at 390 px, signed out and as each person: 156 landings, each where the table above says, drawn, with no error; and 234 on a made-up couch.
+- **A page left open while the release goes up:** the old scoreboard, an episode and its chat each move to their new page by themselves; its Episodes tapped goes Home; Home and a game's page
+  from before stay where they are and carry on.
+- **The package itself** (`build.sh`, started by `try-release.sh`): 41.7 MB, where the live one is 97.6 (most of that is the clean-up's, which goes up with this). Every screen on a made-up
+  couch at 390 px, invites and joining, and eleven checks of the desk: the desk's and the couches'
+  say of it what they say of the live package, check for check (some fail on both: the dates of these holidays, a bot that isn't here, a test database full of old shows).
+- **Signing in and out, a new account, a password link opened on a phone, an address that isn't there, the installed app reopened and its back** (43, 9 and 24 checks), **a new person's first evening**, six
+  ways, and **/play** (232).
+- **Notifications, each kind, sent for real to a stand-in and tapped:** 167 checks; each opens its page.
+- **The unit set** (4,350), the types and the lint.
 
 ## Not tried
 
-To be said once release 5 is joined and the checks on the joined code have run.
+- **A real iPhone.** The page left open was tried in Chrome; an iPhone looks for a new service worker when the app is opened again or a notification comes, and until then it says "Reload the page to carry on."
+- **The password link by real email:** the link was opened, the sending wasn't.
+- **The golden replays:** the engine, the rulebooks and what makes a card are the same code (what went from them was what only the old pages read), and the reads they feed were compared above.
 
 ## For whoever joins branches
 
-- **Release 5's tip** (`release-5` at 0cb823498, tried with `git merge-tree`): `auth-gate.tsx`, `login-screen.tsx` and `last-page.ts` stay deleted. next.config.ts: keep this side's `redirects` and add
-  release 5's `/forgot-password` line to them (`globalNotFound` is BACKLOG 699's to undo). routes.ts: this side, with `"/reset-password"` added to the prefixes. HOSTING.md: both entries.
-  `tests/fixtures/kept-shapes.json`: `node scripts/kept-shapes.js --write`. Then: `src/new/welcome/password.tsx` says `me.user.ui !== "new" ? "/" : paths.home`, which is `paths.home` now
-  (`/api/me` has no `ui`), and `src/components` has nothing left that anybody uses: delete `auth/front-door.tsx` and `auth/wordmark.tsx`.
-- **`arrivals`:** `public/sw.js` says v6 there and v7 here: keep both halves and v7 or later. In `push-core.js` the types are a plain set
-  (`TYPE_IDS`: add `arrival`; no label or sample), a notification has one address (`next`), and `NEW_ONLY` in `moments.js` is gone.
+- **Release 5 and `arrivals` are in.** `src/components` is gone whole, `/api/me` has no `ui` and no list of games, and an address that isn't there is an ordinary `app/not-found.tsx`.
+- **`tests/fixtures/kept-shapes.json` clashes:** take either side, then `node scripts/kept-shapes.js --write`.
+- **`public/sw.js` is at v7.** A branch that changes it goes past that. In `push-core.js` the types are a plain set (`TYPE_IDS`), a notification has one address (`next`), and `NEW_ONLY` in `moments.js` is gone.
 - **An import from `@/components/…`:** `motion`, `motion-features`, `use-sheet-swipe` and `caption-plate` are in `@/new/ui/`; `landing/showcase.json` is `src/new/welcome/showcase.json` (`rooms` and
   `guests` import it); `waivers-words` is `@/lib/game/waiver-sentences`.
 - **A check that drove a game by the old routes** (`/api/leagues/<id>/state`, `/draft/pick`, `/waivers/process`…) does it with `scripts/dev-test/game-ways.js`.
