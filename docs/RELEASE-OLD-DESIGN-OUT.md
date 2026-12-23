@@ -9,8 +9,8 @@ Built 2026-12-23 on branch `old-design-out` (folder `C:\Users\conor\rfl-redesign
 2. **An old link still works.** A bookmark, an old notification or a link in a message opens the page that does that job now: Episode 7 opens Episode 7, the scoreboard opens the
    game, your settings open your settings. Where nobody can tell which game it meant, it opens Home. Signed out, it asks you to sign in and then takes you there.
 3. **A phone with an old page still open** is brought to the new one by itself, or by the next thing tapped; the worst it can say is "Reload the page to carry on."
-4. **Every page is lighter:** about 117 KB less code to fetch on Home, Tonight and a game's page (zipped; 350 KB once it's unpacked), 28 KB less on the front page.
-5. **And quicker on a phone:** on a slow phone and a slow connection, Home and Tonight are all there about a second sooner, the front page's first words 0.4 s sooner.
+4. **Every page is lighter:** about 137 KB less code to fetch on Home, Tonight and a game's page (zipped; 400 KB once it's unpacked), 46 KB less to sign in, 23 KB less on the front page.
+5. **And quicker on a phone:** on a slow phone and a slow connection, the front page's first words come half a second sooner, sign-in's 0.4 s, and Home and a game's page are all there 0.4 to 1 s sooner.
 6. **One leak is closed.** The old design's server would hand anybody in a game everything in it, results they hadn't watched included, if they knew how to ask. That's gone.
 7. **Sharing a team is held back.** The only way onto somebody's team was the old design's invite by name, so Start a game no longer offers "Share a team" until there's a way
    on from the couch (BACKLOG 800). A game that already has one plays on.
@@ -66,13 +66,15 @@ On the code as it will go up: this branch with release 5 as it's live (152fdc7d1
 - **Signing in and out, a new account, a password link opened on a phone, an address that isn't there, the installed app reopened and its back** (43, 9 and 24 checks), **a new person's first evening**, six
   ways, and **/play** (232).
 - **Notifications, each kind, sent for real to a stand-in and tapped:** 167 checks; each opens its page.
+- **What a page weighs and how long it takes:** `page-weight.js`, against what's live. The times move from run to run (Tonight was 1 s sooner in one, 3.5 in another); the weights don't.
+- **The golden replays** against what's live: Survivor 49, The Traitors 4 and The Challenge 41, 74 games, 9,548 reads, every one the same.
 - **The unit set** (4,350), the types and the lint.
 
 ## Not tried
 
 - **A real iPhone.** The page left open was tried in Chrome; an iPhone looks for a new service worker when the app is opened again or a notification comes, and until then it says "Reload the page to carry on."
 - **The password link by real email:** the link was opened, the sending wasn't.
-- **The golden replays:** the engine, the rulebooks and what makes a card are the same code (what went from them was what only the old pages read), and the reads they feed were compared above.
+- **`blind.js` and `season-forward.js`:** nothing that writes a rulebook, reads a schedule or settles a result changed.
 
 ## For whoever joins branches
 

@@ -4542,7 +4542,7 @@ tables (802). [S · cleanup]
 `markRevealed`'s `jump` (always false now); a waiver claim's shape from before 2026-11 in `waiver-worth.ts`; the desk still clears `explainer_seen_at`. [XS each · cleanup]
 
 **804. Home still fetches 1.9 MB of scripts** (zipped; 6.2 MB unpacked, 44 files), Tonight and a game's page as much (`node scripts/dev-test/page-weight.js`, 2026-12-23,
-after the older design's 117 KB went): on a slow phone and a slow 4G the page's words are up in 1.7 s and it's all there after 17 to 20. Find what a page loads and doesn't
+after the older design's went): on a slow phone and a slow 4G the page's words are up in 1.7 s and it's all there after 17 to 20. Find what a page loads and doesn't
 need until it's tapped (Start a game's gallery, a sport's pages, the engine's formats) and load it then. [M to L · speed]
 
 **805. One season's Episodes makes up new ids for its cast at every read** (`/api/seasons/[id]/episodes`, a season whose people aren't on any game: `out` and `happened`'s faces,

@@ -1223,7 +1223,7 @@ never handles it: the user does the reset and the pasting.
 - **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
   - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
     (`/was/…`); an /api address with no route answers in words with no database at all.
-  - **Less to send:** 117 KB fewer of scripts (zipped) on every signed-in page; the package is 41.7 MB (the live one 97.6, the clean-up's part included).
+  - **Less to send:** 137 KB fewer of scripts (zipped) on every signed-in page; the package is 41.7 MB (the live one 97.6, the clean-up's part included).
   - **Look the day it's released:** every kept card is made again once; `/was/` in the log says who still comes by an old address.
 - **2026-12-23 (branch `clean-up`, cut from release 5 at 2d4bc28a2, not released; no migration): code nobody uses taken out** ([DEAD-CODE.md](DEAD-CODE.md)). It goes live after release 5, never with it.
   - **The language model is gone from the server.** After every stored episode it turned the research into vectors for one button of the old design (7 s of the one
