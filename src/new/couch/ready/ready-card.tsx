@@ -56,6 +56,9 @@ export interface ReadyCardProps {
   replay?: ReactNode;
   onAnother?: (() => void) | null;
   onChange?: (() => void) | null;
+  /** Beside everything else there is (start-range/): the question smaller, the faces five across (`row`: one row that runs off the edge), and
+   *  nothing under them but a start where one's needed. */
+  compact?: boolean | "row";
 }
 
 const pts = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
@@ -79,6 +82,8 @@ export function ReadyCard(p: ReadyCardProps) {
     p.onMove({ first: { answers: { [ask.id]: value } }, people: [], word, from: null });
   };
   const left = n - chosen.length;
+  const small = !!p.compact;
+  const row = p.compact === "row";
   return (
     <section data-ready={p.id} data-ready-ask={ask?.kind ?? "none"} aria-labelledby={`ready-${p.id}`} className="flex flex-col">
       {p.why && (
@@ -86,20 +91,20 @@ export function ReadyCard(p: ReadyCardProps) {
           {p.why}
         </p>
       )}
-      <h3 id={`ready-${p.id}`} className="text-balance text-num-lead font-extrabold leading-[1.08] tracking-[-0.01em]">
+      <h3 id={`ready-${p.id}`} className={`text-balance font-extrabold tracking-[-0.01em] ${small ? "text-[19px] leading-[1.15]" : "text-num-lead leading-[1.08]"}`}>
         {p.question}
       </h3>
       {!ask && <p className="mt-1.5 text-body leading-snug text-muted-foreground">{p.line}</p>}
       {/* What the tap does, said before it and over the faces, so a cast of twenty-four doesn't push it off a small phone. */}
       {ask && !p.off && (
-        <p data-ready-how role="status" className="mt-1.5 text-body font-bold leading-snug">
+        <p data-ready-how role="status" className={`font-bold leading-snug ${small ? "mt-1 text-body-small" : "mt-1.5 text-body"}`}>
           {p.busy ? "Starting your game…" : !several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
           {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground"> Your first {ask.starts} play, the rest wait on the bench.</span> : null}
-          {!p.busy && !several && p.tells ? <span className="font-medium text-muted-foreground"> Then {p.tells} hear{/ and /.test(p.tells) ? "" : "s"} about it.</span> : null}
+          {!p.busy && !several && p.tells ? <span className="font-medium text-muted-foreground">{small ? " " : " Then "}{p.tells} hear{/ and /.test(p.tells) ? "" : "s"}{small ? " next." : " about it."}</span> : null}
         </p>
       )}
       {faces.length > 0 && (
-        <div role="group" aria-label={p.question} className={`mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
+        <div role="group" aria-label={p.question} className={row ? "-mx-4 mt-2.5 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" : `grid ${faces.length > (small ? 4 : 12) ? "grid-cols-5" : "grid-cols-4"} ${small ? "mt-2.5 gap-x-1.5 gap-y-2" : "mt-3.5 gap-x-2 gap-y-2.5"}`}>
           {faces.map((c) => {
             const at = chosen.indexOf(c.name);
             const on = several ? at >= 0 : tapped === c.name;
@@ -120,9 +125,9 @@ export function ReadyCard(p: ReadyCardProps) {
                   }
                   setChosen(on ? chosen.filter((x) => x !== c.name) : left > 0 ? [...chosen, c.name] : chosen);
                 }}
-                className={`nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] text-center transition-opacity duration-200 ${FOCUS} ${quiet ? "opacity-40" : ""}`}
+                className={`nd-press flex flex-col items-center gap-1 rounded-[4px] text-center transition-opacity duration-200 ${row ? "w-[62px] flex-none" : "min-w-0"} ${FOCUS} ${quiet ? "opacity-40" : ""}`}
               >
-                <span className="relative block aspect-square w-full overflow-hidden rounded-[3px] bg-secondary">
+                <span className={`relative block w-full overflow-hidden ${small && !row ? "aspect-[8/7]" : "aspect-square"} rounded-[3px] bg-secondary`}>
                   <Face src={c.photo} name={c.first} className="size-full text-num-lead" />
                   {c.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.colour }} />}
                   {on && <i aria-hidden className="absolute inset-0 rounded-[3px] outline outline-[3px] -outline-offset-[3px] outline-foreground" />}
@@ -160,13 +165,13 @@ export function ReadyCard(p: ReadyCardProps) {
         </div>
       )}
       {!ask && p.replay}
-      {!ask && (
+      {!ask && !small && (
         <div className="mt-4 flex [[data-replay-of]+&]:hidden items-center gap-4 rounded-[4px] bg-secondary p-4">
           <Pictogram id={p.id} className="size-14 flex-none" />
         </div>
       )}
 
-      {(p.off || ask || p.wait) && (
+      {(small ? p.off || (!ask && p.wait) : p.off || ask || p.wait) && (
         <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
           {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far by the show’s scoring. " : ""}${p.name}: ${p.line}` : p.wait)}
         </p>

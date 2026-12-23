@@ -30,7 +30,7 @@ import { DraftControl, type Setting } from "./draft-control";
 import { bidsOn, draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, plainStart, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
-import { AddButton, AddQuestionBody, canOwn, Group, Opened, ownDraftOf, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
+import { AddButton, AddQuestionBody, canOwn, Group, Opened, ownDraftOf, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, Seg, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
 import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, StatTable, Timeline } from "./parts";
@@ -38,7 +38,7 @@ import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
-import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
+import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, howLongOf, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
 import { MomentPoints, momentsLine } from "./moment-points";
 import { LeftOut, OwnMomentsPart, type OwnMoment } from "./own-moments";
@@ -61,6 +61,10 @@ import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft, whyWo
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
 import { Replay } from "../../play/replay";
+import { factArt, RangeFront, rangeWay } from "../start-range/front";
+import { factsOf, turned, turnsOf } from "../start-range/glance";
+import { SportRange } from "../start-range/sport-range";
+import { Choices, SayDock, type KindGroup } from "../start-range/parts";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -139,6 +143,8 @@ function useKept(): Kept {
 type Level =
   | { k: "front" }
   | { k: "first" }
+  /** A kind opened from the page of them: its card, its facts and what it could become. */
+  | { k: "kind" }
   | { k: "made" }
   | { k: "gallery" }
   | { k: "every" }
@@ -884,13 +890,184 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [dealt, setDealt] = useState(false);
   // The wall's own kind first, whatever the order: a kind the front doesn't deal by itself (a market) too.
   const asked = start.ready && !dealt ? bases.find((b) => b.id === start.ready && ["plays", "small"].includes(verdicts.get(b.id)?.state ?? "")) : null;
-  const readyNow = ((r) => {
-    const g = r ? gameFor(r.base, undefined, undefined, "base", undefined, r.bots ? { n: r.bots, level: "normal" } : null) : null;
+  const readyOf = (b: Base, bots: Bots | null): Game | null => {
+    const g = gameFor(b, undefined, undefined, "base", undefined, bots);
     if (!g || askOf(g.spec)) return g;
     // Shared, where that lets one person start it with their own team, and it plays.
     const spec = sharedDraft(gm, g.spec, g.base);
     return spec !== g.spec && askOf(spec) && gm.check(spec, { ...pg, bots: g.bots?.n ?? 0 }).ok ? { ...g, spec, fitted: null } : g;
-  })(asked ? { base: asked, bots: (verdicts.get(asked.id) as { bots?: number } | undefined)?.bots ?? 0 } : (ready[readyAt] ?? null));
+  };
+  const readyNow = ((r) => (r ? readyOf(r.base, r.bots ? { n: r.bots, level: "normal" } : null) : null))(asked ? { base: asked, bots: (verdicts.get(asked.id) as { bots?: number } | undefined)?.bots ?? 0 } : (ready[readyAt] ?? null));
+
+  // ---------- the range: every kind, and the game that's up with everything it's set to (start-range/) ----------
+  const [way] = useState(rangeWay);
+  const here = { bases, state: (id: string) => verdicts.get(id)?.state as GameState | undefined };
+  const kinds: KindGroup[] = Menu.kindGroups(here).map((g) => ({
+    id: g.id,
+    name: g.name,
+    kinds: g.bases.map((b) => {
+      const line = Menu.KIND_LINES[b.id] ?? b.plain;
+      return { id: b.id, name: say(Menu.wayName(b.id) ?? b.name, input.nouns, true), line: say(input.ownPace ? byEpisode(line, input.ep.toLowerCase()) : line, input.nouns, true) };
+    }),
+  }));
+  /** The front with a game up: `alone` for a kind's own screen. */
+  const rangeOf = (g: Game, alone = false) => {
+    const pgG = { ...pg, bots: g.bots?.n ?? 0 };
+    const paceOf = (x: Game) => input.ownPace || lockOf(x.spec, x.span, input, x.pace).value === "own";
+    const own = paceOf(g);
+    const facts = factsOf(gm, g, input, pgG, own);
+    // As it was dealt: what's been changed since is lit.
+    const first = readyOf(g.base, seatsFor(g.base));
+    const was = first ? factsOf(gm, first, input, { ...pg, bots: first.bots?.n ?? 0 }, paceOf(first)) : facts;
+    const changed = new Set(facts.filter((f) => was.find((x) => x.label === f.label)?.value !== f.value).map((f) => f.id));
+    const open = (id: string) => {
+      const b = bases.find((x) => x.id === id);
+      return b ? readyOf(b, seatsFor(b)) : null;
+    };
+    const set = (spec: Spec, row: string) => setGame({ ...g, spec, before: row in g.before ? g.before : { ...g.before, [row]: g.spec } });
+    const turns = turnsOf(gm, g, input, pgG);
+    const turn = (id: string) => {
+      const row = gm.changeById(id)?.row ?? "compete";
+      const t = turns.find((x) => x.id === id);
+      if (!t) return;
+      if (id === "bot") setGame({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } });
+      else if (t.on) {
+        const off = gm.dropChange(g.spec, id, pgG);
+        const same = JSON.stringify(off) === JSON.stringify(g.spec);
+        set(!same && gm.check(off, pgG).ok ? off : (g.before[row] ?? first?.spec ?? g.spec), row);
+      } else {
+        const next = turned(gm, g.spec, id, pgG);
+        if (!next) return toast.quiet("That doesn’t fit this game as it’s set");
+        set(next, row);
+      }
+      toast(t.on ? `${t.name}: off` : t.name, { undo: () => setGame(g) });
+    };
+    return (
+      <RangeFront
+        way={way}
+        alone={alone}
+        groups={kinds}
+        kind={g.base.id}
+        onKind={(id) => ((x) => x && setGame(x))(open(id))}
+        onOpenKind={(id) => ((x) => x && (setGame(id === g.base.id ? g : x), push({ k: "kind" })))(open(id))}
+        card={
+          <ReadyCard
+            key={g.base.id}
+            id={g.base.id}
+            name={say(g.name, input.nouns, true)}
+            line={lineOf(g.base)}
+            tells={tellsWho}
+            ask={people.length ? askOf(g.spec) : null}
+            question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
+            people={people}
+            busy={busy}
+            off={cantStart(g.spec, g.bots?.n ?? 0)}
+            wait={people.length ? null : `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.`}
+            onMove={(m) => (setGame(g), void startGame(g, {}, false, m))}
+            compact={way === "b" && !alone ? "row" : true}
+          />
+        }
+        shape={gm.kindOf(g.spec)}
+        facts={facts}
+        art={factArt(gm, g, input, pgG, own)}
+        changed={changed}
+        turns={turns}
+        onTurn={turn}
+        ep={input.ep}
+        from={epOf(input, typeof g.span.from === "number" ? g.span.from : input.from, "long")}
+        onSay={() => push({ k: "describe" })}
+        drawer={(id) => {
+          if (id === "length") {
+            const runs = howLongOf(input).options;
+            const at = runs.find((x) => x.span.from === g.span.from && x.span.to === g.span.to);
+            return (
+              <>
+                <Seg
+                  data="range-length"
+                  label="How long"
+                  options={runs.map((x) => [x.id, x.label] as [HowLong["id"], string])}
+                  value={at?.id ?? null}
+                  onPick={(x) => {
+                    const r = runs.find((y) => y.id === x)!;
+                    setGame({ ...g, span: r.span, spec: gm.fitToLimits(withSpan(g.spec, r.span), pgG).spec });
+                  }}
+                />
+                {at && <p className="mt-2 text-detail text-muted-foreground">{at.line}</p>}
+                <StartsFrom o={o} start={start} input={input} rest={false} />
+              </>
+            );
+          }
+          if (id === "pace")
+            return input.ownPace ? (
+              <p className="text-body-small leading-snug">
+                It starts from an {input.ep} that’s already out, so each of you plays one {input.ep} at a time, whenever you watch it. Nobody sees past where they are.
+              </p>
+            ) : (
+              <>
+                <Seg
+                  data="range-pace"
+                  label="Pace"
+                  options={[
+                    ["live", "Together"],
+                    ["own", "Your own pace"],
+                  ]}
+                  value={own ? "own" : "live"}
+                  onPick={(x) => setGame({ ...g, pace: x as Pace })}
+                />
+                <p className="mt-2 text-detail leading-snug text-muted-foreground">{PLAIN_LOCK[own ? "own" : "live"].line(input, ownTeamsOf(g.spec))}</p>
+              </>
+            );
+          if (id === "team") return <TeamPart gm={gm} spec={g.spec} pg={pgG} onSpec={(s) => set(s, "play")} />;
+          if (id === "play" && gm.kindOf(g.spec) === "questions")
+            return <QuestionList asks={(g.spec.ask ?? []) as never} input={input} onOpen={(i) => (setGame(g), push({ k: "question", i }))} staked={!!(g.spec.score as { bank?: unknown } | undefined)?.bank} skip={(q) => q.answer === "ticket"} />;
+          // How you win, bets, twists, who: what this game can have, by name; the one that's on says what it does and shows its own values.
+          if (["compete", "bets", "twists", "who"].includes(id)) {
+            const all = gm.changeStates(g.spec, id, pgG).filter((c) => !c.sheet && !c.coming && (c.on || !c.why));
+            const isOn = (c: ChangeState) => (c.start === "bot" ? !!g.bots : c.on);
+            const on = [...all].reverse().find(isOn);
+            const onOff = !EXCLUSIVE.has(id);
+            return (
+              <Choices
+                list={all.map((c) => ({ id: c.id, name: c.name, icon: c.icon, on: isOn(c) }))}
+                line={on ? say(on.line, input.nouns) : all.length ? "Tap one to add it." : `Nothing here goes with ${say(g.name, input.nouns, true)}.`}
+                onPick={(x) => {
+                  const c = all.find((y) => y.id === x)!;
+                  if (c.start === "bot") return setGame({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } });
+                  if (c.on) return onOff ? set(gm.dropChange(g.spec, x, pgG), id) : undefined;
+                  const next = turned(gm, g.spec, x, pgG);
+                  if (next) set(next, id);
+                  else toast.quiet("That doesn’t fit this game as it’s set");
+                }}
+              >
+                {on && on.controls.length > 0 && !on.start && (
+                  <div className="-mx-3 mt-1">
+                    <PicAndCtls c={on} spec={g.spec} onSet={(k, v) => set(gm.setControl(g.spec, on.id, k, v, pgG), id)} />
+                  </div>
+                )}
+              </Choices>
+            );
+          }
+          return (
+            <ChangeBody
+              row={id}
+              states={gm.changeStates(g.spec, id, pgG)}
+              exclusive={EXCLUSIVE.has(id)}
+              gm={gm}
+              game={g}
+              pg={pg}
+              nouns={input.nouns}
+              stage={{ at: picCtx.stageAt, name: picCtx.stageName }}
+              onSpec={(s) => set(s, id)}
+              onFocus={() => {}}
+              onSheet={(sheet) => sheet === "question" && (setGame(g), push({ k: "addq" }))}
+              onSay={setSaid}
+              onBots={(b) => setGame({ ...g, bots: b, spec: gm.fitToLimits(g.spec, { ...pg, bots: b?.n ?? 0 }).spec })}
+            />
+          );
+        }}
+      />
+    );
+  };
 
   // ---------- the levels ----------
   // Every view says which of the three steps it's in (Choose a game, Set it up, Start) and what it's for (Round 2c).
@@ -1070,7 +1247,25 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       },
     };
   }
-  if (level.k === "front") {
+  if (level.k === "front" && (game ?? readyNow)) {
+    subtitle = `${input.label} · ${input.ownPace ? `from ${epOf(input, input.from, "long")}, where you are` : `from ${epOf(input, input.from, "long")}`}`;
+    body = (
+      <div data-gallery-front>
+        {home?.user && (
+          <span hidden>
+            <Avatar id={home.user.id} name={home.user.name} size={96} />
+          </span>
+        )}
+        {stats && home ? rangeOf((game ?? readyNow)!) : <div aria-busy className="h-[440px] animate-pulse rounded-[4px] bg-secondary" />}
+      </div>
+    );
+    if (way !== "b") foot = <SayDock onSay={() => push({ k: "describe" })} />;
+  } else if (level.k === "kind" && game) {
+    title = say(game.name, input.nouns, true);
+    subtitle = lineOf(game.base);
+    backTo = { label: "Back to every game", onClick: back };
+    body = rangeOf(game, true);
+  } else if (level.k === "front") {
     const g = readyNow;
     const v = g ? verdicts.get(g.base.id) : null;
     subtitle = `${input.label} · ${input.ownPace ? `from ${epOf(input, input.from, "long")}, where you are` : `from ${epOf(input, input.from, "long")}`}`;
@@ -1155,6 +1350,35 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         }}
       />
     );
+  } else if (level.k === "gallery" && sport && matchup?.id && levels.length === 1 && !plain) {
+    const h = matchup.sides.find((x) => x.home) ?? matchup.sides[1];
+    subtitle = matchWords(matchup, marks);
+    body = (
+      <SportRange
+        key={matchup.id}
+        way={way}
+        gm={gm}
+        input={input}
+        sport={sport}
+        bases={bases}
+        marks={marks}
+        game={matchup}
+        tells={tellsWho}
+        onOpen={(b, spec) => openBase(b, spec, (spec.span as Span | undefined) ?? undefined)}
+        onTeamGame={(id) => teamGame?.(id)}
+        onTeamSeason={() => {
+          onOpenChange(false);
+          openSports({ kind: "start", target: { kind: "team", league: sport.league, team: h.id, teamName: marks.get(h.id)?.short ?? h.name, when: { kind: "season" }, base: "sp-pickem-team" } });
+        }}
+        onSetup={(d, title) => push({ k: "make", d, title })}
+        onSay={() => push({ k: "describe" })}
+        onMade={(r) => {
+          onOpenChange(false);
+          nav.push(paths.gamePage(r.seasonId, r.leagueId));
+        }}
+      />
+    );
+    if (way !== "b") foot = <SayDock onSay={() => push({ k: "describe" })} />;
   } else if (level.k === "gallery") {
     if (levels.length > 1) {
       title = "Every game";

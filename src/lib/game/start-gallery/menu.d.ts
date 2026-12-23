@@ -28,3 +28,8 @@ export function tileBase(tileId: string, o: Pick<MenuOpts, "bases" | "state">): 
 export function tileGroups(o: Pick<MenuOpts, "bases" | "state">): { id: string; name: string; bases: Base[] }[];
 export function foldsOf(tileId: string, o: Pick<MenuOpts, "bases" | "state">): { base: Base; as: string }[];
 export function tileOf(id: string): string | null;
+/** Every kind there is, each in one group, once, by what a person would say they want to do; and the ones that can start here. */
+export const KIND_GROUPS: { id: string; name: string; kinds: string[] }[];
+export function kindGroups(o: Pick<MenuOpts, "bases" | "state">): { id: string; name: string; bases: Base[] }[];
+/** A kind's one plain line wherever it's drawn small. */
+export const KIND_LINES: Record<string, string>;
