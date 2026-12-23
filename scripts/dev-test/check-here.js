@@ -98,23 +98,27 @@ async function show(pool) {
 
 async function game(pool) {
   const g = world("game.json");
+  const share = (on) => pool.query("INSERT INTO user_settings (user_id, share_where) SELECT id, $1 FROM \"user\" WHERE username = 'zt_nd_casey' ON CONFLICT (user_id) DO UPDATE SET share_where = $1", [on]);
+  // Casey's on it too, and doesn't share when they're watching.
+  await share(false);
   const as = {};
-  for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASS, headers: g.headers });
+  for (const who of ["alex", "riley", "jordan", "sam", "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASS, headers: g.headers });
   const room = (q = {}) => `/api/sports/league/chat?${new URLSearchParams({ league: g.league, couch: g.couchId, ...q })}`;
   const on = async (who, q = {}) => (await as[who].call("GET", room({ on: g.event, ...q }))).body.here;
   const words = (l) => (l ?? []).map((x) => `${x.name.toLowerCase()}:${x.live ? "live" : x.running ? "own" : "still"}`).join(",");
   check(((await on("alex")) ?? []).every((x) => x.name), "game: the poll answers who's here");
+  await on("casey");
   await on("riley");
   await on("jordan", { clock: String(Date.now() - 12 * 60_000) });
   await on("sam", { clock: String(Date.now() - 20 * 60_000), still: "1" });
   let here = await on("alex");
-  check(words(here) === "jordan:own,riley:live,sam:still", `game: live, on a clock of their own, paused (${words(here)})`);
+  check(words(here) === "jordan:own,riley:live,sam:still", `game: live, on a clock of their own, paused, and nothing of casey, who doesn't share it (${words(here)})`);
   check((await as.alex.call("GET", room())).body.here === undefined, "game: the couch's chat page, not on the game, is told nothing");
   check(!(await on("alex", { on: "another-game" })).length, "game: nobody on another game");
-  await as.riley.call("POST", `/api/sports/league/chat/left?${new URLSearchParams({ league: g.league, couch: g.couchId, on: g.event })}`, {});
+  const leave = (who) => as[who].call("POST", `/api/sports/league/chat/left?${new URLSearchParams({ league: g.league, couch: g.couchId, on: g.event })}`, {});
+  await leave("riley");
   here = await on("alex");
   check(!/riley/.test(words(here)), "game: riley closed it, and is gone at once");
-  await pool.query("INSERT INTO user_settings (user_id, share_where) SELECT id, false FROM \"user\" WHERE username = 'zt_nd_jordan' ON CONFLICT (user_id) DO UPDATE SET share_where = false");
   const b = await open({ user: "zt_nd_alex", pass: PASS, width: W, height: 844, headers: g.headers });
   try {
     const p = b.page;
@@ -122,7 +126,18 @@ async function game(pool) {
     const asks = p.locator("[data-watch-other=live]");
     await p.locator("[data-talk]").or(asks).first().waitFor({ timeout: 60000 });
     if (await asks.count()) await asks.click().then(() => p.locator("[data-watch-show]").click());
-    // Riley on it for a minute and a half, then their phone goes.
+    await p.locator("[data-talk]").waitFor({ timeout: 60000 });
+    // Where alex was the last time is kept (with the account, a moment after it opens): on to live from there.
+    await leave("jordan");
+    await leave("sam");
+    await wait(5000);
+    if (await p.locator("[data-sport-clock=synced]").count()) {
+      await p.locator("[data-sport-sync]").click();
+      await p.locator("[data-sport-sync-sheet] [data-sport-live]").click();
+      await p.locator("[data-sport-live-go]").click();
+      await wait(1000);
+    }
+    // Riley on it for a moment, then their phone goes.
     for (let i = 0; i < 3; i++) {
       await on("riley");
       await wait(4000);
@@ -131,17 +146,15 @@ async function game(pool) {
     const faces = await p.locator("[data-talk-here]").first().getAttribute("aria-label");
     check(/Riley, with you/.test(faces ?? ""), `game: riley's with you (${faces})`);
     await p.screenshot({ path: path.join(OUT, "game-here.png") });
-    const said = await p.getByText("Riley dropped off").waitFor({ timeout: 70000 }).then(() => true, () => false);
+    const said = await p.getByText(/Riley dropped off/).waitFor({ timeout: 70000 }).then(() => true, () => false);
     check(said, "game: unheard from for 45 seconds, riley's dropped off");
     await p.locator("[data-talk-here]").first().click();
     await wait(400);
     await p.screenshot({ path: path.join(OUT, "game-dropped.png") });
-    const lines = (await p.locator("[data-talk-friend]").allInnerTexts()).map((x) => x.replace(/\s+/g, " "));
-    check(!lines.some((x) => /Jordan/.test(x)), `game: jordan, who doesn't share when they're watching, isn't told of (${lines.join(" · ")})`);
     check(!b.errors.length, "game: no page errors", b.errors.slice(0, 3).join(" | "));
   } finally {
     await b.close();
-    await pool.query("UPDATE user_settings SET share_where = true WHERE user_id = (SELECT id FROM \"user\" WHERE username = 'zt_nd_jordan')");
+    await share(true);
   }
 }
 
