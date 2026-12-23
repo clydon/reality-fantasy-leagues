@@ -2,7 +2,7 @@
 // readNotes): someone who walked off mid-game with their clock running hears nothing as it ends, not even that it's over; the next
 // morning, only that it's there to see; caught up (the score shown), how it went, once, as new. Somebody holding scores and live on
 // nothing hears the held line at the final, as ever; somebody who shows scores and is live, or has no clock on it, how it went, at once. One
-// watching it as if live hears nothing either.
+// watching it as if live hears nothing either. And the bell's dot counts what its list shows (a draft's turn already taken is no longer new).
 //
 // Needs redesign-map-world.js up, its stand-in ESPN running, and the app at BASE:
 //   node scripts/dev-test/redesign-map-world.js up --few --props --squares --shown=alex
@@ -40,7 +40,7 @@ const SHOTS = arg("shots", "");
   }
   const { alex, jordan, riley } = people;
   const ids = Object.values(people).map((p) => p.id);
-  const wipe = () => pool.query("DELETE FROM notifications WHERE user_id = ANY($1::text[]) AND key ~ '^sports(done|week|sq):'", [ids]);
+  const wipe = () => pool.query("DELETE FROM notifications WHERE user_id = ANY($1::text[]) AND (key ~ '^sports(done|week|sq):' OR key LIKE 'dturn:%' OR key LIKE 'zt-waits:%')", [ids]);
   const list = async (p) => (await p.call("GET", "/api/me/notifications")).body.notes;
   const bell = async (p) => (await list(p)).filter((n) => n.type === "sportsFinal");
   const unread = async (p) => (await p.call("GET", "/api/me/home")).body.notes?.unread ?? null;
@@ -181,9 +181,25 @@ const SHOTS = arg("shots", "");
     say((await unread(alex)) === (await list(alex)).filter((n) => n.unread).length, "and the dot counts it");
     const caught = await shot(alex, "4-caught-up");
     if (caught) say(caught.dot > 0 && /You were (right|wrong)/.test(caught.words), "on his phone too", caught);
+
+    // The dot over an empty list: a draft's turn already taken, a reminder whose moment has gone, are no longer in the list, so not new either.
+    await wipe();
+    await alex.call("POST", "/api/me/notifications", { read: true });
+    await new Promise((x) => setTimeout(x, 1200));
+    const drafted = (await pool.query("SELECT l.id, (l.state->>'draftPicksMade')::int AS made FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE m.user_id = $1 AND (l.state->>'draftPicksMade')::int > 0 LIMIT 1", [alex.id])).rows[0];
+    const gone = [["draftTurn", "wremind:00000000-0000-4000-8000-000000000001:3:1000", "Claims due at 8:00 PM"]];
+    if (drafted) gone.push(["draftTurn", `dturn:${drafted.id}:1`, "Your turn in the draft"]);
+    for (const [type, key, title] of gone) await pool.query("INSERT INTO notifications (user_id, type, key, title, body, link) VALUES ($1, $2, $3, $4, '', '/home')", [alex.id, type, key, title]);
+    say((await list(alex)).filter((n) => n.unread).length === 0 && (await unread(alex)) === 0, `no dot over an empty list (${gone.length} gone by)`, [(await list(alex)).filter((n) => n.unread).length, await unread(alex)]);
+    await pool.query("INSERT INTO notifications (user_id, type, key, title, body, link) VALUES ($1, 'memberJoined', 'zt-waits:1', 'Riley joined', '', '/home')", [alex.id]);
+    say((await unread(alex)) === 1 && (await list(alex)).filter((n) => n.unread).length === 1, "one that stands beside them: one", await unread(alex));
+    const dot = await shot(alex, "5-dot");
+    if (dot) say(dot.dot === 1 && dot.fresh === 1, "on his phone, a dot and its one row", dot);
+    await pool.query("DELETE FROM notifications WHERE user_id = $1 AND key LIKE 'wremind:00000000-%'", [alex.id]);
   } finally {
     if (!KEEP) {
       await wipe();
+      await pool.query("DELETE FROM notifications WHERE user_id = $1 AND key LIKE 'wremind:00000000-%'", [alex.id]);
       await place(alex, null);
       await show(alex, true);
       await scores(alex, false);

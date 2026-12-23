@@ -309,24 +309,14 @@ export function reminderHolds(key: string | null, seen: (seasonId: string) => nu
 export const NOTES_KEPT_DAYS = 30;
 const NOTES_SHOWN = 50;
 
+/** The notices whose moment can go (holding, below), by their keys: a reminder, a pick's lock, a draft's turn, a second opinion asked. */
+const LAPSES = "^(remind|wremind|spick|dturn|opinion):";
+
 /**
- * The bell (GET /api/me/notifications): your notices, newest first, each as the guard lets it out now: one whose words give
- * away an episode you're not past (you moved where you are back, or turned Hide scores on since) reads as its safe words.
+ * Which of these notices still hold: a reminder whose moment hasn't gone (reminderHolds; `markOn`: your mark on a season), a draft's turn
+ * still to take, a second opinion you haven't given. The list leaves the others out, and so does the dot's count (unreadNotes).
  */
-export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt: string | null }> {
-  const [{ rows }, { rows: read }, seen] = await Promise.all([
-    pool.query(
-      `SELECT n.id, n.type, n.key, n.title, n.body, n.link, n.created_at, n.season_id, n.spoils, n.safe, ${cardArtSql()} AS art_url,
-              regexp_replace(s.sports_league, '^[a-z]+:', '') AS league
-         FROM notifications n LEFT JOIN show_seasons ss ON ss.id = n.season_id LEFT JOIN shows s ON s.id = ss.show_id
-        WHERE n.user_id = $1 AND n.created_at > now() - interval '${NOTES_KEPT_DAYS} days'
-        ORDER BY n.created_at DESC LIMIT ${NOTES_SHOWN}`,
-      [userId]
-    ),
-    pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
-    seenThroughAll(userId),
-  ]);
-  const readAt = (read[0]?.notes_read_at as Date | null) ?? null;
+async function holding(rows: { key: string | null }[], markOn: (seasonId: string) => number): Promise<(key: string | null) => boolean> {
   // A reminder's episode times, only for the seasons a reminder in the list is about.
   const reminded = [...new Set(rows.map((r) => /^remind:([^:]+):/.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id)))];
   const schedules: Awaited<ReturnType<typeof seasonSchedules>> = reminded.length ? await seasonSchedules(reminded) : new Map();
@@ -334,7 +324,6 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     const at = schedules.get(seasonId)?.episodes.find((e) => e.number === n)?.airAt;
     return at ? Date.parse(at) : null;
   };
-  const markOn = (seasonId: string) => seen.get(seasonId) ?? 0;
   // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`, and its nudge's `…:nudge`): gone once that pick is made (lane 6 part 21: three
   // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done).
   const turns = rows.map((r) => /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
@@ -363,6 +352,28 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     const m = ASKED.exec(key ?? "");
     return !m || open.has(m[1]);
   };
+  return (key) => reminderHolds(key, markOn, airedAt) && turnHolds(key) && askHolds(key);
+}
+
+/**
+ * The bell (GET /api/me/notifications): your notices, newest first, each as the guard lets it out now: one whose words give
+ * away an episode you're not past (you moved where you are back, or turned Hide scores on since) reads as its safe words.
+ */
+export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt: string | null }> {
+  const [{ rows }, { rows: read }, seen] = await Promise.all([
+    pool.query(
+      `SELECT n.id, n.type, n.key, n.title, n.body, n.link, n.created_at, n.season_id, n.spoils, n.safe, ${cardArtSql()} AS art_url,
+              regexp_replace(s.sports_league, '^[a-z]+:', '') AS league
+         FROM notifications n LEFT JOIN show_seasons ss ON ss.id = n.season_id LEFT JOIN shows s ON s.id = ss.show_id
+        WHERE n.user_id = $1 AND n.created_at > now() - interval '${NOTES_KEPT_DAYS} days'
+        ORDER BY n.created_at DESC LIMIT ${NOTES_SHOWN}`,
+      [userId]
+    ),
+    pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
+    seenThroughAll(userId),
+  ]);
+  const readAt = (read[0]?.notes_read_at as Date | null) ?? null;
+  const holds = await holding(rows, (seasonId) => seen.get(seasonId) ?? 0);
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn). One that waited for someone behind (`safe.wait`) is out of the list till they've caught up or the morning.
@@ -387,7 +398,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   return {
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows
-      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && askHolds(r.key) && shown(r) !== null)
+      .filter((r) => holds(r.key) && shown(r) !== null)
       .sort((a, b) => shown(b)!.at - shown(a)!.at)
       .map((r) => {
         const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || shown(r)!.waiting || heldNow(r);
@@ -462,18 +473,34 @@ async function heldShown(userId: string, rows: Kept[], had?: { shown: Map<string
 }
 
 /** How many notices are newer than when you last looked (the home read's `notes`); a pay kept till your clock reaches it, or a final till
- *  you've caught up, once it's shown (lane 6 parts 34 and 65). */
+ *  you've caught up, once it's shown (lane 6 parts 34 and 65). As the list has them: one whose moment has gone (a draft's turn already
+ *  taken) isn't new either (the live test of 12-22: a dot over an empty list). */
 export async function unreadNotes(userId: string): Promise<number> {
   const since = `GREATEST(now() - interval '${NOTES_KEPT_DAYS} days', COALESCE((SELECT notes_read_at FROM user_settings WHERE user_id = $1), '-infinity'))`;
-  const [{ rows }, { rows: kept }, { rows: read }] = await Promise.all([
+  const [{ rows }, { rows: lapsing }, { rows: kept }, { rows: read }] = await Promise.all([
     pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT COALESCE(safe ?| ARRAY['until', 'wait'], false) AND created_at > ${since}`, [userId]),
+    pool.query(
+      `SELECT n.key, ss.show_id FROM notifications n LEFT JOIN show_seasons ss ON ss.id = n.season_id
+        WHERE n.user_id = $1 AND n.key ~ '${LAPSES}' AND NOT COALESCE(n.safe ?| ARRAY['until', 'wait'], false) AND n.created_at > ${since}`,
+      [userId]
+    ),
     pool.query(`SELECT created_at, safe FROM notifications WHERE user_id = $1 AND safe ?| ARRAY['until', 'wait'] AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
     pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
   ]);
-  if (!kept.length) return rows[0]?.n ?? 0;
+  const standing = (rows[0]?.n ?? 0) - (lapsing.length ? await gone(userId, lapsing) : 0);
+  if (!kept.length) return standing;
   const shown = await heldShown(userId, kept);
   const readAt = read[0]?.notes_read_at ? new Date(read[0].notes_read_at).getTime() : -Infinity;
-  return (rows[0]?.n ?? 0) + kept.filter((r) => (shown(r)?.at ?? -Infinity) > readAt).length;
+  return standing + kept.filter((r) => (shown(r)?.at ?? -Infinity) > readAt).length;
+}
+
+/** How many of these notices' moments have gone (holding). Your marks are read for the shows a reminder's about alone, never every season you
+ *  follow: Home asks this each time it opens. */
+async function gone(userId: string, rows: { key: string | null; show_id: string | null }[]): Promise<number> {
+  const shows = [...new Set(rows.filter((r) => r.key?.startsWith("remind:") && r.show_id).map((r) => r.show_id!))];
+  const seen = new Map((await Promise.all(shows.map((id) => seenThroughAll(userId, pool, id)))).flatMap((m) => [...m]));
+  const holds = await holding(rows, (seasonId) => seen.get(seasonId) ?? 0);
+  return rows.filter((r) => !holds(r.key)).length;
 }
 
 // ---------- your time zone ----------
