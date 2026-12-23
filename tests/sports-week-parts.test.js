@@ -12,7 +12,7 @@ const week = () => ({
   down: [],
   days: [
     { day: "2026-11-22", games: [
-      game("live", { state: "in", line: null, clock: { period: 2, display: "4:10", detail: null, half: false }, sides: [side("a", { score: "7" }), side("b", { score: "24" })] }),
+      game("live", { state: "in", line: null, clock: { period: 2, display: "4:10", detail: null, half: false }, sides: [side("a", { score: "7", by: [0, 7] }), side("b", { score: "24", by: [21, 3] })] }),
       game("final", { state: "post", final: true, line: null, note: "Series tied 1-1", sides: [side("c", { score: "31", winner: false, record: "5-4" }), side("d", { score: "35", winner: true, record: "7-2" })] }),
       game("soon"),
       game("off", { state: "post", called: "postponed" }),
@@ -30,6 +30,8 @@ test("the schedule says who plays and when, and nothing a result could be read f
     assert.equal(g.clock, null);
     assert.equal(g.note, null);
     for (const x of g.sides) assert.deepEqual([x.score, x.winner, x.record], [null, null, null]);
+    // Who a side is and nothing more, whatever a week's read comes to carry (its points by period: lane 6 part 60).
+    for (const x of g.sides) assert.deepEqual(Object.keys(x).filter((k) => x[k] !== null).sort(), ["abbreviation", "color", "home", "id", "name", "short"]);
   }
   // No score, record or series note anywhere in what's sent.
   for (const told of ['"24"', '"35"', '"31"', "6-2", "7-2", "5-4", "Series tied", "4:10"]) assert.equal(text.includes(told), false, told);
@@ -48,6 +50,7 @@ test("the results are the asked games' alone", () => {
   assert.deepEqual(r.map((x) => x.id), ["final"]);
   assert.deepEqual(r[0].sides, [{ id: "c", score: "31", winner: false, record: "5-4" }, { id: "d", score: "35", winner: true, record: "7-2" }]);
   assert.equal(JSON.stringify(r).includes('"24"'), false, "a game not asked for says nothing");
+  assert.deepEqual(resultsOf(week(), new Set(["live"]))[0].sides[1].by, [21, 3], "its points by period come with its score");
   assert.deepEqual(resultsOf(week(), new Set()), []);
 });
 

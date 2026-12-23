@@ -62,3 +62,18 @@ test("the watch along's chip says whose: the maker's name and the kind's word", 
   assert.equal(chipWord("Over/under · Celtics at Knicks, Dec 20"), "Over/under");
   assert.equal(chipWord("Riley's over/under 2 · Celtics at Knicks, Dec 20"), "Riley's over/under 2");
 });
+
+test("a long kind on a long matchup drops its last part, never a cut word (the NHL live test: 'Over/under · Whole ga')", () => {
+  const { fitKind } = jiti("../src/lib/server/start-game.ts");
+  const suffix = " · Capitals at Maple Leafs, Mon, Dec 21";
+  assert.equal(fitKind("Over/under · Whole game", 60 - suffix.length), "Over/under");
+  assert.equal(fitKind("Over/under · Whole game", 40), "Over/under · Whole game");
+  assert.equal(fitKind("Most shots on goal in the whole game", 20), "Most shots on goal");
+});
+
+test("a second long kind on a long matchup keeps its number", () => {
+  const long = { episode: 1, word: "Game", label: "Capitals at Maple Leafs, Mon, Dec 21" };
+  const first = gameName("Over/under · Whole game", [], long, false);
+  assert.equal(first, "Over/under · Capitals at Maple Leafs, Mon, Dec 21");
+  assert.equal(gameName("Over/under · Whole game", [game(first)], long, false), "Over/under 2 · Capitals at Maple Leafs, Mon, Dec 21");
+});

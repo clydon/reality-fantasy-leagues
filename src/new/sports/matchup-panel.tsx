@@ -10,7 +10,8 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useMatchup, type MatchupSide, type PickMatchup, type WeekGame } from "../data";
+import { useHome, useMatchup, usePickRecord, type MatchupSide, type PickMatchup } from "../data";
+import { Avatar } from "../ui/bars";
 import { PlayerPlate } from "../ui/plate-parts";
 import { TeamMark } from "./parts";
 import { dayOf, useHideSports } from "./scores";
@@ -48,16 +49,16 @@ export function MatchupPanel({ league, event, away, home, id, shown, onShow }: {
 }
 
 /**
- * A game's matchup, folded under its card on the game's sheet (the week's picks' Matchup, the same read and parts: the user left the
- * call to Claude, 2026-12-06): one row, "Matchup", opening it in place; records held as anywhere for anyone hiding scores.
+ * What helps somebody choose, folded where they're choosing (docs/design-round/one-matchup-spec.md: a one-matchup game's page and the
+ * matchup's screen, before it starts): the week's picks' Matchup opened in place (the odds, each team's record and last five, who's hurt),
+ * then how the couch has done on who wins in this league. Records are held as anywhere for anyone hiding scores.
  */
-export function MatchupFold({ league, g }: { league: string; g: WeekGame }) {
+export function HelpMeChoose({ league, g, couchId, odds = null }: { /** The line, said on the fold itself ("Giants by 3, 42.5 in all"); null where the page has said it. */ odds?: string | null; league: string; g: { id: string; sides: Side[] }; couchId: string | null }) {
   const [open, setOpen] = useState(false);
   const hide = useHideSports();
   const [records, setRecords] = useState(false);
   const [away, home] = g.sides;
   if (!away || !home) return null;
-  const side = (s: typeof away) => ({ id: s.id, short: s.short, abbreviation: s.abbreviation, color: s.color });
   const id = `sheet-matchup-${g.id}`;
   return (
     <div data-matchup-fold={g.id} className="mt-2 rounded-[4px] bg-card px-1.5">
@@ -70,12 +71,39 @@ export function MatchupFold({ league, g }: { league: string; g: WeekGame }) {
         className="nd-press flex min-h-12 w-full items-center justify-between gap-2 rounded-[3px] pl-2 pr-1 text-left"
       >
         <span className="min-w-0">
-          <b className="block text-row font-semibold">Matchup</b>
-          <small className="block truncate text-detail text-muted-foreground">The odds, records, last games, who&rsquo;s hurt</small>
+          <b className="block text-row font-semibold">Help me choose</b>
+          <small className="block truncate text-detail text-muted-foreground">{odds ? `${odds} · last five games, who’s hurt` : "The odds, their last five games, who’s hurt"}</small>
         </span>
         <ChevronDown className={`size-5 flex-none transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
-      {open && <MatchupPanel id={id} league={league} event={g.id} away={side(away)} home={side(home)} shown={!hide || records} onShow={() => setRecords(true)} />}
+      {open && <MatchupPanel id={id} league={league} event={g.id} away={away} home={home} shown={!hide || records} onShow={() => setRecords(true)} />}
+      {open && <CouchRecord couchId={couchId} league={league} />}
+    </div>
+  );
+}
+
+/** Each of the couch on who wins, this season in this league: right of how many, best first. Nothing until somebody has two decided. */
+function CouchRecord({ couchId, league }: { couchId: string | null; league: string }) {
+  const people = (usePickRecord(couchId, league).data?.people ?? []).filter((p) => p.of > 1);
+  const me = useHome().data?.user.id ?? null;
+  if (!people.length) return null;
+  return (
+    <div data-couch-record className="mx-2 mb-2 border-t border-border pt-2.5">
+      <p className="mb-1 text-center text-detail text-muted-foreground">Your couch on who wins, this season</p>
+      <ul>
+        {people.map((p) => (
+          <li key={p.userId} data-couch-record-of={p.name} className="flex min-h-10 items-center gap-2.5 text-body-small">
+            <Avatar id={p.userId} name={p.name} size={24} />
+            <b className="w-20 flex-none truncate font-semibold">{p.userId === me ? "You" : p.name}</b>
+            <span aria-hidden className="relative h-1.5 min-w-0 flex-1 bg-foreground/10">
+              <i className={`absolute inset-y-0 left-0 ${p.userId === me ? "bg-foreground" : "bg-foreground/55"}`} style={{ width: `${Math.round((p.right / p.of) * 100)}%` }} />
+            </span>
+            <span className="w-16 flex-none text-right tabular-nums">
+              <b className="type-num text-num-row">{p.right}</b> of {p.of}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -85,7 +113,7 @@ function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league
   const sideOf = (id: string | null) => (id === away.id ? away : id === home.id ? home : null);
   const mark = (s: Side | null) => (s ? <TeamMark abbr={s.abbreviation} color={s.color} size="xs" team={`team:${league}:${s.id}`} /> : null);
   const line = m.line;
-  const fav = line && !line.even && line.favorite && line.by !== null ? sideOf(line.favorite) : null;
+  const fav = line && !line.even && line.favorite ? sideOf(line.favorite) : null;
   const total = line?.total != null ? `total ${line.total}` : null;
   const where = (s: MatchupSide) => s.where?.record ?? "–";
   return (
@@ -94,7 +122,7 @@ function Body({ m, league, away, home, shown, onShow }: { m: PickMatchup; league
         <span className="text-muted-foreground">The odds</span>
         {fav && mark(fav)}
         <b className="font-semibold">
-          {!line ? "No line yet" : [line.even ? "Even" : fav ? `${fav.short} by ${line.by}` : null, total].filter(Boolean).join(" · ") || "No line yet"}
+          {!line ? "No line yet" : [line.even ? "Even" : fav ? (line.by !== null ? `${fav.short} by ${line.by}` : `${fav.short} favored`) : null, total].filter(Boolean).join(" · ") || "No line yet"}
         </b>
       </p>
       {shown ? (

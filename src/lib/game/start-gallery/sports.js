@@ -177,8 +177,12 @@ function galleryRow(base, { g, pg, league, family, kind }, o) {
   if (!b.on.includes(kind)) {
     return o.all ? { ...row, len: b.len, state: 'elsewhere', why: `Made for ${pageWords(b.on[0])}` } : null;
   }
-  if (b.coming) {
-    return { ...row, state: 'coming', why: `Coming: ${b.coming}` };
+  // `held`: the engine plays it, but a screen it needs hasn't been checked for this sport (soccer's auction: lane 7 part 21 made its sheet for
+  // the NFL, NBA, MLB and NHL), so it isn't offered; its spec stays, for a game already made of it.
+  // No screen for its next move yet (no-screen.js): not offered, by any name.
+  if (b.noScreen) return { ...row, state: 'off', noScreen: true, why: b.noScreen };
+  if (b.coming || b.held) {
+    return { ...row, state: 'coming', why: `Coming: ${b.coming || b.held}` };
   }
   let spec = sportSpec(b, league, null);
   if (!spec) {

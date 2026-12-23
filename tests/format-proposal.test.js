@@ -57,16 +57,6 @@ const answer = () => ({
   sources: ["https://example.com/recap"],
 });
 
-test("the prompt asks for primitives, tiers and rules in the app's language", () => {
-  const prompt = P.buildProposalPrompt({ showName: "Love Island (UK)", wikiUrl: "https://loveisland.fandom.com", terms: { castaway: "Islander" } });
-  for (const want of ['"Love Island (UK)"', "https://loveisland.fandom.com", "PRIMITIVES", "D -- rarely", "notTrackable", "flagged", '"whenExit"', "votedForLeaver [research rules", '"seasonsChecked"', "camelCase"]) {
-    assert.ok(prompt.includes(want), want);
-  }
-  assert.ok(!/\n\n\n/.test(prompt), "no runs of blank lines");
-  // A data-only format has no secret roles yet, so the built-ins that need them aren't offered.
-  assert.ok(!prompt.includes("roleWonEpisode") && prompt.includes("Secret"));
-});
-
 test("a pasted answer parses with chatter around it, and fails with a reason otherwise", () => {
   assert.deepEqual(P.parseProposal('Here you go!\n```json\n{"show":{"name":"X"}}\n```\nEnjoy'), { show: { name: "X" } });
   assert.throws(() => P.parseProposal("no json here"), /no JSON object/);
@@ -203,8 +193,6 @@ test("an approved proposal runs through research and scoring end to end", () => 
   assert.deepEqual(format.research.notes(review.entries[0]), ["won the challenge", "at risk", "dumping votes: 1", "voted to dump: Molly-Mae"]);
   assert.deepEqual(format.research.notes(review.entries[2]), ["OUT — Dumped", "at risk", "dumping votes: 3"]);
 
-  // Exits score through the implied rules; the wiki read knows this format's exits.
+  // Exits score through the implied rules.
   assert.deepEqual(format.impliedEvents({ number: 41, events: [{ castawayId: "g", method: "Finalist" }, { castawayId: "a", method: "Winner" }, { castawayId: "t", method: "Walked" }] }, {}).map((e) => `${e.type}:${e.castawayId}`), ["reachedFinal:g", "reachedFinal:a", "wonSeries:a"]);
-  const { z } = require("zod");
-  assert.deepEqual(z.toJSONSchema(format.wiki.episodesSchema(z)).properties.episodes.items.properties.eliminations.items.properties.method.enum, data.exitMethods);
 });

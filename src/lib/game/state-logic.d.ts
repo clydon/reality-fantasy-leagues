@@ -2,6 +2,7 @@
 // that file's top), covering what this repo's components actually call. Not exhaustive — extend
 // as more of the file gets used.
 import type { LeagueState, ScoreRow, DraftTurn, Player, LateJoin, Castaway, Tribe, Bet, BetAnswer, Episode, PickEmPick, ScoringEvent, EpisodeProposalPayload, MidSeasonLogEntry, WaiverPeriod, WaiverRun, WaiverClaim, WaiverPair, WaiverWindows, ReplaceRule, WaiverFeel, WaiverRecommendation, GroupSlotPick, FormatGroup, EpisodeFormatGroups } from "./types";
+import type { AuctionTable, PlacedBid, SheetBid } from "./auction-team.js";
 import type { GameFormat, SeasonChange, SeasonChangeSkip } from "./formats/index.js";
 import type { GameSpec, SpecContext, SpecInput, SpecProblem, Question, AnswerFacts, Verdict, GroupSlots, PoolParts, flagsOf } from "./game-spec/index.js";
 
@@ -275,6 +276,9 @@ declare const StateLogic: {
     shutsAt(state: LeagueState): string | null;
     /** That kickoff has come: the draft takes no pick (currentTurn reads it over). */
     shut(state: LeagueState, now?: number): boolean;
+    /** Its set time has opened it (within a day) and nobody has been told: openByTime opens it, once. */
+    openDue(state: LeagueState, now?: number): boolean;
+    openByTime(state: LeagueState, now?: number): boolean;
   };
   LEAGUE_TYPES: Record<string, LeagueType>;
   SHOWS: Record<string, Show>;
@@ -515,6 +519,7 @@ declare const StateLogic: {
     draftDone(state: LeagueState): boolean;
     /** A seat joining an exclusive own-pace game before its draft; a reason on refusal, else null. */
     paceSeat(state: LeagueState, playerId: string): string | null;
+    paceJoin(state: LeagueState, playerId: string, seen: number): number | null;
     /** A seat at your own pace in a game with teams that has none yet. */
     needsTeam(state: LeagueState, playerId: string): boolean;
     /** That seat picks its team from who was in before its start; a reason on refusal, else null. */
@@ -545,6 +550,12 @@ declare const StateLogic: {
     paceBehind(state: LeagueState): LeagueState["players"];
     paceDue(state: LeagueState): boolean;
     keepPace(state: LeagueState): { playerId: string; from: number; to: number }[];
+    /** Holding off waits for nothing (lane 6 part 59): the week a sport's own-pace game is on (state.paceBegun, within its span), the
+     *  people's seats short of it, moving those whose people show scores there, and the copy of someone watching it behind live. */
+    shownTarget(state: LeagueState): number | null;
+    shownShort(state: LeagueState): string[];
+    showLive(state: LeagueState, ids: string[]): string[];
+    heldAt(state: LeagueState, playerId: string, mark: number): LeagueState;
     /** Sets a game at its own pace before its first episode airs: made and drafted as a live one (settings.startedTogether). */
     paceTogether(state: LeagueState): void;
     /** Shared teams at your own pace where each seat picks its own (a game made on an aired episode): no draft room. */
@@ -701,6 +712,8 @@ declare const StateLogic: {
   RotoLogic: {
     on(state: LeagueState): boolean;
     table(state: LeagueState): { totals: Map<string, import("./sequence/categories").CategoryTotals>; rows: import("./sequence/categories").RotoRow[] };
+    /** Each seat's roto points as they stood after each episode played, in order. */
+    byEpisode(state: LeagueState): { episode: number; totals: Record<string, number> }[];
     apply<R extends { playerId: string; total: number }>(state: LeagueState, rows: R[]): R[];
   };
   ActiveRosterLogic: {
@@ -746,6 +759,8 @@ declare const StateLogic: {
     timesFor(state: LeagueState, number: number): number;
     /** The captain who counts for a player in an episode (named for it, else carried from the last they named), or null. */
     captainFor(state: LeagueState, epId: string, playerId: string): string | null;
+    /** Whether a seat's lineup has nobody as captain while it could: a move of its own. */
+    captainNeeded(state: LeagueState, epId: string, playerId: string): boolean;
     validateCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null, lineup?: string[]): string | null;
     setCaptain(state: LeagueState, epId: string, playerId: string, castawayId: string | null): boolean;
     /** A sport's one-game draft that picks who plays: each seat's first lineup from its picks once the draft's done (BACKLOG 471). */
@@ -1114,6 +1129,8 @@ declare const StateLogic: {
     onAt(state: LeagueState, playerId: string, t: number): Set<string>;
     eligible(state: LeagueState, castawayId: string): boolean;
     healthy(state: LeagueState, playerId: string): string[];
+    /** Why a seat makes no more IR moves (knocked out, out of the playoffs), read as the league stands; null while it can. */
+    doneProblem(state: LeagueState, playerId: string): string | null;
     addProblem(state: LeagueState, playerId: string): string | null;
     openSpots(state: LeagueState, playerId: string): number;
     placeProblem(state: LeagueState, playerId: string, castawayId: string, now?: number): string | null;
@@ -1201,7 +1218,8 @@ declare const StateLogic: {
     episodes(state: LeagueState): number[];
     closesAt(state: LeagueState, n: number): number | null;
     closed(state: LeagueState, n: number, now?: number): boolean;
-    chooserAt(state: LeagueState, n: number, series?: unknown[]): { playerId: string } | { playerId: null; why: "first" | "waiting" | "tie" | "nobody" };
+    open(state: LeagueState, filed: (n: number) => boolean, now?: number): number | null;
+    chooserAt(state: LeagueState, n: number, series?: unknown[]): { playerId: string; tied?: true } | { playerId: null; why: "first" | "waiting" | "tie" | "nobody" };
     file(state: LeagueState, n: number, choice: { playerId: string; twist: string } | null, series?: unknown[]): { id: string | null; by: string | null; how: "chosen" | "fallback" };
   };
   /** Step A14 part 6: a rotating host's questions (card.from 'host'): the host's lines kept in the server's own table (host-cards.ts)
@@ -1226,6 +1244,9 @@ declare const StateLogic: {
     series(state: LeagueState): KnockoutEpisode[];
     /** `teams`: C2 part 4b, teams of players knocked out or racing (null without teams). */
     run(state: LeagueState): KnockoutRun;
+    /** What the next cut goes by as things stand (its first rule): each seat's points in it, who it would take now, who's level at its
+     *  line, and `fresh` right after a cut, when none of those points have been played. `tonight`: an episode under way. */
+    standing(state: LeagueState, tonight?: { number: number; totals: Map<string, number> } | null): import("./cut-stand").CutStand | null;
     endsAt(state: LeagueState): number | null;
     outs(state: LeagueState): Map<string, number>;
     outOf(state: LeagueState, playerId: string): number | null;
@@ -1272,6 +1293,7 @@ declare const StateLogic: {
     run(state: LeagueState): MatchupWalk | null;
     apply(state: LeagueState, rows: ScoreRow[]): ScoreRow[];
     view(state: LeagueState, playerId: string): MatchupView | null;
+    byRight(state: LeagueState): boolean;
     settle(state: LeagueState): boolean;
     settleSeats(state: LeagueState): boolean;
     settlePlayoffs(state: LeagueState): boolean;
@@ -1410,11 +1432,17 @@ declare const StateLogic: {
     maxBids(state: LeagueState): number;
     ready(state: LeagueState): boolean;
     sheetFor(state: LeagueState, order: string[], playerId?: string): { castawayId: string; bid: number }[];
-    validateBids(state: LeagueState, playerId: string, bids: { castawayId: string; bid: number }[]): string | null;
-    outcome(state: LeagueState, bidsByPlayer: Record<string, { castawayId: string; bid: number }[]>, seed: string): {
+    /** A sport's auction (lane 7 part 21): by position. The lineup's places and who can start in each; what everyone's worth. */
+    byPosition(state: LeagueState): boolean;
+    places(state: LeagueState): { labels: string[]; kindOf(castawayId: string): number[] };
+    table(state: LeagueState): AuctionTable;
+    wholeSheetFor(state: LeagueState, playerId: string, roll?: ((key: string) => number) | null): SheetBid[];
+    validateBids(state: LeagueState, playerId: string, bids: PlacedBid[]): string | null;
+    outcome(state: LeagueState, bidsByPlayer: Record<string, PlacedBid[]>, seed: string): {
+      passed?: { playerId: string; castawayId: string; why: "behind" | "place" }[];
       order: string[]; won: { playerId: string; castawayId: string; price: number; filled?: true }[]; spent: Record<string, number>; short: string[];
     };
-    settle(state: LeagueState, bidsByPlayer: Record<string, { castawayId: string; bid: number }[]>, seed?: string): boolean;
+    settle(state: LeagueState, bidsByPlayer: Record<string, PlacedBid[]>, seed?: string): boolean;
     due(state: LeagueState, now?: number): boolean;
   };
   /** Step A10 part 3b: what a team could take next, kept spread (part 3) and within a salary cap (every candidate when neither). */
@@ -1708,6 +1736,8 @@ export interface MatchupView {
   /** Lane 2: the seat's regular season week by week (its opponent, a bye or the median; once played, both sides' points and the
    *  result), as far as this copy has it. */
   schedule: { episode: number; opponent: string | null; stand: "median" | "bye" | null; played: boolean; points: number | null; against: number | null; result: "win" | "loss" | "tie" | null }[];
+  /** Lane 6 part 52: its points are picks right (a game of questions alone, a point each: the Head-to-head pick'em), said "6 right to 4". */
+  right?: boolean;
 }
 
 /** A11 part 5: a team of players as it stands (TeamLogic.standings): its points (summed or the mean, episode by episode, of its

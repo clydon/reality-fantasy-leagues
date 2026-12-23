@@ -194,20 +194,25 @@ async function main() {
     }
     if (!FLOW || FLOW === "bet") {
       const ready = async () => {
-        if (await p.locator('[role="dialog"]:visible [data-bet-sheet]').count()) return;
-        await p.goto(`${BASE}/show/${w.seasonId}/game/${w.leagues.W12}`, { waitUntil: "load" });
-        await p.locator("[data-offer]").first().waitFor({ timeout: 20000 });
-        // The yes/no offer ("Is an idol found?"): its answer is one tap, Yes.
-        await p.locator("[data-offer]").filter({ hasText: /idol/i }).first().click();
-        await p.locator('[role="dialog"]:visible [data-bet-sheet]').waitFor({ timeout: 8000 });
-        await p.locator('[data-bet-sheet] [data-answer-option="yes"]').first().click();
+        // Bets go one at a time (bet-flow.tsx): on to the yes or no ("Is an idol found?"), its answer one tap.
+        const idol = p.locator("[data-bet-ask]").filter({ hasText: /idol/i });
+        if (!(await idol.count())) {
+          await p.goto(`${BASE}/show/${w.seasonId}/game/${w.leagues.W12}`, { waitUntil: "load" });
+          await p.locator("[data-bet-ask]").first().waitFor({ timeout: 20000 });
+          for (let n = 0; n < 6 && !(await idol.count()); n++) {
+            await p.locator("[data-bet-skip]").first().click();
+            await p.waitForTimeout(200);
+          }
+        }
+        const yes = idol.locator('[data-answer-option="yes"]').first();
+        if ((await yes.getAttribute("aria-pressed")) !== "true") await yes.click();
         await p.waitForTimeout(300);
       };
       await flowCheck(p, "bet", {
         ready,
         button: "[data-bet-place]",
         match: "**/api/seasons/*/answers**",
-        settled: () => !document.querySelector("[data-bet-sheet]"),
+        settled: () => [...document.querySelectorAll("[data-bet-placed]")].some((e) => /idol/i.test(e.textContent)),
       });
     }
   } finally {

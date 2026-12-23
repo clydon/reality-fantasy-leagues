@@ -1,7 +1,7 @@
 // The picture a link to gameyourshow.com shows in a text (docs/PLAN-front-door.md): the front page itself as built, its first screen at the size
 // links take. Nobody draws one. Run it after changing what the first screen looks like, then build again: the page carries the picture.
 //
-//   node scripts/play/build.js && node scripts/play/link-picture.js && node scripts/play/build.js
+//   node scripts/play/build.js --front && node scripts/play/link-picture.js && node scripts/play/build.js --front
 //   node scripts/play/link-picture.js --check     says whether the one kept still looks like the page (scripts/dev-test/check-front.js asks this)
 //
 // Writes src/app/opengraph-image.jpg: Next puts it on every page of the app that hasn't its own, and scripts/play/build.js on the front page.

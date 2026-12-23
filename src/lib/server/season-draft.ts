@@ -1,10 +1,11 @@
 import crypto from "crypto";
 import StateLogic from "@/lib/game/state-logic.js";
+import { copyState } from "@/lib/game/copy-state.js";
 import { draftKind, draftView, type DraftGame } from "@/lib/game/draft-view";
 import type { SessionUser } from "./auth-helpers";
 import { readOwnPicks } from "./blind-draft";
 import { pool } from "./db";
-import { queuesFor } from "./draft";
+import { queuesFor, readOwnBids } from "./draft";
 import { gamesHere, type GameHere } from "./season-games";
 import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
@@ -44,16 +45,22 @@ export async function seasonDraft(user: SessionUser, seasonId: string, couchId: 
       const B = StateLogic.BlindDraftLogic;
       // Your own blind picks back to you, while they're still private (the reveal moves them into the league).
       const mine = draftKind(h.state) === "blind" && !B.isRevealed(h.state) && B.hasLocked(h.state, h.playerId) ? await readOwnPicks(h.game.leagueId, h.playerId) : null;
+      // Your own sealed bids the same way (lane 7 part 15).
+      const A = StateLogic.AuctionLogic;
+      const bids = h.playerId && A.on(h.state) && !A.settled(h.state) && A.hasLocked(h.state, h.playerId) ? await readOwnBids(h.game.leagueId, h.playerId) : null;
       const seatName = (userId: string) => {
         const seat = h.state.players.find((p) => h.userOf(p.id) === userId);
         return seat?.name ?? names.get(userId) ?? null;
       };
+      // The stamps below are this read's own: the state is the request's, everyone's who reads the game in it (season-games.ts readHere), so
+      // a sport's is copied first (stamped in place, a game drafted and being played could lose its points so far on the page asked with it).
+      const state = StateLogic.StatsLogic.on(h.state) || StateLogic.PoolLogic.filter(h.state) ? copyState(h.state) : h.state;
       // Round e3x: a game drafting from part of the cast (a team's players, the positions that score) lists only those: the pool's
       // test reads each player's team and position group from the stats stamp, as every other read of the game has it.
-      if (StateLogic.PoolLogic.filter(h.state)) await stampStats(h.state);
+      if (StateLogic.PoolLogic.filter(state)) await stampStats(state);
       // BACKLOG 471: each player's projection for the game (the list leads with it).
-      await stampProjections(h.state);
-      const g = draftView(h.ref, h.state, h.playerId, h.mark, h.userOf, { queue: queues.get(h.game.leagueId) ?? [], mine }, seatName);
+      await stampProjections(state);
+      const g = draftView(h.ref, state, h.playerId, h.mark, h.userOf, { queue: queues.get(h.game.leagueId) ?? [], mine, bids }, seatName);
       if (g) games.push(g);
     } catch (e) {
       console.error(`[season-draft] league ${h.game.leagueId}:`, e);

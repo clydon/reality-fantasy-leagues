@@ -3,9 +3,14 @@
 // this machine, kept with the show. The app's own server never runs the model. Run it when a show's art changes, or a show's added: a show
 // whose cut-out is of another picture has its name in front, whole, till then, and its desk page (Art and photos) says so.
 //
-//   node scripts/show-cuts.js                     every show with a header picture that has no cut-out of it yet
+//   node scripts/show-cuts.js                     every show with a header picture that has no cut-out of it yet, from those made on this machine
+//                                                 already (--out): the model isn't run. One that isn't made is named.
+//        --make                                   the model run for those that aren't made: one picture at a time, each in a process that ends after
+//                                                 it, held to 7.5 GB (2 of it real memory), a minute and a half each. It doesn't start without twice
+//                                                 that free (show-cuts.py says why, and what was measured). Never with --production: make them on a
+//                                                 copy first.
 //        --show=<slug>[,<slug>]                   only these
-//        --again                                  made again, whether or not there's one
+//        --again                                  put there again, whether or not there's one; with --make, made again
 //        --dry-run                                writes nothing to the database
 //        --out=<folder>                           where the pictures are worked on, and kept: one made here before is used again, whatever the
 //                                                 database (default: .ui-atlas/show-cuts; never committed)
@@ -16,7 +21,7 @@
 // again of the same picture keeps the desk's switch; of a new one, it's on. Prints a line a show.
 require("dotenv").config({ path: require("path").join(__dirname, "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
-const { execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
@@ -28,13 +33,29 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}
 const OUT = arg("out", path.join(__dirname, "..", ".ui-atlas", "show-cuts"));
 const VENV = path.join(os.homedir(), ".gys", "cuts-venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 const PYTHON = process.env.PYTHON || (fs.existsSync(VENV) ? VENV : "python");
+const SCRIPT = path.join(__dirname, "show-cuts.py");
 /** Both pictures of a show together, at the most. */
 const MOST = 700 * 1024;
 const kb = (n) => `${Math.round(n / 1024)} KB`;
 
+/** One picture, by the model, in a process of its own that's over before the next begins. */
+async function make(s) {
+  const got = await fetch(s.backdrop_url).catch(() => null);
+  if (!got?.ok) return void console.log(`${s.name}: its picture didn't come (${got?.status ?? "no answer"})`);
+  fs.writeFileSync(s.file, Buffer.from(await got.arrayBuffer()));
+  const run = spawnSync(PYTHON, [SCRIPT], { input: JSON.stringify({ id: s.id, name: s.name, file: s.file }), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+  if (run.status === 3) throw new Error(`${run.stderr.trim()}. ${s.name} wasn't made, nor anything after it`);
+  if (run.status !== 0) return { none: (run.stderr.trim().split("\n").at(-1) || `stopped (${run.status})`).slice(0, 200) };
+  const m = JSON.parse(run.stdout);
+  if (!m.none) fs.writeFileSync(`${s.file}.json`, JSON.stringify(m));
+  return m;
+}
+
 (async () => {
   const url = new URL(process.env.AUTH_DATABASE_URL || "");
   if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname) && !has("production")) throw new Error("That database isn't on this machine: say --production, with the owner's word");
+  if (has("make") && has("production")) throw new Error("Make them on this machine's own database first (--make), then keep them there (--production)");
+  if (has("make") && spawnSync(PYTHON, [SCRIPT, "--need"], { stdio: "inherit" }).status !== 0) throw new Error("Nothing was made");
   const db = new Client({ connectionString: url.toString() });
   await db.connect();
   try {
@@ -46,26 +67,15 @@ const kb = (n) => `${Math.round(n / 1024)} KB`;
     );
     if (!rows.length) return console.log("Every show has its cut-out");
     fs.mkdirSync(OUT, { recursive: true });
-    const todo = [];
-    const made = [];
     for (const s of rows) {
       s.file = path.join(OUT, crypto.createHash("sha256").update(`${s.backdrop_url}|${s.name}`).digest("hex").slice(0, 16));
-      if (!has("again") && fs.existsSync(`${s.file}.json`)) {
-        made.push({ ...JSON.parse(fs.readFileSync(`${s.file}.json`, "utf8")), id: s.id });
+      const kept = fs.existsSync(`${s.file}.json`) && !(has("make") && has("again"));
+      if (!kept && !has("make")) {
+        console.log(`${s.name}: not made on this machine yet (--make), so its name stays in front`);
         continue;
       }
-      const got = await fetch(s.backdrop_url).catch(() => null);
-      if (!got?.ok) {
-        console.log(`${s.name}: its picture didn't come (${got?.status ?? "no answer"})`);
-        continue;
-      }
-      fs.writeFileSync(s.file, Buffer.from(await got.arrayBuffer()));
-      todo.push({ id: s.id, name: s.name, file: s.file });
-    }
-    const now = todo.length ? JSON.parse(execFileSync(PYTHON, [path.join(__dirname, "show-cuts.py")], { input: JSON.stringify(todo), maxBuffer: 1e7, stdio: ["pipe", "pipe", "inherit"] })) : [];
-    for (const m of now) if (!m.none) fs.writeFileSync(`${todo.find((t) => t.id === m.id).file}.json`, JSON.stringify(m));
-    for (const m of [...made, ...now]) {
-      const s = rows.find((r) => r.id === m.id);
+      const m = kept ? JSON.parse(fs.readFileSync(`${s.file}.json`, "utf8")) : await make(s);
+      if (!m) continue;
       if (m.none) {
         console.log(`${s.name}: no cut-out (${m.none})`);
         continue;

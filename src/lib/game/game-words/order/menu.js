@@ -23,7 +23,8 @@ const ROWNAME = Object.fromEntries(C.ROWS.map((r) => [r.id, r.name]));
 /** A base as the reader sees it: its words, its kind of game, and whether it can be made now. */
 function baseEntry(b, sport) {
   const cat = C.CATS.find((c) => c.id === b.cat) || {};
-  const state = sport ? "sport" : b.coming ? "coming" : !b.spec ? "needs" : "ready";
+  // One the app has no screen for yet stays on the list, so asking for it by name is answered: it isn't ready.
+  const state = sport ? "sport" : b.coming || b.noScreen ? "coming" : !b.spec ? "needs" : "ready";
   return {
     id: b.id, cat: b.cat, catName: cat.name || b.cat, also: b.also || null, name: b.name, plain: b.plain, about: b.about,
     effort: b.effort, len: b.len, sport: !!sport, coming: b.coming || null, needs: b.needs || null, moment: !!b.moment,
@@ -53,7 +54,7 @@ function changeEntry(c) {
     id: c.id, row: c.row, rowName: ROWNAME[c.row] || c.row, name: c.name, line: c.line, icon: c.icon, kinds: c.kinds || null,
     coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, sport: !!c.sport, needs: c.needs || null,
     always: !c.apply && !c.sheet && !c.start && !c.coming,
-    controls: (c.controls || []).map((k) => controlEntry(c.id, k)),
+    controls: (c.controls || []).filter((k) => !k.kept).map((k) => controlEntry(c.id, k)),
     doc: `${c.name}: ${c.line}`,
   };
 }
@@ -63,7 +64,8 @@ let MENU = null;
 function menu() {
   if (MENU) return MENU;
   const bases = [...C.BASES.map((b) => baseEntry(b, false)), ...C.SPORT.map((b) => baseEntry(b, true))];
-  const changes = C.CHANGES.map(changeEntry);
+  // What has no screen for its next move is on no menu (start-gallery/no-screen.js).
+  const changes = C.CHANGES.filter((c) => !c.kept).map(changeEntry);
   const controls = changes.flatMap((c) => c.controls);
   const options = controls.flatMap((k) => k.options.map((o) => ({ change: k.change, control: k.id, ...o })));
   const slots = controls.filter((k) => k.slot);

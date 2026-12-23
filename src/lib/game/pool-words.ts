@@ -1,4 +1,6 @@
 import type { GameView, TableRow } from "./game-view";
+import { nextUp } from "./next-up";
+import { someNamed } from "./people-named";
 
 // A survival pool in its own terms (round e3p, docs/design-round/e3p-spec.md): who lasts, not points. One source for every surface
 // (the header, standings, Final, Tonight's finished card, the reveal), so the place rule and the champion rule can't disagree
@@ -24,6 +26,8 @@ export interface PoolSeat {
   streak: number;
   /** The episode they bought back in, or null. */
   boughtBack: number | null;
+  /** Their place, as the table ranks them (lives, then points). */
+  place?: number;
   /** Points: what right picks earned, less what a buyback took (the tie-break; the user, 2026-12-10: the balance was never shown). */
   points: number;
 }
@@ -46,6 +50,7 @@ export function poolSeat(row: TableRow, from: number, through: number): PoolSeat
     best: row.total,
     streak: row.week ?? 0,
     boughtBack: bought ? bought.episode : null,
+    place: row.place,
     points: row.points,
   };
 }
@@ -68,9 +73,8 @@ export function placeWords(rank: string): string {
 }
 /** "Ada, the computer player": who they are, named whole where they win, lead or finish (e3r §8). */
 export function whoWords(s: { name: string; you: boolean; bot: boolean }): string {
-  return s.you ? "You" : s.bot ? `${s.name}, the computer player` : s.name;
+  return s.you ? "You" : s.bot ? `${s.name}, a bot` : s.name;
 }
-const join = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const lifeWords = (n: number | null) => (n == null ? "" : plural(n, "life", "lives"));
 
 /** "Still in" or "Out Ep 6". */
@@ -96,11 +100,13 @@ export function livesWords(me: PoolSeat, seats: PoolSeat[], rank: string, rankOf
   // Tied with whoever shares your place (lane 4, part 3: sam's plate named Alex, whom points put 1st), else your lives.
   const tied = seats.filter((x) => x.playerId !== me.playerId && x.out == null && x.lives === me.lives && (!rankOf || rankOf(x.playerId) === rank));
   const place = placeWords(rank);
-  const bold = tied.length && rank.startsWith("T") ? `${place.replace(/^Tied /, "Tied ")} with ${join(tied.map(whoWords))}` : place;
-  const above = seats.find((x) => x.out == null && (x.lives ?? 0) > (me.lives ?? 0));
+  const bold = tied.length && rank.startsWith("T") ? `${place.replace(/^Tied /, "Tied ")} with ${someNamed(tied.map(whoWords))}` : place;
+  // Whoever's just above on lives (next-up.ts), by the place their row says.
+  const lv = (x: { lives: number | null }) => x.lives ?? 0;
+  const placed = seats.map((x, i) => ({ ...x, place: Number((rankOf?.(x.playerId) ?? String(i + 1)).replace(/^T/, "")) || i + 1 }));
+  const above = nextUp(placed.filter((x) => x.out == null), lv(me), lv, whoWords);
   const below = seats.find((x) => x.playerId !== me.playerId && x.out == null && (x.lives ?? 0) < (me.lives ?? 0));
-  const gap = (d: number, word: string, who: PoolSeat) => `${plural(d, "life", "lives")} ${word} ${whoWords(who)}`;
-  const rest = above ? gap((above.lives ?? 0) - (me.lives ?? 0), "behind", above) : below ? gap((me.lives ?? 0) - (below.lives ?? 0), "ahead of", below) : "";
+  const rest = above ? `${plural(above.by, "life", "lives")} behind ${above.who}` : below ? `${plural(lv(me) - lv(below), "life", "lives")} ahead of ${whoWords(below)}` : "";
   return { bold, rest };
 }
 
@@ -114,10 +120,18 @@ export function howWonWords(seats: PoolSeat[], over: boolean): { winners: PoolSe
     return { winners: [w], line: `Last one standing: ${whoWords(w)}${w.lives != null ? ` · ${lifeWords(w.lives)} left` : ""}` };
   }
   if (!over) return null;
-  if (standing.length > 1) return { winners: standing, line: `${join(standing.map(whoWords))} lasted the season` };
+  if (standing.length > 1) {
+    // Of several who lasted, whoever has the most lives, then points, won it (the places the table gives; lane 7 part 18: four "won" on the
+    // Games tab's card where the page said two tied and two were 3rd).
+    const least = Math.min(...standing.map((s) => s.place ?? 1));
+    const winners = standing.filter((s) => (s.place ?? 1) === least);
+    if (winners.length === standing.length) return { winners, line: `${someNamed(winners.map(whoWords))} lasted the season` };
+    const level = standing.some((s) => !winners.includes(s) && s.lives === winners[0].lives);
+    return { winners, line: `${someNamed(winners.map(whoWords))} lasted the season with the most ${level ? "points" : "lives"}` };
+  }
   const last = Math.max(...seats.map((s) => s.out ?? 0));
   const winners = seats.filter((s) => s.out === last);
-  return { winners, line: `${join(winners.map(whoWords))} went out last, in Ep ${last}${winners.length > 1 ? " · tied" : ""}` };
+  return { winners, line: `${someNamed(winners.map(whoWords))} went out last, in Ep ${last}${winners.length > 1 ? " · tied" : ""}` };
 }
 
 /** A seat's own end line: "You won · last one standing" / "You went out in Ep 6 · Fan lasted to Ep 7" / "… · Fan still in" (whose exit it is, said:

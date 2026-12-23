@@ -13,7 +13,7 @@ import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool
 import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { episodesOf, type ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { PushedPage, usePushedPage } from "../ui/page";
@@ -24,6 +24,9 @@ import { oneGame } from "./this-week";
 import { kindOf, spanName } from "@/lib/game/spans";
 import { yourMove, type YourMove } from "./your-move";
 import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
+import { someNamed } from "@/lib/game/people-named";
+import { catsTally } from "@/lib/sports/game-glance";
+import { glanceCats } from "@/lib/sports/categories-view";
 
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
 const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epName({ ...w, ep: W }, a, "tag") : w.names ? `${epName(w, a, "tag")} to ${epName(w, b, "tag")}` : `${W}s ${a} to ${b}`);
@@ -46,7 +49,7 @@ export function resultWords(a: Pick<ArchivedGame, "winners" | "level" | "nobody"
   const w = a.winners;
   if (w.length === 1) return w[0].you ? "You won" : `${first(w[0].name)} won`;
   const names = [...w].sort((x, y) => Number(y.you) - Number(x.you)).map((x) => (x.you ? "you" : first(x.name)));
-  return `Tied: ${names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join(" and ")}`;
+  return `Tied: ${someNamed(names)}`;
 }
 
 /** A game's view as the archive keeps it (its result, at your mark). */
@@ -82,8 +85,10 @@ export function finalLine(g: GameView): string {
   const a = resultOf(g);
   const words = resultWords(a);
   if (!a.you || a.nobody) return words;
-  if (a.level) return `${words} · ${pts(a.you.total)} each`;
-  return a.you.place === 1 ? `${words} · ${pts(a.you.total)}` : `${words} · you ${placeWords(a.you)} of ${a.players}`;
+  // A categories game says its record in categories, roto its roto points, never points (lane 6 part 46: "You won · 0 points").
+  const cats = catsTally(glanceCats(g), g.table.find((r) => r.you) ?? null);
+  if (a.level) return cats ? words : `${words} · ${pts(a.you.total)} each`;
+  return a.you.place === 1 ? `${words} · ${cats ?? pts(a.you.total)}` : `${words} · you ${placeWords(a.you)} of ${a.players}`;
 }
 
 // ---------- faces ----------
@@ -402,7 +407,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
               <LaunchRow
                 key={g.leagueId}
                 data={{ "data-join-row": g.leagueId, "data-join-game": g.gameName }}
-                dot={gameInk(g.gameName)}
+                dot={gameColour(g.gameName)}
                 name={joinName(g)}
                 // Its page opens for someone not in it (slice 3, BACKLOG 319): look before joining.
                 href={paths.gamePage(seasonId, g.leagueId)}

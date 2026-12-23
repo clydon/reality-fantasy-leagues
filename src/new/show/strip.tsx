@@ -6,11 +6,11 @@ import { lockTime } from "../clock";
 import type { Move } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { draftRoomPage, draftSoonWords, draftWhen } from "./draft-words";
+import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { openCall } from "./calls";
-import { doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
+import { castName, doneCards, faceIn, first, isRequired, moveCard, openMoves, tabOf, type MovesTab } from "./moves";
 import { knownMark } from "../couch/where";
 import type { GameView } from "../data";
 import { Face } from "./parts";
@@ -88,7 +88,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   if (n != null && (!up || (up.live ? up.number === n : up.number > n))) {
     // The episode's own moves lead (they're the ones before you start watching); anything else due (a replacement owed) after them.
     const due = [...open].sort((a, b) => Number(!!b.late) - Number(!!a.late));
-    const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
+    const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
     const groups = nightGroups(show, n, new Set(due.filter((m) => m.kind !== "pickup").map((m) => m.leagueId)), replace);
     if (!groups.length && !due.length) return null;
     // The tag names the episode, so the title doesn't again (the critique: "Ep 6" five times in a view).
@@ -149,13 +149,15 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const tag = epName(show.words, L.episode, "tag");
   const lineup = { tab: "lineup" as const, leagueId: g.leagueId };
   const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
-  const names = L.starters.map((id) => first(faceIn(g, id)?.name ?? "")).filter(Boolean);
+  // An athlete by surname, a castaway by first name (BACKLOG 675: "Avery, Blake, Cameron start" on a sport's).
+  const names = L.starters.map((id) => (isSport(show) ? castName(faceIn(g, id), g) : first(faceIn(g, id)?.name ?? ""))).filter(Boolean);
   if (can === 0) return { tone: "due", tag, title: replace ? `No one left to start · ${replace}` : "No one left to start", line: replace ? (isSport(show) ? "Claim replacements in Waivers" : "Choose who comes in") : null, href: owed.length ? waivers : undefined };
   if (L.starters.length < can) {
     const empty = can - L.starters.length;
     return { tone: "due", tag, title: `${L.starters.length} of ${L.slots} starting${replace ? ` · ${replace}` : ""}`, act: `Fill your ${epName(show.words, L.episode, "short")} lineup · ${empty} ${empty === 1 ? "spot" : "spots"} empty`, line: until, ...(replace ? {} : { open: lineup }) };
   }
   if (replace) return { tone: "due", tag, title: replace, line: owed[0]?.deadline ? `${isSport(show) ? "Claims run" : "Choose by"} ${lockTime(Date.parse(owed[0].deadline))}` : isSport(show) ? "Pick who comes in" : "Choose who comes in", href: owed.length ? waivers : undefined };
+  if (L.captainless) return { tone: "due", tag, title: "Pick a captain", line: until.replace(/^Change it until/, "Until"), open: lineup };
   return { tone: "set", tag, title: names.length ? `${names.join(", ")} ${names.length === 1 ? "starts" : "start"}` : `All set for ${epName(show.words, L.episode, "short")}`, line: until, open: lineup };
 }
 
@@ -191,6 +193,13 @@ export function stripState(show: ShowData): StripState | null {
   // A draft of yours that hasn't started is never "All set": you have no team yet (docs/design-round/draft-start-spec.md; E2's review
   // found the episode's "All set" said first in 18 kinds of game). It speaks instead, below.
   const draftFirst = open.some((m) => m.kind === "draftStart") || (show.play ?? []).some((g) => !g.over && !!g.draftSoon && !g.draftSoon.waits && !!g.yourRole);
+  // A sport's lineup that needs you, whatever week your mark is on (rule 2; lane 6 part 57): Home's own words and rule.
+  const needs = show.moves.find((m) => m.kind === "lineup" && !!m.needs?.length);
+  if (needs) {
+    const c = moveCard(needs, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names);
+    const more = open.filter((m) => m !== needs).length;
+    return { tone: "due", tag: "Lineup", title: `${c.title}${more ? ` · ${more} more` : ""}`, line: c.line, open: { tab: "lineup", leagueId: needs.leagueId } };
+  }
   // A draft together, a team to pick, waivers everyone's here for: nothing of that game plays until it's done, so it leads.
   const page = (g: GameView) => `${paths.show(show.header?.seasonId ?? "", "games")}?game=${g.leagueId}`;
   const paceDue = isSport(show)
@@ -269,8 +278,8 @@ export function stripState(show: ShowData): StripState | null {
     return {
       tone: "due",
       tag: "Draft",
-      title: `${late ? `Move the draft before ${epName(show.words, start.episode!, "short")}` : "Start the draft"}${moreIn(show, more)}`,
-      line: moreLine(show, `${late ? "It's set for after it airs" : "Nobody can pick until you do"}${twin ? ` · ${start.leagueName}` : ""}`, more),
+      title: `${late ? `Move the draft before ${epName(show.words, start.episode!, "short")}` : startWords(start.draft).title}${moreIn(show, more)}`,
+      line: moreLine(show, `${late ? "It's set for after it airs" : startWords(start.draft).line}${twin ? ` · ${start.leagueName}` : ""}`, more),
     };
   }
   if (open.length) {
@@ -348,16 +357,24 @@ export function stripState(show: ShowData): StripState | null {
 }
 
 /** The strip, and under it a runner's job when there's one (Settings Round 3b: manage/jobs.tsx RunnerLine, quiet, never a second
- *  yellow). */
-export function MovesStrip({ show, tab, night = true }: { show: ShowData; tab?: string; night?: boolean }) {
+ *  yellow). `jobs={false}`: a show's Tonight says them under the one action, so watching the next episode and having seen it stay in the
+ *  first view (partway-spec.md). */
+export function MovesStrip({ show, tab, night = true, jobs = true }: { show: ShowData; tab?: string; night?: boolean; jobs?: boolean }) {
   return (
     <>
       <PlayerStrip show={show} tab={tab} night={night} />
-      <MomentVoteLine show={show} />
-      <RunnerLine show={show} />
+      {jobs && <RunnerJobs show={show} />}
     </>
   );
 }
+
+/** What whoever runs a game here has to do, quiet. */
+export const RunnerJobs = ({ show }: { show: ShowData }) => (
+  <>
+    <MomentVoteLine show={show} />
+    <RunnerLine show={show} />
+  </>
+);
 
 /** What a tap on the strip does, for anything that offers the strip's move (the reveal's last beat, round e3f): one way in. */
 export function useStripGo(show: ShowData): (s: StripState) => void {
@@ -522,7 +539,7 @@ const unsetIn = (g: NightGroup) => g.kind !== "none" && !g.locked && (g.due || g
 
 /** What's still to set, in words, for Lock in's ask: "Pool Party · no pick", "Lineup League · 1 open slot". */
 const unsetWords = (g: NightGroup) =>
-  `${g.name} · ${g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : "not set for this episode"}`;
+  `${g.name} · ${g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : g.captainless ? "no captain" : "not set for this episode"}`;
 
 /** The plate's rows under its head, at most: past them the rest fold into one row (the user, 2026-11-18: "keep the vertical real
  *  estate in check... who's to know how many games could be going on"). Three games show three rows, as before; seven show two and
@@ -542,7 +559,7 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
       ? `${g.left ?? "Someone"} left · pick who comes in`
       : big
         ? [`${g.faces.length} starting`, g.open ? `${g.open} open` : null].filter(Boolean).join(" · ")
-        : [who.length ? names(who) : g.kind === "pick" ? "No pick yet" : "Nobody yet", g.kind === "lineup" && g.open ? `${g.open} open` : null].filter(Boolean).join(" · ");
+        : [who.length ? names(who) : g.kind === "pick" ? "No pick yet" : "Nobody yet", g.kind === "lineup" && g.open ? `${g.open} open` : g.captainless ? "no captain" : null].filter(Boolean).join(" · ");
   return (
     <button type="button" data-plate-row={g.kind} onClick={() => onGo(g)} className={`nd-press block min-h-[60px] w-full border-t px-3 py-2 text-left ${plate ? "border-plate-foreground/10" : "border-border"}`}>
       <span className="flex items-baseline gap-2">

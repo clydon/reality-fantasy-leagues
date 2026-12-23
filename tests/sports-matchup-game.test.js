@@ -35,6 +35,8 @@ test("a final on the tape: teams away then home, records, the line score, team s
   // Everyone's yards, the leaders' among them, whoever leads (a question's two people's numbers: asks.tsx).
   for (const r of g.leaders) for (const l of r.sides) assert.equal(g.yards[r.key][l.id], l.value);
   assert.ok(Object.keys(g.yards.receiving).length > 10);
+  // The same people by name, for a list that knows yours by name alone (lane 6 part 62).
+  assert.equal(g.yardsByName.passing["dak prescott"], 188);
   assert.equal(g.predictor, null);
 });
 
@@ -66,4 +68,21 @@ test("surnames keep a two-word surname and a suffix, as the page's castName does
 
 test("a summary without two teams is nothing", () => {
   assert.equal(M.matchupGameOf({ header: { competitions: [{ competitors: [] }] } }, "1"), null);
+});
+
+test("a player's surname is the provider's last name with what follows it, never a two-word first name's second word (lane 6 part 53)", () => {
+  const { surname } = jiti("../src/lib/sports/matchup-game.ts");
+  // The big 4's rosters: the first word alone isn't the first name.
+  assert.equal(surname("J. Michael Sturdivant", "Sturdivant"), "Sturdivant");
+  assert.equal(surname("John Michael Gyllenborg", "Gyllenborg"), "Gyllenborg");
+  assert.equal(surname("Yanic Konan Niederhauser", "Niederhauser"), "Niederhauser");
+  // A suffix after the last name stays ("Schmitz Jr.", "Cook III"); a two-word last name is whole ("St. Brown").
+  assert.equal(surname("John Michael Schmitz Jr.", "Schmitz"), "Schmitz Jr.");
+  assert.equal(surname("James Cook III", "Cook"), "Cook III");
+  assert.equal(surname("Amon-Ra St. Brown", "St. Brown"), "St. Brown");
+  // A provider with no last name, or one the full name doesn't hold: everything after the first name, as before.
+  assert.equal(surname("John Michael Gyllenborg"), "Michael Gyllenborg");
+  assert.equal(surname("Patrick Mahomes", null), "Mahomes");
+  assert.equal(surname("Patrick Mahomes", "Mahomes II"), "Mahomes");
+  assert.equal(surname("Neymar", "Neymar"), "Neymar");
 });

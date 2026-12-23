@@ -5,6 +5,7 @@ import {
   liveClock,
   MAX_RUNTIME_MS,
   mayWatch,
+  type Dropped,
   type Watcher,
   othersThrough,
   START_EARLY_MS,
@@ -40,6 +41,7 @@ import {
   togetherOf,
   togetherVersion,
   watchersOn,
+  whoIsOn,
   writeOwnSession,
   type TogetherRow,
 } from "./watch-sessions";
@@ -123,6 +125,8 @@ export interface WatchRead {
   /** Where your clock was read at (ms), and how far into the episode the couch's reactions were sent (-1: none yet). */
   at: number;
   through: number;
+  /** The server's time as it read them (ms), to send back as `heard`. */
+  asOf: number;
   reactions: Reaction[];
   /** With `open`: the moments of the comments and GIFs you've passed (the couch's through `through`, yours through `at`). */
   pins: number[] | null;
@@ -133,8 +137,10 @@ export interface WatchRead {
   scope: "couch" | "solo";
   you: { following: boolean; private: boolean; seen: boolean };
   gifs: boolean;
-  /** Who else on the couch is watching this episode along right now, and where their clock is (read at `at`'s moment). */
+  /** Who else on the couch is watching this episode along right now, and where their clock is (read at `at`'s moment); and who's dropped
+   *  off it. */
   now: Watcher[];
+  gone?: Dropped[];
   /** With `together`: your together session's version, and the session when it's moved on from `sv` (step 13 part 3). */
   together?: { version: number | null; state: Together | null };
   /**
@@ -163,6 +169,7 @@ export interface SessionWrite {
   /** Your watch along's session (null alone: nobody else would see it, so nothing's kept). */
   session: { id: string; version: number } | null;
   now: Watcher[];
+  gone?: Dropped[];
 }
 
 /** A planned night's together session as its people see it (step 13 part 3). */
@@ -199,10 +206,12 @@ export interface TogetherAnswer {
   night: { how: PlanHow; startsAt: string; in: { userId: string; name: string }[] } | null;
   /** Who else on the couch is watching the episode along now (with the session, when it's sent). */
   now: Watcher[] | null;
+  gone?: Dropped[];
 }
 
 /** At most this many a read, and on an episode from one person. */
 const READ_MAX = 300;
+const HEARD_OVER_MS = 5000;
 const PINS_MAX = 600;
 const PER_EPISODE_MAX = 1500;
 /** Quick taps are fine, a flood isn't: this many in ten seconds. */
@@ -288,6 +297,10 @@ export async function watchAccess(user: SessionUser, seasonId: string, couchId: 
   return { n, couch: ctx.couch, aired };
 }
 
+/** Who else on the couch is on this episode right now, and who's dropped off it, as this viewer may be told. */
+const onWith = async (user: SessionUser, seasonId: string, ctx: Context, episode: number): Promise<{ now: Watcher[]; gone: Dropped[] }> =>
+  !ctx.couch || !ctx.others || !ctx.member ? { now: [], gone: [] } : whoIsOn(user.id, ctx.couch, { seasonId, episode });
+
 /** Who else on the couch is watching along right now (on the season, or one episode of it), as this viewer may be told. */
 async function nowOn(user: SessionUser, seasonId: string, ctx: Context, episode?: number): Promise<Watcher[]> {
   if (!ctx.couch || !ctx.others || !ctx.member) return [];
@@ -367,7 +380,7 @@ export async function watchRead(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  q: { at?: unknown; since?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
+  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -375,6 +388,9 @@ export async function watchRead(
   const at = q.at === undefined || q.at === null || q.at === "" ? 0 : msParam(q.at, "at");
   // Exclusive: what's after `since` (-1, or nothing: from the start).
   const since = q.since === undefined || q.since === null || q.since === "" ? -1 : Number(q.since) === -1 ? -1 : msParam(q.since, "since");
+  // Said at a moment you'd already passed when it was sent (a slow signal, a friend behind you), it isn't after `since`: it's what's come since
+  // you last asked. A few seconds over, for one being written as you did; the phone knows what it has.
+  const heard = since >= 0 && Number(q.heard) > 0 && Number.isFinite(Number(q.heard)) ? Number(q.heard) - HEARD_OVER_MS : null;
   // The night's version, read before anything it covers (night.ts): whatever's written after it moves it past what the phone has.
   const version = isUuid(seasonId) ? roomVersion(seasonId, couchId && isUuid(couchId) ? couchId : null) : null;
   const ctx = await context(user, seasonId, couchId, now, !!q.open);
@@ -384,7 +400,7 @@ export async function watchRead(
   const mate = q.together ? await sessionYoureIn(user, q.together, seasonId, n, ctx) : null;
   // The running watch along's poll is its heartbeat (written now and then: watch-sessions.ts), then who else is on it.
   if (q.beat && ctx.couch) await (mate ? beatTogether(user.id, mate.id, false) : beatOwnSession(user.id, seasonId, n, ctx.couch, false));
-  const others = nowOn(user, seasonId, ctx, n);
+  const others = onWith(user, seasonId, ctx, n);
   const together = q.together ? togetherFor(user, mate, q.sv) : undefined;
   const aired = airedFor(ctx.schedule, n, now);
   const through = ctx.others ? othersThrough(at, aired) : -1;
@@ -401,10 +417,11 @@ export async function watchRead(
     airAt: airAtOf(ctx.schedule, n),
     runtimeMin: runtimeOf(ctx.schedule, n),
     at,
+    asOf: now.getTime(),
     scope: (ctx.others ? "couch" : "solo") as "couch" | "solo",
     you,
     gifs,
-    now: await others,
+    ...(await others),
     ...(together ? { together: await together } : {}),
     ...(night ? { night } : {}),
   };
@@ -418,20 +435,20 @@ export async function watchRead(
   const scope = `r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note') AND (
       (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
       OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
-        OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
+        OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")}))))`;
   const [{ rows }, pins, left, results, saidAhead, scoredAhead] = await Promise.all([
     pool.query(
       `SELECT * FROM (
          SELECT r.id, r.runtime_ms, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, r.kind, r.text, r.gif, r.created_at
            FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-          WHERE ${scope}
+          WHERE ${scope} AND (r.runtime_ms > $5 OR r.created_at > to_timestamp($9::float8 / 1000))
           ORDER BY r.runtime_ms DESC, r.created_at DESC LIMIT ${READ_MAX}
        ) x ORDER BY x.runtime_ms, x.created_at`,
-      params
+      [...params, heard]
     ),
     q.open
       ? pool
-          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
+          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} AND r.runtime_ms > $5 ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
             seasonId,
             n,
             user.id,
@@ -577,7 +594,7 @@ export async function sessionWrite(
   if (!ctx.couch) return { session: null, now: [] };
   if (body.leave === true) {
     await leaveOwnSession(user.id, seasonId, n, ctx.couch, at);
-    return { session: null, now: await nowOn(user, seasonId, ctx, n) };
+    return { session: null, ...(await onWith(user, seasonId, ctx, n)) };
   }
   let session: SessionWrite["session"] = null;
   if (body.beat === true) await beatOwnSession(user.id, seasonId, n, ctx.couch, true);
@@ -586,7 +603,7 @@ export async function sessionWrite(
     if (body.mode !== "stream" && body.mode !== "live") throw new HttpError(400, "mode must be stream or live");
     session = await writeOwnSession(user.id, seasonId, n, ctx.couch, { at, mode: body.mode, running: body.running === true, ad: body.ad === true });
   }
-  return { session, now: await nowOn(user, seasonId, ctx, n) };
+  return { session, ...(await onWith(user, seasonId, ctx, n)) };
 }
 
 // ---------- watching together (step 13 part 3) ----------
@@ -640,11 +657,11 @@ async function nightOf(user: SessionUser, seasonId: string, couchId: string | nu
   return { ctx, plan, aired: airedFor(ctx.schedule, n, now) };
 }
 
-const togetherAnswer = async (user: SessionUser, s: TogetherRow | null, plan: WatchPlan, now: Promise<Watcher[]>): Promise<TogetherAnswer> => ({
+const togetherAnswer = async (user: SessionUser, s: TogetherRow | null, plan: WatchPlan, on: ReturnType<typeof onWith>): Promise<TogetherAnswer> => ({
   version: s?.version ?? null,
   together: s ? asTogether(s, plan, user.id) : null,
   night: { how: plan.how, startsAt: plan.startsAt, in: plan.people.filter((x) => x.answer === "in").map((x) => ({ userId: x.userId, name: x.name })) },
-  now: await now,
+  ...(await on),
 });
 
 /**
@@ -665,7 +682,7 @@ export async function togetherRead(user: SessionUser, seasonId: string, couchId:
   let s = await togetherOf({ planId: plan.id });
   if (s && q.beat && (await beatTogether(user.id, s.id, false))) s = await togetherOf({ id: s.id });
   if (s && sameVersion(q.v, s.version)) return { version: s.version, together: null, night: null, now: null };
-  return togetherAnswer(user, s, plan, nowOn(user, seasonId, ctx, n));
+  return togetherAnswer(user, s, plan, onWith(user, seasonId, ctx, n));
 }
 
 /**
@@ -694,7 +711,7 @@ export async function togetherWrite(
     }
     const id = await joinTogether(user.id, { id: plan.id, couchId: ctx.couch!, seasonId, episode: n }, first);
     await inPlan(plan.id, user.id);
-    return togetherAnswer(user, await togetherOf({ id }), plan, nowOn(user, seasonId, ctx, n));
+    return togetherAnswer(user, await togetherOf({ id }), plan, onWith(user, seasonId, ctx, n));
   }
   if (typeof body.id !== "string" || !isUuid(body.id)) throw new HttpError(400, "Which watch along?");
   const was = await togetherOf({ id: body.id });
@@ -719,7 +736,7 @@ export async function togetherWrite(
     const moved = await moveTogether(user.id, was.id, { at, mode: body.mode, running: body.running === true, ad: body.ad === true }, change);
     if (!moved) throw new HttpError(409, "You've left this watch along: open it again to join in");
   }
-  return togetherAnswer(user, await togetherOf({ id: was.id }), plan, nowOn(user, seasonId, ctx, n));
+  return togetherAnswer(user, await togetherOf({ id: was.id }), plan, onWith(user, seasonId, ctx, n));
 }
 
 /**

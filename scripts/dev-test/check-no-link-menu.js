@@ -6,7 +6,7 @@
 //
 //   node scripts/dev-test/check-no-link-menu.js [width=390]
 //
-// Needs `npm run dev`. Signed out, on /sign-in (a link and a text box); touches no data.
+// Needs `npm run dev`. Signed out, on /signin (a link and a text box); touches no data.
 const { open } = require("./browser");
 
 (async () => {
@@ -22,7 +22,7 @@ const { open } = require("./browser");
         window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { ...real(q), matches: true, media: q } : real(q));
       });
     }
-    await page.goto(BASE + "/sign-in", { waitUntil: "networkidle" });
+    await page.goto(BASE + "/signin", { waitUntil: "networkidle" });
     // Whether a contextmenu fired at the first match of `sel` was cancelled.
     const cancelled = (sel) => page.evaluate((s) => {
       const el = document.querySelector(s);

@@ -71,6 +71,7 @@
 // --keep). About a minute or two a season.
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
+const { nothing } = require("./proved");
 const fs = require("fs");
 const path = require("path");
 const PT = require("./playtest.js");
@@ -1093,6 +1094,12 @@ async function run(show, season, opts = {}) {
   const only = opts.only ? String(opts.only).split(",").map(Number) : null;
   const games = all.filter((g) => g.plays && (!only || only.includes(g.n)));
   console.log(`${show} ${season}: ${E} episodes; ${all.filter((g) => g.plays).length} of ${all.length} ${opts.rolls ? "rolled" : "tracker"} games play here${only ? `, ${games.length} picked` : ""}`);
+  // No game to play proves nothing (lane 6 part 64: an --only that picks none passed), so it stops here, the last run's report kept.
+  const none = nothing(games.length, "games", only ? `--only=${opts.only} picked none that play here` : "none play here");
+  if (none) {
+    if (!opts.keep) await H.down();
+    throw new Error(`${show} ${season} ${none}`);
+  }
   // E1d, --bots: the runner alone (it answers every week), a computer player beside it in each game.
   const seats = PT.seatsFor(opts.bots ? 1 : GROUP_SIZE);
   const users = {};
@@ -1261,7 +1268,8 @@ async function run(show, season, opts = {}) {
   fs.writeFileSync(`${base}.json`, JSON.stringify(record, null, 2) + "\n", "utf8");
   fs.writeFileSync(`${base}.md`, markdown(record), "utf8");
   const failed = record.replays.filter((g) => g.check.length);
-  console.log(`${show} ${season}: ${record.replays.length} games, ${record.replays.length - failed.length} played through${failed.length ? `, ${failed.length} with problems` : ""}; ${base}.md`);
+  // Stopped part-way (--through), nothing is judged: said, so it's never read as a pass.
+  console.log(`${show} ${season}: ${record.replays.length} games, ${through < E ? `played to Episode ${through} of ${E}: not judged` : `${record.replays.length - failed.length} played through${failed.length ? `, ${failed.length} with problems` : ""}`}; ${base}.md`);
   for (const g of failed.slice(0, 12)) console.log(`  ! ${g.n}. ${g.label}: ${g.check.slice(0, 3).join("; ")}`);
   await new Promise((done) => setTimeout(done, 2000));
   if (!opts.keep) console.log(`removed ${await H.down()}`);

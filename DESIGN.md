@@ -33,31 +33,6 @@ colors:
   people-sage: "#8db85e"
   people-bone: "#cfc8bb"
   band-mint: "#8fe6d8"
-  studio-ground: "#ecebf1"
-  studio-panel: "#f8f7fb"
-  studio-raised: "#e1dfe8"
-  studio-hover: "#dcd9e4"
-  studio-line: "#d6d3de"
-  studio-field-line: "#b9b4c6"
-  studio-edge: "#7a748a"
-  studio-ink: "#16141d"
-  studio-muted: "#5d586b"
-  studio-plate-ink: "#121018"
-  studio-plate-muted: "#4a4558"
-  studio-chyron-line: "#845800"
-  studio-live: "#c02a34"
-  studio-good: "#0b7568"
-  studio-gold: "#85601a"
-  studio-backdrop: "#d9d7e0"
-  studio-chart-ember: "#e0703f"
-  studio-chart-teal: "#1f9a8a"
-  studio-chart-orchid: "#9a5ea3"
-  studio-chart-lake: "#4a7fc0"
-  studio-chart-yellow: "#d29b00"
-  studio-band-deep: "#06463f"
-  studio-band-neutral: "#8e889c"
-  studio-band-setback: "#b4541c"
-  studio-amount: "#7d7566"
 typography:
   title-card: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "48px", fontWeight: 900, lineHeight: 0.86, letterSpacing: "0.01em", fontVariation: "'wdth' 62" }
   score: { fontFamily: "Archivo, system-ui, sans-serif", fontSize: "42px", fontWeight: 900, lineHeight: 1, letterSpacing: "-0.02em", fontFeature: "'tnum' 1", fontVariation: "'wdth' 125" }
@@ -105,10 +80,10 @@ components:
 
 # Design System: Game Your Show
 
-<!-- Scope. Night (`.dark` in src/app/globals.css) is Prime Time: the look's home and the default theme. Studio (`:root`) still
-     carries Lower Third's light values, kept coherent until Studio gets its own step. Component tokens above reference Night; on
-     Studio each resolves through the same CSS variable. Prime Time is drawn in the new design (src/app/(new), src/new); classic screens
-     (src/components) share the tokens but keep Lower Third's shapes until they are retired. Chosen by the user on 2026-12-19
+<!-- Scope. Night (`:root, .dark` in src/app/globals.css) is Prime Time: the one look. Light mode ("Studio") was retired by the user on
+     2026-12-23: dark only, never design or check in light. Component tokens above reference Night.
+     Prime Time is the whole app (src/app/(new), src/new); the older design, which kept Lower Third's shapes, went on 2026-12-23. Chosen by the
+     user on 2026-12-19
      (docs/design-round/decisions.md, "The look round"; the shape: docs/design-round/look-round-shape.md, A). -->
 
 ## Overview
@@ -135,7 +110,7 @@ A blue-cast night with one action yellow, one alarm red and one win green; every
 
 ### Primary
 - **Chyron Yellow** (#ffc531, ink #121018): the move. A `must` button, Watch along while a game is on, the needs-you dot, text selection. Always a fill with Chyron Ink on it (`bg-chyron`, `bg-primary`).
-- **Chyron Line** (`--chyron-line`): yellow as text, an outline or a dot (a link, a due panel's edge, the needs-you dot; a guide's Today label is its one standing bend). The yellow itself on Night; deep amber (#845800) on Studio, where yellow as a line vanishes. Also `ring` and `accent-foreground`.
+- **Chyron Line** (`--chyron-line`): yellow as text, an outline or a dot (a link, a due panel's edge, the needs-you dot; a guide's Today label is its one standing bend). The same yellow today. Also `ring` and `accent-foreground`.
 - **Yours White** (#ffffff, and `--foreground` where it must invert): a mark, never a surface. The 2 to 3px rule along the top of what's yours, the ring round your face, "You" and your place in the ink, your bar segment.
 
 ### Secondary
@@ -159,9 +134,6 @@ A blue-cast night with one action yellow, one alarm red and one win green; every
 - **Night Text** (#f3f6fb), **Night Muted** (#9aa4b8), **Plate Muted** (#aab3c6).
 - **Desktop Backdrop** (#06080c) round the phone column, with a Night Raised hairline either side.
 
-### Studio (light mode, its own later step)
-`:root` keeps Lower Third's light values so every screen still works in light mode: ground #ecebf1, panel #f8f7fb, raised #e1dfe8, hover #dcd9e4, line #d6d3de, field line #b9b4c6, edge #7a748a, ink #16141d, muted #5d586b; a white plate with ink #121018 and muted #4a4558; Chyron Line amber #845800; Live #c02a34 and Good #0b7568 with white ink; Gold #85601a; the quiet tag is ink with white; backdrop #d9d7e0; its own chart and band set (frontmatter `studio-*`). Redrawing Studio for Prime Time is planned, not built: the same fields on a pale set, team fields keeping their colours (they're content), the chrome inverting. Until then check every part in both modes. Surfaces that carry `dark` on purpose (over a show's art, the reveal, the watch along) are Night in either.
-
 ### Named Rules
 **The One Move Rule.** Yellow is the one thing to do now. If two things on a screen are yellow, one is wrong. Yellow never marks what's yours, a place, a leader, a chosen option or decoration.
 
@@ -169,7 +141,7 @@ A blue-cast night with one action yellow, one alarm red and one win green; every
 
 **The Lit Means Yours Rule.** A lit team field means yours, only ever (the cold read: lit read as "mine" before the game and "the winner" after). The winner is said by the tick after its name, its faces' ticks and the score. At the final the loser fades, greyed and dimmed, its logo too (the user, 2026-12-19: "if someone wins, their team is faded"), yours as well: a pick that lost keeps its white rule and Your pick tab on the faded field. A logo that isn't yours sits a step down, so a picture's own bright plate never outshines the field that is.
 
-**The Fill Not Line Rule.** `chyron` and `primary` are only ever a fill with Chyron Ink on it. Yellow as text, an outline, a border or a dot is `chyron-line`. On Night they look the same, so the mistake shows only on Studio. The same split holds for `good` and `good-foreground`; never hard-code a tag's ink.
+**The Fill Not Line Rule.** `chyron` and `primary` are only ever a fill with Chyron Ink on it. Yellow as text, an outline, a border or a dot is `chyron-line`. They look the same today, so a mistake doesn't show: keep them apart all the same. The same split holds for `good` and `good-foreground`; never hard-code a tag's ink.
 
 **The No White Blocks Rule** (the user, 2026-12-05; total on Night since Prime Time). Whatever is chosen (an option, a tab, a filter pill, a day, your row, the podium's top step) is a lift: the ink at 12 to 14% over its panel with the ink's 2px rule along its top (the `chosen` utility). Never a white plate or a bone fill: at night a white slab is the brightest thing on screen and reads as more than chosen. On Night not even a caption plate or the toast is white. An ink button (`Btn tone="ink"`) is an action, not a choice, and stays.
 
@@ -256,7 +228,7 @@ Flat by default; depth is tone. Night steps up in one cool ramp: Rail (#080a10) 
 - **Plate** (`--plate-shadow`, Night `0 6px 18px rgba(0,0,0,0.35)`): caption plates.
 - **Sheet** (`--sheet-shadow`, `0 -12px 30px rgba(0,0,0,0.5)`) and **bar** (`--bar-shadow`, `0 -10px 24px rgba(0,0,0,0.4)`): sheets rising from below, sticky action bars.
 - **Score bug** (`0 8px 20px rgba(0,0,0,.45)`): it floats over the seam. **Toast** (`0 12px 30px rgba(0,0,0,.45)`).
-- **Scrim** (`--scrim`, `rgba(4,6,10,0.62)`) behind sheets. Studio keeps Lower Third's lighter shadows.
+- **Scrim** (`--scrim`, `rgba(4,6,10,0.62)`) behind sheets.
 
 **The Only Floats Get Shadows Rule.** A plate, the score bug, a sheet, a bar, a toast or a popover may cast a shadow. A section, a row, a card or a field never does.
 
@@ -305,13 +277,33 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **Tabs:** one connected strip on the panel (3px corners, 3px padding); each tab 16px italic black caps; the one you're on is the lift with the ink's 2px top rule (the `chosen` shape). A due move is a chyron-line dot.
 - **Cast photos:** 44px squares at 2px corners with the tribe's colour as a 3px edge along the foot (gone once they've left; the photo greys instead).
 - **Standings:** your row carries the ink's 2px top rule over a fading lift of the ink; your place number and your bar segment are white, everyone else's muted.
+- **The game's own part** (`own-part.tsx`): one Night panel at 4px corners, a `type-head` title, first on Who's in, Standings and Final; it draws the rule that makes this kind of game different (a race's track, parts, teams, episodes won, goals, a night's stakes, worth, the couch's lives). One a game; what changed goes last. White and greys only: yellow is a move due, green a win or a right answer.
+- **The graph steps back** (`scrub.tsx`): two 44px chevrons round "Now"; the lines' ends and the rows under it are the step's, with "Back to now".
 - **Panels** (a due move, the draft): the card at 4px corners with a Control Edge ring; the button inside holds the yellow.
 - **A pool's pick** (piece 6): everyone still in as faces, four across under their tribe (a 3px tribe edge along each photo's foot), in the cast's order so nothing jumps; a tap saves, Undo in the toast; used ones dimmed and grey in place with "Used Ep 3"; yours the `chosen` lift with "Your pick" in white caps, and the head names it.
 - **A lineup's moves in place** (piece 6): Swap, Start, Bench and Cancel are small actions at a fixed 76px so the spark column never moves; a lifted row is the `chosen` lift, its button Cancel, the other side's ringed in the ink at 1.5px. Best lately's swap is one outlined button sized to its words, never yellow.
 - **No legends:** a grid, a ladder or a table says nothing in a sentence under it; the plate is the one home for your place, and no tab repeats it.
 
+### What a rule changes, said once
+A game's own rule is said where it changes what someone does or how they read a number, one mark a line (lane 7 part 17):
+- **Before:** "Ep 6 counts double" first in the row's fact, "Finale counts double" on the eve; on Home beside the game's name under a due move. **During:** "Double points tonight". **After:** "+8 points, double night".
+- **A captain:** the quiet "×2" inside the corner of their photo (`CaptainTag`), "×2" after the name where the face is 20 px; nobody chosen is a due move, "Pick a captain", asked in the lineup's panel with the starters as faces.
+- **Who's just above:** a bare name is the leader; "Riley in 2nd" from further down; "2nd" where two are level (`lib/game/next-up.ts`). Never build that line by hand.
+
+### The auction (sealed bids)
+`draft.tsx` AuctionRoom, its sums in `lib/game/auction-sheet.ts` (lane 7 part 15). A row a bid in one connected panel: the face, the name, down, the
+price (`type-num`), up, each a 36px outlined square in a 44px target; what's left is the page's one `type-score` number, at the foot beside Lock in. A price
+you set arrives set. The price sits on the photo's corner and the face wears the white ring. The opening (`auction-opening.tsx`) is a castaway a beat: the
+photo, the winner's band on their own colour with the price in `type-score`, the bids it beat under it, smaller and muted.
+
+### More than five in a draft, more than four on an episode
+`draft-people.tsx`, `lib/game/people-named.ts` (lane 7 part 20; l7-p18-twelve-shape.md T10 to T16). Up to four faces stand together, past it three and
+"+3" in `type-num`; a face never lies over another person's. Past five people a waiting room names only whoever isn't in, and a board or everyone's teams
+is a row a person: the face and whole name at the left, which stay as the rounds slide by, then their castaways. Yours is first and large. An outline on
+the board is yellow only on your own turn. Past six people the palette repeats, so nobody is known by colour alone.
+
 ### Plates and tags
-`CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. On Night the plate is the lifted surface (#1e2534), on Studio white. Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
+`CaptionPlate` (`src/new/ui/caption-plate.tsx`): a tag cut on the forward slant, then the plate. The plate is the lifted surface (#1e2534). Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
 
 ### Switches, choices and asks
 `src/new/settings/controls.tsx`, Your settings' grammar and every settings page's: a group is a 19px italic caps heading over one
@@ -358,7 +350,6 @@ A result someone hasn't chosen to see never draws: a game says "Started" and its
 
 ### Open items (not yet in Prime Time)
 - **You in yellow:** some show screens still mark you in `chyron-line` (the board's dot and your goal line, `show/board.tsx`; your place in two tables, `league-moments.tsx`; your row chip on the hub, `hub/sections.tsx`). Convert each to the white mark as its piece comes up.
-- **Studio:** Lower Third's light values; its own design step.
 - **Older corners:** panels and sheets elsewhere in the new design still carry 12 to 14px corners; square them as their piece comes up.
 - **Colour transitions:** the hero's field and an answer's lift transition their background colour; the game card's way (a lit layer fading in by opacity) is the rule's form.
 
@@ -391,7 +382,7 @@ Motion explains a change you just made, never delays a tap, never blocks input. 
 - **Do** mark what's chosen with the `chosen` lift, and what to do now with the one yellow.
 - **Do** set names in `type-caption`, numbers in `type-num`, and the screen's one lead number in `type-score`.
 - **Do** lean every cut forward, at the slant its part uses.
-- **Do** design at 390px first with 44px targets, and check both modes.
+- **Do** design at 390px first with 44px targets.
 - **Do** animate only `transform` and `opacity`, for a change the person just made, and show the end state under reduced motion.
 - **Do** use the show's or sport's own words (castaways, tribes, quarters, innings); the graphics are TV's, the words are the show's.
 

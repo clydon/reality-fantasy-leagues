@@ -5,6 +5,7 @@ import { useAnswerAsk, useCurrentCouch, useGameCall, useHome, useLeaguesNow, use
 import { LEADER_STATS, gameAsks, type GameAsk } from "@/lib/sports/game-asks";
 import { useGameScore, useNow } from "../scores";
 import { useWeekPicks } from "../week-picks";
+import { behindSaid } from "@/lib/sports/watch-header";
 import { eastDay } from "@/lib/sports/team-season";
 import { lineFromMatchup, projectionOf, type GameProjection } from "@/lib/sports/game-line";
 import type { ProjectedPlayer } from "@/lib/sports/projections";
@@ -28,6 +29,8 @@ export interface MatchupModel {
   moment: Moment;
   /** The score held from you (scores held, a final you haven't seen, watching it as if live, behind on your own clock). */
   held: boolean;
+  /** Behind on your own clock, where you are ("At Q2 4:10, 20 min behind": watch-header.ts behindSaid); null otherwise. */
+  behind: string | null;
   /** Its week as its league cuts it ("Week 12"), from the game's own day: never a team's season's game count. */
   week: string | null;
   leagueName: string;
@@ -65,13 +68,19 @@ export function asksOf(league: string, game: MatchupGame | null, matchup: PickMa
   const most = LEADER_STATS.flatMap((c) => {
     const asked = couch.find((x) => x.id === `most.${c.stat}`);
     const kept = asked?.people;
-    return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept, ...(asked.between ? { between: true as const } : {}) }] : going.filter((m) => m.stat === c.stat);
+    const one = couch.find((x) => x.id === `line.${c.stat}` && x.line !== null && x.people?.length);
+    // Both, where the couch has both (a projection moved between two answers); one question a stat otherwise.
+    const mine = [
+      ...(kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept, ...(asked.between ? { between: true as const } : {}) }] : []),
+      ...(one ? [{ stat: c.stat, words: c.words, people: one.people!.slice(0, 1), line: one.line! }] : []),
+    ];
+    return mine.length ? mine : going.filter((m) => m.stat === c.stat);
   });
   const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, lineComing, most });
   return offers.map((o) => {
     const g = couch.find((c) => c.id === o.id) ?? null;
     // A most's words are its game's own too, as it asked them.
-    if (g && o.shape === "person") return { ...o, ask: g.ask, game: g };
+    if (g && (o.shape === "person" || o.player)) return { ...o, ask: g.ask, game: g };
     if (!g || o.id !== "total" || g.line === null || g.line === o.line) return { ...o, game: g };
     // The couch's game asked its own line: its words and its line stand.
     return { ...o, ask: g.ask, line: g.line, make: { ...o.make, line: g.line }, game: g };
@@ -85,7 +94,7 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
   const gq = useMatchupGame(league, event);
   const game = gq.data?.game ?? null;
   const cq = useMatchupCouch(couchId, league, event);
-  const sc = useGameScore(game ? { id: event, at: game.at, state: game.state, final: game.state === "post" } : null);
+  const sc = useGameScore(game ? { id: event, league, at: game.at, state: game.state, final: game.state === "post" } : null);
   const mq = useMatchup(league, event, game?.sides[0].id ?? "", game?.sides[1].id ?? "", !!game);
   const wq = useWatching(couchId, league);
   const now = useLeaguesNow([league])[0]?.data ?? null;
@@ -102,6 +111,7 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
     game,
     moment,
     held: !!game && game.state !== "pre" && !sc.open,
+    behind: behindSaid(sc.place),
     week,
     leagueName: now?.leagueName ?? league.split("/").pop()!.toUpperCase(),
     meId: home?.user.id ?? "",

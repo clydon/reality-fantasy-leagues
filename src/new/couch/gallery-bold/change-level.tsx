@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { ChangeState, Control, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
 import { toast } from "../../ui/toast";
-import { waysNow } from "./draft-words";
+import { bidsOn, waysNow } from "./draft-words";
 import { FOCUS } from "./parts";
 import { Group, PartLabel, Row, Seg, Stepper } from "./setup";
 import { BankHero, ChangePicture, PicTeam, StageStrip, usePic, WinArt } from "./pictures";
@@ -205,7 +205,7 @@ function Ways({ items, value, onPick, label, data }: { items: { id: string; name
 // ---------- how you win ----------
 
 const WIN_ORDER = ["total", "matchups", "race", "standing", "knockouts", "weeks", "coop", "worth", "streak", "categories", "roto"];
-const WIN_LINE: Record<string, string> = { total: "The highest total", matchups: "You vs one of the couch each week", race: "The first to the target wins", standing: "A wrong pick costs a life", knockouts: "The lowest score is out", weeks: "Each week's top score wins it", coop: "All of you against the show", worth: "Cash plus your team's value", streak: "The longest run of right picks" };
+const WIN_LINE: Record<string, string> = { total: "The highest total", matchups: "You vs one of the couch each week", race: "The first to the target wins", standing: "A wrong pick costs a life", knockouts: "The lowest score is out", weeks: "Each week's top score wins it", coop: "All of you on one side, sharing lives", worth: "Cash plus your team's value", streak: "The longest run of right picks" };
 
 /** How you win (d-win): every way as a small picture of how it ends, in one panel; the chosen way's picture and values under it. */
 function WinPart({ states, spec, onPick, onSet }: { states: ChangeState[]; spec: Spec; onPick: (c: ChangeState) => void; onSet: (c: ChangeState, id: string, v: unknown) => void }) {
@@ -280,6 +280,8 @@ export interface LevelProps {
   stage: { at: number | null; name: string | null };
   /** How you get them's own top (the draft's ways), drawn by the level's caller. */
   top?: ReactNode;
+  /** After the level's settings, before its changes (Scoring's moments and their points). */
+  after?: ReactNode;
 }
 
 /** A part's level (B3): How you win's tiles; Who's playing's and Over the season's ways; every other row's changes as toggle rows. */
@@ -350,6 +352,7 @@ export function ChangeLevel(p: LevelProps) {
           </div>
         </section>
       ))}
+      {p.after}
       {groups
         .filter((g) => g.list.length)
         .map((g, i) => (
@@ -463,7 +466,9 @@ export function DraftWayPart({ gm, spec, pg, onSpec, person }: { gm: GM; spec: S
     requestAnimationFrame(() => document.querySelector('[data-pic="draftway"]')?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
     if (r.fitted.length) toast(r.fitted.map((f) => f.said).join("; "), { undo: () => onSpec(was) });
   };
-  const offered: string[] = waysNow(order);
+  // A sport's bids only where it has a sheet for them (draft-words.ts bidsOn).
+  const ctx = (pg as { ctx?: { stats?: unknown[]; sport?: string } }).ctx;
+  const offered: string[] = waysNow(order, !ctx?.stats?.length || bidsOn(spec, ctx.sport));
   const items = WAYS.filter((w) => offered.includes(w.id)).map((w) => ({ ...w, why: w.id === order ? null : fitted(waySets(w.id, shared)).why }));
   const budget = k("budget");
   const short = k("short");

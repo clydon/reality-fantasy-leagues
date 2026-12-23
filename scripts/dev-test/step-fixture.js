@@ -57,7 +57,7 @@ const EPISODES = [
 const REAL_TRAITORS = { show: "the-traitors-us", season: 5 };
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
-// ZT Survivor: Survivor 51's castaways and the mock's photos (public/mock/showcase), as new-fixture.js has them.
+// ZT Survivor: Survivor 51's castaways and the front page's photos (public/landing), as new-fixture.js has them.
 const S_EPISODES = 13, S_CURSOR = 5, S_SEEN = 3;
 const FACES = [
   "aaliyah-puglia", "alexis-levine", "ana-sani", "brady-booker", "carter-krull", "cristian-chavez", "danny-kilby", "devin-way",
@@ -71,7 +71,7 @@ const survivorData = {
   players: PEOPLE.map((key) => ({ key, name: key, color: "#888" })),
   groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
   castaways: FACES.map((slug, i) => ({
-    key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0],
+    key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0],
     exitEpisode: Math.min(i + 1, S_EPISODES), exitMethod: i === 17 ? "Sole Survivor" : "Voted Out",
   })),
 };
@@ -122,7 +122,7 @@ async function yachtUp(pool, users, { aired, count, seen }) {
   )).id;
   await pool.query("UPDATE show_seasons SET rulebook_id = $1, rulebook_live = true, cast_approved_at = now() WHERE id = $2", [book, season]);
   await pool.query(`INSERT INTO show_formats (id, name, status, proposal, data, approved_at) VALUES ($1, 'ZT Yacht', 'approved', $2, $3, now())`, [YACHT, JSON.stringify({ madeFrom: "rulebook", rulebookId: book }), JSON.stringify(data)]);
-  for (const [i, [name, face]] of CREW.entries()) await pool.query(`INSERT INTO season_cast (season_id, name, photo_url, sort_order) VALUES ($1, $2, $3, $4)`, [season, name, `/mock/showcase/img/survivor-51/${face}.jpg`, i]);
+  for (const [i, [name, face]] of CREW.entries()) await pool.query(`INSERT INTO season_cast (season_id, name, photo_url, sort_order) VALUES ($1, $2, $3, $4)`, [season, name, `/landing/survivor-51/${face}.jpg`, i]);
   for (const [i, e] of EPISODES.entries()) {
     const n = i + 1;
     if (n > count) break;
@@ -170,8 +170,8 @@ async function up(pool, { aired = 10, seen = 8, count = 11, yacht = 4, art = tru
     [tShow, count]
   )).id;
   const real = (await pool.query(
-    `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2`,
-    [REAL_TRAITORS.show, REAL_TRAITORS.season]
+    `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = ANY($1) AND ss.season_number = $2`,
+    [[REAL_TRAITORS.show, "the-traitors"], REAL_TRAITORS.season] // (a copy of production's slug is the shorter one)
   )).rows[0];
   const cast = real ? (await pool.query(`SELECT name, tribe_name, photo_url, sort_order FROM season_cast WHERE season_id = $1 ORDER BY sort_order`, [real.id])).rows : [];
   if (!cast.length) throw new Error("no Traitors 5 cast in the local database to dress ZT Traitors with");
@@ -229,7 +229,7 @@ async function up(pool, { aired = 10, seen = 8, count = 11, yacht = 4, art = tru
   for (const who of PEOPLE) await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3)`, [users[who], sSeason, sMarks[who]]);
   for (const [i, slug] of FACES.entries())
     await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)`, [
-      sSeason, nameOf(slug), TRIBES[i % 3][1], `/mock/showcase/img/survivor-51/${slug}.jpg`, i,
+      sSeason, nameOf(slug), TRIBES[i % 3][1], `/landing/survivor-51/${slug}.jpg`, i,
     ]);
   await pool.query(`UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1`, [sSeason]);
   const name = new Map(state.castaways.map((c) => [c.id, c.name]));

@@ -2,19 +2,18 @@
 // (the "ZT Survivor 51" couch: alex runs its three linked games, riley, jordan and sam play; casey is on "ZT Extra" with alex). No
 // real push leaves the machine: every push goes to fake-push.js, a loopback stand-in push service whose subscriptions the check
 // writes for the fixture's people (and, in the browser, the one "Turn on" makes), which decrypts each and keeps what it said.
-// riley is on classic, everyone else on the new design; jordan's phone is in Los Angeles, riley's in London, sam's says nothing.
+// jordan's phone is in Los Angeles, riley's in London, sam's says nothing.
 //   API:
-//   - your moments (a moment is its classic types; classic's Account settings agrees and doesn't list the new design's own),
+//   - your moments (a moment is a few types; a mix of them, from the older design's switch a type, reads off),
 //     Couch chat's three choices, a show's own switches, a show's mute until its next episode (settings Round 2: it ends when
-//     that starts; 409 with none scheduled), your time zone kept from the home read and classic's /api/me;
-//   - the couch chat in both designs: each reader's words as the chat would show them (folded: who, never what; Quiet on episode
-//     nights: nothing; Never: nothing), classic's link for riley and the new design's for the rest, a show the couch only watches
-//     reaching who follows it on the new design, a show's chat switched off;
+//     that starts; 409 with none scheduled), your time zone kept from the home read and /api/me;
+//   - the couch chat: each reader's words as the chat would show them (folded: who, never what; Quiet on episode
+//     nights: nothing; Never: nothing), a show the couch only watches reaching who follows it, a show's chat switched off;
 //   - waivers: a run's push opens the Waivers page; Tonight's "Waivers ran" seen per account (and, in the browser, on a second
 //     phone);
 //   - results in stages: Early results are in once per person for three games, worded by the guard (riley, who sees results
 //     straight away, hears who went home; jordan and sam only that they're in), Final scores are in the same way, a show's
-//     moment off and classic's own switch off (the bell keeps them), the bell's rows read back through the guard;
+//     moment off and one type of it off (the bell keeps them), the bell's rows read back through the guard;
 //   - the couch's moments: a poll (only to whoever's seen the episode before), a game started (Tell the couch), a watch along
 //     planned (each reader's time zone) and called off (once its Undo has passed; an Undo inside it tells nobody), someone joining
 //     the couch, a flag settled on the desk, a BINGO called (a couch-mate's, never your own; once);
@@ -44,6 +43,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakePush = require("./fake-push");
@@ -60,7 +60,6 @@ const apiOnly = args.includes("--api");
 const keep = args.includes("--keep");
 const PASSWORD = fixture.PASSWORD;
 const OUT6 = "Cristian Chavez";
-const NEW_ONLY = ["gameStarted", "planned", "planOff", "poll", "opinion", "bingoLine", "flagSettled"];
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -105,7 +104,6 @@ async function person(pool, who, role = null) {
     id,
     await hashPassword(PASSWORD),
   ]);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
   return id;
 }
 
@@ -122,9 +120,6 @@ async function person(pool, who, role = null) {
     const U = fx.users;
     const q = `?couch=${fx.couchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    for (const [who, ui] of [["alex", "new"], ["riley", "classic"], ["jordan", "new"], ["sam", "new"], ["casey", "new"]]) {
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET ui = $2`, [U[who], ui]);
-    }
     // Every phone here is the stand-in's: nothing can reach a real push service.
     for (const who of ["alex", "riley", "jordan", "sam", "casey"]) {
       const sub = push.subscription(who);
@@ -137,6 +132,12 @@ async function person(pool, who, role = null) {
     const home = async (who, tz) => (await as[who].call("GET", `/api/me/home${tz ? `?tz=${encodeURIComponent(tz)}` : ""}`)).body;
     const prefs = async (who) => (await pool.query("SELECT disabled, chat, shows FROM notification_prefs WHERE user_id = $1", [U[who]])).rows[0] ?? { disabled: {}, chat: null, shows: {} };
     const notes = async (who, key) => (await pool.query(`SELECT * FROM notifications WHERE user_id = $1 ${key ? "AND key = $2" : ""} ORDER BY created_at`, key ? [U[who], key] : [U[who]])).rows;
+    /** One type switched off by itself, as the older design's switches left some accounts. */
+    const typeOff = async (who, type, off) => {
+      await pool.query(`INSERT INTO notification_prefs (user_id, disabled) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET disabled = ${off ? "notification_prefs.disabled || $2::jsonb" : "notification_prefs.disabled - $3::text"}`, off ? [U[who], { [type]: true }] : [U[who], {}, type]);
+    };
+    /** A push straight to somebody's phones, whatever their switches say. */
+    const testPush = (who) => require("../../src/lib/server/push-core.js").sendPush(pool, [U[who]], "couchJoined", { title: "zt a test push", body: "x", next: "/settings", tag: "zt-test" }, { ignorePrefs: true });
     const got = (who, re) => push.of(who).filter((p) => !re || re.test(p.title));
     // Pushes go after the response: wait for what's expected, then a moment more so a second one (there shouldn't be) would show.
     const expect = async (test, ms = 15000) => {
@@ -152,7 +153,7 @@ async function person(pool, who, role = null) {
     await home("alex", "America/Chicago");
     await as.riley.call("GET", `/api/me?tz=${encodeURIComponent("Europe/London")}`);
     const tzOf = async (who) => (await pool.query("SELECT tz FROM user_settings WHERE user_id = $1", [U[who]])).rows[0]?.tz ?? null;
-    check((await tzOf("jordan")) === "America/Los_Angeles" && (await tzOf("riley")) === "Europe/London", "the phone's time zone is kept: from the home read, and from classic's /api/me");
+    check((await tzOf("jordan")) === "America/Los_Angeles" && (await tzOf("riley")) === "Europe/London", "the phone's time zone is kept: from the home read, and from /api/me");
     await home("jordan", "Mars/Olympus_Mons");
     check((await tzOf("jordan")) === "America/Los_Angeles" && (await tzOf("sam")) === null, "a zone the server doesn't know changes nothing; a phone that never said has none");
     await home("alex", "UTC");
@@ -178,16 +179,9 @@ async function person(pool, who, role = null) {
     check(r.status === 200 && r.body.notify.moments.lineup === false, "Lineup reminders off: saved and answered");
     const lineupTypes = ["reminder", "waiverReminder", "draftTurn", "waivers"];
     let pr = await prefs("alex");
-    check(lineupTypes.every((t) => pr.disabled[t] === true) && Object.keys(pr.disabled).length === 4, "its four types off in notification_prefs (what classic's switches write)", JSON.stringify(pr.disabled));
-    const classicList = (await as.alex.call("GET", "/api/me/notification-prefs")).body;
-    const listed = classicList.types.map((t) => t.id);
-    check(
-      lineupTypes.every((t) => classicList.types.find((x) => x.id === t)?.enabled === false) && NEW_ONLY.every((t) => !listed.includes(t)) && listed.includes("finalScores") && listed.includes("couchJoined"),
-      "classic's Account settings agrees, and lists Final scores and New on your couch but not the new design's own",
-      listed.join()
-    );
-    await as.alex.call("PUT", "/api/me/notification-prefs", { enabled: { draftTurn: true } });
-    check((await profile("alex")).notify.moments.lineup === false, "classic turns one of its types back on: a mix reads off (settings Round 1: a switch never says you'll hear what you won't)");
+    check(lineupTypes.every((t) => pr.disabled[t] === true) && Object.keys(pr.disabled).length === 4, "its four types off in notification_prefs", JSON.stringify(pr.disabled));
+    await typeOff("alex", "draftTurn", false);
+    check((await profile("alex")).notify.moments.lineup === false, "one of its types back on by itself: a mix reads off (settings Round 1: a switch never says you'll hear what you won't)");
     r = await save("alex", { notify: { moment: "lineup", on: true } });
     check(Object.keys((await prefs("alex")).disabled).length === 0 && r.body.notify.moments.lineup === true, "on again: all four types on");
 
@@ -195,10 +189,10 @@ async function person(pool, who, role = null) {
     pr = await prefs("sam");
     check(r.body.notify.chat === "all" && pr.chat === "all" && !pr.disabled.chat, "sam: Couch chat on Every message", JSON.stringify(pr));
     r = await save("jordan", { notify: { chat: "off" } });
-    check(r.body.notify.chat === "off" && (await prefs("jordan")).disabled.chat === true, "jordan: Never (classic's chat switch off)");
-    await as.riley.call("PUT", "/api/me/notification-prefs", { enabled: { chat: false } });
-    check((await profile("riley")).notify.chat === "off", "classic's League chat off reads as Never");
-    await as.riley.call("PUT", "/api/me/notification-prefs", { enabled: { chat: true } });
+    check(r.body.notify.chat === "off" && (await prefs("jordan")).disabled.chat === true, "jordan: Never (the chat type off)");
+    await typeOff("riley", "chat", true);
+    check((await profile("riley")).notify.chat === "off", "the chat type off reads as Never");
+    await typeOff("riley", "chat", false);
     check((await profile("riley")).notify.chat === "quiet", "and back on: Skip possible spoilers");
 
     // A show's own.
@@ -234,10 +228,10 @@ async function person(pool, who, role = null) {
     // said now is folded for him.
     push.clear();
     r = await as.alex.call("POST", `/api/seasons/${sid}/chat${q}`, { text: "zt notify: what a tribal" });
-    check(r.status === 200, "alex says something on the couch chat (the new design)");
+    check(r.status === 200, "alex says something on the couch chat");
     await expect((rs) => rs.some((x) => x.who === "riley") && rs.some((x) => x.who === "sam"));
     let rc = got("riley");
-    check(rc.length === 1 && rc[0].body === "zt_nd_alex: zt notify: what a tribal" && rc[0].title === "ZT Survivor 51" && rc[0].url.startsWith("/chat?league="), "riley (classic): who said what, opening classic's chat", JSON.stringify(rc));
+    check(rc.length === 1 && rc[0].body === "zt_nd_alex: zt notify: what a tribal" && rc[0].title === "ZT Survivor 51" && rc[0].url === `/show/${sid}/chat`, "riley: who said what, opening the show's chat", JSON.stringify(rc));
     let sc = got("sam");
     check(sc.length === 1 && !sc[0].body.includes("tribal") && /zt_nd_alex sent a message\. It may be about Episode 4/.test(sc[0].body) && sc[0].url === `/show/${sid}/chat`, "sam (Every message, folded): who, never what, opening the show's chat", JSON.stringify(sc));
     check(got("jordan").length === 0 && got("alex").length === 0 && got("casey").length === 0, "jordan (Never), alex (wrote it) and casey (not on this couch) hear nothing");
@@ -245,12 +239,12 @@ async function person(pool, who, role = null) {
     check((await pool.query("SELECT count(*)::int AS n FROM notifications WHERE type = 'chat' AND user_id = ANY($1::text[])", [Object.values(U)])).rows[0].n === 0, "a chat message isn't kept in the bell");
     await save("sam", { notify: { chat: "quiet" } });
     push.clear();
-    await as.riley.call("POST", `/api/leagues/${L.lineup}/chat`, { text: "zt notify: from classic" });
+    await Ways.say(as.riley, L.lineup, "zt notify: and another");
     await expect((rs) => rs.some((x) => x.who === "alex"));
     const ac = got("alex");
-    check(ac.length === 1 && ac[0].body === "zt_nd_riley: zt notify: from classic" && ac[0].url === `/show/${sid}/chat`, "classic's chat reaches alex on the new design, opening the show's chat", JSON.stringify(ac));
+    check(ac.length === 1 && ac[0].body === "zt_nd_riley: zt notify: and another" && ac[0].url === `/show/${sid}/chat`, "riley's reaches alex, opening the show's chat", JSON.stringify(ac));
     check(got("sam").length === 0, "sam on Quiet on episode nights: a folded message isn't pushed at all");
-    // A show the couch only watches: alex follows the Traitors now (through its end); riley follows it on classic.
+    // A show the couch only watches: alex follows the Traitors now (through its end), as riley does.
     await pool.query(
       `INSERT INTO show_follows (user_id, season_id, following, private, seen_through) VALUES ($1, $2, true, false, 12)
        ON CONFLICT (user_id, season_id) DO UPDATE SET following = true, private = false, seen_through = 12`,
@@ -263,11 +257,11 @@ async function person(pool, who, role = null) {
     await expect((rs) => rs.some((x) => x.who === "alex"));
     const tc = got("alex");
     check(tc.length === 1 && tc[0].body === "zt_nd_jordan: zt notify: the Traitors though" && tc[0].url === `/show/${fx.traitorsSeasonId}/chat`, "alex follows it: he hears (watch-only chat pushed nobody before)", JSON.stringify(tc));
-    check(got("riley").length === 0, "riley follows it on classic, which can't show that conversation: nothing");
+    check(got("riley").length === 0, "riley follows it too, is behind on it and hears no spoilers (the usual choice): nothing", JSON.stringify(got("riley")));
     // A show's chat switched off.
     await as.alex.call("PUT", `/api/seasons/${sid}/notifications`, { moment: "chat", on: false });
     push.clear();
-    await as.riley.call("POST", `/api/leagues/${L.outlast}/chat`, { text: "zt notify: anyone?" });
+    await Ways.say(as.riley, L.outlast, "zt notify: anyone?");
     await expect((rs) => rs.some((x) => x.who === "jordan"));
     check(got("alex").length === 0 && got("jordan").length === 1, "alex turned ZT Survivor's chat off: not him (jordan, Every message, hears)");
     await as.alex.call("PUT", `/api/seasons/${sid}/notifications`, { moment: "chat", on: true });
@@ -326,10 +320,10 @@ async function person(pool, who, role = null) {
     await wait(2000);
     const re = got("riley");
     check(re.length === 1 && re[0].title === `Ep 6: ${OUT6} went home` && /^ZT Survivor 51 · Final results soon\./.test(re[0].body), "riley (sees results straight away): who went home, once for three games", JSON.stringify(re));
-    check(re[0]?.url.startsWith("/episodes?league="), "on classic: classic's Episodes");
+    check(re[0]?.url === `/show/${sid}/tonight`, "it opens the show's Tonight");
     const je = got("jordan");
     check(je.length === 1 && je[0].title === "Ep 6 results are ready" && /^ZT Survivor 51 · (\d+ games · )?reveal when you've watched\./.test(je[0].body) && !JSON.stringify(je).includes("Cristian"), "jordan (seen 5): only that they're in, no name anywhere", JSON.stringify(je));
-    check(je[0]?.url === `/show/${sid}/tonight`, "on the new design: the show's Tonight");
+    check(je[0]?.url === `/show/${sid}/tonight`, "and opens the show's Tonight");
     const wl = /Waivers process (.+)\.$/.exec(je[0]?.body || "");
     check(!wl || /P[DS]T$/.test(wl[1]), "a waiver line, if any, in jordan's own zone (Los Angeles)", je[0]?.body);
     check(got("sam").length === 0 && got("alex").length === 0, "sam turned Results off for the show; alex sent it: no push");
@@ -339,8 +333,8 @@ async function person(pool, who, role = null) {
     check(rileyRow.spoils === 6 && rileyRow.safe?.title === "Ep 6 results are ready" && rileyRow.link === `/show/${sid}/tonight`, "riley's names Episode 6, with its safe words beside it", JSON.stringify(rileyRow));
     check((await bellE("sam"))[0].title === "Ep 6 results are ready", "sam's is worded for where he is");
 
-    // Final scores: riley switches classic's Final scores off first; sam turns Results back on for the show.
-    await as.riley.call("PUT", "/api/me/notification-prefs", { enabled: { finalScores: false } });
+    // Final scores: riley has that one type off; sam turns Results back on for the show.
+    await typeOff("riley", "finalScores", true);
     await as.sam.call("PUT", `/api/seasons/${sid}/notifications`, { moment: "results", on: true });
     push.clear();
     const fullQ = await as.alex.call("GET", `/api/seasons/${sid}/backstage/prompt${q}&episode=6&kind=full`);
@@ -351,7 +345,7 @@ async function person(pool, who, role = null) {
     const sf = got("sam");
     check(jf.length === 1 && jf[0].title === "Ep 6 final results are ready" && /reveal when you've watched/i.test(jf[0].body), "jordan: Final results are in (past its time: at once), once", JSON.stringify(jf));
     check(sf.length === 1 && sf[0].title === "Ep 6 final results are ready" && !JSON.stringify(sf).includes("Cristian"), "sam (Results back on for the show): Final results are in, no names", JSON.stringify(sf));
-    check(got("riley").length === 0 && (await notes("riley", `final:${sid}:6`)).length === 1, "riley switched it off in classic: no push, but his bell keeps it");
+    check(got("riley").length === 0 && (await notes("riley", `final:${sid}:6`)).length === 1, "riley has it off: no push, but his bell keeps it");
     // The bell, read back through the guard: riley hides scores again, on Episode 5.
     await save("riley", { hideScores: true });
     const rb = (await as.riley.call("GET", "/api/me/notifications")).body;
@@ -365,7 +359,7 @@ async function person(pool, who, role = null) {
     check(r.status === 200, "jordan starts a poll on Episode 7", JSON.stringify(r.body).slice(0, 160));
     await expect((rs) => rs.some((x) => x.who === "alex"));
     const ap = got("alex");
-    check(ap.length === 1 && ap[0].title === "zt_nd_jordan started a poll" && ap[0].body === "ZT Survivor 51 · Episode 7: zt notify: who goes next?" && ap[0].url === `/show/${sid}/tonight`, "alex (seen 6) hears", JSON.stringify(ap));
+    check(ap.length === 1 && ap[0].title === "zt_nd_jordan started a poll" && ap[0].body === "ZT Survivor 51 · Episode 7: zt notify: who goes next?" && ap[0].url?.startsWith(`/show/${sid}/games?poll=`), "alex (seen 6) hears, and it opens the poll", JSON.stringify(ap));
     check(got("sam").length === 0 && (await notes("sam")).every((n) => n.type !== "poll"), "sam (on 3) may not see it: neither pushed nor kept");
     check(got("riley").length === 0, "riley (on 5) neither");
 
@@ -377,9 +371,9 @@ async function person(pool, who, role = null) {
     await expect((rs) => rs.some((x) => x.who === "alex") && rs.some((x) => x.who === "sam"));
     const gs = [...got("alex"), ...got("sam")];
     check(gs.length === 2 && gs.every((x) => x.title === "zt_nd_jordan started a game for ZT Survivor" && x.url === `/show/${sid}/games`), "alex and sam hear, to the Games tab (its own moment now: On the couch)", JSON.stringify(gs));
-    check(got("riley").length === 0 && (await notes("riley")).some((n) => n.type === "gameStarted"), "riley is on classic, which can't join it: not pushed, kept in his bell");
+    check(got("riley").length === 1 && (await notes("riley")).some((n) => n.type === "gameStarted"), "riley too, and the bell keeps it");
 
-    // A watch along: jordan's phone is in Los Angeles, sam's says nothing (the season's Eastern time), riley's is classic.
+    // A watch along: jordan's phone is in Los Angeles, sam's says nothing (the season's Eastern time).
     push.clear();
     const opts = (await as.alex.call("GET", `/api/seasons/${sid}/plans${q}`)).body;
     const ep7 = opts.episodes.find((e) => e.number === 7);
@@ -392,7 +386,7 @@ async function person(pool, who, role = null) {
     const sp = got("sam");
     check(jp.length === 1 && jp[0].title === "zt_nd_alex planned a watch along" && jp[0].body.includes(zone("America/Los_Angeles")), `jordan's says ${zone("America/Los_Angeles")}: his own time`, JSON.stringify(jp));
     check(sp.length === 1 && sp[0].body.includes(zone("America/New_York")), `sam's says ${zone("America/New_York")}: the season's`, JSON.stringify(sp));
-    check(got("riley").length === 0, "riley (classic) isn't pushed a watch along");
+    check(got("riley").length === 1 && got("riley")[0].body.includes(zone("Europe/London")), "riley's in London time");
     push.clear();
     r = await as.alex.call("POST", `/api/plans/${plan1.id}`, { cancel: true });
     check(r.status === 200, "alex calls it off");
@@ -423,7 +417,7 @@ async function person(pool, who, role = null) {
     await expect((rs) => ["alex", "riley", "jordan", "sam"].every((w) => rs.some((x) => x.who === w)));
     const joined = ["alex", "riley", "jordan", "sam"].map((w) => got(w));
     check(joined.every((g) => g.length === 1 && g[0].title === "zt_nd_kat joined ZT Survivor 51"), "everyone on it hears (Invites and join requests)", JSON.stringify(joined.map((g) => g.map((x) => x.title))));
-    check(joined[0][0].url === "/home" && joined[1][0].url === "/", "the hub on the new design, classic's home for riley");
+    check(joined.every((g) => g[0].url === "/home"), "it opens Home");
     await as.kat.call("POST", "/api/couches/join", { code });
     await wait(2000);
     check(got("alex").length === 1, "joining again tells nobody");
@@ -582,9 +576,9 @@ async function person(pool, who, role = null) {
       const subRow = (await pool.query("SELECT user_id FROM push_subscriptions WHERE endpoint = $1", [phone.endpoint])).rows[0];
       check(subRow?.user_id === U.alex, "its subscription is his (the stand-in's endpoint)");
       push.clear();
-      await as.alex.call("POST", "/api/me/push-test", {});
+      await testPush("alex");
       await expect((rs) => rs.some((x) => x.who === "alex-phone"));
-      check(got("alex-phone").length === 1 && got("alex-phone")[0].url === "/settings", "a test push reaches this phone, opening his page (he's on the new design)");
+      check(got("alex-phone").length === 1 && got("alex-phone")[0].url === "/settings", "a test push reaches this phone, opening his page");
       // All off until morning: nothing rings, an invite and a pick's reminder neither, and it's all in the bell.
       await nrow("pause").click();
       check(await toasted(/Nothing buzzes until morning/), "All off until morning: said");
@@ -835,7 +829,7 @@ async function person(pool, who, role = null) {
       check((await pool.query("SELECT user_id FROM push_subscriptions WHERE endpoint = $1", [iphone.endpoint])).rows[0]?.user_id === U.alex, "Turn on: this iPhone is subscribed");
       check((await row.count()) === 0, "and the row goes");
       push.clear();
-      await as.alex.call("POST", "/api/me/push-test", {});
+      await testPush("alex");
       await expect((rs) => rs.some((x) => x.who === "alex-iphone"));
       check(got("alex-iphone").length === 1, "a test push reaches it");
       await ip.goto(`${BASE}/settings?page=notifications`, { waitUntil: "load" });

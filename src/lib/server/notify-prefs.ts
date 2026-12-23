@@ -45,7 +45,8 @@ export interface CouchException {
 }
 
 export interface NotifySettings {
-  moments: Record<Exclude<MomentId, "chat">, boolean>;
+  /** `arrivals`: a site admin's alone, left out for anyone else. */
+  moments: Record<Exclude<MomentId, "chat" | "arrivals">, boolean> & { arrivals?: boolean };
   chat: ChatMode;
   /** Everything's off until this time (ISO; "All off until morning"), else null. */
   paused: string | null;
@@ -58,7 +59,7 @@ export interface NotifySettings {
 const isChat = (x: unknown): x is ChatMode => x === "all" || x === "quiet" || x === "off";
 
 /** Your moments, Couch chat's choice and what you've set elsewhere (the profile read's `notify`). */
-export async function readNotify(userId: string): Promise<NotifySettings> {
+export async function readNotify(userId: string, admin = false): Promise<NotifySettings> {
   const [{ rows }, { rows: couches }] = await Promise.all([
     pool.query(
       `SELECT p.disabled, p.chat, p.shows, p.muted, (SELECT count(*)::int FROM push_subscriptions s WHERE s.user_id = $1) AS devices
@@ -72,7 +73,7 @@ export async function readNotify(userId: string): Promise<NotifySettings> {
     ),
   ]);
   const disabled = (rows[0]?.disabled as Record<string, boolean> | null) ?? {};
-  const moments = Object.fromEntries(MOMENTS.filter((m) => m.id !== "chat").map((m) => [m.id, momentOn(m.id, disabled)])) as NotifySettings["moments"];
+  const moments = Object.fromEntries(MOMENTS.filter((m) => m.id !== "chat" && (admin || !m.admin)).map((m) => [m.id, momentOn(m.id, disabled)])) as NotifySettings["moments"];
   return {
     moments,
     chat: chatMode(disabled, rows[0]?.chat),
@@ -117,7 +118,7 @@ async function setTypes(userId: string, types: string[], on: boolean) {
 
 /** A moment on or off (all of its types), Couch chat's choice, or everything off until morning (`pause`: kept beside the shows' mutes, as
  *  "all") (PUT /api/me/profile { notify }). */
-export async function saveNotify(userId: string, body: { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown }): Promise<void> {
+export async function saveNotify(userId: string, body: { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown }, admin = false): Promise<void> {
   if (body.pause !== undefined) {
     if (typeof body.pause !== "boolean") throw new HttpError(400, "pause must be true or false");
     if (!body.pause) {
@@ -138,7 +139,7 @@ export async function saveNotify(userId: string, body: { moment?: unknown; on?: 
     if (body.chat !== "off") await pool.query("UPDATE notification_prefs SET chat = $2, updated_at = now() WHERE user_id = $1", [userId, body.chat === "all" ? "all" : null]);
     return;
   }
-  const m = MOMENTS.find((x) => x.id === body.moment && x.id !== "chat" && !x.fixed);
+  const m = MOMENTS.find((x) => x.id === body.moment && x.id !== "chat" && !x.fixed && (admin || !x.admin));
   if (!m) throw new HttpError(400, "Which moment?");
   if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
   await setTypes(userId, m.types, body.on);
@@ -183,7 +184,7 @@ export async function readShowNotify(userId: string, seasonId: string): Promise<
       title: m.title,
       // Couch chat here is on or off; how much of it is your account's choice (or a couch's own).
       line: m.id === "chat" ? `${CHAT_CHOICES.find((c) => c.id === notify.chat)?.title ?? "Skip possible spoilers"} is your choice for every couch` : m.line,
-      on: m.id === "chat" ? notify.chat !== "off" : notify.moments[m.id as Exclude<MomentId, "chat">],
+      on: m.id === "chat" ? notify.chat !== "off" : !!notify.moments[m.id as Exclude<MomentId, "chat">],
       here: !off.has(m.id),
     })),
   };
@@ -296,7 +297,7 @@ export interface Note {
   seasonId: string | null;
   /** The show's art (the bell no longer draws it on every row: step 8; kept for other readers). */
   art: string | null;
-  /** Its push type (push-core.js NOTIFICATION_TYPES), for the row's icon. */
+  /** Its push type (push-core.js TYPE_IDS), for the row's icon. */
   type: string;
   /** It asks you to decide something (a join request): it leads the new ones. */
   needs: boolean;
@@ -304,7 +305,7 @@ export interface Note {
   held?: boolean;
   /** Held, the morning after a final its reader never caught up to (sports/moment-table.ts waitedAt). */
   waited?: boolean;
-  /** That one's matchup: which, over, and its screen (the bell folds a matchup's into one row: sports/bell-fold.ts). */
+  /** A sports game's end on one matchup: which, over, and its screen (the bell folds them into one row: sports/bell-fold.ts). */
   on?: { event: string; name: string; link: string };
 }
 
@@ -315,15 +316,19 @@ const ASKED = /^opinion:([^:]+):ask$/;
 
 /**
  * Whether a reminder still holds (the design round's step 8: an instruction for a moment that's gone is noise). Its key says what
- * it's about (db/reminders.js and backstage-remind.ts: `remind:<season>:<episode>:before|aired:<window>`; waiver-pushes.js:
+ * it's about (db/reminders.js and move-nudge.ts: `remind:<season>:<episode>:before|aired:<window>`; waiver-pushes.js:
  * `wremind:<league>:<week>:<claims due, ms>`): a "before" one goes once that episode has aired or you've watched it, an "aired" one
  * once you've watched it, a waiver one once its claims were due. Anything else always holds.
  */
 export function reminderHolds(key: string | null, seen: (seasonId: string) => number, airedAt: (seasonId: string, n: number) => number | null, now = Date.now()): boolean {
   if (!key) return true;
-  // A waiver's claims due, or a sports pick's lock (sports/pick-pushes.ts `spick:<league>:<kind>:<lock ms>`): gone once it's passed.
-  const w = /^(?:wremind|spick):[^:]+:[^:]+:(\d+)$/.exec(key);
+  // A waiver's claims due, a sports pick's lock (sports/pick-pushes.ts `spick:<league>:<kind>:<lock ms>`) or a lineup's (lineup-pushes.ts
+  // `slineup:<league>:w<week>-<problems>:<lock ms>`): gone once it's passed.
+  const w = /^(?:wremind|spick|slineup):[^:]+:[^:]+:(\d+)$/.exec(key);
   if (w) return now < Number(w[1]);
+  // The top scorer's twist to choose (db/reminders.js remindTwist): gone once it has closed.
+  const t = /^twist:[^:]+:\d+:[^:]+:(\d+)$/.exec(key);
+  if (t) return now < Number(t[1]);
   const r = /^remind:([^:]+):(\d+):(before|aired):/.exec(key);
   if (!r) return true;
   const n = Number(r[2]);
@@ -335,54 +340,67 @@ export function reminderHolds(key: string | null, seen: (seasonId: string) => nu
   return true;
 }
 
+/** The notices whose moment can go (holding, below), by their keys, a pattern both JavaScript and Postgres read: a draft's turn or one that's opened,
+ *  a reminder, a claim's, a pick's or a lineup's lock, a twist to choose, a call said again at the final, a second opinion asked of you. **A kind
+ *  holding learns to drop goes here too:** the dot's count (unreadNotes) asks it of these alone, and else the bell has a dot over an empty list. */
+export const LAPSES = "^((dturn|dopen|remind|wremind|spick|slineup|twist|sportscall):|opinion:[^:]+:ask$)";
+/** The notices whose coming takes one of those away: a turn's nudge, a week's waivers run, a draft done, a sports game's final. */
+const ENDS = "^(dturn:.+:nudge$|wran:|ddone:|sportsdone:)";
+
 /** How long the bell keeps a notice (push-core.js takes older ones away as it writes newer ones). */
 export const NOTES_KEPT_DAYS = 30;
 const NOTES_SHOWN = 50;
 
-/** The notices whose moment can go (holding, below), by their keys: a reminder, a pick's lock, a draft's turn, a second opinion asked. */
-const LAPSES = "^(remind|wremind|spick|dturn|opinion):";
-
 /**
  * Which of these notices still hold: a reminder whose moment hasn't gone (reminderHolds; `markOn`: your mark on a season), a draft's turn
- * still to take, a second opinion you haven't given. The list leaves the others out, and so does the dot's count (unreadNotes).
+ * still to take, a second opinion you haven't given, a twist you haven't chosen, one nothing since has taken the place of (`keys`: every
+ * notice you have, by its key). The list leaves the others out, and so does the dot's count (unreadNotes).
  */
-async function holding(rows: { key: string | null }[], markOn: (seasonId: string) => number): Promise<(key: string | null) => boolean> {
+async function holding(rows: { key: string | null }[], markOn: (seasonId: string) => number, keys = rows.map((r) => r.key ?? "")): Promise<(key: string | null) => boolean> {
   // A reminder's episode times, only for the seasons a reminder in the list is about.
   const reminded = [...new Set(rows.map((r) => /^remind:([^:]+):/.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id)))];
-  const schedules: Awaited<ReturnType<typeof seasonSchedules>> = reminded.length ? await seasonSchedules(reminded) : new Map();
+  // What the lines below still hang on, each only where a line of its kind is among them, asked together: up to four waits in a row.
+  const asks = rows.map((r) => ASKED.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id));
+  const twists = rows.map((r) => /^twist:([^:]+):(\d+):/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const [schedules, made, open, chosen] = await Promise.all([
+    reminded.length ? seasonSchedules(reminded) : (new Map() as Awaited<ReturnType<typeof seasonSchedules>>),
+    turns.length ? picksMade([...new Set(turns.map((m) => m[1]))]) : new Map<string, number>(),
+    asks.length ? pool.query<{ id: string }>("SELECT id FROM result_opinions WHERE id = ANY($1::uuid[]) AND answer IS NULL", [asks]).then((x) => new Set(x.rows.map((o) => o.id))) : new Set<string>(),
+    twists.length ? pool.query("SELECT league_id, episode FROM twist_choices WHERE league_id = ANY($1::uuid[])", [[...new Set(twists.map((m) => m[1]))]]).then((x) => new Set(x.rows.map((y) => `${y.league_id}:${y.episode}`))) : new Set<string>(),
+  ]);
   const airedAt = (seasonId: string, n: number) => {
     const at = schedules.get(seasonId)?.episodes.find((e) => e.number === n)?.airAt;
     return at ? Date.parse(at) : null;
   };
   // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`, and its nudge's `…:nudge`): gone once that pick is made (lane 6 part 21: three
-  // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done).
-  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
-  // Gone too once its game's kickoff closed the draft (rule 2 for a draft, lane 6 part 22: the pick was never made), read from the
-  // league with its air times stamped, as every read is.
-  const made = turns.length
-    ? new Map(
-        await Promise.all(
-          (await pool.query<{ id: string; state: LeagueState }>("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [[...new Set(turns.map((m) => m[1]))]])).rows.map(async (x) => {
-            await stampAirTimes(pool, x.state, x.id);
-            return [x.id, StateLogic.DraftLogic.shut(x.state) ? Infinity : (x.state.draftPicksMade ?? 0)] as const;
-          })
-        )
-      )
-    : new Map<string, number>();
+  // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done: picksMade).
   // A turn its runner has nudged is said once, by the nudge (lane 6 part 27: two "Your turn in the draft" lines for one pick).
-  const nudged = new Set(rows.map((r) => /^(dturn:[^:]+:\d+):nudge$/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  const nudged = new Set(keys.map((k) => /^(dturn:[^:]+:\d+):nudge$/.exec(k)?.[1]).filter(Boolean));
   const turnHolds = (key: string | null) => {
     const m = /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(key ?? "");
     return !m || ((made.get(m[1]) ?? 0) < Number(m[2]) && !nudged.has(key ?? ""));
   };
   // A second opinion asked of you (push-events.ts notifyOpinion): gone once you've answered it.
-  const asks = rows.map((r) => ASKED.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id));
-  const open = asks.length ? new Set((await pool.query<{ id: string }>("SELECT id FROM result_opinions WHERE id = ANY($1::uuid[]) AND answer IS NULL", [asks])).rows.map((o) => o.id)) : new Set<string>();
   const askHolds = (key: string | null) => {
     const m = ASKED.exec(key ?? "");
     return !m || open.has(m[1]);
   };
-  return (key) => reminderHolds(key, markOn, airedAt) && turnHolds(key) && askHolds(key);
+  // A reminder of claims due once that week has run (waiver-pushes.js `wran:<league>:<week>:<run>`), however early: "Fill 2 spots by 8 PM" sat
+  // under what the run did (lane 7 part 14's check).
+  const ran = new Set(keys.map((k) => /^wran:([^:]+:[^:]+):/.exec(k)?.[1]).filter(Boolean));
+  // And a secret draft that opened (push-events.ts notifyDraftOpen) once it's done.
+  const drafted = new Set(keys.map((k) => /^ddone:(.+)$/.exec(k)?.[1]).filter(Boolean));
+  const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]) && !drafted.has(/^dopen:(.+)$/.exec(key ?? "")?.[1]);
+  // A twist to choose, once their choice is in.
+  const twistHolds = (key: string | null) => {
+    const m = /^twist:([^:]+):(\d+):/.exec(key ?? "");
+    return !m || !chosen.has(`${m[1]}:${m[2]}`);
+  };
+  // A call that came true mid-game is said again at the game's final ("Right: you said Jets"): once, by the final (lane 6 part 61).
+  const ended = new Set(keys.map((k) => /^sportsdone:([^:]+:\d+)$/.exec(k)?.[1]).filter(Boolean));
+  const callHolds = (key: string | null) => !ended.has(/^sportscall:([^:]+:\d+):/.exec(key ?? "")?.[1]);
+  return (key) => reminderHolds(key, markOn, airedAt) && turnHolds(key) && callHolds(key) && askHolds(key) && dueHolds(key) && twistHolds(key);
 }
 
 /**
@@ -403,19 +421,20 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     seenThroughAll(userId),
   ]);
   const readAt = (read[0]?.notes_read_at as Date | null) ?? null;
-  const holds = await holding(rows, (seasonId) => seen.get(seasonId) ?? 0);
+  const sportsHeld = rows.filter((r) => eventsOf(r).length);
+  const [holds, [shownEvents, sees, behind]] = await Promise.all([
+    holding(rows, (seasonId) => seen.get(seasonId) ?? 0),
+    sportsHeld.length
+      ? Promise.all([
+          shownGames(userId),
+          Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
+          behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
+        ])
+      : ([new Map<string, number>(), new Map<string, boolean>(), new Set<string>()] as const),
+  ]);
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn). One that waited for someone behind (`safe.wait`) is out of the list till they've caught up or the morning.
-  const eventsOf = (r: { safe: unknown }) => [...((r.safe as { events?: unknown[] } | null)?.events ?? []), ...(waitOf(r)?.events ?? [])].map(String);
-  const sportsHeld = rows.filter((r) => eventsOf(r).length);
-  const [shownEvents, sees, behind] = sportsHeld.length
-    ? await Promise.all([
-        shownGames(userId),
-        Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
-        behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
-      ])
-    : [new Map<string, number>(), new Map<string, boolean>(), new Set<string>()];
   // A pay kept till your own clock reaches its period's end (lane 6 part 34, sports/game-pushes.ts: safe.until): out of the list till
   // then, and new from when your clock got there.
   const shown = await heldShown(userId, rows, { shown: shownEvents, behind });
@@ -432,9 +451,9 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
       .sort((a, b) => shown(b)!.at - shown(a)!.at)
       .map((r) => {
         const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || shown(r)!.waiting || heldNow(r);
+        const on = matchupOver(r.safe as { title?: unknown; events?: unknown } | null, r.league ?? null);
         const safe = (r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." };
         const waited = past && shown(r)!.waiting;
-        const on = waited ? matchupOver(r.safe as Parameters<typeof matchupOver>[0], r.league ?? null) : null;
         const words = waited ? waitedLine(safe) : past ? safe : { title: r.title, body: r.body };
         return {
           id: r.id,
@@ -470,6 +489,20 @@ export async function markNotesRead(userId: string): Promise<void> {
 
 type Kept = { created_at: Date | string; safe: unknown };
 const waitOf = (r: { safe: unknown }) => (r.safe as { wait?: Waits } | null)?.wait ?? null;
+/** The sports games a notice's words wait on: those whose scores it says, and those it waited for someone behind on. */
+const eventsOf = (r: { safe: unknown }) => [...((r.safe as { events?: unknown[] } | null)?.events ?? []), ...(waitOf(r)?.events ?? [])].map(String);
+
+/** How many picks each of these drafts has made, every one once its game's kickoff closed it (rule 2 for a draft, lane 6 part 22: the pick
+ *  was never made), read from the league with its air times stamped, as every read is. */
+const picksMade = async (leagueIds: string[]): Promise<Map<string, number>> =>
+  new Map(
+    await Promise.all(
+      (await pool.query<{ id: string; state: LeagueState }>("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [leagueIds])).rows.map(async (x) => {
+        await stampAirTimes(pool, x.state, x.id);
+        return [x.id, StateLogic.DraftLogic.shut(x.state) ? Infinity : (x.state.draftPicksMade ?? 0)] as const;
+      })
+    )
+  );
 
 /** The sports games someone has shown, each with when (ms). */
 const shownGames = (userId: string): Promise<Map<string, number>> =>
@@ -514,22 +547,31 @@ export async function unreadNotes(userId: string): Promise<number> {
         WHERE n.user_id = $1 AND n.key ~ '${LAPSES}' AND NOT COALESCE(n.safe ?| ARRAY['until', 'wait'], false) AND n.created_at > ${since}`,
       [userId]
     ),
-    pool.query(`SELECT created_at, safe FROM notifications WHERE user_id = $1 AND safe ?| ARRAY['until', 'wait'] AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
+    pool.query(
+      `SELECT n.key, n.created_at, n.safe, ss.show_id FROM notifications n LEFT JOIN show_seasons ss ON ss.id = n.season_id
+        WHERE n.user_id = $1 AND n.safe ?| ARRAY['until', 'wait'] AND n.created_at > now() - interval '${NOTES_KEPT_DAYS} days'`,
+      [userId]
+    ),
     pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
   ]);
-  const standing = (rows[0]?.n ?? 0) - (lapsing.length ? await gone(userId, lapsing) : 0);
-  if (!kept.length) return standing;
-  const shown = await heldShown(userId, kept);
+  const shown = kept.length ? await heldShown(userId, kept) : null;
   const readAt = read[0]?.notes_read_at ? new Date(read[0].notes_read_at).getTime() : -Infinity;
-  return standing + kept.filter((r) => (shown(r)?.at ?? -Infinity) > readAt).length;
+  const come = shown ? kept.filter((r) => (shown(r)?.at ?? -Infinity) > readAt) : [];
+  // (One kept till your clock got there can have gone too: a call that came true, once its game's final says it.)
+  const may = [...lapsing, ...come.filter((r) => new RegExp(LAPSES).test(r.key ?? ""))];
+  return (rows[0]?.n ?? 0) + come.length - (may.length ? await gone(userId, may) : 0);
 }
 
 /** How many of these notices' moments have gone (holding). Your marks are read for the shows a reminder's about alone, never every season you
  *  follow: Home asks this each time it opens. */
 async function gone(userId: string, rows: { key: string | null; show_id: string | null }[]): Promise<number> {
   const shows = [...new Set(rows.filter((r) => r.key?.startsWith("remind:") && r.show_id).map((r) => r.show_id!))];
-  const seen = new Map((await Promise.all(shows.map((id) => seenThroughAll(userId, pool, id)))).flatMap((m) => [...m]));
-  const holds = await holding(rows, (seasonId) => seen.get(seasonId) ?? 0);
+  const [marks, ends] = await Promise.all([
+    Promise.all(shows.map((id) => seenThroughAll(userId, pool, id))),
+    pool.query<{ key: string }>(`SELECT key FROM notifications WHERE user_id = $1 AND key ~ '${ENDS}' AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
+  ]);
+  const seen = new Map(marks.flatMap((m) => [...m]));
+  const holds = await holding(rows, (seasonId) => seen.get(seasonId) ?? 0, ends.rows.map((r) => r.key));
   return rows.filter((r) => !holds(r.key)).length;
 }
 

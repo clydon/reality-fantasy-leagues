@@ -222,7 +222,7 @@ function sportMenuText(pg) {
   const here = all.filter((r) => r.state !== "elsewhere");
   const elsewhere = all.filter((r) => r.state === "elsewhere");
   const keep = sportChangeIds(here.filter((r) => r.state === "plays"), pg);
-  const mark = (r) => (r.state === "coming" ? " (coming: can't be made yet)" : r.state === "needs" ? ` (can't be made here yet: needs ${r.needs || "more"})` : r.state === "off" ? " (doesn't play on this page)" : "");
+  const mark = (r) => (r.state === "coming" || r.noScreen ? " (coming: can't be made yet)" : r.state === "needs" ? ` (can't be made here yet: needs ${r.needs || "more"})` : r.state === "off" ? " (doesn't play on this page)" : "");
   const settled = new Set(C.QUESTION_KINDS.filter((k) => k.settle && (k.settle.by === "final" || k.settle.by === "stat")).map((k) => k.id));
   return [
     ...headLines(true),
@@ -415,11 +415,11 @@ function toResult(answer, pg, words) {
     const info = sg || b;
     const head = { base: id, name: info.name, plain: info.plain || null, why: why || null, ...(why && theirs(why) ? { quote: true } : {}) };
     if (sg) {
-      if (sg.state === "coming") return { ...head, state: "coming", spec: null, describe: null };
+      if (sg.state === "coming" || sg.noScreen) return { ...head, state: "coming", spec: null, describe: null };
       if (sg.state === "needs") return { ...head, state: "needs", needs: sg.needs || null, spec: null, describe: null };
       if (sg.state !== "plays") return { ...head, state: "off", off: sg.why || "It doesn't play here", spec: null, describe: null };
     } else {
-      if (b.coming) return { ...head, state: "coming", spec: null, describe: null };
+      if (b.coming || b.noScreen) return { ...head, state: "coming", spec: null, describe: null };
       if (!b.spec) return { ...head, state: "needs", needs: b.needs || null, spec: null, describe: null };
     }
     let built = build(order || { base: id });

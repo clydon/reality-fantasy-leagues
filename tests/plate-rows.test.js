@@ -67,6 +67,20 @@ test("the couch's reading: stages say overall, a level record is no shared place
   assert.equal(glance(standing(season)).fact, "Points at the finale");
 });
 
+test("a sport's game on Home counts in its own word: a week by its number, weeks won, its championship (`part`)", () => {
+  const lead = (module) => ({ module, raceTo: null, unit: "points" });
+  const record = { wins: 1, losses: 1, ties: 0 };
+  const h2h = (o) => standing({ through: 5, lead: lead("head-to-head"), rows: [row("Riley", 1, 20, { record }), row("Alex", 2, 16, { record })], ...o });
+  const lost = { next: "Sam", bye: null, round: null, out: false, last: { result: "loss", vs: "Riley", by: 2, episode: 5, round: null } };
+  assert.equal(glance(h2h({ match: lost })).fact, "Lost to Riley in Ep 5 · Sam next");
+  assert.equal(glance(h2h({ match: lost, part: ["week", "weeks"] })).fact, "Lost to Riley in Wk 5 · Sam next");
+  assert.equal(glance(h2h({ match: { ...lost, round: "Final" }, part: ["week", "weeks"] })).fact, "In the championship · you play Sam");
+  const weeks = standing({ ended: true, lead: lead("weeks-won"), rows: [row("Riley", 1, 90, { weeks: 4 }), row("Alex", 2, 99, { weeks: 2 })] });
+  assert.equal(glance(weeks).fact, "Riley won by 2 episodes");
+  assert.equal(glance({ ...weeks, part: ["week", "weeks"] }).fact, "Riley won by 2 weeks");
+  assert.equal(glance(h2h({ ended: true, part: ["week", "weeks"], match: { ...lost, next: null, final: true } })).fact, "Riley won the championship");
+});
+
 test("over for you while someone has episodes to watch: who leads and whom it waits on, no winner yet", () => {
   const bingo = standing({ ended: true, through: 13, lead: { module: "points-race", raceTo: null, unit: "lines" }, rows: [row("Alex", 1, 20), row("Riley", 2, 11), row("Sam", 3, 4)] });
   const w = glance({ ...bingo, waiting: ["Sam"] });

@@ -56,7 +56,7 @@ Week 12 game. Plate: the page's plate, Home's line and the bell's line after the
 |---|---|---|---|---|
 | Before the first lock, picks due | Pick 3 more · locks Thu 8:15 PM · dot | Picks · 3 to pick | Pick 3 more · locks Thu 8:15 PM (the yellow) | Week 12 picks are open · 7 games, first locks Thu 8:15 PM |
 | Before the first lock, all picked | All 7 picked · first locks Thu 8:15 PM | Picks · All in | All 7 picked · first locks Thu 8:15 PM | none |
-| Picks open, one due | Pick 1 more · locks Sun 1:00 PM · dot | (as the row) | (as the row, yellow) | 1 pick left · Sun 1:00 PM · Week 12 picks: Steelers at Packers |
+| Picks open, one due | Pick 1 more · locks Sun 1:00 PM · dot | (as the row) | (as the row, yellow) | 1 pick left · locks Sun 1:00 PM · Week 12 picks: Steelers at Packers |
 | Live or final, any held | 3 results hidden · Show | Picks · 3 hidden | 3 results hidden · Show scores | none |
 | Mid-week, all seen | Tied with Riley · 1 point behind Jordan · 2nd | Picks · 2nd / the fact | Tied 2nd · 1 point behind Jordan | none (no push a game) |
 | Mid-week, Sam behind, all seen | 2 points behind Jordan · 4th | Picks · 4th | 4th · 2 points behind Jordan | none |

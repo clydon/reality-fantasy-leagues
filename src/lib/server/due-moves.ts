@@ -2,10 +2,12 @@ import { actionItems, type ActionItem } from "@/lib/game/action-items.js";
 import { commissionerItems, type CommissionerItem } from "@/lib/game/commissioner-items";
 import { pool } from "./db";
 import { stampAirTimes } from "./air-times";
+import { stampLineupDue } from "./sports/lineup-stamp";
 import { MEMBER_IMMEDIATE_SQL } from "./guard";
 import { leagueStates } from "./league-states";
 import { watchMark } from "./own-pace-seats";
 import { readOnce } from "./read-once";
+import { twistRows } from "./twists";
 import type { Pool } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 
@@ -44,6 +46,8 @@ export async function dueMoves(userId: string, opts: { leagueId?: string } = {})
       try {
         // Only its query is used (stampAirTimes's reads and its few writes, each for this league).
         await stampAirTimes(db as unknown as Pool, r.state, r.id);
+        // A sport's lineup is due by the live week's own rule (sports/lineup-due.js), which reads injuries too.
+        r.state = await stampLineupDue(r.state);
         // A late joiner who hasn't revealed anything yet is at the episode before their start (as in late-join.ts).
         // Anyone else goes by their mark (results-seen.ts), or sees everything if they've opted out of
         // spoiler protection; no mark yet counts as nothing revealed, so a waiver pickup (which says one of
@@ -54,7 +58,7 @@ export async function dueMoves(userId: string, opts: { leagueId?: string } = {})
           : r.immediate
             ? null
             : (r.results_seen_through ?? 0);
-        let own = actionItems(r.state, r.player_id, seen, { commissioner: r.role === "commissioner" });
+        let own = actionItems(r.state, r.player_id, seen, { commissioner: r.role === "commissioner", ...(await twistRows(db as unknown as Pool, r.state, r.id)) });
         // Playing at their own pace (docs/PLAN-own-pace-games.md): the episode that aired while they haven't watched it is still
         // theirs to set, read from the league as it stood at airtime (nothing of its results), due by the next one's air time. The
         // next episode's lineup or pick waits behind it, as it would behind a reveal.

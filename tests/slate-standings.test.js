@@ -36,6 +36,8 @@ test("clinched, up to you, you need, you can, out of reach", () => {
   assert.deepEqual(needTeam, { kind: "need", teams: [{ game: "g2", side: "g2a" }] });
   // Two behind, one left: out of reach, best you can do is 2nd.
   assert.deepEqual(outlook([person("Alex", {}, true), person("Riley", { g1: "g1h", g2: "g2h" })], [game("g1", "g1h"), game("g2", "g2h"), game("g3")]), { kind: "out", best: 2 });
+  // One behind, one left you both picked the same way: near enough by number, so it says why (lane 6 part 65).
+  assert.deepEqual(outlook([person("Alex", { g2: "g2h" }, true), person("Riley", { g1: "g1h", g2: "g2h" }), person("Sam", { g1: "g1h", g2: "g2a" })], [game("g1", "g1h"), game("g2")]), { kind: "out", best: 2, same: true });
 });
 
 test("someone not playing hears who leads; a week with too many games open is too early to say", () => {

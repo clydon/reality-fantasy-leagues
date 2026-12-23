@@ -167,10 +167,11 @@ export async function pruneShown(userId: string, db: Queryable = pool): Promise<
   await db.query(`DELETE FROM sports_shown WHERE user_id = $1 AND shown_at < now() - interval '${SHOWN_DAYS} days'`, [userId]);
 }
 
-/** GET /api/sports/held's answer: the windows, your shown games; marks aged on the way. */
+/** GET /api/sports/held's answer: the windows, your shown games; marks aged on the way, and how many moved (what was read beside it
+ *  is behind them: show-ask.tsx reads it again). */
 export async function heldFor(userId: string, o: { providers?: SportsProvider[]; tag?: string; now?: number; db?: Queryable } = {}) {
   const db = o.db ?? pool;
   const windows = await holdWindows(await leaguesOf(userId, db), o);
-  const [shown] = await Promise.all([shownFor(userId, db), ageMarks(userId, windows, db).catch((e) => console.error("[held] marks:", e)), pruneShown(userId, db).catch(() => {})]);
-  return { windows, shown };
+  const [shown, moved] = await Promise.all([shownFor(userId, db), ageMarks(userId, windows, db).catch((e) => (console.error("[held] marks:", e), 0)), pruneShown(userId, db).catch(() => {})]);
+  return { windows, shown, moved };
 }

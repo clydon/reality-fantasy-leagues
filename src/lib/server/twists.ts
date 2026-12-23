@@ -86,14 +86,12 @@ export async function stampTwists(db: Queryable, state: LeagueState, leagueId?: 
 
 /** The episode whose twist is being chosen now (the first the game plays that hasn't closed and isn't filed), or null. */
 export function openEpisode(state: LeagueState, rows: Map<number, TwistRow>, now = Date.now()): number | null {
-  const T = StateLogic.TwistLogic;
-  // At your own pace nothing's chosen (stampTwists).
-  if (StateLogic.RevealLogic.isCatchingUp(state)) return null;
-  for (const n of T.episodes(state)) {
-    if (rows.get(n)?.filed || T.closed(state, n, now)) continue;
-    return n;
-  }
-  return null;
+  return StateLogic.TwistLogic.open(state, (n) => !!rows.get(n)?.filed, now);
+}
+
+/** A game's choices as its due moves read them (action-items.js `opts.twists`): none, and no query, for a game with no twist. */
+export async function twistRows(db: Queryable, state: LeagueState, leagueId: string): Promise<{ twists?: TwistRow[] }> {
+  return StateLogic.TwistLogic.of(state) ? { twists: [...(await readTwists(db, leagueId)).values()] } : {};
 }
 
 export type Chosen = { episode: number } | { status: 400 | 409; error: string };

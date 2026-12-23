@@ -3,6 +3,7 @@
 import { ShowGames } from "./games-list";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { epName } from "@/lib/game/show-words";
+import { andList } from "@/lib/game/modules";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
@@ -13,7 +14,7 @@ import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
 import { toast } from "../ui/toast";
 import { spanName } from "@/lib/game/spans";
-import { gameColour, gameInk, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
+import { gameColour, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
@@ -169,6 +170,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       when: (iso) => lockTime(Date.parse(iso)),
       draft: drafts.find((d) => d.leagueId === g.leagueId),
       waivers: wv.data?.games.find((w) => w.leagueId === g.leagueId),
+      twist: show.moves.find((m) => m.kind === "twist" && m.leagueId === g.leagueId),
     });
     if (ms.length) moves.set(g.leagueId, ms);
   }
@@ -230,12 +232,13 @@ function draftState(d: DraftGame, E: string): { words: string; up: boolean } {
     const who = first(seat(d.clock.playerId)?.name ?? "Someone");
     return { words: `${who} is picking · ${until === 1 ? "you're next" : until > 1 ? `${until} picks until yours` : "your team is full"}`, up: false };
   }
-  if (d.kind === "blind") {
+  if (d.kind === "blind" || d.kind === "auction") {
+    const bids = d.kind === "auction";
     const locked = !!d.you && d.locked.includes(d.you);
     const waiting = d.seats.filter((s) => !d.locked.includes(s.playerId));
     return locked
-      ? { words: `Locked in · waiting for ${waiting.length === 1 ? first(waiting[0].name) : `${waiting.length} more`}`, up: false }
-      : { words: `Pick ${d.size} in private · ${d.locked.length} of ${d.seats.length} in`, up: true };
+      ? { words: `${bids ? "Bids in" : "Locked in"} · waiting for ${andList(waiting.map((s) => first(s.name)))}`, up: false }
+      : { words: `${bids ? "Place your bids" : `Pick ${d.size} in private`} · ${d.locked.length} of ${d.seats.length} in`, up: true };
   }
   void E;
   return { words: "Drafting", up: false };
@@ -279,7 +282,7 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
   return (
     <LaunchRow
       data={{ id: anchor(g), "data-table": g.leagueId, "data-game-row": ds ? "draft" : "standing", "data-game-open": g.leagueId, "data-due": due ? "yes" : undefined }}
-      dot={gameInk(g.gameName)}
+      dot={gameColour(g.gameName)}
       name={name}
       length={length}
       href={href}
@@ -493,7 +496,7 @@ function Standings({
                     {" · "}
                   </b>
                 )}
-                {g.solo === "public" ? `Everyone · ${g.players} ${g.players === 1 ? "person" : "people"}` : g.solo === "practice" ? "Practice couch · against computer players" : twin(g) ? g.name : lineOf(g)}
+                {g.solo === "public" ? `Everyone · ${g.players} ${g.players === 1 ? "person" : "people"}` : g.solo === "practice" ? "Practice couch · against bots" : twin(g) ? g.name : lineOf(g)}
               </small>
               {g.archived && <Archived g={g} scope={scope} />}
             </div>

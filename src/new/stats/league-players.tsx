@@ -29,7 +29,7 @@ export function LeaguePlayers({ league }: { league: string }) {
   const [reveal, setReveal] = useState(false);
   const hide = reveal ? null : held.from;
   const [span, setSpan] = useState<string | null>(null);
-  const q = useLeaguePlayers(league, hide, held.known, span);
+  const q = useLeaguePlayers(league, hide, held.known, span, true);
   const table = q.data ?? null;
   // BACKLOG 472 (the user, 2026-12-13: "scroll thru projected individual stats, then toggle actual", Yahoo's): where the league has
   // projections, one switch at the top: Actual (the games counted, whichever span) or Projected (this week's, p<week>: leaders.ts).
@@ -81,7 +81,9 @@ export function LeaguePlayers({ league }: { league: string }) {
   }
   const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : firstSort(chip.cols[0], true);
   const col = chip.cols.find((c) => c.id === s.col) ?? chip.cols[0];
-  const through = [table.through, chip.qualify?.words].filter(Boolean).join(" · ");
+  // Who's ranked is said under a ranking, never on its own under an empty list or one with no numbers in it (held).
+  const through = [table.through, rows.some((r) => r.games > 0) ? chip.qualify?.words : null].filter(Boolean).join(" · ");
+  const nobody = find.trim() ? `Nobody here matches “${find.trim()}”.` : table.rows.length ? `None of the ${chosenTeam?.name ?? "team"}’s players in these games.` : span ? "Nobody has played in these games yet." : "Nobody has played this season yet.";
   return (
     <div data-league-players className="pt-3">
       <label className="flex h-11 items-center gap-2 rounded-[6px] px-3 text-muted-foreground outline-1 -outline-offset-1 outline-edge focus-within:outline-2 focus-within:outline-chyron-line">
@@ -153,7 +155,7 @@ export function LeaguePlayers({ league }: { league: string }) {
         when={
           table.range
             ? {
-                words: spanLabel(span, table.spans ?? []),
+                words: table.lastSeason ? "Last season" : spanLabel(span, table.spans ?? []),
                 narrowed: !!span,
                 label: "Which games",
                 bare: true,
@@ -174,6 +176,11 @@ export function LeaguePlayers({ league }: { league: string }) {
         }
       />
       <div className="pt-2" />
+      {table.lastSeason && (
+        <p data-last-season className="pb-1 pt-1 text-detail text-muted-foreground">
+          <b className="font-semibold text-foreground">Last season&rsquo;s numbers.</b> Nobody has played this season yet.
+        </p>
+      )}
       <SpanFilling filling={table.filling} />
       {table.held && (
         <p data-held className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">
@@ -193,6 +200,7 @@ export function LeaguePlayers({ league }: { league: string }) {
         onSort={setSort}
         sport
         restOpen={!!find.trim()}
+        nobody={nobody}
         restLabel={(n) => `Not enough to rank · ${n}`}
         onOpen={(r) => {
           setOpen(r);
@@ -200,7 +208,7 @@ export function LeaguePlayers({ league }: { league: string }) {
         }}
       />
       <p className="pt-3 text-detail text-muted-foreground" data-through>
-        {[through, table.source ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
+        {[through, table.source && table.rows.length ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
       </p>
       <PlayerSheet league={league} row={open} chip={chip} col={col} hide={hide} names={table.names ?? {}} open={sheet} onOpenChange={setSheet} />
     </div>

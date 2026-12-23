@@ -48,7 +48,6 @@ async function signIn(who) {
 
 (async () => {
   const people = { alex: await signIn("alex"), riley: await signIn("riley"), casey: await signIn("casey") };
-  const games = (await q("SELECT id FROM leagues WHERE couch_id = $1", [couch])).map((r) => r.id);
   const before = await q("SELECT * FROM show_follows WHERE user_id = ANY($1::text[])", [[alex, riley, casey]]);
   const tokens = [];
   const set = (who, n, id = season) => q("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [who, id, n]);
@@ -69,7 +68,7 @@ async function signIn(who) {
       home: "/api/me/home",
       page: "/home",
       showPage: `/show/${season}/chat`,
-      ...Object.fromEntries(games.flatMap((g, i) => [[`game${i}`, `/api/leagues/${g}/chat`], [`unread${i}`, `/api/leagues/${g}/chat/unread`]])),
+      unread: `/api/seasons/${season}/chat/unread?couch=${couch}`,
     };
     const out = { chat };
     for (const [k, p] of Object.entries(paths)) out[k] = await as("GET", p);

@@ -5,10 +5,10 @@ import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockTime } from "../clock";
-import { FitLine } from "../ui/fit-line";
 import { airedWords } from "./tonight/words";
 import { knownMark } from "../couch/where";
-import { gameColour, ordinal } from "../games";
+import { ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -23,11 +23,12 @@ import { StepGuard } from "./step-through";
 import { NightPlate, type StripState } from "./strip";
 import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
-import { resultsAsk } from "./seen-it";
+import { resultsAsk, SeenItCard } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
 import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Tv } from "lucide-react";
+import { SeenPair, WatchButton, watchingIt } from "./next-watch";
 import { Mark, useArrival } from "./chapters";
 import { colourField } from "../sports/team-field";
 import { useShowColour } from "../tune-in";
@@ -132,14 +133,14 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
     bingo: (n) => openBingo({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo }),
   });
   // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is white.
-  // Playing together with results in, "Seen it?" asks above (seen-it.tsx): it holds the yellow and the question, so the card's button
-  // is white and its "I've seen it" steps aside until Not yet.
+  // Playing together with the newest one's results in, "Seen it?" asks above (seen-it.tsx), so this one's own "I've seen it" steps aside
+  // until Not yet. The yellow stays here (partway-spec.md: never on what gives it away) unless they've said they're watching it.
   const asked = resultsAsk(show) != null;
-  const yellow = plate?.tone !== "due" && !asked;
+  const mid = watchingIt(show, sit.n);
+  const yellow = plate?.tone !== "due" && !mid;
   // Seen on the TV, last night: it, or up to a later one (with more than one out; one on now isn't out to have seen).
   const saysSeen = !!action && behind && !asked && (sit.kind === "several" || sit.kind === "one");
   const more = sit.latest - (up?.live ? 1 : 0) > sit.n;
-  const seenBtn = "nd-press h-12 bg-card type-button";
   const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
   return (
     <>
@@ -162,32 +163,27 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
         </div>
         )}
         {sit.kind === "several" && !bare && <EpisodeDots from={sit.n} to={sit.latest} />}
-        <button
-          type="button"
-          data-start-go={sit.n}
+        <WatchButton
+          show={show}
+          n={sit.n}
+          yellow={yellow}
+          round={bare ? "rounded-[4px]" : "mt-3 rounded-[10px]"}
+          data={{ "data-start-go": sit.n, "data-start-yellow": yellow || undefined }}
+          side={sit.kind === "early" && air != null ? (bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`) : null}
           onClick={() => openWatch(sit.n)}
-          data-start-yellow={yellow || undefined}
-          className={`nd-press ${bare ? "rounded-[4px]" : "mt-3 rounded-[10px]"} flex h-14 w-full items-center gap-2.5 px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
-        >
-          {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
-          <Tv className="size-6 flex-none" strokeWidth={2.4} aria-hidden />
-          <span className="type-caption min-w-0 flex-1 text-left">
-            <FitLine sizes={[24, 21, 18, 15]}>{`Watch ${epName(show.words, sit.n)}`}</FitLine>
-          </span>
-          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">{bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`}</small>}
-        </button>
-        {/* Seen it already: both ways to say so side by side, as plain as each other, one connected pair. */}
+        />
+        {/* The newest one's results just in: having seen it is asked in so many words, with a Not yet that puts the question away. */}
+        {bare && !action && <SeenItCard show={show} flush />}
+        {bare && asked && <SeenItCard show={show} play flush />}
         {saysSeen && (
-          <div role="group" aria-label={`Seen ${epName(show.words, sit.n)} already?`} className={`mt-2 grid gap-px overflow-hidden bg-border outline-1 -outline-offset-1 outline-input ${more ? "grid-cols-2" : ""} ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
-            <button type="button" data-start-seen={sit.n} onClick={() => setGuard("one")} className={seenBtn}>
-              I&rsquo;ve seen it
-            </button>
-            {more && (
-              <button type="button" data-start-upto={sit.latest} onClick={() => setGuard("pick")} className={seenBtn}>
-                I&rsquo;ve seen up to&hellip;
-              </button>
-            )}
-          </div>
+          <SeenPair
+            show={show}
+            n={sit.n}
+            yellow={mid && plate?.tone !== "due"}
+            round={bare ? "rounded-[4px]" : "rounded-[10px]"}
+            one={{ run: () => setGuard("one"), data: { "data-start-seen": sit.n } }}
+            upTo={more ? { run: () => setGuard("pick"), data: { "data-start-upto": sit.latest } } : null}
+          />
         )}
         {/* On Tonight the way in leads and Before you watch follows it (the check: "ON NOW" over a first view of homework, the button off
             the phone's end; what's still to set keeps the yellow, right under it, and the start screen shows it too). */}
@@ -329,7 +325,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   if (!play.length) return null;
   const moves = show.moves.filter(isRequired);
   const due = new Set(moves.filter((m) => m.kind !== "pickup" && m.episode === sit.n).map((m) => m.leagueId));
-  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
+  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
   const night = nightGroups(show, sit.n, due, replace);
   const bingo = bingoEpisode(show);
   const groups: NightGroup[] = [];
@@ -347,7 +343,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
           key: `ahead-${g.leagueId}`,
           leagueId: g.leagueId,
           name: `${epName(show.words, a.episode, "short")} lineup`,
-          colour: gameColour(g.gameName),
+          colour: gameMark(g.leagueId, g.name).color,
           tab: "lineup",
           kind: "none",
           faces: [],
@@ -367,7 +363,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
       key: `none-${g.leagueId}`,
       leagueId: g.leagueId,
       name: g.name || (GAME_NAMES[g.gameName] ?? g.gameName),
-      colour: gameColour(g.gameName),
+      colour: gameMark(g.leagueId, g.name).color,
       tab: "lineup",
       kind: "none",
       faces: isBingo ? [] : team.map((c) => ({ id: c.id, name: c.name, photo: c.photo ?? null })),

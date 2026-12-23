@@ -6,12 +6,13 @@
 //     where alex is (Episode 4) or from the top; Survival Pool fits, the drafts don't (for now). Started with two computer players.
 //   - The game: every seat catching up from 4, marks 3, settings.ownPace; alex's membership mark 3; the couch's list doesn't
 //     call it ended; its join line says anyone joins from wherever they are.
-//   - riley (seen nothing of it) joins: starts at Episode 4 (never before the game's start), catching up.
+//   - riley (seen nothing of it) joins: starts at Episode 4 (never before the game's start), catching up from where riley is
+//     (GhostLogic.paceJoin: the game never moves the show on for them), so Episode 1 is riley's next.
 //   - alex picks for 4 and reveals it: the bots' picks for 4 land then (none before), from who was still in; alex's view moves to
-//     5, the others line says riley · Ep 4; riley's strip says alex · Ep 5. alex reveals 5: the words warn "you'll be 2 ahead of
+//     5, the others line says riley · Ep 1; riley's strip says alex · Ep 5. alex reveals 5: the words warn "you'll be 5 ahead of
 //     riley" on the way (the GET before), nothing blocks.
 //   - Screens: Start a game's sheet (the strip, the two starts), the Games tab's row, the join sheet as riley, and Tonight as
-//     alex: the pick in the show's strip, the reveal in the progress control with the gap on it (the plate folded in, step 3).
+//     alex: the pick in the show's strip, Watch Episode 5 in the progress control with the gap on it, I've seen it (the reveal) under it.
 //
 //   node scripts/lane.js dev   (or npm run dev; in another terminal)
 //   node scripts/dev-test/check-own-pace.js [outDir] [--season=<showSeasonId>] [--keep] [--no-shots]
@@ -138,13 +139,13 @@ async function main() {
     check(r.status === 200 && r.body.start === 4 && r.body.catchingUp === true, "riley joined, catching up from 4", r.body);
     s = await stateOf();
     const rp = s.players.find((p) => !p.automated && p.lateJoin && p.id !== s.players[0].id);
-    check(rp && rp.lateJoin.seenThrough === 3 && !rp.ghost, "riley's seat: mark 3, in the open", rp && rp.lateJoin);
+    check(rp && rp.lateJoin.seenThrough === 0 && !rp.ghost, "riley's seat: where riley is (nothing seen), in the open", rp && rp.lateJoin);
 
     // alex's games read: catching up, the others line.
     r = await alex.call("GET", `/api/seasons/${season}/games?couch=${couch}`);
     let gv = (r.body.games || []).find((g) => g.leagueId === leagueId);
     check(gv && gv.catchUp && gv.catchUp.week === 4, "alex's week is Episode 4", gv && gv.catchUp);
-    check(gv && gv.ownPace === true && gv.pace && gv.pace.others.length === 1 && gv.pace.others[0].week === 4 && gv.pace.last >= 5, "the others: riley on 4 (no bots in it); the season's last episode", gv && gv.pace);
+    check(gv && gv.ownPace === true && gv.pace && gv.pace.others.length === 1 && gv.pace.others[0].week === 1 && gv.pace.last >= 5, "the others: riley on 1 (no bots in it); the season's last episode", gv && gv.pace);
     check(gv && gv.pick && !gv.pick.pick, "a pick to make for Episode 4", gv && gv.pick);
     // alex picks: the first castaway offered.
     const ep4 = s.episodes.find((e) => e.number === 4);
@@ -169,13 +170,13 @@ async function main() {
     check(bots.every((b) => b.lateJoin.seenThrough === 4), "the bots' marks moved to 4", bots.map((b) => b.lateJoin));
     check((await mark(fx.users.alex)) === 4, "alex's mark is 4");
 
-    // riley's strip: alex · Ep 5. alex's: riley · Ep 4, and revealing 5 would be two ahead.
+    // riley's strip: alex · Ep 5. alex's: riley · Ep 1, and revealing 5 would be five ahead.
     r = await riley.call("GET", `/api/seasons/${season}/games?couch=${couch}`);
     gv = (r.body.games || []).find((g) => g.leagueId === leagueId);
-    check(gv && gv.catchUp && gv.catchUp.week === 4 && gv.pace.others[0].week === 5, "riley: on 4, alex on 5", gv && gv.pace);
+    check(gv && gv.catchUp && gv.catchUp.week === 1 && gv.from === 4 && gv.pace.others[0].week === 5, "riley: on 1, playing from 4; alex on 5", gv && gv.pace);
     r = await alex.call("GET", `/api/seasons/${season}/games?couch=${couch}`);
     gv = (r.body.games || []).find((g) => g.leagueId === leagueId);
-    check(gv && gv.catchUp && gv.catchUp.week === 5 && gv.pace.others[0].week === 4, "alex: on 5, riley on 4", gv && gv.pace);
+    check(gv && gv.catchUp && gv.catchUp.week === 5 && gv.pace.others[0].week === 1, "alex: on 5, riley on 1", gv && gv.pace);
     check(gv && gv.catchUp && gv.catchUp.latest >= 5, "the game has results past 5 to play", gv && gv.catchUp);
     if (!hadBank) {
       r = await alex.call("GET", `/api/seasons/${season}/bingo/5?couch=${couch}`);
@@ -242,10 +243,11 @@ async function main() {
         check((await a.page.locator("[data-pace-plate]").count()) === 0, "no own-pace plate: it's folded into the control");
         check((await a.page.locator("[data-phase]").count()) === 0, "no episode heading saying it again");
         check(/Pick who (stays|survives)/.test((await a.page.locator('[data-strip="due"] [data-strip-title]').textContent()) || ""), "the strip asks for the pick first");
+        check((await a.page.locator("[data-watch-next='5']").count()) === 1 && (await a.page.locator("[data-watch-next][data-start-yellow]").count()) === 0 && /I.ve seen it/.test((await reveal.textContent()) || ""), "Watch Episode 5 under it, not yellow while the pick's due, and I've seen it");
         await shot(a.page, "tonight-plate-pick");
         await reveal.click();
         await a.page.locator("[data-pace-ask]").waitFor();
-        check(/Have you started/.test((await a.page.locator("[role=dialog]").last().textContent()) || ""), "the ask: have you started Ep 5? (round e3b, the reveal)");
+        check(/Watched all of Episode 5\?/.test((await a.page.locator("[role=dialog]").last().textContent()) || "") && /Your pick for it isn't in/.test((await a.page.locator("[data-pace-ask]").textContent()) || ""), "the ask: watched all of Episode 5? Your pick for it isn't in", await a.page.locator("[data-pace-ask]").textContent());
         await shot(a.page, "tonight-plate-ask");
         // The pick, through the API (the moves sheet is its own check's), then the plate's next step.
         const g5 = ((await alex.call("GET", `/api/seasons/${season}/games?couch=${couch}`)).body.games || []).find((g) => g.leagueId === leagueId);
@@ -255,10 +257,11 @@ async function main() {
         await a.page.reload();
         await a.page.locator("[data-progress-pace='5']").waitFor();
         check(/All set for Ep 5/.test((await a.page.locator('[data-strip="set"]').textContent()) || ""), "the strip: all set for Ep 5");
+        check((await a.page.locator("[data-watch-next='5'][data-start-yellow]").count()) === 1, "then Watch Episode 5 is the yellow, never I've seen it");
         await shot(a.page, "tonight-plate-watch");
         const ahead = await a.page.locator("[data-progress-ahead]").textContent();
         // Names are as the couch shows them everywhere (couchMembers: the username).
-        check(ahead === `2 ahead of ${RILEY}`, "the reveal button says 2 ahead of riley", ahead);
+        check(ahead === `5 ahead of ${RILEY}`, "the way in says 5 ahead of riley", ahead);
         await reveal.click();
         // It asks first ("Watched all of Episode 5?": the user, 2026-12-18).
         await a.page.locator("[data-reveal-yes]").click();
@@ -275,13 +278,13 @@ async function main() {
         await a.close();
       }
 
-      // riley: Tonight's plate on Episode 4, quiet about alex (ahead).
+      // riley: Tonight's plate on Episode 1, quiet about alex (ahead).
       const b = await open({ user: RILEY, pass: PASSWORD, width: 390, height: 844 });
       b.page.setDefaultTimeout(15000);
       try {
         await b.page.goto(`${b.BASE}/show/${season}/tonight`);
         await b.page.locator("[data-progress-pace]").waitFor();
-        check((await b.page.locator("[data-progress-pace]").getAttribute("data-progress-pace")) === "4", "riley's reveal is Episode 4");
+        check((await b.page.locator("[data-progress-pace]").getAttribute("data-progress-pace")) === "1", "riley's I've seen it is Episode 1's");
         check((await b.page.locator("[data-progress-ahead]").count()) === 0, "nobody's behind riley: no gap on the button");
         await shot(b.page, "riley-plate");
       } finally {

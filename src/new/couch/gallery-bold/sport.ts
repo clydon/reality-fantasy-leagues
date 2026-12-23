@@ -4,7 +4,6 @@ import type { Base, Cat, Spec } from "@/lib/game/start-gallery/index.js";
 import type { Pack } from "@/lib/game/game-words/index.js";
 import type { SpecContext } from "@/lib/game/game-spec/index.js";
 import { useTeamSchedule } from "../../data";
-import { withSpan, type Span } from "./model";
 
 // A sport through the same gallery as a show (the user, 2026-11-18: "the sport create a game should at least feel and navigate just
 // like the show even if its technincally different"). The sports catalog (src/lib/game/start-gallery/sports.json, sports.js) gives
@@ -137,52 +136,4 @@ export function useTeamMarks(sport: SportView | null, scopeTeam: string | null =
     }
     return m;
   }, [sport, q.data]);
-}
-
-// ---------- Make it…, a sport's way (U0's goals, by its own game types: the same buttons as a show's) ----------
-
-type SportGoal = "comp" | "casual" | "score";
-const SWAPS: Record<SportGoal, Record<string, [string, string][]>> = {
-  comp: {
-    "sp-pickem-team": [["sp-margin", "pick the winner and the margin"], ["sp-props", "three calls: the winner, the top scorer, the total"]],
-    "sp-pickem": [["sp-confidence", "rank your picks by how sure you are"], ["sp-h2h-pickem", "your picks against a friend's each week"]],
-    "sp-pick-a-few": [["sp-game-draft", "a draft: nobody shares a player"]],
-    "sp-props": [["sp-parlay", "a parlay: all right pays more"]],
-    "sp-bank": [["sp-parlay", "a parlay: all right pays more"]],
-    "sp-league": [["sp-guillotine", "the lowest each week is out"]],
-    "sp-points": [["sp-league", "head to head each week"]],
-    "sp-bestball": [["sp-league", "set a lineup each week"]],
-  },
-  casual: {
-    "sp-game-draft": [["sp-pick-a-few", "just pick a few players, no draft"]],
-    "sp-margin": [["sp-pickem-team", "just pick who wins"]],
-    "sp-props": [["sp-pickem-team", "just pick who wins"]],
-    "sp-parlay": [["sp-bank", "single bets, no parlay"]],
-    "sp-confidence": [["sp-pickem", "plain pick'em, no ranking"]],
-    "sp-league": [["sp-bestball", "best ball: no lineups to set"]],
-    "sp-guillotine": [["sp-bestball", "best ball: nobody's cut"]],
-    "sp-cats": [["sp-points", "points, not categories"]],
-  },
-  score: {
-    "sp-pickem-team": [["sp-ou", "over or under the total instead"]],
-    "sp-props": [["sp-ou", "just the total, over or under"]],
-    "sp-ou": [["sp-margin", "the winner and the margin"]],
-    "sp-margin": [["sp-ou", "over or under the total instead"]],
-    "sp-league": [["sp-cats", "categories, not points"]],
-    "sp-cats": [["sp-roto", "roto: rank in every stat"]],
-    "sp-points": [["sp-cats", "categories, not points"]],
-    "sp-squares": [["sp-bank", "a betting pool on the game"]],
-    "sp-game-draft": [["sp-pick-a-few", "a few picks scored the same way"]],
-  },
-};
-
-/** A sport's next step for a goal: another of its game types that plays here, or null. */
-export function sportStep(goal: SportGoal, base: Base, sport: SportView, span: Span): { says: string; base: Base; spec: Spec } | null {
-  for (const [id, says] of SWAPS[goal][base.id] ?? []) {
-    const v = sport.verdicts.get(id);
-    const spec = sport.specs.get(id);
-    const b = sport.bases.find((x) => x.id === id);
-    if (v?.state === "plays" && spec && b) return { says, base: b, spec: withSpan(spec, span) };
-  }
-  return null;
 }

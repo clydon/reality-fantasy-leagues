@@ -82,7 +82,7 @@ test("the hub and a show: the channel change when there's art to grow, and alway
   assert.equal(R.navKind(`${S}/backstage`, "/home"), "pop");
 });
 
-test("up from a page: where its own Back leads, on up to the hub (the phone's back, components/phone-back.tsx)", () => {
+test("up from a page: where its own Back leads, on up to the hub (the phone's back, new/app/phone-back.tsx)", () => {
   assert.equal(R.upFrom("/home"), null);
   assert.equal(R.upFrom("/welcome"), null);
   for (const tab of R.SHOW_TABS) assert.equal(R.upFrom(`${S}/${tab}`), "/home", tab);
@@ -108,6 +108,10 @@ test("up from a page: where its own Back leads, on up to the hub (the phone's ba
   assert.equal(R.upFrom("/desk/season/s1/c/7"), "/desk/season/s1/cast");
   assert.equal(R.depthOf("/desk/season/s1/c/7"), 4);
   assert.equal(R.paths.deskCastaway("s1", "7"), "/desk/season/s1/c/7");
+  // What somebody's been doing (docs/RELEASE-ARRIVALS.md): under their page.
+  assert.equal(R.paths.deskVisits("p1"), "/desk/person/p1/visits");
+  assert.equal(R.upFrom("/desk/person/p1/visits"), "/desk/person/p1");
+  assert.equal(R.depthOf("/desk/person/p1/visits"), 3);
   // Find › People (docs/PLAN-desk-parity.md step 1): a page a level down from Find, searched or filtered from the start.
   assert.equal(R.upFrom("/desk/people?q=riley&f=waiting"), "/desk/find");
   assert.equal(R.depthOf("/desk/people"), 2);

@@ -9,6 +9,7 @@ import { fillFinals, leagueTable } from "@/lib/server/sports/leaders";
 // `?league=football/nfl` answers every player's regular season as the stats table's rows, with the sport's chips (leaders.ts).
 // `&span=w4` (a stretch the league's calendar has: `spans` in the answer): those weeks' or days' games instead, counted from the
 // league's kept finals; any not kept yet are read after the answer (`filling` says how many are in), so asking again shows more.
+// `&last=1`: before anyone has played, last season's instead of nobody (`lastSeason` in the answer: the Players tab says so).
 // `&hide=<ISO>`: the first game the phone is holding began then, so the numbers come from before it (or none, saying why).
 // Nothing about anyone: open signed out, the same for everyone with the same `hide`; the edge keeps it ten minutes (a stretch
 // still filling, not at all).
@@ -24,6 +25,7 @@ export const GET = apiRoute(async (req) => {
   const table = await leagueTable(league, providers, {
     hideFrom: q.get("hide"),
     span: q.get("span"),
+    last: q.get("last") === "1",
     onMissing: (refs) => after(() => fillFinals(league, providers, refs).catch((e) => console.error("[sports] a stretch's finals:", league, e))),
   });
   const keep = table.filling ? "no-store" : "public, s-maxage=600, stale-while-revalidate=3600";

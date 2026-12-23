@@ -15,6 +15,9 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 - **Ask the user,** every time: a release changes the live site. Any day will do, once it's checked (the user, 2026-12-22: no day is off now).
 - **Checks:** `npx tsc --noEmit`, `npx eslint` on the changed source files, `npm test` with a lane's database. The release builds the
   commit checked out, committed changes only.
+- **The wall,** when the release touches a game, its card or the engine: `node scripts/dev-test/check-wall.js` against a lane's dev server (what it needs
+  up is in its header; 2 to 4 minutes). It plays every kind of game on a season and opens each one's card, and fails if one that should play is
+  blank, has lost its picture or has no line. **Don't release on a failure.** `release.sh` doesn't run it: it needs a local world, not the server.
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
   clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
 
@@ -34,8 +37,8 @@ ten seconds.
 
 ## What the release does
 
-1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), the embedding model,
-   `public/`, and `db/` for the migrations. Nothing on the server changes if this fails.
+1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), `public/` (but the checks'
+   pictures, `public/mock`), and `db/` for the migrations. Nothing on the server changes if this fails.
 2. **Deploys** (`deploy.sh`): copies the release to `/opt/gys/releases/`, runs `db/migrate.js` with the server's settings, points
    `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
@@ -56,8 +59,12 @@ how to turn it off alone.
 |---|---|
 | `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, which ESPN address answers the server, the certificate |
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
+| `bash scripts/server/watch-night.sh [minutes]` | A watch along's night: how often each of its reads goes, how slow and how big, from how many people, Reddit's reads, errors, memory. It writes nothing there |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
+| `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
+| `ARRIVALS=off` (copy `off`, then `set-setting.ps1 ARRIVALS`) | No alert when somebody's here, and no list of the pages they open ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)) |
+| `journalctl -u gys-app \| grep play-wall` | Why the wall's replays stopped partway (Find › The wall). They're made again with a tap, and a release starts with none |
 | `journalctl -u gys-app \| grep "cards\] warmed"` | After a release: the cards it made stale made again before anyone looked, and how long it took (`CARDS_WARM=off` turns it off) |
 
 Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journalctl -u gys-app` (the app) or `journalctl -u caddy`

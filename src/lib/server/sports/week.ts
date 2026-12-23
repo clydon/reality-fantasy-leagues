@@ -21,6 +21,8 @@ export interface WeekSide {
   winner: boolean | null;
   /** Its season's record as the scoreboard had it ("6-2"); a score, so the phone hides it as one (Sports scores too). */
   record: string | null;
+  /** Its points by period once it's begun (lane 6 part 60); as hidden as its score. */
+  by?: number[];
 }
 
 export interface WeekGame {
@@ -43,7 +45,7 @@ export interface WeekGame {
   /** Its time isn't set yet (docs/PLAN-casual-backend.md 1.6): the card says its day and TBD, never a made-up time. */
   tbd?: boolean;
   /** While it's on, its period and clock as the scoreboard had them (minutes old: the strip asks /api/sports/now for fresher). */
-  clock: { period: number | null; display: string | null; detail: string | null; half: boolean } | null;
+  clock: { period: number | null; display: string | null; detail: string | null; half: boolean; /** How many periods are over. */ ended?: number } | null;
 }
 
 export interface SportsWeek {
@@ -71,6 +73,7 @@ function sideOf(c: SportsEvent["competitors"][number]): WeekSide | null {
     score: c.score,
     winner: c.winner,
     record: c.record ?? null,
+    ...(c.by ? { by: c.by } : {}),
   };
 }
 

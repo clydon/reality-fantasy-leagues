@@ -7,7 +7,13 @@ import type { GamePage } from "./game-page/compile";
 import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./glance";
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
+import { nextUp, whoAt } from "./next-up";
+import { cutFact, cutRule, cutSide, type CutSide } from "./cut-stand";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
+import { someNamed, teamNamed } from "./people-named";
+import { levelWords, type Split } from "./level-split";
+import { bestNightWords, nightsOf } from "./alone";
+import { epName } from "./show-words";
 
 // The game-type plan's composer (docs/PLAN-game-types.md, "The approach"; the catalog: docs/design-round/game-types-catalog.md, from
 // tools/game-types/catalog.cjs). A game is drawn from modules, each modifier that changes what a player wants to see turning one on,
@@ -217,6 +223,10 @@ export interface Seat {
   record?: { wins: number; losses: number; ties: number } | null;
   /** Couch teams: the seat's team and its points (its place is the team's); absent in any other game. */
   side?: { id: string; points: number } | null;
+  /** Level with the next seat down, and what put this one above (level-split.ts). */
+  split?: Split | null;
+  /** Nobody else in the game (game-view.ts TableRow `alone`): its yardstick, null for none; absent with anyone beside them. */
+  alone?: string | null;
 }
 
 export interface LeadIn {
@@ -240,7 +250,7 @@ export interface LeadIn {
   parts?: [string, string];
   /** A cut to come (a guillotine), your side of it as the page reads it (glance.ts): whether the next cut takes you, and by how much
    *  you're safe or short. The page's plate says "At risk · 1 point from safe"; every view says the same, never "Still in · 2 left". */
-  cut?: { going: boolean; margin: number | null; after?: number | null } | null;
+  cut?: CutSide | null;
   /** Said during the episode (the watch along, lane 7 part 4): tonight's news before last week's, so head to head's fact on a bye is
    *  "You sit out Ep 6", never the loss that came before it. */
   tonight?: boolean;
@@ -248,25 +258,67 @@ export interface LeadIn {
   finalNow?: string | null;
 }
 
+/**
+ * A game won by weeks won on the reveal's game slide (lane 6 part 50): who won the episode is the change ("You won the week", "Ann won
+ * the week", "You and Ann tied for the week"; a show's "episode"), the season in its weeks under it ("1st · 3 weeks won · Bo has 1", "2nd ·
+ * 1 week won · Ann has 3"), never "Still 1st" over a points gap. `part`: the show's word for an episode, one and many. Null with nobody
+ * marked the winner (an episode nobody scored in).
+ */
+export function weeksRevealWords(t: { rows: { playerId: string; name: string; you: boolean; after: { place: number }; weeks?: { after: number } | null }[]; won?: string[] }, part: [string, string] = ["episode", "episodes"]): { big: string; fact: string } | null {
+  const won = t.rows.filter((r) => t.won?.includes(r.playerId));
+  if (!won.length) return null;
+  const you = won.some((r) => r.you);
+  const them = won.filter((r) => !r.you).map((r) => first(r.name));
+  const names = (xs: string[]) => (xs.length > 2 ? `${xs[0]} and ${xs.length - 1} others` : xs.join(" and "));
+  const big = you ? (them.length ? `You and ${names(them)} tied for the ${part[0]}` : `You won the ${part[0]}`) : them.length > 1 ? `${names(them)} tied for the ${part[0]}` : `${them[0]} won the ${part[0]}`;
+  const seats = t.rows.map((r) => ({ name: r.name, place: r.after.place, value: r.weeks?.after ?? 0, you: r.you }));
+  const w = leadWords({ lead: "weeks-won", parts: [part[0], part[1]], seats });
+  return { big, fact: t.rows.some((r) => r.you) ? w.line : w.watcher };
+}
+
+/** A playoff round inside a sentence: "the semifinal", "Round 1", a sport's own name for its last one ("the championship": game-glance.ts matchLead). */
+const roundIn = (r: string) => (/^Round/.test(r) ? r : `the ${r.replace(/^the /i, "").toLowerCase()}`);
+
 /** " by 2", or what split a playoff game level on points: the better season (lane 7 part 11: "on the tiebreak" named no rule; only the
  *  playoffs have one). */
 const byWords = (l: { by: number }, amount: (n: number) => string) => (l.by !== 0 ? ` by ${amount(l.by)}` : ` on the ${LEVEL_WORDS}`);
 
 /** Your last head-to-head game in words, for the reveal's game slide: "You lost to Riley by 2", "You beat Riley by 3", "You and Riley
- *  tied", "You beat the middle by 2"; the playoffs' round leads ("Semifinal · you beat Jordan by 4"). Null before any game's played. */
+ *  tied", "You beat the middle by 2"; the playoffs' round leads ("Semifinal · you beat Jordan by 4"). Picks right (lane 6 part 52, the
+ *  Head-to-head pick'em) say the count, never a margin read as points: "You beat Sam 6 right to 4". Null before any game's played. */
 export function matchLastWords(m: MatchIn | null | undefined): string | null {
   const l = m?.last;
   if (!l || !l.result) return null;
   const who = l.vs ? first(l.vs) : "the middle";
   // The margin bare, as Matchup's ink says it ("Riley won by 2").
-  const words = l.result === "win" ? `You beat ${who}${byWords(l, n1)}` : l.result === "loss" ? `You lost to ${who}${byWords(l, n1)}` : l.vs ? `You and ${who} tied` : "You tied the middle";
+  // Picks right: the count as one phrase, no dot (the reveal sets it big over two lines: "YOU BEAT SAM / 6 RIGHT TO 4"; a dot began line 2).
+  const count = m?.right && l.points != null && l.theirs != null ? ` ${n1(l.points)} right to ${n1(l.theirs)}` : null;
+  const how = count ?? byWords(l, n1);
+  const words = l.result === "win" ? `You beat ${who}${how}` : l.result === "loss" ? `You lost to ${who}${how}` : l.vs ? `You and ${who} tied${count ?? ""}` : "You tied the middle";
   return l.round ? `${l.round} · ${words.charAt(0).toLowerCase()}${words.slice(1)}` : words;
 }
 
 const cap1 = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** An episode by the show's word for one ("Ep 6"; a sport's "Wk 6"). */
+const epTag = (parts?: [string, string]) => (n: number) => epName({ episode: cap1(parts?.[0] ?? "episode") }, n, "tag");
 export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;
 const n1 = num;
 const first = (s: string) => String(s ?? "").split(" ")[0];
+/**
+ * A sport's last week on the reveal, its end slide next (lane 6 part 62: "You won the season · 169.8 points ahead of Bo" on both): what the
+ * week itself came to for you ("215.2 points" over "The most this week"; "Bo had the most this week, 230"). Null for a watcher.
+ */
+export function lastWeekWords(rows: { name: string; you: boolean; before: { total: number }; after: { total: number } }[], word = "week"): { big: string; fact: string } | null {
+  const of = rows.map((r) => ({ ...r, got: Math.round((r.after.total - r.before.total) * 10) / 10 }));
+  const me = of.find((r) => r.you);
+  if (!me || of.length < 2) return null;
+  const top = Math.max(...of.map((r) => r.got));
+  const most = of.filter((r) => r.got === top);
+  const them = most.filter((r) => !r.you).map((r) => first(r.name));
+  const names = them.length > 1 ? `${them.slice(0, -1).join(", ")} and ${them.at(-1)}` : them[0];
+  return { big: amountOf(me.got), fact: me.got === top ? (them.length ? `Level with ${names} for the most this ${word}` : `The most this ${word}`) : `${names} had the most this ${word}, ${n1(top)}` };
+}
+
 /** "1 point", "2.5 points", "1 line" (always the word, never "pts"). */
 export function amountOf(n: number, unit: LeadIn["unit"] = "points"): string {
   if (unit === "worth") return `$${n1(n)}`;
@@ -312,6 +364,8 @@ export interface LeadWords {
   /** The fact: the line less its place, for beside a chip that says it ("Tied with Riley · 1 point behind Jordan"): a place is said
    *  once in a view. A watcher's is their line. */
   fact: string;
+  /** Couch teams: the gap by name ("4.5 points behind Jordan and Riley"), for a line whose front is a mark ("Ep 6 counts double"). */
+  gap?: string;
   /** You can't score any more: how your season went, for a row whose column keeps your place ("Out in the semifinal", "Out of lives · 3
    *  still in": cardWords, lane 7 part 12); the chip alone says "Out". */
   gone?: string;
@@ -334,14 +388,16 @@ const factOf = (line: string) => {
 
 function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
   const unit = x.unit ?? "points";
+  const ep = epTag(x.parts);
   const seats = [...x.seats].sort((a, b) => a.place - b.place || b.value - a.value);
   const live = seats.filter((s) => !s.out);
   const leader = seats[0] ?? null;
   const you = seats.find((s) => s.you) ?? null;
   // A place is tied when it's shared, never when the values are level and the engine split them on something else ("Tied 4th" in a game of
-  // four: lane 7 part 13's check).
+  // four: lane 7 part 13's check; a Season league's 2nd seed on the same record as the 1st: lane 6 part 47).
   const tiedWith = (s: Seat) => seats.filter((o) => o !== s && o.place === s.place && !!o.out === !!s.out);
-  const next = (s: Seat) => live.filter((o) => o.value > s.value).sort((a, b) => a.value - b.value)[0] ?? null;
+  // Whoever's just above, by the one rule every line names them by (next-up.ts): "Riley" who leads, "Riley in 2nd", "2nd" where two share it.
+  const next = (s: Seat, valueOf: (o: Seat) => number = (o) => o.value) => nextUp(live, valueOf(s), valueOf, (o) => first(o.name));
   const below = (s: Seat) => live.filter((o) => o.value < s.value).sort((a, b) => b.value - a.value)[0] ?? null;
   const second = leader ? (seats.find((s) => s !== leader && s.value < leader.value) ?? null) : null;
   const leads = (s: Seat | null) => {
@@ -349,12 +405,25 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     const ties = tiedWith(s);
     return ties.length ? `${andList([first(s.name), ...ties.map((t) => first(t.name))])} lead` : `${first(s.name)} leads`;
   };
+  // Level with a seat placed apart from yours: whoever's just above or just below, and what split you ("Behind Riley on points"). Said only
+  // where nobody has more than you: a gap to them comes first.
+  const levelWith = (s: Seat): string | null => {
+    if (tiedWith(s).length) return null;
+    const same = live.filter((o) => o !== s && o.value === s.value && !o.side);
+    const over = same.filter((o) => o.place < s.place).at(-1);
+    if (over) return levelWords(over.split, first(over.name), false);
+    const under = same.find((o) => o.place > s.place);
+    return under ? levelWords(s.split, first(under.name), true) : null;
+  };
+  const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
   // A place and its gap, the grammar every lead but co-op and head to head speaks.
   const placeGap = (s: Seat, gapUnit: (n: number) => string) => {
     const ties = tiedWith(s);
     const head = placeWords(s.place, ties.length > 0);
     const up = next(s);
-    if (up) return `${head} · ${gapUnit(up.value - s.value)} behind ${first(up.name)}`;
+    if (up) return `${head} · ${gapUnit(up.by)} behind ${up.who}`;
+    const level = levelWith(s);
+    if (level) return `${head} · ${lower(level)}`;
     if (ties.length) return `${head} with ${andList(ties.map((t) => first(t.name)))}`;
     const down = below(s);
     return down ? `${head} · ${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : head;
@@ -366,9 +435,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     const ties = tiedWith(s);
     const up = next(s);
     const down = below(s);
-    // Level on it with someone placed above (split on something else): said, before who's below.
-    const level = up ? null : live.find((o) => o !== s && o.place < s.place && o.value === s.value) ?? null;
-    const gap = up ? `${gapUnit(up.value - s.value)} behind ${first(up.name)}` : level ? `level with ${first(level.name)}` : !ties.length && down ? `${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : null;
+    // Level on it with someone placed apart (split on something else): said with what split them, before who's below.
+    const level = up ? null : levelWith(s);
+    const gap = up ? `${gapUnit(up.by)} behind ${up.who}` : level ?? (!ties.length && down ? `${gapUnit(s.value - down.value)} ahead of ${first(down.name)}` : null);
     const words = gap ?? tieAfter(null, ties.map((t) => first(t.name)));
     return words ? words.charAt(0).toUpperCase() + words.slice(1) : "";
   };
@@ -380,6 +449,14 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     return second ? `${leads(leader)} · ${gapUnit(leader.value - second.value)} ahead of ${first(second.name)}` : leads(leader);
   };
   const pts = (n: number) => amountOf(n, unit);
+  // Nobody else in it (lane 7 part 19): the number where a place would be, then what it's measured against; never a place, nor "leads". A
+  // pool on lives keeps its lives.
+  if (seats.length === 1 && seats[0].alone !== undefined && x.lead !== "co-op" && seats[0].lives == null) {
+    const s = seats[0];
+    const number = x.lead === "streak" ? `${n1(s.value)} in a row` : x.lead === "worth" ? `$${n1(s.value)}` : pts(s.value);
+    const fact = s.alone ?? "";
+    return { line: [number, fact].filter(Boolean).join(" · "), chip: number, watcher: number, fact: cap1(fact) };
+  }
 
   switch (x.lead) {
     case "streak": {
@@ -407,11 +484,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       if (you.out) return { line: `Out · ${left} still in`, chip: "Out", watcher, fact: `${left} still in`, gone: `${you.lives != null ? "Out of lives" : "Cut"} · ${left} still in` };
       // A cut to come (lane 3 part 4: the guillotine's Games row said "Still in · 2 left" where its page said "At risk").
       if (x.cut) {
-        const m = x.cut.margin != null ? pts(x.cut.margin) : null;
-        // The cut's episode, as the reveal slide says it (lane 7 part 3): "1 point from safe · cut after Ep 6".
-        const when = x.cut.after != null ? `cut after Ep ${x.cut.after}` : null;
-        if (x.cut.going) return { line: ["At risk", m ? `${m} from safe` : null, when].filter(Boolean).join(" · "), chip: "At risk", watcher, fact: cap1([m ? `${m} from safe` : null, when].filter(Boolean).join(" · ") || "At risk") };
-        return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · safe${m ? ` · ${m} above the cut` : ""}`, chip: chipPlace(you), watcher, fact: m ? `Safe · ${m} above the cut` : "Safe" };
+        // The cut's episode, as the reveal slide says it (lane 7 part 3): "1 point from safe · cut after Ep 6". By the points it will be
+        // decided on (cut-stand.ts): right after a cut nobody's at risk or safe, so what the next one takes is said instead. A sport's week by its own word.
+        const fact = cutFact(x.cut, pts)?.replace(/\bEp (\d+)\b/g, (_, k: string) => ep(Number(k))) ?? null;
+        const place = placeWords(you.place, tiedWith(you).length > 0);
+        if (x.cut.side === "going") return { line: ["At risk", fact].filter(Boolean).join(" · "), chip: "At risk", watcher, fact: cap1(fact || "At risk") };
+        if (x.cut.side === "safe") return { line: `${place} · safe${fact ? ` · ${fact}` : ""}`, chip: chipPlace(you), watcher, fact: fact ? `Safe · ${fact}` : "Safe" };
+        if (fact) return { line: `${place} · ${fact}`, chip: chipPlace(you), watcher, fact: cap1(fact) };
       }
       // A pool on lives with others still in (lane 4, part 3): the place by lives and the gap in lives, as the page's plate and Tonight's
       // card say it ("Tied 1st with Sam · 1 life ahead of Riley"); the chip keeps the lives (hearts on the watch along).
@@ -420,10 +499,10 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
         // "Tied 1st with Alex and Riley" where Standings said "Tied 2nd with Riley"); the gap is in lives.
         const lv = (s: Seat) => s.lives ?? 0;
         const ties = live.filter((s) => s !== you && s.place === you.place);
-        const ahead = live.filter((s) => lv(s) > lv(you)).sort((a, b) => lv(a) - lv(b));
+        const ahead = next(you, lv);
         const behind = live.filter((s) => lv(s) < lv(you)).sort((a, b) => lv(b) - lv(a));
         const place = `${ties.length ? "Tied " : ""}${ordinal(you.place)}${ties.length ? ` with ${andList(ties.map((t) => first(t.name)))}` : ""}`;
-        const gap = ahead[0] ? `${lives(lv(ahead[0]) - lv(you))} behind ${first(ahead[0].name)}` : behind[0] ? `${lives(lv(you) - lv(behind[0]))} ahead of ${first(behind[0].name)}` : `${lives(you.lives)} left`;
+        const gap = ahead ? `${lives(ahead.by)} behind ${ahead.who}` : behind[0] ? `${lives(lv(you) - lv(behind[0]))} ahead of ${first(behind[0].name)}` : `${lives(you.lives)} left`;
         // Sharing the place, who with is the fact (lane 7 part 13: "3 lives · Tied 1st with Sam · 1 life ahead of Riley" said three).
         return { line: `${place} · ${gap}`, chip: lives(you.lives), watcher, fact: ties.length ? place : `${place} · ${gap}` };
       }
@@ -442,13 +521,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
         const line = d > 0 ? `${first(next)} · up ${n1(d)}` : d < 0 ? `${first(next)} · down ${n1(-d)}` : `${first(next)} · level`;
         // During the episode the fact ties the chip's word to a name (lane 7 part 4's check: "LEVEL" beside "Playing Ada").
         const state = d > 0 ? `Up ${n1(d)} on ${first(next)}` : d < 0 ? `Down ${n1(-d)} to ${first(next)}` : `Level with ${first(next)}`;
-        return { line, chip: d > 0 ? `Up ${n1(d)}` : d < 0 ? `Down ${n1(-d)}` : "Level", watcher, fact: x.tonight ? (m?.round ? `${/^Round/.test(m.round) ? m.round : `The ${m.round.toLowerCase()}`} · ${state.charAt(0).toLowerCase()}${state.slice(1)}` : state) : `Playing ${first(next)}${m?.round ? ` · ${m.round}` : ""}` };
+        return { line, chip: d > 0 ? `Up ${n1(d)}` : d < 0 ? `Down ${n1(-d)}` : "Level", watcher, fact: x.tonight ? (m?.round ? `${cap1(roundIn(m.round))} · ${state.charAt(0).toLowerCase()}${state.slice(1)}` : state) : `Playing ${first(next)}${m?.round ? ` · ${m.round}` : ""}` };
       }
       // A tie here is a shared place, never a level record: two finalists level at 7 wins read "Tied 1st" and "Tied 2nd" (part 13).
       const shares = seats.some((o) => o !== you && o.place === you.place);
       const mine = placeWords(you.place, shares);
       const head = m?.round ?? mine;
-      const tail = next ? `${first(next)} next` : m?.bye ? `you sit out Ep ${m.bye}` : null;
+      const tail = next ? `${first(next)} next` : m?.bye ? `you sit out ${ep(m.bye)}` : null;
       // How far they went, in the ladder's words (lane 7 part 12: "Out in the semifinal", "Missed the playoffs").
       const went = m?.out ? (m.run && m.run.how !== "in" ? runWords(m.run) : "Out of the playoffs") : null;
       const line = went ?? (tail ? `${head} · ${tail}` : `${head} · ${record(you.record)}`);
@@ -460,12 +539,14 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // Impeccable clarify (lane 2, part 2): the chip column asks one question down every row, so the chip stays your place; the fact
       // says the news in Matchup's own words ("Riley won by 2") and then what's next, within a glance row's room.
       // In the playoffs the round and whom say it (reaching it says you won); out of them, news first.
-      if (m.round && !m.out) return { line, chip: mine, watcher, fact: `${/^Round/.test(m.round) ? m.round : `In the ${m.round.toLowerCase()}`}${next ? ` · you play ${first(next)}` : tail ? ` · ${tail}` : ""}` };
+      if (m.round && !m.out) return { line, chip: mine, watcher, fact: `${/^Round/.test(m.round) ? m.round : `In ${roundIn(m.round)}`}${next ? ` · you play ${first(next)}` : tail ? ` · ${tail}` : ""}` };
       if (went) return { line, chip: "Out", watcher, fact: went, gone: went };
       const l = m.last;
       // Which episode it was, so a result never reads as the place beside it (lane 7 part 13: "1st · Tied with Alex", "1st · Lost to Sam
-      // by 1 point"); its margin is the bell's that night and the page's.
-      const news = l?.result && l.vs ? `${l.result === "win" ? "Beat" : l.result === "loss" ? "Lost to" : "Tied"} ${first(l.vs)} in Ep ${l.episode}` : null;
+      // by 1 point"); its margin is the bell's that night and the page's. Picks right (lane 6 part 52) keep their count, one grammar with
+      // the page and the bell ("Beat Sam in Wk 12 · 6 right to 4"), never a margin read as points.
+      const count = m.right && l?.points != null && l.theirs != null && l.result !== "tie" ? ` · ${n1(l.points)} right to ${n1(l.theirs)}` : "";
+      const news = l?.result && l.vs ? `${l.result === "win" ? "Beat" : l.result === "loss" ? "Lost to" : "Tied"} ${first(l.vs)} in ${ep(l.episode)}${count}` : null;
       const after = tail;
       const both = [news, after].filter(Boolean).join(" · ");
       const fact = cap(x.tonight && after ? after : both.length <= FACT_ROOM ? both : (news ?? after ?? record(you.record)));
@@ -473,7 +554,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
     }
     case "co-op": {
       const c = x.coop;
-      const line = !c ? "The couch together" : c.result === "won" ? "The couch won" : c.result === "lost" ? "The couch lost" : `The couch has ${c.lives} ${c.lives === 1 ? "life" : "lives"} left`;
+      // (Alone in it, it's yours: "You have 2 lives left".)
+      const we = seats.length === 1 ? "You" : "The couch";
+      const line = !c ? "The couch together" : c.result === "won" ? `${we} won` : c.result === "lost" ? `${we} lost` : `${we} ${seats.length === 1 ? "have" : "has"} ${c.lives} ${c.lives === 1 ? "life" : "lives"} left`;
       return { line, chip: c ? (c.result ? (c.result === "won" ? "Won" : "Lost") : `${c.lives} ${c.lives === 1 ? "life" : "lives"}`) : "", watcher: line };
     }
     case "race": {
@@ -500,8 +583,11 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       const up = next(you);
       // What the one above has, counted as yours is (lane 7 part 13): "1 behind Jordan" read as a point (part 1's check), and "1 episode
       // behind Jordan" as someone further on in the show. With nobody above, who shares the place.
-      const near = up ?? (tiedWith(you).length ? null : below(you));
-      const gap = near ? `${first(near.name)} has ${n1(near.value)}` : null;
+      const under = up || tiedWith(you).length ? null : below(you);
+      const near = up ? { who: up.who, value: up.seat.value } : under ? { who: first(under.name), value: under.value } : null;
+      // Level on episodes and behind on the tie-break says who's ahead, never only who's below ("Riley has 3" of someone who's 2nd).
+      const level = up ? null : levelWith(you);
+      const gap = level ? lower(level) : near ? `${near.who} has ${n1(near.value)}` : null;
       const line = [`${placeWords(you.place, tiedWith(you).length > 0)} · ${wk(you.value)}`, gap].filter(Boolean).join(" · ");
       return { line, chip: chipPlace(you), watcher, fact: gap ? `${wk(you.value)} · ${gap}` : tieAfter(wk(you.value), tiedWith(you).map((t) => first(t.name))) };
     }
@@ -527,7 +613,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       }
       // A read that doesn't carry the teams (a card kept before them, the watch along's): the people's own race, as before.
       if (!sides.size) return you ? { line: placeGap(you, pts), chip: chipPlace(you), watcher: watcherGap(pts), fact: gapFact(you, pts) } : { line: watcherGap(pts), chip: "", watcher: watcherGap(pts) };
-      const teams = [...sides.values()].sort((a, b) => a.place - b.place || b.points - a.points);
+      // A team's place is among the teams (two teams: 2nd, never "3rd" after a pair who lead: lane 7 part 16).
+      const all = [...sides.values()];
+      const teams = all.map((t) => ({ ...t, place: 1 + all.filter((o) => o.place < t.place).length })).sort((a, b) => a.place - b.place || b.points - a.points);
       const mine = teams.find((t) => t.you) ?? null;
       const top = teams[0] ?? null;
       const name = (t: { names: string[] }) => andList(t.names);
@@ -537,7 +625,7 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       const mates = mine.names.filter((n) => n !== "you");
       const ahead = teams.filter((t) => t.place < mine.place).at(-1) ?? null;
       const behind = teams.find((t) => t.place > mine.place) ?? null;
-      const gap = ahead ? `${pts(ahead.points - mine.points)} behind ${name(ahead)}` : behind ? `${pts(mine.points - behind.points)} ahead of ${name(behind)}` : "";
+      const gap = ahead ? `${pts(ahead.points - mine.points)} behind ${whoAt(teams.filter((t) => t.place === ahead.place).map(name), ahead.place)}` : behind ? `${pts(mine.points - behind.points)} ahead of ${name(behind)}` : "";
       const head = `${placeWords(mine.place, tied)}${mates.length ? ` with ${andList(mates)}` : ""}`;
       const line = gap ? `${head} · ${gap}` : head;
       // Who's on your team first (lane 7 part 13, a cold read: "who is on whose team?"): "1st · You and Jordan · 1.75 points ahead". The other
@@ -547,7 +635,7 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       const withMates = mates.length ? andList(["You", ...mates]) : "";
       const whole = [withMates, gap].filter(Boolean).join(" · ");
       const fact = !withMates ? gap.charAt(0).toUpperCase() + gap.slice(1) : teams.length > 2 && whole.length <= FACT_ROOM ? whole : [withMates, short].filter(Boolean).join(" · ");
-      return { line, chip: ordinal(mine.place), watcher, fact };
+      return { line, chip: ordinal(mine.place), watcher, fact, ...(gap ? { gap } : {}) };
     }
     default: {
       // A points race, and every lead that ranks by a total (objectives, stages' overall, categories' roto).
@@ -565,8 +653,8 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
   }
 }
 
-/** A couch team by its people's first names, once each ("Jordan and Sam"). */
-const teamNames = (rows: { name: string; side: string | null }[], side: string) => [...new Set(rows.filter((r) => r.side === side).map((r) => first(r.name)))].join(" and ");
+/** A couch team by its people's first names, once each ("Jordan and Sam"; "Jordan's team" from four: people-named.ts). */
+const teamNames = (rows: { name: string; side: string | null }[], side: string) => teamNamed([...new Set(rows.filter((r) => r.side === side).map((r) => first(r.name)))]);
 
 /** A team's place among the teams, however many people are on the ones before it (two teams: 2nd, never "3rd" after a pair who won). */
 const teamPlace = (rows: { place: number; side: string | null }[], me: { place: number }) => 1 + new Set(rows.filter((r) => r.side && r.place < me.place).map((r) => r.side)).size;
@@ -577,13 +665,16 @@ const teamPlace = (rows: { place: number; side: string | null }[], me: { place: 
  * other game. `teams`: each seat (a seat two people share once), its team and its place (the team's). `how`: endHowOf's, in place of
  * "won" ("Your team won by 6 points", "The couch won with 1 life left": lane 7 part 12).
  */
-export function togetherWords(x: { how?: string | null; coop?: { result?: "won" | "lost" | null } | null; teams?: { name: string; place: number; side: string | null; you: boolean }[] | null }): string | null {
+export function togetherWords(x: { how?: string | null; /** Nobody else in it: "You lost". */ alone?: boolean; coop?: { result?: "won" | "lost" | null } | null; teams?: { name: string; place: number; side: string | null; you: boolean }[] | null }): string | null {
   const how = x.how ?? "won";
-  if (x.coop) return x.coop.result === "lost" ? "The couch lost" : `The couch ${how}`;
+  const we = x.alone ? "You" : "The couch";
+  if (x.coop) return x.coop.result === "lost" ? `${we} lost` : `${we} ${how}`;
   const rows = x.teams ?? [];
   const win = rows.find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = rows.find((r) => r.you) ?? null;
   if (!win || !me) return null;
+  // Two teams level at the top: nobody's team won ("Your team won" stood over "You, Riley, Sam and Jordan tied for 1st": lane 7 part 18).
+  if (new Set(rows.filter((r) => r.place === 1 && r.side).map((r) => r.side)).size > 1) return "The teams finished level";
   return me.side === win ? `Your team ${how}` : `${teamNames(rows, win)} ${how} · your team was ${ordinal(teamPlace(rows, me))}`;
 }
 
@@ -598,13 +689,15 @@ export interface LifeIn {
   /** The end: how it was won, in place of "won" ("won by 6 points", "reached 50 first", "won with 2 lives left": endHowOf). */
   how?: string | null;
   /** The draft: whether it's your turn, whose it is, and when it starts. */
-  draft?: { yours: boolean; who?: string | null; when?: string | null } | null;
+  draft?: { yours: boolean; who?: string | null; when?: string | null; /** One made in secret, and whose sheets aren't in (lane 7 part 15). */ sealed?: { of: "bids" | "picks"; waiting: string[] } | null } | null;
   /** The finale: what must happen for you to win, in words ("Jenna wins"); null where nothing can make you win. */
   winIf?: string | null;
   /** The end: the winners (names), your place and whether you're one of them; the episode it ended. */
   winners?: string[];
   you?: { place: number; tied: boolean; won: boolean } | null;
   ended?: number | null;
+  /** Nobody else in it: the lead's own line ("83.5 points · 79% of your best lineup") and chip, since nobody won against nobody. */
+  alone?: { line: string; chip: string } | null;
 }
 
 /** The lifecycle card's words at G (the bell, the push, the Games row's line, the chip's), the game's name left to the view. */
@@ -613,18 +706,24 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
     case "before":
       return { line: `Starts${x.starts ? ` Ep ${x.starts}` : " soon"}${x.first ? ` · ${x.first}` : x.playing ? ` · ${x.playing} playing` : ""}`, chip: "Starts" };
     case "draft":
+      if (x.draft?.sealed) {
+        const { of, waiting } = x.draft.sealed;
+        if (x.draft.yours) return { line: of === "bids" ? "Place your bids" : "Pick your team in secret", chip: "Your turn" };
+        return { line: `${of === "bids" ? "Bids" : "Picks"} in${waiting.length ? ` · waiting for ${andList(waiting.map(first))}` : ""}`, chip: "Draft" };
+      }
       if (x.draft?.yours) return { line: "Your turn in the draft", chip: "Your turn" };
       return { line: x.draft?.who ? `${first(x.draft.who)}'s turn in the draft` : x.draft?.when ? `Draft ${x.draft.when}` : "The draft", chip: "Draft" };
     case "final":
       return { line: x.winIf ? `Finale · you win if ${x.winIf}` : "Finale next", chip: "Finale" };
     case "end":
     case "archived": {
+      if (x.alone) return { line: x.life === "archived" ? `Ended${x.ended ? ` Ep ${x.ended}` : ""} · ${x.alone.line}` : x.alone.line, chip: x.alone.chip };
       const w = x.winners ?? [];
       const yours = x.you;
       let line: string;
       if (!w.length) line = "It's over";
       // The others beside you, wherever "You" falls in the winners (lane 7 part 6: riley's Bingo Night said "you and You tied").
-      else if (yours?.won) line = w.length > 1 ? `You and ${andList((w.includes("You") ? w.filter((n) => n !== "You") : w.slice(1)).filter(Boolean).map(first))} tied for 1st` : `You ${x.how ?? "won"}`;
+      else if (yours?.won) line = w.length > 1 ? `${someNamed(["You", ...(w.includes("You") ? w.filter((n) => n !== "You") : w.slice(1)).filter(Boolean).map(first)])} tied for 1st` : `You ${x.how ?? "won"}`;
       // Two level at the top tied, as the bell and your own line say it (lane 7 part 12), never both "won".
       else line = `${andList(w.map(first))} ${w.length === 1 ? (x.how ?? "won") : "tied for 1st"}${yours ? ` · you were ${placeWords(yours.place, yours.tied).toLowerCase().replace(/^tied/, "tied")}` : ""}`;
       if (x.life === "archived") line = `Ended${x.ended ? ` Ep ${x.ended}` : ""} · ${line.replace(/^You /, "you ")}`;
@@ -639,12 +738,13 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
 /** A game's first night in its own terms (lane 7 part 4, the watch along's; part 6, the Games row's before the start): head to head
  *  whom you play, couch teams who you're with, a race its finish, Knockouts its first cut, co-op the couch's lives, a pool's or question
  *  game's ask (`asks`, hub-standing.ts asksWords); any other game how many play. */
-export function firstNightWords(x: { lead: ModuleId; match?: MatchIn | null; mates?: string[]; raceTo?: number | null; cutAfter?: number | null; /** How many go at that cut: one is last place. */ cutOut?: number | "half" | null; coop?: { lives: number } | null; asks?: string | null; playing: number }): string {
+export function firstNightWords(x: { lead: ModuleId; match?: MatchIn | null; mates?: string[]; raceTo?: number | null; cutAfter?: number | null; /** How many go at that cut: one is last place. */ cutOut?: number | "half" | null; coop?: { lives: number } | null; asks?: string | null; playing: number; /** The show's word for an episode (LeadIn.parts). */ parts?: [string, string] }): string {
+  const ep = epTag(x.parts);
   if (x.lead === "head-to-head" && x.match?.next) return `playing ${first(x.match.next)}`;
-  if (x.lead === "head-to-head" && x.match?.bye) return `you sit out Ep ${x.match.bye}`;
+  if (x.lead === "head-to-head" && x.match?.bye) return `you sit out ${ep(x.match.bye)}`;
   if (x.lead === "teams" && x.mates?.length) return `with ${andList(x.mates.map(first))}`;
   if (x.lead === "race" && x.raceTo) return `first to ${x.raceTo} wins`;
-  if (x.cutAfter != null) return `${x.cutOut === 1 ? "last place is cut" : "first cut"} after Ep ${x.cutAfter}`;
+  if (x.cutAfter != null) return `${x.cutOut === 1 ? "last place is cut" : "first cut"} after ${ep(x.cutAfter)}`;
   if (x.coop) return `the couch has ${x.coop.lives} ${x.coop.lives === 1 ? "life" : "lives"}`;
   if (x.asks) return x.asks;
   return `${x.playing} playing`;
@@ -652,11 +752,11 @@ export function firstNightWords(x: { lead: ModuleId; match?: MatchIn | null; mat
 
 /** How a game was won, in place of "won" at its end (lane 7 part 6: the end says its margin in the game's unit): "won by 6 points",
  *  "won by 2 episodes", "won by $40", "reached 50 first", "won with 2 lives left", "won · last one standing"; null where the winner's name says
- *  it all (head to head by its record alone) or nobody won by anything (a tie broken on nothing). A pool's run is its how ("won with 13
+ *  it all (head to head level on wins) or nobody won by anything (a tie broken on nothing). A pool's run is its how ("won with 13
  *  right in a row"), couch teams' the gap between the teams, the couch's the lives it kept (lane 7 part 12). `seats`: each seat's place and value
  *  in the game's unit (episodes won for weeks won), lives left where it has them, its team with the team's points. */
-export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: number; lives?: number | null; out?: boolean; side?: { id: string; points: number } | null }[]; coop?: { lives: number; result?: "won" | "lost" | null } | null; unit?: LeadIn["unit"]; raceTo?: number | null; cut?: boolean; parts?: [string, string]; /** Head to head decided by a played final. */ final?: boolean }): string | null {
-  if (x.lead === "head-to-head" && x.final) return "won the final";
+export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: number; lives?: number | null; out?: boolean; side?: { id: string; points: number } | null; /** Head to head: matchups won. */ wins?: number }[]; coop?: { lives: number; result?: "won" | "lost" | null } | null; unit?: LeadIn["unit"]; raceTo?: number | null; cut?: boolean; parts?: [string, string]; /** Head to head decided by a played final; a sport's by its name ("the championship"). */ final?: boolean | string }): string | null {
+  if (x.lead === "head-to-head" && x.final) return `won ${typeof x.final === "string" ? x.final : "the final"}`;
   const kept = (n: number) => `won with ${n} ${n === 1 ? "life" : "lives"} left`;
   if (x.coop) return x.coop.result !== "lost" && x.coop.lives > 0 ? kept(x.coop.lives) : null;
   if (x.lead === "teams") {
@@ -672,7 +772,9 @@ export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: num
     return x.cut ? "won · last one standing" : null;
   }
   if (x.lead === "streak") return win.value > 1 ? `won with ${n1(win.value)} right in a row` : null;
-  if (x.lead === "head-to-head" || x.lead === "co-op") return null;
+  // Head to head by its record: what won it, where nobody else won as many (part 15: "You won" said nothing of how).
+  if (x.lead === "head-to-head") return win.wins && x.seats.every((s) => s === win || (s.wins ?? 0) < win.wins!) ? `won with ${n1(win.wins)} ${win.wins === 1 ? "win" : "wins"}` : null;
+  if (x.lead === "co-op") return null;
   const next = x.seats.filter((s) => s.place > 1).reduce<number | null>((m, s) => (m == null || s.value > m ? s.value : m), null);
   const by = next == null ? 0 : win.value - next;
   if (!(by > 0)) return null;
@@ -697,9 +799,16 @@ export function finaleTimesOf(facts: { times?: { times: number; finale: boolean;
   return w ? w.times : null;
 }
 
-export function cardWords(lead: Pick<LeadWords, "chip" | "fact" | "gone">, life: { life: LifeState; line: string }, you: { place: number; tied?: boolean } | null, finaleTimes: number | null = null): { chip: string | null; fact: string; won: boolean } {
+/** "counts double", "counts triple", "counts 1.5×", "counts half": an episode's points, said before it airs. */
+export const countsWords = (times: number): string => `counts ${times === 2 ? "double" : times === 3 ? "triple" : times === 0.5 ? "half" : `${times}×`}`;
+
+/** `next`: the episode to come when its points count more ("Ep 6 counts double · 4.5 points behind Jordan": lane 7 part 17), in the finale's
+ *  own form; never for someone who can't score any more. */
+export function cardWords(lead: Pick<LeadWords, "chip" | "fact" | "gone" | "gap">, life: { life: LifeState; line: string }, you: { place: number; tied?: boolean; /** Nobody else in it: the lead's number is the chip, and nothing is won. */ alone?: boolean } | null, finaleTimes: number | null = null, next: { episode: number; times: number } | null = null): { chip: string | null; fact: string; won: boolean } {
+  // The game's own last episode can be the one it named ("double points on Ep 13"), as the finale it is.
+  const last = finaleTimes ?? next?.times ?? null;
   const over = life.life === "end" || life.life === "archived";
-  const chip = !you || life.life === "before" || life.life === "draft" ? null : over || lead.gone ? placeWords(you.place, !!you.tied && you.place > 1) : lead.chip || null;
+  const chip = !you || life.life === "before" || life.life === "draft" ? null : you.alone && lead.chip ? lead.chip : over || lead.gone ? placeWords(you.place, !!you.tied && you.place > 1) : lead.chip || null;
   const fact =
     life.life === "before" || life.life === "draft"
       ? life.line
@@ -711,11 +820,14 @@ export function cardWords(lead: Pick<LeadWords, "chip" | "fact" | "gone">, life:
             // itself, and the final state runs from the episode before: "Finale counts double" holds all week. The fact whole (lane 7
             // part 6: its first part alone left Nine Lives' "1st" beside the chip "2 lives" and cut The Market's gap); a view that says
             // "Finale next" itself (Home's plate, the Games sheet's show band) drops those words.
-            [finaleTimes ? `Finale counts ${finaleTimes === 2 ? "double" : finaleTimes === 3 ? "triple" : `${finaleTimes}×`}` : "Finale next", lead.fact || null].filter(Boolean).join(" · ")
+            [last ? `Finale ${countsWords(last)}` : "Finale next", (last ? (lead.gap ?? lead.fact).replace(/ points? (?=behind|ahead)/, " ") : lead.fact) || null].filter(Boolean).join(" · ")
+        : over && you?.alone
+          ? lead.fact || "Over"
         : over
           ? cap1(life.line.replace(/ · (?:you were|your team was) .*$/, "").replace(/^Ended Ep \d+ · /, ""))
-          : (lead.gone ?? lead.fact);
-  return { chip, fact, won: over && you?.place === 1 };
+          : // Two facts on a row's one line, so the gap goes without its unit, as the watch along's does ("4.5 behind").
+            (lead.gone ?? [next && you ? `Ep ${next.episode} ${countsWords(next.times)}` : null, (next && you ? (lead.gap ?? lead.fact).replace(/ points? (?=behind|ahead)/, " ") : lead.fact) || null].filter(Boolean).join(" · "));
+  return { chip, fact, won: over && you?.place === 1 && !you.alone };
 }
 
 /** A lead for a game read without its page (a card kept before its lead was): from what its standing says of it. */
@@ -744,28 +856,35 @@ export interface EndIn {
   you: { place: number; tied: boolean; won: boolean } | null;
   how?: string | null;
   second?: string | null;
+  /** You were 2nd and the points left on your bench all season would have made up the gap (bell-night.ts benchHadIt). */
+  bench?: boolean;
+  /** Nobody else in it: the lead's line, said in place of a win. */
+  alone?: string | null;
   coop?: { result?: "won" | "lost" | null } | null;
   teams?: { name: string; place: number; side: string | null; you: boolean }[] | null;
 }
 
 /** A game's end as a push and a bell line (l1-views-shape.md §5: the lock screen cuts a title after a dozen letters, so who won leads,
  *  then the game; lane 7 part 12: the body says how, in Home's words without the "won" the title has said, then your finish): "Jordan won
- *  Lineup League" / "By 8 points · you were 3rd"; "You won The Market" / "By $48 · Alex was 2nd"; "You and Riley tied" / "For 1st in Pool
- *  Party"; "Your team won Tribe Lineup" / "By 6 points"; "The couch lost Together" / "No lives left". */
+ *  Lineup League" / "By 8 points · you were 3rd"; "You won The Market" / "By $48 · Alex was 2nd"; "You and Riley tied in Pool Party" /
+ *  "For 1st"; "Your team won Tribe Lineup" / "By 6 points"; "The couch lost Together" / "No lives left". */
 export function endNotice(game: string, x: EndIn): { title: string; body: string } {
   const how = x.how ? cap1(x.how.replace(/^won (?:· )?(?=by |with |last )/, "")) : null;
   const say = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || "It's over";
   const mine = x.you ? `you were ${placeWords(x.you.place, x.you.tied).toLowerCase()}` : null;
   const after = (lead: string | null, tail: string | null) => say(lead, lead ? tail : tail && cap1(tail));
-  if (x.coop) return x.coop.result === "lost" ? { title: `The couch lost ${game}`, body: "No lives left" } : { title: `The couch won ${game}`, body: say(how) };
+  const we = x.alone != null ? "You" : "The couch";
+  if (x.coop) return x.coop.result === "lost" ? { title: `${we} lost ${game}`, body: "No lives left" } : { title: `${we} won ${game}`, body: say(how) };
+  if (x.alone != null) return { title: `${game} is over`, body: say(x.alone) };
   const win = (x.teams ?? []).find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = (x.teams ?? []).find((r) => r.you) ?? null;
   if (win && me) return me.side === win ? { title: `Your team won ${game}`, body: say(how) } : { title: `${teamNames(x.teams!, win)} won ${game}`, body: after(how, `your team was ${ordinal(teamPlace(x.teams!, me))}`) };
   const others = x.winners.filter((w) => w !== "You").map(first);
-  if (x.you?.won && x.winners.length > 1) return { title: `You and ${andList(others)} tied`, body: `For 1st in ${game}` };
+  if (x.you?.won && x.winners.length > 1) return { title: `You and ${andList(others)} tied in ${game}`, body: "For 1st" };
   if (x.you?.won) return { title: `You won ${game}`, body: after(how, x.second ? `${first(x.second)} was 2nd` : null) };
   if (!others.length) return { title: `${game} is over`, body: say(mine && cap1(mine)) };
   if (others.length > 1) return { title: `${andList(others)} tied in ${game}`, body: say("For 1st", mine) };
+  if (x.bench && mine) return { title: `${others[0]} won ${game}`, body: `${cap1(mine)} · your bench would've won it` };
   return { title: `${others[0]} won ${game}`, body: after(how, mine) };
 }
 
@@ -786,26 +905,36 @@ export const firstNight = (seats: Pick<Seat, "value">[]) => seats.length > 0 && 
 
 // ---------- from today's reads ----------
 
-/** Your side of a cut to come from the seats as they stand (glance.ts's cut line, for the reads that have no glance: the Games row's
- *  hub, the watch along): the bottom `out` of those still in go, so whether you're among them and by how much you're short or safe.
- *  Null when you're out, or nobody or everybody would go. */
-export function cutSide(seats: { value: number; you: boolean; out?: boolean }[], out: number | "half"): { going: boolean; margin: number } | null {
-  const still = seats.filter((s) => !s.out).sort((a, b) => a.value - b.value);
-  const n = out === "half" ? Math.floor(still.length / 2) : out;
-  const me = still.findIndex((s) => s.you);
-  if (me < 0 || n <= 0 || still.length <= n) return null;
-  const going = me < n;
-  return { going, margin: Math.abs(still[me].value - (going ? still[n].value : still[n - 1].value)) };
-}
-
 /** Your season's winner in a game whose calls wait for the finale: the one thing in it to follow till then (lane 5, C13; the hub's too
  *  since lane 7 part 13). */
 export const seasonWinnerWords = (w: { name: string; goesBy?: string | null; out: boolean }): string => `Your pick to win: ${calledOf(w)} · ${w.out ? "out" : "still in"}`;
 /** Whether a lead's fact is that call: it's no gap, so the Games tab's card puts no total before it. Kept beside its words. */
 export const isSeasonWinner = (fact: string): boolean => /^Your pick to win: /.test(fact);
 
+/** An over or under between episodes (lane 7 part 15): your side, then the count you've seen ("You said over 6.5 · idols played: 4 so far");
+ *  once it's past the line the answer is known, though its points wait for the season's end. */
+export const lineWords = (l: { side: "over" | "under"; line: number; n: number; what: string | null }): string => {
+  const count = `${l.what ? `${l.what.charAt(0).toLowerCase()}${l.what.slice(1)}: ` : ""}${n1(l.n)}`;
+  return `You said ${l.side} ${n1(l.line)} · ${l.n > l.line ? `${l.side === "over" ? "right" : "wrong"}, ${count}` : `${count} so far`}`;
+};
+
+/** How a season with nobody else in the game ends: its number and what it's measured against, never a win; a pool on lives, the lives. */
+export function aloneEnd(s: Pick<Seat, "lives" | "out" | "alone">, w: Pick<LeadWords, "line" | "chip" | "fact">): { line: string; chip: string; fact: string } {
+  if (s.lives == null) return { line: w.line, chip: w.chip, fact: w.fact };
+  const left = s.out || !s.lives ? "Out of lives" : `${s.lives} ${s.lives === 1 ? "life" : "lives"} left`;
+  const fact = s.alone ? cap1(s.alone) : left;
+  return { line: s.alone ? `${left} · ${s.alone}` : left, chip: s.out || !s.lives ? "Out" : `${s.lives} ${s.lives === 1 ? "life" : "lives"}`, fact };
+}
+
+/** What someone alone in a game is measured against: the game's own yardstick, else their best night of the ones they've seen. */
+function aloneYard(g: Partial<Pick<GameView, "plays" | "through">>, yard: string | null): string | null {
+  if (yard) return yard;
+  const nights = nightsOf({ through: g.through ?? 0, plays: g.plays }, Object.keys(g.plays?.rows ?? {})[0] ?? "");
+  return bestNightWords(nights, (n) => `Ep ${n}`);
+}
+
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
-export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams" | "cast" | "calls">>): LeadWords {
+export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "twists" | "teams" | "cast" | "calls" | "plays" | "through">>): LeadWords {
   // Lane 5, C13: a game of season calls before a point: no place, your winner and whether they're still in (every view's lead).
   const winner = g.cast && g.calls ? seasonWinnerOf({ page: g.page, cast: g.cast, calls: g.calls }) : null;
   if (winner && !gl.field.some((p) => p.value !== 0)) {
@@ -813,23 +942,25 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
     return { line, chip: winner.out ? "Out" : "Still in", watcher: "Nobody scores till the finale", fact: line };
   }
   // Your side of a cut to come, as glance.ts reads it for the page's plate.
-  const line = gl.lines?.find((l) => l.kind === "cut");
   const me = gl.field.find((p) => p.you && !p.out);
-  const going = !!(me && line?.going?.includes(me.playerId));
-  const cut = line && me ? { going, margin: line.between ? Math.abs(me.value - (going ? line.between[1] : line.between[0])) : null } : null;
+  const next = g.twists?.cut ?? null;
+  const side = cutSide(next?.stand, me?.playerId);
+  const cut = side ? { ...side, after: next?.after ?? null, rule: cutRule(next?.stand, next?.after, next?.out ?? 1) } : null;
   return leadWords({
     cut,
     lead: leadOf(g.page),
     seats: gl.field.map((p) => {
       const side = g.teams?.set ? g.teams.teams.find((t) => t.members.includes(p.playerId)) : null;
-      return { name: p.name, place: p.place, value: p.value, you: p.you, out: p.out, lives: p.lives, record: p.record, side: side ? { id: side.id, points: side.points } : null };
+      return { name: p.name, place: p.place, value: p.value, you: p.you, out: p.out, lives: p.lives, record: p.record, side: side ? { id: side.id, points: side.points } : null, split: p.row?.split ?? null, ...(p.row?.alone !== undefined ? { alone: aloneYard(g, p.row.alone) } : {}) };
     }),
     raceTo: g.page.facts.raceTo,
     next: gl.now.opponent,
     result: g.matchups?.last?.result ?? null,
     match: matchOf(g.matchups, g.table.find((r) => r.you)?.playerId ?? null, (id) => g.table.find((r) => r.playerId === id)?.name ?? null),
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
-    unit: gl.design.value === "lines" ? "lines" : gl.design.value === "calls" ? "calls" : gl.design.value === "worth" ? "worth" : "points",
+    // Roto ranks by roto points (lane 6 part 41: the watch along said "1 point ahead of Cy", where game-glance says "roto points");
+    // Weekly Calls by right calls (lane 5). (Alone, a bank's number is the bank: "1,070", never "1,070 points".)
+    unit: g.page.rank === "roto" ? "roto" : gl.design.value === "lines" ? "lines" : gl.design.value === "calls" ? "calls" : gl.design.value === "worth" ? "worth" : g.page.facts.bank != null && gl.field.length === 1 ? "bank" : "points",
   });
 }
 
@@ -846,7 +977,7 @@ export function glanceHow(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameV
     lead,
     seats: gl.byPlace.map((p) => {
       const side = sideOf(p.playerId);
-      return { place: p.place, value: p.value, lives: p.lives, out: p.out, side: side ? { id: side.id, points: side.points } : null };
+      return { place: p.place, value: p.value, lives: p.lives, out: p.out, side: side ? { id: side.id, points: side.points } : null, ...(p.record ? { wins: p.record.wins } : {}) };
     }),
     coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
     unit: g.page.facts.bank != null ? "bank" : gl.design.value === "lines" || gl.design.value === "calls" || gl.design.value === "worth" ? gl.design.value : "points",
@@ -857,7 +988,7 @@ export function glanceHow(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameV
 }
 
 /** A game's lifecycle and its words, from its production read (the season's episode count where the game has no end of its own). */
-export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher" | "design">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name" | "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
+export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher" | "design">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name" | "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams" | "plays">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
   const life = lifeOf(g, seasonLast);
   const top = gl.byPlace.filter((p) => p.place === 1);
   const you = gl.you;
@@ -869,6 +1000,7 @@ export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher" | "de
     how: life === "end" || life === "archived" ? glanceHow(gl, g) : null,
     winners: top.map((p) => (p.you ? "You" : p.name)),
     you: you ? { place: you.place, tied: gl.byPlace.some((p) => p !== you && p.place === you.place), won: you.place === 1 } : null,
+    alone: you?.row?.alone !== undefined ? aloneEnd({ ...you, alone: aloneYard(g, you.row.alone ?? null) }, glanceLead(gl as GlanceM, g as GameView)) : null,
     ended: g.to ?? g.last ?? g.through,
   });
   return { life, ...words };

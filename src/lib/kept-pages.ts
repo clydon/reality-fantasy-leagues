@@ -14,12 +14,12 @@
  */
 export const PAGE_READS: Readonly<Record<string, number>> = {
   space: 1,
-  games: 1,
-  game: 1,
-  "games-others": 1,
+  games: 3,
+  game: 3,
+  "games-others": 3,
   episodes: 1,
   archive: 1,
-  answers: 1,
+  answers: 2,
   waivers: 1,
   stats: 1,
   // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
@@ -48,24 +48,30 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   chat: 1,
   "chat-badge": 1,
   "couch-games": 1,
-  fill: 1,
-  start: 1,
+  // A sport's game page: which of its week's games a season is on, then the game's card (sport-game-page.tsx).
+  "episode-games": 1,
+  fill: 2,
+  // 2: the word for still being in it, whether anybody leaves, a start where you are (Start a game's first card).
+  start: 2,
 };
 
 /** Home's reads, numbered the same way (kept apart, in localStorage, so Home is there before the first paint). */
 export const HOME_READS: Readonly<Record<string, number>> = {
-  home: 1,
-  "couch-hub": 1,
+  // 4: a move no longer carries the older design's address.
+  home: 4,
+  "couch-hub": 2,
   "on-now": 1,
   "couch-teams": 1,
   "your-teams": 1,
   "my-sports-games": 1,
-  "sports-held": 1,
+  "sports-held": 2,
   "sports-recordings": 1,
-  "sports-results": 1,
-  "sports-week": 1,
-  "sports-schedule": 1,
+  "sports-results": 2,
+  "sports-week": 3,
+  "sports-schedule": 3,
   "league-now": 1,
+  // A pick's own numbers, live, on Home's rows (sports/results.tsx useLiveYards).
+  "matchup-game": 1,
   "league-art": 1,
   "listings-week": 1,
   profile: 1,

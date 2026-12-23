@@ -142,7 +142,9 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
   // place points, by the engine's own rule (EliminationOrderScoringStrategy.castawayPoints) on the season as it stood after it.
   if ((StateLogic.gameOf(view) as { score?: { by?: string } }).score?.by === "place") return placeWeeks(view, eps);
   const points: Record<string, number[]> = {};
-  for (const c of view.castaways) points[c.id] = eps.map(() => 0);
+  // Only who could be picked here, and anyone on a team (the live test of 12-22: a draft of one game's two teams listed the league's 530).
+  const inPool = StateLogic.PoolLogic.test(view);
+  for (const c of view.castaways) if (inPool(c) || c.ownerIds?.length) points[c.id] = eps.map(() => 0);
   const add = (id: string, i: number, p: number) => {
     const row = (points[id] ??= eps.map(() => 0));
     row[i] = StateLogic.roundPoints(row[i] + p);
@@ -157,7 +159,7 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
   eps.forEach((ep, i) => {
     const stats = StateLogic.StatsLogic.scored(view, ep);
     if (stats) {
-      for (const m of stats) add(m.castawayId, i, m.points);
+      for (const m of stats) if (points[m.castawayId]) add(m.castawayId, i, m.points);
       return;
     }
     shows = true;

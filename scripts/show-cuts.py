@@ -1,14 +1,71 @@
-# The person cut out of each show's header picture (scripts/show-cuts.js runs this; docs/PLAN-hub.md, slice 6). Reads a JSON list on stdin,
-# [{"id", "name", "file"}], and prints one, [{"id", "x", "top", "crowd", "cover"} or {"id", "none": why}]; the pictures go beside each file:
+# The person cut out of one show's header picture (scripts/show-cuts.js runs this, once a picture; docs/PLAN-hub.md, slice 6). Reads JSON on
+# stdin, {"id", "name", "file"}, and prints {"id", "x", "top", "crowd", "cover"} or {"id", "none": why}; the pictures go beside the file:
 #   <file>.near.webp   the person alone, clear everywhere else
 #   <file>.far.webp    what's behind them filled in from what's round it, clear past their edge: laid over the picture it takes them out of it
-# Both are as big as the picture itself, so one place on the page is right for all three.
+#   <file>.matte.png   who the model saw, kept so that anything measured from it can be measured again without the model
+# The first two are as big as the picture itself, so one place on the page is right for all three.
 #
-# Needs numpy, opencv-python, pillow and onnxruntime (any flavour), and BiRefNet as rembg downloads it
-# (~/.rembg/models/birefnet-general/birefnet-general.onnx, 930 MB; --model=<file> for another). A few seconds a picture on a graphics card.
+# What it takes: 6.7 GB at its peak for one picture (measured 2026-12-23, whatever the picture's size: the model always sees 1024 by 1024), about a
+# minute and a half, one thread, on the processor. It can't be made smaller: this model's last layers look up millions of places in the picture, and
+# the file it comes in writes every lookup out as a list. Left to itself it took 14 and 28 GB and the PC stopped other programs, and on the graphics
+# card it ran that out too. So it's held here (Windows): no more than MOST in all, or it stops; no more than REAL of the PC's real memory, so what it
+# pushes out to disk is its own; and it doesn't start without twice each free. `--need` says all that and stops.
+#
+# Needs numpy, opencv-python, pillow and onnxruntime, and BiRefNet as rembg downloads it (~/.rembg/models/birefnet-general/birefnet-general.onnx,
+# 930 MB; --model=<file> for another).
+import ctypes
 import json
 import os
 import sys
+
+MOST, REAL = 7.5, 2.0
+
+
+def free():
+    """Free: real memory, and room for more in all (GB); None where this can't say."""
+    if os.name != "nt":
+        return None
+
+    class Status(ctypes.Structure):
+        _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(k, ctypes.c_ulonglong) for k in ("real", "real_free", "all", "all_free", "v", "v_free", "x")]
+
+    s = Status(size=ctypes.sizeof(Status))
+    ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(s))
+    return s.real_free / 2**30, s.all_free / 2**30
+
+
+def hold():
+    """This process held to MOST and REAL, before anything big is loaded."""
+    from ctypes import wintypes as w
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("a", ctypes.c_int64), ("b", ctypes.c_int64), ("flags", w.DWORD), ("lo", ctypes.c_size_t), ("hi", ctypes.c_size_t), ("n", w.DWORD), ("mask", ctypes.c_size_t), ("p", w.DWORD), ("s", w.DWORD)]
+
+    class Limits(ctypes.Structure):
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("process", ctypes.c_size_t), ("job", ctypes.c_size_t), ("peak", ctypes.c_size_t), ("peaks", ctypes.c_size_t)]
+
+    k.CreateJobObjectW.restype = k.GetCurrentProcess.restype = w.HANDLE
+    k.SetInformationJobObject.argtypes = [w.HANDLE, ctypes.c_int, ctypes.c_void_p, w.DWORD]
+    k.AssignProcessToJobObject.argtypes = [w.HANDLE, w.HANDLE]
+    k.SetProcessWorkingSetSizeEx.argtypes = [w.HANDLE, ctypes.c_size_t, ctypes.c_size_t, w.DWORD]
+    job, me, limits = k.CreateJobObjectW(None, None), k.GetCurrentProcess(), Limits()
+    limits.basic.flags, limits.process = 0x100, int(MOST * 2**30)
+    held = k.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)) and k.AssignProcessToJobObject(job, me)
+    if not held or not k.SetProcessWorkingSetSizeEx(me, 50 << 20, int(REAL * 2**30), 4 | 2):
+        sys.exit("couldn't be held to its memory, so it didn't start")
+
+
+room = free()
+short = room and (room[0] < 2 * REAL or room[1] < 2 * MOST)
+print(f"Each picture needs up to {MOST} GB, {REAL:g} of it real memory, and won't start without twice that free" + (f": {room[1]:.0f} and {room[0]:.1f} GB are{', which is not enough. Close something first' if short else ''}" if room else ""), file=sys.stderr)
+if short:
+    sys.exit(3)
+if "--need" in sys.argv:
+    sys.exit(0)
+if os.name == "nt":
+    hold()
 
 import cv2
 import numpy as np
@@ -21,6 +78,7 @@ MODEL = arg.get("model") or os.path.expanduser("~/.rembg/models/birefnet-general
 # How the page sets it (src/new/hub/channels/stage.tsx): the picture 1.2 of 640 px tall, what matters at 52% of a 390 px phone; the name from
 # 88 px down, 16 px in on either side, "The" small above it; their head from three tenths of the way down its letters.
 H, PHONE, SIDE, NAME, THE = 640 * 1.2, 390, 16, 88, 24
+CROWD = 640  # a crowd's picture is set smaller, for more of them
 DOWN = 0.3
 
 
@@ -65,7 +123,9 @@ def hides(a, name, x, top):
 
 def cut(session, one):
     im = Image.open(one["file"]).convert("RGB")
-    a = np.clip((matte(session, im) - 0.25) / 0.6, 0, 1)
+    raw = matte(session, im)
+    Image.fromarray((raw * 255).astype("uint8")).save(one["file"] + ".matte.png")
+    a = np.clip((raw - 0.25) / 0.6, 0, 1)
     h, w = a.shape
     solid = a > 0.6
     rows = np.where(solid.sum(axis=1) > w * 0.008)[0]
@@ -79,6 +139,10 @@ def cut(session, one):
     crowd = bool(cols[-1] - cols[0] > w * 0.7)
     if crowd:
         x = float(cols[0] + cols[-1]) / 2
+        # Their heads are where the tops of those in the phone's part of it are, not the tall hat at the picture's far end.
+        half = PHONE / CROWD * h / 2
+        seen = solid[:, int(max(0, x - half)) : int(x + half)]
+        top = int(np.where(seen.sum(axis=1) > seen.shape[1] * 0.06)[0][0])
     x, top = x / w, top / h
     where = {"x": round(x, 3), "top": round(top, 3), "crowd": crowd, "cover": round(hides(a, one["name"], x, top), 2)}
     if crowd:
@@ -92,13 +156,12 @@ def cut(session, one):
     return where
 
 
-todo = json.load(sys.stdin)
-have = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider") if p in ort.get_available_providers()]
-session = ort.InferenceSession(MODEL, providers=have)
-out = []
-for one in todo:
-    try:
-        out.append({"id": one["id"], **cut(session, one)})
-    except Exception as e:
-        out.append({"id": one["id"], "none": f"{type(e).__name__}: {e}"[:200]})
-print(json.dumps(out))
+one = json.load(sys.stdin)
+how = ort.SessionOptions()
+how.intra_op_num_threads = how.inter_op_num_threads = 1
+how.enable_cpu_mem_arena = how.enable_mem_pattern = False
+try:
+    out = cut(ort.InferenceSession(MODEL, how, providers=["CPUExecutionProvider"]), one)
+except Exception as e:
+    out = {"none": f"{type(e).__name__}: {e}"[:200]}
+print(json.dumps({"id": one["id"], **out}))

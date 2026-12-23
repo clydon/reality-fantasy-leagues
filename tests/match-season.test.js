@@ -7,7 +7,7 @@ const path = require("path");
 // "@db": season-decisions.ts reaches db/ through push-events.ts and hub-standing.ts (answer-points.ts, @db/format-timeline.js).
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const StateLogic = require("../src/lib/game/state-logic.js");
-const { applyResearchDecisions } = jiti("../src/lib/server/episode-research-apply.ts");
+const { ownResultsIn } = require("./fixtures/own-results.js");
 const { syncLeagueDecisions } = jiti("../src/lib/server/season-decisions.ts");
 const { ownResults } = jiti("../src/lib/game/decision-apply.ts");
 
@@ -55,6 +55,8 @@ function fakeClient(world) {
       if (q.includes("FROM season_cast sc")) return { rows: [] };
       if (/^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT)/.test(q)) return { rows: [] };
       if (q.startsWith("SELECT id, name FROM season_cast WHERE season_id")) return { rows: [] };
+      // A game on no couch's own copy has no moments of its own (own-settled.ts).
+      if (q.includes("FROM leagues l JOIN rulebooks r")) return { rows: [] };
       throw new Error("unexpected query: " + q.slice(0, 120));
     },
   };
@@ -70,7 +72,7 @@ test("a game's own results beyond the season's come out; the season's, found the
   const s = league();
   const [t1, t2] = types(s);
   // This game's commissioner applied research of its own: Ada out, Grace and Alan scoring.
-  applyResearchDecisions(s, 1, [
+  ownResultsIn(s, 1, [
     { kind: "elimination", castawayName: "Ada Lovelace", method: "Voted Out" },
     { kind: "event", castawayName: "Grace Hopper", eventType: t1 },
     { kind: "event", castawayName: "Alan Turing", eventType: t2 },
@@ -100,7 +102,7 @@ test("a game's own results beyond the season's come out; the season's, found the
 test("who went home stays where the season hasn't settled it; it comes out once the season says someone else", async () => {
   const s = league();
   const [t1] = types(s);
-  applyResearchDecisions(s, 1, [
+  ownResultsIn(s, 1, [
     { kind: "elimination", castawayName: "Ada Lovelace", method: "Voted Out" },
     { kind: "event", castawayName: "Grace Hopper", eventType: t1 },
   ]);
@@ -124,7 +126,7 @@ test("a kind the season says nothing about stays: a tribe swap only the game has
   const toka = s.tribes.find((t) => t.name === "Toka");
   const ep = StateLogic.ensureEpisodeNumber(s, 1, false);
   StateLogic.addGroupChange(s, ep.id, s.castaways[0].id, toka.id);
-  applyResearchDecisions(s, 1, [{ kind: "event", castawayName: "Alan Turing", eventType: t1 }]);
+  ownResultsIn(s, 1, [{ kind: "event", castawayName: "Alan Turing", eventType: t1 }]);
   // The season has a moment for Grace and nothing about groups.
   const world = { decisions: [decision("d-grace", "event", "Grace Hopper", { event_type: t1 })], ledger: new Map(), changes: [] };
   await syncLeagueDecisions(fakeClient(world), "league-a", s, { match: [1] });
@@ -135,7 +137,7 @@ test("a kind the season says nothing about stays: a tribe swap only the game has
 test("without `match`, a game's own results are left alone", async () => {
   const s = league();
   const [t1, t2] = types(s);
-  applyResearchDecisions(s, 1, [{ kind: "event", castawayName: "Alan Turing", eventType: t2 }]);
+  ownResultsIn(s, 1, [{ kind: "event", castawayName: "Alan Turing", eventType: t2 }]);
   const world = { decisions: [decision("d-grace", "event", "Grace Hopper", { event_type: t1 })], ledger: new Map(), changes: [] };
   await syncLeagueDecisions(fakeClient(world), "league-a", s);
   assert.deepEqual(said(s), [`${t1} Grace`, `${t2} Alan`].sort());

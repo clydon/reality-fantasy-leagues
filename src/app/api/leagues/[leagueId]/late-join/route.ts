@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { notifyLateJoinerStarted } from "@/lib/server/push-events";
@@ -43,5 +43,5 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ leagueI
   await followLeagueProgress(user.id, leagueId);
   const name = StateLogic.getPlayer(state, playerId)?.name || (user as { username?: string | null }).username || user.name;
   notifyLateJoinerStarted(leagueId, name, start);
-  return NextResponse.json(state);
+  return saved(req);
 });

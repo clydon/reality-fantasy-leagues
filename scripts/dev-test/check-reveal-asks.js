@@ -1,9 +1,9 @@
 // Dev-only check: every Reveal asks first, and one tap writes once (the code review of 2026-12-18, findings 3 and 7). On
 // pace-night-fixture.js's world (casey, --games Survival Pools at their own pace, every pick in for the next episode), at --width:
-//   - a game's page: its "I've watched Ep 4 · Reveal" opens the ask ([data-reveal-ask]) and writes nothing; Not yet closes it, still
+//   - a game's page: its "I've seen it" (beside Watch Episode 4) opens the ask ([data-reveal-ask]) and writes nothing; Not yet closes it, still
 //     nothing written (before the fix it revealed on the tap). Its line counts the games its reveal carries: "your 2 games" with
-//     both linked, "this game" (its own page says which) once the first is unlinked (the second review, 2026-12-18: it counted both either way).
-//   - Tonight: the control's Reveal opens the ask; Yes tapped twice in one frame writes once (one POST /catchup, before the fix two),
+//     both linked, the game's name once the first is unlinked (the second review, 2026-12-18: it counted both either way).
+//   - Tonight: the control's I've seen it opens the ask; Yes tapped twice in one frame writes once (one POST /catchup, before the fix two),
 //     and every game ends on the episode.
 // Then on night-fixture.js's world (jordan behind, Ep 6's results in, Couch Cup's waivers waiting on it): a game page's waivers moment
 // "Seen Ep 6" ([data-waiver-reveal], BACKLOG 524) opens the airing reveal's ask, writing and opening nothing; so does Your moves' "Have
@@ -14,10 +14,11 @@
 // only put ?page=reveal on the game page's address, where no reveal is mounted).
 // Then on new-fixture.js's world (sam behind: seen 3, results through 5), every other way to the reveal asks first and writes nothing
 // before Yes (the third review, 2026-12-18): a link straight to the reveal (?page=reveal&ep=4: a push, anything that didn't ask); Home's
-// plate; a game page's airing Reveal (it opened the reveal at once); Your moves' "Reveal Episode 4 first" on a game's page, whose Yes
-// then plays the reveal on Tonight; the reveal's own "Reveal Episode 5" at its end; the watch along's "Reveal Episode 5" at its end; and
+// plate (Watch Episode N, to Tonight, never the reveal; one behind, Seen it? is under Watch there); the bar's Seen it; a game page's airing I've seen it (it opened the reveal at once); Your
+// moves' "Episode 4 comes first" on a game's page, whose Yes
+// then plays the reveal on Tonight; the reveal's own end, "Watch Episode 5" (the watch along, no reveal); the watch along's "Reveal Episode 5" at its end; and
 // the catch-up sheet's "I've watched it · Reveal Episode 2" (kat, new on the couch, catching up in the pool at live pace); and the Chat
-// tab's fold, "Reveal Ep 4" (the review of the three asks, 2026-12-19, finding 4: it played and wrote on the tap).
+// tab's fold, "I've seen Ep 4" (the review of the three asks, 2026-12-19, finding 4: it played and wrote on the tap).
 // The review of the three asks, in the pace world: Tonight's own-pace ask counts the games its write carries beyond its own-pace ones
 // (catchUp.along, served with a linked game at live pace), and hedges where a read can't say (finding 1); a refused write says why at
 // once, the reads after it slow (finding 3: it waited on them).
@@ -112,13 +113,13 @@ async function main() {
 
     // A game's page: the reveal asks, and Not yet writes nothing.
     await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${w.ids[0]}`, { waitUntil: "load" });
-    const reveal = b.page.getByRole("button", { name: /I've watched .* Reveal/ }).first();
+    const reveal = b.page.locator("[data-week-reveal]").first();
     await reveal.waitFor({ timeout: 60000 });
     await reveal.click();
     const ask = b.page.locator("[data-reveal-ask]");
     const asked = await ask.waitFor({ timeout: 5000 }).then(() => true, () => false);
     await b.page.waitForTimeout(1500);
-    check(asked && !writes.length, "a game's page: Reveal asks first, nothing written", { asked, writes: writes.length, marks: await marks() });
+    check(asked && !writes.length, "a game's page: I've seen it asks first, nothing written", { asked, writes: writes.length, marks: await marks() });
     if (asked) {
       await b.page.locator("[data-reveal-no]").first().click();
       await b.page.waitForTimeout(1000);
@@ -142,7 +143,7 @@ async function main() {
     await pool.query("UPDATE leagues SET group_id = NULL WHERE id = $1", [w.ids[0]]);
     try {
       line = await lineOf();
-      check(line === "Its results play next in this game.", "a game's page, not linked to the other: the ask says this game alone", line);
+      check(/^Its results play next in (?!your )[^,]+\.$/.test(line ?? ""), "a game's page, not linked to the other: the ask names this game alone", line);
     } finally {
       await pool.query("UPDATE leagues SET group_id = $2 WHERE id = $1", [w.ids[0], named[0].group_id]);
     }
@@ -152,7 +153,7 @@ async function main() {
     await b.page.route("**/api/seasons/*/games**", unknown);
     try {
       line = await lineOf();
-      check(!!line && line !== "Its results play next in this game." && /^Its results play next in .+, and maybe in your other games on Episode \d+\.$/.test(line), "a game's page, its read unable to say what the reveal carries: never this game alone", line);
+      check(!!line && /^Its results play next in .+, and maybe in your other games on Episode \d+\.$/.test(line), "a game's page, its read unable to say what the reveal carries: never this game alone", line);
     } finally {
       await b.page.unroute("**/api/seasons/*/games**", unknown);
       await b.page.unroute("**/api/screen**", readsAlone);
@@ -168,15 +169,14 @@ async function main() {
     try {
       await b.page.goto(b.BASE + `/show/${w.seasonId}/game/${w.ids[0]}`, { waitUntil: "load" });
       await reveal.waitFor({ timeout: 60000 });
-      const label = ((await reveal.textContent()) || "").trim();
       await reveal.click();
       const answered = b.page.waitForResponse((r) => r.request().method() === "POST" && /\/catchup$/.test(new URL(r.url()).pathname), { timeout: 30000 });
       await b.page.locator("[data-reveal-yes]").first().click();
       const status = await answered.then((r) => r.status(), () => null);
-      // Neither its Reveal nor its "Revealing…": the read since the 409 has the page past the episode.
-      const movedOn = await b.page.waitForFunction((t) => ![...document.querySelectorAll("button")].some((x) => ((x.textContent || "").trim() === t) || /^Revealing/.test((x.textContent || "").trim())), label, { timeout: 10000 }).then(() => true, () => false);
+      // Neither Watch that episode nor its "Revealing…": the read since the 409 has the page past the episode.
+      const movedOn = await b.page.waitForFunction((n) => !document.querySelector(`[data-watch-next="${n}"]`) && ![...document.querySelectorAll("button")].some((x) => /^Revealing/.test((x.textContent || "").trim())), w.episode, { timeout: 10000 }).then(() => true, () => false);
       const at = await marks();
-      check(status === 409 && movedOn && at.every((n) => n === w.episode), `a game's page: Ep ${w.episode} written, its answer a 409: it reads again and moves on from "${label}"`, { status, movedOn, marks: at });
+      check(status === 409 && movedOn && at.every((n) => n === w.episode), `a game's page: Ep ${w.episode} written, its answer a 409: it reads again and moves on from it`, { status, movedOn, marks: at });
     } finally {
       await b.page.unroute("**/catchup", answeredRefused);
       for (const r of keptStates) await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [r.id, r.state]);
@@ -213,7 +213,7 @@ async function main() {
         await b.page.unroute("**/api/screen**", readsAlone);
       }
     }
-    // And "Have you started Ep N?" (a move not made: the picks served as open), whose Yes is the same write: it names the same games
+    // And the ask with a move not made (the picks served as open: "Your pick for it isn't in"), whose Yes is the same write: it names the same games
     // (it named none).
     {
       const open = alongServed((g) => {
@@ -229,7 +229,7 @@ async function main() {
         await go.click();
         const reach = b.page.locator("[data-pace-ask] [data-pace-reach]").first();
         const said = (await reach.waitFor({ timeout: 5000 }).then(() => reach.innerText(), () => null))?.trim() ?? null;
-        check(said === `Its results play next in your ${GAMES + 1} games.`, `Tonight's "Have you started" ask, a move not made: "Its results play next in your ${GAMES + 1} games."`, said);
+        check(said === `Its results play next in your ${GAMES + 1} games.`, `Tonight's ask with a move not made: "Its results play next in your ${GAMES + 1} games."`, said);
         await b.page.keyboard.press("Escape");
       } finally {
         await b.page.unroute("**/api/seasons/*/games**", open);
@@ -266,13 +266,13 @@ async function main() {
       }
     }
 
-    // Tonight: the control's Reveal asks; Yes twice in one frame is one write.
+    // Tonight: the control's I've seen it asks; Yes twice in one frame is one write.
     writes.length = 0;
     await b.page.goto(b.BASE + `/show/${w.seasonId}/tonight`, { waitUntil: "load" });
     await b.page.locator("[data-progress-pace]").first().waitFor({ timeout: 60000 });
     await b.page.locator("[data-progress-pace]").first().click();
     const askedHere = await ask.waitFor({ timeout: 5000 }).then(() => true, () => false);
-    check(askedHere && !writes.length, "Tonight: Reveal asks first, nothing written", { asked: askedHere, writes: writes.length });
+    check(askedHere && !writes.length, "Tonight: I've seen it asks first, nothing written", { asked: askedHere, writes: writes.length });
     await b.page.evaluate(() => {
       const yes = document.querySelector("[data-reveal-yes]");
       yes?.click();
@@ -400,17 +400,16 @@ async function everyOtherWay(pool) {
     // Whether a reveal is up, by its visibility (a sheet open over it marks it aria-hidden; the own-pace reveal has the same label).
     const overlayUp = async () => b.page.evaluate(() => [...document.querySelectorAll('[aria-label="The reveal"]')].some((el) => getComputedStyle(el).visibility === "visible"));
     const sheetOf = (n) => b.page.locator(`[data-watched-sheet="${n}"]`).first();
-    // Asks, nothing written or played (the reveal under it only where it was up already: its own next one); Not yet closes it, still
-    // nothing.
-    const asksFirst = async (label, n, { inReveal = false } = {}) => {
+    // Asks, nothing written or played; Not yet closes it, still nothing.
+    const asksFirst = async (label, n) => {
       const was = await where(sam);
       const asked = await sheetOf(n).waitFor({ timeout: 30000 }).then(() => true, () => false);
       await b.page.waitForTimeout(1200);
-      check(asked && !writes.length && (await where(sam)) === was && (await overlayUp()) === inReveal, `${label}: asks first, nothing written or played`, { asked, writes, was, now: await where(sam) });
+      check(asked && !writes.length && (await where(sam)) === was && !(await overlayUp()), `${label}: asks first, nothing written or played`, { asked, writes, was, now: await where(sam) });
       if (!asked) return;
       await b.page.locator("[data-watched-no]").first().click();
       await b.page.waitForTimeout(1200);
-      check(!(await sheetOf(n).isVisible().catch(() => false)) && !writes.length && (await where(sam)) === was && (await overlayUp()) === inReveal, `${label}: Not yet closes it, nothing written`, { writes });
+      check(!(await sheetOf(n).isVisible().catch(() => false)) && !writes.length && (await where(sam)) === was && !(await overlayUp()), `${label}: Not yet closes it, nothing written`, { writes });
     };
 
     // A link straight to the reveal (a push, anything that didn't ask): the ask over Tonight, never the reveal.
@@ -418,35 +417,49 @@ async function everyOtherWay(pool) {
     await asksFirst("a link to Ep 4's reveal", 4);
     check(!/[?&]page=reveal/.test(b.page.url()), "a link's Not yet: the reveal's gone from the address", b.page.url());
 
-    // Home's plate: "Reveal the results" goes to the show, where it asks.
+    // Home's plate, two behind: Watch Episode 4, to Tonight itself, nothing asked, played or written (one behind it asks: below).
     await b.page.goto(b.BASE + "/", { waitUntil: "load" });
     const plate = b.page.locator('[data-upnext-plate="reveal"]').first();
     if (await plate.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
+      const said = ((await plate.textContent()) || "").replace(/\s+/g, " ");
       await plate.click();
-      await b.page.waitForURL(/page=reveal/, { timeout: 30000 }).catch(() => {});
-      await asksFirst("Home's plate", 4);
-    } else check(false, "Home shows the reveal's plate");
+      const there = await b.page.locator('[data-start-go="4"]').waitFor({ timeout: 30000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(1200);
+      check(/Watch Ep(isode)? 4/.test(said) && there && !/page=reveal/.test(b.page.url()) && !(await sheetOf(4).isVisible().catch(() => false)) && !writes.length && !(await overlayUp()), "Home's plate, two behind: Watch Episode 4, to Tonight, nothing played or written", { said, url: b.page.url(), writes });
+    } else check(false, "Home shows sam's plate");
 
-    // The review of the three asks, finding 4: the Chat tab's fold (riley and jordan talking since Ep 4 aired) and its "Reveal Ep 4":
+    // The review of the three asks, finding 4: the Chat tab's fold (riley and jordan talking since Ep 4 aired) and its "I've seen Ep 4":
     // asks first (it played and wrote on the tap).
     await b.page.goto(b.BASE + `/show/${sid}/chat`, { waitUntil: "load" });
     const foldReveal = b.page.locator("[data-fold-reveal]").first();
     if (await foldReveal.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
       const n = Number(((await foldReveal.textContent()) || "").match(/(\d+)\s*$/)?.[1]);
       await foldReveal.click();
-      await asksFirst("the chat fold's Reveal", n);
-    } else check(false, "the Chat tab's fold offers its Reveal");
+      await asksFirst("the chat fold's I've seen it", n);
+    } else check(false, "the Chat tab's fold offers I've seen it");
 
-    // A game page's airing Reveal (the lineup's: its Episode 4 lineup locked, so the page's own "Reveal Ep 4").
+    // The bar on the show's other tabs: Seen it, beside Watch Ep 4 (two behind: the one-at-a-time guard).
+    await b.page.goto(b.BASE + `/show/${sid}/games`, { waitUntil: "load" });
+    const barSeen = b.page.locator('[data-progress-compact] [data-progress-seen="4"]').first();
+    if (await barSeen.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
+      const was = await where(sam);
+      await barSeen.click();
+      const asked = await b.page.locator('[data-step-guard="4"]').waitFor({ timeout: 10000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(1200);
+      check(asked && !writes.length && (await where(sam)) === was && !(await overlayUp()), "the bar's Seen it: asks first, nothing written or played", { asked, writes });
+      if (asked) await b.page.locator("[data-step-guard-no]").first().click();
+    } else check(false, "the bar on Games offers Seen it, Episode 4");
+
+    // A game page's airing I've seen it (the lineup's: its Episode 4 lineup locked, so the page's own, beside Watch Episode 4).
     await b.page.goto(b.BASE + `/show/${sid}/game/${L.lineup}`, { waitUntil: "load" });
     const pageReveal = b.page.locator("[data-week-reveal] button, [data-behind-alert] [data-week-reveal]").first();
     if (await pageReveal.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
       await pageReveal.click();
-      await asksFirst("a game page's airing Reveal", 4);
+      await asksFirst("a game page's airing I've seen it", 4);
       check(new URL(b.page.url()).pathname.endsWith(`/game/${L.lineup}`), "a game page's Not yet: still on the game's page", b.page.url());
-    } else check(false, "the lineup's page offers its Reveal");
+    } else check(false, "the lineup's page offers I've seen it");
 
-    // Your moves' "Reveal Episode 4 first" on the pool's page: asks; Yes plays the reveal on Tonight, unasked again. It shows only while
+    // Your moves' "Episode 4 comes first" on the pool's page: its I've seen it asks; Yes plays the reveal on Tonight, unasked again. It shows only while
     // the pick for an episode you haven't revealed is still open (since the pick ahead, BACKLOG 448, sam's Ep 4 pick reads Locked), so
     // the pool's Ep 4 is held open past its airing here, as an episode on now is (openPastAir).
     const { rows: ps } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.pool]);
@@ -457,7 +470,7 @@ async function everyOtherWay(pool) {
     const first = b.page.locator('[data-reveal-first="4"]').first();
     if (await first.waitFor({ timeout: 30000 }).then(() => true, () => false)) {
       await first.click();
-      await asksFirst("Reveal Episode 4 first", 4);
+      await asksFirst("Episode 4 comes first", 4);
       await first.click();
       await sheetOf(4).waitFor({ timeout: 10000 });
       await b.page.locator("[data-watched-yes]").first().click();
@@ -465,8 +478,8 @@ async function everyOtherWay(pool) {
       const plays = await b.page.locator('[aria-label="The reveal"] [data-beat]').first().waitFor({ timeout: 30000 }).then(() => true, () => false);
       await b.page.waitForTimeout(2000);
       check(landed && plays && !(await sheetOf(4).isVisible().catch(() => false)) && (await where(sam)) === "4,4,4|4", "its Yes plays Ep 4's reveal on Tonight, unasked again, and writes it", { url: b.page.url(), plays, now: await where(sam) });
-      // The reveal's own next one, at its end: asks before Ep 5 plays.
-      const next = b.page.locator('[data-reveal-next="5"]').first();
+      // The reveal's own next one, at its end: Ep 5 to watch, never its results (docs/design-round/partway-spec.md).
+      const next = b.page.locator('[aria-label="The reveal"] [data-watch-next="5"]').first();
       for (let i = 0; i < 24 && !(await next.isVisible().catch(() => false)); i++) {
         const skip = b.page.locator('[aria-label="The reveal"] button', { hasText: /^\s*Skip\s*$/ }).first();
         if (await skip.isVisible().catch(() => false)) await skip.click();
@@ -475,22 +488,35 @@ async function everyOtherWay(pool) {
       if (await next.isVisible().catch(() => false)) {
         writes.length = 0;
         await next.click();
-        await asksFirst("the reveal's own Reveal Episode 5", 5, { inReveal: true });
-        check(await next.isVisible().catch(() => false), "its Not yet: back on the reveal's end");
-        // Its Yes plays Ep 5 in the same place, once (a reveal opened by a link moves on: it stayed on the link's episode).
-        await next.click();
-        await sheetOf(5).waitFor({ timeout: 10000 });
-        await b.page.locator("[data-watched-yes]").first().click();
-        const on5 = await b.page.waitForFunction(() => !document.querySelector('[data-reveal-next="5"]') && !!document.querySelector('[aria-label="The reveal"] [data-beat]'), null, { timeout: 30000 }).then(() => true, () => false);
-        await b.page.waitForTimeout(2500);
-        check(on5 && writes.length === 1 && (await where(sam)) === "5,5,5|5", "its Yes plays Ep 5's reveal in place, one write", { writes, now: await where(sam) });
-      } else check(false, "the reveal of Ep 4 ends on Reveal Episode 5");
-    } else check(false, "the pool's page says Reveal Episode 4 first");
+        const on5 = await b.page.waitForURL((u) => u.searchParams.get("page") === "watch" && u.searchParams.get("ep") === "5", { timeout: 20000 }).then(() => true, () => false);
+        await b.page.waitForTimeout(2000);
+        check(on5 && !writes.length && !(await overlayUp()) && (await where(sam)) === "4,4,4|4", "the reveal's end: Watch Episode 5 opens the watch along, nothing revealed", { url: b.page.url(), writes, now: await where(sam) });
+      } else check(false, "the reveal of Ep 4 ends on Watch Episode 5");
+    } else check(false, "the pool's page says Episode 4 comes first");
 
-    // Back to Ep 4 for what's left (sam's marks only: his seat isn't a late joiner's, so nothing else moved).
+    // At Ep 4 for what's left, no Not yet kept (leaving the reveal's end says one).
     await b.page.goto(b.BASE + `/show/${sid}/games`, { waitUntil: "load" });
     await pool.query("UPDATE league_memberships SET results_seen_through = 4 WHERE league_id = ANY($1::uuid[]) AND user_id = $2", [ids, sam]);
-    await pool.query("UPDATE show_follows SET seen_through = 4, early_seen = NULL WHERE user_id = $1 AND season_id = $2", [sam, sid]);
+    await pool.query("UPDATE show_follows SET seen_through = 4, early_seen = NULL, not_yet = NULL WHERE user_id = $1 AND season_id = $2", [sam, sid]);
+
+    // Home's plate, one behind: Watch Episode 5, to Tonight, where Seen it? is under Watch. (Home keeps its last answer for a minute: opened
+    // again until it has the new mark.)
+    writes.length = 0;
+    let has5 = false;
+    for (let i = 0; i < 9 && !has5; i++) {
+      await b.page.goto(b.BASE + "/", { waitUntil: "load" });
+      has5 = await b.page.waitForFunction(() => /Watch Ep(isode)? 5/i.test(document.querySelector('[data-upnext-plate="reveal"]')?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false);
+    }
+    if (has5) {
+      await plate.click();
+      const asked = await b.page.locator('[data-seen-it="5"]').waitFor({ timeout: 30000 }).then(() => true, () => false);
+      await b.page.waitForTimeout(1200);
+      const under = await b.page.evaluate(() => {
+        const [watch, ask] = [document.querySelector('[data-start-go="5"]'), document.querySelector('[data-seen-it="5"]')];
+        return !!watch && !!ask && !!(watch.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING);
+      });
+      check(asked && under && !/page=reveal/.test(b.page.url()) && !writes.length && !(await overlayUp()), "Home's plate, one behind: Tonight, Seen it? under Watch Episode 5, nothing written or played", { asked, under, url: b.page.url(), writes });
+    } else check(false, "Home, one behind: Watch Episode 5");
 
     // The watch along's end: its "Reveal Episode 5" asks (sam has seen 4; 5's results are in).
     writes.length = 0;

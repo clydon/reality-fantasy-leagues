@@ -16,14 +16,20 @@ work="$(cd "$out" && pwd)/work-$rev"
 rm -rf "$work" && mkdir -p "$work"
 git archive --format=tar.gz -o "$work/src.tgz" HEAD
 [ -n "$settings" ] && cp "$settings" "$work/build.env"
+# The front page's pictures: the shows' own, so not in the repo, which is public (scripts/front/live.js). Said here if they aren't as they should be, before
+# twenty minutes of building.
+front="${FRONT_PICTURES:-$HOME/.gys/front-page}"
+if grep -q "^const FRONT_PAGE = true" scripts/play/build.js; then
+  node scripts/front/live.js check
+  mkdir -p "$work/front" && cp -r "$front/." "$work/front/"
+fi
 # Docker on Windows wants a Windows path for the folder it shares.
 host_work="$work"; command -v cygpath >/dev/null && host_work="$(cygpath -w "$work")"
 MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" \
-  -e NEXT_OUTPUT=standalone -e NEXT_TARGET_ARCH="$arch" -e NEXT_TELEMETRY_DISABLED=1 node:24-bookworm bash -ec '
+  -e NEXT_OUTPUT=standalone -e NEXT_TELEMETRY_DISABLED=1 node:24-bookworm bash -ec '
   mkdir -p /app && tar -xzf /work/src.tgz -C /app && cd /app
   [ -f /work/build.env ] && cp /work/build.env .env.production.local
   npm ci --no-audit --no-fund --loglevel=error
-  node db/fetch-embedding-model.js
   npx next build
   rm -f .env.production.local
   s=.next/standalone
@@ -33,13 +39,16 @@ MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" 
   mkdir -p "$s/.next/static" "$s/public"
   cp -r .next/static/. "$s/.next/static/"
   cp -r public/. "$s/public/"
+  # The show pictures the checks and fixtures use (scripts/dev-test): no page asks for them.
+  rm -rf "$s/public/mock"
   # gameyourshow.com/play: its own files, handed out by Caddy (scripts/play/build.js), in the release so a rollback takes them too.
-  node scripts/play/build.js --out="$s/play"
+  # And the front page, with its pictures (FRONT_PAGE in there).
+  FRONT_PICTURES=/work/front node scripts/play/build.js --out="$s/play"
   mkdir -p "$s/db" && cp -r db/migrate.js db/migrations "$s/db/"
   tar -czf /work/release.tgz -C "$s" .
   du -sh "$s" | cut -f1 > /work/size
 '
-rm -f "$work/build.env" "$work/src.tgz"
+rm -rf "$work/build.env" "$work/src.tgz" "$work/front"
 mv "$work/release.tgz" "$out/gys-$rev-$arch.tgz"
 echo "release $out/gys-$rev-$arch.tgz ($(cat "$work/size") unpacked)"
 rm -rf "$work"

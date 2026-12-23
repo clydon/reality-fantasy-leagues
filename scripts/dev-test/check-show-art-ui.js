@@ -72,7 +72,6 @@ const TMDB = /^https:\/\/image\.tmdb\.org\//;
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
 
     // ---- 1. the finder ----
     await pool.query("UPDATE shows SET tmdb_id = $2, art_url = NULL, art_by_hand = false, backdrop_by_hand = false, art_link = false WHERE id = $1", [showId, SURVIVOR_TMDB]);
@@ -127,15 +126,13 @@ const TMDB = /^https:\/\/image\.tmdb\.org\//;
     await al.page.locator("[data-art]").first().waitFor({ timeout: 60000 }).catch(() => {});
     check(await al.page.locator(`img[src="${season.art_url}"]`).count() > 0, "the hub's cards show the season's own poster");
     await shot(al.page, "hub");
-    await al.page.goto(`${process.env.BASE || "http://localhost:3000"}/settings`, { waitUntil: "load" });
-    await al.page.locator("[data-settings-help]").waitFor({ timeout: 60000 });
-    await al.page.locator("[data-settings-help]").getByText("Credits", { exact: true }).click();
-    await al.page.locator("[data-credits]").waitFor({ timeout: 10000 });
-    const credits = (await al.page.locator("[data-credits]").textContent()) ?? "";
-    check(/not\s+endorsed, certified, or otherwise approved by TMDB/.test(credits) && (await al.page.locator('[data-credit="tmdb"] img').count()) === 1, "Credits: TMDB's logo and notice");
-    check(/TVmaze/.test(credits) && /Wikimedia Commons/.test(credits), "Credits: TVmaze and Wikimedia");
+    await al.page.goto(`${process.env.BASE || "http://localhost:3000"}/about`, { waitUntil: "load" });
+    await al.page.locator("[data-about]").waitFor({ timeout: 60000 });
+    const credits = (await al.page.locator("[data-about]").textContent()) ?? "";
+    check(/not\s+endorsed, certified, or otherwise approved by TMDB/.test(credits) && (await al.page.locator('[data-credit="tmdb"] img').count()) === 1, "About: TMDB's logo and notice");
+    check(/TVmaze/.test(credits) && /Wikimedia Commons/.test(credits), "About: TVmaze and Wikimedia");
     await shot(al.page, "credits");
-    await fits(al.page, "Credits");
+    await fits(al.page, "About");
 
     // ---- 3. the desk ----
     const d = await open({ user: DESK, pass: fixture.PASSWORD, width, height: 844 });

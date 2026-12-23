@@ -13,12 +13,13 @@ import { seasonSchedules } from "../schedule";
 import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "../season-games";
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
+import { askedAs, satNames } from "@/lib/sports/play-name";
 import { glanceCats } from "@/lib/sports/categories-view";
-import type { GlanceBracket, GlanceCats, GlanceSquares } from "@/lib/sports/game-glance";
+import { matchNow, type GlanceBank, type GlanceBracket, type GlanceCats, type GlanceMatch, type GlanceSquares } from "@/lib/sports/game-glance";
 import Bracket from "@/lib/game/sequence/bracket.js";
 import { drawNow } from "./score";
 import { sportsProviders } from "./index";
-import { behindSeasons } from "./places";
+import { momentsIn } from "./places";
 import { stopwatch } from "../timing";
 import type { SportsProvider } from "./types";
 
@@ -43,10 +44,23 @@ export interface SportPick {
   mine: string | null;
   /** A person's name when it named one. */
   name: string | null;
+  /** That person's jersey number, where the roster has one (lane 6 part 49: a row names an athlete by surname and number). */
+  number?: string | null;
+  /** That person's last name as the roster gives it (cast-props.ts castLast), for their surname (matchup-game.ts surname). */
+  last?: string | null;
   /** An over/under's line, as it played. */
   line: number | null;
+  /** The total asked as a question ("More than 44 points?": game-asks.ts), or a player to a number ("reach"), so what you said is said
+   *  in its words (play-name.ts askedAs, totalSaid). */
+  asked?: true | "reach";
+  /** A question about one of a player's numbers (the most passing yards; a star to his own): the stat, and whose: the one you named by
+   *  their full name, the star by the provider's id (`espn:930191`), so a list can say it as it stands (lane 6 part 62: "under way", where the matchup had his 187). */
+  stat?: string;
+  of?: string;
   /** Right or wrong once known; off (a push, called off, a voided pick); waiting (not played or not settled yet). */
   outcome: PickOutcome;
+  /** Off because a player its question names never got into the game (lane 6 part 63): who, by surname. */
+  sat?: string[];
   /** What it earned (null: counted on the question's whole, a week's pick). */
   points: number | null;
 }
@@ -73,8 +87,8 @@ export interface SportResult {
   /** Who's first (ties share it), when more than one plays. */
   winners: { id: string; name: string; you: boolean; bot: boolean }[];
   /** Everyone's total and place, best first (lane 6's glance words: the gap to the person ahead, who leads), once anything has
-   *  scored; at most 30. */
-  seats?: { name: string; points: number; place: number; you: boolean }[];
+   *  scored; at most 30. A game won by weeks won (rank.by 'weeks', the gallery's Weekly high score) carries each seat's weeks won. */
+  seats?: { name: string; points: number; place: number; you: boolean; weeks?: number }[];
   /** Everyone level (nobody won outright). */
   level: boolean;
   picks: SportPick[];
@@ -92,9 +106,14 @@ export interface SportResult {
   /** Head to head by points (lane 6 S3): your latest week played (whom, each side's points, how it went; `against` null for the others'
    *  middle or a bye), as far as you've seen; absent for any other game. The week's result push reads it (game-pushes.ts). */
   h2h?: WeekGame | null;
+  /** Head to head by points (lane 6 part 47): the matchup as your seat stands, for the glance's words (game-glance.ts matchLead). */
+  match?: GlanceMatch;
   /** A season game by points with no matchup (lane 6 S6: best ball, a whole team): your latest week scored as far as you've seen, its
    *  points and best ball's n (null: every line counts); absent for any other game. The week's result push reads it. */
-  week?: { episode: number; points: number; best: number | null } | null;
+  /** `top`: a game won by weeks won (lane 6 part 50), who won the week (the engine's, ties as its rule has them) and their points. */
+  week?: { episode: number; points: number; best: number | null; top?: { names: string[]; you: boolean; points: number | null } } | null;
+  /** A Betting pool (lane 6 part 49): what every bank starts at, and your bets (how many, what's on them); absent for any other game. */
+  bank?: GlanceBank;
 }
 
 /** One seat's latest head-to-head week by points (MatchupView.last), turned to them. */
@@ -110,6 +129,8 @@ export interface WeekGame {
   result: "win" | "loss" | "tie" | null;
   points: number | null;
   theirs: number | null;
+  /** Lane 6 part 52: the points are picks right (MatchupView.right: the Head-to-head pick'em), said "6 right to 4". */
+  right?: boolean;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -196,11 +217,15 @@ export interface SportPart {
    *  which names its own. */
   picks: (SportPick & { episode: number | null })[];
   asks: boolean;
+  bank?: GlanceBank;
   cats?: GlanceCats;
   squares?: GlanceSquares;
   bracket?: GlanceBracket;
   h2h?: WeekGame | null;
+  match?: GlanceMatch;
   week?: SportResult["week"];
+  /** Its span's games that had begun before it was made and nobody picked: not in it (answer-points.ts missedGames). */
+  missed?: string[];
 }
 
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
@@ -213,12 +238,30 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   // (game-glance.ts), so a place from every final is the place from the finals you've shown.
   const weekRight = new Map<string, number>();
   let weekSettled = 0;
+  let weekEp: number | null = null;
   const asks = keepsAnswers(h.state) && !!StateLogic.piecesOf(h.state).hasQuestions;
+  // Your answer rows (a Betting pool's stakes: lane 6 part 49).
+  let yours: { answer: unknown }[] = [];
+  let missed: string[] | undefined;
   if (asks && h.playerId) {
     const w = await walked({ leagueId: h.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers });
+    yours = w.rows.filter((r) => r.playerId === h.playerId);
+    missed = w.facts.missed;
     const qs = new Map<string, Question>(StateLogic.AnswerLogic.questions(w.view).map((q: Question) => [q.id, q]));
     const { verdicts, earned } = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
     const cast = new Map((w.view.castaways ?? []).map((c) => [c.id, c.name]));
+    // Each athlete's number (stamped per read: cast-props.ts castNumbers; the view's cast as a fallback).
+    const stamped = (w.view as { castNumbers?: Record<string, string> }).castNumbers ?? (h.state as { castNumbers?: Record<string, string> }).castNumbers ?? {};
+    const numberOf = (id: string | null) => (id ? (stamped[id] ?? g.cast.find((c) => c.id === id)?.number ?? null) : null);
+    const lasts = (w.view as { castLast?: Record<string, string> }).castLast ?? (h.state as { castLast?: Record<string, string> }).castLast ?? {};
+    const lastOf = (id: string | null) => (id ? (lasts[id] ?? g.cast.find((c) => c.id === id)?.last ?? null) : null);
+    // Whose number, and which, a question is about: the person you named's, or the one player a line is on.
+    const ofStat = (q: Question, id: string | null): { stat?: string; of?: string } => {
+      const s = q.settle as { by?: string; stat?: unknown; of?: unknown };
+      const who = q.answer === "person" ? id : typeof s.of === "string" ? s.of : null;
+      const name = who ? (cast.get(who) ?? (/^[a-z]+:/.test(who) ? who : null)) : null;
+      return s.by === "stat" && typeof s.stat === "string" && name ? { stat: s.stat, of: name } : {};
+    };
     for (const a of w.rows.filter((r) => r.playerId === h.playerId)) {
       const q = qs.get(a.question);
       if (!q) continue;
@@ -234,6 +277,7 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
             const own = ev as Verdict | undefined;
             if (!own || own.state !== "known") continue;
             weekSettled++;
+            weekEp = a.episode;
             const one: Verdict = { state: "known", right: [], each: { [event]: own } } as Verdict;
             for (const r of list) if (isObj(r.answer) && r.answer[event] != null && Spec.isRight(q, one, r, list, w.facts)) weekRight.set(r.playerId, (weekRight.get(r.playerId) ?? 0) + 1);
           }
@@ -267,27 +311,39 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
           const id = named(x);
           if (!id) continue;
           const each = !v || v.state === "waiting" ? "waiting" : v.state === "off" ? "off" : v.right.includes(id) ? "right" : "wrong";
-          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
+          picks.push({ q: q.id, answer: q.answer, event: null, mine: id, name: cast.get(id) ?? null, number: numberOf(id), last: lastOf(id), ...ofStat(q, id), line: null, outcome: each, points: each === "right" ? q.points : each === "wrong" ? 0 : null, episode: a.episode });
         }
         continue;
       }
       const it = named(a.answer);
+      const sat = v?.state === "off" && v.sat ? { sat: satNames(w.view as Parameters<typeof satNames>[0], v.sat) } : {};
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;
-      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, line: lineOf(v), outcome, points, episode: a.episode });
+      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it), last: lastOf(it) } : {}), ...ofStat(q, it), line: lineOf(v), ...sat, ...((asked) => (asked ? { asked } : {}))(askedAs(q as { id: string; shown?: unknown })), outcome, points, episode: a.episode });
     }
   }
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).
-  const scored = g.table.some((r) => r.total !== 0 || (!!r.record && r.record.wins + r.record.losses + r.record.ties > 0));
+  // Roto shares every category's points out from the start, so level at 20 each before a game's played isn't a place (lane 6 part 63).
+  const roto = g.categories?.by === "roto" ? (g.categories.roto ?? []) : null;
+  const scored = roto ? roto.some((r) => Object.values(r.values).some((v) => !!v)) : g.table.some((r) => r.total !== 0 || (!!r.record && r.record.wins + r.record.losses + r.record.ties > 0));
   // Mid-week (nothing scored by the engine yet, a final settled): the table as the page counts it, places shared on a tie.
-  const table = !scored && weekSettled > 0 && g.players > 1
+  // Head to head on a week's picks (lane 6 part 51, the gallery's Head-to-head pick'em): the season is the record's, never a table by
+  // this week's picks ("4th · 1 point behind Jordan"); this week's right picks so far are the matchup's race instead (match.live), a
+  // seat against its opponent, as a lineup's week as it's played is (GameView.weekLive).
+  const next = asks && g.matchups?.next ? g.matchups.next : null;
+  const race = next && weekSettled > 0 && weekEp === next.episode ? { episode: next.episode, you: weekRight.get(h.playerId) ?? 0, them: next.opponent ? (weekRight.get(next.opponent) ?? 0) : null, players: {} } : null;
+  const gv: GameView = race ? { ...g, weekLive: race } : g;
+  const table = !scored && weekSettled > 0 && g.players > 1 && !g.matchups
     ? g.table.map((r) => {
         const points = weekRight.get(r.playerId) ?? 0;
         return { ...r, total: points, place: 1 + g.table.filter((o) => (weekRight.get(o.playerId) ?? 0) > points).length };
       })
     : null;
-  const part = table ? partOf(h, g, table, picks, asks, true) : partOf(h, g, g.table, picks, asks, scored);
-  return bracket ? { ...part, bracket } : part;
+  const part = table ? partOf(h, gv, table, picks, asks, true) : partOf(h, gv, g.table, picks, asks, scored);
+  // A Betting pool (lane 6 part 49): your stakes, so its row says your bank, never one bet as the game's pick.
+  const bankSpec = Spec.bankOf(StateLogic.gameOf(h.state)) as { start: number } | null;
+  const bank: GlanceBank | undefined = bankSpec ? bankOfRows(bankSpec.start, yours) : undefined;
+  return { ...part, ...(bracket ? { bracket } : {}), ...(bank ? { bank } : {}), ...(missed?.length ? { missed } : {}) };
 }
 
 /** A squares game's glance facts (lane 6 S5): your squares, and once the digits are drawn the board (each square's holder by first name,
@@ -301,6 +357,12 @@ function squaresOf(g: GameView, v: NonNullable<GameView["squares"]>): GlanceSqua
     .filter((p) => (p.state === "paid" || p.state === "empty") && p.score)
     .map((p) => ({ at: p.at, points: p.points, who: p.state === "paid" && p.seat ? (names.get(p.seat) ?? "someone") : null, digits: `${p.score![1] % 10}–${p.score![0] % 10}` }));
   return { mine: v.mine.length, drawn: true, board: { rows: v.rows, digits: v.digits, holders }, paid };
+}
+
+/** A Betting pool's bets from a seat's answer rows: each wager's stake ({ answer, stake }, a ticket's { legs, stake }). */
+export function bankOfRows(start: number, rows: { answer: unknown }[]): GlanceBank {
+  const stakes = rows.map((r) => (r.answer && typeof r.answer === "object" && !Array.isArray(r.answer) ? Number((r.answer as { stake?: unknown }).stake) : NaN)).filter((n) => Number.isFinite(n) && n > 0);
+  return { start, bets: stakes.length, staked: stakes.reduce((n, x) => n + x, 0) };
 }
 
 function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"], picks: SportPart["picks"], asks: boolean, scored: boolean): SportPart {
@@ -324,15 +386,21 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
           result: last.result,
           points: last.points,
           theirs: last.against,
+          ...(g.matchups?.right ? { right: true } : {}),
         };
+  // ...and as your seat stands (lane 6 part 47): next, the round, your week as it's played, everyone's record.
+  const match = h2h !== undefined ? matchNow(g, table) : undefined;
   // A points season with no matchup (best ball, a whole team over weeks): its latest week scored, as far as this seat has seen.
   const weeks = you?.weeks ?? [];
   const lastWeek = !cats && !g.matchups && !g.squares && weeks.length && StateLogic.endEpisode(h.state) !== StateLogic.startEpisode(h.state) ? weeks[weeks.length - 1] : null;
-  const week = lastWeek ? { episode: lastWeek.episode, points: lastWeek.total, best: g.best ?? null } : undefined;
+  const won = lastWeek && g.weeksWon ? table.filter((r) => g.plays.rows[r.playerId]?.find((x) => x.episode === lastWeek.episode)?.won) : [];
+  const weekTop = won.length ? { names: won.filter((r) => !r.you).map((r) => r.name), you: won.some((r) => !!r.you), points: won[0].weeks.find((w) => w.episode === lastWeek!.episode)?.total ?? null } : null;
+  const week = lastWeek ? { episode: lastWeek.episode, points: lastWeek.total, best: g.best ?? null, ...(weekTop ? { top: weekTop } : {}) } : undefined;
   return {
     ...(week ? { week } : {}),
     ...(cats ? { cats } : {}),
     ...(h2h !== undefined ? { h2h } : {}),
+    ...(match ? { match } : {}),
     ...(g.squares ? { squares: squaresOf(g, g.squares) } : {}),
     from: StateLogic.startEpisode(h.state) ?? 1,
     to: StateLogic.endEpisode(h.state) ?? null,
@@ -340,7 +408,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
     players: g.players,
     you: { points: you?.total ?? 0, place: g.players > 1 && scored ? (you?.place ?? null) : null, rank: g.players > 1 && scored && you ? (table === g.table ? (g.you?.rank ?? null) : `${table.filter((r) => r.place === you.place).length > 1 ? "T" : ""}${you.place}`) : null },
     winners: g.players > 1 && scored ? top.map((r) => ({ id: r.userId ?? r.playerId, name: r.name, you: r.you, bot: !!r.bot, seat: r.playerId })) : [],
-    seats: g.players > 1 && scored ? [...table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you })) : [],
+    seats: g.players > 1 && scored ? [...table].sort((a, b) => a.place - b.place).slice(0, 30).map((r) => ({ name: r.name, points: r.total, place: r.place, you: !!r.you, ...(g.weeksWon ? { weeks: g.weeksWon[r.playerId] ?? 0 } : {}) })) : [],
     level: g.players > 1 && scored && top.length === table.length,
     picks,
     asks,
@@ -351,7 +419,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
  *  account a winner is shown as (the part's own, unless the read knows better: a seat shared with the viewer is theirs). */
 export function resultFrom(p: SportPart, game: { leagueId: string; name: string }, seasonId: string, events: SeasonEvents, idOf: (w: SportPart["winners"][number]) => string = (w) => w.id): SportResult {
   const eps = [...events.byEp.keys()].filter((n) => n >= p.from && (p.to == null || n <= p.to)).sort((a, b) => a - b);
-  const mine = [...new Set(eps.flatMap((n) => events.byEp.get(n) ?? []))];
+  const mine = [...new Set(eps.flatMap((n) => events.byEp.get(n) ?? []))].filter((e) => !p.missed?.includes(e));
   const one = mine.length === 1 ? mine[0] : null;
   const last = mine.map((e) => events.at.get(e) ?? null).filter((x): x is string => !!x).sort().pop() ?? null;
   return {
@@ -366,12 +434,15 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
     seats: p.seats ?? [],
     level: p.level,
-    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, line: x.line, outcome: x.outcome, points: x.points })),
+    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), ...(x.stat ? { stat: x.stat, of: x.of } : {}), ...(x.sat ? { sat: x.sat } : {}), outcome: x.outcome, points: x.points })),
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),
     ...(p.bracket ? { bracket: p.bracket } : {}),
+    ...(p.bank ? { bank: p.bank } : {}),
     ...(p.h2h !== undefined ? { h2h: p.h2h } : {}),
+    // The next matchup's week's games (lane 6 part 52), so the glance reads this week alone.
+    ...(p.match ? { match: p.match.episode != null && events.byEp.has(p.match.episode) ? { ...p.match, games: events.byEp.get(p.match.episode)! } : p.match } : {}),
     ...(p.week ? { week: p.week } : {}),
   };
 }
@@ -483,15 +554,17 @@ async function readToday(user: SessionUser, seasonId: string, seasonEvents: Seas
  * pace, read first, since today's read readies such a game before it reads your mark; a game in stages; Weekly Calls and Bingo.
  */
 async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw: Watch): Promise<{ events: SeasonEvents; results: SportResult[] }[]> {
-  const listed = await Promise.all(
-    seasons.map(async (seasonId) => {
-      const [list, events] = await Promise.all([games(user.id, { mine: true, seasonId }), eventsOf(seasonId)]);
-      // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
-      return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
-    })
-  );
-  // And every game of a season with a game you're behind on, read at your mark (a card tells it as it ended: places.ts behindSeasons).
-  const behind = await behindSeasons(user.id);
+  const [listed, behind] = await Promise.all([
+    Promise.all(
+      seasons.map(async (seasonId) => {
+        const [list, events] = await Promise.all([games(user.id, { mine: true, seasonId }), eventsOf(seasonId)]);
+        // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
+        return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
+      })
+    ),
+    // Lane 6 part 64: and every game of a season with a game you're behind on, read at your moment (a card says it as it stands live).
+    momentsIn(user.id),
+  ]);
   const inFull = (seasonId: string, g: Game) => g.ownPace || behind.has(seasonId);
   const paced = await Promise.all(
     listed.map(({ seasonId, events, list }) => {

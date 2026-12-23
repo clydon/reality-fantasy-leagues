@@ -15,7 +15,7 @@
 //   ... w.headers (send them with every browser and API call), w.who.alex.call(...) ...
 //   await w.close(); await world.cleanup(pool);
 //
-// Rows: the leagues' (shows, seasons, games, events, follows, chat, suggestions) and the stand-in's cache rows; cleanup removes them.
+// Rows: the leagues' (shows, seasons, games, events, follows, chat) and the stand-in's cache rows; cleanup removes them.
 // The couch itself is new-fixture.js's: bring it up and down around this.
 const path = require("path");
 const fakeEspn = require("./fake-espn");
@@ -103,8 +103,6 @@ async function cleanup(pool) {
   for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
-  // Suggested's dismissals on this check's games and leagues (migration 0459).
-  await pool.query("DELETE FROM sports_suggestion_dismissals WHERE key ~ '^(rivalry|call):9[34]2' OR key LIKE ANY($1::text[])", [LEAGUES.map((l) => `season:${l}:%`)]).catch(() => {});
   // Back to the app's default: held (the spoiler shield, BACKLOG 427, 2026-12-07; live until then). A check that wants scores live
   // says so itself (PUT /api/me/profile { hideSportsScores: false }).
   await pool.query("UPDATE user_settings SET hide_sports_scores = true WHERE user_id IN (SELECT id FROM \"user\" WHERE username LIKE 'zt_nd_%')");

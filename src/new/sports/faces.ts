@@ -30,10 +30,19 @@ export function useCastNames(seasonId: string, sport: boolean, cast: { name: str
   const roster = useRoster(seasonId, sport);
   return useMemo(() => {
     const roles = new Map<string, string>();
-    if (sport) for (const grp of roster.data?.groups ?? []) for (const p of grp.people) if (p.role) roles.set(p.name.toLowerCase(), p.role);
+    // Their last name as the roster gives it (lane 6 part 53: "Gyllenborg", never "Michael Gyllenborg").
+    const lasts = new Map<string, string>();
+    if (sport)
+      for (const grp of roster.data?.groups ?? [])
+        for (const p of grp.people) {
+          if (p.role) roles.set(p.name.toLowerCase(), p.role);
+          if (p.last) lasts.set(p.name.toLowerCase(), p.last);
+        }
     const role = (n: string | null | undefined) => (n ? (roles.get(n.toLowerCase()) ?? null) : null);
-    const g = { cast: cast.map((c) => ({ name: c.name, role: role(c.name) })) };
-    const name = (n: string | null | undefined) => (!n ? "" : sport ? castName({ name: n, role: role(n) }, g) : first(n));
-    return { name, role };
+    const last = (n: string) => lasts.get(n.toLowerCase()) ?? null;
+    const g = { cast: cast.map((c) => ({ name: c.name, role: role(c.name), last: last(c.name) })) };
+    const name = (n: string | null | undefined) => (!n ? "" : sport ? castName({ name: n, role: role(n), last: last(n) }, g) : first(n));
+    // `last`: the roster's last name for a face drawn by its own words (the reveal's starters: lane 6 part 55).
+    return { name, role, last: (n: string) => (sport ? last(n) : null) };
   }, [sport, roster.data, cast]);
 }

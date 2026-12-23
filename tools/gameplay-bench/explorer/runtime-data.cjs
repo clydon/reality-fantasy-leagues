@@ -1,4 +1,5 @@
 const S = require('../../../src/lib/game/state-logic'), G = require('../../../src/lib/game/game-spec'), F = require('../../../src/lib/game/formats');
+const { formatOf } = require('./format.cjs');
 const J = require('./json.cjs'), Stages = require('./stages.cjs'), Sports = require('./runtime-sports.cjs');
 const DAY = 86400000;
 const number = (seed, ...parts) => parseInt(J.digest([seed, ...parts]).slice(0, 8), 16);
@@ -40,7 +41,7 @@ function voteFacts(format, still, outs, pick) {
 // at the episode's end, pairsOf) and who left (castaways with leftTheGame), as format-timeline.js reads the stored answers. `n`: the
 // episode's number (the pairs need it).
 function researchOf(world, data, n) {
-  const def = F.votesOf(F.formatFor(world.context.format.id))[0], name = new Map(world.participants.map(p => [p.id, p.name])), left = new Map((data.events || []).map(e => [e.castawayId, e.method]));
+  const def = F.votesOf(formatOf(world.context))[0], name = new Map(world.participants.map(p => [p.id, p.name])), left = new Map((data.events || []).map(e => [e.castawayId, e.method]));
   const votes = def && Array.isArray(data.votes) ? data.votes.map(v => ({ name: name.get(v.castawayId), leftTheGame: left.has(v.castawayId) ? 'yes' : 'no', exitMethod: left.get(v.castawayId) || null, [def.key]: v.votedFor ? name.get(v.votedFor) : null, ...(def.count ? { [def.count]: v.votesReceived } : {}) })) : null;
   if (!world.context.pairs || !Number.isInteger(n)) return votes ? { castaways: votes } : null;
   const p = pairsOf(world, n), castaways = votes || [...left].map(([id, method]) => ({ name: name.get(id), leftTheGame: 'yes', exitMethod: method }));
@@ -144,7 +145,7 @@ function contextData(document, context, actors) {
   const facts = J.clone(document.world.facts.filter(f => f.contextId === context.id));
   const existing = new Set(facts.map(f => f.eventId));
   const active = new Set(participants.map(p => p.id));
-  const format = F.formatFor(context.format.id);
+  const format = formatOf(context);
   const moments = (context.engine.moments || []).filter(m => !m.auto && !m.off).map(m => m.id);
   for (const event of events) {
     if (!released(event)) continue;
@@ -314,7 +315,7 @@ function gameData(document, game, world, actors) {
   if (problems.length) throw Error('Materialized game context rejected: ' + J.canonical(problems));
   if (document.setup.gameStates[game.id]) throw Error('Head snapshot reconciliation requires its own adapter');
   let state = S.defaultState();
-  Object.assign(state.settings, { showId: world.context.key || world.context.id, showFormat: world.context.format.id, setupComplete: true, bonusEnabled: false, tradeEnabled: false, replenishEnabled: false });
+  Object.assign(state.settings, { showId: world.context.key || world.context.id, showFormat: world.context.format.id, setupComplete: true, bonusEnabled: false, tradeEnabled: false, replenishEnabled: false, ...(world.context.rulebook ? { rulebook: world.context.rulebook } : {}) });
   // A stage's own league says it is one, as the server writes it (engine-lab.ts makeStages): its Outlast counts boots from the stage's
   // start (BACKLOG 62). The parent game's id here; the server's, its league id (live-db.cjs writes the runtime's state as it is).
   if (game.stageOf !== undefined) state.settings.stageOf = game.stageOf;

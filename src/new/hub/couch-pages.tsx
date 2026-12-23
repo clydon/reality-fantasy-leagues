@@ -64,6 +64,14 @@ function statShows(home: Home | undefined): HomeShow[] {
 }
 
 const isSport = (s: HomeShow) => s.show.kind === "sport";
+
+/** The shows Previously on tells: never a sport's (nobody goes home from a football game: it said so, and listed the Rams by tribe), the ones
+ *  you're partway through first, since that's whose story you'd want before the next one. */
+function storyShows(home: Home | undefined): HomeShow[] {
+  const partway = (s: HomeShow) => s.seenThrough != null && s.seenThrough < Math.max(s.latestAired, s.episodeCount ?? 0);
+  const shows = statShows(home).filter((s) => !isSport(s));
+  return [...shows.filter(partway), ...shows.filter((s) => !partway(s))];
+}
 const showLabel = (s: HomeShow) => `${s.show.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
 
 /** Where you stand in a table, in words: "You lead the couch", "You're tied 1st with riley", "You're 3rd · 12 back of riley". */
@@ -105,7 +113,7 @@ function MoreRow({ k, line }: { k: PageKey; line?: string }) {
  */
 export function MoreOnTheCouch({ home, hub }: { home: Home; hub: CouchHub | undefined }) {
   const lines = rowLines(home, hub);
-  const started = statShows(home).length > 0;
+  const started = storyShows(home).length > 0;
   const keys: PageKey[] = [
     ...(hub?.rankings ? (["rankings"] as const) : []),
     // All games folded into Home's Games sheet (the census's second answer, Home's round); ?page=break opens that sheet.
@@ -149,7 +157,7 @@ export function CouchPages({ home, couch, hub }: { home: Home | undefined; couch
       </CouchPage>
       <HubStatsPage couchId={couch?.id ?? null} names={new Map(shows.filter(isSport).map((s) => [s.seasonId, s.show.name]))} />
       <CouchPage k="previously">
-        <PreviouslyOn shows={shows} couch={couch} />
+        <PreviouslyOn shows={storyShows(home)} couch={couch} />
       </CouchPage>
       <CouchPage k="trophies">
         <TrophyShelf hub={hub} me={home?.user.id ?? ""} couchId={couch?.id ?? null} />
@@ -719,8 +727,9 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
     : seen.flatMap((r) => (r.out ?? []).map((o) => ({ name: calledOf(o), full: o.name, photo: o.photo, ep: r.number })));
   const still = cast.filter((c) => !goneHome(c));
   const groups = d && d.groups.length && !d.roles ? d.groups.map((g) => ({ ...g, people: still.filter((c) => c.group === g.name) })).filter((g) => g.people.length) : [{ name: "Still in", colour: "", people: still }];
+  // A night nobody left still happened: its headline (Below Deck read "Nobody went home" six times over).
   const lineOf = (r: (typeof seen)[number]) =>
-    r.out?.length ? r.out.map((o) => `${calledOf(o)} ${(o.method ?? "out").toLowerCase()}`).join(", ") : r.happened?.[0] ? `${r.happened[0].label}: ${r.happened[0].winners.map((x) => x.name).join(", ")}` : "Nobody went home";
+    r.out?.length ? r.out.map((o) => `${calledOf(o)} ${(o.method ?? "out").toLowerCase()}`).join(", ") : r.happened?.[0] ? `${r.happened[0].label}: ${r.happened[0].winners.map((x) => x.name).join(", ")}` : r.headline || "Nobody went home";
   return (
     <div data-previously={s.seasonId}>
       {shows.length > 1 && (
@@ -773,7 +782,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
                     data-door-cast={c.name}
                     className={`nd-press relative block w-full overflow-hidden rounded-[4px] text-left shadow-[0_14px_34px_rgba(0,0,0,.45)] ${last.out!.length > 1 ? "aspect-[3/4]" : "aspect-[4/3.6]"}`}
                   >
-                    <Face src={c.photo} name={c.name} className="absolute inset-0 size-full text-[64px] [filter:grayscale(.2)]" />
+                    <Face src={c.photo} name={c.name} className="absolute inset-0 size-full object-[50%_12%] text-[64px] [filter:grayscale(.2)]" />
                     <span className="type-caption absolute bottom-[70px] left-0 bg-live py-1.5 pl-2.5 pr-5 text-sm tracking-[0.05em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_10px)_100%,0_100%)]">
                       {c.method ?? "Out"} · Ep {last.number}
                     </span>

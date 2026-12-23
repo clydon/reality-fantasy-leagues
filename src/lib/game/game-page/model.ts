@@ -3,7 +3,9 @@ import { epName, epShort, inShowWords, type GameLabel } from "../show-words";
 import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
 import { num } from "../glance";
+import { cutLineAt, cutRule } from "../cut-stand";
 import { compileGame, has, type GamePage } from "./compile";
+import { twistWhy } from "@/lib/game/move-words.js";
 
 // A game's own page, as blocks (docs/PLAN-start-a-game-gpt.md U1; the U0 mocks' render-hi.js, "The broadcast segment"): the
 // compiled page (compile.ts: what the spec says goes where) read against the game as this seat may see it (game-view.ts: the
@@ -75,6 +77,8 @@ export interface StripM {
   /** The move is made on the page (a game of questions): the strip points down to it. */
   inPlace: boolean;
   go: Go;
+  /** The week it only tells of, on a sport (no move in it): left out where the page's own week plate already says it. */
+  tells?: number;
 }
 
 export interface Standing {
@@ -134,6 +138,10 @@ export interface MoveIn {
 export interface PageContext {
   show: string;
   words: { episode: string; episodes: string; names?: Record<number, GameLabel> | null };
+  /** The league a sport's season is of ("football/nfl"), so its page says the sport's words (never "Airs"); null for a show. */
+  sport?: string | null;
+  /** The time, for a preview's or a check's own. */
+  now?: number;
   /** The next episode to air, as the schedule says. */
   next: { number: number; airsAt: string | null } | null;
   /** A time as the app says it ("Wed 8:00 PM"). */
@@ -146,7 +154,7 @@ export interface PageContext {
   /** Your secret role (the roles route, secret-roles.ts): never anyone else's before the reveal. */
   roles?: { name: string; count?: number; dealt: boolean; mine: { role: string; points: number | null; mates: { name: string }[] | null } | null; revealed: { at: number; holders: { name: string }[] } | null } | null;
   /** The top scorer's twist (the twist route, twists.ts): the episode being chosen for, whether it's yours, and what's been played. */
-  twist?: { options: { id: string; name: string; times: number }[]; next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null } | null; played: { episode: number; name: string | null; by: { name: string } | null }[] } | null;
+  twist?: { /** Whose it is (game-spec twistOf). */ who?: string; by?: string; options: { id: string; name: string; times: number }[]; next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; tied?: boolean } | null; played: { episode: number; name: string | null; by: { name: string } | null }[] } | null;
   /** A game in stages: its stages' own games (each a league), as the show's games have them. */
   stageGames?: { leagueId: string; name: string; over: boolean; airsAt: string | null }[];
 }
@@ -224,9 +232,9 @@ function standLine(g: GameView, page: GamePage, you: TableRow): string {
 const faceOf = (g: GameView, id: string): CastFace | null => g.cast.find((c) => c.id === id) ?? null;
 
 function castFace(c: CastFace | null, id: string, o: Partial<FaceM> = {}): FaceM {
-  // The qualifier (a position, a role) keeps its place beside whatever state takes the line ("WR Â· Starting").
+  // The qualifier (a position, a role) keeps its place beside whatever state takes the line ("WR · Starting").
   const said = o.line ?? c?.tribe?.name ?? null;
-  const line = c?.role ? (said ? `${c.role} Â· ${said}` : c.role) : said;
+  const line = c?.role ? (said ? `${c.role} · ${said}` : c.role) : said;
   return { id, name: c ? calledOf(c) : "Someone", photo: c?.photo ?? null, line, badge: o.badge ?? null, out: o.out ?? !!c?.knocked, on: o.on ?? false };
 }
 
@@ -341,6 +349,19 @@ function barsOf(g: GameView, val: (r: TableRow) => number, max?: number): HeroM[
   return rows.map((r) => ({ name: r.you ? "You" : first(r.name), value: val(r), max: top, you: r.you }));
 }
 
+/** What a call is worth, said as what it's for (lane 6 part 55, the main session: "Who wins? +1" read as a bare number): "+3 if
+ *  right" for one call (Outlast's "Who wins?"), "+1 for each one right" for a question asked of each game of a week. */
+export function worthWords(points: number, each: boolean): string {
+  return each ? `+${points} for each one right` : `+${points} if right`;
+}
+
+/** A due move under a held week whose own Show is the yellow (lane 6 part 55, One yellow a screen): the move's tag goes quiet; a call on
+ *  another week than the plate above says its own ("Wk 13 · Who wins?"). No page asks for it since a Show is never the yellow (2026-12-23). */
+export function quietStrip(strip: StripM, callWeek: number | null, plateWeek: number | null, words: PageContext["words"]): StripM {
+  const week = callWeek !== null && plateWeek !== null && callWeek !== plateWeek ? `${epName(words, callWeek, "tag")} · ` : "";
+  return { ...strip, tone: "quiet", title: `${week}${strip.title}` };
+}
+
 function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): StripM {
   const E = ctx.words.episode;
   const nx = nextOf(g, ctx);
@@ -368,7 +389,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   // The top scorer's twist, while it's yours to choose: chosen on the page.
   const tw = ctx.twist?.next;
   if (tw?.youChoose) {
-    const lock = `You topped ${epShort(E)} ${tw.episode - 1}${tw.closesAt ? ` · by ${ctx.when(tw.closesAt)}` : ""}`;
+    const lock = `${twistWhy(ctx.twist, tw.episode - 1, null, tw.tied)}${tw.closesAt ? ` · by ${ctx.when(tw.closesAt)}` : ""}`;
     const chosen = tw.choice ? ctx.twist!.options.find((o) => o.id === tw.choice)?.name : null;
     return chosen
       ? { kind: "twist", tag: "Set", tone: "quiet", title: `Your twist: ${chosen}`, line: `${epName(ctx.words, tw.episode)} · change it until it locks`, due: false, inPlace: true, go: { twist: true } }
@@ -391,7 +412,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
     const title = sheet.of === 1 && sheet.ask ? sheet.ask : sheet.finale ? `${plural(left, "finale pick")} to make` : `${plural(left, "question")}${sheet.episode ? ` for ${epName(ctx.words, sheet.episode)}` : ""}`;
     // One call with its worth (Outlast's "Who wins?": round e3o): "Your call", and what it's worth beside its one lock.
     const one = sheet.of === 1 && sheet.points != null;
-    return { kind: "answers", tag: one ? "Your call" : left === 1 ? "Your answer" : "Your answers", tone: "chy", title, line: one ? `+${sheet.points} · ${lock.replace(/^Until/, "until").replace(/^Locks/, "locks")}` : lock, due: true, inPlace, go: { sheet: true } };
+    return { kind: "answers", tag: one ? "Your call" : left === 1 ? "Your answer" : "Your answers", tone: "chy", title, line: one ? `${worthWords(sheet.points!, !!sheet.games)} · ${lock.replace(/^(Until|Locks|Next)/, (w) => w.toLowerCase())}` : lock, due: true, inPlace, go: { sheet: true } };
   }
   // Every answer in: still made in place (to see or change), the strip quiet.
   if (g.sheet && g.sheet.of > 0 && inPlace) {
@@ -408,7 +429,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   // (Also while it's still the schedule's next: a game being played is "next" until it's over, its start already past.)
   const begun = g.from !== null && (!ctx.next || ctx.next.number > g.from || (ctx.next.number === g.from && !!ctx.next.airsAt && Date.parse(ctx.next.airsAt) <= Date.now()));
   const playing = begun && !!ctx.next && ctx.next.number === g.from;
-  const sport = /^game$/i.test(E);
+  const sport = !!ctx.sport || /^game$/i.test(E);
   // BACKLOG 471, 10: its one game being played and counted as it goes: live, its points so far (the page shows the game itself).
   if (sport && g.early != null && g.last != null && g.early === g.last) return { kind: "start", tag: "Live", tone: "quiet", title: epName(ctx.words, g.early), line: "Points so far · the final box score settles them", due: false, inPlace: false, go: null };
   if (phase === "before" && playing) return { kind: "start", tag: sport ? "Under way" : "On now", tone: "quiet", title: epName(ctx.words, g.from!), line: "Its results count once it's over", due: false, inPlace: false, go: null };
@@ -416,9 +437,12 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   // Round e3x: nothing after its last (a one-game draft promised "Waiting for Game 2"): the game's played, its final once everyone's seen it.
   if (g.last != null && ep > g.last && g.through >= g.last) return { kind: "set", tag: "Played", tone: "quiet", title: g.from === g.last ? "That was the game" : `That was ${epName(ctx.words, g.last)}`, line: "Final once everyone's seen it", due: false, inPlace: false, go: null };
   if (phase === "before") return { kind: "start", tag: "Starts", tone: "quiet", title: g.from === null ? `When ${g.phase ?? "its phase"} starts` : `${epName(ctx.words, g.from)}`, line: airs && g.from === ep ? (sport ? airs : `Airs ${airs}`) : "Nothing to do yet", due: false, inPlace: false, go: null };
+  // A sport's week begun, its start past (lane 6 part 58: a head-to-head pick'em's page said "Next: Week 12 · Airs Mon 12:16 PM" on
+  // Monday afternoon): under way, as its first week says it, and whether its results wait on you (a mark behind it) or on its last game.
+  if (sport && nx.airsAt && Date.parse(nx.airsAt) <= (ctx.now ?? Date.now())) return { kind: "start", tag: "Under way", tone: "quiet", title: epName(ctx.words, ep), line: ctx.seen == null ? "Its results count once it's over" : "Its results wait until you show them", due: false, inPlace: false, go: null, tells: ep };
   // No move of yours here at all (best ball, Outlast after its draft): never "All set" (the main session, 2026-12-20: "All set" only
   // where a move exists and is made); the episode it waits for, and when.
-  return { kind: "set", tag: epName(ctx.words, ep, "tag"), tone: "quiet", title: `Next: ${epName(ctx.words, ep)}`, line: airs ? `Airs ${airs}` : "Waiting for it to air", due: false, inPlace: false, go: null };
+  return { kind: "set", tag: epName(ctx.words, ep, "tag"), tone: "quiet", title: `Next: ${epName(ctx.words, ep)}`, line: sport ? (airs ? `${/^week$/i.test(E) ? "First game" : "Starts"} ${airs}` : "Not scheduled yet") : airs ? `Airs ${airs}` : "Waiting for it to air", due: false, inPlace: false, go: null, ...(sport ? { tells: ep } : {}) };
 }
 
 function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
@@ -448,12 +472,14 @@ function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
   const next = g.twists?.cut;
   if (cut && !next) notes.push(`The cut${cut.every ? ` every ${plural(cut.every, E.toLowerCase())}` : cut.episode ? ` after ${epName(ctx.words, cut.episode)}` : cut.phase ? ` at ${cut.phase}` : ""}: ${cut.out === "half" ? "the bottom half go" : cut.out && cut.out > 1 ? `the bottom ${cut.out} go` : "the bottom one goes"}`);
   // The next cut's line: above it stays in, below it goes when it comes (the knocked out are below already).
-  const still = all.filter((s) => !s.out).length;
-  const going = next ? (next.out === "half" ? Math.floor(still / 2) : next.out) : 0;
-  const cutAfter = next && going > 0 && going < still ? still - going : null;
+  // (By what it goes by, cut-stand.ts: right after one, nobody's below it, and the next one's rule is the note instead.)
+  const going = next?.stand?.going ?? [];
+  const cutAfter = cutLineAt(all.filter((s) => !s.out).map((s) => s.playerId), going);
+  const rule = next?.stand?.fresh ? cutRule(next.stand, next.after, next.out, epShort(ctx.words.episode)) : null;
+  if (rule) notes.push(rule.charAt(0).toUpperCase() + rule.slice(1));
   const phaseName = next?.phase ? next.phase.charAt(0).toUpperCase() + next.phase.slice(1) : null;
   // How many go says itself on the line (a short line can say it loosely: "Lowest score is cut").
-  const cutLabel = next && cutAfter !== null ? `${(g.twists?.out ?? []).length ? "Next cut" : "The cut"} · bottom ${going} · ${next.after ? `after ${epName(ctx.words, next.after, "tag")}` : phaseName ? `when ${phaseName} starts` : "next"}` : null;
+  const cutLabel = next && cutAfter !== null ? `${(g.twists?.out ?? []).length ? "Next cut" : "The cut"} · bottom ${going.length} · ${next.after ? `after ${epName(ctx.words, next.after, "tag")}` : phaseName ? `when ${phaseName} starts` : "next"}` : null;
   if (has(page, "table", "reverse")) notes.push("Fewest points wins");
   if (has(page, "table", "bank") && page.facts.bank) notes.push(`Everyone starts with a bank of ${page.facts.bank}`);
   const teams = g.teams?.teams.length
@@ -651,7 +677,7 @@ export function sampleModel(page: GamePage, o: { phase: Phase; sport?: string | 
       budget: has(page, "table", "budget") ? { p0: 12, p1: 30 } : null,
     },
   } as unknown as GameView;
-  return pageModel(g, page, { show: "Survivor 51", words: o.sport ? { episode: "Week", episodes: "Weeks" } : { episode: "Episode", episodes: "Episodes" }, next: { number: 6, airsAt: "2026-11-11T01:00:00Z" }, when: () => "Wed 8:00 PM", move: null, line: "All season · Pick 1 to stay in" });
+  return pageModel(g, page, { show: "Survivor 51", sport: o.sport ?? null, now: Date.parse("2026-11-10T01:00:00Z"), words: o.sport ? { episode: "Week", episodes: "Weeks" } : { episode: "Episode", episodes: "Episodes" }, next: { number: 6, airsAt: "2026-11-11T01:00:00Z" }, when: () => "Wed 8:00 PM", move: null, line: "All season · Pick 1 to stay in" });
 }
 
 export { compileGame };

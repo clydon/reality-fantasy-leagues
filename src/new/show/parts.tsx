@@ -19,16 +19,16 @@ export function Block({ title, aside, id, className = "", children }: { title?: 
 
 /** A move's way in on a Games tab card: due, the ink on the raised fill (the strip above has the tab's one yellow: BACKLOG 623's four
  *  yellow dots); set or optional, the words alone. */
-export const moveButton = (due: boolean) => `nd-press relative inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-[3px] text-row font-bold ${due ? "bg-secondary px-4" : "-mr-2 px-2 text-muted-foreground"}`;
+export const moveButton = (due: boolean) => `nd-press relative inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-[3px] text-row font-bold ${due ? "bg-secondary px-4 outline-1 -outline-offset-1 outline-edge" : "-mr-2 px-2 text-muted-foreground"}`;
 
 /** A cast member's photo, cropped to the face; greyed once they're out. No photo: their initial on a tile. */
 export function Face({ src, name, out, className = "", ...props }: { src: string | null; name?: string; out?: boolean } & Omit<ComponentProps<"img">, "src">) {
   // A photo that doesn't load (a provider with no headshot for someone: lane 6 part 24's tennis draw) is their initial, never a
-  // broken image.
+  // broken image, the same size (a size given as a style too: an answer's face with no photo was a bare letter under its tick).
   const [broken, setBroken] = useState<string | null>(null);
   if (!src || broken === src) {
     return (
-      <span aria-hidden className={`type-caption grid place-items-center bg-secondary text-muted-foreground ${out ? "opacity-70" : ""} ${className}`}>
+      <span aria-hidden className={`type-caption grid place-items-center bg-secondary text-muted-foreground ${out ? "opacity-70" : ""} ${className}`} style={props.style}>
         {(name ?? "?").slice(0, 1)}
       </span>
     );

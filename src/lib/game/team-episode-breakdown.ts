@@ -47,6 +47,11 @@ export interface TeamEpisodeBreakdown {
   predictions: number;
   total: number;
 }
+
+/** A drafted team where every one of them scores by a sport's stats, no lineup and no best few (lane 6 part 62: the reveal's slide had
+ *  their first names and no points, and the show's "All 3 still in" behind it). */
+export const wholeTeamScores = (p: { hasRoster?: boolean; counts?: unknown; scores?: unknown }) => !!p.hasRoster && p.counts === "all" && p.scores === "stats";
+
 export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId: string): TeamEpisodeBreakdown {
   const ep = state.episodes.find((e) => e.id === epId);
   const empty: TeamEpisodeBreakdown = { started: [], benched: [], slots: [], bets: [], captain: null, captainTimes: 1, times: 1, lineup: 0, predictions: 0, total: 0 };
@@ -55,6 +60,7 @@ export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId:
   const nameOf = momentNamer(state);
   const evs = StateLogic.ActiveRosterLogic.episodeEvents(state, ep);
   const startedIds = StateLogic.activeRosterLineupFor(state, ep.id, playerId);
+  const everyone = wholeTeamScores(StateLogic.piecesOf(state));
   const line = (c: Castaway): TeamEpisodeLine => {
     const items = evs
       .filter((e) => e.castawayId === c.id)
@@ -70,9 +76,12 @@ export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId:
   const lineOf = (c: Castaway): TeamEpisodeLine => {
     const l = line(c);
     const x = counted?.get(c.id);
-    return x ? { ...l, points: x.points } : l;
+    // The bench at what it would have paid: a doubled night's bench is doubled too (lane 7 part 17: +2.5 under starters at twice theirs,
+    // and the bench's pass worked out short).
+    const night = combined && !StateLogic.ActiveRosterLogic.bestOf(state) && typeof combined.times === "number" ? combined.times : 1;
+    return x ? { ...l, points: x.points } : night !== 1 ? { ...l, points: StateLogic.roundPoints(l.points * night) } : l;
   };
-  const starts = (c: Castaway) => (counted ? !!counted.get(c.id)?.counted : startedIds.includes(c.id));
+  const starts = (c: Castaway) => everyone || (counted ? !!counted.get(c.id)?.counted : startedIds.includes(c.id));
   const started = roster.filter(starts).map(lineOf).sort(byPoints);
   const benched = roster.filter((c) => !starts(c)).map(lineOf).sort(byPoints);
   const bets = StateLogic.betsOn(state) ? playerBetRows(state, playerId).filter((b) => b.episode === ep.number) : [];

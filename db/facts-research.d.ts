@@ -25,3 +25,5 @@ export function factsFor(pool: Pool, seasonId: string, n: number): Promise<Facts
 export function buildFactsPrompt(o: { showName: string; season: number; episode: number; title?: string | null; cast?: string[]; called?: Record<string, string>; term?: string; facts?: FactId[] }): string;
 export function parseFactsAnswer(text: string, facts?: FactId[]): { found: boolean; episodeFacts: Partial<EpisodeFactsSection> | null; episodeTitle: string | null; repairs: string[] };
 export function factsLine(section: unknown): string;
+/** Whether an answer's episode title is the one asked about (either missing: taken as it). */
+export function sameTitle(asked: string | null | undefined, said: string | null | undefined): boolean;

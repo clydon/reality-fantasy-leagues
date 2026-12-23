@@ -10,6 +10,8 @@
 // as you've seen; a running game counts where it stands, a finished one where it ended.
 
 import type { MatchIn, ModuleId } from "./modules";
+import type { Split } from "./level-split";
+import type { CutStand } from "./cut-stand";
 
 /** A game's first cut rule (rank.cut), as its lead keeps it. */
 export interface CutRule {
@@ -45,6 +47,10 @@ export interface StandingRow {
   out?: boolean;
   lives?: number | null;
   record?: { wins: number; losses: number; ties: number } | null;
+  /** Level with the next row down, and what put this one above it (level-split.ts). */
+  split?: Split;
+  /** Nobody else in the game: its yardstick (alone.ts), null for none. */
+  alone?: string | null;
 }
 
 export interface GameStanding {
@@ -93,20 +99,35 @@ export interface GameStanding {
   lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth" | "bank" | "calls"; /** Lane 7 part 6: what its night asks
     (first-night.ts asksWords: "pick 2 a night", "4 questions"), for the Games row before the start; absent where it asks nothing of its
     own or on a card kept before it. */ asks?: string | null; /** Lane 7 part 13: a game in stages, whose places are the overall's. */ stages?: boolean; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
+  /** What its next cut goes by, seat by seat (cut-stand.ts), as far as the reader's seen: a guillotine's, for "At risk" and what the next one
+   *  takes. Absent without a cut to come, or on a card kept before it. */
+  cut?: CutStand;
+  /** Lane 7 part 17: the next episode when its points count more than usual, by the game's own rule: which, and by how much ("Ep 6 counts
+   *  double" on Home and the Games row). Absent otherwise, or on a card kept before it. */
+  counts?: { episode: number; times: number } | null;
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;
   /** Lane 2: head to head as the reader's seat stands (modules.ts matchOf): who's next or the episode they sit out, the playoffs'
    *  round, out of them, the last game. Absent on a card made before it was kept (the row says the record then). */
   match?: MatchIn | null;
+  /** A sport's word for one of its episodes, one and many ("week", "weeks"), for its words at a glance ("Beat Sam in Wk 12", "3 weeks
+   *  won"); absent for a show, whose word is "episode". */
+  part?: [string, string];
   /** Lane 7 part 6: a turn-based draft on now, whose turn it is (that seat's name) and whether it's the reader's, for the Games row
    *  ("Alex's turn in the draft"). Absent once it's done, before it starts, or on a card kept before it. */
-  draft?: { turn: string; yours: boolean } | null;
+  draft?: { turn: string; yours: boolean; /** Lane 7 part 15: one made in secret (a blind draft's picks, an auction's bids): `yours` is
+    whether your sheet is still to come, and `waiting` whose else aren't in. */ sealed?: { of: "bids" | "picks"; waiting: string[] } } | null;
   /** Lane 7 part 13: the reader's own call for who wins the season, in a game with one asked once, as far as they've seen: who (and what
    *  they go by: cast-name.js), and whether they've gone home. Absent with no such question or no call. */
   winner?: { name: string; goesBy?: string; out: boolean } | null;
-  /** Over for the reader while others in it still have episodes to watch that can move it (Bingo, a game at your own pace): their names
-   *  (couch-hub.ts stillWatching). Absent when nobody has. */
+  /** Lane 7 part 15: a game that is one over or under, asked once: the reader's side, the line, what it counts ("Idols played") and the
+   *  count as far as they've seen. Absent for any other game, or with no answer. */
+  line?: { side: "over" | "under"; line: number; n: number; what: string | null } | null;
+  /** Over for the reader: the seats whose watching could still move it (still-to-watch.ts openSeats), each with the last episode it could
+   *  play and, for a late joiner, how far it has watched (else its people's marks say). Absent when it's decided for everyone. */
+  open?: Record<string, { to: number; at?: number }>;
+  /** Those of them who still have to watch: their names (couch-hub.ts stillWatching). Absent when nobody has. */
   waiting?: string[];
 }
 

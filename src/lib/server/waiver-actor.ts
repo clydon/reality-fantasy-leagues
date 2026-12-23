@@ -11,6 +11,11 @@ import { roleAtLeast } from "./roles";
 // free-agency moves wait until you've seen it. A commissioner acting for someone else isn't held to
 // that player's mark (they can't see the claim's contents anyway). A Game admin runs waivers too, so
 // they may claim for someone as well (step 7's admins pick for someone).
+
+/** What someone behind is told before a move that would give a result away: a show's episode to reveal; a sport has weeks and results
+ *  (never "episode", lane 6 part 61). */
+export const seeFirst = (state: LeagueState, episode: number) => (StateLogic.StatsLogic.on(state) ? "See the latest results first" : `Reveal episode ${episode} first`);
+
 export async function waiverActor(
   userId: string,
   leagueId: string,
@@ -27,14 +32,14 @@ export async function waiverActor(
     const week = StateLogic.WaiverLogic.current(state);
     if (week && StateLogic.WaiverLogic.doneProblem(state, requested)) {
       const mark = await resultsSeenThrough(userId, leagueId, state);
-      if (mark !== null && mark < week.episode) throw new HttpError(409, `Reveal episode ${week.episode} first`);
+      if (mark !== null && mark < week.episode) throw new HttpError(409, seeFirst(state, week.episode));
     }
     return requested;
   }
   if (!membership.playerId) throw new HttpError(400, "You don't have a team in this league");
   const period = StateLogic.WaiverLogic.current(state);
   const seen = await resultsSeenThrough(userId, leagueId, state);
-  if (period && seen !== null && seen < period.episode) throw new HttpError(409, `Reveal episode ${period.episode} first`);
+  if (period && seen !== null && seen < period.episode) throw new HttpError(409, seeFirst(state, period.episode));
   return membership.playerId;
 }
 

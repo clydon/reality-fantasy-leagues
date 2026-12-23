@@ -9,7 +9,7 @@ import { epName, type GameLabel } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
 import { nightKind, type Square } from "@/lib/game/game-plays";
 import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSeasonGame, useTrivia, type ArchivedGame, type GameView, type JoinGame, type TableRow } from "../data";
-import { gameInk, ordinal, ownName } from "../games";
+import { gameColour, ordinal, ownName } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { episodesOf, type ShowData } from "../screens/show-space";
@@ -523,7 +523,7 @@ function NightCard({ night, name, show, parent = null, open: openDoor }: { night
       opens={opens}
       onToggle={() => opens && setOpen((o) => !o)}
       name={name}
-      dot={gameInk(whole.gameName)}
+      dot={gameColour(whole.gameName)}
       // A game in stages names the stage that played (with what's left of the game) where another game says its span.
       length={parent ? [g.name.startsWith(`${parent.name} · `) ? g.name.slice(parent.name.length + 3) : g.name, lengthOf(whole, show, n).split(" · ")[1]].filter(Boolean).join(" · ") : lengthOf(whole, show, n)}
       second={
@@ -609,7 +609,7 @@ function QuickCard({ a, show, n, open: openDoor }: { a: ArchivedGame; show: Show
       opens={opens}
       onToggle={() => opens && setOpen(!open)}
       name={name}
-      dot={gameInk(a.gameName)}
+      dot={gameColour(a.gameName)}
       second={
         <small className={`min-w-0 text-detail text-muted-foreground ${whole ? "" : "truncate"}`}>
           {a.you && !a.nobody ? `You ${placeWord(a.you)} of ${a.players} · ${fmt(a.you.total)} ${a.you.total === 1 ? "point" : "points"}` : a.you ? `${a.players} played` : "You didn't play"}
@@ -974,7 +974,7 @@ export function CouchGames({ show, open }: { show: ShowData; open: (d: Door) => 
             opens={counted && g.table.length > 0}
             onToggle={() => setOpened((o) => (o === g.leagueId ? null : g.leagueId))}
             name={name}
-            dot={gameInk(g.gameName)}
+            dot={gameColour(g.gameName)}
             length={lengthOf(g, show, n)}
             second={
               <small className={`min-w-0 truncate text-detail ${news ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
@@ -1024,7 +1024,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
           <LaunchRow
             key={g.leagueId}
             data={{ "data-join-row": g.leagueId }}
-            dot={quickOne ? undefined : gameInk(g.gameName)}
+            dot={quickOne ? undefined : gameColour(g.gameName)}
             name={quickOne ? quickName(g.name) : ownName(g)}
             length={quickOne ? null : g.span ? `${show.words.ep}s ${g.span.from}–${g.span.to}` : "Season"}
             href={paths.gamePage(seasonId, g.leagueId)}

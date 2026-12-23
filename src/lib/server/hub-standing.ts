@@ -10,6 +10,8 @@ import { finaleTimesOf, leadOf, matchOf } from "@/lib/game/modules";
 import { asksWords, isBank } from "@/lib/game/first-night";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
+import { openSeats } from "@/lib/game/still-to-watch";
+import type { CutStand } from "@/lib/game/cut-stand";
 import type { LeagueState } from "@/lib/game/types";
 import { answerStanding, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
 import { bingoLines } from "./bingo";
@@ -35,7 +37,7 @@ function standingOf(
   calls?: { right: (p: string) => number; through: number; ended: boolean; walk?: AnswerWalk | null },
   usersOf: (p: string) => string[] = () => [],
   lines: AnswerLines | null = null
-): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"] } {
+): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"]; cut: CutStand | null; open: GameStanding["open"] } {
   // Step A11 part 2b: a game of questions' walk on your copy (answer-points.ts answerStanding): who's out, ranked as it ranks.
   const seenView = StateLogic.GhostLogic.viewFor(state, playerId, mark);
   const view = calls?.walk ? StateLogic.AnswerLogic.withWalk(seenView, calls.walk) : lines ? StateLogic.AnswerLogic.withLines(seenView, lines) : seenView;
@@ -66,6 +68,8 @@ function standingOf(
     ...(r.outAt != null || r.lives === 0 ? { out: true } : {}),
     ...(r.lives !== undefined ? { lives: r.lives ?? null } : {}),
     ...(r.record ? { record: { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } } : {}),
+    ...(r.split && !r.side ? { split: r.split } : {}),
+    ...(r.alone !== undefined ? { alone: r.alone } : {}),
   })).flatMap((row) => {
     const on = usersOf(row.seat);
     return on.length > 1 ? on.map((u) => ({ ...row, userId: u })) : [row];
@@ -82,7 +86,13 @@ function standingOf(
   const teams = StateLogic.TeamLogic.on(view);
   // Lane 2: head to head as the seat stands on its copy (who's next or a bye, the playoffs' round, the last game), for its words.
   const match = matchups && playerId ? matchOf(StateLogic.MatchupLogic.view(view, playerId), playerId, (id) => table.find((r) => r.playerId === id)?.name ?? null) : null;
-  return { rows, through: calls ? calls.through : end === null ? seen : Math.min(seen, end), ended: calls ? calls.ended : StateLogic.gameOver(view), coop, matchups, teams, pool, match };
+  const through = calls ? calls.through : end === null ? seen : Math.min(seen, end);
+  const ended = calls ? calls.ended : StateLogic.gameOver(view);
+  // Over for you: whose watching could still move it (one rule for every view: still-to-watch.ts).
+  const open = ended ? [...openSeats(state, view, through)].map(([id, s]) => [id, { to: s.episodes[s.episodes.length - 1], ...(s.at !== null ? { at: s.at } : {}) }] as const) : [];
+  // A cut to come (a guillotine): what it goes by, seat by seat, as far as you've seen (cut-stand.ts).
+  const cut = ended ? null : StateLogic.KnockoutLogic.standing(view);
+  return { rows, through, ended, coop, matchups, teams, pool, match, cut, open: open.length ? Object.fromEntries(open) : undefined };
 }
 
 /** A Weekly Calls game's right calls, or a Weekly Bingo game's lines (at its points per line), through `through`, by player (on its
@@ -118,12 +128,20 @@ export interface HubStanding {
   matchups: boolean;
   teams: boolean;
   match?: GameStanding["match"];
+  /** The next episode, when its points count more (GameStanding.counts). */
+  counts?: GameStanding["counts"];
   /** How it's won (GameStanding.lead). */
   lead?: GameStanding["lead"];
+  /** What its next cut goes by (GameStanding.cut). */
+  cut?: CutStand;
   /** A turn-based draft on now (GameStanding.draft). */
   draft?: GameStanding["draft"];
   /** The seat's call for who wins the season (GameStanding.winner). */
   winner?: GameStanding["winner"];
+  /** The seat's side of an over or under and the count so far (GameStanding.line). */
+  line?: GameStanding["line"];
+  /** Over for the seat: whose watching could still move it (GameStanding.open). */
+  open?: GameStanding["open"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
@@ -134,14 +152,32 @@ export function leadOfState(state: LeagueState): NonNullable<GameStanding["lead"
   return { module: leadOf(page), raceTo: page.facts.raceTo ?? null, unit: page.main === "card" ? "lines" : page.rank === "worth" ? "worth" : isBank(state) ? "bank" : StateLogic.piecesOf(state).hasCalls ? "calls" : "points", ...(asks ? { asks } : {}), ...(StateLogic.StageLogic.on(state) ? { stages: true } : {}), ...(finaleTimesOf(page.facts) ? { finaleTimes: finaleTimesOf(page.facts) } : {}), ...(cut ? { cut: { at: { every: cut.at.every ?? null, episode: cut.at.episode ?? null, phase: cut.at.phase ?? null }, out: cut.out } } : {}) };
 }
 
-/** A turn-based draft on now: whose turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in
- *  the draft"); null before it starts, once it's done, and for a draft with no turns (blind, a draw). */
+/** A draft on now: a turn-based one's turn, by the seat's name, and whether it's `me`'s (lane 7 part 6, the Games row's "Alex's turn in
+ *  the draft"); one made in secret (a blind draft, an auction's bids: part 15), whether `me`'s sheet is in and whose aren't. Null before
+ *  it starts, once it's done, and for a draw. */
 export function draftTurnOf(state: LeagueState, me: string | null): GameStanding["draft"] {
   if (!StateLogic.isDraftStarted(state)) return null;
+  const B = StateLogic.BlindDraftLogic;
+  const A = StateLogic.AuctionLogic;
+  const S = B.on(state) && !B.isRevealed(state) ? B : A.on(state) && A.ready(state) ? A : null;
+  if (S) {
+    const waiting = S.waitingOn(state);
+    return { turn: "", yours: waiting.some((p) => p.id === me), sealed: { of: S === A ? "bids" : "picks", waiting: waiting.filter((p) => p.id !== me).map((p) => p.name) } };
+  }
   const turn = StateLogic.currentDraftTurn(state) as { isComplete?: boolean; playerId?: string } | null;
   if (!turn || turn.isComplete || !turn.playerId) return null;
   const p = state.players.find((x) => x.id === turn.playerId);
   return p ? { turn: p.name, yours: turn.playerId === me } : null;
+}
+
+/** The episode after the seat's last with results, when the game's own rule makes its points count more (score.times), as its copy knows
+ *  it: the page's "Ep 6 counts double" chip (game-twists.ts `times`). Never the top scorer's twist, which is someone's choice to file. */
+function countsNext(state: LeagueState, me: string | null, mark: number | null, through: number): GameStanding["counts"] {
+  if (!Array.isArray((StateLogic.gameOf(state).score as { times?: unknown }).times)) return null;
+  const view = StateLogic.GhostLogic.viewFor(state, me, mark);
+  const n = through + 1;
+  const times = StateLogic.ActiveRosterLogic.timesFor(view, n) / (StateLogic.gameOf(state).score.by === "moments" ? StateLogic.TwistLogic.timesAt(view, n) : 1);
+  return times !== 1 && StateLogic.inPlay(view, n) ? { episode: n, times } : null;
 }
 
 /** The seat's own call for who wins the season, in a game that asks it once, and whether they're still in at `mark` (seasonWinnerOf's,
@@ -152,6 +188,23 @@ function winnerOf(state: LeagueState, me: string | null, mark: number | null, ro
   const id = q && rows.find((r) => r.playerId === me && r.question === q.id && r.episode === 0)?.answer;
   const c = typeof id === "string" ? StateLogic.GhostLogic.viewFor(state, me, mark).castaways.find((x) => x.id === id) : null;
   return c ? { name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), out: c.status !== "active" } : null;
+}
+
+/** An over or under the whole game is (one question, asked once, settled by how often a moment happens: Start a game's Over or under):
+ *  the seat's side, the line, what it counts and the count so far at `mark` (lane 7 part 15: every glance said "Points at the finale" of a
+ *  game with a number to follow each week). */
+function lineOf(state: LeagueState, me: string | null, mark: number | null, rows: { playerId: string; question: string; episode: number; answer: unknown }[]): GameStanding["line"] {
+  const qs = StateLogic.AnswerLogic.questions(state);
+  const q = qs.length === 1 ? qs[0] : null;
+  const settle = q?.settle as { by?: string; take?: string; moment?: string; who?: string } | undefined;
+  if (!me || !q || q.answer !== "overUnder" || q.asked !== "once" || typeof q.line !== "number" || settle?.by !== "moment" || settle.take !== "count" || settle.who) return null;
+  const side = rows.find((r) => r.playerId === me && r.question === q.id && r.episode === 0)?.answer;
+  if (side !== "over" && side !== "under") return null;
+  let n = 0;
+  for (const [, e] of StateLogic.AnswerLogic.facts(StateLogic.GhostLogic.viewFor(state, me, mark)).episodes) n += e.events?.get(settle.moment!) ?? 0;
+  // What it counts, in the question's own words before its line ("Idols played this season: over or under 6.5?").
+  const what = /^(.+?)(?: this season)?:\s/.exec(q.ask ?? "")?.[1] ?? null;
+  return { side, line: q.line, n, what };
 }
 
 /** Who holds each seat of a game: its accounts, its first first. */
@@ -195,9 +248,13 @@ export async function standingAt(
     matchups: now.matchups,
     teams: now.teams,
     ...(now.match ? { match: now.match } : {}),
+    ...(now.open ? { open: now.open } : {}),
     lead: leadOfState(state),
+    ...(now.cut ? { cut: now.cut } : {}),
+    ...((c) => (c ? { counts: c } : {}))(countsNext(state, me, mark, now.through)),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
+    ...((l) => (l ? { line: l } : {}))(lineOf(state, me, mark, rows)),
   };
 }
 
@@ -230,11 +287,19 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
     ...(s.lead ? { lead: s.lead } : {}),
+    ...(s.cut ? { cut: s.cut } : {}),
+    ...(s.counts ? { counts: s.counts } : {}),
     ...(s.match ? { match: s.match } : {}),
+    ...(s.open ? { open: s.open } : {}),
+    ...(header.sportsLeague ? { part: partOf(header.show.terms.episode) } : {}),
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),
+    ...(s.line ? { line: s.line } : {}),
   };
 }
+
+/** A show's word for one of its episodes, one and many, inside a sentence ("week", "weeks"). */
+const partOf = (episodeTerm: string | null | undefined): [string, string] => ((w) => [w.episode.toLowerCase(), w.episodes.toLowerCase()])(showWords({ episode: episodeTerm }));
 
 /** A game over a span (docs/PLAN-sports-data.md step 6), named in the show's own word ("Games 4–6"); null for a season game. */
 function spanOf(from: number | null, to: number | null, episodeTerm: string | null | undefined): GameStanding["span"] {

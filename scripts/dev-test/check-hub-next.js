@@ -3,8 +3,8 @@
 //   - as alex and casey (a move due on Survivor 51): the plate's move opens in one tap, Your moves on the show for a pick (the show
 //     with `?moves=`, then the address drops it) or its own page for a waiver claim or a draft; no status line beside the plate;
 //     each face carries its mark;
-//   - with --reveal, as sam (two behind, results waiting): the plate's Reveal goes to the reveal (`?page=reveal`), which asks first
-//     ("Watched all of Episode 4?": every Reveal asks, BACKLOG 524), nothing revealed until Yes;
+//   - with --reveal, as sam (two behind, results waiting): the plate is Watch Episode 4, to Tonight, never straight to the reveal
+//     (docs/design-round/partway-spec.md); its I've seen it asks first (BACKLOG 524), nothing revealed until Yes;
 //   - On TV: the bug opens the guide as its own page (`?page=guide`, the week's seven cells, today's rundown), Back closes it to the
 //     hub; a card in the crawl opens its show (the user, 2026-11-19).
 // Needs: the app on :3000 (npm run dev; BASE= for another) and the zt_nd couch up (census-app.js --up, or new-fixture.js up). Reads
@@ -68,11 +68,14 @@ async function as(who, fn) {
   });
   if (args.includes("--reveal")) await as("sam", async (p) => {
     const plate = p.locator('[data-upnext-plate="reveal"]');
-    check((await plate.count()) === 1, "sam: the plate holds the reveal");
+    const said = ((await plate.textContent().catch(() => "")) || "").replace(/\s+/g, " ");
+    check((await plate.count()) === 1 && /Watch Ep(isode)? 4/.test(said) && /2 to watch/.test(said), "sam: the plate is the next one to watch", said);
     await plate.click();
-    await p.waitForURL(/page=reveal/, { timeout: 30000 });
-    check(/\/tonight\?page=reveal&ep=\d+/.test(p.url()), "sam: Reveal goes to the reveal", p.url());
-    check(await p.locator("[data-watched-sheet]").first().waitFor({ timeout: 30000 }).then(() => true, () => false), "sam: which asks first, Watched all of it?");
+    await p.waitForURL(/\/tonight/, { timeout: 30000 });
+    const seen = p.locator('[data-start-seen="4"]');
+    check((await seen.waitFor({ timeout: 30000 }).then(() => true, () => false)) && !/page=reveal/.test(p.url()), "sam: it goes to Tonight, never straight to the reveal", p.url());
+    await seen.click().catch(() => {});
+    check((await p.locator("[data-step-guard]").first().waitFor({ timeout: 10000 }).then(() => true, () => false)) && !/page=reveal/.test(p.url()), "sam: I've seen it there asks first, Seen Ep 4?");
     await p.waitForTimeout(1500);
     await shot(p, "2-plate-opens-reveal");
   });

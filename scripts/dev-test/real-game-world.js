@@ -35,6 +35,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
+const Ways = require("./game-ways");
 const { api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 
@@ -145,7 +146,7 @@ async function up(pool, o = {}) {
   const joinAll = async (key, leagueId, who = ["sam"]) => {
     const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
     for (const w of who) {
-      const j = await (await call(w)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+      const j = await Ways.join((await call(w)), { code: rows[0].join_code });
       if (j.status !== 200) notes.push(`${w} didn't join ${key}: ${short(j)}`);
     }
   };
@@ -429,7 +430,7 @@ async function status(league, event) {
   return { state: c.status.type.state, detail: c.status.type.shortDetail, period: c.status.period, clock: c.status.displayClock, score: c.competitors.map((x) => `${x.team.abbreviation} ${x.score ?? "-"}`).join(" ") };
 }
 
-module.exports = { up, collect, down, status, eventOf, moveStart, beforeKickoff, pickFew, preUp, preDown, lock, job };
+module.exports = { up, collect, down, status, eventOf, moveStart, setKeptAside, beforeKickoff, pickFew, preUp, preDown, lock, job };
 
 if (require.main === module) {
   const { Pool } = require("pg");

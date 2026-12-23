@@ -200,6 +200,15 @@ export function withPlans(cards: GuideCard[], plans: GuidePlan[], now: number, s
 
 /** The week: `days` columns from today, each in time order, shows starting together grouped, the Now line on today; planned
  *  nights tag their airing or sit at their own time. */
+/** Home's On TV row (hub/guide.tsx OnTvRow): the week's cards still to come or on, a sport's left out (they're on the scores strip
+ *  under it: a game is on the hub once), and its words when none are left. A week whose only cards of yours are sports says so
+ *  plainly, never "Nothing of yours" (lane 6 part 48: Bo's Home said it right above his championship, live on the strip). */
+export function onTvRow(week: GuideDay[], sport: Set<string>, now: number): { cards: { c: GuideCard; offset: number }[]; empty: string } {
+  const on = week.flatMap((d) => d.slots.flatMap((sl) => (Array.isArray(sl) ? sl : [sl])).filter((c) => d.offset > 0 || c.endsAt > now).map((c) => ({ c, offset: d.offset })));
+  const cards = on.filter(({ c }) => !sport.has(c.seasonId));
+  return { cards, empty: on.length > cards.length ? "No shows of yours on this week. See what\u2019s on TV" : "Nothing of yours on this week. See what\u2019s on TV" };
+}
+
 export function guideWeek(shows: GuideShow[], now: number, days = GUIDE_DAYS, plans: GuidePlan[] = []): GuideDay[] {
   const cards = plans.length ? withPlans(guideCards(shows, now), plans, now, shows) : guideCards(shows, now);
   const today = startOfLocalDay(now);

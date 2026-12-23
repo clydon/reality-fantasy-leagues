@@ -13,7 +13,7 @@
 //   watch-1     the same, through 9: one behind
 //   watch-long  a 30-episode season, through 12 of 20 out
 //   play-2      sam plays ZT Survivor's Weekly Lineup, through 3, results in for 4 and 5
-//   live        riley keeps up with ZT Traitors live (keep_up 'ask'): Live's card on Tonight, and the guard it opens
+//   live        riley keeps up with ZT Traitors live (keep_up 'ask'), two out: the way in's I've seen it, and the guard it opens
 //
 //   npm run dev   (the app on :3000; BASE= for another)
 //   node scripts/dev-test/story-step-through.js [--out=.ui-atlas/stories/step-through/frames] [--looks=a]
@@ -40,7 +40,7 @@ const SITUATIONS = {
   "watch-1": { who: "riley", show: "traitors", fixture: { aired: 10, seen: 9, count: 11 } },
   "watch-long": { who: "riley", show: "traitors", fixture: { aired: 20, seen: 12, count: 30 } },
   "play-2": { who: "sam", show: "survivor", fixture: { aired: 10, seen: 8, count: 11 } },
-  live: { who: "riley", show: "traitors", fixture: { aired: 10, seen: 8, count: 11, live: true }, ready: "[data-seen-it]" },
+  live: { who: "riley", show: "traitors", fixture: { aired: 10, seen: 8, count: 11, live: true }, ready: "[data-start-seen]" },
 };
 
 const sheet = '[role="dialog"]:not([aria-hidden="true"])';
@@ -48,34 +48,34 @@ const sheet = '[role="dialog"]:not([aria-hidden="true"])';
 // `close` the reveal by its last button. `writes`: the fixture comes up again after.
 const FLOWS = {
   a: [
-    { id: "yes", steps: [{ tap: "[data-ask-yes]" }, { wait: "[data-step-guard]" }, { shot: "guard" }] },
+    { id: "yes", steps: [{ tap: "[data-start-seen]" }, { wait: "[data-step-guard]" }, { shot: "guard" }] },
     {
       id: "one",
       writes: true,
-      steps: [{ tap: "[data-ask-yes]" }, { tap: "[data-step-guard-yes]" }, { wait: `${sheet} [data-stage]` }, { shot: "reveal" }, { skip: true }, { shot: "end" }, { close: true }, { shot: "after" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-yes]" }, { wait: `${sheet} [data-stage]` }, { shot: "reveal" }, { skip: true }, { shot: "end" }, { close: true }, { shot: "after" }],
     },
     // Up to… (the user's addition, 2026-11-17): the picker, a later episode picked (the long season picks its 5th out), then
     // Recap them in turn or Skip to it.
     {
       id: "pick",
-      steps: [{ tap: "[data-ask-yes]" }, { tap: "[data-step-guard-pick]" }, { wait: "[data-step-picker]" }, { shot: "picker" }, { tapNth: ["[data-step-picker] [data-ledger-row]", 4] }, { shot: "picked" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { wait: "[data-step-picker]" }, { shot: "picker" }, { tapNth: ["[data-step-picker] [data-ledger-row]", 4] }, { shot: "picked" }],
     },
     {
       id: "recap",
       writes: true,
-      steps: [{ tap: "[data-ask-yes]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-ledger-row]" }, { tap: "[data-step-recap]" }, { wait: `${sheet} [data-stage]` }, { skip: true }, { shot: "end" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-ledger-row]" }, { tap: "[data-step-recap]" }, { wait: `${sheet} [data-stage]` }, { skip: true }, { shot: "end" }],
     },
     {
       id: "skip",
       writes: true,
-      steps: [{ tap: "[data-ask-yes]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-ledger-row]" }, { tap: "[data-step-skip]" }, { wait: `${sheet} [data-stage]` }, { pause: 2500 }, { shot: "reveal" }],
+      steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-pick]" }, { tapLast: "[data-step-picker] [data-ledger-row]" }, { tap: "[data-step-skip]" }, { wait: `${sheet} [data-stage]` }, { pause: 2500 }, { shot: "reveal" }],
     },
-    { id: "later", writes: true, steps: [{ tap: "[data-ask-later]" }, { pause: 1500 }, { shot: "later" }, { tap: "[data-step-seen]" }, { wait: "[data-step-guard]" }, { shot: "guard" }] },
+    { id: "later", steps: [{ tap: "[data-start-seen]" }, { tap: "[data-step-guard-no]" }, { pause: 1500 }, { shot: "later" }] },
   ],
 };
 
-// Live keep-up's card (seen-it.tsx): Seen Ep 9 opens the same guard.
-const LIVE = [{ id: "card", steps: [{ tap: "[data-seen-it-yes]" }, { wait: "[data-step-guard]" }, { shot: "guard" }] }];
+// Keeping up live, two out: I've seen it opens the same guard.
+const LIVE = [{ id: "card", steps: [{ tap: "[data-start-seen]" }, { wait: "[data-step-guard]" }, { shot: "guard" }] }];
 
 const index = [];
 const overlaps = [];
@@ -133,7 +133,7 @@ async function main() {
     const p = await page.context().newPage();
     const season = s.show === "traitors" ? ids.traitorsSeasonId : ids.survivorSeasonId;
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/tonight`, { waitUntil: "domcontentloaded" });
-    await p.locator("[data-progress]").first().waitFor({ timeout: 20000 });
+    await p.locator("[data-progress], [data-start-card]").first().waitFor({ timeout: 20000 });
     await fontsReady(p);
     await p.waitForTimeout(1400);
     return p;

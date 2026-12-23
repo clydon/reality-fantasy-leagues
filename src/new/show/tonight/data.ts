@@ -88,6 +88,9 @@ export function stageOf(show: ShowData, now = Date.now()): Stage {
   return seen ? "after" : "pre";
 }
 
+/** A listing's "Episode 7" is no title: the number is said once ("Ep 7 · “Episode 7”"). */
+const NO_TITLE = /^\s*(episode|ep\.?)\s*#?\d+\s*$/i;
+
 export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, extra: { stats?: CastStat[] | null; book?: SeasonStats | null; titles?: Record<number, string> } = {}): Lab {
   const h = show.header;
   // A season whose length isn't listed (Below Deck 13) runs at least to the next episode.
@@ -130,7 +133,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     watcher: games.length === 0,
     mark: n ?? 0,
     // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.
-    titles: Object.fromEntries([...seen.flatMap((e) => (e.title ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
+    titles: Object.fromEntries([...seen.flatMap((e) => (e.title && !NO_TITLE.test(e.title) ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
     moments: momentsOf(extra.book ?? null, n ?? 0),
     short: calledBy(extra.book?.cast ?? extra.stats ?? []),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
@@ -212,19 +215,6 @@ export function names(list: string[], max = 2): string {
 /** "Wed, Nov 11": when an episode aired. */
 export const aired = (at: string | null | undefined) => (at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : null);
 
-/** The first answer (the user, 2026-12-21: "what episode you've watched/what's next"): where you are, and what's next and when. */
-export function whereWords(lab: Lab, now: number): { watched: string; next: string | null; when: string | null } {
-  const watched = lab.stage === "complete" ? `You've watched all ${lab.show.total}` : lab.mark ? `You've watched Episode ${lab.mark}` : "You haven't started";
-  if (!lab.next || lab.stage === "complete") return { watched, next: lab.stage === "complete" ? "The season is over" : null, when: null };
-  const t = lab.next.at ? countdown(lab.next.at, now) : null;
-  const tonight = lab.stage === "pre" && t && lab.next.at! - now < 30 * 3600_000;
-  return {
-    watched,
-    next: lab.next.live ? `Episode ${lab.next.n} is on now` : tonight ? `Episode ${lab.next.n} tonight` : `Next: Episode ${lab.next.n}`,
-    when: lab.next.live ? null : t ? (tonight ? `${t.small} · in ${t.big}` : `${t.small} · in ${t.big}`) : "Date to come",
-  };
-}
-
 /** "Carter" from "Carter Krull"; "Kilby" where the season says so (cast-name.js). */
 export const first = called;
 
@@ -244,17 +234,4 @@ export function tribesOf(cast: LabCast[]): { name: string; colour: string | null
 /** The immunity and reward winners of an episode, as the episodes read names them. */
 export function winnersOf(e: EpisodeRow | null) {
   return (e?.happened ?? []).map((h) => ({ label: h.label, faces: h.winners.map((w) => w.face).filter((f): f is NonNullable<typeof f> => !!f), names: h.winners.map((w) => w.name) }));
-}
-
-/** "in 9h 12m", "in 42m", "Thu 8:00 PM". */
-export function countdown(at: number, now: number): { big: string; small: string } {
-  const ms = at - now;
-  if (ms <= 0) return { big: "On now", small: "" };
-  const h = Math.floor(ms / 3600_000);
-  const m = Math.floor((ms % 3600_000) / 60_000);
-  if (h >= 30) {
-    const d = Math.round(ms / 86_400_000);
-    return { big: `${d} days`, small: new Date(at).toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit" }) };
-  }
-  return { big: h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`, small: new Date(at).toLocaleString("en-US", { hour: "numeric", minute: "2-digit" }) };
 }

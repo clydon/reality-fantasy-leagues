@@ -393,6 +393,9 @@ export interface SportsGameFacts {
   /** Make a game (docs/PLAN-make-a-game.md step 4): a person's provider id (`espn:4426515`) by the league's id for them, so a
    *  question made before the league existed (a player's over/under) can name them as the provider does. */
   aliases?: Record<string, string>;
+  /** Lane 6 part 63: everyone who got into a final game, where the provider says; left out where it can't (a question about someone
+   *  who never did is off: answers.js standingIn). */
+  played?: string[];
   /** A call's outcome on its part of the game (step 5, live calls: sports/window.ts windowCall): a drive's end ("Punt"), the side
    *  that scored next or reached the number ("draw": nobody scored again); null when it doesn't count. */
   call?: string | null;
@@ -456,6 +459,8 @@ export interface AnswerFacts {
   /** L3 part 2f part 2: each episode's games by the provider's event id (a week's slate's, or an episode's one), as of the viewer's
    *  mark (sports/score.ts leagueGames' eachGame), for a question about each game. */
   slate?: Map<number, Map<string, SportsGameFacts>>;
+  /** The slate's games left out of it: begun before the game was made, and nobody's pick (answer-points.ts missedGames). */
+  missed?: string[];
   /** L3 part 3b: the line each over/under on a game's own line (`line: 'game'`) plays by, kept when it opened in the league
    *  ("question|window|event": an episode's one game's event ''; a question about each game, each game's id). None kept: it has
    *  no line (nobody could answer it). */
@@ -508,7 +513,8 @@ export type PlayersTally = { answer: string; n: number }[];
 export type Verdict =
   /** L1 part 4b: a sports question live, where it stands now (the value, or who's ahead). */
   | { state: "waiting"; live?: { right?: string[]; value?: number; each?: Record<string, Verdict> } }
-  | { state: "off"; why: string; tally?: PlayersTally }
+  /** `sat` (lane 6 part 63): the players it names who never got into the game, by the ids it names them, when that's why. */
+  | { state: "off"; why: string; tally?: PlayersTally; sat?: string[] }
   | {
       state: "known";
       /** A14 part 1, a question the players settle: what each of you said and how many, most first. */

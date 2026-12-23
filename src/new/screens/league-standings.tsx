@@ -144,7 +144,7 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
                   if (r && (r.bottom > window.innerHeight - 80 || r.top < 0)) window.scrollBy({ top: r.top - window.innerHeight / 2, behavior: "smooth" });
                 }, 60);
               }}
-              className={`nd-press rounded-[3px] text-body-small focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${view === v ? "bg-foreground font-bold text-background dark:bg-secondary dark:text-foreground dark:outline-1 dark:-outline-offset-1 dark:outline-foreground" : "font-semibold text-muted-foreground"}`}
+              className={`nd-press rounded-[3px] text-body-small focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${view === v ? "bg-secondary font-bold text-foreground outline-1 -outline-offset-1 outline-foreground" : "font-semibold text-muted-foreground"}`}
             >
               {words[v]}
             </button>

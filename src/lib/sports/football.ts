@@ -447,6 +447,7 @@ export class Football extends TeamSport {
   readonly name: string = "Football";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
+  readonly whoPlayed = "list" as const;
   readonly sheet = SHEET;
   readonly statGroups = [
     { key: PASSING, label: "Passing" },
@@ -482,6 +483,7 @@ export class Football extends TeamSport {
   readonly periods: Periods = { word: "quarter", plural: "quarters", regulation: 4, extra: "overtime" };
   readonly runtime: number = 195;
   readonly leaders: SportLeaders | null = FOOTBALL_LEADERS;
+  readonly oneStarts = ["QB"];
   readonly lock: LockCadence = "weekly";
   // College football's play-by-play is written otherwise (jersey numbers, "pass complete ... caught at", "QB hurried by") and
   // its box score has no sacks taken or targets: CollegeFootball (college-football.ts).
@@ -508,7 +510,7 @@ export class Football extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation), stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: this.positionKey(row.athlete?.position?.abbreviation ?? row.position?.abbreviation), stats: {} });
           const v = row.stats ?? [];
           if (!v.length) continue;
           // Only the columns this table has, zeros kept (the final's correction needs both).

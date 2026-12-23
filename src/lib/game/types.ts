@@ -3,9 +3,6 @@
 // note at its top) so these are a best-effort description of its actual shape, not a source of
 // truth generated from it.
 import type { FormatData, SeasonChange } from "./formats/index";
-import type { ArtStyle } from "@/lib/show-art-style";
-// Season rule changes as the admin API returns them (db/season-rule-changes.js).
-export type { SeasonRuleChange, SeasonRuleChangeStatus, SeasonRuleChangeWithReview } from "@db/season-rule-changes";
 import type { Proposal, Review, ReviewNote } from "./formats/proposal";
 
 export interface Player {
@@ -99,29 +96,6 @@ export interface Bet {
   ai?: { answer: string | null; right: string[]; evidence: string | null; confidence: "high" | "medium" | "low"; settled: boolean; at: string };
   /** Who marked it last: "ai", or the seat of the person who marked it by hand (BetLogic.setPredictionCorrect's `by`). */
   settledBy?: string;
-}
-
-// GET .../bets/:id/suggested-answer (db/embeddings.js's suggestAnswer) -- a semantic-search grading
-// aid for a bet's free-text question. Never a fabricated guess: 'answer' is the closest matching
-// research chunk's text verbatim, or null when nothing cleared the confidence floor (see `status`).
-export interface SuggestedBetAnswer {
-  status: "no-research" | "unconfident" | "ok";
-  answer: string | null;
-  confidence: "high" | "medium" | "low" | null;
-  castawayName: string | null;
-  similarity: number | null;
-  /**
-   * Where it came from. "research": the episode's research settled this bet directly (BetAnswer) --
-   * with which guesses are right. "search": the closest research note, found by semantic search, for
-   * a bet the research wasn't asked about.
-   */
-  source?: "research" | "search";
-  /** research only: the guesses the research judged right (exact guess text). */
-  correctGuesses?: string[];
-  evidence?: string | null;
-  sources?: string[];
-  /** search only: true when the bet was made after its episode was researched -- re-run to settle it. */
-  askedAfterResearch?: boolean;
 }
 
 /**
@@ -556,84 +530,6 @@ export interface LeagueSettings {
   pickemCorrectPoints: number;
 }
 
-export interface Membership {
-  role: "member" | "commissioner";
-  playerId: string | null;
-  /** Spoiler protection: the last episode whose results this member has revealed. Null = sees
-   *  everything (opted out, or not a member). See StateLogic.SpoilerLogic. */
-  resultsSeenThrough?: number | null;
-  /** "How this league works" has been finished or skipped once (docs/PLAN-league-explainer.md).
-   *  Only an explicit false opens it by itself. */
-  explainerSeen?: boolean;
-}
-
-// The PUBLIC half of a blind draft: who has locked in (for the "waiting on N players" UI) and
-// whether the simultaneous reveal has happened. The submitted picks themselves are deliberately
-// NOT part of league state -- they live in the blind_draft_picks table so they can't be read out of
-// the broadcast state blob before the reveal. See db/migrations/0004_blind_draft_picks.sql.
-// A season of a show, as the admin catalog stores it (db/migrations/0006_shows_and_seasons.sql).
-// Leagues reference a season by (show slug, seasonNumber) via settings.showId/settings.wikiSeason
-// rather than by id, which is why no league-state migration was needed to introduce these.
-export interface ShowSeason {
-  id: string;
-  seasonNumber: number;
-  name: string | null;
-  /** The page title the MediaWiki API needs, derived from wikiUrl but independently editable. */
-  wikiPageTitle: string | null;
-  /** The URL as pasted from a browser, kept so an admin can see what they entered. */
-  wikiUrl: string | null;
-  status: "upcoming" | "airing" | "completed";
-  /** Starting contestant count. Lets the shared-ownership nudge do real arithmetic pre-cast. */
-  castSize: number | null;
-  /** How many episodes the season has, when known (0029). Caps the episode list and everything that counts episodes. */
-  episodeCount?: number | null;
-  premiereDate: string | null;
-  finaleDate: string | null;
-  // Admin-only pipeline state (GET /api/admin/shows) -- where the season is in cast -> episodes, so
-  // the season row can show progress and the next step rather than a row of equal-looking buttons.
-  /** Rows staged in season_cast by the last cast pull (0 = never pulled). */
-  castStaged?: number;
-  /** When an admin last approved the staged cast; null if never, or if a re-pull changed it since. */
-  castApprovedAt?: string | null;
-  /**
-   * Who decides episode results (db/migrations/0054): "admin" pushes an admin's Accept into every
-   * league; "leagues" leaves each league's results to its commissioner.
-   */
-  resultsBy?: "admin" | "leagues";
-  /** Set when switched to "admin" from "leagues": only decisions settled from then on are pushed. */
-  resultsAdminSince?: string | null;
-  /** Highest episode number in the cached wiki extraction; null if episodes were never pulled. */
-  wikiEpisodesThrough?: number | null;
-  /** Episode numbers that have a stored research row. */
-  researchedEpisodes?: number[];
-  /** Episode results awaiting an admin decision (db/migrations/0019). */
-  pendingDecisions?: number;
-  // Air schedule + auto-research (db/migrations/0020). Times are "HH:MM" wall-clock in airTz.
-  airTime?: string | null;
-  airTz?: string;
-  autoResearch?: boolean;
-  /** 0 = Sunday. */
-  researchWeekday?: number | null;
-  researchTime?: string | null;
-  /** Research each episode this many hours after it airs (0035); null = the older weekday/time. */
-  researchDelayHours?: number | null;
-  researchModel?: string | null;
-  autoResearchSince?: string | null;
-  // Bot research (db/migrations/0065, experimental): the free ChatGPT schedule, minutes after an episode ends.
-  botResearchOn?: boolean;
-  /** null = never set: the default (quick at 5 min, full at 1 h and 9 h). */
-  botResearchSchedule?: { kind: "quick" | "full" | "schedule" | "trivia" | "bingo"; after: number; on: boolean }[] | null;
-  botResearchSince?: string | null;
-  /** How long an episode runs, in minutes (0066); null = an hour. Bot research counts from the end. */
-  episodeMinutes?: number | null;
-  /** Episodes whose start or length research confirmed (season_episodes, 0067), in order. */
-  scheduledEpisodes?: { number: number; airAt: string | null; minutes: number | null; note: string | null; source: "research" | "admin"; reportedIn: number | null }[] | null;
-  /** The wiki's printed air date per episode number, from the cached extraction. */
-  wikiAirDates?: Record<string, string> | null;
-  /** The latest scheduled attempt per episode number. */
-  lastAutoAttempts?: Record<string, { at: string; ok: boolean; message: string | null }> | null;
-}
-
 // ---------- stored show formats (db/migrations/0049, docs/PLAN-stage-3-format-proposals.md) ----------
 
 /** A format a show can be switched to (GET /api/admin/shows `formatOptions`). */
@@ -674,38 +570,6 @@ export interface StoredFormatSummary {
 }
 
 export type { Proposal, Review, ReviewNote };
-
-/** A commissioner's own copy of a show's rules (db/league-rulesets.js, migration 0052). */
-export interface LeagueRuleset {
-  id: string;
-  leagueId: string;
-  name: string;
-  data: FormatData;
-  version: number;
-  parentKind: "builtin" | "show_format" | "league_ruleset" | "none";
-  parentId: string | null;
-  parentVersion: number | null;
-  visibility: "private" | "shared";
-  reviewStatus: "unreviewed" | "approved";
-  lockedAt: string | null;
-  createdBy: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** A row of GET /api/leagues/:leagueId/ruleset/shared. */
-export interface SharedLeagueRuleset extends LeagueRuleset {
-  leagueName: string;
-}
-
-// One person in a catalogued season's admin-reviewed cast (db/migrations/0011). Season data, not
-// league data: approving it is what creates castaways in every league tracking that season.
-export interface SeasonCastMember {
-  id: string;
-  name: string;
-  tribeName: string | null;
-  photoUrl: string | null;
-}
 
 /** Token counts as the Anthropic API reports them, plus web searches for research. */
 export interface ModelUsage {
@@ -833,31 +697,6 @@ export interface StagedResearchDecision {
   factStatus?: "reported" | "confirmed" | "disputed" | "canonical" | "removed" | null;
 }
 
-/** GET/POST /api/leagues/[leagueId]/episodes/[epId]/research. */
-export interface EpisodeResearchPanel {
-  episodeNumber: number;
-  showName: string;
-  season: number;
-  coverage: ResearchCoverage;
-  /** The JSON paste prompt narrowed to coverage.needsAsking; null when nobody needs asking. */
-  prompt: string | null;
-  /** The prompt asks about everyone again (research again, to fill gaps), not just who's unsettled. */
-  again?: boolean;
-  betCount: number;
-  staged: StagedResearchDecision[];
-  /** POST only: non-fatal notes on the paste (unsourced claims, repaired values). */
-  problems?: string[];
-}
-
-/** What applying research to one league did. */
-export interface ResearchApplySummary {
-  eliminations: { name: string; method: string }[];
-  events: { name: string; type: string }[];
-  other: { name: string; kind: string }[];
-  skipped: string[];
-  unresolved: string[];
-}
-
 /**
  * A search isn't reproducible, so there's no revision id to point at the way a wiki extraction has.
  * This is the substitute, and it's what a reviewer checks against -- not optional metadata.
@@ -912,41 +751,6 @@ export interface DecisionStageResult {
   dry?: boolean;
 }
 
-export type DecisionStatus = "pending" | "accepted" | "rejected";
-
-export interface SeasonDecision {
-  id: string;
-  episode_number: number;
-  post_merge: boolean;
-  kind: "elimination" | "event" | "exiled" | "role" | "group" | "noexit" | "prop" | "holding";
-  castaway_name: string;
-  /**
-   * The exit method for an elimination; the role value ("Traitor") for a role; the new tribe/team's
-   * name for a group change ("" = no group now).
-   */
-  method: string;
-  event_type: string;
-  /** A finalist elimination's jury votes received (0036), when research found them. */
-  jury_votes?: number | null;
-  /** An event's count (0106), when research reported one: 3 home runs. Postgres NUMERIC, so text. */
-  units?: string | null;
-  confidence: "high" | "medium" | "low";
-  from_wiki: boolean;
-  from_research: boolean;
-  sources: string[];
-  status: DecisionStatus;
-  /** What was actually committed when an admin corrected it before accepting. */
-  applied: { castawayName?: string; method?: string; eventType?: string } | null;
-  decided_at: string | null;
-  /** Display name of whoever decided it. */
-  decided_by_name: string | null;
-  created_at: string;
-  /** How many leagues this accepted decision has been applied to so far. */
-  applied_leagues: number;
-  /** League-decided seasons only (curator mode): the leagues that already have this result. */
-  in_leagues?: string[];
-}
-
 /** One league's result from applying the season's accepted decisions. */
 export interface LeagueDecisionSync {
   leagueId: string;
@@ -956,23 +760,6 @@ export interface LeagueDecisionSync {
   /** Accepted decisions that couldn't be applied here (a name this league's cast lacks). */
   skipped: { name: string; why: string }[];
   error?: string;
-}
-
-// Commissioner view of a show (GET /api/shows): non-archived only, no admin-only fields.
-export interface CatalogShow {
-  slug: string;
-  name: string;
-  castaway_term: string;
-  tribe_term: string;
-  /** Tile image (migration 0051); null falls back to a plain tile with the show's name. */
-  art_url: string | null;
-  /** How the art looks behind Overview's header (migration 0056); null is the default look. */
-  art_style?: ArtStyle | null;
-  /** Added by an admin rather than researched by a user (shows.created_by is null). */
-  curated?: boolean;
-  /** Researched by the signed-in user. */
-  mine?: boolean;
-  seasons: Pick<ShowSeason, "seasonNumber" | "name" | "status" | "castSize" | "premiereDate" | "finaleDate" | "resultsBy">[];
 }
 
 /**
@@ -1246,7 +1033,7 @@ export interface LeagueState {
   /** A10 part 3b: an auction (state-logic.js AuctionLogic): who has locked in their sealed bids (the bids themselves are kept out
    *  of the state, in blind_draft_picks, as a blind draft's picks are), and once it's settled, when, its seed (the tie-break), the
    *  order it filled in, what each seat spent, and the seats it left short. */
-  auction?: { lockedPlayerIds: string[]; at?: string; seed?: string; order?: string[]; spent?: Record<string, number>; short?: string[] };
+  auction?: { lockedPlayerIds: string[]; at?: string; seed?: string; order?: string[]; spent?: Record<string, number>; short?: string[]; /** What everyone bid, by castaway, highest first ([seat, bid]), once it's settled (lane 7 part 15; absent on one settled before). */ bids?: Record<string, [string, number][]>; /** A sport's bids that could have won and were passed over: a backup whose place was won, or one that would have left a position empty (lane 7 part 21). */ passed?: { playerId: string; castawayId: string; why: "behind" | "place" }[] };
   /** A10 part 4: keepers from last season's game (state-logic.js KeeperLogic): each seat's options (the server's, keepers.ts) best
    *  first, the keepers it named (by: the account that named them), and once they lock at the draft's start, what each kept. */
   keepers?: {
@@ -1302,6 +1089,9 @@ export interface LeagueState {
   /** Step 2.6 (docs/PLAN-sports-ready.md): a team sport's game at its own pace, the last episode its seats have watched by now at the
    *  latest (sports/pace.ts paceFloor), stamped with the air times, never saved: GhostLogic.keepPace moves them to it. */
   paceFloor?: number;
+  /** Lane 6 part 59: the latest episode one of its games has begun (sports/pace.ts paceBegun), stamped with the floor, never saved:
+   *  GhostLogic.showLive moves a seat whose people show scores to it. */
+  paceBegun?: number;
   /** BACKLOG 469 (d): the same game's honour window, in hours after a game's start (its sport's `pace.hours`), never saved. */
   paceHours?: number;
   playoffsFrom?: number;
@@ -1327,40 +1117,9 @@ export interface LeagueState {
   settings: LeagueSettings;
 }
 
-export interface Notif {
-  id: string;
-  text: string;
-  ts: number;
-  tab: string;
-  kind?: "bet-guess";
-  betId?: string;
-}
-
-export interface Report {
-  id: string;
-  user_id: string;
-  username: string;
-  league_id: string | null;
-  league_name: string | null;
-  type: "issue" | "feature";
-  message: string;
-  route: string | null;
-  created_at: string;
-}
-
 export interface ChatReaction {
   count: number;
   userIds: string[];
-}
-
-/** How far one league member has read chat (null = never opened it). */
-export interface ChatRead {
-  userId: string;
-  /** Their player in the league being viewed; null when they're only in a linked league. */
-  playerId: string | null;
-  lastReadAt: string | null;
-  /** Their account name, for anyone who isn't a player in the league being viewed. */
-  name?: string | null;
 }
 
 export interface ChatMessage {
@@ -1439,31 +1198,6 @@ export interface DraftTurn {
   playerId?: string;
   personalPickNumber?: number;
   overallPickNumber?: number;
-}
-
-// A row of league_invites as League Settings shows it (GET /api/leagues/[leagueId]/invites) --
-// `identifier` is whatever the inviter typed (username or email), not resolved to an account.
-export interface LeagueInvite {
-  id: string;
-  identifier: string;
-  status: "pending" | "accepted" | "declined";
-  invited_by: string;
-  invited_by_username: string | null;
-  created_at: string;
-  responded_at: string | null;
-  /** Set when the invite hands over a particular seat (a computer player, say) rather than adding one. */
-  player_id: string | null;
-}
-
-// A pending invite addressed to the signed-in user, as the Dashboard shows it (GET /api/me/invites).
-export interface MyInvite {
-  id: string;
-  league_id: string;
-  league_name: string;
-  invited_by_username: string | null;
-  created_at: string;
-  /** The seat they'd take over, when the invite hands one over (league_invites.player_id). */
-  seat_name: string | null;
 }
 
 /** A moment a game's rules gained mid-season (Settings Round 3b, A17: LeagueSettings.momentsFrom). */

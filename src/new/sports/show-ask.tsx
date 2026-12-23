@@ -8,6 +8,7 @@ import { forgetKeptReads } from "../kept-reads";
 import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
 import { paths } from "../routes";
+import { useSportsHeld } from "../data";
 import { setPlaceMoved } from "./place";
 import { setShowAsker, setShownReread } from "./scores";
 
@@ -28,7 +29,7 @@ const MOVE: Record<string, { noun: string; set: string }> = {
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
-/** What tells a season's games to you: read again when you go behind live on one, or stop being (place.ts setPlaceMoved). */
+/** What counts a season's games for you: read again when you go behind live on one, or stop being (place.ts setPlaceMoved). */
 const COUNTS = new Set(["games", "game", "answers", "sports-results", "home", "episodes", "archive"]);
 
 export function ShowAsk() {
@@ -47,17 +48,16 @@ export function ShowAsk() {
           done(v);
           open.current = null;
           setAsk(null);
-          // A game counted as watched reads again: its points, its moves now closed.
-          if (v === "lock") void client.invalidateQueries({ queryKey: ["new-design"] });
         } };
         open.current = a;
         setAsk(a);
       });
     });
-    // A shown score's games read again once it's kept: a picks game you were behind on waited for it.
+    // A shown score, and a game counted as watched with it, reads again once it's kept: its points, its pays, its moves now closed.
     setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
-    // Behind live now: what was read live is dropped, here and in what this phone keeps, never shown once more while it's asked again.
-    // Everything of yours, as a score taken back is: one you'd asked for had let every page of its season tell you more.
+    // Behind live now: what was read live is dropped, here and in what this phone keeps, never shown once more while the new read is
+    // asked. (Your other phones hear it from the count: migration 0496.) Everything of yours, as a score taken back is: one you'd asked for had let
+    // every page of its season tell you more.
     setPlaceMoved((behind) => {
       if (behind) {
         forgetKeptReads();
@@ -68,6 +68,13 @@ export function ShowAsk() {
     });
     return () => (setShowAsker(null), setShownReread(null), setPlaceMoved(null));
   }, [client]);
+  // A week that has aged out of the hold counts as seen from this read on (held.ts ageMarks): what was read beside it said it was
+  // waiting for you ("Wk 11's results are waiting for you", gone on the next open: lane 6 part 59), so it's read again. Never
+  // asked for here (a hub with no sport on it): the screens' own read is watched.
+  const aged = useSportsHeld(false).data?.moved ?? 0;
+  useEffect(() => {
+    if (aged) void client.invalidateQueries({ queryKey: ["new-design"], predicate: (q) => q.queryKey[1] !== "sports-held" });
+  }, [aged, client]);
   if (!ask) return null;
   // Several at once (a week's Show, Home's Show all): how many, never the first one's name (lane 6 part 8).
   const what = ask.n > 1 ? `these ${ask.n} games` : ask.title ? ask.title.replace(/^(.*?) at (.*)$/, (_, a: string, b: string) => `${a.split(" ").pop()} at ${b.split(" ").pop()}`) : "this game";

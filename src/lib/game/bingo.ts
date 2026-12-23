@@ -176,6 +176,12 @@ export function countLines(squares: BingoSquare[], marked: ReadonlySet<number>, 
   return out;
 }
 
+/** The squares of a card's lines that count: its called lines (a bank's card), else every full line; once what happened is known, only the
+ *  lines that stand. */
+export function countedSquares(squares: BingoSquare[], marked: ReadonlySet<number>, truth: readonly Truth[] | null, called: readonly number[] | null = null): number[] {
+  return [...new Set((called ?? fullLines(squares, marked)).filter((l) => !truth || lineState(squares, l, truth) === "counts").flatMap((l) => [...LINES[l]]))];
+}
+
 /**
  * When a card's first line that still stands (or waits) was made (ms), the earliest over its lines; null with no such line. "sam
  * got a line first". With `called` (a card dealt from a bank), when each called line was called; else its last square's tick.

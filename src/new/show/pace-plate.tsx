@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView } from "../data";
+import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView, type PaceNight } from "../data";
 import { aheadWords } from "../couch/pace";
 import { namesLine } from "../couch/where";
 import { ordinal } from "../games";
@@ -84,8 +84,8 @@ export function goToMove(g: GameView, seasonId: string) {
 }
 
 /**
- * The ask when you reveal with a move undone (round e3b, the reveal: docs/design-round/e3b-reveal-spec.md "The ask"): only you know
- * whether you've started the episode, so it asks that, with two right answers. Not yet: your move (open until you start watching).
+ * The ask when you've seen it with a move undone (round e3b, the reveal: docs/design-round/e3b-reveal-spec.md "The ask"): the same question
+ * every "I've seen it" asks, then what's missing, with two right answers. Not yet: your move (open until you start watching).
  * Yes: the reveal, the move left unmade (never a move after you've seen it). A betting pool says what's lost, once.
  */
 export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, onReveal, error }: { show: ShowData; open: boolean; onOpenChange: (o: boolean) => void; ep: number | null; missing: GameView[]; reach: string; busy: boolean; onReveal: () => void; error?: string | null }) {
@@ -101,15 +101,30 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   // A sport's week (round e3n): its scores are seen, not watched; its results shown, not revealed.
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const one = noun === "lineup" || noun === "pick";
+  const move = (
+    <Btn
+      tone={sport ? "ink" : "optional"}
+      wide
+      className={sport ? "mt-2" : ""}
+      data-pace-move
+      disabled={busy}
+      onClick={() => {
+        onOpenChange(false);
+        if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "");
+      }}
+    >
+      Not yet · {not}
+    </Btn>
+  );
   return (
-    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Have you started ${name}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
+    <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Watched all of ${ep != null ? epName(show.words, ep, "long") : "it"}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
       <div data-pace-ask className="flex flex-col gap-2">
         <p className="text-row leading-normal text-muted-foreground">
           {sport
             ? `Your ${noun} for ${name} ${one ? "is" : "are"} open until you show its results. Show them without ${one ? "one" : "them"} and ${name} counts for nothing for you.`
             : <>
-                Your {noun} for {name} {one ? "is" : "are"} open until you do.
-                {bonus > 0 ? ` Reveal without them and ${name}'s ${bonus} bonus bets are lost.` : ` Reveal without ${one ? "one" : "them"} and ${name} counts for nothing for you${many ? " in those games" : ""}.`}
+                Your {noun} for it {one ? "isn't" : "aren't"} in.
+                {bonus > 0 ? ` Go on without them and its ${bonus} bonus bets are lost.` : ` Go on without ${one ? "one" : "them"} and it counts for nothing for you${many ? " in those games" : ""}.`}
               </>}
         </p>
         {/* How far its Yes reaches, as the Watched-all-of-it ask says it (playsNextLine: every game the write reveals, the review of the
@@ -117,25 +132,15 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
         <p data-pace-reach className="text-row leading-normal text-muted-foreground">
           {reach}
         </p>
-        <Btn
-          tone="ink"
-          wide
-          className="mt-2"
-          data-pace-move
-          disabled={busy}
-          onClick={() => {
-            onOpenChange(false);
-            if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "");
-          }}
-        >
-          Not yet · {not}
-        </Btn>
+        {/* A sport's: its move first, as it was. A show's: Yes and Not yet where every "I've seen it" has them, since that's what they've just said. */}
+        {sport && move}
         {error && !busy && (
           <p data-reveal-error role="alert" className="text-body-small font-semibold leading-snug text-live">
             {error}
           </p>
         )}
-        <BusyYes tone="optional" className="" data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : `Yes · Reveal ${name}`} />
+        <BusyYes tone={sport ? "optional" : "ink"} className={sport ? "" : "mt-2"} data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : "Yes, show me"} />
+        {!sport && move}
       </div>
     </Sheet>
   );
@@ -172,20 +177,31 @@ export function paceReveal(show: ShowData): PaceReveal | null {
   return { n, games, moved: games.every(movedIn), waits: games.some((g) => !!g.pace!.gather && !g.pace!.gather.open), ahead: ahead?.replace(/^you'll be /, "") ?? null };
 }
 
+/** One game's page's own-pace reveal: the whole night's (paceReveal) where what this game's reveal carries is every game it covers (the
+ *  server's catchUp.along), so it's told once, whole; else this game's alone. Never a mark more than this game's own reveal moves. */
+export function paceRevealOf(show: ShowData, g: GameView): PaceReveal | null {
+  if (!g.catchUp || g.catchUp.latest < g.catchUp.week) return null;
+  const all = paceReveal(show);
+  const along = new Set([g.leagueId, ...(g.catchUp.along ?? [])]);
+  if (all && all.n === g.catchUp.week && all.games.some((x) => x.leagueId === g.leagueId) && all.games.every((x) => along.has(x.leagueId))) return all;
+  return { n: g.catchUp.week, games: [g], moved: movedIn(g), waits: false, ahead: null };
+}
+
 /** The control's reveal for games at your own pace. `start()` always asks first (the user, 2026-12-18): with a move for it missing,
  *  "Have you started Ep 4?" (PaceAsk); with every move in, "Watched all of Episode 4?" (RevealAsk, the airing reveal's ask). Yes
  *  reveals the episode in every game at once, one write (couches.catchUpAll). A game that refuses (a team to pick, a draft together
  *  first) moves none: the note says what to do, with Show me when its plate is on the page. Should some games not move (a write
  *  failing part way), the reveal plays for the ones that did and a note names the rest and why, with Try again only where asking
  *  again can work; the control's Reveal still offers the episode for them, so nothing is left behind. One write at a time, whatever
- *  is tapped (a ref: a toast's Try again holds an older render's state). `node` holds the asks and what the reveal did. */
-export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
+ *  is tapped (a ref: a toast's Try again holds an older render's state). `node` holds the asks and what the reveal did; `onDone`, once
+ *  that's closed. */
+export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () => void) {
   const after = useAfterCouch();
   const nav = useNav();
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
-  const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[] } | null>(null);
+  const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seasonId = show.header?.seasonId ?? "";
   const ep = r ? epName(show.words, r.n, "short") : "";
@@ -195,13 +211,13 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
     setBusy(true);
     setError(null);
     try {
-      const { reveals, failed } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
+      const { reveals, failed, night } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
       const moved = games.filter((g) => reveals.some((x) => x.leagueId === g.leagueId));
       const left = games.filter((g) => failed.some((x) => x.leagueId === g.leagueId));
       // No gap (the user, 2026-12-19: "once we are done loading it immediately goes to the reveal cards"): the reveal draws its first
       // card from the write's own answer, under the ask, which then goes and uncovers it; the reads catch up behind the cards.
       if (moved.length) {
-        setDone({ games: moved, reveals });
+        setDone({ games: moved, reveals, night });
         await new Promise((go) => setTimeout(go, 340));
       }
       setAsking(null);
@@ -265,7 +281,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
           onYes={() => void run()}
         />
       )}
-      <RevealedSheet show={show} done={done} onClose={() => setDone(null)} />
+      <RevealedSheet show={show} done={done} onClose={() => (setDone(null), onDone?.())} />
     </>
   );
   return { start, busy, node };
@@ -485,7 +501,7 @@ export function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open:
 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
  *  then the way on: the next episode's move, Done for now, or how you finished. */
-function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[] } | null; onClose: () => void }) {
+function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null; onClose: () => void }) {
   // Each game as it reads now (the reveal refreshed it), for its place.
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
@@ -528,7 +544,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
       // Alone with a bank: the bank against its start (the review of 2026-12-12: the finale's last screen said "660.").
       const bank0 = typeof x.page.facts.bank === "number" ? x.page.facts.bank : null;
       if (bank0 != null) return x.over ? `You finish on ${y.total}, ${y.total === bank0 ? "level with" : `${y.total > bank0 ? "up" : "down"} ${Math.round(Math.abs(y.total - bank0) * 10) / 10} from`} your ${bank0}.` : `Bank ${y.total}${sofar}.`;
-      return b ? `${b.pct}% of your best lineup${sofar}.` : `${y.total}${sofar}.`;
+      return b ? `${b.pct}% of possible points${sofar}.` : `${y.total}${sofar}.`;
     }
     // Round e3f: decided as far as everyone else has played, waiting on whoever is still to play (one source with the game page).
     const waits = waitingWords(show.words, x);
@@ -550,8 +566,9 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const end =
     r && g ? (
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
+        {/* Where it leaves you, with one game (several said it on Your night, a line each: ten games were ten lines of small print here). */}
         {games.map((x, i) =>
-          x.you ? (
+          x.you && games.length === 1 ? (
             <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
               {games.length > 1 ? `${x.name} · ` : ""}
               {where(x)}
@@ -628,7 +645,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
         )}
       </div>
     ) : null;
-  return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} end={end} onClose={onClose} />;
+  return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} night={done?.night} end={end} onClose={onClose} />;
 }
 
 /** You've seen the last episode (round e3r §2): who won and by how much first, then how you finished, and that anyone behind still
@@ -675,7 +692,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       ? lastedWords(poolMe, Math.max(g.through, poolMe.lasted)).split(" · ").slice(1).join(" · ") || null
       : (poolWon?.line ?? null)
     : champ && !solo
-      ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/, "By").replace(/^[^·]*?tied for 1st/, "A tie")
+      ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/i, "By").replace(/^[^·]*?tied for 1st/, "A tie").replace(/^[^·]*? won(?: · |$)/, "").replace(/^./, (c) => c.toUpperCase())
       : null;
   return (
     <div data-pace-finish={g.leagueId} data-finish-card className="flex flex-col gap-2 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">
@@ -688,7 +705,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       {/* Alone: the season's points against your best lineup (round e3r §5). */}
       {solo && g.you && g.gameType === "active-roster" && (
         <p data-finish-how className="text-[14.5px] font-semibold leading-snug">
-          {((y) => (y ? `${y.pct}% of your best lineup` : "Your season's points"))(bestLineup(g.you, slotsOf(g)))}
+          {((y) => (y ? `${y.pct}% of possible points` : "Your season's points"))(bestLineup(g.you, slotsOf(g)))}
         </p>
       )}
       {line && <p className="text-detail leading-snug text-plate-muted">{line}</p>}

@@ -151,6 +151,17 @@ export const sayPart = (id: string, label: string) => (id === "anyTime" ? "Along
 const sayVote = (four: NonNullable<PartRead["vote"]>, key: string): { def?: string } =>
   key === four.none ? { def: "At the vote, and nobody voted for them" } : key === four.right ? { def: "Voted the way most people did" } : key === four.wrong ? { def: "Voted another way from most people" } : {};
 
+/** How many voted against each person that night: the count the pages give, or the names written down where there are more of those (a page often
+ *  counts only whoever left, so Kirby's two that night read as none beside the table that names both). A night with no count stays without one. */
+function countOf(v: VoteNight, at: (i: number) => string): Map<string, number> {
+  const out = new Map(v.against.map(([who, n]) => [at(who), n]));
+  if (!v.known) return out;
+  const named = new Map<string, number>();
+  for (const [, to] of v.wrote) named.set(at(to), (named.get(at(to)) ?? 0) + 1);
+  for (const [who, n] of named) if (n > (out.get(who) ?? 0)) out.set(who, n);
+  return out;
+}
+
 /** `complete`: you've seen the season's last episode. */
 export function bookOf(read: EveryStat, complete: boolean): Book {
   const { mark } = read;
@@ -174,7 +185,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     return out;
   };
   const gone = group(read.left.map(([ep, who]) => [ep, at(who)]));
-  const votes = new Map(read.votes.map((v) => [v.ep, { known: v.known, against: new Map(v.against.map(([w, n]) => [at(w), n])), wrote: v.wrote.map(([a, b]): [string, string] => [at(a), at(b)]), out: v.out.map(at) }]));
+  const votes = new Map(read.votes.map((v) => [v.ep, { known: v.known, against: countOf(v, at), wrote: v.wrote.map(([a, b]): [string, string] => [at(a), at(b)]), out: v.out.map(at) }]));
   const wrote = new Map([...votes].map(([ep, v]) => [ep, v.wrote]));
   const votedOut = new Map([...votes].map(([ep, v]) => [ep, v.out]));
   const four = read.parts.find((p) => p.vote)?.vote;
@@ -222,6 +233,8 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
         if (v) return keep(n, ep) ? { k: "num", v } : AWAY;
         return there(n, ep) ? NONE : AWAY;
       };
+    /** Who wrote whose name down isn't in for that night: what the names alone say needs no count beside them. */
+    const unwritten = (ep: number) => out(ep) && !wrote.get(ep)?.length;
     const vote: [string, string] = ["vote", "votes"];
     const worked: Stat[] = counted
       ? [
@@ -238,7 +251,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       unit: "faces",
       words: say("who voted for whom wrote name down history chart table"),
       types: [],
-      cell: (n, ep) => (out(ep) ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : there(n, ep) ? NONE : AWAY),
+      cell: (n, ep) => (unwritten(ep) ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : there(n, ep) ? NONE : AWAY),
     };
     // From the names themselves, so this and the voting table can never disagree.
     const right: Stat = {
@@ -251,7 +264,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       words: say("voted right correct correctly majority accuracy share percent"),
       types: [],
       cell: (n, ep) => {
-        if (out(ep)) return UNKNOWN;
+        if (unwritten(ep)) return UNKNOWN;
         const to = wrote.get(ep)?.find(([by]) => by === n)?.[1];
         return to ? (votedOut.get(ep)?.includes(to) ? { k: "yes", v: 1 } : { k: "miss", v: 0 }) : there(n, ep) ? NONE : AWAY;
       },

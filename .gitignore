@@ -40,7 +40,7 @@ yarn-error.log*
 # vercel
 .vercel
 
-# the embedding model's files, fetched at build (db/fetch-embedding-model.js)
+# the writer spike's language model (scripts/dev-test/writer-spike/embed.js fetches it)
 /.models/
 
 # typescript
@@ -77,6 +77,9 @@ next-env.d.ts
 
 # Real people's photos for local test screenshots (scripts/dev-test/test-art.js): never in the public repo
 /public/test-art/
+
+# The wall's replays (src/lib/server/play-wall.ts): a couch's own names, made by its page, never committed
+/.what-ifs/
 
 # gameyourshow.com/play as built (scripts/play/build.js)
 /.play/

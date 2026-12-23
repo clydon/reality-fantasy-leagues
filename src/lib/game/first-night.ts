@@ -1,6 +1,9 @@
 import StateLogic from "./state-logic.js";
 import type { LeagueState } from "./types";
 
+/** Whether it's a sport's game (scored by its stats, or asking about its games): it counts weeks, never episodes. */
+const ofSport = (draft: LeagueState) => StateLogic.StatsLogic.on(draft) || StateLogic.StatsLogic.readsGames(draft);
+
 /** What a pool's or question game's night asks, for its first night (lane 7 part 5, the watch along's; part 6, the Games row's before
  *  the start too): "4 questions", "rank who goes home", "everyone starts with 500", "pick 2 each episode", "3 lives each", "points at the
  *  finale"; null for any other game (modules.ts firstNightWords says those in the game's own terms). */
@@ -13,7 +16,9 @@ export function asksWords(draft: LeagueState): string | null {
   if (!each.length && (g.ask ?? []).length && !StateLogic.piecesOf(draft).hasRoster) return "points at the finale";
   if (g.score?.bank?.start != null) return `everyone starts with ${g.score.bank.start.toLocaleString("en-US")}`;
   if (each.some((q) => q.answer === "confidence")) return "rank who goes home";
-  if (each.length) return `${each.length} ${each.length === 1 ? "question" : "questions"} an episode`;
+  if (each.length === 1 && each[0].answer === "trivia") return "trivia on each episode";
+  const sport = ofSport(draft);
+  if (each.length) return `${each.length} ${each.length === 1 ? "question" : "questions"} ${sport ? "a week" : "an episode"}`;
   const pieces = StateLogic.piecesOf(draft);
   if (pieces.hasWeeklyPicks && StateLogic.PickEmLogic.byMoments(draft)) {
     const k = g.get?.each ?? 1;
@@ -25,8 +30,8 @@ export function asksWords(draft: LeagueState): string | null {
   const stages = StateLogic.StageLogic.on(draft) ? StateLogic.StageLogic.stages(draft) : [];
   if (stages.length && stages[0].name) return `${stages.length} stages · ${stages[0].name} first`;
   const best = StateLogic.ActiveRosterLogic.bestOf(draft);
-  if (best) return `your best ${best} count each episode`;
-  if (g.rank?.by === "weeks") return "win the most episodes";
+  if (best) return `your best ${best} count each ${sport ? "week" : "episode"}`;
+  if (g.rank?.by === "weeks") return `win the most ${sport ? "weeks" : "episodes"}`;
   if (g.rank?.by === "worth") return "the most valuable team wins";
   // Drafted once and nothing to set (Outlast, Out of a hat): what the team does for you.
   if (pieces.hasRoster && !pieces.hasActiveRoster) return "your whole team counts";

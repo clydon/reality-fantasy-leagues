@@ -1,19 +1,22 @@
+import { momentsKey, type At } from "@/lib/sports/moment-read";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import Bots from "@/lib/game/bot-logic.js";
 import { copyState } from "@/lib/game/copy-state.js";
 import { pool, withLeagueLock } from "./db";
 import { stampAirTimes } from "./air-times";
-import { notifyDraftTurn } from "./push-events";
+import { draftOver, notifyDraftDone, notifyDraftOpen, notifyDraftTurn } from "./push-events";
 import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
+import { stampPositionGroups } from "./sports/position-groups";
 import { botsDue } from "./bots";
+import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
 import { note, once } from "./request-once";
 
-// What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
-// design's show space (season-games.ts) both read through here, so a league moves on whichever design is open.
+// What a league read does before it answers: a show's games (season-games.ts) read through here, so a league moves on when anybody
+// opens it.
 
 // Who's on the clock in the draft, to tell whether a bot's picks passed the turn on to someone (read
 // on a copy: currentDraftTurn tidies draftOrder as it goes).
@@ -46,7 +49,7 @@ function draftTurn(state: LeagueState) {
  * `live` (docs/PLAN-sports-ready.md step 1.1, part 3): the games being played counted too, their lines so far, for a viewer the
  * season shows everything to (the caller knows: season-games.ts). Off unless asked, so every other read stays at the finals.
  */
-export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function readyLeague(leagueId: string, state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   const sw = stopwatch(`readyLeague ${leagueId}`, 200);
   try {
     return await readyLeagueTimed(leagueId, state, o, sw);
@@ -57,12 +60,13 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
 
 /** readyLeague, once a request (request-once.ts): a screen's parts that read a game in full (your games' views, the episodes, waivers,
  *  Backstage) ready it once between them. The state is theirs together: read, never written to. `state` as it was read (league-states.ts
- *  readStates): copied here, once. */
-export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> => once(`ready:${leagueId}:${o.live ? 1 : 0}`, () => readyLeague(leagueId, copyState(state), o));
+ *  readStates): copied here, once. Read at your moment behind live (`at`: moment-read.ts), it's another state, never the one as it stands. */
+export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> =>
+  once(`ready:${leagueId}:${o.live ? 1 : 0}${o.at !== undefined ? `@${momentsKey(o.at)}` : ""}`, () => readyLeague(leagueId, copyState(state), o));
 
 /** readyLeague on a game whose waiting work is already done (cards.ts makeCards settles it first: settleLeague): its stamps alone, so
  *  the state is the one readyLeague would hand back, and making a card never writes (cards-clock.js makes them at a moved clock). */
-export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function stampedLeague(leagueId: string, state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   const sw = stopwatch(`stampedLeague ${leagueId}`, 200);
   try {
     await stampAirTimes(pool, state, leagueId);
@@ -74,17 +78,17 @@ export async function stampedLeague(leagueId: string, state: LeagueState, o: { l
 }
 
 /** The stamps a read ends with, each timed. */
-async function stamped(state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+async function stamped(state: LeagueState, o: { live?: boolean; at?: At }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   const a = await stampStats(state, o);
   sw.mark("stats");
-  const b = await stampCastProps(a);
+  const b = await stampPositionGroups(await stampCastProps(a));
   sw.mark("props");
   const c = await stampProjections(b);
   sw.mark("proj");
   return c;
 }
 
-async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
+async function readyLeagueTimed(leagueId: string, state: LeagueState, o: { live?: boolean; at?: At }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   await stampAirTimes(pool, state, leagueId);
   sw.mark("air");
   const next = await settleStamped(leagueId, state, sw);
@@ -133,8 +137,15 @@ async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnTy
   return writes(async () => {
     note("settled");
     const before = draftTurn(state);
-    const next = await withLeagueLock(leagueId, () => {});
-    if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
+    // A draft its set time has just opened is opened here, once, and its people told (lane 7 part 19: only a Start by hand told anyone).
+    let opened = false;
+    const next = await withLeagueLock(leagueId, (s) => {
+      opened = StateLogic.DraftLogic.openByTime(s);
+    });
+    if (opened && !draftOver(copyState(next))) notifyDraftOpen(leagueId, next, null);
+    else if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
+    // A blind draft that closed, an auction that settled or a draw whose time came, with nobody's tap to say so.
+    else if (!draftOver(copyState(state))) notifyDraftDone(leagueId, next, null);
     return next;
   });
 }
@@ -144,6 +155,8 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   const waiverStepDue = !!StateLogic.WaiverLogic.due(state, Date.now());
   // A draw whose scheduled time has come (step A10 part 3): withLeagueLock draws it.
   const drawDue = StateLogic.DrawLogic.due(state);
+  // A draft its set time has opened that nobody has been told of (lane 7 part 19): withLeagueLock opens it, and its people hear.
+  const openDue = StateLogic.DraftLogic.openDue(state);
   // An auction whose bidding has closed (step A10 part 3b): withLeagueLock settles it.
   const auctionDue = StateLogic.AuctionLogic.due(state, Date.now());
   // Keepers whose draft has started (step A10 part 4): withLeagueLock locks them.
@@ -157,13 +170,15 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   // A game at its own pace whose results arrive with no write (a sport's finals, stamped: stampStats), with a seat they leave behind:
   // withLeagueLock's settlePace makes it catch up (step 2.6 found a sport's own-pace seat shown a week it hadn't watched, as live).
   // Worked out on the finals alone, and only for a game at its own pace that's scored by stats.
+  // And one whose week has begun with a seat that shows scores short of it (lane 6 part 59: sport-pace.ts seatsShowing).
   const paceDue =
     StateLogic.GhostLogic.paceDue(state) ||
+    (await seatsShowing(pool, leagueId, state)).length > 0 ||
     (StateLogic.GhostLogic.ownPace(state) && StateLogic.StatsLogic.on(state) && StateLogic.GhostLogic.settlePace(await stampStats(copyState(state))));
   // Computer players' answers or a turn to host that came due with no write (E1b: a card that came out, a window the clock opened).
   const botsWaiting = () =>
     botsDue(pool, leagueId, state).catch((e) => {
-      console.error(`[league-read] couldn't tell whether computer players have something due in ${leagueId}:`, e);
+      console.error(`[league-read] couldn't tell whether bots have something due in ${leagueId}:`, e);
       return false;
     });
   // A sport's game whose latest episode's results arrive with no write (its finals, stamped on the read: stampStats): its next episode
@@ -174,7 +189,7 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   const nextDue = async () =>
     !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(copyState(state)));
   sw?.mark("pace");
-  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
+  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !openDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
   sw?.mark("due");
   return !quiet;
 }

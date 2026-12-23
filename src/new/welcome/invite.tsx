@@ -22,7 +22,8 @@ import { FarChoices } from "./how-far";
 
 type Phase = "idle" | "account" | "where" | "waiting";
 
-export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean }) {
+/** `game`: a game's own link (game-invite.tsx): its button's words, and where to go once you're on the couch. */
+export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean; game?: { leagueId: string; label: string; /** The episode it starts with, at your own pace. */ from?: number | null; open: (couchId: string) => Promise<void> } }) {
   const qc = useQueryClient();
   const [signedIn, setSignedIn] = useState(!!way.me);
   const [named, setNamed] = useState(!way.me || !!way.me.username);
@@ -34,7 +35,8 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
   const asks = inv.seasons.filter((s) => s.aired > 0);
   const all = asks.every((s) => said.includes(s.seasonId));
   const [busy, setBusy] = useState(false);
-  const here = `${paths.join(code)}?welcome=1`;
+  const link = game ? paths.joinGame(code, game.leagueId) : paths.join(code);
+  const here = `${link}${game ? "&" : "?"}welcome=1`;
   const name = inv.couch.name;
 
   // Back from Google or an emailed link: on to where you are.
@@ -55,6 +57,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
       const r = await couchApi.join(code);
       setCouch(r.couchId);
       setPhase("idle");
+      if (game) return void (await game.open(r.couchId));
       // The page reads the invite again and says it itself: you're on it, and its games are yours to join.
       await qc.invalidateQueries({ queryKey: ["new-design"] });
     } catch (e) {
@@ -81,14 +84,14 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
 
   return (
     <div data-invite-way-in>
-      <p className="type-body text-muted-foreground">See what everyone&rsquo;s watching, talk about it with nothing spoiled, and play along.</p>
-      <Btn tone="must" wide className="mt-3" data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
-        {busy ? "Joining…" : `Join ${name}`}
+      {!game && <p className="type-body text-muted-foreground">See what everyone&rsquo;s watching, talk about it with nothing spoiled, and play along.</p>}
+      <Btn tone="must" wide className={game ? "" : "mt-3"} data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
+        {busy ? "Joining…" : (game?.label ?? `Join ${name}`)}
       </Btn>
       {!signedIn && (
         <p className="mt-3 text-center text-detail text-muted-foreground">
           Already have an account?{" "}
-          <a href={paths.signin(paths.join(code))} className="font-bold text-foreground underline underline-offset-[3px]">
+          <a href={paths.signin(link)} className="font-bold text-foreground underline underline-offset-[3px]">
             Sign in
           </a>
         </p>
@@ -101,9 +104,9 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
           ) : (
             <WhoForm
               way={way}
-              back={{ to: here, error: `${paths.join(code)}?error=google` }}
+              back={{ to: here, error: `${link}${game ? "&" : "?"}error=google` }}
               verified={here}
-              signIn={paths.signin(paths.join(code))}
+              signIn={paths.signin(link)}
               onCheck={setCheck}
               onIn={() => {
                 setSignedIn(true);
@@ -121,7 +124,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
         open={phase === "where"}
         onOpenChange={(o) => !o && setPhase("idle")}
         title={inv.seasons.length === 1 ? `How far are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "How far are you in its shows?"}
-        subtitle="So nothing on the couch spoils it"
+        subtitle={game ? (game.from && (where[inv.seasons[0]?.seasonId] ?? 0) < game.from - 1 ? `The game starts with Episode ${game.from}: you join in once you've watched up to it` : "Nothing past it shows") : "So nothing on the couch spoils it"}
       >
         <div data-invite-where>
           {asks.map((s) => {
@@ -150,7 +153,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
           {!inv.seasons.length && <p className="text-row text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
           {(busy || all) && (
             <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} action={() => join()}>
-              {busy ? "Joining…" : "Continue"}
+              {busy ? "Joining…" : game ? "Play" : "Continue"}
             </Btn>
           )}
         </div>
@@ -158,7 +161,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
 
       {/* Back from Google, with no name of theirs yet. */}
       <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={`What ${name} will see`}>
-        <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(paths.join(code))} onCheck={setCheck} onIn={() => setNamed(true)} />
+        <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(link)} onCheck={setCheck} onIn={() => setNamed(true)} />
       </Sheet>
     </div>
   );

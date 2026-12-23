@@ -159,13 +159,14 @@ function startsFrom(eventId, compiled) {
  * where they come from. `points` is a league's own values (settings.eventPoints) over the suggested ones,
  * `ownership` picks a shared-or-exclusive default, and `seen` keeps later changes out (see the header).
  * Each item: { id, label, points, auto, league }: auto = known without asking (how they left, a role),
- * league = the league answers it.
+ * league = the league answers it (ai: our AI looks it up first, the league's word over it).
  */
 function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}) {
   const s = seenOf(seen);
   const moments = momentsFor(blocks);
   const legacy = (m) => (aliases && aliases.events && aliases.events[m.id]) || m.id;
   const leagueAnswers = new Set(moments.filter((m) => m.answeredBy === 'league').map(legacy));
+  const aiLooks = new Set(moments.filter((m) => m.aiFrom).map(legacy));
   const value = (id, def) => (points && Number.isFinite(points[id]) ? points[id] : pointsOf(def, ownership));
   if (compiled && Array.isArray(compiled.events)) {
     const byId = new Map(compiled.events.map((e) => [e.id, e]));
@@ -185,7 +186,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
           })
           .map((e) => ({
             id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
-            auto: !!e.implied, league: leagueAnswers.has(e.id),
+            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}),
           })),
       }))
       .filter((g) => g.items.length);
@@ -194,7 +195,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
   const into = (id, label, m) => {
     let g = groups.find((x) => x.id === id);
     if (!g) groups.push((g = { id, label, items: [] }));
-    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league' });
+    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}) });
   };
   const segName = (id) => (list(blocks.segments).find((x) => x.id === id) || {}).name;
   const twistName = (id) => (list(blocks.twists).find((x) => x.id === id) || {}).name;

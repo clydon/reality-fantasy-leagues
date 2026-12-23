@@ -4,7 +4,8 @@
 // Beside it, front.html: gameyourshow.com for somebody who isn't signed in (src/front; docs/PLAN-front-door.md), of the same parts and with the
 // same files, so Keep playing has nothing left to fetch. The app hands that one out (src/lib/server/front.ts), at its own address.
 //
-//   node scripts/play/build.js [--out=.play] [--base=/play/]     (--base: where it'll be, a slash at both ends)
+//   node scripts/play/build.js [--out=.play] [--base=/play/] [--front]     (--base: where it'll be, a slash at both ends)
+//   --front: the front page too, while it's off (FRONT_PAGE, below): to look at, or for check-front.js
 //   --report: what's in the code, biggest first
 //
 // The calls' own code and the watch along's parts are the app's files, bundled as they are; three of them read what this page hasn't got (every
@@ -22,6 +23,11 @@ const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)
 const OUT = path.resolve(arg("out", path.join(ROOT, ".play")));
 const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
+/** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
+ *  before it (/welcome/old) is what somebody signed out sees from the next release on. */
+const FRONT_PAGE = true;
+/** The one before this (src/front), off since 2026-12-23: only to look at, and for check-front.js. */
+const WITH_FRONT = process.argv.includes("--front");
 if (!/^\/([\w-]+\/)*$/.test(BASE)) throw new Error(`--base has a slash at both ends: ${BASE}`);
 
 const at = (f) => path.join(ROOT, "src", f);
@@ -133,7 +139,7 @@ const PAGES = [
     // Its question's own game: asked for with the code, not after it.
     ahead: [/^kept-game-/],
   },
-];
+].filter((p) => p.id !== "front" || WITH_FRONT);
 
 /** One page: the code it starts with, its styles, itself as it stands before any of that code has come, and the lot written down. */
 async function write(page, all) {
@@ -147,7 +153,7 @@ async function write(page, all) {
   const whole = [...reach(entry, ["import-statement", "dynamic-import"])];
   const first = [...reach(entry, ["import-statement"]), ...whole.filter((f) => page.ahead.some((a) => a.test(path.basename(f))))];
   const js = whole.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
-  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$/.test(x)).map(([x]) => path.join(ROOT, x))))];
+  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$|^src\/front\/season\.json$/.test(x)).map(([x]) => path.join(ROOT, x))))];
   let css = await styles(used, js, page.css);
 
   // The fonts, by their contents' name, so a phone keeps them for good.
@@ -221,21 +227,27 @@ async function pictures() {
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
-  const code = await esbuild.build({ ...common, entryPoints: { play: path.join(PLAY, "main.tsx"), front: path.join(FRONT, "main.tsx") }, outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: true, target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
+  const code = await esbuild.build({ ...common, entryPoints: Object.fromEntries(PAGES.map((p) => [p.id, path.join(p.dir, "main.tsx")])), outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: true, target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
   const all = code.metafile.outputs;
 
   const faces = path.join(ROOT, "public", "art", "faces", "animals-v1");
   fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });
-  // The cast the landing has always shown (public/landing): the front page's one night of a show.
-  fs.cpSync(path.join(ROOT, "public", "landing", "survivor-49"), path.join(OUT, "a", "s49"), { recursive: true });
-  await pictures();
-  if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
+  if (WITH_FRONT) {
+    // The cast the landing has always shown (public/landing): the front page's one night of a show.
+    fs.cpSync(path.join(ROOT, "public", "landing", "survivor-49"), path.join(OUT, "a", "s49"), { recursive: true });
+    await pictures();
+    if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
+  }
   fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
   fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));
 
   const made = [];
   for (const page of PAGES) made.push(await write(page, all));
 
+  if (FRONT_PAGE && !WITH_FRONT) {
+    const { html, files, bytes } = require("../front/live").build({ out: OUT, base: BASE });
+    console.log(`${path.relative(process.cwd(), OUT) || "."}/front.html: the page ${kb(gz(html))} compressed, and ${files} pictures of ${(bytes / 1048576).toFixed(1)} MB (a phone asks for the ones it comes to)`);
+  }
   const size = (f) => gz(fs.readFileSync(path.join(ROOT, f)));
   const sum = (xs) => xs.reduce((n, x) => n + x, 0);
   for (const m of made) console.log(`${path.relative(process.cwd(), OUT) || "."}/${m.file}: the page ${kb(gz(m.html))} (its styles ${kb(gz(m.css))}), its code ${kb(sum(m.first.map(size)))}, fonts ${kb(sum(m.fonts.map((f) => fs.statSync(path.join(OUT, "_", f)).size)))}, compressed; later: ${m.later.map((f) => `${path.basename(f)} ${kb(size(f))}`).join(", ") || "nothing"}`);

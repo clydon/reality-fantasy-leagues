@@ -63,7 +63,6 @@ function check(ok, what, detail = "") {
   try {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam", "casey"]) as[who] = await api({ user: fixture.username(who), pass: PASSWORD });
@@ -587,7 +586,7 @@ function check(ok, what, detail = "") {
       // Account: where he's signed in, and Change password (with Forgot it?; a wrong one refused, then changed and changed back).
       await you("?page=account");
       const acct = await page("Account").innerText();
-      check(/zt_nd_alexz/.test(acct) && /This (phone|computer)/.test(acct) && /Switch to the older design/.test(acct), "Account: his sign-in name, where he's signed in, the older design", acct);
+      check(/zt_nd_alexz/.test(acct) && /This (phone|computer)/.test(acct) && !/older design/i.test(acct), "Account: his sign-in name, where he's signed in, and no way back to the older design", acct);
       check(!/Google/.test(acct) || !!process.env.GOOGLE_CLIENT_ID, "no Google row while it isn't set up");
       await row("password").click();
       await pg.locator("[data-password-sheet]").waitFor();

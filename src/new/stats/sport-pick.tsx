@@ -8,6 +8,7 @@ import { sortRows, type StatsTable, type TableCol, type TableRow } from "@/lib/s
 import { useLeaguePlayers } from "../data";
 import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
+import { castName } from "../show/moves";
 import { PickNumberList, PickStatsSwitch, PlainPickList } from "./pick-list";
 import { PlayerSheet } from "./player-sheet";
 import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
@@ -317,13 +318,17 @@ export function usePlayerNumbers(league: string, cast: PickCandidate[], points: 
   return { held, hide, q, table, lead, rows };
 }
 
-/** Each candidate's row from a table's: the league's line for them (by name, their team's if two share it), else an empty one. */
-function rowsOf(lines: TableRow[], cast: PickCandidate[]): TableRow[] {
+/** Each candidate's row from a table's: the league's line for them (by name, their team's if two share it), else an empty one. Named as
+ *  the Players tab names them (`short`: "Williams", "Broncos D/ST"), an initial first only where two here share one ("J. Williams"). */
+export function rowsOf(lines: TableRow[], cast: PickCandidate[]): TableRow[] {
   const byName = new Map<string, TableRow[]>();
   for (const r of lines) byName.set(plain(r.name), [...(byName.get(plain(r.name)) ?? []), r]);
-  return cast.map((c) => {
+  const rows = cast.map((c) => {
     const all = byName.get(plain(c.name)) ?? [];
     const r = all.find((x) => c.team && x.tag?.name && c.team.endsWith(x.tag.name)) ?? all[0];
-    return r ? { ...r, id: c.id, photo: r.photo ?? c.photo ?? null, sub: r.sub ?? c.position ?? null, out: c.out ?? null, athlete: r.id } : { id: c.id, name: c.name, short: c.name, photo: c.photo ?? null, tag: null, sub: c.position ?? null, team: null, games: 0, stats: {}, out: c.out ?? null };
+    return r ? { ...r, id: c.id, photo: r.photo ?? c.photo ?? null, sub: r.sub ?? c.position ?? null, out: c.out ?? null, athlete: r.id } : { id: c.id, name: c.name, short: castName({ name: c.name, role: c.position ?? "P" }), photo: c.photo ?? null, tag: null, sub: c.position ?? null, team: null, games: 0, stats: {}, out: c.out ?? null };
   }) as TableRow[];
+  const n = new Map<string, number>();
+  for (const r of rows) n.set(r.short, (n.get(r.short) ?? 0) + 1);
+  return rows.map((r) => (n.get(r.short)! > 1 && r.short !== r.name ? { ...r, short: `${r.name[0]}. ${r.short}` } : r));
 }

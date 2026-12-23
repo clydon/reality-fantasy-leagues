@@ -1,6 +1,6 @@
 # Own-pace UI screenshot inventory — 2026-11-10
 
-> **Status (2026-11-19): Superseded.** A screenshot inventory from 2026-11-10, taken before own pace became the game's setting and before the design round. Historical; scripts/dev-test/capture-own-pace.js still exists.
+> **Status (2026-11-19): Superseded.** A screenshot inventory from 2026-11-10, taken before own pace became the game's setting and before the design round. Historical; the scripts that made and served it (scripts/dev-test/capture-own-pace.js, serve-captures.js) are in git until 2026-12-23.
 
 The current local implementation, captured for reviewing the experience of watching at your own pace, whether a season is still airing or finished. Product screens were not changed.
 

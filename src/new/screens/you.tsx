@@ -16,6 +16,7 @@ import { PageHeader, Wordmark } from "../ui/bars";
 import { Btn, BtnLink, EmptyState, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
+import { GameInvite, GameInviteLoading, invitedGame } from "../welcome/game-invite";
 import { InviteWayIn } from "../welcome/invite";
 
 // Joining a couch (/join/[code]): real signed in (step 9 part 1) and for someone new (part 2: welcome/invite.tsx makes the
@@ -41,7 +42,7 @@ const Faces = ({ people }: { people: CouchInvite["couch"]["faces"] }) => (
  * then its games, each saying who may join (Join, Ask to join, Locked). Someone new (signed out, back from making an
  * account with ?welcome=1, or not let in yet) joins through welcome/invite.tsx: an account, where you are, the couch.
  */
-export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; welcome: boolean }) {
+export function JoinScreen({ code, way, welcome, game = null }: { code: string; way: WayIn; welcome: boolean; /** A game's own link: it leads (welcome/game-invite.tsx), while the couch still has it. */ game?: string | null }) {
   const q = useCouchInvite(code.toUpperCase());
   const after = useAfterCouch();
   const nav = useNav();
@@ -62,11 +63,15 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
     );
   }
   const lead = inv?.seasons[0];
+  const invited = invitedGame(inv, game);
+  // Its own place held while it's read, never the couch's page first and the game's after.
+  if (game && !inv && !q.error) return <GameInviteLoading home={way.me ? paths.home : paths.welcome} />;
+  if (inv && invited) return <GameInvite code={code.toUpperCase()} inv={inv} g={invited.g} season={invited.season} way={way} welcome={welcome} />;
   // Someone new: signed out, back from making an account, or not let in yet (early access).
   const newcomer = !way.me || welcome || !way.me.approved;
   return (
     <div className="pb-16" data-join-page={inv?.couch.name ?? ""}>
-      {/* Over the couch's show's art: Night in both themes (step 15 part 4). */}
+      {/* Over the couch's show's art. */}
       <section className="dark relative isolate overflow-hidden px-4 pb-6 pt-[calc(14px+env(safe-area-inset-top,0px))] text-foreground">
         {lead && (
           <>
@@ -80,7 +85,7 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
         <span className="type-caption mt-[88px] block w-fit bg-chyron py-1 pl-[7px] pr-3.5 text-detail tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
           {inv?.onIt ? inv.couch.name : <>Invite · {code.toUpperCase()}</>}
         </span>
-        <h1 className="type-caption mt-2 min-h-[46px] text-[48px] leading-[.95]">{inv ? (inv.onIt ? "You’re on the couch" : inv.from ? `${inv.from} saved you a seat` : "Pull up a seat") : ""}</h1>
+        <h1 className="type-caption mt-2 min-h-[46px] text-[48px] leading-[.95]">{inv ? (game ? "That game is over" : inv.onIt ? "You’re on the couch" : inv.from ? `${inv.from} saved you a seat` : "Pull up a seat") : ""}</h1>
         {inv && (
           <div className="mt-3 flex items-center gap-2.5 text-row font-semibold">
             {way.me && inv.signedIn ? <FaceStack people={inv.couch.faces} size={34} /> : <Faces people={inv.couch.faces} />}
@@ -92,7 +97,7 @@ export function JoinScreen({ code, way, welcome }: { code: string; way: WayIn; w
         <div aria-busy className="mx-4 h-60 animate-pulse rounded-[4px] bg-card" />
       ) : (
         <>
-          {/* Clear of the header, which ends in a hard edge on Studio. */}
+          {/* Clear of the header. */}
           <section className="px-4 pt-4">
             {inv.onIt ? (
               <div data-on-couch>

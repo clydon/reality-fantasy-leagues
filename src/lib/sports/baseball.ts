@@ -348,7 +348,8 @@ export class Baseball extends TeamSport {
   readonly name: string = "Baseball";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
-  readonly sheet: SheetShape = { starts: "box", startWord: "Batting order", apart: [{ group: "pitchers", opener: "Starting pitcher" }] };
+  readonly whoPlayed = "box" as const;
+  readonly sheet: SheetShape = { starts: "box", charts: ["C", "1B", "2B", "3B", "SS", "LF", "CF", "RF", "DH"], startWord: "Batting order", apart: [{ group: "pitchers", opener: "Starting pitcher" }] };
   readonly statGroups = [
     { key: BATTING, label: "Batting" },
     { key: PITCHING, label: "Pitching" },
@@ -417,7 +418,7 @@ export class Baseball extends TeamSport {
         for (const row of table.athletes ?? []) {
           const id = idOf(row.athlete?.id);
           if (!id) continue;
-          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", team, position: null, stats: {} });
+          const person = (people[id] ??= { id, name: str(row.athlete?.displayName) ?? "", ...(str(row.athlete?.lastName) ? { last: str(row.athlete?.lastName)! } : {}), team, position: null, stats: {} });
           const v = row.stats ?? [];
           const has = (label: string) => labels.includes(label);
           const at = (label: string) => v[labels.indexOf(label)];

@@ -25,12 +25,11 @@ import { latestEnded, seasonSchedules } from "./schedule";
 //             rolled back): no game's total moves, it's sent; any does, it's held for the desk (catchup_holds) with who moves
 //             and by how much.
 // Side by side (the user, 2026-11-16: "parallel bots"): each clock call runs as many items as the bots answer at once
-// (askBotSlots: Codex's three a bot, run kind 'catchup'), spread over every bot; a season's show and cast go one at a time, its
+// (ask-bot.ts botLanes; run kind 'catchup'), spread over every bot; a season's show and cast go one at a time, its
 // episodes together. Only the asks overlap: a season's try-and-send is one at a time (an advisory lock), so two episodes never
 // sync the same games at once. Our bot only: never the site's paid keys (docs/HOSTING.md). Never throws to the clock.
 
 type Step = "show" | "cast" | "episodes";
-const STEPS: Step[] = ["show", "cast", "episodes"];
 const ASK_STALE_MS = 8 * 60_000;
 const BUDGET_MS = 280_000;
 /** An ask isn't started with less than this left: the next call carries on. */
@@ -194,7 +193,7 @@ export async function catchUpsNextAt(): Promise<Date | null> {
 }
 
 /**
- * The clock's turn: as many due items as the bots answer at once (`slots`, else askBotSlots for the catch-up's kind), side by
+ * The clock's turn: as many due items as the bots answer at once (`slots`, else every lane they have free), side by
  * side, each ask starting at a different bot. `only`: one season (the desk's step now). The seasons it ran.
  */
 export async function runDueCatchUp(o: { bot?: string; budgetMs?: number; slots?: number; only?: string; ignoreHold?: boolean }): Promise<string[]> {
@@ -621,5 +620,3 @@ export async function startCatchUp(user: SessionUser, seasonId: string): Promise
   if (due) await tellBotClock(due).catch(() => undefined);
   return { text: "The catch-up starts on the bot's next call" };
 }
-
-export const CATCH_UP_STEPS = STEPS;

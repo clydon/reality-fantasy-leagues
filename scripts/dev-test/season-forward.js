@@ -28,7 +28,8 @@
 //   node scripts/dev-test/season-forward.js rehearse --from=backups/<dir> [--scenario=realistic,rough,dst] [--before=master]
 //                                                 [--look=7,9,12,13]: each scenario up, played with the flag off, up again,
 //                                                 played with it on, compared (and through --before's engine); the flag
-//                                                 is left off. About a minute a scenario; a look adds about a minute each
+//                                                 is left off. About a minute a scenario; a look adds about a minute each. A backup
+//                                                 with no episode left before the finale is refused, naming the ones that have
 //   node scripts/dev-test/season-forward.js down
 //
 // --look=<episodes>: at each, after the final results and before anyone reveals, the screens at 390 (--width) as the
@@ -60,6 +61,7 @@ const { spawnSync } = require("child_process");
 const C = require("../backup-common");
 const PT = require("./playtest");
 const golden = require("./golden");
+const { nothing, playedIn, backupsLeft, leftWords } = require("./proved");
 
 const P = PT.harness;
 const ROOT = path.join(__dirname, "..", "..");
@@ -264,7 +266,6 @@ async function deskUser() {
     id,
     await hashPassword(P.PASSWORD),
   ]);
-  await app().pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]).catch(() => {});
   return q1(`SELECT * FROM "user" WHERE id = $1`, [id]);
 }
 
@@ -758,6 +759,8 @@ async function play(scenarioName, o = {}) {
   const games = await seatsOf();
   const start = playedThrough(await shadowGames()) + 1;
   const through = Math.min(sc.finale, Number(o.through) || sc.finale);
+  // Nothing to play proves nothing: every invariant holds over no episode (lane 6 part 64).
+  if (start > through) throw new Error(`nothing to play: the copy has results through Episode ${start - 1}, and ${sc.name} ends at Episode ${through}`);
   const out = o.out || path.join(ROOT, ".session-loop", "season-forward", `${sc.name}-${o.label || "run"}`);
   fs.mkdirSync(out, { recursive: true });
   const runFile = path.join(out, "run.json");
@@ -969,7 +972,7 @@ const LOOK_PAGES = (sid, n) => [
  * page errors and anything too wide. Needs the dev server on the run's clock (above).
  */
 async function lookAt(n, r, o) {
-  const { open, BASE } = require("./browser");
+  const { open, BASE, tapStage } = require("./browser");
   const width = Number(o.width || 390);
   const dir = path.join(o.shots, `ep${n}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -1000,27 +1003,28 @@ async function lookAt(n, r, o) {
     for (const [name, url, sel] of LOOK_PAGES(r.seasonId, n).filter(([x]) => !o.only || o.only.includes(x))) {
       try {
         if (name === "reveal") {
-          // Up next's plate (docs/PLAN-up-next.md): I watched it, then Yes, show me.
-          const btn = page.locator(`[data-results-in='${n}'] [data-up-next-watched]`);
+          // Tonight's I've seen it, then its ask's Yes (the newest one's "Seen it, show me" is its own ask).
+          const btn = page.locator(`[data-start-seen='${n}'], [data-seen-it='${n}'] [data-seen-it-yes], [data-progress-reveal='${n}']`);
           if (!(await btn.first().waitFor({ timeout: 20000 }).then(() => true, () => false))) {
             found.push({ name, missing: "no Reveal button" });
             continue;
           }
           await btn.first().click();
-          await page.locator("[data-watched-yes]").click();
+          const yes = page.locator("[data-step-guard-yes]:visible, [data-watched-yes]:visible").first();
+          if (await yes.waitFor({ timeout: 5000 }).then(() => true, () => false)) await yes.click();
           await page.waitForURL(/\?page=reveal/, { timeout: 15000 });
-          // Its beats, tapped through as check-new-reveal.js plays them, each shot; the last is the table.
+          // Its beats, tapped through as check-new-reveal.js plays them, each shot.
           const reveal = page.locator("[role=dialog][aria-label='The reveal']");
           await reveal.locator("[data-beat]").first().waitFor({ timeout: 20000 });
           const beats = [];
-          for (let k = 0; k < 12; k++) {
+          for (let k = 0; k < 24; k++) {
             await page.waitForTimeout(1100);
             const beat = await reveal.locator("[data-beat]").getAttribute("data-beat").catch(() => null);
             beats.push(beat);
             await save(`reveal-${k}-${beat}`, false);
             const back = reveal.getByRole("button", { name: /^Back to / });
             if ((await back.count()) && (await back.isVisible())) break;
-            await reveal.locator("[data-stage]").click();
+            await tapStage(reveal.locator("[data-stage]"));
           }
           found.push({ name, beats: beats.join(" > ") });
           continue;
@@ -1272,6 +1276,11 @@ function compare(dirA, dirB, { before = null } = {}) {
       if (golden.untree(dir)) fs.rmSync(work, { recursive: true, force: true });
     }
   }
+  if (!results.length) results.push({ what: "nothing asked", reads: 0, diffs: ["name a second run, or --before=<ref>"] });
+  for (const r of results) {
+    const none = nothing(r.reads, "reads", "no episode was kept in it");
+    if (none) r.diffs.push(none);
+  }
   for (const r of results) {
     console.log(`${r.diffs.length ? "FAIL" : "PASS"}  ${r.what}: ${r.reads} reads${r.diffs.length ? `, ${r.diffs.length} differ` : ", every one the same"}`);
     for (const d of r.diffs.slice(0, 8)) console.log(`      ${d}`);
@@ -1289,6 +1298,15 @@ function flag(on) {
 /** Each scenario: up, played with the flag off, up again, played with it on, then compared (and through --before's engine). */
 async function rehearse(from, names, o = {}) {
   const summary = [];
+  // Said before anything's made: a backup taken after the finale has nothing left to play (prod-2026-12-20 rehearsed 0 reads and passed).
+  const on = { show: REAL_SLUG, season: SEASON };
+  readBackup(from);
+  const at = playedIn(from, on, app().S);
+  if (at === null) throw new Error(`no Survivor ${SEASON} game in ${from}`);
+  for (const name of names) {
+    const { finale } = loadScenario(name);
+    if (at >= finale) throw new Error(`nothing to rehearse: ${path.basename(path.resolve(from))} has results through Episode ${at}, and ${name} ends at Episode ${finale}. ${leftWords(backupsLeft(from, on, finale, app().S), finale)}`);
+  }
   try {
     for (const name of names) {
       const dirs = {};
@@ -1309,7 +1327,7 @@ async function rehearse(from, names, o = {}) {
   console.log("\nrehearsal:");
   for (const s of summary) {
     if (s.invariants) console.log(`  ${s.scenario} (${s.flag}): ${s.invariants.every((i) => i.ok) ? "every invariant holds" : `FAILED ${s.invariants.filter((i) => !i.ok).map((i) => i.what).join("; ")}`}`);
-    else for (const c of s.compare) console.log(`  ${s.scenario}: ${c.what}: ${c.reads} reads, ${c.differ ? `${c.differ} DIFFER` : "every one the same"}`);
+    else for (const c of s.compare) console.log(`  ${s.scenario}: ${c.what}: ${c.reads} reads, ${!c.reads ? "NOTHING COMPARED" : c.differ ? `${c.differ} DIFFER` : "every one the same"}`);
   }
   return summary;
 }

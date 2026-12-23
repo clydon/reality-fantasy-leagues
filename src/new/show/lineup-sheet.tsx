@@ -6,7 +6,8 @@ import { Clock } from "lucide-react";
 import type { GameView, LineupWeek, TableRow } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { airTime } from "../clock";
-import { gameColour, ordinal } from "../games";
+import { ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { Btn } from "../ui/parts";
 import { useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
@@ -49,6 +50,9 @@ export function weekPlace(g: GameView, playerId: string, episode: number): strin
 /** "1st", "Tied 2nd". */
 export const placeWords = (rank: string) => (rank.startsWith("T") ? `Tied ${ordinal(Number(rank.slice(1)))}` : ordinal(Number(rank)));
 
+/** Nobody on their team yet, and no week played: the draft is still to come. */
+const undrafted = (r: TableRow) => r.team.length === 0 && r.weeks.length === 0;
+
 /** The episode lineups are being set for and who's set, while the game goes on and that episode has no results yet. */
 export function nextWeek(g: GameView): { episode: number; airsAt: string | null; done: Map<string, boolean> } | null {
   const p = g.progress;
@@ -56,12 +60,9 @@ export function nextWeek(g: GameView): { episode: number; airsAt: string | null;
   if (p.episode <= (g.table[0]?.weeks.at(-1)?.episode ?? 0)) return null;
   // (Knocked out, BACKLOG 47: no lineup is theirs, so nobody's told it's set.)
   const out = new Set(g.twists?.out ?? []);
+  // Before the draft nobody has a lineup, set or not (lane 6 part 58: a season league's page said "Set" to a seat with no team).
+  for (const r of g.table) if (undrafted(r)) out.add(r.playerId);
   return { episode: p.episode, airsAt: g.lineup?.episode === p.episode ? g.lineup.airsAt : null, done: new Map(p.people.filter((x) => !out.has(x.playerId)).map((x) => [x.playerId, x.done])) };
-}
-
-/** The week a sheet opens on when nothing asked for one: the latest with results, else the one being set. */
-export function latestWeek(g: GameView, r: TableRow): number | null {
-  return r.weeks.at(-1)?.episode ?? nextWeek(g)?.episode ?? null;
 }
 
 /** What scored, without the rulebook's aside: "Voted with the majority (voted for who went home)" is "Voted with the majority". */
@@ -98,7 +99,7 @@ export function LineupSheet({ g, r, week, onWeek, words, onClose, onFace, openEp
   const avg = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : 0;
   const best = totals.length ? Math.max(...totals) : 0;
   const many = items.length > 8;
-  const colour = gameColour(g.gameName);
+  const colour = gameMark(g.leagueId, g.name).color;
 
   return (
     <div data-lineup-sheet={r.playerId}>
@@ -187,7 +188,8 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
     const lateYou = r.you && g.late?.episode === it.n;
     // (A week that locks game by game, under way: its first game has begun, the rest to come. TEMP-UI, BACKLOG 80.)
     const underWay = r.you && !!g.lineup?.eachGame && !!next?.airsAt && Date.parse(next.airsAt) <= now;
-    const airs = lateYou ? "Aired · you haven't watched it" : underWay ? `Under way · all locked by ${g.lineup?.eachGame?.until ? airTime(Date.parse(g.lineup.eachGame.until)) : "its last game"}` : next?.airsAt ? `Airs ${airTime(Date.parse(next.airsAt))}` : null;
+    const airs = lateYou ? "Aired · you haven't watched it" : underWay ? `Under way · all locked by ${g.lineup?.eachGame?.until ? airTime(Date.parse(g.lineup.eachGame.until)) : "its last game"}` : next?.airsAt ? `${g.lineup?.sportLock ? "First game" : "Airs"} ${airTime(Date.parse(next.airsAt))}` : null;
+    const none = undrafted(r);
     const set = !!next?.done.get(r.playerId);
     const faces = r.you ? (g.lineup?.starters ?? []) : set ? r.team : r.last;
     const caption = r.you ? "Your lineup" : set ? "Their team" : "Stands in";
@@ -196,6 +198,8 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
     const outAfter = r.you ? g.twists?.outAfter : null;
     const note = outAfter != null
       ? `You're out: cut after ${epName(words, outAfter, "short")}. Your points stand; the others play on.`
+      : none
+      ? r.you ? "Nobody on your team yet. The draft comes first." : `Nobody on ${r.name}'s team yet. The draft comes first.`
       : lateYou
       ? set
         ? "Yours to change until you watch it."
@@ -212,7 +216,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
           ? "Each player locks when their game starts. Nobody sees it before then."
           : `Not set yet. Each player locks when their game starts${carries ? "; until you set one, last week's stands in." : "."}`
         : set
-        ? "Yours to change until it airs. Nobody sees it before then."
+        ? g.lineup?.sportLock ? "Yours to change until it locks. Nobody sees it before then." : "Yours to change until it airs. Nobody sees it before then."
         : `Not set yet.${carries ? " Until you set one, last week's stands in." : ""}`
       : set
         ? `${r.name}'s lineup is in. You'll see it with the results.`
@@ -220,7 +224,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
     return (
       <div data-week-pane={it.n}>
         <h3 className="type-caption text-[26px]">{title}</h3>
-        <p className="mt-1 text-detail text-muted-foreground">{(outAfter != null ? ["Out", airs] : [set ? "Set" : "Not set yet", airs]).filter(Boolean).join(" · ")}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{(outAfter != null ? ["Out", airs] : [none ? "No lineup yet" : set ? "Set" : "Not set yet", airs]).filter(Boolean).join(" · ")}</p>
         <p className="mt-3.5 type-body ">{note}</p>
         {faces.length > 0 && outAfter == null && (
           <>

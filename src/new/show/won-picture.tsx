@@ -8,6 +8,7 @@ import { RaceChart } from "../sports/race-chart";
 import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { Look } from "./people-look";
+import { FitLine } from "../ui/fit-line";
 
 // The reveal's end slides (lane 8 part 2; lib/game/won-story.ts says what each game's picture is): the winner on their own colour's field,
 // large and crowned, as a team owns its half of a matchup; and how it was won, drawn. One key on every picture, the race graph's: yours
@@ -47,7 +48,8 @@ function Crowned({ seat, size, yours, land, k = 0 }: { seat: StorySeat; size: nu
 export function WinnerField({ winners, look, title, yours, land, short }: { winners: StorySeat[]; look: Look; title: string; yours: boolean; land: number; short: boolean }) {
   const colour = (s: StorySeat) => colourField(look.colour(s.id), "lit");
   const fade = { animation: `nd-beat-fade .4s ${EASE} ${land}ms both` };
-  const size = title.length > 14 ? "text-headline-card" : "text-headline";
+  // One long word stands beside the face, so it goes by its longest ("MAXIMILIAN WON" ran under the bear).
+  const size = title.length > 14 || (winners.length === 1 && Math.max(...title.split(" ").map((w) => w.length)) > 8) ? "text-headline-card" : "text-headline";
   const head = (
     <b className={`type-caption nd-rise block italic leading-[0.95] [text-wrap:balance] ${size} ${yours ? "text-good" : ""}`} style={{ animationDelay: `${land + 120}ms` }}>
       {title}
@@ -65,6 +67,24 @@ export function WinnerField({ winners, look, title, yours, land, short }: { winn
       </div>
     );
   }
+  // Past five, everyone who won, six across (l7-p18-twelve-shape.md T6: the couch's twelve were five).
+  if (winners.length > 5)
+    return (
+      <div data-won-field="crowd">
+        {head}
+        <div aria-hidden className="relative -mx-4 mt-3 grid grid-cols-6 gap-x-2 gap-y-3 overflow-hidden px-4 pb-3 pt-7">
+          <span className="won-still absolute inset-0" style={{ ...fade, background: `linear-gradient(90deg, ${winners.slice(0, 5).map((s, i) => `${colour(s)} ${Math.round(((i + 0.5) / 5) * 100)}%`).join(", ")})` }} />
+          {winners.map((s, k) => (
+            <span key={s.id} className="relative flex min-w-0 flex-col items-center gap-1">
+              <Crowned seat={s} size={44} yours={yours} land={land} k={Math.min(k, 5)} />
+              <b className="w-full min-w-0 text-center font-semibold">
+                <FitLine sizes={[13, 12, 11, 10, 9]}>{s.name}</FitLine>
+              </b>
+            </span>
+          ))}
+        </div>
+      </div>
+    );
   const n = Math.min(5, winners.length);
   const face = Math.min(short ? 92 : 132, Math.floor((342 - (n - 1) * 8) / n));
   const at = winners.slice(0, n).map((s, i) => `${colour(s)} ${Math.round(((i + 0.5) / n) * 100)}%`);
@@ -111,10 +131,14 @@ export function TheRest({ seats, look, land, short }: { seats: StorySeat[]; look
   );
 }
 
+/** The least a race can be drawn in and still be read (px). */
+const LEAST = 52;
+
 /** How it was won, drawn: `room` the height it has (px), its caption and steps' labels included; nothing where that's too little to read. */
 export function WonPicture({ picture: p, turn, seats, look, room, ep }: { picture: StoryPicture; turn: Turn | null; seats: StorySeat[]; look: Look; room: number; ep: (n: number) => string }) {
   const who = turn?.who ?? [];
-  if (room < 96) return null;
+  // (A race's caption and its steps' labels take 72 of it: under them the graph itself, never the labels cut off its foot.)
+  if (room < (p.kind === "race" ? 72 + LEAST : 96)) return null;
   const { draw, steps } = paceOf(p);
   // An episode at a time, left to right, as the season went; the ends land with the last.
   const wipe = { animation: `out-wipe ${draw}ms steps(${steps}, jump-end) 120ms both` };
@@ -131,7 +155,7 @@ export function WonPicture({ picture: p, turn, seats, look, room, ep }: { pictur
           xLabels={p.race.steps.map((s, i) => (labelled(i, n) ? s : null))}
           lit={null}
           paint={paint}
-          height={Math.min(232, Math.max(72, room - 72))}
+          height={Math.min(232, room - 72)}
         />
       </div>
     );

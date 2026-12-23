@@ -91,7 +91,6 @@ function fullAnswer(prompt) {
     const A = `?couch=${fx.couchId}`;
     const B = `?couch=${fx.extraCouchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     // Episode 6 (weekly from the premiere, 90 minutes) ended six minutes ago: the scheduled runs' test clock stays near
     // the real one, as their retries count from when a try really started.
     await pool.query(

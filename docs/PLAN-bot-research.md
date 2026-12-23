@@ -16,7 +16,7 @@ Every copy-a-prompt, paste-the-answer step is one component, `AskAi` (`src/compo
   parked at `/b/<code>`, the link carries one line pointing at it; opens in a new tab).
 - Gone: the Claude / Gemini / Google AI Mode / Perplexity / Grok / Copilot test links, the custom-GPT
   link, "Copy short version" and the "Read by" line. Brief reads are still logged
-  (`/api/briefs/<code>/fetches`).
+  (`ai_brief_fetches`; nothing shows them).
 - Used on: admin episode paste, commissioner episode results, cast import, both new-show flows,
   season rule check, episode lines.
 

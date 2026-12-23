@@ -60,7 +60,7 @@ export async function stampCastProps<S extends { castaways?: { id: string; seaso
   // A read (not a write's own transaction) takes the season's people from the copy kept between reads; anyone it hasn't got is asked for.
   const kept = db === pool ? await seasonPeople(links[0].seasonCastId!) : null;
   if (kept && links.every((c) => kept.people.has(c.seasonCastId!))) return stampFrom(st, links, kept.people, kept.defs, kept.over);
-  const { rows } = await db.query("SELECT id, season_id, props, role, injury, eligible, jersey FROM season_cast WHERE id = ANY($1::uuid[])", [links.map((c) => c.seasonCastId)]);
+  const { rows } = await db.query("SELECT id, season_id, props, role, injury, eligible, jersey, last_name FROM season_cast WHERE id = ANY($1::uuid[])", [links.map((c) => c.seasonCastId)]);
   if (!rows.length) return state;
   const rules = await seasonCastRules(rows[0].season_id, db);
   return stampFrom(st, links, new Map(rows.map((r) => [r.id as string, r])), propertyViews(rules.properties), rules.over);
@@ -72,6 +72,7 @@ interface CastRow {
   injury: { code: string; status: string; date: string | null } | null;
   eligible: string[] | null;
   jersey: string | null;
+  last_name: string | null;
 }
 
 /** A season as the stamp reads it: its people by row, its properties and the phases that end its groups. */
@@ -119,7 +120,7 @@ async function readSeasonPeople(season: string) {
   const hit = keptPeople.get(season);
   if (hit && hit.v === v) return hit;
   const [{ rows }, rules] = await Promise.all([
-    pool.query("SELECT id, props, role, injury, eligible, jersey FROM season_cast WHERE season_id = $1", [season]),
+    pool.query("SELECT id, props, role, injury, eligible, jersey, last_name FROM season_cast WHERE season_id = $1", [season]),
     seasonCastRules(season, pool),
   ]);
   const next = { v, people: new Map(rows.map((r) => [r.id as string, r as unknown as CastRow])), defs: propertyViews(rules.properties), over: rules.over };
@@ -146,12 +147,15 @@ function stampFrom<S>(
   const eligible: Record<string, string[]> = {};
   // A sport's player's jersey number (season_cast.jersey, from their roster), shown with his last name (the user, 2026-12-12).
   const numbers: Record<string, string> = {};
+  // Their last name as the roster gives it (season_cast.last_name; lane 6 part 53), for the surname a face shows.
+  const lasts: Record<string, string> = {};
   for (const c of links) {
     const r = byId.get(c.seasonCastId!);
     if (!r) continue;
     if (r.injury && typeof r.injury === "object" && typeof r.injury.code === "string") injuries[c.id] = { ...r.injury };
     if (Array.isArray(r.eligible) && r.eligible.length) eligible[c.id] = r.eligible.filter((x: unknown) => typeof x === "string");
     if (typeof r.jersey === "string" && r.jersey.trim()) numbers[c.id] = r.jersey.trim();
+    if (typeof r.last_name === "string" && r.last_name.trim()) lasts[c.id] = r.last_name.trim();
     const p = propsOf(r.props);
     if (typeof r.role === "string" && r.role.trim() && !p.position) p.position = r.role.trim();
     if (Object.keys(p).length) out[c.id] = p;
@@ -161,6 +165,7 @@ function stampFrom<S>(
   (st as { castInjuries?: typeof injuries }).castInjuries = injuries;
   if (Object.keys(eligible).length) (st as { castEligible?: typeof eligible }).castEligible = eligible;
   if (Object.keys(numbers).length) (st as { castNumbers?: typeof numbers }).castNumbers = numbers;
+  if (Object.keys(lasts).length) (st as { castLast?: typeof lasts }).castLast = lasts;
   if (over.length) (st as { groupsOver?: GroupsOver[] }).groupsOver = structuredClone(over);
   st.castPropDefs = structuredClone(defs);
   return st;

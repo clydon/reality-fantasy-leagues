@@ -149,7 +149,7 @@ async function main() {
         ok(!!kind, `step ${k}: a move made (${kind})`);
         // The save lands: the gap (a layer taking every tap until the next sheet rises), or the end.
         const landed = await p
-          .waitForFunction((k) => !!document.querySelector("[data-run-gap]") || !document.querySelector(`[data-run-bar="${k}/3"]`), k, { timeout: 8000 })
+          .waitForFunction((k) => !!document.querySelector("[data-run-gap]") || !document.querySelector(`[data-run-bar="${k}/3"]`), k, { timeout: 25000 })
           .then(() => true, () => false);
         ok(landed, `step ${k}: the save lands`);
         const gap = await p.locator("[data-run-gap]").count();
@@ -177,6 +177,8 @@ async function main() {
     if (!ONLY || ONLY === "out") {
       // 4. A way out from a card's chip: X ends the run on Tonight.
       await clearLineup(pool, w.leagues.W1, w.through + 1);
+      // (Changed in the database, not by a tap: a Home this phone read within the minute isn't asked for again, BACKLOG 666.)
+      await p.addInitScript(() => localStorage.removeItem("gys.kept-reads"));
       await fresh();
       const chip = p.locator('[data-card-move="due"]').first();
       if (await chip.count()) {

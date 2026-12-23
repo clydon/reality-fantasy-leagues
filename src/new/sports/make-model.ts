@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { sportsApi, useAfterReveal, useCurrentCouch, useHome, useMakeLine, useMakeOptions, wizardApi, type MakePlayer, type SportStarted } from "../data";
 import { toast } from "../ui/toast";
+import type { FirstMove } from "@/lib/server/first-move";
 import { momentOf, playMoment } from "@/lib/sports/clock";
 import { keptPlays } from "@/lib/sports/final";
 import type { LiveGame } from "@/lib/sports/live";
@@ -224,7 +225,7 @@ export function useMakeModel(league: string, event: string, d: Draft | null) {
   const [busy, setBusy] = useState(false);
   const going = useRef(false);
   /** Make it: the couch hears after the 10-second Undo (a call goes in the chat). `onMade` gets the game made; `onUndone` its Undo. */
-  async function start(x: Draft, o: { onMade: (r: SportStarted, ask: MG.MakeAsk) => void; onUndone?: () => void; another?: boolean }) {
+  async function start(x: Draft, o: { onMade: (r: SportStarted, ask: MG.MakeAsk) => void; onUndone?: () => void; another?: boolean; /** The maker's own pick, made with it. */ first?: FirstMove | null }) {
     if (busy || going.current) return;
     if (!couch) return toast.quiet("Start or join a couch first: a game is played on one");
     const homeSide = sides.find((s) => s.home) ?? sides[1] ?? sides[0];
@@ -233,7 +234,7 @@ export function useMakeModel(league: string, event: string, d: Draft | null) {
     going.current = true;
     setBusy(true);
     try {
-      const r = await sportsApi.start(couch.id, { game: "make", tell: true, league, team: homeSide.id, games: [event], only: true, make: ask, ...(behind ? { at: Math.round(m) } : {}), ...(o.another ? { another: true } : {}) });
+      const r = await sportsApi.start(couch.id, { game: "make", tell: true, league, team: homeSide.id, games: [event], only: true, make: ask, ...(o.first ? { first: o.first } : {}), ...(behind ? { at: Math.round(m) } : {}), ...(o.another ? { another: true } : {}) });
       // Shown at once, everything else read again behind it: awaited, Start it said "Starting…" and Undo looked dead for as long as the
       // slowest read on the page took (home alone took 6 to 9 seconds on production, 2026-12-03).
       void refresh();

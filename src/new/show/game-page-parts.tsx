@@ -1,13 +1,15 @@
 "use client";
 
+import { weekFor } from "@/lib/sports/categories-view";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { timesWords } from "@/lib/game/game-plays";
+import { rowsShown } from "@/lib/game/people-named";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { useQueryClient } from "@tanstack/react-query";
-import { chooseTwist, setGroupSlot, useGameQuestions, type GameView, type LeagueTwist } from "../data";
+import { chooseTwist, setGroupSlot, useAfterSave, useGameQuestions, type GameView, type LeagueTwist } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { type ShowData } from "../screens/show-space";
@@ -26,9 +28,10 @@ import { GroupRows, groupShort } from "./dock";
 import { openMoves } from "./moves";
 import { Face } from "./parts";
 import { useLookOrNull } from "./people-look";
-import { answerComplete, answerWords, openSheet, QuestionsBody, savesOnTap } from "./questions";
+import { answerComplete, answerWords, bodyKey, openSheet, QuestionsBody, savesOnTap } from "./questions";
 import { PickedTeams } from "./answer-controls";
 import { NightBadge, PersonBody, totalWords, type DrillState } from "./game-sheets";
+import { runSaved } from "./moves-run-store";
 
 // Today's game page's parts (moved out of game-page.tsx so the league page, league-page.tsx, draws the same ones in their new homes:
 // docs/design-round/show-games-build.md, "Nothing today's page has is lost"). What each does is said on it.
@@ -270,12 +273,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
   // `start`: open to choose even when every question has an answer (the finale's: an answer that went home is due again).
   const [editing, setEditing] = useState<boolean | null>(start ? true : null);
   const open = d?.questions.filter((q) => q.status === "open") ?? [];
-  // A betting pool with bonus bets (the review of 2026-12-12: the form stayed open after saving unless the optional ticket was placed
-  // too): its bets are placed once any has a stake, whatever's left unanswered.
-  const bonusBank = d?.bank?.bonus ? d.bank : null;
-  const stakeOn = (q: (typeof open)[number]) => (q.mine && typeof q.mine === "object" && typeof (q.mine as { stake?: unknown }).stake === "number" ? (q.mine as { stake: number }).stake : 0);
-  const bets = bonusBank ? open.filter((q) => q.stakeRoom != null && stakeOn(q) > 0) : [];
-  const done = bonusBank ? bets.length > 0 : open.length > 0 && open.every(answerComplete);
+  const done = open.length > 0 && open.every(answerComplete);
   // Whether it was all in when the page opened: a week's picks finished on this visit stay open, never folding away under the thumb
   // as the last pick saves (each saves on its tap: questions.tsx savesOnTap).
   const [doneAtStart, setDoneAtStart] = useState<boolean | null>(null);
@@ -287,64 +285,8 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
     landed.current = true;
     if (new URLSearchParams(window.location.search).get("to") === "move") requestAnimationFrame(() => document.getElementById("gp-move")?.scrollIntoView({ block: "start" }));
   }, [d]);
-  if (d && bonusBank && done && editing !== true && (editing === false || doneAtStart === true)) {
-    // Tonight's bets as placed: a row a bet (who or what, the stake, what it wins), then the bonus bets left and what's at risk, the
-    // same figures the sheet's head counts (its markers too, so one read serves both).
-    const cast = new Map(d.cast.map((c) => [c.id, c]));
-    const staked = bets.reduce((n, q) => n + stakeOn(q), 0);
-    // (Each bet's bonus share held to the most bonus bets on one bet when that's set: the server's own count, bankView.)
-    const one = bonusBank.bonus!.one;
-    const used = Math.min(bonusBank.bonus!.each, bets.reduce((n, q) => n + (one == null ? stakeOn(q) : Math.min(one, stakeOn(q))), 0));
-    const left = Math.max(0, bonusBank.bonus!.each - used);
-    const fromBank = Math.max(0, staked - used);
-    // A split bet (two picks sharing the stake): its picks, so its row says "Cirie or Angelina" and what the right one wins.
-    const splitOf = (q: (typeof open)[number]) => {
-      const m = q.mine as { answer?: unknown };
-      return q.split && Array.isArray(m.answer) && m.answer.length > 1 ? (m.answer as string[]) : null;
-    };
-    const said = (q: (typeof open)[number]) => {
-      const m = q.mine as { answer?: unknown; legs?: unknown };
-      if (Array.isArray(m.legs)) return `A ticket of ${m.legs.length}`;
-      const two = splitOf(q);
-      if (two) return two.map((id) => (calledOf(cast.get(id)) || id)).join(" or ");
-      const a = typeof m.answer === "string" ? m.answer : "";
-      return cast.get(a)?.name ?? a.charAt(0).toUpperCase() + a.slice(1);
-    };
-    const wins = (q: (typeof open)[number]) => {
-      const m = q.mine as { legs?: unknown };
-      const two = splitOf(q);
-      if (two && q.split) return Math.round((stakeOn(q) / two.length) * (q.split.odds - 1) * 10) / 10;
-      const times = Array.isArray(m.legs) && q.ticket ? (q.ticket.pays[m.legs.length - q.ticket.min] ?? 0) : (typeof q.odds === "number" ? q.odds : 2) - 1;
-      return Math.round(stakeOn(q) * times * 10) / 10;
-    };
-    return (
-      <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="questions" data-questions-state="saved" data-sheet-episode={d.episode ?? ""}>
-        <ul data-bets-placed>
-          {bets.map((q) => (
-            <li key={q.id} data-bet-placed={q.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5">
-              <span className="min-w-0">
-                <b className="block truncate text-body">{said(q)}</b>
-                <small className="block truncate text-detail text-muted-foreground">{q.ask}</small>
-              </span>
-              <span className="flex-none text-right text-detail text-muted-foreground">
-                {/* A split reads like any bet: its whole stake and what the right pick wins (the name says "or"). */}
-                <b className="type-num text-num-row text-foreground">{stakeOn(q)}</b> to win <b className="type-num text-num-row text-foreground">+{wins(q)}</b>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={bonusBank.balance} className="mt-2.5 text-detail leading-snug text-muted-foreground">
-          <span data-bank-risk>
-            {left > 0 ? `${left} bonus bets still to place` : `All ${bonusBank.bonus!.each} bonus bets placed`} · {fromBank ? `${fromBank} of your bank at risk` : "nothing at risk"}
-          </span>
-        </p>
-        <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
-          {left > 0 ? "Place the rest" : "Change your bets"}
-        </button>
-      </section>
-    );
-  }
-  if (d && done && editing !== true && (editing === false || doneAtStart === true)) {
+  // (A pool's bets say themselves what's placed: bet-flow.tsx.)
+  if (d && !d.bank && done && editing !== true && (editing === false || doneAtStart === true)) {
     const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
     return (
       <section id="gp-move" className={`${inPanel ? "mt-2" : "mx-4 mt-4"} scroll-mt-4`} data-game-move="questions" data-questions-state="saved">
@@ -363,7 +305,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
           </p>
         )}
         <button type="button" data-questions-change onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
-          {d.bank ? "Change your bets" : "Change your answers"}
+          Change your answers
         </button>
       </section>
     );
@@ -376,7 +318,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
       ) : !d ? (
         <p className="text-sm text-muted-foreground">Couldn&apos;t load the questions. Try again in a moment.</p>
       ) : (
-        <QuestionsBody key={JSON.stringify(d.questions.map((q) => [q.id, savesOnTap(q) ? null : q.mine, q.status]))} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName }} d={d} onDone={() => setEditing(false)} place="page" onPlayer={onPlayer} titled={!!titledBy && open.length === 1 && open[0].ask === titledBy} />
+        <QuestionsBody key={bodyKey(d, (q) => (savesOnTap(q) ? null : q.mine))} target={{ seasonId, leagueId: g.leagueId, episode: null, game: g.gameName }} d={d} onDone={() => setEditing(false)} place="page" onPlayer={onPlayer} titled={!!titledBy && open.length === 1 && open[0].ask === titledBy} />
       )}
     </section>
   );
@@ -386,6 +328,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
  *  dim), a named white confirm only while there's a change to save; once chosen it folds to one line, "Change it" opening it. */
 export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, onDone }: { leagueId: string; t: LeagueTwist; words: ShowData["words"]; inPanel?: boolean; times?: number; onDone?: () => void }) {
   const qc = useQueryClient();
+  const afterSave = useAfterSave();
   const [picked, setPicked] = useState<string | null>(t.next?.choice ?? null);
   const [saving, setSaving] = useState(false);
   // Opened from the chooser's Change (onDone given): the cards straight away, a Keep to close them unchanged.
@@ -397,10 +340,13 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
     setSaving(true);
     try {
       await chooseTwist(leagueId, picked);
-      await qc.invalidateQueries({ queryKey: ["new-design", "twist", leagueId] });
+      // The home's read too: a twist to choose is one of its moves (the strip, Home, the Games row).
+      await Promise.all([qc.invalidateQueries({ queryKey: ["new-design", "twist", leagueId] }), afterSave()]);
       setEditing(false);
+      // A step of the moves run says "Saved" itself.
+      const ran = runSaved();
       onDone?.();
-      toast(`${name}: it's set for ${epName(words, t.next?.episode ?? 0)}`);
+      if (!ran) toast(`${name}: it's set for ${epName(words, t.next?.episode ?? 0)}`);
     } catch (e) {
       toast.quiet(`Not saved: ${(e as Error).message}`);
     } finally {
@@ -440,7 +386,7 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
         )}
       </div>
       {inPanel ? (
-        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
+        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : picked && onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
           {saving ? "Saving…" : picked && changed ? `Choose ${name}` : picked && onDone ? `Keep ${name}` : "Choose one"}
         </button>
       ) : (
@@ -546,7 +492,7 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
-export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null, chart = null, every: everyPick = false }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null; chart?: ReactNode; every?: boolean }) {
+export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null, chart = null, every: everyPick = false, one = false }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null; chart?: ReactNode; one?: boolean; every?: boolean }) {
   // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
   // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
   // you and them (`onPerson`). Today's page keeps its own look.
@@ -560,15 +506,26 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "Top that episode": the episode's top is its square's figure in full ink, the rest muted.
   const said = g.page.get === "none" && p0.kind !== "pick" && p0.kind !== "result";
   const p = every || said ? { ...p0, next: null } : p0;
-  const placed = [...m.couch.podium, ...m.couch.rows];
-  // Held, the rows say no order either ("–" beside each name, the names as they finished): you, then by name.
+  // In the table's order: the podium holds you beside its three, so seventh of twelve stood fourth here (lane 6 part 65).
+  const at = new Map(g.table.map((x, i) => [x.playerId, i]));
+  const both = [...m.couch.podium, ...m.couch.rows];
+  const placed = tiles ? both : [...both].sort((a, b) => (at.get(a.playerId) ?? 0) - (at.get(b.playerId) ?? 0));
+  // Held, the rows say no order either (lane 6 part 64: "–" beside each name, the names as they finished): you, then by name.
   const all = held ? [...placed].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name)) : placed;
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
-  const rows = !big || open ? all : all.filter((s, i) => i < BIG - 2 || s.you);
-  const eps = p.episodes;
-  const latest = eps.at(-1) ?? null;
+  // Folded, the six a glance shows (people-named.ts): who leads, and you with whoever is either side of you; a break where some are left out.
+  const rows = !big || open ? all : tiles ? all.filter((s, i) => i < BIG - 2 || s.you) : rowsShown(all, (s) => s.you, BIG - 2);
+  const place = rows.map((s) => all.indexOf(s));
+  const skipAt = (i: number) => !tiles && i > 0 && place[i] !== place[i - 1] + 1;
+  const latest = p.episodes.at(-1) ?? null;
+  // A sport's one game has one column, its points the total beside it, headed with a team ("BUF 24.8" over a team of three Chiefs: lane 6
+  // part 59's critique): the total alone.
+  const eps = one && !tiles && p.kind === "points" && g.last != null && g.from === g.last ? [] : p.episodes;
   const cols = eps.length + (p.next ? 1 : 0);
+  // A categories season is its categories, so a week's square says how many they took, never a W a lower place had more of (lane 6 part
+  // 64's critique: three W's sat under two).
+  const catsTook = p.kind === "result" && g.categories?.by === "categories" ? new Map(all.flatMap((s) => eps.flatMap((n) => ((w) => (w ? [[`${s.playerId}|${n}`, String(w.won)] as const] : []))(weekFor(g.categories!, s.playerId, n))))) : null;
   const many = cols > (every ? 5 : tiles ? 6 : VISIBLE + 1);
   // The tiles fill the room exactly, so a scrolled grid never shows a sliver of a column at its edge.
   const [room, setRoom] = useState<number | null>(null);
@@ -616,7 +573,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const cut = m.couch.cutAfter ?? (po && all.length > po.teams ? po.teams : null);
   // A sport's playoff cut, as its spec has it (round e3n): the line, not a heading over the seats under it.
   const cutLabel = m.couch.cutLabel ?? (po ? (g.lineup?.games || g.lineup?.eachGame ? "Playoff line" : po.seeds?.length ? "Missed" : "Playoffs") : null);
-  const cutAt = (i: number) => cut !== null && cut === i && i > 0;
+  const cutAt = (i: number) => cut !== null && i > 0 && (tiles ? cut === i : place[i - 1] < cut && cut <= place[i]);
   // BACKLOG 471 (the user, 2026-12-13: projections "before a game starts, even during"): before it, the column is each seat's projected
   // points (PROJ, quiet); while it's played, its points so far with the projection under; after, the points alone.
   const projected = !held && g.table.some((r) => r.projected != null);
@@ -624,8 +581,10 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "of 118.4" under a total only where the total is that week's points (a one-week game): never under a record ("8-1 of 113.3") or a
   // season's points (lane 6 part 10's cold read).
   const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
-  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : m.couch.unit;
+  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.categories?.by === "categories" ? "Cats" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : g.weeksWon ? "Won" : m.couch.unit;
   const lives = p.lives;
+  // The episodes a game's rule changed (lane 8 part 4, A10): a mark under the number, its line in What changed.
+  const turned = new Set(tiles ? (g.season?.changes ?? []).filter((x) => !/: nobody gained$/.test(x.line)).flatMap((x) => x.episodes) : []);
   // The marks the next column draws (NextCell), named in the key under the tiles.
   const marks = new Set(tiles && p.next ? rows.filter((s) => rowOf.has(s.playerId)).map((s) => (s.you && due && !p.next!.set[s.playerId] ? "due" : p.next!.set[s.playerId] == null ? "" : p.next!.set[s.playerId] ? "set" : "not")).filter(Boolean) : []);
   // The night's best is outlined only where it stands out: fewer than half the rows share it (PFD 8: 13 of 20 squares were ringed).
@@ -642,7 +601,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
       )}
       {/* A sport's race week by week under the heading, over the grid it draws (lane 6 part 3: sports/season-race.tsx). */}
       {chart}
-      {m.couch.teams && <p className="mb-2 text-detail text-muted-foreground">{m.couch.teams}</p>}
+      {m.couch.teams && !tiles && <p className="mb-2 text-detail text-muted-foreground">{m.couch.teams}</p>}
       <div ref={box} className="flex">
         {/* The names, pinned. */}
         {/* Names whole (round e3r §4: "Drive-…", "Forge…" at 390 while the cells had room): the column fits the longest first name. */}
@@ -650,6 +609,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <div className={HH} />
           {rows.map((s, i) => (
             <div key={s.playerId}>
+              {skipAt(i) && <SkipRow dots />}
               {cutAt(i) && <CutRow label={cutLabel ?? "The cut"} />}
               <button
                 type="button"
@@ -671,23 +631,26 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           <div style={{ width: many ? "max-content" : undefined }}>
             <div className={`grid ${HH}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
               {eps.map((n) => (
-                <button key={n} type="button" data-door-episode={n} aria-label={`${epName(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
+                <button key={n} type="button" data-door-episode={n} aria-label={`${epName(words, n)}${times?.[n] ? `, ${timesWords(times[n]).toLowerCase()}` : ""}`} onClick={() => drill.open({ kind: "episode", episode: n })} className={tiles ? `relative grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold ${n === latest ? "text-foreground" : "text-muted-foreground"}` : `type-caption grid ${HH} content-center justify-items-center rounded-t-[3px] text-detail ${n === latest ? "bg-secondary/60 text-foreground" : "text-muted-foreground"}`}>
                   {/* Bare numbers once the row is busy (round e3r check: "Ep 10Ep 11" ran together at 390). */}
                   {epName(words, n, tiles && eps.length < 5 ? "short" : "col")}
+                  {turned.has(n) && <i aria-hidden data-col-turned className="absolute bottom-0 left-1/2 h-[3px] w-3 -translate-x-1/2 rounded-[1px] bg-muted-foreground" />}
                   {times?.[n] ? <span data-col-times className="text-badge font-extrabold not-italic text-foreground" aria-hidden>{`${times[n]}×`}</span> : null}
                 </button>
               ))}
               {p.next && <span className={tiles ? "grid h-[26px] place-items-center whitespace-nowrap text-badge font-extrabold text-muted-foreground" : `type-caption grid ${HH} place-items-center text-detail text-muted-foreground`}>{epName(words, p.next.episode, tiles ? "short" : "col")}</span>}
             </div>
             {rows.map((s, i) => {
-              const sq = p.rows[s.playerId] ?? [];
+              const cut = g.season?.cutAt?.[s.playerId] ?? null;
+              const sq = (eps.length ? (p.rows[s.playerId] ?? []) : []).map((x) => (cut != null && x.episode > cut ? { ...x, points: null, total: null, best: false } : x));
               return (
                 <div key={s.playerId}>
+                  {skipAt(i) && <SkipRow />}
                   {cutAt(i) && <CutRow />}
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
                       <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.pick?.id ? `: picked ${g.cast.find((c) => c.id === x.pick!.id)?.name ?? "someone"}${x.pick.correct === true ? ", stayed" : x.pick.correct === false ? ", went home" : ""}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} lines={nameLines} ink={said} /> : <Cell g={g} x={x} />}
+                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} lines={nameLines} ink={said} /> : <Cell g={g} x={x} says={catsTook?.get(`${s.playerId}|${x.episode}`)} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -708,15 +671,16 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
           </div>
         </div>
         {/* The totals, pinned. */}
-        {!every && <div className={`${unit.length > 4 ? "w-[60px]" : p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
-          <div className={`type-label flex ${HH} items-center justify-end text-muted-foreground`}>{unit}</div>
+        {!every && <div className={`${unit.length > 4 ? "w-[60px]" : p.kind === "result" ? (rows.some((x) => String(x.value).length > 6) ? "w-[70px]" : "w-[52px]") : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
+          <div aria-label={unit === "Cats" ? "Categories won, lost and tied" : undefined} className={`type-label flex ${HH} items-center justify-end text-muted-foreground`}>{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
+              {skipAt(i) && <SkipRow />}
               {cutAt(i) && <CutRow />}
               <div data-restack={s.playerId} className={`flex ${RH} flex-col items-end justify-center ${line} ${s.you && !tiles ? "-mr-2 w-[calc(100%+8px)] rounded-r-[3px] bg-secondary pr-2" : ""}`}>
                 {/* Round e3x: a result waiting for you to show it: no total yet, never a 0 that reads as a tie. */}
-                <b className={`type-num ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || projBefore || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : projBefore ? fmtProj(rowOf.get(s.playerId)?.projected) : s.value}</b>
-                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-badge leading-none text-muted-foreground">{`of ${fmtProj(rowOf.get(s.playerId)?.projected)}`}</span>}
+                <b className={`type-num whitespace-nowrap ${tiles ? "text-[18px]" : "text-[20px]"} leading-none ${held || projBefore || (s.out && p.kind !== "result") ? "text-muted-foreground" : ""}`}>{held ? "–" : projBefore ? fmtProj(rowOf.get(s.playerId)?.projected) : s.value}</b>
+                {projDuring && rowOf.get(s.playerId)?.projected != null && <span data-row-proj className="mt-1 text-badge leading-none text-muted-foreground">{`${fmtProj(rowOf.get(s.playerId)?.projected)} proj`}</span>}
                 {p.kind === "result" ? (
                   rowOf.get(s.playerId)?.record?.champion ? (
                     <span className="type-kicker mt-1 rounded-[2px] bg-good px-1 text-good-foreground">Champ</span>
@@ -724,7 +688,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                     <span className="mt-0.5 text-badge font-semibold text-muted-foreground">Seed {rowOf.get(s.playerId)!.record!.seed}</span>
                   ) : null
                 ) : (
-                  s.out && <span className="type-kicker mt-1 rounded-[2px] bg-live px-1 text-live-foreground">Out</span>
+                  s.out && !g.over && <span className="type-kicker mt-1 rounded-[2px] bg-live px-1 text-live-foreground">Out</span>
                 )}
               </div>
             </div>
@@ -743,7 +707,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-detail leading-[1.4] text-muted-foreground">
-        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : eps.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : catsTook ? `How many categories each took. The most over the season wins; a tie counts half.${g.early != null ? ` This ${words.episode.toLowerCase()} counts once its final box scores are in.` : ""}` : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : p.episodes.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">
@@ -762,11 +726,29 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         )}
         {/* The tiles' marks said once, under them, only those the grid shows (lane 3 part 5: a boxed square and a red dot went
             unexplained in the cold read). */}
-        {tiles && (lone.size > 0 || marks.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
+        {tiles && (said || lone.size > 0 || g.weeksWon || turned.size > 0 || marks.size > 0 || rows.some((s) => p.rows[s.playerId]?.some((x) => x.left?.length))) && (
           <span data-grid-key className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
-            {lone.size > 0 && (
+            {g.weeksWon && (
               <span className="inline-flex items-center gap-1.5">
-                <i aria-hidden className="type-num inline-grid h-4 place-items-center rounded-[2px] bg-foreground/15 px-1 text-badge font-black not-italic text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]">+4</i>
+                <i aria-hidden className="block size-3.5 rounded-[2px] bg-good" />
+                Won it
+              </span>
+            )}
+            {turned.size > 0 && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="block h-[3px] w-3 rounded-[1px] bg-muted-foreground" />
+                A rule changed it
+              </span>
+            )}
+            {said && (
+              <span className="inline-flex items-center gap-1.5">
+                <b className="type-num text-detail text-foreground">+4</b>
+                Top that {words.episode.toLowerCase()}
+              </span>
+            )}
+            {lone.size > 0 && !g.weeksWon && (
+              <span className="inline-flex items-center gap-1.5">
+                <i aria-hidden className="type-num inline-grid h-4 place-items-center rounded-[2px] bg-foreground/15 px-1 text-badge font-black not-italic text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]">{p.kind === "race" ? "14" : "+4"}</i>
                 Top that {words.episode.toLowerCase()}
               </span>
             )}
@@ -809,6 +791,15 @@ export function CutRow({ label }: { label?: string }) {
     <div aria-hidden={!label} data-game-cut={label ? "" : undefined} className="type-label flex h-[18px] items-center gap-1.5 whitespace-nowrap text-muted-foreground after:flex-1 after:border-t after:border-dashed after:border-edge after:content-['']">
       {/* (The label runs past the names into the squares' column: its backing stops that column's dashes at it.) */}
       {label ? <span className="relative z-[1] bg-card pr-1.5">{label}</span> : null}
+    </div>
+  );
+}
+
+/** Where a folded table leaves people out: three dots under the faces, a gap in the other columns. */
+function SkipRow({ dots = false }: { dots?: boolean }) {
+  return (
+    <div aria-hidden data-game-skip={dots || undefined} className="flex h-[18px] flex-col justify-center gap-[3px] pl-[9px]">
+      {dots && [0, 1, 2].map((k) => <i key={k} className="block size-[2.5px] rounded-full bg-muted-foreground" />)}
     </div>
   );
 }
@@ -873,7 +864,8 @@ function Tile({ g, x, lone = true, bare = false, lines = 1, ink = false }: { g: 
   }
   if (x.points === null) return quiet;
   const v = k === "race" ? (x.total ?? 0) : x.points;
-  const words = k === "race" ? num(v) : v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : "0";
+  const say = (n: number) => (g.page.facts.bank != null ? Math.round(n).toLocaleString("en-US") : num(n));
+  const words = k === "race" ? num(v) : v > 0 ? `+${say(v)}` : v < 0 ? `−${say(-v)}` : "0";
   // Round e3f: an episode its seat still has to play: the figure as its lineup stands, in a hollow outline, muted: not settled.
   if (x.provisional) return <b data-provisional className={`${fit(words)} shadow-[inset_0_0_0_1.5px_var(--edge)] text-muted-foreground`}>{words}</b>;
   // A game of questions (lane 5, C10): the episode's top in full ink, the rest muted, nothing boxed.
@@ -883,14 +875,14 @@ function Tile({ g, x, lone = true, bare = false, lines = 1, ink = false }: { g: 
 }
 
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */
-function Cell({ g, x }: { g: GameView; x: Square }) {
+function Cell({ g, x, says }: { g: GameView; x: Square; /** What it says in place of W or L (a categories week: how many they took). */ says?: string }) {
   const k = g.plays.kind;
   if (k === "pick") return x.pick ? <NightCell g={g} pk={x.pick} /> : <span className="text-detail text-muted-foreground">–</span>;
   if (k === "result") {
     if (!x.result) return <span className="text-detail text-muted-foreground">–</span>;
     // Waiting on a late move (someone playing at their own pace): not won or lost yet.
     if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-num-row text-muted-foreground">…</b>;
-    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-num-row ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
+    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-num-row ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`} aria-label={says ? `${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}, took ${says}` : undefined}>{says ?? x.result.r}</b>;
   }
   if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
     return (

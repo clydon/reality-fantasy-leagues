@@ -2,9 +2,10 @@
 // readNotes): someone who walked off mid-game with their clock running hears nothing as it ends, not even that it's over; the next
 // morning, only that it's there to see; caught up (the score shown), how it went, once, as new. Somebody holding scores and live on
 // nothing hears the held line at the final, as ever; somebody who shows scores and is live, or has no clock on it, how it went, at once. One
-// watching it as if live hears nothing either. And the bell's dot counts what its list shows (a draft's turn already taken is no longer new).
-// While he's behind, what's said of the game waits too: a friend's words in its thread reach his phone as who wrote, never what; a call
-// made on it isn't pushed to him (it comes into his watch along at its moment); a player's log leaves the game out.
+// watching it as if live hears nothing either. A phone hears one line a matchup (sports/bell-fold.ts foldPushes), as its bell's row says it.
+// And the bell's dot counts what its list shows (a draft's turn already taken is no longer new). While he's behind, what's said of the game
+// waits too: a friend's words in its thread reach his phone as who wrote, never what; a call made on it isn't pushed to him (it comes into
+// his watch along at its moment); a player's log leaves the game out.
 //
 // Needs redesign-map-world.js up, its stand-in ESPN running, and the app at BASE:
 //   node scripts/dev-test/redesign-map-world.js up --few --props --squares --shown=alex
@@ -28,12 +29,13 @@ const SHOTS = arg("shots", "");
   const w = JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.json"), "utf8"));
   const { pushSportsFinals, pushWaited } = jiti("../../src/lib/server/sports/game-pushes.ts");
   const { sendPush } = jiti("../../src/lib/server/push-core.js");
+  const { foldNotes } = jiti("../../src/lib/sports/bell-fold.ts");
   const { pool } = jiti("../../src/lib/server/db.ts");
   const { sportsProviders } = jiti("../../src/lib/server/sports/index.ts");
   const base = w.headers["x-gys-sports"];
   jiti("../../src/lib/server/sports/live-lines.ts").setLiveBase(base);
   const event = String(w.events.BK);
-  const games = ["call", "few", "props", "squares"].map((k) => w.games[`${k}BK`]).filter(Boolean);
+  const games = ["call", "few", "props", "bank", "squares", "night"].map((k) => w.games[`${k}BK`]).filter(Boolean);
   if (games.length < 3) throw new Error("too few games on Bills at Chiefs: bring the world up with --few --props --squares");
   const people = {};
   for (const k of ["alex", "jordan", "riley"]) {
@@ -81,13 +83,17 @@ const SHOTS = arg("shots", "");
       await b.close();
     }
   };
-  // What each phone would hear: a push's words as they'd arrive (the held ones where it's held), and none that only goes to the bell.
+  // What each phone would hear: a push's words as they'd arrive (a matchup's one line, the held ones where it's held), and none that only goes to
+  // the bell.
   const pushed = [];
   const send = async (db, users, type, message, o = {}) => {
     const said = {};
     const out = await sendPush(db, users, type, typeof message === "function" ? async (r) => (said[r.userId] = await message(r)) : message, o);
     if (typeof message !== "function") for (const u of users) said[u] = message;
-    for (const [u, m] of Object.entries(said)) if (m && !m.bellOnly) pushed.push({ who: Object.keys(people).find((k) => people[k].id === u) ?? u, ...(m.pushSafe && m.safe ? { title: m.safe.title, body: m.safe.body } : { title: m.title, body: m.body }) });
+    for (const [u, m] of Object.entries(said)) if (m && !m.bellOnly) {
+      const heard = m.push || (m.pushSafe && m.safe ? m.safe : m);
+      pushed.push({ who: Object.keys(people).find((k) => people[k].id === u) ?? u, title: heard.title, body: heard.body });
+    }
     return out;
   };
   /** How many of his games on it a page would tell him are over (each game's own read, and the league's list of his results). */
@@ -177,10 +183,10 @@ const SHOTS = arg("shots", "");
     if (walked) say(walked.dot === before && !/Bills at Chiefs is over|Results ready|You were|hidden/.test(walked.words), "nor on his phone's bell", walked);
     const j = await bell(jordan);
     say(j.length >= 3 && j.every((n) => n.held && !n.waited) && lines(j).some((l) => /hidden/.test(l)), "someone holding scores hears it's over, as ever", lines(j));
-    say(heard("jordan").length === j.length && heard("jordan").every((x) => !TOLD.test(`${x.title} ${x.body}`)), "his phone too, never how it went", heard("jordan"));
+    say(heard("jordan").length === foldNotes(j).length && heard("jordan").every((x) => !TOLD.test(`${x.title} ${x.body}`)), `his phone too, one line for them all, never how it went: ${lines(heard("jordan")).join(" / ")}`, heard("jordan"));
     const r = await bell(riley);
     say(r.length >= 3 && r.every((n) => !n.held && n.unread) && lines(r).some((l) => /You were (right|wrong)/.test(l)), "someone live who shows scores hears how it went at once", lines(r));
-    say(heard("riley").length === r.length && heard("riley").some((x) => TOLD.test(`${x.title} ${x.body}`)), "his phone too", heard("riley"));
+    say(heard("riley").length === foldNotes(r).length && heard("riley").some((x) => TOLD.test(`${x.title} ${x.body}`)), `his phone too, his picks in one line: ${lines(heard("riley")).join(" / ")}`, heard("riley"));
     await shot(riley, "2-live");
 
     // What's said of the game meanwhile.
@@ -209,7 +215,8 @@ const SHOTS = arg("shots", "");
     console.log(lines(m).map((l) => `       ${l}`).join("\n"));
     if (KEEP) return;
     const next = await shot(alex, "3-next-morning");
-    if (next) say(/Bills at Chiefs is over/.test(next.words) && next.fresh === 1 && !TOLD.test(next.words.replace(/\d+[mhd]\b/g, "")), `on his phone, one row: ${next.words.slice(0, 90)}`, next);
+    // (The new row alone: an older one may say a place of another kind, "Riley's draft has started · you're 2nd".)
+    if (next) say(/Bills at Chiefs is over/.test(next.words) && next.fresh === 1 && !TOLD.test(next.words.split(" · EARLIER")[0].replace(/\d+[mhd]\b/g, "")), `on his phone, one row: ${next.words.slice(0, 90)}`, next);
     await show(alex, true);
     const s = await bell(alex);
     say(s.length === games.length && s.every((n) => !n.held), "shown: how each went", lines(s));

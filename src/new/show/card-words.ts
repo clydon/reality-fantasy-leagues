@@ -38,7 +38,7 @@ export interface FinishSeat {
 export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n) => amountOf(n), how: string | null = null): string {
   const me = seats.find((s) => s.you);
   const top = seats.filter((s) => s.place === 1);
-  const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, the computer,` : firstName(s.name));
+  const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, a bot,` : firstName(s.name));
   if (!me) return top.length ? `${andList(top.map(who))} won with ${say(top[0].total)}` : "It's over";
   const mine = say(me.total);
   // A number after one that's already said its measure stands alone ("50 points · Riley won with 54"); money never does ("$8 · Riley won with $56").
@@ -70,7 +70,7 @@ export interface NightWords {
 
 /** Your last episode in a game, from its glance (glance.ts LastM): the unit in whole words (never "pts"), a head-to-head's result said
  *  with whom ("tied Sam, 4.5 each": never "T +4.5 to +4.5"), a pool's pick by name. Null before anything's counted. */
-export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match"]; pick?: string | null; alive?: boolean; /** Lines that episode, where the table counts them (a bingo game: its rows carry no week). */ lines?: number | null; /** A game ranked by worth: its night is money. */ money?: boolean }): NightWords | null {
+export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match"]; pick?: string | null; alive?: boolean; /** Lines that episode, where the table counts them (a bingo game: its rows carry no week). */ lines?: number | null; /** Right calls that episode, in a game of calls. */ calls?: number | null; /** A game ranked by worth: its night is money. */ money?: boolean; /** Nobody else in it: whether the night was your best so far, the one thing said of it. */ alone?: { best: boolean } | null; /** A bank's night, whole as the bank is ("+53", never "+53.3"). */ bank?: boolean }): NightWords | null {
   if (last.ep < 1) return null;
   const say = (bold: string, rest: string | null = null, lead = ""): NightWords => ({ lead, bold, rest, moved: last.moved });
   if (x.kind === "result") {
@@ -91,20 +91,19 @@ export function nightWords(last: LastM, x: { kind: string; match?: LeadIn["match
   }
   if (x.kind === "lives") return say(last.words.replace(/^−(\d+) life$/, "lost $1 life").toLowerCase());
   if (x.kind === "lines") return say(x.lines == null ? last.words.toLowerCase() : x.lines ? `${signed(x.lines)} ${x.lines === 1 ? "line" : "lines"}` : "no lines");
+  if (x.calls != null) return say(x.calls ? `${num(x.calls)} right` : "none right");
   const unit = last.unit === "pt" ? " point" : last.unit === "pts" ? " points" : "";
   // A bank's or a market's night has no unit of its own: money says so, and nothing moved is said.
-  const amount = (v: string) => (x.money ? v.replace(/^([+−]?)/, "$1$$") : v);
+  const amount = (v: string) => (x.money ? v.replace(/^([+−]?)/, "$1$$") : x.bank ? v.replace(/[\d,.]+$/, (d) => num(Math.round(Number(d.replace(/,/g, ""))))) : v);
   // Level with the night's best is the night's best too, shared.
-  const best = !last.best ? null : last.best.name === "You" ? "the night's best" : last.best.value === last.words ? `level with ${last.best.name} for best` : `best: ${last.best.name} ${amount(last.best.value)}`;
+  // (Shared: "tied with Jordan for best", "same as everyone"; you're in `also` when someone level with you sorts first.)
+  const tops = last.best ? [last.best.name, ...(last.best.also ?? [])] : [];
+  const rivals = tops.filter((n) => n !== "You");
+  const mine = rivals.length < tops.length || last.best?.value === last.words;
+  const best = x.alone ? (x.alone.best ? "your best night yet" : null) : !last.best ? null : last.best.all ? "same as everyone" : mine ? (rivals.length ? `tied with ${rivals.length > 2 ? rivals.length : list(rivals)} for best` : "the night's best") : `best: ${rivals.length > 2 ? `${rivals.length} on` : list(rivals)} ${amount(last.best.value)}`;
+  if (last.words === "Out") return say("out", best);
+  if (last.words === "Won it") return say(rivals.length ? (last.best?.all ? "everyone won it" : `you and ${rivals.length > 1 ? `${rivals.length} more` : rivals[0]} won it`) : "you won it");
   return say(`${last.words === "Won it" ? "you won it" : !unit && last.words === "0" ? "no change" : amount(last.words)}${unit}`, last.words === "Won it" ? null : best);
-}
-
-/** Who scored on your bench that night and beat someone you started: "On your bench: Jelly +5, Ori +2". Null when nobody did. */
-export function benchWords(row: { plays: { pts: number }[]; bench: { id: string; pts: number }[] } | null | undefined, name: (id: string) => string): string | null {
-  if (!row?.plays.length) return null;
-  const low = Math.min(...row.plays.map((x) => x.pts));
-  const better = row.bench.filter((b) => b.pts > 0 && b.pts > low).sort((a, b) => b.pts - a.pts);
-  return better.length ? `On your bench: ${better.map((b) => `${name(b.id)} ${signed(b.pts)}`).join(", ")}` : null;
 }
 
 // ---------- your people ----------
@@ -115,7 +114,8 @@ type Cast = GameView["cast"][number];
  *  episode you've seen (the red foot); nobody is labelled out episodes later (greyed says it, `label` says when). */
 export function teamFaces(cast: Cast[], ids: string[], through: number, name: (c: Cast) => string, max = 6): { shown: { c: Cast; gone: boolean; just: boolean }[]; more: number; label: string } {
   const team = ids.map((id) => cast.find((c) => c.id === id)).filter((c): c is Cast => !!c);
-  const gone = (c: Cast) => c.left && !c.won;
+  // (A finalist is a place, never gone home: exits.ts.)
+  const gone = (c: Cast) => c.left && !c.won && c.knocked !== false;
   const ordered = [...team.filter((c) => !gone(c)), ...team.filter(gone).sort((a, b) => (b.out ?? 0) - (a.out ?? 0))];
   // One over the most shown is shown (never "and 1 more" where a face fits).
   const shown = ordered.length <= max ? ordered : ordered.slice(0, max - 1);
@@ -186,18 +186,22 @@ export function liveMoveDue(night: string | null, locked: boolean, moves: { late
   return !locked && moves.some((m) => m.late || !m.waits);
 }
 
+/** The button beside a sheet's move, in what the move is ("Place your bets" · Bet, "Rank who goes home" · Rank). */
+const askWord = (title: string) => (/^Place your bets/.test(title) ? "Bet" : /^Rank /.test(title) ? "Rank" : title === "Play the trivia" ? "Play" : /season calls?$/.test(title) ? "Call" : "Answer");
+
 /**
  * A card's moves (games-shape.md, 3), from every move the game asks (your-move.ts movesOf) and its glance's own state (glance.ts NowM, for
  * what movesOf doesn't read: a sheet of questions, a bingo card, picks scored by what they do): what's due, else what's set; then an
  * add/drop window open beside it, optional. Two at most. An add/drop window for a later episode shows only where nothing else does.
  */
-export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => string; until?: string | null; pace?: CardMove | null; /** Played at your own pace: a move waits until you start watching, never a clock (the strip's words). */ own?: boolean; /** Your one answer, for a game of one question an episode (co-op). */ said?: string | null }): CardMove[] {
+export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => string; until?: string | null; pace?: CardMove | null; /** Played at your own pace: a move waits until you start watching, never a clock (the strip's words). */ own?: boolean; /** Your one answer, for a game of one question an episode (co-op). */ said?: string | null; /** The show's word for its people ("castaways"): "Pick 2" says two of what. */ people?: string }): CardMove[] {
   if (x.pace) return [x.pace];
   const later = (m: YourMove) => m.kind === "swaps" && m.action === "How";
   const of = (m: YourMove, i: number): CardMove => {
-    const c: CardMove = { key: `${m.kind}${i}`, kind: m.kind, title: m.title, line: m.line, action: m.action, due: m.due, set: !m.due && m.action === "Edit", optional: m.kind === "swaps", faces: m.kind === "pick" || (m.kind === "waivers" && m.faces.length === 2) ? m.faces : [], out: m.out, go: m.go };
+    const c: CardMove = { key: `${m.kind}${i}`, kind: m.kind, title: m.title, line: m.line, action: m.action, due: m.due, set: !m.due && (m.action === "Edit" || m.action === "Change"), optional: m.kind === "swaps", faces: m.kind === "pick" || (m.kind === "waivers" && m.faces.length === 2) ? m.faces : [], out: m.out, go: m.go };
     // The week's move in the words the strip and the game's page use ("Pick who stays"; a set lineup by who starts).
     if ((m.kind === "lineup" || m.kind === "pick") && m.due && now.state === "due" && now.title) c.title = now.title;
+    if (m.kind === "pick" && x.people && /^Pick \d+$/.test(c.title)) c.title = `${c.title} ${x.people}`;
     if (m.kind === "lineup" && !m.due && m.action === "Edit" && m.faces.length) c.title = m.faces.length > 3 ? `${m.faces.length} starting` : `${list(m.faces.map(x.name))} ${m.faces.length === 1 ? "starts" : "start"}`;
     if (m.kind === "lineup" || m.kind === "pick") {
       if (x.own && /^(Locks|Change until) /.test(m.line)) c.line = m.due ? "Until you start watching" : "Change it until you start watching";
@@ -217,8 +221,8 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
   const week = ms.some(held) || rows.some((r) => r.kind === "lineup" || r.kind === "pick" || r.kind === "draft");
   if (!week && now.title && now.editor && (now.state === "due" || now.state === "set" || now.state === "locked")) {
     const due = now.state === "due";
-    const word = now.editor === "tick" ? "Open" : due ? (now.editor === "pick" || now.editor === "lineup" ? "Pick" : "Answer") : now.state === "locked" ? "See" : "Change";
-    rows.push({ key: "now", kind: "now", title: !due && x.said ? `Your answer: ${x.said}` : now.title, line: [now.sub, now.editor === "tick" || now.state === "locked" ? null : x.until].filter(Boolean).join(" · "), action: word, due, set: now.state === "set", optional: false, faces: [], out: [], go: { editor: true } });
+    const word = now.editor === "tick" ? "Open" : due ? (now.editor === "pick" || now.editor === "lineup" ? "Pick" : askWord(now.title)) : now.state === "locked" ? "See" : "Change";
+    rows.push({ key: "now", kind: "now", title: !due && x.said ? `Your answer: ${firstName(x.said)}` : now.title, line: [now.sub, now.editor === "tick" || now.state === "locked" ? null : x.until].filter(Boolean).join(" · "), action: word, due, set: now.state === "set", optional: false, faces: [], out: [], go: { editor: true } });
   }
   const due = rows.filter((r) => r.due);
   const rest = rows.filter((r) => !r.due && !r.optional);
@@ -234,7 +238,7 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
  *  9"). `ids`: everyone by place; `shown`: the rows drawn. A race's finish isn't between two rows: none. */
 export function lineMarks(ids: string[], shown: string[], lines: Pick<GLine, "kind" | "label" | "going" | "after">[]): { under: string; kind: GLine["kind"]; label: string }[] {
   return lines.flatMap((l) => {
-    const after = l.kind === "playoffs" ? (l.after ?? 0) : l.kind === "cut" ? ids.findIndex((id) => l.going?.includes(id)) : 0;
+    const after = l.kind === "playoffs" || l.kind === "cut" ? (l.after ?? 0) : 0;
     if (after <= 0 || after >= ids.length) return [];
     const under = shown.filter((id) => ids.indexOf(id) < after).at(-1);
     return under ? [{ under, kind: l.kind, label: l.label }] : [];

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ElementType, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -36,9 +36,14 @@ import { Tally } from "../ui/tally";
 import { usePeopleLook } from "./people-look";
 import { locksUnset, stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
-import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
+import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
+import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
+import { rowsShown, someNamed } from "@/lib/game/people-named";
+import { nightsHead } from "@/lib/game/night-words";
+import { nightLines, runLines } from "@/lib/game/your-night";
+import { YourNight } from "./your-night";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -187,6 +192,7 @@ const endWords = (show: ShowData) => ({
   ep: (n: number) => epName(show.words, n, "short"),
   last: show.header?.sportsLeague ? null : "the finale",
   each: show.words.episode.toLowerCase(),
+  ...(show.header?.sportsLeague ? { final: "the championship" } : {}),
 });
 
 const noop = () => () => {};
@@ -244,7 +250,7 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
       aria-modal="true"
       aria-hidden={!up}
       aria-label="The reveal"
-      // Night in both themes (step 15 part 4): the reveal is the broadcast's own moment.
+      // Over everything: the reveal is the broadcast's own moment.
       className={`dark nd-fixed-x fixed inset-y-0 z-[75] isolate flex flex-col bg-[#0b0a10] text-foreground transition-[opacity,visibility] duration-300 motion-reduce:transition-none ${
         up ? "visible opacity-100" : "invisible opacity-0"
       }`}
@@ -338,8 +344,12 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   // A sport's one game goes back to that game, where its Show was tapped, never to its season's page ("Week 6 airs Mon": lane 6 part 61).
   const nav = useNav();
   const sportGame = show.header?.sportsLeague && r?.slides?.length === 1 ? r.slides[0].leagueId : null;
-  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : onClose());
-  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId));
+  // Several of a sport's games go back to its league's games; and Skip goes where Back does (lane 6 part 62: it left you on "Where
+  // everyone is").
+  const sportsLeague = show.header?.sportsLeague ?? null;
+  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : sportsLeague && r ? nav.back(paths.league(sportsLeague, "games")) : onClose());
+  // (A sport's games of one week have one beat between them, who won each, and no slide of their own; a show's of one episode have theirs.)
+  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !sportsLeague || !r?.nights?.some((g) => g.leagueId === id)));
   const tableGame = r?.table ? (play.find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
   // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.
@@ -357,7 +367,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   // Back when you passed on the next one: Not yet, so Tonight doesn't ask again under your thumb.
   const backPassing = () => {
     stepEnd.later(show.latestAired);
-    onClose();
+    leave();
   };
 
   useEffect(() => {
@@ -418,14 +428,17 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         // Its games, from the one before it in the run while its own are on the way: they come in where they stand.
         covers={r || !run || n <= run.from ? [] : gamesOf(inTurn(seasonId, n - 1))}
         run={run ? { at: n - run.from + 1, of: run.to - run.from + 1, first: n === run.from } : null}
+        // The last of several told in a row ends on what they came to together.
+        together={run && n === run.to && n > run.from && r ? { from: run.from, nights: [...Array.from({ length: n - run.from }, (_, i) => inTurn(seasonId, run.from + i)?.slides), r.slides] } : null}
         atEnd={atEnd}
         onNext={next != null && !stops ? goOn : undefined}
         onPrev={run && n > run.from ? () => askNext(seasonId, n - 1, { run, end: true }) : undefined}
         // A watcher's: the next one by name, beside the marks on every slide (on a show you play it's on the end, with what's yours to do).
         nextUp={!show.plays && next != null ? epName(show.words, next, "long") : null}
-        onSkipAll={!show.plays && next != null ? onClose : undefined}
+        onSkipAll={!show.plays && next != null ? leave : undefined}
         episodeName={show.header?.sportsLeague ? epName(show.words, n, "long") : null}
         league={show.header?.sportsLeague ?? null}
+        cards={cardsOf(show, play)}
         r={r}
         error={error}
         onRetry={() => {
@@ -439,7 +452,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
         toPlay={toPlay}
-        onClose={onClose}
+        onClose={leave}
         // (Going on or back within a run isn't leaving it.) A run left between two of them: what's left is the next.
         onLeft={replay ? undefined : (seen) => !moving() && (!seen || (next != null && !show.plays)) && setLeftReveal(seasonId, seen ? next : n, show.plays ? undefined : run?.to)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
@@ -451,7 +464,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
               {/* The move due next first (round e3f: under the GIF tile and Share it came fourth). */}
               {dueMove && (
                 <Btn
-                  tone="ink"
+                  tone="must"
                   wide
                   data-reveal-move={dueMove.tag}
                   onClick={() => {
@@ -464,23 +477,37 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
               )}
               {!show.readOnly && <EpisodeGifStrip target={gifTarget} ep={show.words.ep} cols={4} />}
               {(games || goesOn || offers) && (
-                // On one line, the next one always at its right (the last slide's table keeps the room).
-                <div className={`grid gap-2.5 ${games && (goesOn || offers) ? "grid-cols-2" : ""}`}>
+                // On one line, the next one always at its right (the last slide's table keeps the room); a sport's under each other, for a game's
+                // name ("Reveal Cowboys at Giants, Week 12").
+                <div className={`grid gap-2.5 ${games && (goesOn || offers) && !sportsLeague ? "grid-cols-2" : ""}`}>
                   {games && (
-                    <Btn className="px-2" onClick={() => setSharing(true)}>
+                    <Btn wide className="px-2" onClick={() => setSharing(true)}>
                       {!goesOn && !offers && <Send className="size-[18px] flex-none" aria-hidden />}
-                      Share your night
+                      {sportsLeague ? "Share your week" : "Share your night"}
                     </Btn>
                   )}
                   {goesOn ? (
                     // One of several you've said you've seen: on to the next, with nothing asked again (a tap on the slide does the same).
-                    <Btn tone="ink" className="px-2" data-reveal-next={next} aria-busy={(waiting && !caught) || undefined} onClick={goOn}>
+                    <Btn tone="must" wide className="px-2" data-reveal-next={next} aria-busy={(waiting && !caught) || undefined} onClick={goOn}>
                       {waiting && !caught ? "One moment…" : `Reveal ${epName(show.words, next!, "long")}`}
                     </Btn>
                   ) : (
-                    // The next one in the same place, asked first; back still closes the reveal.
-                    offers && (
-                      <Btn className="px-2" data-reveal-next={r.next!} onClick={() => setNextAsk(true)}>
+                    // The next one: a show's to watch (they haven't said they've seen it: partway-spec.md), a sport's to show, asked first; so is the rest
+                    // of a run a move stopped, whose episodes they have said they've seen.
+                    offers && !sportsLeague && show.header?.show.kind !== "sport" && !(run && r.next! <= run.to) ? (
+                      <Btn
+                        wide
+                        className="px-2"
+                        data-watch-next={r.next!}
+                        onClick={() => {
+                          stepEnd.later(show.latestAired);
+                          nav.push(paths.watch(seasonId, r.next!));
+                        }}
+                      >
+                        Watch {epName(show.words, r.next!, "long")}
+                      </Btn>
+                    ) : offers && (
+                      <Btn wide className="px-2" data-reveal-next={r.next!} onClick={() => setNextAsk(true)}>
                         Reveal {epName(show.words, r.next!, "long")}
                       </Btn>
                     )
@@ -489,8 +516,8 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
               )}
               {/* A replay goes back: the next one isn't a replay's to reveal. */}
               {goesOn ? (
-                <button type="button" data-reveal-back onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
-                  Back to {name}
+                <button type="button" data-reveal-back onClick={leave} className="h-11 text-row font-semibold text-muted-foreground">
+                  Back to {sportGame ? "the game" : name}
                 </button>
               ) : offers ? (
                 <>
@@ -499,11 +526,11 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
                       of a watcher's end). */}
                   {dueMove ? (
                     <button type="button" data-reveal-back onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
-                      Back to {name}
+                      Back to {sportGame ? "the game" : name}
                     </button>
                   ) : (
-                    <Btn tone="ink" wide data-reveal-back onClick={backPassing}>
-                      Back to {name}
+                    <Btn tone="must" wide data-reveal-back onClick={backPassing}>
+                      Back to {sportGame ? "the game" : name}
                     </Btn>
                   )}
                 </>
@@ -512,7 +539,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
                   Back to {sportGame ? "the game" : name}
                 </button>
               ) : (
-                <Btn tone="ink" wide data-reveal-back onClick={leave}>
+                <Btn tone="must" wide data-reveal-back onClick={leave}>
                   Back to {sportGame ? "the game" : name}
                 </Btn>
               )}
@@ -541,6 +568,7 @@ function Beats({
   airAt = null,
   covers = [],
   run = null,
+  together = null,
   atEnd = false,
   onNext,
   onPrev,
@@ -558,6 +586,7 @@ function Beats({
   podiums = [],
   episodeName = null,
   league = null,
+  cards = null,
   end,
   onClose,
   onLeft,
@@ -570,6 +599,8 @@ function Beats({
   airAt?: string | null;
   covers?: string[];
   run?: { at: number; of: number; first: boolean } | null;
+  /** On the last of several told in a row: the first of them, and each one's slides in order. */
+  together?: { from: number; nights: (SeasonReveal["slides"] | undefined)[] } | null;
   /** It opens on its last beat (come back to from the episode after). */
   atEnd?: boolean;
   onNext?: () => void;
@@ -597,6 +628,8 @@ function Beats({
   episodeName?: string | null;
   /** A sport's league ("basketball/nba"), for its slides' words (a categories strip's names). */
   league?: string | null;
+  /** The games here won on a bingo card: their slide is your card (bingo.tsx CardReveal), read as the reveal opens so it's there at its slide. */
+  cards?: { seasonId: string; couchId: string | null; leagues: Set<string> } | null;
   end: ReactNode;
   onClose: () => void;
   /** Closed, its last beat reached (`seen`) or not (BACKLOG 291: Tonight offers what's left again). Never on Skip all. */
@@ -606,6 +639,8 @@ function Beats({
 }) {
   const [k, setK] = useState(atEnd ? Infinity : 0);
   const [allGames, setAllGames] = useState(false);
+  // Your night's line tapped (your-night.tsx): that game's slide, a quiet one's too; the left edge goes back to the lines.
+  const [opened, setOpened] = useState<string | null>(null);
   // The couch's GIFs come in on their own: once you're past where their slide goes, or on the last one, they stay in the end's strip, never
   // a slide pushed in under a thumb.
   const [noGifs, setNoGifs] = useState(false);
@@ -613,6 +648,7 @@ function Beats({
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
+  useEpisodeBingo(cards?.seasonId ?? null, cards?.couchId ?? null, r?.episode ?? null, !!cards?.leagues.size);
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
   const episode = episodeName ?? `Episode ${n}`;
   const opener = <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
@@ -622,46 +658,77 @@ function Beats({
         { key: "open", node: opener },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
-        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
+        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
         ...(r.happened.length ? [{ key: "happened", node: <Challenges r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
         // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
         ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
-        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
+        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
       ]
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
+  // "Your night" before the games' own slides, with two of them or more (a sport's week has its own order). At a season's end each game's
+  // winner slide says how it ended and Your season adds them up, so it's there only while some game goes on.
+  const over = new Set(podiums.map((p) => p.leagueId));
+  const slides = !r || !hasSlides(r) ? [] : r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game));
+  const lines = league ? [] : nightLines(slides);
+  const yourNight = lines.length > 0 && !lines.every((x) => over.has(x.leagueId));
+  // The slides a tap goes through: not one that would only say its line again, nor an ended game's where its winner's slide says it all. A
+  // line tapped lets its own in.
+  const told = (open: string | null) =>
+    slides.filter((s) => {
+      if (s.leagueId === open || league) return true;
+      if (yourNight && lines.find((x) => x.leagueId === s.leagueId)?.quiet) return false;
+      return !over.has(s.leagueId) || !!s.lineup?.starters.length || !!s.goals || !!s.stages || (s.game?.answers ?? s.answers ?? []).length > 0;
+    });
+  const inAll = together && !league && !podiums.length ? runLines(together.nights) : [];
+  // Where the lines are, and a tap on one.
+  const linesAt = night.length + (r && gifs && !noGifs ? 1 : 0) + (r?.nights?.length ? 1 : 0);
+  const openLine = (id: string) => {
+    if (swiped.current || secondTap()) return;
+    setOpened(id);
+    setK(linesAt + 1 + told(id).findIndex((s) => s.leagueId === id));
+  };
   const yours: Beat[] = !r
     ? []
     : hasSlides(r)
           ? [
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
-              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
-              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s, i, all) => {
+              ...(yourNight ? [{ key: "yours", node: <YourNight lines={lines} title={`Your night · ${lines.length} games`} onOpen={(id) => openLine(id)} /> }] : []),
+              ...told(opened).map((s, i, all) => {
                 // A lineup shared across games shows its rows once; a later slide names the first (the check's cold read).
                 const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
                 const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
                 const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
-                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} /> };
+                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} ends={podiums.some((p) => p.leagueId === s.leagueId)} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
               }),
-              ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
+              ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+              ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
               ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
-              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
+              ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // Each other game a beat of its own, in its own measure (never one list of everything else).
-              ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
+              ...[...r.games, ...onceEach(r.predictions)].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
             ];
   const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
-  const back = () => (at > 0 ? setK(at - 1) : onPrev?.());
+  const back = () => {
+    // From a slide its line opened, back to the lines.
+    if (opened && beats[at].key === `slide-${opened}`) {
+      setOpened(null);
+      setK(linesAt);
+    } else if (at > 0) setK(at - 1);
+    else onPrev?.();
+  };
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
@@ -693,13 +760,20 @@ function Beats({
     []
   );
   // The keys carry on from one episode of a run to the next.
-  const stage = useRef<HTMLButtonElement>(null);
+  const stage = useRef<HTMLElement>(null);
   const [cameOn] = useState(!!run && (!run.first || atEnd));
   useEffect(() => {
     if (cameOn) stage.current?.focus({ preventScroll: true });
   }, [cameOn]);
 
   const opening = beats[at].key === "open" && !!art?.artUrl;
+  const lined = beats[at].key === "yours";
+  const Stage = (lined ? "div" : "button") as ElementType;
+  // Your night's stage is another element: the keys carry on across it.
+  const keyed = useRef(false);
+  useEffect(() => {
+    if (keyed.current) stage.current?.focus({ preventScroll: true });
+  }, [lined]);
   return (
     <>
       {art?.artUrl && (
@@ -751,19 +825,21 @@ function Beats({
           </button>
         )}
       </div>
-      <button
+      <Stage
         ref={stage}
-        type="button"
+        // Your night's lines are buttons of their own, so its stage isn't one (the keys, and a tap anywhere else, still go on).
+        {...(lined ? { role: "group", tabIndex: 0 } : { type: "button" as const })}
         data-stage
         data-taps-through
         aria-label={!r ? episode : !last ? `${episode}: next` : onNext ? "Next episode" : beats[at].key === "season" && !allGames ? "Show every game" : `${episode}: the last one`}
         aria-keyshortcuts="ArrowLeft ArrowRight"
-        onPointerDown={(e) => {
+        onPointerDown={(e: PointerEvent<HTMLElement>) => {
+          keyed.current = false;
           swipe.current = { x: e.clientX, y: e.clientY };
-          // Its end lands here even if the finger slides off the stage.
-          e.currentTarget.setPointerCapture?.(e.pointerId);
+          // Its end lands here even if the finger slides off the stage. (A line's tap is the line's.)
+          if (!(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
-        onPointerUp={(e) => {
+        onPointerUp={(e: PointerEvent<HTMLElement>) => {
           const from = swipe.current;
           swipe.current = null;
           if (!from) return;
@@ -775,31 +851,33 @@ function Beats({
           else if (!last || onNext) on();
         }}
         onPointerCancel={() => (swipe.current = null)}
-        onKeyDown={(e) => {
+        onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
+          keyed.current = true;
           if (e.key === "ArrowLeft") {
             e.preventDefault();
             back();
-          } else if (e.key === "ArrowRight" && (!last || onNext)) {
+          } else if ((e.key === "ArrowRight" && (!last || onNext)) || (lined && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget)) {
             e.preventDefault();
             on();
           }
         }}
-        onClick={(e) => {
+        onClick={(e: MouseEvent<HTMLElement>) => {
           if (swiped.current) {
             swiped.current = false;
             return;
           }
+          if ((e.target as Element).closest?.("button[data-night-line]")) return;
           // At the left, back one; with nothing before it (or from the keyboard, which has no place), on, as anywhere else.
           const box = e.currentTarget.getBoundingClientRect();
           if (e.detail > 0 && e.clientX - box.left < box.width * BACK_ZONE && (at > 0 || onPrev)) back();
           else on();
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
       >
         <div key={beats[at].key} data-beat={beats[at].key} aria-busy={(!r && !error) || undefined} className="nd-beat w-full">
-          {beats[at].node}
+          {beats[at].key.startsWith("slide-") ? <Fitted>{beats[at].node}</Fitted> : beats[at].node}
         </div>
-      </button>
+      </Stage>
       {/* What's here comes up under a thumb that's tapping through: the second of a double tap isn't for it. */}
       <div data-toast-floor onClickCapture={(e) => secondTap() && (e.preventDefault(), e.stopPropagation())} className="flex flex-none flex-col gap-2.5 px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
         {(beats.length > 1 || nextUp) && (
@@ -818,7 +896,7 @@ function Beats({
           </div>
         )}
         {error && onRetry && (
-          <Btn tone="ink" wide data-reveal-retry onClick={onRetry}>
+          <Btn tone="must" wide data-reveal-retry onClick={onRetry}>
             Try again
           </Btn>
         )}
@@ -829,10 +907,39 @@ function Beats({
   );
 }
 
-/** What a game at your own pace's reveal returned (couches.catchUp, one per game on the episode), as the reveal's beats read it:
- *  who left, your lineup, each game's result. No table or write-up: the catch-up reveal doesn't carry them. */
-export function paceBeats(reveals: CatchUpReveal[]): SeasonReveal {
+/** A game's slide, whole on the stage it's given: measured before it's painted, it says less while it runs past the foot (reveal-slides.tsx
+ *  Tight), and again if the stage gets shorter under it (the last slide's buttons coming in). Its ladder takes what's left under the rest, a row
+ *  at a time, so what's over it is what gives way, first for all the ladder's rows and then for the ones around you. */
+function Fitted({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const stage = el?.closest<HTMLElement>("[data-stage]");
+    if (!el || !stage) return;
+    const look = () => {
+      const ladder = el.querySelector<HTMLElement>("[data-ladder-needs]");
+      const tall = ladder ? ladder.getBoundingClientRect().top - el.getBoundingClientRect().top + Number(ladder.dataset.ladderNeeds!.split(" ")[tight]) : el.offsetHeight;
+      if (tight < 2 && tall > stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop)) setTight(tight + 1);
+    };
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [tight]);
+  return (
+    <div ref={box} data-tight={tight || undefined}>
+      <Tight.Provider value={tight}>{children}</Tight.Provider>
+    </div>
+  );
+}
+
+/** What a game at your own pace's reveal returned (couches.catchUpAll), as the reveal's beats read it: the night across its games, the same
+ *  slides Replay plays (who beat whom, why, each table: the first telling said "+10.5 points" and only the second that you'd lost by 4), or,
+ *  from an answer without it, who left, your lineup and each game's result. */
+export function paceBeats(reveals: CatchUpReveal[], across: PaceNight | null = null): SeasonReveal {
   const first = reveals[0];
+  if (across) return { episode: first.episode, finalAt: null, again: false, next: null, soFar: null, ...across };
   return {
     episode: first.episode,
     stage: "final",
@@ -856,7 +963,7 @@ export function paceBeats(reveals: CatchUpReveal[]): SeasonReveal {
  * A game at your own pace's reveal, full screen (step 4: one reveal, the same showcase, not a sheet): the beats of what each
  * game's catch-up reveal returned, and `end`, the way on (the next episode's move, Done for now, how you finished).
  */
-export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; end: ReactNode; onClose: () => void }) {
+export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; night?: PaceNight | null; end: ReactNode; onClose: () => void }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const play = useRevealPlay(show, show.header?.seasonId ?? "", show.header ? (reveals ?? []).map((x) => x.leagueId) : []);
   if (!mounted) return null;
@@ -878,10 +985,15 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           name={name}
           season={show.header?.seasonNumber ?? null}
           n={reveals[0].episode}
-          r={paceBeats(reveals)}
+          r={paceBeats(reveals, night)}
+          airAt={night?.airAt ?? null}
           endings={endingsOf(play, Math.max(...reveals.map((x) => x.episode)))}
           podiums={podiumsOf(play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
+          // (A sport's own word for its week, on every slide.)
+          episodeName={show.header?.sportsLeague ? epName(show.words, reveals[0].episode, "long") : null}
+          league={show.header?.sportsLeague ?? null}
+          cards={cardsOf(show, play)}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}
           onClose={onClose}
@@ -944,13 +1056,20 @@ export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; on
 
 // ---------- the beats ----------
 
+/** The season's games won on a bingo card, for their slides. */
+const cardsOf = (show: ShowData, play: GameView[]) =>
+  show.header ? { seasonId: show.header.seasonId, couchId: show.solo ? null : (show.couch?.id ?? null), leagues: new Set(play.filter((g) => g.page.main === "card").map((g) => g.leagueId)) } : null;
+
 function Kicker({ children }: { children: ReactNode }) {
   return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
 }
 
-/** Every game an episode's reveal covers, once each, in the order its beats play. */
+/** Every game an episode's reveal covers, once each, in the order its beats play: a slide a game says them all (a second game with a lineup, or one
+ *  by its table alone, isn't in the lists apart). */
 export function gamesIn(r: SeasonReveal): string[] {
-  const names = [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
+  const names = hasSlides(r)
+    ? [...(r.nights ?? []).map((g) => g.name), ...r.slides!.map((s) => s.name ?? s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName), ...r.predictions.map((g) => g.gameName)]
+    : [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
   return [...new Set(names.filter((x): x is string => !!x))];
 }
 
@@ -969,7 +1088,7 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
   const finalWords = useFinalLine(r?.stage, r?.finalAt);
   const games = r ? gamesIn(r) : covers;
   const title = sport ? null : boxTitle(r?.title);
-  const finale = !!r?.out.some((o) => o.place === 1);
+  const finale = !sport && !!r?.out.some((o) => o.place === 1);
   const night = sport ? null : nightOf(airAt);
   const about = [finale ? "The finale" : null, title, night].filter(Boolean).join(" · ");
   const early = r?.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`}` : null;
@@ -991,7 +1110,8 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
         </h2>
       ) : (
         <h2 className="type-caption italic leading-[.92] [overflow-wrap:anywhere]">
-          {!next && <span className="mb-1.5 block text-headline-card leading-none text-white/85">Last time on</span>}
+          {/* "Last time on" is a show's (TV's) idiom; a sport's week says its results (lane 6 part 46: sports aren't shows). */}
+          {!next && <span className="mb-1.5 block text-headline-card leading-none text-white/85">{sport ? "Results from" : "Last time on"}</span>}
           <span className="block text-[60px]">{next ? episode : name}</span>
           {!next && <span className="mt-2 block text-headline-card leading-none text-white/90">{episode}</span>}
         </h2>
@@ -1022,13 +1142,13 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
  * In this episode: the episode's write-up (Fill in what happened), what a show with nobody going home still has to reveal. Read
  * as the show's own "previously on" (the user, 2026-11-02: bolder, a little delight, still minimal): its first sentence the lede,
  * big and bold, then the rest landing a sentence at a time, at a voiceover's pace (new.css nd-recap-line; all at once under
- * reduced motion). No new colour: the lede in the foreground, the rest muted.
+ * reduced motion). No new colour: the lede in the foreground, the rest muted. `episode`: a sport's own name for its week ("In Week 14").
  */
-function Recap({ r }: { r: SeasonReveal }) {
+function Recap({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
   const [lede = "", ...rest] = sentencesOf(r.summary ?? "");
   return (
     <div data-reveal-recap>
-      <Kicker>In this episode</Kicker>
+      <Kicker>{episode ? `In ${episode}` : "In this episode"}</Kicker>
       <p
         className={`nd-recap-line line-clamp-5 font-bold leading-[1.15] tracking-[-0.01em] [text-wrap:balance] ${lede.length > 110 ? "text-[23px]" : "text-[28px]"}`}
         style={{ ["--i" as string]: 0 }}
@@ -1354,21 +1474,14 @@ function LineupBeat({ r }: { r: SeasonReveal }) {
 
 /** Round 3: the night's games in one beat (docs/design-round/round3-short-games-spec.md): what the night came to first, then a row each,
  *  its winners' faces and the result in words, your place at the right (teal when you came first), rising in one after another. */
-function NightBeat({ r }: { r: SeasonReveal }) {
+function NightBeat({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
   const nights = r.nights ?? [];
-  const firsts = nights.filter((a) => !!a.you && a.you.place === 1 && !a.level && !a.nobody);
-  const outright = firsts.filter((a) => a.winners.length === 1).length;
-  const shared = firsts.length - outright;
-  const sum = outright
-    ? `You won ${outright} of ${nights.length}${shared ? `, and shared ${shared}` : ""}`
-    : shared
-      ? `You shared ${shared} of ${nights.length}`
-      : nights.some((a) => !a.nobody && !a.level)
-        ? `No wins for you in ${nights.length}`
-        : "Nobody won outright";
+  // One game alone says its own outcome by name (lane 6 part 54: night-words.ts).
+  const sum = nightsHead(nights);
   return (
     <div data-reveal-nights>
-      <Kicker>{`Episode ${r.episode}'s games`}</Kicker>
+      {/* A sport's own word for its week (lane 6 part 52: "Episode 12's games" on a football week). */}
+      <Kicker>{`${episode ?? `Episode ${r.episode}`}'s games`}</Kicker>
       <b className="type-caption block text-[30px] leading-[.95]">{sum}</b>
       <div className="mt-4 flex flex-col">
         {nights.slice(0, 5).map((a, i) => {
@@ -1390,6 +1503,13 @@ function NightBeat({ r }: { r: SeasonReveal }) {
       </div>
     </div>
   );
+}
+
+/** The couch's predictions, asked in every game of a season it plays: said once where they went the same in each, with how many games they're in. */
+function onceEach(all: SeasonReveal["predictions"]): SeasonReveal["predictions"] {
+  const said = new Map<string, SeasonReveal["predictions"]>();
+  for (const g of all) said.set(`${g.title}|${g.line}`, [...(said.get(`${g.title}|${g.line}`) ?? []), g]);
+  return [...said.values()].map((same) => (same.length > 1 ? { ...same[0], gameName: `${same[0].gameName} · in ${same.length} games` } : same[0]));
 }
 
 /** One of your other games, its own beat: its name, its result big, a streak as numbers that move. A pick or a team comes as plates
@@ -1577,10 +1697,11 @@ function standingNote(r: SeasonReveal): string | null {
   if (i < 0) return null;
   const me = rows[i];
   const tied = rows.filter((x) => !x.you && x.after.place === me.after.place);
-  if (tied.length) return `You're tied ${ordinal(me.after.place)} with ${tied.map((x) => x.name).join(" and ")}.`;
+  if (tied.length) return `You're tied ${ordinal(me.after.place)} with ${someNamed(tied.map((x) => x.name))}.`;
   const gap = (a: number, b: number) => Math.round(Math.abs(a - b) * 10) / 10;
   if (i === 0) return rows[1] ? `You're 1st, ${gap(me.after.total, rows[1].after.total)} ahead of ${rows[1].name}.` : "You're 1st.";
-  return `You're ${ordinal(me.after.place)}, ${gap(rows[i - 1].after.total, me.after.total)} behind ${rows[i - 1].name}.`;
+  const above = rows.filter((x) => x.after.place === rows[i - 1].after.place);
+  return `You're ${ordinal(me.after.place)}, ${gap(above[0].after.total, me.after.total)} behind ${whoAt(above.map((x) => x.name), above[0].after.place)}.`;
 }
 
 /** How a game that ended tonight ended for you, as its Final line says it: "You won", "Conor won · you 2nd of 3". */
@@ -1598,7 +1719,7 @@ function endingsOf(play: GameView[] | null | undefined, n: number): Ending[] {
     const won = champs.some((x) => x.you);
     const tied = g.table.filter((x) => x.place === g.you!.place).length > 1;
     const who = champs.map((x) => first(x.name));
-    const names = who.length < 3 ? who.join(" and ") : `${who.slice(0, -1).join(", ")} and ${who.at(-1)}`;
+    const names = someNamed(who);
     const words = won ? (champs.length > 1 ? "You won · a tie" : "You won") : `${names} won · you ${tied ? "tied " : ""}${ordinal(g.you.place)} of ${g.table.length}`;
     out.push({ leagueId: g.leagueId, name: g.name, words, won });
   }
@@ -1613,8 +1734,10 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
     const id = setTimeout(() => setMoved(true), 700);
     return () => clearTimeout(id);
   }, []);
-  const by = (key: "before" | "after") => [...t.rows].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name)).map((x) => x.playerId);
-  const order = by(moved ? "after" : "before");
+  const sorted = (key: "before" | "after") => [...t.rows].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name));
+  // Six rows, you always one of them, the same six before and after (l7-p18-twelve-shape.md T2).
+  const keep = new Set(rowsShown(sorted("after"), (x) => x.you).map((x) => x.playerId));
+  const order = sorted(moved ? "after" : "before").filter((x) => keep.has(x.playerId)).map((x) => x.playerId);
   // Each seat in the colour it has on every page (usePeopleLook: two whose ids land on one colour get two; the e3-fast review found
   // the Fan and the Forgetter both orange here and apart everywhere else).
   const look = usePeopleLook(t.rows.map((x) => ({ id: x.userId ?? x.playerId, name: x.name })));
@@ -1626,7 +1749,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
       <div data-table-move={moved ? "after" : "before"} className="relative" style={{ height: Math.min(shown.length, 6) * ROW }}>
         {t.rows.map((x) => {
           const idx = order.indexOf(x.playerId);
-          if (idx >= 6) return null;
+          if (idx < 0) return null;
           const s = moved ? x.after : x.before;
           return (
             <div

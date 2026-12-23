@@ -138,11 +138,12 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
     [userId, seasonId]
   );
   const states = await statesAt(seats as { id: string; hash: string }[]);
-  // A seat at its own pace that you've caught up by showing every game begun (BACKLOG 471: locked in, GhostLogic.watchedLive) holds
-  // nothing back; one still catching up does.
+  // A sport's seat that's caught up holds nothing back: one you've caught up by showing every game begun (BACKLOG 471: locked in,
+  // GhostLogic.watchedLive), or that keeps up as it's played since you show scores (lane 6 part 59: sport-pace.ts). One still
+  // catching up does.
   const held = seats.filter((s) => states.has(s.id)).map((s) => {
     const lj = StateLogic.GhostLogic.lateJoinOf(states.get(s.id) as LeagueState, s.player_id) as { catchingUp?: boolean } | null;
-    return { lateJoiner: !!lj && (!shownAll || !!lj.catchingUp) };
+    return { lateJoiner: !!lj && (!sport || !!lj.catchingUp) };
   });
   if (sport && !held.some((s) => s.lateJoiner)) return EVERYTHING;
   return progressFrom(mark, true, held);
@@ -227,6 +228,12 @@ export const switchOn = (s: ShareSwitch, who: string) =>
 /** SQL: `who` follows `season` openly (never a show watched privately). */
 export const followsOpenly = (who: string, season: string) =>
   `EXISTS (SELECT 1 FROM show_follows sf_ WHERE sf_.user_id = ${who} AND sf_.season_id = ${season} AND sf_.following AND NOT sf_.private)`;
+
+/** SQL: `who` lets their couch see that they follow `league` ("football/nfl"), or a team in it: Where I am is on, and they aren't on its seasons
+ *  only privately (settings' Show by show has one switch a league, over all of them). Its page, Home and their own sheet say it from this. */
+export const followsLeagueOpenly = (who: string, league: string) =>
+  `(${switchOn("where", who)} AND NOT EXISTS (SELECT 1 FROM show_follows sf_ JOIN show_seasons ss_ ON ss_.id = sf_.season_id JOIN shows s_ ON s_.id = ss_.show_id
+     WHERE sf_.user_id = ${who} AND sf_.following AND s_.sports_league LIKE '%:' || ${league} HAVING bool_and(sf_.private)))`;
 
 /** SQL: `who` shares `kind` on `season`, as shares() decides it, for a query's WHERE (`who` and `season` are its expressions). */
 export function sharesSql(kind: ShareKind, who: string, season: string): string {

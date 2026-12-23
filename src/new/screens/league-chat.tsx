@@ -20,15 +20,13 @@ import { GifSheet } from "../ui/gif-sheet";
 import { Btn, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { begun, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { begun, isOn, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { useLeagueWeek } from "../sports/sheets";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { useTableTeams } from "./league-page";
 import { LapResultLine, LapTag } from "../sports/lap";
 
 const RUN_MS = 10 * 60_000;
-/** A game counts as on for this long after its start, by the clock alone, for anyone hiding its score (the league card's rule). */
-const ON_MS = 3.5 * 3_600_000;
 /** A thread with talk this recent keeps its chip. */
 const RECENT_MS = 3 * 86_400_000;
 
@@ -115,8 +113,8 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   const hiddenSet = useMemo(() => ({ hide: !known || hide, shown, recorded }), [known, hide, shown, recorded]);
   const threads = useMemo(() => {
     const isHidden = (id: string) => (hiddenSet.hide && !hiddenSet.shown.has(id)) || hiddenSet.recorded.has(id);
-    // On now: its state for someone shown it; for someone hiding it, the clock alone (begun, and not 3.5 hours gone).
-    const onNow = (g: WeekGame) => begun(g, now) && (isHidden(g.id) ? !!g.at && now - Date.parse(g.at) < ON_MS : g.state !== "post" && !g.final);
+    // On now: its state for someone shown it; for someone hiding it, the clock alone.
+    const onNow = (g: WeekGame) => isOn(g, isHidden(g.id), now);
     const byId = new Map<string, Thread>();
     for (const g of week.games) {
       if (!g.sides.some((s) => couchTeams.has(s.id)) || (g.called && g.called !== "suspended")) continue;
@@ -255,7 +253,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
                 data-thread={e ?? "all"}
                 aria-pressed={on}
                 onClick={() => pick(e)}
-                className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-foreground text-background outline-foreground" : "text-muted-foreground outline-edge"}`}
+                className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
               >
                 {live && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
                 {e ? t?.name : "All"}

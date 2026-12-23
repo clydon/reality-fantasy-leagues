@@ -124,6 +124,7 @@
     "redraft league"
    ],
    "plain": "Pick 5; choose 3 to play each week",
+   "line": "Pick five, play three a week. Most points wins.",
    "about": "Everyone picks a team of five castaways. Before each episode you choose three to play, and they score for what they do: winning immunity, finding an idol, surviving a vote.",
    "effort": "Choose who plays each episode",
    "len": "Season",
@@ -158,16 +159,33 @@
     "head-to-head fantasy"
    ],
    "plain": "Your team vs a friend's each week",
+   "line": "Beat a friend's team each week. The top two play a final.",
    "about": "A fantasy league where each episode your team plays one of the couch's, and more points wins the episode. The two with the most wins meet in a final at the end.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "dial: head to head with playoffs",
+   "ref": "dial: head to head with playoffs. It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "matchups",
      "playoffs": {
       "teams": 2
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
@@ -181,6 +199,7 @@
     "survivor draft"
    ],
    "plain": "Pick 3, then cheer for them to last",
+   "line": "Pick three. The longer they last, the more you score.",
    "about": "Take turns picking three castaways, then just watch. Each scores a point for everyone who goes home before them, so the last one standing carries you.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -198,6 +217,7 @@
     "no lineups"
    ],
    "plain": "Pick 5; your best 3 count for you",
+   "line": "Pick five once. Your best three count each week.",
    "about": "A fantasy league with nothing to do each week. Everyone picks five, and every episode your three best scorers count by themselves.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -221,12 +241,12 @@
     "salary auction",
     "bidding draft"
    ],
-   "plain": "Bid for your team, 100 to spend",
-   "about": "Everyone has 100 to bid, in private, on the castaways they want; the highest bid gets each one. Then choose three to play each episode.",
+   "plain": "Bid for your team, $100 to spend",
+   "line": "You get $100 to bid for people. Most points wins.",
+   "about": "Everyone has $100 to bid, in private, on the castaways they want; the highest bid gets each one. Then choose three to play each episode.",
    "effort": "Bid once, then just watch",
    "len": "Season",
    "ref": "s03",
-   "coming": "the bidding room",
    "spec": {
     "preset": "weekly-lineup",
     "get": {
@@ -253,6 +273,7 @@
     "DFS"
    ],
    "plain": "Buy a team; prices follow form",
+   "line": "Buy four people for under $100. Play two a week.",
    "about": "Every castaway has a price that follows how they're doing, the best costing most. Pick four under a cap of 100; two play each episode.",
    "effort": "Choose who plays each episode",
    "len": "Season",
@@ -282,6 +303,7 @@
     "buy low, sell high"
    ],
    "plain": "Buy and sell castaways like shares",
+   "line": "Put pretend money on people. Richest wins.",
    "about": "Castaways trade like shares, their prices following how they play. Buy and sell after each episode; your cash plus your team's worth is your score.",
    "effort": "Buy and sell each week",
    "len": "Season",
@@ -315,6 +337,7 @@
     "chopping block"
    ],
    "plain": "Lowest score each week is out",
+   "line": "Pick a team. The lowest each week is out.",
    "about": "Take turns picking four castaways. Each episode the lowest score is out and their castaways go back up for grabs; the last one left wins.",
    "effort": "Choose who plays each episode",
    "len": "Season",
@@ -368,6 +391,7 @@
     "boot draft"
    ],
    "plain": "Points for going home first",
+   "line": "Pick three to go home first. Sooner scores more.",
    "about": "Take turns picking three castaways you think go home first. The sooner they're out, the more they score.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -390,6 +414,7 @@
     "office pool"
    ],
    "plain": "Dealt at random; just watch",
+   "line": "You're dealt one person. Whoever's lasts longest wins.",
    "about": "Everyone is dealt a castaway at random: nothing to pick, nothing to set. Whoever's lasts longest wins.",
    "effort": "Nothing to do",
    "len": "Season",
@@ -413,6 +438,7 @@
     "one from each group"
    ],
    "plain": "One from each tribe, then watch",
+   "line": "Pick one from each side. Longest lasting wins.",
    "about": "Take turns picking three castaways, spread across the tribes (Toka and Savu), then just watch. The longer they last, the more they score.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -432,6 +458,7 @@
   },
   {
    "id": "keeper",
+   "noScreen": "There's nowhere to choose who you keep yet",
    "cat": "fantasy",
    "name": "Keeper league",
    "aka": [
@@ -439,6 +466,7 @@
     "keepers"
    ],
    "plain": "Keep some of last season's team",
+   "line": "Keep a few of last season's team. Pick the rest.",
    "about": "Keep a few from your team in this couch's last season of the show, then pick the rest. For shows whose cast comes back.",
    "effort": "Choose who plays each episode",
    "len": "Season",
@@ -456,6 +484,7 @@
     "single-moment draft"
    ],
    "plain": "Only one moment scores, like crying",
+   "line": "Pick three people. Only one thing scores, like crying.",
    "about": "Everyone picks three castaways, but only one moment scores, and you choose it: crying, a confessional, a blindside. The most of it wins.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -498,6 +527,7 @@
     "solo"
    ],
    "plain": "Pick 1 who stays, each week",
+   "line": "Pick who stays, once a week. The longest run wins.",
    "about": "No team. Before each episode, pick one castaway you think stays in. Every right pick adds to your streak; the longest streak wins.",
    "effort": "1 pick an episode",
    "len": "Season",
@@ -518,6 +548,7 @@
     "solo"
    ],
    "plain": "Pick who stays; 2 lives",
+   "line": "Pick who stays. Two misses and you're out.",
    "about": "Before each episode, pick one castaway you think stays in. A wrong pick costs one of your two lives, and you can buy back in once before the merge.",
    "effort": "1 pick an episode",
    "len": "Season",
@@ -548,6 +579,7 @@
     "use each once"
    ],
    "plain": "Pick who stays, never twice",
+   "line": "Pick who stays, never twice. One miss and you're out.",
    "about": "Before each episode, pick one castaway you think stays in, never the same one twice. One wrong pick and you're out; the last one left wins.",
    "effort": "1 pick an episode",
    "len": "Season",
@@ -578,6 +610,7 @@
     "weekly pick"
    ],
    "plain": "Pick 1; get their points",
+   "line": "Pick one person a week. Their points are yours.",
    "about": "Before each episode, pick one castaway; you get the points they score in it. Pick anyone, even the same one again.",
    "effort": "1 pick an episode",
    "len": "Season",
@@ -608,6 +641,7 @@
     "challenges"
    ],
    "plain": "Pick 3 to hit the week's goals",
+   "line": "Pick three to hit the week's goals. Most hits wins it.",
    "about": "Each episode comes with five goals, like winning a challenge or finding an idol. Pick three castaways; a point for each goal they hit.",
    "effort": "3 picks an episode",
    "len": "Season",
@@ -659,6 +693,7 @@
     "predict"
    ],
    "plain": "Rank who's going home, surest first",
+   "line": "Rank who'll go home. Higher on your list pays more.",
    "about": "Before each episode, rank everyone by how likely they are to go home, surest first. The higher you ranked whoever goes, the more you score.",
    "effort": "A ranking an episode",
    "len": "Season",
@@ -699,6 +734,7 @@
     "who goes home"
    ],
    "plain": "3 guesses before each episode",
+   "line": "Make three guesses a week. Right ones score.",
    "about": "Before each episode, answer three questions: who goes home, who wins immunity, does anyone find an idol. Points for each right answer.",
    "effort": "3 guesses an episode",
    "len": "1 episode",
@@ -762,6 +798,7 @@
     "final three"
    ],
    "plain": "Guess the winner and final three",
+   "line": "Guess the winner and final three. The finale decides.",
    "about": "Before it starts, guess the winner and the final three, then watch it play out. 5 points for the winner, 1 for each finalist.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -813,6 +850,7 @@
     "elimination order"
    ],
    "plain": "Guess the order they go home",
+   "line": "Put everyone in the order they'll go home. Close counts.",
    "about": "Before it starts, put everyone in the order you think they'll go home. 2 points for each one within two places.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -853,6 +891,7 @@
     "over the season"
    ],
    "plain": "Who cries most? Or any moment",
+   "line": "Guess once who'll do something most, like crying.",
    "about": "Pick any moment, even one the show doesn't score, like crying. Guess who does it most by the finale: 5 points if you're right.",
    "effort": "1 guess, then just watch",
    "len": "Season",
@@ -893,6 +932,7 @@
     "episode picks"
    ],
    "plain": "2 guesses each episode",
+   "line": "Make two guesses a week. You all say who was right.",
    "about": "Before each episode, make two guesses about what happens in it. The couch settles them as you watch; the most right wins.",
    "effort": "2 guesses an episode",
    "len": "Season",
@@ -910,6 +950,7 @@
     "in-play"
    ],
    "plain": "Guess while it's on; early pays",
+   "line": "Guess while it's on. The earlier, the more it pays.",
    "about": "Guess what happens while it's on, as it unfolds. The earlier you call it, the more it pays.",
    "effort": "Guesses while you watch",
    "len": "1 episode",
@@ -926,6 +967,7 @@
     "totals"
    ],
    "plain": "Over or under a number?",
+   "line": "Guess if a total ends over or under a number.",
    "about": "Will a number end up over or under a line? Idols played this season: over or under 6.5.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -965,6 +1007,7 @@
     "who lasts longer"
    ],
    "plain": "Pairs: who lasts longer?",
+   "line": "Ten pairs: say who lasts longer. Most right wins.",
    "about": "Ten pairs of castaways, the same for everyone: guess who lasts longer in each. A point for each one you get.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -1003,6 +1046,7 @@
     "final vote"
    ],
    "plain": "Guess the jury's vote split",
+   "line": "Guess how the final vote splits. It has to be exact.",
    "about": "Guess how the jury splits its votes at the finale. 5 points for the split exactly.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -1040,6 +1084,7 @@
     "who says it"
    ],
    "plain": "Who says the episode's title?",
+   "line": "Who says the episode's title? A point if you're right.",
    "about": "Every episode is named for something someone says in it. Guess who says it; a point if you're right.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1079,6 +1124,7 @@
     "early winner pick"
    ],
    "plain": "Guess the winner; early pays more",
+   "line": "Name the winner whenever you like. Earlier pays more.",
    "about": "Guess who wins whenever you're ready: the earlier you call it, the more it's worth. Everyone right splits the points.",
    "effort": "1 guess, change it if you like",
    "len": "Season",
@@ -1123,6 +1169,7 @@
     "lock it early"
    ],
    "plain": "Call the winner before the end; the finale settles it",
+   "line": "Call the winner and final three, then live with it.",
    "about": "Call who wins and who makes the final three, then live with it: your calls lock a few episodes before the finale, and the finale settles them. A short game for the final stretch: anyone can join on an even start.",
    "effort": "Once, then just watch",
    "len": "Season",
@@ -1179,6 +1226,7 @@
     "wagers"
    ],
    "plain": "Bet points on your guesses",
+   "line": "Bet points, never money. The biggest bank wins.",
    "about": "Everyone starts with 500 points and gets 100 bonus bets each episode: use them or lose them. Bet on three guesses or a ticket of two. Points, never money.",
    "effort": "Bets each episode",
    "len": "Season",
@@ -1282,6 +1330,7 @@
     "side bets"
    ],
    "plain": "A new sheet of bets each week",
+   "line": "A new sheet of bets each week. The biggest bank wins.",
    "about": "Each episode brings a sheet of five things to bet on, like who goes home or does anyone go on a journey. Bet from a bank of 500; points, never money.",
    "effort": "Bets each episode",
    "len": "Season",
@@ -1367,6 +1416,7 @@
     "multi"
    ],
    "plain": "Both guesses right: triple",
+   "line": "Make two guesses. Get both and your points triple.",
    "about": "Guess who goes home and who wins immunity. Get both right and your points triple.",
    "effort": "A ticket of guesses each episode",
    "len": "Season",
@@ -1426,6 +1476,7 @@
     "pick pot"
    ],
    "plain": "Everyone right splits 10 points",
+   "line": "Guess who goes home. Everyone right splits ten points.",
    "about": "Each episode, 10 points go to whoever guesses who goes home, split between everyone right: the fewer of you, the more each gets.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1465,6 +1516,7 @@
     "double up"
    ],
    "plain": "Bet your points: double or nothing",
+   "line": "Guess who goes home. Double your points or lose them.",
    "about": "Guess who goes home and bet any of your points on it. Right, you win as many again; wrong, you lose them.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1504,6 +1556,7 @@
     "carry over"
    ],
    "plain": "Nobody right? It rolls over",
+   "line": "Guess who goes home. If nobody's right, the pot grows.",
    "about": "Guess who goes home. If nobody's right, the points roll over to the next episode and the pot grows.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1546,6 +1599,7 @@
     "pools"
    ],
    "plain": "Your pick vs a friend's each week",
+   "line": "Pick who stays, against a friend. Most wins takes it.",
    "about": "Before each episode, pick one castaway you think stays in, and play one of the couch: whoever's pick stays wins the episode. Most wins takes it.",
    "effort": "1 pick an episode",
    "len": "Season",
@@ -1566,16 +1620,33 @@
     "tribes"
    ],
    "plain": "The couch in two teams",
+   "line": "Split into two teams. The better average wins.",
    "about": "The couch splits into two teams at random. Everyone plays their own fantasy team, and a team's score is its players' average.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "p21 (teams)",
+   "ref": "p21 (teams). It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "total",
      "teams": {
       "of": 2
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
@@ -1589,16 +1660,33 @@
     "race"
    ],
    "plain": "First to 50 points wins",
+   "line": "Play your team each week. First to 50 points wins.",
    "about": "A fantasy league with a finish line: the first to 50 points wins, and the game ends there.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "s36 (to 50)",
+   "ref": "s36 (to 50). It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "rank": {
      "by": "total",
      "race": {
       "to": 50
+     }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
      }
     }
    }
@@ -1613,6 +1701,7 @@
     "beat the show"
    ],
    "plain": "Together vs the show; 3 lives",
+   "line": "Guess together. Three misses and you lose.",
    "about": "Everyone guesses who goes home, together against the show. You share three lives; an episode nobody gets right costs one.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1652,6 +1741,7 @@
     "handicap match"
    ],
    "plain": "Three of you: two against one",
+   "line": "Two of you against the third. It changes every week.",
    "about": "For a couch of three: each episode two of you team up against the third, taking turns.",
    "effort": "Choose who plays each episode",
    "len": "Season",
@@ -1671,6 +1761,7 @@
     "party"
    ],
    "plain": "Tick off moments as they happen",
+   "line": "Tick things off as they happen. Three in a row scores.",
    "about": "A new bingo card every episode: eight things that might happen. Tick them as they do; three in a row is a line.",
    "effort": "A card while you watch",
    "len": "1 episode",
@@ -1689,6 +1780,7 @@
     "recap quiz"
    ],
    "plain": "A quiz on the last episode",
+   "line": "A quiz on the last episode. Most right answers wins.",
    "about": "A few questions about the episode before, the same for everyone. A point for each right answer.",
    "effort": "A quiz an episode",
    "len": "Season",
@@ -1725,6 +1817,7 @@
     "bingo and quiz"
    ],
    "plain": "A bingo card and a quiz",
+   "line": "Bingo while you watch, then a quiz. A line pays most.",
    "about": "A bingo card while you watch and a few trivia questions before the next. 5 points a line, 1 a right answer.",
    "effort": "A card and a quiz",
    "len": "Season",
@@ -1789,6 +1882,7 @@
     "secret roles"
    ],
    "plain": "2 of you are secret traitors",
+   "line": "Pick three. Two of you secretly want the others' out.",
    "about": "Take turns picking three castaways, but two of you are secretly Traitors, scoring when the others' castaways go home. Nobody knows who until the end.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -1807,6 +1901,7 @@
   },
   {
    "id": "host",
+   "noScreen": "There's nowhere for a host to set the questions yet",
    "cat": "party",
    "name": "Rotating host",
    "aka": [
@@ -1814,6 +1909,7 @@
     "game master"
    ],
    "plain": "Take turns setting the questions",
+   "line": "Take turns setting three questions. Most right wins.",
    "about": "Each episode a different one of you picks three moments for everyone to guess on, and plays too.",
    "effort": "3 guesses an episode",
    "len": "Season",
@@ -1872,6 +1968,7 @@
     "party"
    ],
    "plain": "Guess what most of you will say",
+   "line": "Guess what most of you will say. Matching them scores.",
    "about": "Guess who goes home, but you score for matching what most of the couch says. Read your friends, not the show.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -1910,6 +2007,7 @@
     "bounty hunter"
    ],
    "plain": "Vote theirs out, steal their points",
+   "line": "Pick three. If yours vote a friend's out, steal points.",
    "about": "Take turns picking three castaways. When one of yours votes out someone else's, you take 2 points from them.",
    "effort": "Pick once, then just watch",
    "len": "Season",
@@ -1933,10 +2031,11 @@
     "chaos"
    ],
    "plain": "The top scorer picks a twist",
+   "line": "Play a team. The week's best doubles or halves the next.",
    "about": "A fantasy league where each episode's top scorer picks the next one's twist: double points, or half.",
    "effort": "Choose who plays each episode",
    "len": "Season",
-   "ref": "s40",
+   "ref": "s40. It starts with replacements on, as Fantasy league does: a team is always full",
    "spec": {
     "preset": "weekly-lineup",
     "score": {
@@ -1956,6 +2055,22 @@
        }
       ]
      }
+    },
+    "extras": {
+     "waivers": {
+      "feel": "balanced",
+      "replace": "always",
+      "short": null,
+      "windows": {
+       "schedule": "manual",
+       "every": 3,
+       "swaps": 0
+      },
+      "order": "rolling",
+      "hours": 24,
+      "freeAgency": true,
+      "autoFill": true
+     }
     }
    }
   },
@@ -1969,6 +2084,7 @@
     "single player"
    ],
    "plain": "Just you and your guesses",
+   "line": "Guess who goes home each week. It's just you.",
    "about": "Just you: guess who goes home each episode and see how you do across the season.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -2011,6 +2127,7 @@
     "predict"
    ],
    "plain": "Score when the bot is wrong",
+   "line": "Guess who goes home. Be right when our bot is wrong.",
    "about": "Guess who goes home. Our bot guesses too; you score when you're right and it's wrong.",
    "effort": "1 guess an episode",
    "len": "Season",
@@ -2053,6 +2170,7 @@
     "bot player"
    ],
    "plain": "Our bot plays as a player",
+   "line": "Play any game with our bot in the other seat.",
    "about": "Play any game with our bot as the other player. For when it's just you.",
    "effort": "Any game",
    "len": "1 episode",
@@ -2069,6 +2187,7 @@
     "variety"
    ],
    "plain": "A new game every few weeks",
+   "line": "A new game every few weeks: bingo, a draft, guesses.",
    "about": "A different game for each stretch of the season: bingo, then a draft, then guesses.",
    "effort": "Changes as it goes",
    "len": "Season",
@@ -2085,6 +2204,7 @@
     "two leagues"
    ],
    "plain": "One game to the merge, one after",
+   "line": "A new team for each half. Win more halves to win.",
    "about": "Two games in one: pick a team until the merge, then a new one after it. Win more halves to win.",
    "effort": "A new team at the merge",
    "len": "Season",
@@ -2140,6 +2260,7 @@
     "shake-up draft"
    ],
    "plain": "New teams when the show changes",
+   "line": "Pick three. When the show shakes things up, pick again.",
    "about": "Whenever the show shakes things up (a swap, the merge), everyone picks a new team. Points add up across them all.",
    "effort": "A new team at each shake-up",
    "len": "Season",
@@ -2190,6 +2311,7 @@
     "two seasons"
    ],
    "plain": "One league, two shows",
+   "line": "A team on each of two shows. Both count to one total.",
    "about": "One league across two shows, like Survivor then The Traitors: a team for each, one set of standings.",
    "effort": "A team for each show",
    "len": "Season",
@@ -2224,6 +2346,7 @@
    "cat": "fantasy",
    "name": "Categories league",
    "plain": "Win more stats than a friend",
+   "line": "Draft players. Win more stats than they do.",
    "about": "Each week you face one of the couch across nine stats (points, rebounds, assists and more). Win more of them to win the week.",
    "effort": "Choose who plays each day",
    "len": "Season",

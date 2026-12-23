@@ -14,6 +14,7 @@ import { syncWaivers } from "./waivers";
 import { justProcessed, sendProcessed, snapshot as waiverSnapshot } from "./waiver-pushes";
 import { recordChange, type ChangeOf } from "./change-log";
 import { recordSeatMove, seatRoom } from "./shared-seats";
+import { moved } from "./visits";
 import { settleGroupSlots } from "./group-slots";
 import { settleDueAuction } from "./auction";
 import { revealAtClose } from "./blind-draft";
@@ -23,6 +24,7 @@ import { seatStage, settleStageDraft, stagesToSeat } from "./stages";
 import { stampStats } from "./sports/score";
 import { stampCastProps } from "./cast-props";
 import { stampCastValues } from "./sports/cast-values";
+import { stampPositionGroups } from "./sports/position-groups";
 import { stampProjections } from "./sports/projections";
 import { keepSportPace } from "./sport-pace";
 import { approvedCastForLeague, applyCastToState } from "./season-cast";
@@ -117,6 +119,7 @@ export async function withLeagueLock(
     await stampStats(state);
     // Cast properties (a crew's department and job), read per request for the mutation's rules, never saved.
     await stampCastProps(state, client);
+    await stampPositionGroups(state, client);
     // Round e3x: a sport's players' season so far at this game's table, for the computer players' picks (sports/cast-values.ts).
     await stampCastValues(state, client);
     // L3 part 2e: a squares game keeps what its first lock settled (a deal's seats) and each locked episode's digits as stamped, so a
@@ -221,6 +224,8 @@ export async function withLeagueLock(
       await recordChange(client, leagueId, state, spec);
     }
     await client.query("COMMIT");
+    // Their own move, for the desk's "What they've been doing" (visits.ts): that one was saved, never which or what.
+    if (move) moved(move.userId, leagueId);
     // A waiver week that processed here -- its time came (lazily, on this write or a load), or the
     // commissioner's Process now -- is announced once it's committed (waiver-pushes.js). The hourly job
     // announces the ones it processes itself, so each week is announced by whoever processed it.

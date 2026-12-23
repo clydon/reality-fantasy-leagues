@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { forPlayerChange } from "@/lib/server/change-log";
 import { pool, withLeagueLock, HttpError } from "@/lib/server/db";
@@ -62,7 +62,7 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   if (membership.role !== "commissioner" && playerId !== membership.playerId) throw new HttpError(403, "You can only set your own slots");
   const id = groupId as string | null;
   const n = slot as number;
-  const state = await withLeagueLock(
+  await withLeagueLock(
     leagueId,
     async (s) => {
       // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.
@@ -84,5 +84,5 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     },
     forPlayerChange(user.id, membership.playerId, playerId, "lineup", (name) => `Set ${name}'s group slot`, { kind: "groupSlot", episodeId: epId })
   );
-  return stateResponse(req, state);
+  return saved(req);
 });

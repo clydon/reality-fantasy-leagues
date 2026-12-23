@@ -5,12 +5,12 @@
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
 // they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Home).
 //
-// A thumb on the row draws only what changes: each part here is kept as it was unless what it says did (memo), and the page under the row isn't
-// touched at all.
+// A swipe across the page, a tap on a poster and a thumb on the row all make one journey (turn.ts), with nothing drawn on the way: the channel either
+// side is drawn already, words and all. What's drawn is kept as it was unless what it says did (memo), and the page under the row isn't touched at all.
 //
 // It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
 // game into room already held for them (`Held`), so nothing moves when it lands.
-import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Check, ChevronDown, ChevronRight, Mail } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
@@ -19,7 +19,6 @@ import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useEpisodeNotes, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
-import { openStartGame } from "../../couch/start-game";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
@@ -34,7 +33,7 @@ import { hourOf } from "../../clock";
 import { useMinute } from "../guide";
 import { NotesBell } from "../notes";
 import "./channels.css";
-import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
+import { EASE, Face, Faces, Fit, inTwo, OnScreen, sized, SinceProvider, Steps, useOnScreen, useSince } from "./parts";
 import { NightSheet, useNight, type Night } from "./night";
 import { Envelope, LeaveSheet, ReadSheet, type Leaving } from "./notes";
 import { Row } from "./row";
@@ -42,10 +41,11 @@ import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
-import { isShort, Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
+import { isShort, Lights, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
 import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
+import { useTurn } from "./turn";
 import { Under } from "./under";
 
 /** Where I was in the row, while the app's open: back from a show lands on the channel I left by, its posters where they were. Gone after
@@ -95,11 +95,20 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const i = Math.max(0, row.findIndex((c) => c.id === sel.id));
   const c = row[i];
   const [opened] = useState(c?.id);
-  // The row's lit edge moves with the thumb; the page behind it comes as fast as the phone can draw it.
+  // The row's lit edge moves with the thumb; what's beside the one it stops on is drawn as fast as the phone can.
   const later = useDeferredValue(c?.id);
   const shown = Math.max(0, row.findIndex((x) => x.id === later));
   const on = row[shown];
-  const dir = sel.dir || (on?.id !== opened ? 1 : 0);
+  const moved = sel.dir !== 0 || on?.id !== opened;
+  // Drawn: the one on screen, either side of it, either side of the one a slide is on its way to, and the one it came from (a poster tapped further
+  // along is a journey too).
+  const [ahead, setAhead] = useState<string | null>(null);
+  const [came, setCame] = useState<{ now?: string; from?: string }>({ now: later });
+  if (came.now !== later) setCame({ now: later, from: came.now });
+  const drawn = useMemo(() => {
+    const k = row.findIndex((x) => x.id === ahead);
+    return row.filter((x, n) => Math.abs(n - shown) <= 1 || (k >= 0 && Math.abs(n - k) <= 1) || x.id === came.from);
+  }, [row, shown, ahead, came.from]);
   const rowRef = useRef(row);
   const into = useRef(c?.id);
   const intoChan = useRef(c);
@@ -111,7 +120,9 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   });
   /** The page stays where it is, whatever what's tapped changes: a score shown can make it no longer what can't wait. */
   const hold = useCallback(() => setSel((s) => (s.order ? s : { id: into.current ?? null, dir: 0, order: rowRef.current.map((x) => x.id) })), []);
-  const go = useCallback((id: string) => {
+  const quick = useRef(false);
+  const go = useCallback((id: string, by?: "tap" | "thumb") => {
+    quick.current = by === "thumb";
     const order = rowRef.current.map((x) => x.id);
     setSel((s) => {
       const from = order.indexOf(s.id ?? order[0]);
@@ -122,6 +133,11 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   useAfresh(() => setSel({ id: null, dir: 1, order: null }));
   const nav = useNav();
   const stage = useRef<HTMLElement>(null);
+  const ids = useMemo(() => row.map((x) => x.id), [row]);
+  const turned = useCallback((id: string) => (go(id), setAhead(null)), [go]);
+  const turner = useTurn({ stage, ids, id: c?.id, quick: () => quick.current, onTurn: turned, onHeading: setAhead, still: lessMotion });
+  useArrows(ids, into, go);
+  useLean(turner.lean, ids.length > 1 && home.user.tourSeen !== false);
   /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
   const enter = useCallback(() => {
     const at = intoChan.current;
@@ -152,48 +168,41 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
   const { seen, stepped, still, says } = useSeenIt();
   const couchId = couch?.id ?? null;
-  const onStart = useCallback(() => openStartGame({ couchId }), [couchId]);
+  // Games is a page of its own (docs/PLAN-play.md): what the couch is playing, and something new to play.
+  // One function for good: the top is drawn once and this page is always Home, so where it moves from never changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const onStart = useCallback(() => nav.push(paths.games), []);
   const here = useMemo(() => {
     const by = new Map<string, Person[]>();
     for (const x of h.here) if (x.w) by.set(x.w.id, [...(by.get(x.w.id) ?? []), x.p]);
     return by;
   }, [h.here]);
+
   if (!c || !on) return <ChannelsLoading />;
   return (
     <SinceProvider h={h}>
       <div data-channels={nameOf(on)}>
-        <section ref={stage} data-stage aria-label={fullOf(on)} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end text-white">
-          <Light c={on} moved={!!dir} />
-          <Pictures row={row} i={shown} dir={dir} />
+        {/* Swept sideways anywhere above the row, it's on to the next show. */}
+        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] touch-pan-y touch-pinch-zoom flex-col text-white">
+          <Lights chans={drawn} />
+          <Pictures chans={drawn} on={on.id} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
           <Top you={h.you} couch={couch} many={home.couches.length > 1} due={h.dueCount} yellow={!!on.act?.due} onStart={onStart} />
           {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
           <p role="status" className="sr-only">
-            {dir ? [fullOf(on), on.kind === "team" && on.match?.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
+            {moved ? [fullOf(on), on.kind === "team" && on.match?.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
           </p>
-          <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
-            <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
-            <div className="px-4">
-              {isShow(on) ? (
-                <div ref={says}>
-                  <Says c={on} enter={enter} />
-                  <Where h={h} c={on} open={setWho} stepped={stepped?.id === on.id ? stepped : null} />
-                </div>
-              ) : (
-                <SportSays c={on} hold={hold} enter={enter} />
-              )}
-              <Do c={on} seen={seen} couchId={couchId} leave={setLeaving} />
-            </div>
-            <Living h={h} c={on} go={go} asking={asking} opening={!dir} onNight={setNight} read={setReading} couchId={couchId} />
-            {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
-            {still && <span data-still className="pointer-events-auto absolute inset-0 z-10" />}
+          <div className="pointer-events-none relative min-h-0 flex-1 overflow-x-clip">
+            {drawn.map((x) => (
+              <Panel key={x.id} c={x} on={x.id === on.id} opening={!moved && x.id === opened} h={h} says={says} stepped={stepped?.id === x.id ? stepped : null} still={still && x.id === on.id} enter={enter} open={setWho} hold={hold} seen={seen} couchId={couchId} leave={setLeaving} go={go} asking={asking} onNight={setNight} read={setReading} />
+            ))}
           </div>
           <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
         </section>
-        {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
-        <div data-under className="relative bg-background dark:bg-transparent">
+        {/* The page under the picture: the light still falls on it. */}
+        <div data-under className="relative">
           <LeagueLines lines={h.leagues} waiting={waiting} />
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>
@@ -207,6 +216,74 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
     </SinceProvider>
   );
 });
+
+/** What one channel says, standing on the row. Those beside the one on screen are drawn too, out of sight and out of reach, so a thumb finds them there. */
+const Panel = memo(function Panel({ c, on, opening, h, says, stepped, still, enter, open, hold, seen, couchId, leave, go, asking, onNight, read }: { c: Chan; on: boolean; /** The one the page opened on: whatever's new is still on its way to it. */ opening: boolean; h: Hub; says: RefObject<HTMLDivElement | null>; stepped: Stepped | null; still: boolean; enter: () => void; open: (id: string) => void; hold: () => void; seen: (w: Watch, n: number) => void; couchId: string | null; leave: (x: Leaving) => void; go: (id: string) => void; asking: Asking; onNight: (x: Night) => void; read: (x: Note) => void }) {
+  return (
+    <OnScreen.Provider value={on}>
+      <div data-part="words" data-of={c.id} {...(on ? { "data-channel": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className={`absolute inset-x-0 bottom-0 will-change-[transform,opacity] ${on ? "[&_a]:pointer-events-auto [&_button]:pointer-events-auto" : ""}`}>
+        <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
+        <div className="px-4">
+          {isShow(c) ? (
+            <div ref={on ? says : undefined}>
+              <Says c={c} enter={enter} />
+              <Where h={h} c={c} open={open} stepped={stepped} />
+            </div>
+          ) : (
+            <SportSays c={c} hold={hold} enter={enter} />
+          )}
+          <Do c={c} seen={seen} couchId={couchId} leave={leave} />
+        </div>
+        <Living h={h} c={c} go={go} asking={asking} opening={opening} onNight={onNight} read={read} couchId={couchId} />
+        {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
+        {still && <span data-still className="pointer-events-auto absolute inset-0 z-10" />}
+      </div>
+    </OnScreen.Provider>
+  );
+});
+
+const lessMotion = () => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The arrow keys, on a computer: the show before and the next, wherever the focus is but in something of its own. */
+function useArrows(ids: string[], at: RefObject<string | undefined>, go: (id: string) => void) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable], [role=slider], [role=radiogroup], [role=dialog]") || document.querySelector("[role=dialog][data-open]")) return;
+      const next = ids[ids.indexOf(at.current ?? "") + by];
+      if (!next) return;
+      e.preventDefault();
+      go(next);
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [ids, at, go]);
+}
+
+const LEANT = "gys.hub-lean";
+/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never over the
+ *  tour, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
+function useLean(lean: () => void, may: boolean) {
+  useEffect(() => {
+    if (!may || lessMotion() || !matchMedia("(pointer: coarse)").matches || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(document.cookie)) return;
+    try {
+      if (localStorage.getItem(LEANT)) return;
+    } catch {
+      return;
+    }
+    const t = setTimeout(() => {
+      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open]")) return;
+      try {
+        localStorage.setItem(LEANT, "1");
+      } catch {
+        // storage off: never twice in a visit, at least
+      }
+      lean();
+    }, 1800);
+    return () => clearTimeout(t);
+  }, [lean, may]);
+}
 
 /** My mark, moved from here. `from`: where my face steps from. */
 interface Stepped {
@@ -243,7 +320,6 @@ function useSeenIt() {
       setStepped({ id: w.id, from: w.mine ?? 0 });
       setTimeout(() => setStepped(null), 1500);
       const { saved, back } = mark(w.id, n);
-      navigator.vibrate?.(8);
       toast(`You’ve seen ${w.word} ${n}`, {
         undo: () => {
           stands();
@@ -388,15 +464,19 @@ const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void })
   );
 });
 
-/** A channel's faces step once, the first time it's seen: not again each time it's passed. */
+/** A channel's faces step once, the first time it's seen: not while it's only drawn beside another, nor again each time it's passed. */
 const stepped = new Set<string>();
 function useFirst(id: string) {
+  const on = useOnScreen();
   const [first] = useState(() => !stepped.has(id));
+  const [met, setMet] = useState(on);
+  if (on && !met) setMet(true);
   useEffect(() => {
+    if (!on) return;
     const t = setTimeout(() => stepped.add(id), 1200);
     return () => clearTimeout(t);
-  }, [id]);
-  return first;
+  }, [id, on]);
+  return first && met;
 }
 
 /** Where everyone is on it, with no tap: each stop on the line, or, alone on it, the season itself. A tap has everyone. */
@@ -625,7 +705,7 @@ const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 ro
 const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, couchId }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean; onNight: (x: Night) => void; read: (x: Note) => void; couchId: string | null }) {
   const x = lineOf(h, c);
   const ep = nightOf(h, c);
-  const night = useNight(isShow(c) ? c.id : null, ep);
+  const night = useNight(isShow(c) ? c.id : null, ep, useOnScreen());
   // Its room is what it was as the channel was put up: held while something may still come to it, closed on one with nothing to say. A line
   // that comes to a closed one waits till the channel's next on: nothing in the first view moves when a read lands.
   const [room] = useState(() => !!x || ((opening || !h.read) && h.friends.length > 0) || (ep != null && (night === true || (opening && night == null))));
@@ -658,6 +738,28 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, 
   switch (x.kind) {
     case "note":
       return <Found key={x.note.id} x={x.note} other={x.other} under={x.under} read={read} couchId={couchId} />;
+    case "watch":
+      // What the bar would have said, without its colour: the episode, who's seen it, and I've seen it beside it.
+      return (
+        <div data-living="watch" className="mt-1.5 flex min-h-[60px] items-center gap-2 px-4">
+          <NavLink href={x.act.href} data-watch-too className="nd-press flex min-h-[60px] min-w-0 flex-1 items-center gap-3">
+            <span aria-hidden className="type-num ch-ep grid size-10 flex-none place-items-center rounded-full bg-white/15">{x.act.n}</span>
+            <span className="min-w-0 flex-1">
+              <b className="flex items-center gap-0.5 text-row font-bold leading-tight">
+                {x.title}
+                <ChevronRight className="size-4 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
+              </b>
+              <span className="block text-body-small text-white/85">{x.under}</span>
+            </span>
+          </NavLink>
+          {/* (Something else is asked only on a show I play, where having seen it is its reveal's to ask.) */}
+          {x.act.seen && (
+            <NavLink href={x.act.seen} data-seen="reveal" className={PILL}>
+              I&rsquo;ve seen it
+            </NavLink>
+          )}
+        </div>
+      );
     case "due":
       return line(
         <SmallPoster w={x.w}>
@@ -773,14 +875,15 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, 
 /** A note I've just got to: the envelope that waited there opens into what they wrote. It's been read once it's stood here a moment. */
 function Found({ x, other, under, read, couchId }: { x: Note; other: boolean; under: string; read: (x: Note) => void; couchId: string | null }) {
   const notes = useEpisodeNotes(couchId);
+  const on = useOnScreen();
   const [fresh] = useState(!x.opened);
   // Two lines in all, as anything said here is; it's whole on a tap.
   const long = x.p.name.length + x.text.length > ONE_LINE;
   useEffect(() => {
-    if (x.opened) return;
+    if (x.opened || !on) return;
     const t = setTimeout(() => notes.open(x.id), 1600);
     return () => clearTimeout(t);
-  }, [x.opened, x.id, notes]);
+  }, [x.opened, x.id, notes, on]);
   return (
     <button type="button" data-living="note" data-note={x.id} onClick={() => read(x)} className="nd-press mt-1.5 flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
       {other ? (

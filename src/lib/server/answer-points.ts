@@ -4,13 +4,14 @@ import * as Seq from "@/lib/game/sequence/index.js";
 import type { SheetNights } from "@/lib/game/episode-view";
 import { gameView, type BotLine, type GameCalls } from "@/lib/game/game-view";
 import { episodesOfEarned } from "@/lib/game/game-plays";
+import { askedNights } from "@/lib/game/asked-nights";
 import { pointsPerLine } from "@/lib/game/bingo";
 import type { AnswerFacts, FormatGroups, Question, Verdict } from "@/lib/game/game-spec/index.js";
 import type { AnswerLines, AnswerWalk, StageWalk } from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import type { CallBook } from "@/lib/game/calls";
 import { leagueGroupFacts } from "@db/format-timeline.js";
-import { HttpError, pool } from "./db";
+import { pool } from "./db";
 import { stagesOf } from "./stages";
 import { triviaKeyFor } from "./trivia-key";
 import { episodeFactsFor } from "./episode-facts";
@@ -360,24 +361,44 @@ async function scheduleLock(leagueId: string, state: LeagueState, now: Date): Pr
  *  an outside number settles the numbers stored for its season (A14 part 7: outside-numbers.ts outsideNumbersFor), and for one a
  *  sport's games settle those games (L3: sportsGamesFor), and (G1 part 4) for one a season's added moment settles what research
  *  couldn't settle of it (added-moments.ts unsureMomentsFor). Each only when the game reads it. */
-async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "playoffs" | "lines" | "couch">> {
+export async function serverFacts(state: LeagueState, view: LeagueState, leagueId: string, mark: number | null = null): Promise<Pick<AnswerFacts, "formatGroups" | "trivia" | "episodeFacts" | "unsureMoments" | "bot" | "botCalled" | "outside" | "games" | "slate" | "missed" | "playoffs" | "lines" | "couch">> {
   // B0: and for one the couch's word settles, its word as far as `view` has seen (couch-words.ts couchWordsFor).
   const [formatGroups, trivia, episodeFacts, unsureMoments, bot, outside, games, couch] = await Promise.all([formatGroupsFor(state, view), triviaKeyFor(state), episodeFactsFor(state, view), unsureMomentsFor(state), botCallsFor(leagueId, state), outsideNumbersFor(state), sportsGamesFor(state, mark, leagueId), couchWordsFor(leagueId, state, view)]);
   return { ...(formatGroups ? { formatGroups } : {}), ...(trivia ? { trivia } : {}), ...(episodeFacts ? { episodeFacts } : {}), ...(unsureMoments ? { unsureMoments } : {}), ...(bot ?? {}), ...(outside ? { outside } : {}), ...(games ?? {}), ...(couch ? { couch } : {}) };
 }
 
+/**
+ * The games of a week's picks that had begun before the game was made and nobody has a pick on: they aren't in it (the main session,
+ * 2026-12-22, from the live test: an NBA week's picks started on its Tuesday said "43 of 53 picked" and "10 finals · you had 0 right" of
+ * games nobody could have picked).
+ */
+async function missedGames(leagueId: string, each: Map<number, Map<string, { listing?: { startsAt?: string | null } | null }>>): Promise<string[]> {
+  const { rows } = await pool.query(
+    `SELECT l.created_at, ARRAY(SELECT DISTINCT k FROM game_answers a, jsonb_object_keys(CASE WHEN jsonb_typeof(a.answer) = 'object' THEN a.answer ELSE '{}'::jsonb END) k WHERE a.league_id = l.id) AS picked
+       FROM leagues l WHERE l.id = $1`,
+    [leagueId]
+  );
+  if (!rows[0]) return [];
+  const made = new Date(rows[0].created_at).getTime();
+  const picked = new Set(rows[0].picked as string[]);
+  return [...each.values()].flatMap((m) => [...m].filter(([id, g]) => !picked.has(id) && !!g.listing?.startsAt && Date.parse(g.listing.startsAt) < made).map(([id]) => id));
+}
+const withoutGames = <G>(each: Map<number, Map<string, G>>, out: string[]): Map<number, Map<string, G>> => new Map([...each].map(([n, m]) => [n, new Map([...m].filter(([id]) => !out.includes(id)))]));
+
 /** L3 part 1: each episode's game as of the viewer's mark (null: as it stands), for a game that asks a question a sport's game
  *  settles (sports/score.ts leagueGames: from the counts saved at its final), only when it asks one. L3 part 2f part 2: a question
  *  about each game, each episode's games by event id too (`slate`, with each one's listing). L8 part 1's engine items, part 2: a
  *  bracket of the playoffs, a playoffs slate's series as one card (`playoffs`). */
-async function sportsGamesFor(state: LeagueState, mark: number | null, leagueId: string): Promise<Pick<AnswerFacts, "games" | "slate" | "playoffs" | "lines"> | undefined> {
+async function sportsGamesFor(state: LeagueState, mark: number | null, leagueId: string): Promise<Pick<AnswerFacts, "games" | "slate" | "missed" | "playoffs" | "lines"> | undefined> {
   const qs = StateLogic.AnswerLogic.questions(state).filter((q) => q.settle?.by === "final" || q.settle?.by === "stat");
   if (!qs.length) return undefined;
   // L3 part 3b: an over/under on a game's own line, the lines kept when each opened (question-lines.ts).
   // A part of the game (docs/PLAN-make-a-game.md step 2): graded from its plays as they come, so it's decided when the part ends.
   const [g, lines] = await Promise.all([leagueGames(state, { mark, live: !!partOf(state) }), qs.some((q) => q.line === Spec.LINE_GAME) ? keptLines(leagueId) : undefined]);
   if (!g) return undefined;
-  return { games: g.games, ...(qs.some((q) => q.each === "game") ? { slate: g.eachGame } : {}), ...(g.playoffs ? { playoffs: g.playoffs } : {}), ...(lines ? { lines } : {}) };
+  const each = qs.some((q) => q.each === "game");
+  const missed = each ? await missedGames(leagueId, g.eachGame) : [];
+  return { games: g.games, ...(each ? { slate: missed.length ? withoutGames(g.eachGame, missed) : g.eachGame } : {}), ...(missed.length ? { missed } : {}), ...(g.playoffs ? { playoffs: g.playoffs } : {}), ...(lines ? { lines } : {}) };
 }
 
 /** The facts a game's questions are graded on as a viewer sees them (StateLogic.AnswerLogic.facts), the timeline's groups, the
@@ -404,7 +425,7 @@ export async function leagueAnswers(o: { leagueId: string; state: LeagueState; p
   // table reads who's out from the walk (gameView puts it on its copy of the league).
   // Graded once, for the table (unless its walk has the points), the bot's line and (U1 step 2b) the season grid's squares.
   const graded = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
-  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), next: answersIn(w) };
+  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
 }
 
 /** U1 step 2b: whose answers are in for the next episode's questions (who, never what), for the season grid's next column; null
@@ -541,25 +562,4 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
     if (cover) n.covered = cover;
   }
   return out;
-}
-
-/**
- * Classic's finale routes (step A4): a draft's finale predictions lock when the season's last episode starts (its schedule's
- * episode count says which), and with no finale listed, once the season is over. Returns the check to run on the league's state inside
- * its lock (the state's air times are stamped there): it throws 409 once they're closed.
- */
-export async function finaleLock(leagueId: string, now = new Date()): Promise<(state: LeagueState) => void> {
-  const { leagueSeason } = await import("./push-events");
-  const { seasonSchedules } = await import("./schedule");
-  const { seasonId } = await leagueSeason(leagueId);
-  const finale = finaleEpisode(seasonId ? (await seasonSchedules([seasonId], now)).get(seasonId) : undefined);
-  const n = finale?.number ?? null;
-  const airAt = finale?.airAt ?? null;
-  return (state) => {
-    const q = StateLogic.AnswerLogic.questions(state).find((x) => x.id === "winner" || x.id === "top3");
-    if (!q || !StateLogic.finaleOfGame(state)) throw new HttpError(409, "This game has no finale predictions");
-    if (StateLogic.AnswerLogic.closed(state, q, 0, { now: now.getTime(), finale: n, airAt })) {
-      throw new HttpError(409, n ? `Finale predictions closed when Episode ${n} started` : "Finale predictions are closed: the season is over");
-    }
-  };
 }

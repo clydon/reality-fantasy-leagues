@@ -11,7 +11,6 @@ import { chatEarlier, useChatActions, useCouchChat, type ChatLine, type CouchCha
 import { GifSheet } from "../ui/gif-sheet";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow, usePersonColour } from "../ui/bars";
-import { inkOf } from "../games";
 import { Btn, CaptionPlate, EmptyState } from "../ui/parts";
 import { useShown } from "../ui/loaded";
 import { Sheet } from "../ui/sheet";
@@ -19,6 +18,7 @@ import { toast } from "../ui/toast";
 import { useOpenReveal, useRevealAsk } from "./reveal";
 import { repeatedReveals } from "@/lib/game/chat-fold";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { someNamed } from "@/lib/game/people-named";
 
 // Chat (the mock's show.js tabChat and watching.js wChat; docs/PLAN-new-design.md step 4): the couch's one chat about
 // this show (its games' chat, which classic shows as the linked group's, or the couch's own on a show it only
@@ -52,7 +52,7 @@ export function dayLabel(iso: string) {
 /** "riley revealed episode 5" as the design says it: "riley revealed Episode 5". */
 const revealWords = (text: string) => text.replace(/\b(episodes?)(?= \d)/i, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
 
-export const names = (list: string[]) => (list.length <= 2 ? list.join(" and ") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
+export const names = (list: string[]) => someNamed(list);
 
 type Item =
   | { kind: "day"; key: string; label: string }
@@ -353,8 +353,6 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
   }
   const mine = m.userId === me;
   const reactions = Object.entries(m.reactions);
-  // Their name in their own colour, as their face wears it (Prime Time: colour comes from the people); never on yours (no name line).
-  const ink = inkOf(personColour);
   // The face sits beside the run's last bubble; reactions go under the bubble, clear of it.
   return (
     <div data-msg={m.id} className={`${starts ? "mt-2.5" : "mt-1"} ${ends ? "mb-0.5" : ""}`}>
@@ -386,7 +384,8 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
         >
           {!mine && starts && (
             <small className={`mb-0.5 flex items-baseline gap-1.5 text-badge font-bold text-muted-foreground ${m.gif || lap ? "px-1 pt-0.5" : ""}`}>
-              <span style={{ color: ink }}>{m.name}</span>
+              {/* In their own colour, as their face wears it (Prime Time: colour comes from the people). */}
+              <span style={{ color: personColour }}>{m.name}</span>
               {tag}
               <time dateTime={m.at} className="font-medium">
                 {timeOf(m.at)}
@@ -471,7 +470,7 @@ function Fold({
       {/* The safe way first, full width; reading them anyway is a quiet link that says what it risks (the critique's P1). */}
       {reveal && (
         <Btn wide data-fold-reveal className="mt-2.5 h-11 text-foreground" onClick={() => onReveal(reveal)}>
-          Reveal {epName(W, reveal, "tag")}
+          I&rsquo;ve seen {epName(W, reveal, "tag")}
         </Btn>
       )}
       <button type="button" data-fold-show onClick={onShow} className="mt-2 w-full py-1.5 text-center text-detail font-semibold text-muted-foreground underline underline-offset-4">

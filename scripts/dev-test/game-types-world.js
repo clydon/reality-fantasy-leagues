@@ -36,6 +36,19 @@
 // the finale, its bounties read those votes; W14b's top scorer plays Double points on Ep 5, 6, 12 and 13; W15 starts two of its three, so a
 // bench lasts to the end; W17 cuts every four (Ep 12's is the last); W20's seats each hold a tribe; W19 Weekly Goals (the objectives base: five goals an
 // episode, three picks, most episodes won) and W22 One From Each (an Outlast that takes at least one from each starting tribe).
+// --eve (lane 7 part 14, with --pools): what the finale's eve and the end had no witness for: W1 Lineup League starts two of its people
+// every episode, alex's best left on the bench in Ep 12 and alex 2nd by less than that (their bench's pass, and a 2nd place it cost them at the end), and W7 Nine Lives
+// has alex's one miss in Ep 12, so the mulligan is spent the night before the finale.
+// --auction (lane 7 part 15; the draft state only): Auction League beside the other two, its bidding open with riley's sheet in
+// (draft-fixture.js `auction`), so Home and the Games row show a budget still to spend (check-auction.js plays
+// the rest of it through the app).
+// --trivia (lane 7 part 17; every state but the draft): W24 Quiz Night, Start a game's Trivia (a round before each episode about the one
+// before it), its questions written from the season's results. --captainless: alex's captain in W20 has gone home, none named since.
+// --lines (lane 7 part 15; every state but the draft): W23 Over or Under, Start a game's one season question ("Idols played this
+// season: over or under 6.5?"), alex and sam over, riley and jordan under, on the season's own moments.
+// --people=12 (lane 7 part 18): every game's four seats made that many (more-people.js), for each view's look with twelve.
+// --people=1 (lane 7 part 19): alex alone in every game one person can play, the games that need two taken away.
+// --twist (lane 7 part 19, with --pairwise): W14b's next twist still to choose, whoever scored most to choose it (the up line says who).
 // --through=7: the state's shape with results through another episode (a night whose votes research is sure of, for the bounty).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
@@ -64,6 +77,13 @@
 // episode's, a claim where a replacement is owed, each open question answered with its first choice), so Home shows the set plate
 // with nothing due. What a route refuses is said and left due.
 //
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js waivers      (after settle: alex's claims are in)
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js draft --picks=3      (the draft state; `all` finishes it)
+// `waivers` (lane 7 part 14): the bell's waiver lines by the app's own writers: the reminder six hours before (waiver-pushes.js, for whoever
+// owes a replacement and has no claim in), then each open week run by alex through the app ("You got Ori"). `draft`: the next picks of Couch
+// Cup's draft through the app, each by whoever is up (the best free by the cast's order), so the next one hears it's their turn; `all` ends
+// it and locks everyone's blind picks in Lineup League too, so both say they're drafted.
+//
 // `notices` (lane 2, l2-shape.md A6): the bell's real lines, written by the app's own writer. Each zt player who has seen the latest
 // results is put one episode back and reveals it again through the reveal route (POST /api/seasons/<id>/reveal), so the finale's
 // "Finale next in Lineup League" (the final state) and the end's "You won Lineup League" (the end state) land in their bell as they
@@ -74,6 +94,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const nf = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
 const rp = require("./real-pictures");
@@ -84,7 +105,7 @@ const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 
 /** The witnesses by their slug on the zt_nd couch. */
 // `--short`'s witnesses: the pools', the question games' and the team games' whose end the watch along reads (lane 7 part 5).
 const SHORT = ["W4", "W5", "W6", "W8", "W10", "W12", "W13", "W15", "W16", "W18", "W20", "W19"];
-const WITNESS = { W19: "zt-nd-goals", W21: "zt-nd-duels", W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
+const WITNESS = { W19: "zt-nd-goals", W23: "zt-nd-line", W24: "zt-nd-trivia", W21: "zt-nd-duels", W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -495,7 +516,7 @@ async function predictGames(pool, made, leagues, through, ended, real = false) {
 }
 
 /** `--rules` (see the header): the reveal's rule witnesses, on the season's real votes and tribes where the snapshot has them. */
-async function ruleWitnesses(pool, made, leagues, through) {
+async function ruleWitnesses(pool, made, leagues, through, before = false) {
   const SNAP = path.join(".ui-atlas", "tonight-round", "real-votes.json");
   if (!fs.existsSync(SNAP)) throw new Error(`--rules needs ${SNAP}`);
   const snap = JSON.parse(fs.readFileSync(SNAP, "utf8"));
@@ -574,11 +595,17 @@ async function ruleWitnesses(pool, made, leagues, through) {
     // Three each, at least one from each of the two starting tribes: a snake down each tribe's cast, the longest lasting first.
     const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
     const lasts = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
-    const down = (tribe) => s.castaways.filter((c) => snap.at[0][c.name] === tribe).sort((a, b) => lasts(b) - lasts(a) || a.name.localeCompare(b.name));
-    const pools = [down("Toka"), down("Savu")];
+    // (A game that starts at Ep 6 is drafted from the tribes as they are then: the season's three, one of each.)
+    const then = (name) => (before ? Array.from({ length: through + 1 }, (_, i) => snap.at[through - i]?.[name]).find((t) => t !== undefined) : snap.at[0][name]);
+    const down = (tribe) => s.castaways.filter((c) => then(c.name) === tribe && !(before && c.status === "eliminated")).sort((a, b) => lasts(b) - lasts(a) || a.name.localeCompare(b.name));
+    const pools = before ? [...new Set(s.castaways.filter((c) => c.status !== "eliminated").map((c) => then(c.name)))].filter(Boolean).map(down).sort((a, b) => a.length - b.length) : [down("Toka"), down("Savu")];
     for (const c of s.castaways) c.ownerIds = [];
     const seats = people.map((w) => s.players.find((p) => p.name.toLowerCase() === w).id);
-    for (let r = 0; r < 3; r++) for (const [i, pid] of (r % 2 ? [...seats].reverse() : seats).entries()) pools[r === 2 ? i % 2 : r].shift().ownerIds = [pid];
+    for (let r = 0; r < 3; r++) for (const [i, pid] of (r % 2 ? [...seats].reverse() : seats).entries()) {
+      const from = pools[pools.length > 2 ? r : r === 2 ? i % 2 : r];
+      // (Savu is down to three by Ep 6, for four seats: the last takes from the biggest, as the engine's spread falls back.)
+      (from.length ? from : pools.at(-1)).shift().ownerIds = [pid];
+    }
     const g = S.gameOf(s);
     const problems = S.setGame(s, { ...g, get: { ...g.get, across: { of: "group" } } }, {});
     if (problems.length) throw new Error(`W22: ${JSON.stringify(problems)}`);
@@ -586,7 +613,7 @@ async function ruleWitnesses(pool, made, leagues, through) {
   });
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, through: at = null, real = null } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, auction = false, lines = false, trivia = false, captainless = false, through: at = null, real = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   // `--through=N` (the Impeccable-only Tonight pass, 2026-12-21): the mid state stopped after another episode (2 to 11), the season's
@@ -663,7 +690,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       const g = S.gameOf(s);
       const problems = S.setGame(s, { ...g, get: { ...g.get, second: { fallback: "counts" } }, score: { ...g.score, lives: 3, mulligans: 1, buyback: { times: 1, before: null, cost: 2 } }, rank: { by: "standing" } }, {});
       if (problems.length) throw new Error(`W7: ${JSON.stringify(problems)}`);
-      handPicks(s, through, { alex: { wrong: [4, 10] }, riley: { wrong: [2, 5, 9], wrongSecond: [11] }, jordan: { wrong: [1, 3, 4, 5, 8] }, sam: { wrong: [3, 7], wrongSecond: [6, 12] } }, { second: true, ahead: ["riley", "sam"] });
+      handPicks(s, through, { alex: { wrong: eve ? [12] : [4, 10] }, riley: { wrong: [2, 5, 9], wrongSecond: [11] }, jordan: { wrong: [1, 3, 4, 5, 8] }, sam: { wrong: [3, 7], wrongSecond: [6, 12] } }, { second: true, ahead: ["riley", "sam"] });
     });
   }
   // Lane 7 part 13 (`--goals`): Start a game's Weekly goals and Head-to-head picks (start-gallery/bases.json objectives, h2hpicks).
@@ -743,10 +770,24 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       if (problems.length) throw new Error(`W20: ${JSON.stringify(problems)}`);
       const first = [...s.episodes].sort((a, b) => a.number - b.number)[0];
       first.captains = Object.fromEntries(s.players.map((p) => [p.id, first.lineups?.[p.id]?.[0]]).filter(([, c]) => c));
+      // --captainless (lane 7 part 17): alex's went home, so nobody of theirs counts double until they name another.
+      if (captainless) {
+        const alex = s.players.find((p) => p.name.toLowerCase().startsWith("alex")).id;
+        const out = s.castaways.filter((c) => c.status === "eliminated" && s.episodes.some((e) => e.lineups?.[alex]?.includes(c.id))).at(-1);
+        first.captains[alex] = out?.id ?? null;
+      }
     });
     Object.assign(leagues, await redraftStages(pool, through, { from: state === "before" ? through + 1 : 1, to: short && state === "mid" ? through : null }));
   }
-  if (rules && pairwise && pools && state !== "draft") await ruleWitnesses(pool, made, leagues, through);
+  if (eve && state !== "draft") await setState(pool, leagues.W1, (s) => eveBench(s));
+  if (rules && pairwise && pools && state !== "draft") await ruleWitnesses(pool, made, leagues, through, state === "before");
+  // --eve with --rules: alex's W14 team without Brady, whom everyone holds, so Ep 7's bounty on Brady pays alex and costs the rest.
+  if (rules && eve && leagues.W14) await setState(pool, leagues.W14, (s) => {
+    const alex = s.players.find((p) => p.name.toLowerCase() === "alex").id;
+    const brady = s.castaways.find((c) => c.name.startsWith("Brady"));
+    brady.ownerIds = brady.ownerIds.filter((id) => id !== alex);
+    for (const ep of s.episodes) if (ep.lineups?.[alex]) ep.lineups[alex] = ep.lineups[alex].filter((id) => id !== brady.id);
+  });
   // Lane 5 (`--bets`, BACKLOG 607: side bets dropped, their history kept): W1 carries the side bets posted before the release, two
   // settled on Ep 4 (alex and riley right on the first, nobody on the second) and, from mid-season on, one posted on the next episode
   // with alex's call, so the page shows what stays (each episode's points) and what goes (posting, calling, the row and its sheet).
@@ -863,6 +904,78 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         if (state === "archived") s.settings.archivedAt = new Date().toISOString();
       });
   }
+  // W23 (`--lines`): Start a game's Over or under as it makes it, on Lineup League's moments; each answer as the route stores it.
+  if (lines && state !== "draft") {
+    const raw = require("../../src/lib/game/start-gallery/bases.json");
+    const spec = structuredClone((raw.bases ?? raw).find((b) => b.id === "overunder").spec);
+    const book = await require("../../db/rulebooks.js").seasonRulebook(pool, made.seasonId);
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+    const ctx = jiti("../../src/lib/game/question-choices.ts").contextOf({ blocks: book.blocks, aliases: book.aliases ?? null });
+    const L = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state);
+    [leagues.W23] = await nf.moreGames(pool, [{ slug: "zt-nd-line", name: "Over or Under", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
+    let s23 = null;
+    await setState(pool, leagues.W23, (s) => {
+      for (const ep of s.episodes) delete ep.picks;
+      S.updateSettings(s, "leagueTypeId", "questions");
+      const problems = S.setGame(s, spec, { ctx });
+      if (problems.length) throw new Error(`W23: ${JSON.stringify(problems)}`);
+      seasonsMoments(s, L);
+      if (state === "before") s.settings.startEpisode = through + 1;
+      if (state === "archived") s.settings.archivedAt = new Date().toISOString();
+      s23 = s;
+    });
+    for (const [who, side] of [["alex", "over"], ["riley", "under"], ["jordan", "under"], ["sam", "over"]])
+      await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, 0, $4::jsonb, $5, 0, 0) ON CONFLICT DO NOTHING", [leagues.W23, s23.players.find((p) => p.name.toLowerCase() === who).id, spec.ask[0].id, JSON.stringify(side), made.users[who]]);
+    await rp.load(pool, made.couchId);
+  }
+  // W24 (`--trivia`): Start a game's Trivia as typing it makes it: a round before each episode about the one before, its key the bot's own
+  // rows (trivia_questions; trivia-key.ts), written from the season's results. Right as often as each person is (HOW); the next one's round
+  // answered by riley and sam only, so alex's is due.
+  if (trivia && state !== "draft") {
+    const raw = require("../../src/lib/game/start-gallery/bases.json");
+    const spec = structuredClone((raw.bases ?? raw).find((b) => b.id === "trivia").spec);
+    const book = await require("../../db/rulebooks.js").seasonRulebook(pool, made.seasonId);
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+    const ctx = jiti("../../src/lib/game/question-choices.ts").contextOf({ blocks: book.blocks, aliases: book.aliases ?? null });
+    const L = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state);
+    [leagues.W24] = await nf.moreGames(pool, [{ slug: "zt-nd-trivia", name: "Quiz Night", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
+    let s24 = null;
+    await setState(pool, leagues.W24, (s) => {
+      for (const ep of s.episodes) delete ep.picks;
+      S.updateSettings(s, "leagueTypeId", "questions");
+      const problems = S.setGame(s, spec, { ctx });
+      if (problems.length) throw new Error(`W24: ${JSON.stringify(problems)}`);
+      seasonsMoments(s, L);
+      if (state === "before") s.settings.startEpisode = through + 1;
+      if (state === "archived") s.settings.archivedAt = new Date().toISOString();
+      s24 = s;
+    });
+    const roll = (...k) => parseInt(require("crypto").createHash("sha1").update(k.join("|")).digest("hex").slice(0, 8), 16) / 0xffffffff;
+    const epOf = new Map(L.episodes.map((e) => [e.id, e.number]));
+    const exit = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
+    for (let n = 1; n <= Math.min(through, 12); n++) {
+      const still = L.castaways.filter((c) => exit(c) > n).map((c) => c.name);
+      const others = (not, k) => still.filter((x) => x !== not).sort((a, b) => roll(n, k, a) - roll(n, k, b)).slice(0, 2);
+      const immune = (L.episodes.find((e) => e.number === n)?.scoringEvents ?? []).find((e) => e.type === "individualImmunity");
+      const winner = immune ? L.castaways.find((c) => c.id === immune.castawayId)?.name : null;
+      const gone = L.castaways.find((c) => exit(c) === n)?.name ?? null;
+      const asks = [
+        gone && ["cast", `Who went home in Episode ${n}?`, gone, [gone, ...others(gone, "gone")]],
+        ["number", `How many were left after Episode ${n}?`, String(still.length), [still.length - 1, still.length, still.length + 1].map(String)],
+        winner && ["cast", `Who won immunity in Episode ${n}?`, winner, [winner, ...others(winner, "imm")]],
+      ].filter(Boolean);
+      const rows = [];
+      for (const [kind, question, answer, options] of asks)
+        rows.push({ answer, options, ...(await pool.query("INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, why, source, status, created_at) VALUES ($1, $2, $2, $3, $4, $5::jsonb, $6, NULL, 'zt', 'live', now() - interval '900 days' + $7 * interval '1 second') RETURNING id", [made.seasonId, n, kind, question, JSON.stringify(options), answer, rows.length])).rows[0] });
+      if (state === "before" || n + 1 > 13) continue;
+      for (const who of ["alex", "riley", "jordan", "sam"]) {
+        if (n === through && !["riley", "sam"].includes(who)) continue;
+        const said = Object.fromEntries(rows.map((r) => [r.id, roll(who, n, r.answer) < HOW[who] ? r.answer : r.options.find((o) => o !== r.answer)]));
+        await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, $4, $5::jsonb, $6, 0, 0) ON CONFLICT DO NOTHING", [leagues.W24, s24.players.find((p) => p.name.toLowerCase() === who).id, spec.ask[0].id, n + 1, JSON.stringify(said), made.users[who]]);
+      }
+    }
+    await rp.load(pool, made.couchId);
+  }
   // W3's "Who wins?" called before the finale, as `moves` writes it through the answers route on the finale's eve (the route
   // refuses once it locks, so the end's are written as it stores them): alex said Linnea, riley Sharonda, the end card's two ways.
   if (state === "end" || state === "archived") {
@@ -893,7 +1006,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (state === "draft") {
     // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.
     const df = require("./draft-fixture");
-    draft = await df.up(pool, { live: 6 });
+    draft = await df.up(pool, { live: 6, auction });
     const sharp = require("sharp");
     for (const who of df.PEOPLE) {
       const file = path.join(__dirname, "..", "..", ".ui-atlas", "real-pictures", "faces", `${who}.png`);
@@ -907,6 +1020,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       }
       await pool.query(`UPDATE "user" SET name = $2 WHERE id = $1`, [draft.users[who], who[0].toUpperCase() + who.slice(1)]);
     }
+    // Their seats too, as real people's read ("Waiting for alex": lane 7 part 15).
+    for (const id of Object.values(draft.leagues)) await setState(pool, id, (s) => s.players.forEach((p) => (p.name = p.name[0].toUpperCase() + p.name.slice(1))));
   }
   const { rows: season } = await pool.query("SELECT ss.id, sh.slug, ss.season_number FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [made.seasonId]);
   const show = `/show/${made.seasonId}`;
@@ -990,6 +1105,101 @@ async function moves(pool, world, { call = null } = {}) {
       out.push(`W3: alex calls ${face.name}`);
     }
   }
+  return out;
+}
+
+/** `--eve`'s Lineup League: two start of three, everyone's best two each episode, but alex leaves the best one out in Ep 12, and one or two other
+ *  nights go the same way so alex is 2nd by less than that. */
+function eveBench(s) {
+  const g = S.gameOf(s);
+  const problems = S.setGame(s, { ...g, count: { ...g.count, start: 2 } }, {});
+  if (problems.length) throw new Error(`W1 --eve: ${JSON.stringify(problems)}`);
+  const alex = s.players.find((p) => p.name.toLowerCase() === "alex").id;
+  const eps = s.episodes.filter((e) => Object.keys(e.lineups ?? {}).length).sort((a, b) => b.number - a.number);
+  const worth = (ep, id) => (ep.scoringEvents ?? []).filter((e) => e.castawayId === id).reduce((t, e) => t + (S.ActiveRosterLogic.eventPoints(s, e, ep.number) || 0), 0);
+  const full = new Map(eps.map((ep) => [ep.id, Object.fromEntries(Object.entries(ep.lineups).map(([pid, ids]) => [pid, [...ids].sort((a, b) => worth(ep, b) - worth(ep, a))]))]));
+  for (const ep of eps) for (const [pid, ids] of Object.entries(full.get(ep.id))) ep.lineups[pid] = ids.slice(0, 2);
+  const leave = (ep, pid) => {
+    const ids = full.get(ep.id)[pid] ?? [];
+    if (ids.length < 3) return 0;
+    ep.lineups[pid] = ids.slice(1, 3);
+    return worth(ep, ids[0]) - worth(ep, ids[2]);
+  };
+  const last = eps.find((e) => e.number === 12);
+  const cost = last ? leave(last, alex) : 0;
+  const near = () => {
+    const [a, b, c] = S.computeScores(s).sort((x, y) => y.total - x.total);
+    return b.playerId === alex && a.total > b.total && a.total - b.total < cost && b.total > c.total;
+  };
+  // One or two more nights, alex's or another's, until alex is 2nd by less than Ep 12's bench had.
+  const nights = eps.filter((e) => e.number < 12).flatMap((ep) => Object.keys(full.get(ep.id)).map((pid) => [ep, pid]));
+  const back = ([ep, pid]) => (ep.lineups[pid] = full.get(ep.id)[pid].slice(0, 2));
+  const found = () => {
+    if (near()) return true;
+    for (const x of nights) {
+      leave(...x);
+      if (near()) return true;
+      for (const y of nights) {
+        if (y === x) continue;
+        leave(...y);
+        if (near()) return true;
+        back(y);
+      }
+      back(x);
+    }
+    return false;
+  };
+  if (last && !found()) throw new Error("W1 --eve: no lineups put alex 2nd by less than the bench had");
+}
+
+/** `waivers`: see the header. */
+async function waivers(pool, world) {
+  const { api } = require("./browser");
+  const WP = require("../../src/lib/server/waiver-pushes.js");
+  const a = await api({ user: "zt_nd_alex", pass: "zt-pass-12345" });
+  const out = [];
+  for (const [w, id] of Object.entries(world.leagues)) {
+    const { rows } = await pool.query("SELECT name, state FROM leagues WHERE id = $1", [id]);
+    const state = S.migrateLeagueState(rows[0].state);
+    const p = S.WaiverLogic.enabled(state) ? S.WaiverLogic.current(state) : null;
+    if (!p || p.phase !== "open" || !p.processAt) continue;
+    const sent = await WP.remindWaivers(pool, { id, name: rows[0].name, state }, Date.parse(p.processAt) - 3 * 3600_000);
+    const r = await Ways.runWaivers(a, id);
+    out.push(`${w} ${rows[0].name}: ${sent} reminded, run ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 120)}`}`);
+  }
+  await new Promise((ok) => setTimeout(ok, 3000));
+  return out;
+}
+
+/** `draft`: see the header. */
+async function draftOn(pool, world, picks) {
+  const { api } = require("./browser");
+  if (!world.draft) throw new Error("draft: up --state=draft first");
+  const url = `/api/seasons/${world.draft.seasonId}/draft`;
+  const as = {};
+  const me = async (who) => (as[who] ??= await api({ user: `${world.draft.login}${who}`, pass: "zt-pass-12345" }));
+  const out = [];
+  for (let k = 0; picks === "all" || k < Number(picks); k++) {
+    const s = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [world.draft.leagues.outlast])).rows[0].state);
+    const turn = S.currentDraftTurn(s);
+    if (!turn || turn.isComplete) break;
+    const who = s.players.find((p) => p.id === turn.playerId).name.toLowerCase();
+    const free = s.castaways.find((c) => !(c.ownerIds ?? []).length);
+    const r = await (await me(who)).call("POST", url, { leagueId: world.draft.leagues.outlast, action: "pick", castawayId: free.id, n: turn.overallPickNumber });
+    out.push(`${who} picks ${free.name}: ${r.status}`);
+    if (r.status !== 200) break;
+  }
+  if (picks === "all") {
+    const s = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [world.draft.leagues.lineup])).rows[0].state);
+    if (!S.isDraftStarted(s)) out.push(`start: ${(await (await me("alex")).call("POST", url, { leagueId: world.draft.leagues.lineup, action: "start" })).status}`);
+    for (const [i, p] of s.players.entries()) {
+      const who = p.name.toLowerCase();
+      const team = s.castaways.filter((_, j) => j % 4 === i || j % 5 === i).slice(0, S.rosterSize(s)).map((c) => c.id);
+      const r = await (await me(who)).call("POST", url, { leagueId: world.draft.leagues.lineup, action: "lock", castawayIds: team });
+      out.push(`${who} locks ${team.length}: ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 120)}`}`);
+    }
+  }
+  await new Promise((ok) => setTimeout(ok, 3000));
   return out;
 }
 
@@ -1101,7 +1311,19 @@ async function down(pool) {
   await nf.down(pool);
 }
 
-module.exports = { up, down, notices, moves, settle, only, STATES, WITNESS };
+/** `--twist`: W14b's twist for the next episode left to choose, and who by (whoever scored most in the last one). */
+async function twistOpen(pool, w) {
+  const id = w.leagues.W14b;
+  await pool.query("DELETE FROM twist_choices WHERE league_id = $1 AND episode > $2", [id, w.through]);
+  const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [id]);
+  const { rows: filed } = await pool.query("SELECT episode, player_id, twist, how FROM twist_choices WHERE league_id = $1", [id]);
+  const s = S.migrateLeagueState(rows[0].state);
+  for (const r of filed) s.episodes.find((e) => e.number === r.episode).twist = { id: r.twist, by: r.player_id, how: r.how };
+  const who = S.TwistLogic.chooserAt(s, w.through + 1);
+  return s.players.find((p) => p.id === who.playerId)?.name ?? who.why;
+}
+
+module.exports = { up, down, notices, moves, settle, waivers, draftOn, only, twistOpen, STATES, WITNESS };
 
 /** `--real` (the main session, 2026-12-21 12:55 PM: real faces get the real season): Survivor 51 as it happened, from the Tonight
  *  round's local snapshot (tonight-round-world.js snapshot; never committed): its cast, who went home when, the finalists and the
@@ -1121,7 +1343,12 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), trivia: args.includes("--trivia"), captainless: args.includes("--captainless"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file
+      if (arg("people", null) === "1") console.log(`[game-types] alone in ${(await require("./more-people").alone(pool, w)).join(", ")}`);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file
+      else if (arg("people", null)) Object.assign(w.users, await require("./more-people").add(pool, w, { people: Number(arg("people")) }));
+      if (args.includes("--twist")) console.log(`[game-types] W14b: Ep ${w.through + 1}'s twist is ${await twistOpen(pool, w)}'s to choose`);
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);
@@ -1137,6 +1364,9 @@ if (require.main === module) {
     } else if (cmd === "settle") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       for (const line of await settle(pool, world, { who: arg("who", "alex") })) console.log(`[game-types] ${line}`);
+    } else if (cmd === "waivers" || cmd === "draft") {
+      const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
+      for (const line of cmd === "waivers" ? await waivers(pool, world) : await draftOn(pool, world, arg("picks", "3"))) console.log(`[game-types] ${line}`);
     } else if (cmd === "only") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       const list = arg("w", "all");

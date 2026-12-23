@@ -23,11 +23,11 @@ import {
   Users,
   Vote,
 } from "lucide-react";
-import { foldNotes } from "@/lib/sports/bell-fold";
 import { notesApi, useAfterNotesRead, useHome, useNotes, type Note } from "../data";
 import { useNav } from "../nav";
 import { turnOn, useReach } from "../show/remind";
 import { useNow } from "../ui/bars";
+import { foldNotes, type FoldNote } from "@/lib/sports/bell-fold";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 
@@ -37,9 +37,9 @@ import { Sheet } from "../ui/sheet";
 // first among the new. Each row: its kind's icon, the news, where it's from and what to do, when; it opens where it's about. A
 // reminder whose moment has gone isn't listed (notify-prefs.ts reminderHolds). What's due now is the hub's plate, right behind
 // the sheet, so it isn't said again here. While no phone of yours rings, the foot says so, with Turn on. The dot comes with the
-// home read (never polled); opening the sheet reads them (the new ones stay in New while it's open). Chat has its own count.
+// home read (never polled); one matchup's ends are one row (lib/sports/bell-fold.ts); opening the sheet reads them (the new ones stay in New while it's open). Chat has its own count.
 
-/** Each push type's icon (push-core.js NOTIFICATION_TYPES and the new design's own). */
+/** Each push type's icon (push-core.js TYPE_IDS). */
 const ICONS: Record<string, typeof Bell> = {
   reminder: ClipboardList,
   draftTurn: Timer,
@@ -67,7 +67,6 @@ const ICONS: Record<string, typeof Bell> = {
   couchJoined: Users,
   gameStarted: Users,
   resultsDue: KeyRound,
-  wikiReview: KeyRound,
 };
 
 /** "now", "5m", "3h", "2d", then the date. */
@@ -89,6 +88,7 @@ function NoteRow({ note, now, fresh, onOpen }: { note: Note; now: number; fresh:
       data-note={note.id}
       data-unread={note.unread ? "1" : "0"}
       data-needs={note.needs ? "1" : undefined}
+      data-folded={(note as FoldNote).folded}
       onClick={onOpen}
       className="nd-press flex min-h-[60px] w-full items-start gap-3 border-t border-border py-2.5 text-left first:border-t-0"
     >
@@ -109,7 +109,6 @@ function Band({ label, notes, now, fresh, onGo }: { label: string; notes: Note[]
   return (
     <section data-notes-band={fresh ? "new" : "earlier"} className="[&+&]:mt-5">
       <h3 className="type-caption mb-0.5 text-detail tracking-[0.06em] text-muted-foreground">{label}</h3>
-      {/* A sports game's held ends on one matchup are one row (sports/bell-fold.ts). */}
       {foldNotes(notes).map((n) => (
         <NoteRow key={n.id} note={n} now={now} fresh={fresh} onOpen={() => onGo(n.link)} />
       ))}

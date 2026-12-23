@@ -9,7 +9,7 @@ import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { deskSend, useAfterDesk, type DeskLine, type PersonRow } from "./data";
-import { useDeskTrail } from "./trail";
+import { leaveDeskPage, useDeskTrail } from "./trail";
 
 // The desk's small parts (the mock's community.js admin: .adm-top, .adm-item, .adm-h, the Override sheet, the Lock row),
 // the frame every desk page shares (docs/PLAN-desk-parity.md, The desk's pages and how they link; the mock's desk.js and
@@ -121,7 +121,10 @@ export function DeskHeader({
       <button
         type="button"
         data-desk-back={to.label}
-        onClick={() => nav.back(to.href, (p) => p === to.path)}
+        onClick={() => {
+          if (!prev) leaveDeskPage(window.location.pathname);
+          nav.back(to.href, (p) => p === to.path);
+        }}
         className="flex h-14 min-w-0 max-w-full items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-row font-semibold"
       >
         <ChevronLeft className="size-5 flex-none" aria-hidden />
@@ -468,75 +471,6 @@ export function History({ lines, emptyLine = "Nothing yet." }: { lines: DeskLine
         </div>
       ))}
     </div>
-  );
-}
-
-/** Override: one field, what it reaches, and Save. */
-export function OverrideSheet({
-  open,
-  onClose,
-  title,
-  reach,
-  label,
-  value,
-  choices,
-  onSave,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  reach: string;
-  label: string;
-  value: string;
-  choices?: string[];
-  onSave: (value: string) => Promise<void>;
-}) {
-  const [text, setText] = useState(value);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title={`Override · ${title}`} subtitle={`Reaches: ${reach}`}>
-      <label className="flex flex-col gap-1.5">
-        <span className="type-caption text-detail text-muted-foreground">{label}</span>
-        <input data-override-input value={text} onChange={(e) => setText(e.target.value)} className="h-12 rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input" />
-      </label>
-      {choices && choices.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {choices.map((c) => (
-            <Chip key={c} on={c === text} onClick={() => setText(c)} className="h-10">
-              {c}
-            </Chip>
-          ))}
-        </div>
-      )}
-      <p className="mt-3 text-detail leading-snug text-muted-foreground">Saved as an admin override: it wins over couch edits and research, and it&apos;s in the history with undo.</p>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <Btn
-        data-override-save
-        tone="must"
-        wide
-        className="mt-3"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setError(null);
-          try {
-            await onSave(text.trim());
-            onClose();
-          } catch (e) {
-            setError((e as Error).message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        Save override
-      </Btn>
-    </Sheet>
   );
 }
 

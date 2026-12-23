@@ -4,7 +4,7 @@
 
 Status: **plan, 2026-10-23; updated 2026-10-24** with every mock decision since (the critique refinements,
 the Games tab, how results get in, solo, sharing, privacy, and the kinds-of-show and rulebooks round). The
-full-site mock (`.impeccable/mocks/site/`, live at `/mock`, decisions in memory `site-mock-decisions`) is
+full-site mock (`.impeccable/mocks/site/`, live at `/mock` until 2026-12-23, decisions in memory `site-mock-decisions`) is
 about 80% settled. This plan takes the real app onto it, piece by piece, without losing anything the one
 live couch has played. It is the "second-pass drill-down" that `PLAN-couch-and-episode-night.md` asked
 for; where the two disagree, this file and the mock win.
@@ -93,7 +93,7 @@ their own step, against the screen that needs them, so nothing is designed specu
 ## Rules for every session
 
 - **Start**: read `docs/HANDOFF.md` (top), this file's Status, The approach, these rules, and your step. Then
-  look at the mock for your area only: `node scripts/dev-test/shoot-site.js <out> "#/route" [--scroll]` for
+  look at the mock for your area only (the mock and its scripts are in git until 2026-12-23): `node scripts/dev-test/shoot-site.js <out> "#/route" [--scroll]` for
   screenshots, and grep the area's mock file for its functions (the mock's layout of files is in memory
   `site-mock-decisions`). Don't read the whole mock.
 - **Branch:** all code work is on `new-design` (cut from master on 2026-10-24) so the user can test locally
@@ -4562,6 +4562,9 @@ runs or is stored on the server (HOSTING.md: the reminder ask's cached read of y
 
 ## Step C: cutover
 
+> **Done in code on 2026-12-23** (branch `old-design-out`, [RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)); the contract migrations and phase 9 are BACKLOG 802.
+> `results_seen_through` turned out to be read still, by the cards and the push jobs.
+
 - `ui='new'` for everyone; classic routes and components removed (the shell `auth-gate.tsx`, the league
   pages under `src/app/` that the new routes replaced, `league-strip`, `action-bar`, and so on: list them
   from the import graph, not memory).
@@ -4593,8 +4596,7 @@ runs or is stored on the server (HOSTING.md: the reminder ask's cached read of y
 6. **GIFs:** Tenor or GIPHY (both need a key; check their terms for a mock-to-production move).
 7. **Light theme:** dark first, Studio in step 15 (recommended).
 8. **The mock's source:** `.impeccable/mocks/site/` is gitignored and only on one machine; `public/mock/site/`
-   is a committed copy. Recommended: treat the committed copy as the source (or commit the source) so the
-   reference survives a lost laptop.
+   was a committed copy until 2026-12-23, when the design had long been the app: git still has it (docs/DEAD-CODE.md, 2).
 
 ## Risks
 

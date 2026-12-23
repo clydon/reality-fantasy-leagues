@@ -32,6 +32,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
+const Ways = require("./game-ways");
 const pw = require("./pickem-week-world");
 const rp = require("./real-pictures");
 const world = require("./check-sports-couch");
@@ -203,7 +204,7 @@ async function up(pool, o = {}) {
   const leagueId = started.body.leagueId ?? started.body.id;
   const { rows: codes } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
   for (const who of PEOPLE.slice(1)) {
-    const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: codes[0].join_code });
+    const j = await Ways.join((await w.call(who)), { code: codes[0].join_code });
     if (j.status !== 200) notes.push(`${who} didn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
   }
 

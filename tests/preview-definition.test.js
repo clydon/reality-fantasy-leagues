@@ -129,3 +129,25 @@ test("the gallery's game as set (its rules) builds the same preview, and rules t
   assert.throws(() => Def.build(season(), { base: "pool", spec: { get: { by: "nothing-like-this" } }, seed: 7 }), code("preview-game"));
   assert.throws(() => Def.build(season(), { base: "pool", spec: [1, 2], seed: 7 }), code("preview-game"));
 });
+
+test("a season on its own researched rulebook plays, by its own moments and exits (no built-in format)", () => {
+  const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
+  const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
+  const { typical } = require("../tools/gameplay-bench/preview/preview.cjs");
+  const compiled = compileRulebook(rulebookFor("traitors").blocks, { reader: "research", id: "made-test-castle" });
+  assert.deepEqual(compiled.problems, []);
+  const made = { ...season({ format: "made-test-castle" }), real: [] };
+  const ask = (x) => Def.verdict(Def.build(x, { base: "outlast", gameId: "g", seed: 7 }));
+  assert.equal(ask(made).ok, false, "a show with no built-in format and no rulebook still says so");
+  const own = { ...made, rulebook: { data: compiled.data, reader: "research" } };
+  assert.deepEqual(ask(own), { ok: true, why: null, gaps: [] });
+  const [played] = typical(Def.build(own, { base: "outlast", gameId: "g", seed: 7 }), 1, 7, Def.resultsFor(own), "alex");
+  assert.equal(played.error, undefined);
+  assert.equal(played.tables.g.length, 4);
+});
+
+test("a what-if's couch is its own: the first of them is the viewer", () => {
+  const d = Def.build(season(), { base: "outlast", gameId: "g", seed: 7, people: [{ id: "ann", name: "Ann" }, { id: "bo", name: "Bo" }] });
+  assert.equal(d.situation.viewerId, "ann");
+  assert.deepEqual(d.world.people.map((x) => x.name), ["Ann", "Bo"]);
+});

@@ -28,7 +28,7 @@ test("held, and leading", () => {
 
 test("a bench player who outscored a starter takes the points' place; the gap stays", () => {
   const w = teamNightWords(part(field(row("Alex", at(2, 30), at(3, 38), true))), 6, { bench: { name: "Jenna", points: 9, gain: 3 } });
-  assert.deepEqual(w, { head: "down to tied 3rd", body: "Starting Jenna would've passed Jordan" });
+  assert.deepEqual(w, { head: "down to tied 3rd", body: "Starting Jenna would've put you 1st" });
   // A bench that wouldn't have moved you up isn't news.
   const small = teamNightWords(part(field(row("Alex", at(2, 30), at(3, 38), true))), 6, { bench: { name: "Danny", points: 0.5, gain: 0.5 } });
   assert.equal(small.body, "+8 points · 2 points behind Jordan");
@@ -41,8 +41,8 @@ test("head to head: the week's game, then where it left you and the record", () 
 
 test("a whole team: one of yours going home leads", () => {
   const game = { leagueId: "L", gameName: "Couch Cup", gameType: "", title: "You lost Ori", line: "", faces: [{ name: "Ori", fate: "out" }] };
-  const w = teamNightWords(part(field(row("Alex", at(2, 26), at(3, 27), true)), { game }), 6);
-  assert.deepEqual(w, { head: "Ori went home", body: "Down to tied 3rd · 3 points behind Riley" });
+  const w = teamNightWords(part([row("Jordan Ames", at(1, 30), at(1, 40)), row("Riley Cho", at(3, 25), at(2, 30)), row("Alex", at(2, 26), at(3, 27), true)], { game }), 6);
+  assert.deepEqual(w, { head: "Ori went home", body: "Down to 3rd · 3 points behind Riley in 2nd" });
 });
 
 test("Knockouts: you cut, or another cut", () => {
@@ -54,6 +54,8 @@ test("Knockouts: you cut, or another cut", () => {
 test("a game whose lead counts something else says its own", () => {
   const p = part(field(row("Alex", at(3, 1), at(2, 2), true)).map((r) => (r.you ? r : { ...r, after: { ...r.after, total: r.after.total > 35 ? 3 : 1 } })));
   assert.deepEqual(teamNightWords(p, 6, { lead: { module: "weeks-won" }, values: new Map([["Jordan Ames", 3], ["Alex", 2], ["Riley Cho", 1]]) }), { head: "up to 2nd", body: "2 episodes won · Jordan has 3" });
+  // A sport's counts weeks (nightOf's `parts`).
+  assert.deepEqual(teamNightWords(p, 6, { lead: { module: "weeks-won", parts: ["week", "weeks"] }, values: new Map([["Jordan Ames", 3], ["Alex", 1], ["Riley Cho", 0]]) }), { head: "up to 2nd", body: "1 week won · Jordan has 3" });
 });
 
 test("nothing before a point, and nothing for a watcher", () => {

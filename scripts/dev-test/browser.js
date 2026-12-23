@@ -62,6 +62,8 @@ function findChrome() {
 // (check-new-tour.js).
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
+// TEXT=2 (the phone's text size at 200%, as Android's and Safari's setting scales every size, px ones too), for any script that opens a
+// page here (lane 7 part 19).
 // SIGN_IN_RETRY=1: a production server's sign-in limit (three every ten seconds) is waited out, for a check that signs in often.
 // `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
 // `quiet` (what open gives back): waits until the page's own reads are in, and none has gone out for half a second. `patient: true`: every click
@@ -69,7 +71,7 @@ function findChrome() {
 // after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
 // `beside: true`: a show's Episodes tab draws the episodes either side of the one it's on, for a swipe to bring in, as it does for people. A check
 // that isn't about the swipe has the one page to itself (the gys_beside=off cookie), so each thing on it is there once.
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false } = {}) {
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1" } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -82,6 +84,18 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     ...(phone && fs.existsSync(phone) ? { storageState: phone } : {}),
   });
   await motionTools.install(context, { mode: motion, watch });
+  if (process.env.TEXT)
+    await context.addInitScript((k) => {
+      const size = () => {
+        if (document.getElementById("zt-text-size") || !document.head) return;
+        const s = document.createElement("style");
+        s.id = "zt-text-size";
+        s.textContent = `html { -webkit-text-size-adjust: ${k * 100}% !important; text-size-adjust: ${k * 100}% !important; }`;
+        document.head.appendChild(s);
+      };
+      size();
+      document.addEventListener("DOMContentLoaded", size);
+    }, Number(process.env.TEXT));
   // Shot hygiene (the main session, 2026-12-21): Next's dev indicator (the "N" button, its portal) never shows in a frame. Added to
   // every document the context opens, so it outlives a navigation (a style added to the first page alone is lost on the next).
   await context.addInitScript(() => {
@@ -95,6 +109,11 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hide);
     else hide();
   });
+  // Start a game opens on one game already made, its first move the start (first-card-shape.md); a check that taps through the gallery and
+  // Start it gets those (the page reads this note, bold-sheet.tsx), unless it's about the front (START_FRONT=1, or `front: true`).
+  if (!front) await context.addInitScript(() => { try { localStorage.setItem("gys_start", "gallery"); } catch {} });
+  // A replayed game is in a made-up league (football/zt-live) with real players: their real pictures.
+  await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", `headshots/${process.env.ZT_SPORT || "nfl"}/`) }));
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
   if (!beside) await context.addCookies([{ name: "gys_beside", value: "off", url: BASE }]);
@@ -149,7 +168,12 @@ function patientOn(page, quiet) {
   if (!locator.click.patient) {
     const click = locator.click;
     locator.click = async function (...a) {
-      await PATIENT.get(this.page())?.();
+      const quiet = PATIENT.get(this.page());
+      if (quiet) {
+        // There first (a page just opened hasn't asked for anything yet), then its reads in, and half a second after them.
+        await this.first().waitFor({ state: "attached", timeout: a[0]?.timeout ?? 30000 }).catch(() => {});
+        await quiet();
+      }
       return click.apply(this, a);
     };
     locator.click.patient = true;
@@ -259,4 +283,20 @@ async function openFold(page, id) {
   await page.waitForFunction((i) => document.querySelector(`[data-fold="${i}"]`)?.getAttribute("data-open") === "open", id, { timeout: 5000 });
 }
 
-module.exports = { open, api, launch, BASE, openFold, finger };
+/** On through a reveal: a tap at the top edge of its stage ([data-stage]), never its middle, where "Your night" has a line a game, each a
+ *  button that opens that game's slide (src/new/show/your-night.tsx). `x`: how far across; the left (0.1) goes back one. */
+async function tapStage(stage, x = 0.7) {
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("no reveal stage to tap");
+  await stage.click({ position: { x: Math.round(box.width * x), y: 8 } });
+}
+
+/** Channels draws the show either side of the one on screen as well (hub/channels/channels.tsx `data-beside`): what's looked for on this page by a
+ *  mark of its own (`[data-act]`, `[data-where] …`) is the one on screen's. */
+function onScreen(page) {
+  const all = page.locator.bind(page);
+  page.locator = (sel, o) => all(typeof sel === "string" ? sel.replace(/^((?:\[data-[^\]]+\])+)(?=$|[ :,>])/, "$1:not([data-beside] *)") : sel, o);
+  return page;
+}
+
+module.exports = { onScreen, open, api, launch, BASE, openFold, finger, tapStage };

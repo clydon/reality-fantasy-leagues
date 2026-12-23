@@ -1,7 +1,9 @@
 import type { Race } from "@/lib/sports/race";
+import { weekFor } from "../sports/categories-view";
 import type { GameView, TableRow } from "./game-view";
 import { leadOf } from "./modules";
 import { playoffRun, roundName, runTail } from "./playoff-runs";
+import { teamNamed } from "./people-named";
 
 // How a game was won, as one picture and one line, for the reveal's end slides (lane 8 part 2): the season's race for points, lives lost
 // for a pool, the bracket for a head to head's playoffs, the bank's curve for bets, right calls a night for a game of questions. The line
@@ -54,10 +56,12 @@ export interface StoryWords {
   last: string | null;
   /** What an episode is ("episode", "week"). */
   each: string;
+  /** The playoffs' last round, in a sentence ("the final"; a sport's is "the championship", never "the final", which reads as a game's). */
+  final: string;
   /** From its first episode to its last: "all season", or "all the way" for a game that ends before the season does. */
   whole?: string;
 }
-const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode", whole: "all season" };
+export const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode", final: "the final", whole: "all season" };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.051;
 const first = (s: string) => String(s ?? "").split(" ")[0];
@@ -92,6 +96,12 @@ export function leadTurn(seats: { id: string; name: string }[], totals: Record<s
   const ahead = seats.filter((s) => near(at(s.id, since - 1), top(since - 1)));
   if (ahead.length <= 2 && ahead.every((s) => led(s.id) * 2 > since - started)) return { words: `${names(ahead)} led until ${until(since)}`, who: ahead.map((s) => s.id) };
   return { words: `${won} went in front in ${until(since)}`, who: winners };
+}
+
+/** Where a race's plot starts: at 0, but where every total sits well above it (banks from 500) or one goes well under. */
+export function raceFloor(all: number[], floor = 0): number {
+  const [min, max] = [Math.min(floor, ...all), Math.max(floor, ...all)];
+  return min > max / 2 ? Math.floor(min / 50) * 50 : min < -max / 20 ? min : 0;
 }
 
 /** Each seat's running total an episode, brought to the table's own: a bank's start added (the same for everyone), a seat cut held where
@@ -186,10 +196,7 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
   const squares = (r: TableRow) => new Map((g.plays.rows[r.playerId] ?? []).map((x) => [x.episode, x]));
 
   const race = (totals: Record<string, number[]>, eps: number[], caption: string, unit: string, floor = 0): StoryPicture => {
-    // The plot starts at 0, but where every total sits well above it (banks from 500) or one goes well under.
-    const all = Object.values(totals).flat();
-    const [min, max] = [Math.min(floor, ...all), Math.max(floor, ...all)];
-    const low = min > max / 2 ? Math.floor(min / 50) * 50 : min < -max / 20 ? min : 0;
+    const low = raceFloor(Object.values(totals).flat(), floor);
     return {
       kind: "race",
       caption,
@@ -242,9 +249,9 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
         caption: "The playoffs",
         rounds: po.bracket
           .filter((r) => r.played)
-          .map((r, i) => ({ name: roundName(i + 1, po.rounds), games: r.games.map((x) => ({ a: sideOf(x.a, x.aPoints), b: sideOf(x.b, x.bPoints), winner: sideOf(x.winner, null)?.id ?? null })) })),
+          .map((r, i) => ({ name: roundName(i + 1, po.rounds).replace(/^Final$/, cap(w.final.replace(/^the /, ""))), games: r.games.map((x) => ({ a: sideOf(x.a, x.aPoints), b: sideOf(x.b, x.bPoints), winner: sideOf(x.winner, null)?.id ?? null })) })),
       },
-      turn: !top || !run ? null : { words: best === po.champion ? `${top.name} had the best record too` : `${top.name} had the best record, then ${run.how === "lost" ? "lost the final" : `went ${runTail(run)}`}`, who: [top.id] },
+      turn: !top || !run ? null : { words: best === po.champion ? `${top.name} had the best record too` : `${top.name} had the best record, then ${run.how === "lost" ? `lost ${w.final}` : `went ${runTail(run)}`}`, who: [top.id] },
     };
   }
 
@@ -336,8 +343,34 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
     return { picture: race(wins, episodes, `Wins after each ${w.each}`, "Wins"), turn: drawn(leadTurn(named, wins, episodes, winnerIds, w)) };
   }
 
+  // A sport's categories, head to head: the categories won decide it, a tie a half (sports/race.ts raceMeasure, the season graph's own
+  // rule), never its points, which are zeros; roto's points are roto points.
+  const cats = g.categories?.by === "categories" ? g.categories : null;
+  if (cats && episodes.length >= 2) {
+    const won = Object.fromEntries(
+      rows.map((r) => {
+        let run = 0;
+        return [r.playerId, episodes.map((n) => ((x) => (run += x ? x.won + x.tied / 2 : 0))(weekFor(cats, r.playerId, n)))];
+      })
+    );
+    return { picture: race(won, episodes, `Categories won after each ${w.each}`, "Categories won"), turn: drawn(leadTurn(named, won, episodes, winnerIds, w)) };
+  }
+
+  // Roto: everyone's points as they stood after each week (they rise and fall: a category taken is another's lost).
+  const rotoBy = g.categories?.by === "roto" ? (g.categories.rotoBy ?? []).filter((x) => episodes.includes(x.episode)) : [];
+  if (rotoBy.length >= 2) {
+    const at = rotoBy.map((x) => x.episode);
+    const stood = Object.fromEntries(rows.map((r) => [r.playerId, rotoBy.map((x) => x.totals[r.playerId] ?? 0)]));
+    return { picture: race(stood, at, `Roto points after each ${w.each}`, "Roto points"), turn: drawn(leadTurn(named, stood, at, winnerIds, w)) };
+  }
+
   const plain = (): WonStory => ({
-    picture: { kind: "bars", caption: lead === "worth" ? "What each team was worth" : "Points", unit: lead === "worth" ? "worth" : "points", rows: rows.map((r) => ({ ...seat(r), total: r.total })) },
+    picture: {
+      kind: "bars",
+      caption: lead === "worth" ? "What each team was worth" : cats ? "Categories won" : g.categories?.by === "roto" ? "Roto points" : "Points",
+      unit: lead === "worth" ? "worth" : "points",
+      rows: rows.map((r) => ({ ...seat(r), total: cats && r.record ? r.record.wins + r.record.ties / 2 : r.total })),
+    },
     turn: null,
   });
   if (lead === "worth") return plain();
@@ -353,7 +386,7 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
     const line = new Map(teams.map((t) => [t.id, run.episodes.map((_, i) => t.members.reduce((s, m) => s + (run.totals[m]?.[i] ?? 0), 0) / (mean ? Math.max(1, t.members.length) : 1))]));
     if (!teams.every((t) => near(line.get(t.id)!.at(-1)!, t.points))) return plain();
     const totals = Object.fromEntries(rows.map((r) => [r.playerId, line.get(teams.find((t) => t.members.includes(r.playerId))?.id ?? "") ?? run.totals[r.playerId]]));
-    const sides = teams.map((t) => ({ id: t.id, name: t.members.includes(g.playerId) ? "Your team" : and(t.members.map((m) => first(g.table.find((r) => r.playerId === m)?.name ?? ""))) }));
+    const sides = teams.map((t) => ({ id: t.id, name: t.members.includes(g.playerId) ? "Your team" : teamNamed(t.members.map((m) => first(g.table.find((r) => r.playerId === m)?.name ?? ""))) }));
     return {
       picture: race(totals, run.episodes, `Each team's ${mean ? "average" : "points"} after each ${w.each}`, "Points"),
       turn: ((t) => t && { ...t, who: rows.filter((r) => teams.some((x) => t.who.includes(x.id) && x.members.includes(r.playerId))).map((r) => seat(r).id) })(leadTurn(sides, Object.fromEntries(line), run.episodes, teams.filter((t) => t.place === 1).map((t) => t.id), w)),
@@ -379,5 +412,6 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
         turn,
       };
   }
-  return { picture: race(run.totals, run.episodes, `${bank ? "Each bank" : "Points"} after each ${w.each}`, bank ? "Bank" : "Points", run.floor), turn };
+  const what = bank ? "Bank" : g.categories?.by === "roto" ? "Roto points" : "Points";
+  return { picture: race(run.totals, run.episodes, `${bank ? "Each bank" : what} after each ${w.each}`, what, run.floor), turn };
 }

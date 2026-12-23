@@ -19,6 +19,8 @@ export interface BotLevelWeights {
 export const LEVELS: Record<BotLevel, BotLevelWeights>;
 export const DEFAULT_LEVEL: BotLevel;
 
+/** Whether a roster's injury code rules a player out of a game (O, IR, PUP, SUSP, baseball's IL). */
+export function ruledOut(code: string | null | undefined): boolean;
 export function isBot(player: Player | null | undefined): boolean;
 export function botIds(state: LeagueState): string[];
 export function ratings(state: LeagueState, level?: BotLevelWeights): Record<string, BotRating>;

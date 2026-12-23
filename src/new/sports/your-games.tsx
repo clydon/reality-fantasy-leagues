@@ -8,8 +8,8 @@
 // matchups only the couch has a stake in fold into one line. The front page draws each matchup as its game card with what you play
 // under it (league-page.tsx); the Games tab as a compact head with its games as rows (MatchupList, below).
 
-import { useMemo, type ReactNode } from "react";
-import { ChevronRight, Gamepad2 } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Gamepad2 } from "lucide-react";
 import { useCouchGames, useCurrentCouch, useHome, useMySportsGames, type GameTimes, type JoinGame, type WeekGame } from "../data";
 import { joinable, JoinButton } from "../couch/join-game";
 import { NavLink } from "../nav";
@@ -20,7 +20,7 @@ import { moveWords } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
-import { begun, clockOf, dayOf, useGameScores, useNow, ShowButton } from "./scores";
+import { begun, clockOf, dayOf, isOn, isOver, useGameScores, useNow, ShowButton } from "./scores";
 import { finishedMoment } from "@/lib/sports/hide";
 import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useGlances, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
@@ -58,19 +58,19 @@ export type Matchup = {
   join: JoinGame[];
   team: boolean;
   couchTeam: boolean;
+  /** Its score is held: all its head says ("Started 8:15 PM"). */
+  held: string | null;
 };
 
-const isLive = (g: WeekGame, now: number) => begun(g, now) && g.state !== "post" && !g.final;
-const isOver = (g: WeekGame, now: number) => begun(g, now) && (g.state === "post" || g.final);
 const called = (g: WeekGame) => !!g.called && g.called !== "suspended";
 const matchupWords = (name: string) => (name.includes(" · ") ? name.slice(name.indexOf(" · ") + 3) : name);
-const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, kickoff: j.kickoff ?? null, event: j.event ?? null });
+const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, event: j.event ?? null });
 const matchupKind = (j: JoinGame) => joinName(j).split(" · ")[0];
 
 /** A team's game this week: on now, else its next, else its last (league-page.tsx's weekGameOf, for a matchup). */
-function teamGame(team: string, games: WeekGame[], now: number): WeekGame | null {
+function teamGame(team: string, games: WeekGame[], now: number, held: (g: WeekGame) => boolean): WeekGame | null {
   const its = games.filter((g) => g.sides.some((s) => s.id === team) && !called(g));
-  return its.find((g) => isLive(g, now)) ?? its.find((g) => !begun(g, now)) ?? its.filter((g) => begun(g, now)).pop() ?? null;
+  return its.find((g) => isOn(g, held(g), now)) ?? its.find((g) => !begun(g, now)) ?? its.filter((g) => begun(g, now)).pop() ?? null;
 }
 
 /** The couch's games in this league you could join: with someone in them besides their maker, and those only their maker plays. */
@@ -99,10 +99,11 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   const upcoming = useUpcomingGames(league, lnow);
   const { teams, meId } = useTableTeams(league);
   const toJoin = useCouchToJoin(league);
+  const scores = useGameScores();
   const rows: Row[] = yours.map(({ g, seasonId }) => {
     const m = moveOf(g.leagueId);
     const t = (mine?.times ?? []).find((x) => x.leagueId === g.leagueId);
-    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, kickoff: t?.next ?? null, event: t?.event ?? null }, now);
+    const name = sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: t?.event ?? null });
     const pick = t?.event ? ((mine?.games ?? []).find((x) => x.event === t.event && x.leagueId === g.leagueId)?.pick ?? null) : null;
     return {
       leagueId: g.leagueId,
@@ -121,7 +122,7 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
     let m = groups.get(event);
     if (!m) {
       const g = byId.get(event) ?? null;
-      m = { event, g, title: g ? `${g.sides[0].short} at ${g.sides[1].short}` : words, at: g?.at ?? at, live: false, over: false, mine: [], join: [], team: false, couchTeam: false };
+      m = { event, g, title: g ? `${g.sides[0].short} at ${g.sides[1].short}` : words, at: g?.at ?? at, live: false, over: false, mine: [], join: [], team: false, couchTeam: false, held: null };
       groups.set(event, m);
     }
     return m;
@@ -131,13 +132,17 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
     if (r.t?.event) get(r.t.event, matchupWords(r.name), r.t.next).mine.push(r);
     else longer.push(r);
   }
+  const heldGame = (g: WeekGame) => {
+    const s = scores({ id: g.id, league, at: g.at, state: g.state, final: g.final });
+    return s.started && !s.open;
+  };
   const followed = teams.filter((t) => t.followers.some((f) => f.id === meId));
   for (const t of followed) {
-    const g = teamGame(t.id, week.games, now);
+    const g = teamGame(t.id, week.games, now, heldGame);
     if (g) get(g.id, "", g.at).team = true;
   }
   for (const t of teams.filter((x) => !followed.includes(x))) {
-    const g = teamGame(t.id, week.games, now);
+    const g = teamGame(t.id, week.games, now, heldGame);
     if (g) get(g.id, "", g.at).couchTeam = true;
   }
   // The couch's games on one matchup with someone in them besides their maker (one person's games fold into Playing alone, on the
@@ -145,11 +150,19 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   for (const j of toJoin.shared) if (j.event) get(j.event, matchupWords(joinName(j)), j.kickoff ?? null).join.push(j);
   for (const m of groups.values()) {
     if (m.g) {
-      m.live = isLive(m.g, now);
-      m.over = isOver(m.g, now);
+      m.live = isOn(m.g, false, now);
+      m.over = begun(m.g, now) && !m.live;
     } else {
       m.live = m.mine.some((r) => !!r.t?.live.includes(m.event));
       m.over = !m.live && m.mine.length > 0 && m.mine.every((r) => !!r.t?.ended);
+    }
+    // Its score held: where it's listed goes by the clock, never by its ending (its move from Live now to Results said it was over).
+    const at = m.g?.at ?? m.at ?? m.mine.find((r) => r.t?.at)?.t?.at ?? null;
+    const s = at && (m.live || m.over) ? scores(m.g ? { id: m.g.id, league, at, state: m.g.state, final: m.g.final } : { id: m.event, league, at, state: "in", final: false }) : null;
+    m.held = s && s.started && !s.open ? s.when : null;
+    if (m.held) {
+      m.over = isOver({ at, state: "in", final: false }, true, now);
+      m.live = !m.over;
     }
   }
   const at = (m: Matchup) => (m.at ? Date.parse(m.at) : Infinity);
@@ -245,7 +258,7 @@ export function StakeFoot({ m, couchId, onJoin, watching }: { m: Matchup; couchI
 }
 
 /** A matchup's compact head (the Games tab): both teams' marks, the matchup, and when (Live, or its kickoff). */
-function MatchupHead({ m, league, final, held = false }: { m: Matchup; league: string; final?: ReactNode; held?: boolean }) {
+function MatchupHead({ m, league, final }: { m: Matchup; league: string; final?: ReactNode }) {
   const [away, home] = m.g?.sides ?? [];
   return (
     <div data-matchup-head={m.event} className="mt-3 flex min-h-10 items-center gap-2">
@@ -257,7 +270,9 @@ function MatchupHead({ m, league, final, held = false }: { m: Matchup; league: s
       )}
       <b className="type-head min-w-0 flex-1 truncate">{m.title}</b>
       {final ?? <small className={`flex-none text-detail ${m.live ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
-        {m.live ? (
+        {m.held ? (
+          m.held
+        ) : m.live ? (
           <span className="inline-flex items-center gap-1.5">
             <i aria-hidden className="size-[7px] rounded-full bg-live" />
             Live
@@ -269,7 +284,7 @@ function MatchupHead({ m, league, final, held = false }: { m: Matchup; league: s
         ) : null}
       </small>}
       {/* Held while it's on: Show once, on the head (part 4's check: its rows said "game score hidden" each, with no Show). */}
-      {held && !final && m.g && <ShowButton ids={[m.g.id]} league={league} name={m.title} className="-my-1" />}
+      {m.held && !final && m.g && <ShowButton ids={[m.g.id]} league={league} name={m.title} className="-my-1" />}
     </div>
   );
 }
@@ -297,7 +312,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
       second={
         <>
           {alone ? (
-            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a computer player" : `${bots} computer players`} ·` : "Just you ·"}</small>
+            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a bot" : `${bots} bots`} ·` : "Just you ·"}</small>
           ) : (
             faces && faces.length > 0 && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
           )}
@@ -366,6 +381,9 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
   );
 }
 
+/** The last game day's results the tab opens on. */
+const DONE_FEW = 3;
+
 /**
  * The Games tab's Your games here, by matchup: each matchup's head (its teams' marks, when), your games on it as rows by their kind,
  * grouped Live now, Coming up, Finished (folded); then the longer games. A matchup with only your team on it isn't listed here: the
@@ -379,6 +397,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const scores = useGameScores();
   const picks = usePushedPage("picks", PICKS_KEYS);
   const glance = useGlances(league, res, now);
+  const [allDone, setAllDone] = useState(false);
   if (!ready) return rows.length ? <div aria-busy data-your-games-loading className="mt-6 h-[150px] animate-pulse rounded-[4px] bg-card" /> : null;
   if (!rows.length) return null;
   // BACKLOG 471, 10: a game of places (a draft) being played: your place so far, or Held while its score is (the review: "Live now"
@@ -397,18 +416,20 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
       .filter((m) => m.mine.length)
       .map((m) => (
         <div key={m.event} data-matchup={m.event} className="flex flex-col">
-          <MatchupHead m={m} league={league} held={!!m.g && (() => { const s = scores({ id: m.g.id, at: m.g.at, state: m.g.state, final: m.g.final }); return s.started && !s.open; })()} />
+          <MatchupHead m={m} league={league} />
           {m.mine.map((r) => (
             // The pick is said in the row's line (game-glance.ts: "Your pick: Eagles"), so the name is the game's alone.
-            <GameRow key={r.leagueId} r={r} name={glance.has(r.leagueId) ? r.kind : stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup so={soFar(r)} />
+            <GameRow key={r.leagueId} r={r} name={glance.has(r.leagueId) ? r.kind : stakeWords(r, m.g)} meId={meId} faces={couch ? facesOf.get(r.leagueId) : undefined} bots={botsOf.get(r.leagueId) ?? 0} couch={couch} now={now} matchup so={soFar(r) ?? (m.held ? "Hidden" : null)} />
           ))}
         </div>
       ));
   const liveB = block(live);
-  // Your moves first (the part 11 check: alex's due Call it and "3 to go" sat under ten rows already settled): a matchup with a move of
-  // yours due leads Coming up, and a longer game with one leads the tab as Your move.
+  // Your moves first (the part 11 check: alex's due Call it and "3 to go" sat under ten rows already settled): a longer game or a matchup
+  // with a move of yours due leads the tab as Your move, over what's on (lane 6 part 62's critique: "It's your turn to draft" was below
+  // the first view, under seven live rows that needed nothing).
   const dueOn = (m: Matchup) => m.mine.some((r) => !!r.move);
-  const comingB = block([...coming].sort((a, b) => Number(dueOn(b)) - Number(dueOn(a))));
+  const dueB = block(coming.filter(dueOn));
+  const comingB = block(coming.filter((m) => !dueOn(m)));
   const dueLonger = longer.filter((r) => !!r.move);
   // Results (docs/design-round/sports-results-first-view.md): the newest game day's finished matchups, open, each head its final and
   // each game its outcome; the days before are on Your picks (All results).
@@ -422,7 +443,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
     const g = m.g;
     const fin = res.byId.get(m.event) ?? null;
     // Held as its game is, the week's or (a week gone by) the result's own; held too when neither is known (hide.ts finishedMoment).
-    const sc = scores(finishedMoment(g ? { id: g.id, at: g.at, state: g.state, final: g.final } : null, fin));
+    const sc = scores(finishedMoment(g ? { id: g.id, league, at: g.at, state: g.state, final: g.final } : null, fin, league));
     const held = !res.ready || !(g || fin) ? { when: "Final" } : sc.started && !sc.open ? { when: sc.when } : null;
     return (
       <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">
@@ -445,7 +466,9 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
       <PicksLine league={league} lnow={lnow} onOpen={() => picks.show()} />
       <YourPicksPage league={league} lnow={lnow} open={picks.open} onClose={picks.close} />
       <LongerGames rows={dueLonger} label="Your move" league={league} lnow={lnow} />
-      {(liveB.length > 0 || comingB.length > 0 || doneB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
+      {dueB.length > 0 && !dueLonger.length && <SportsLabel>Your move</SportsLabel>}
+      {dueB}
+      {(liveB.length > 0 || comingB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
       {liveB.length > 0 && (
         <>
           <GroupLabel>Live now</GroupLabel>
@@ -472,7 +495,14 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
           >
             Results
           </SportsLabel>
-          <div className="-mt-3">{doneB}</div>
+          {/* A Sunday of thirteen put what you could play next four screens down: the first few, the rest a tap on, in place. */}
+          <div className="-mt-3">{allDone ? doneB : doneB.slice(0, DONE_FEW)}</div>
+          {doneB.length > DONE_FEW && (
+            <button type="button" data-your-games-more={doneB.length - DONE_FEW} aria-expanded={allDone} onClick={() => setAllDone((a) => !a)} className="nd-press flex min-h-11 w-full items-center gap-1 text-body-small font-semibold text-muted-foreground">
+              {allDone ? "Fewer" : `${doneB.length - DONE_FEW} more results`}
+              <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${allDone ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          )}
         </section>
       )}
     </section>
@@ -484,6 +514,7 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const upcoming = useUpcomingGames(league, lnow);
   const now = useNow();
+  const scores = useGameScores();
   const byId = new Map([...week.games, ...upcoming].map((g) => [g.id, g]));
   const groups = new Map<string, JoinGame[]>();
   const other: JoinGame[] = [];
@@ -494,17 +525,20 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
   const ms: Matchup[] = [...groups.entries()]
     .map(([event, js]) => {
       const g = byId.get(event) ?? null;
+      const s = g ? scores({ id: g.id, league, at: g.at, state: g.state, final: g.final }) : null;
+      const held = !!s && s.started && !s.open;
       return {
         event,
         g,
         title: g ? `${g.sides[0].short} at ${g.sides[1].short}` : matchupWords(joinName(js[0])),
         at: g?.at ?? js[0].kickoff ?? null,
-        live: !!g && isLive(g, now),
-        over: !!g && isOver(g, now),
+        live: !!g && isOn(g, held, now),
+        over: !!g && isOver(g, held, now),
         mine: [],
         join: js,
         team: false,
         couchTeam: false,
+        held: held ? s!.when : null,
       };
     })
     .sort((a, b) => (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity));

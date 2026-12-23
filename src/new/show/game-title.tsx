@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useTitleStep } from "../ui/title-card";
 
 // A game's title card on its own page (docs/PLAN-start-a-game-redo.md B1; docs/design-round/b1-title-card-spec.md, Intent;
@@ -13,7 +13,7 @@ import { useTitleStep } from "../ui/title-card";
 // screen, the card is the game's introduction). No state (no record, place or "Final"), so it can't spoil; not a control. When its
 // name scrolls under the top, the page's bar takes the name (`onAway`), so the name is on screen once.
 
-export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: { kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void; line?: string | null; steps?: number[] }) {
+export function GameTitleCard({ kicker, name, sentence, onAway, line, steps, aside = null }: { /** Empty: none. */ kicker: string; name: string; sentence: string | null; onAway?: (away: boolean) => void; line?: string | null; steps?: number[]; /** Beside the name (a one-matchup game's people: sports/one-matchup.tsx). */ aside?: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   const size = useTitleStep(ref, name, steps);
   useEffect(() => {
@@ -26,12 +26,17 @@ export function GameTitleCard({ kicker, name, sentence, onAway, line, steps }: {
   }, [onAway]);
   return (
     <hgroup data-game-card className="relative px-4 pb-3 pt-1">
-      <p data-game-kicker className="type-kicker truncate text-foreground">
-        {kicker}
-      </p>
-      <h1 ref={ref} data-game-card-name className="type-title mt-1 break-words" style={{ fontSize: size }}>
-        {name}
-      </h1>
+      {kicker && (
+        <p data-game-kicker className="type-kicker truncate text-foreground">
+          {kicker}
+        </p>
+      )}
+      <div className={aside ? "flex items-end justify-between gap-3" : ""}>
+        <h1 ref={ref} data-game-card-name className="type-title mt-1 min-w-0 break-words" style={{ fontSize: size }}>
+          {name}
+        </h1>
+        {aside}
+      </div>
       {/* The game's ask, under the name (glance.ts askLine: "4 questions an episode"; any other game its kind, "Lineup · points"). */}
       {line && (
         <p data-game-kind className="type-sub mt-2 leading-[inherit] text-muted-foreground">

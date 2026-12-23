@@ -262,7 +262,7 @@ function PlayerRow({ p, as, going }: { p: MatchupPlayer; as?: string; going: boo
       <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-full bg-secondary object-cover object-top text-row" />
       <span className="min-w-0 flex-1">
         <b className="block truncate text-row font-semibold">
-          {surname(p.name)}
+          {surname(p.name, p.last)}
           {p.jersey ? <span className="type-num ml-1 font-normal text-muted-foreground">#{p.jersey}</span> : null}
         </b>
         <span className="block text-detail text-muted-foreground">{as ?? p.position ?? ""}</span>

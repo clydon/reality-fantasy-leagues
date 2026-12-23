@@ -60,8 +60,8 @@ export function Channels({ st, onStart, start, onYellow, onSeen }: { st: Stage; 
         {/* The poster that's lit already: a second tap goes in. */}
         <Row st={st} chans={chans} i={i} go={(n) => (n === i ? router.push(c.kind === "team" ? paths.matchup("football/nfl", c.game) : paths.show(c.w.id)) : go(n))} />
       </section>
-      {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
-      <div className="relative bg-background dark:bg-transparent">
+      {/* The page under the picture: the light still falls on it. */}
+      <div className="relative">
         <LeagueLine st={st} />
         <Everyone st={st} />
         <Life st={st} skip={st.hot ? [st.hot.key] : []} />

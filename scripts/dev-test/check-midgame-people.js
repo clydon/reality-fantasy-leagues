@@ -13,7 +13,8 @@
 //             phone, double every time; casey with points turned off; sam from the half, half each time; then riley, 20 minutes behind, at every
 //             break. Each phone's bank, and everyone's at that phone's moment, against this file's own sum
 //   twelve    the same with twelve on the couch: the table, the end, and a graphic with eleven others' answers
-//   rules     the route's own: more than there is, two phones at once, a changed answer, a moment behind, made-up odds, a result put right
+//   rules     the route's own: more than there is, two phones at once, a changed answer, a moment behind, made-up odds, a result put right,
+//             an answer to a break long gone from a phone that's had the game live since
 //   nba, nhl  (others: both) a game of theirs: nothing asks, nothing's read, the switch isn't there, no errors
 //   cost      five minutes at real speed with one phone live: each of its reads, how often (--minutes=5)
 //
@@ -53,6 +54,9 @@ const db = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
 const browsers = [];
 async function phone(who, w, o = {}) {
   const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: 390, height: 844, headers: w.headers, ...o });
+  // The game jumps on by minutes here, which the page takes for having been away: carry on, as somebody watching would be.
+  const on = b.page.getByRole("button", { name: /carry on live/i });
+  await b.page.addLocatorHandler(on, () => on.click());
   browsers.push(b);
   b.who = who;
   return b;
@@ -63,7 +67,7 @@ async function watch(b, w, clock = null) {
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
-  const ready = p.locator("[data-sport-chat-send]");
+  const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   await ready.or(pick).first().waitFor({ timeout: 90000 });
   if (!clock) {
@@ -108,7 +112,7 @@ const covers = (p) =>
     const plate = all ? { left: all.left, right: all.right, bottom: all.bottom, top: Math.max(all.top, el.closest("[data-mid-place]").getBoundingClientRect().top), height: all.height } : null;
     if (!plate) return { row: !!document.querySelector("[data-mid-row] [data-mid-ask]"), over: [] };
     const over = [];
-    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]", "[data-chat-filter]"])
+    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
       for (const el of document.querySelectorAll(sel)) {
         const r = el.getBoundingClientRect();
         if (r.width && r.height && r.left < plate.right - 1 && r.right > plate.left + 1 && r.top < plate.bottom - 1 && r.bottom > plate.top + 1) over.push(sel);
@@ -245,7 +249,8 @@ async function whole() {
     }
     console.log(`       asked: ${JSON.stringify(came)} of ${plan.length}`);
     await toMoment(w, w.last + 70_000);
-    await alex.page.waitForTimeout(20000);
+    // (Looked for as anybody would: past "Welcome back", which the jump brings.)
+    for (const b of here()) await there(b.page, "[data-mid-tally], [data-call-tally]", 20000);
     for (const b of here()) {
       console.log(`       ${b.who} at the end: ${(await text(b.page, "[data-mid-tally], [data-call-tally]")) || "nothing of calls"}`);
       await shot(b.page, `whole-end-${b.who}`);
@@ -280,7 +285,7 @@ async function both() {
     ok(said.length === 1 && Object.keys(said[0].said).filter((k) => !k.startsWith("bot:")).length === 2, "one call, both answers", JSON.stringify(said));
     await a.page.waitForTimeout(8000);
     for (const b of [a, r]) {
-      await b.page.locator('[data-wa-chip="calls"]').click({ timeout: 3000 }).catch(() => {});
+      await b.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 3000 }).catch(() => {});
       await b.page.waitForTimeout(600);
     }
     await shot(a.page, "both-alex-row");
@@ -516,7 +521,7 @@ async function points() {
       const [has, want] = [await bankOn(riley.page), sumOf(await betsIn(w), plan, settles, fixture.username("riley"), x.at)];
       // No game of her own here: the chip comes with her first answer.
       if (has !== want && !(has == null && want === 200)) late.push(`at ${n + 1} hers is ${has}, not ${want}`);
-      await riley.page.locator('[data-wa-chip="calls"]').click({ timeout: 800 }).catch(() => {});
+      await riley.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 800 }).catch(() => {});
       await riley.page.waitForTimeout(300);
       await shot(riley.page, `points-behind-${String(n + 1).padStart(2, "0")}`);
       // Everyone's, at her moment: her row's line has the first three.
@@ -678,6 +683,19 @@ async function rules() {
     const bots = bets.map((k) => [k.said["bot:Ada"]?.bet, k.said["bot:Max"]?.bet]);
     ok(bots.every((k) => k.every((n) => Number.isInteger(n) && n >= 0)), "alone, Ada and Max bet on each", bots.map((k) => k.join("/")).join(" "));
     ok(["bot:Ada", "bot:Max"].every((k) => sumOf(bets, plan, settles, k, Infinity) >= 0), "...and end on something", ["bot:Ada", "bot:Max"].map((k) => sumOf(bets, plan, settles, k, Infinity)).join(", "));
+    // The moment's on the phone's word, but not from someone whose phone has had the game live since (lib/sports/late.ts): the page left open on it,
+    // and an answer sent by hand for a break long gone. Refused once the plays have been out for half a minute.
+    await db.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+    const room = `/api/sports/league/chat?${new URLSearchParams({ league: w.league, couch: w.couchId, on: w.event })}`;
+    await alex.call("GET", room);
+    ok((await say(alex, d, v(d)[0], 40)).status === 200, "on it live, with nothing of the plays on that phone: on its word");
+    await alex.call("GET", `${room}&told=1`);
+    ok((await say(alex, d, v(d)[0], 40)).status === 200, "told it live, the plays only just out: a send can be that slow");
+    await new Promise((x) => setTimeout(x, 31_000));
+    await alex.call("GET", `${room}&told=1`);
+    r = await say(alex, d, v(d)[1], 40);
+    ok(r.status === 409 && /too late/i.test(r.body.error), "told it live since: neither a new answer nor another one", `${r.status} ${r.body.error ?? ""}`);
+    ok((await say(riley, d, v(d)[0], 20)).status === 200, "riley, behind and never told: still theirs to answer");
   });
 }
 
@@ -734,8 +752,8 @@ async function others(sport) {
       }
       ok(reads === 0, "nothing asks, and nothing's read for it");
       await shot(b.page, `other-${sport}`);
-      await b.page.locator("[data-chat-filter]").click();
-      await b.page.waitForTimeout(400);
+      await b.page.locator('[data-sport-door="plays"]').click();
+      await b.page.waitForTimeout(700);
       ok((await b.page.locator('[data-chat-switch="prompts"]').count()) === 0, "no switch for it");
       await shot(b.page, `other-${sport}-panel`);
       w.replay.set(w.last + 70_000);

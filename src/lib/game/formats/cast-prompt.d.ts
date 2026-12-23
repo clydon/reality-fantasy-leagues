@@ -42,12 +42,6 @@ export interface ParsedCast {
  *  with the same name isn't the answer. */
 export function buildCastPrompt(format: CastFormat, opts?: { seasonName?: string; showName?: string; year?: number | null; known?: string[] }): string;
 export function parseCastImport(raw: unknown, format: CastFormat): ParsedCast;
-export function toCastImport(parsed: ParsedCast): {
-  tribes: { name: string }[];
-  castaways: { name: string; photoUrl: string; tribeName: string | null; props: Record<string, string>; bio: CastBio | null }[];
-};
-export function toCastRoles(parsed: ParsedCast, format: CastFormat): { castaways: { name: string; role: string }[] };
-export function roleChoices(format: CastFormat): string[];
 export function cleanBio(raw: unknown, repairs: { at: string; message: string }[], at: string): CastBio | null;
 export function cleanProps(raw: unknown, props: RulebookCastProperty[], repairs: { at: string; message: string }[], at: string): Record<string, string>;
 /** What someone goes by as answered, or null where their first name says it (or it isn't stated). */

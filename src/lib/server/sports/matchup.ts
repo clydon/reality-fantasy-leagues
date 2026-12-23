@@ -275,28 +275,47 @@ export async function seasonStatuses(now: Date, only: string[] | null = null, db
   );
 }
 
-export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; now?: Date; only?: string[] } = {}): Promise<{ days: number; stored: number; finals: number; corrected: number; errors: string[] }> {
+export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; now?: Date; only?: string[] } = {}): Promise<{ days: number; stored: number; finals: number; corrected: number; errors: string[]; moved: string[] }> {
   const now = opts.now ?? new Date();
   const providers = opts.providers ?? sportsProviders();
   const errors: string[] = [];
+  // What each step moved (0480's versions), for the job's log: a season moved is every card on it made again at the next look, and which step did
+  // it every hour is what no copy of the database showed (BACKLOG 742).
+  const moved: string[] = [];
+  let was = new Map<string, string>();
+  const versions = async () => new Map((await pool.query<{ id: string; v: string }>("SELECT season_id::text AS id, v::text AS v FROM season_versions UNION ALL SELECT league_id::text, v::text FROM league_versions")).rows.map((r) => [r.id, r.v] as const));
+  const after = async (step: string) => {
+    try {
+      const is = await versions();
+      const n = [...is].filter(([id, v]) => was.get(id) !== v).length;
+      if (n) moved.push(`${step} ${n}`);
+      was = is;
+    } catch {
+      // Only for the log: the job goes on without it.
+    }
+  };
+  was = await versions().catch(() => new Map());
   // L8: each slate's games near now linked first (a makeup, a moved game), so their facts are kept below in the same run.
   try {
     errors.push(...(await syncSlates({ providers, now, only: opts.only })).errors);
   } catch (e) {
     errors.push(`slates: ${(e as Error).message.slice(0, 160)}`);
   }
+  await after("slates");
   // Step 2.7: each team's season still running, its playoff games linked as they're set, and its end once the team is out.
   try {
     errors.push(...(await growTeamSeasons({ providers, now, only: opts.only })).errors);
   } catch (e) {
     errors.push(`team seasons: ${(e as Error).message.slice(0, 160)}`);
   }
+  await after("team seasons");
   // Step 1.4: every sports season's people refilled once a day (signings, trades), anyone new into its games.
   try {
     errors.push(...(await refreshRosters({ providers, now, only: opts.only })).errors);
   } catch (e) {
     errors.push(`rosters: ${(e as Error).message.slice(0, 160)}`);
   }
+  await after("rosters");
   const { rows } = await pool.query(
     `SELECT DISTINCT ON (e.provider, e.league, e.event_id) e.provider, e.league, e.event_id, e.starts_at, e.teams IS NOT NULL AS linked, e.teams->0->>'id' AS side
        FROM season_events e
@@ -344,7 +363,9 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`moved: ${(e as Error).message.slice(0, 160)}`);
   }
+  await after("games");
   await seasonStatuses(now);
+  await after("statuses");
   // L3 parts 1 and 3: the games and events just final, their counts saved with them (finals.ts).
   // Step 1.2: and kept finals read again, a changed one (a correction) kept anew.
   let finals = 0;
@@ -357,6 +378,7 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`finals: ${(e as Error).message.slice(0, 160)}`);
   }
+  await after("finals");
   // Lane 6 (BACKLOG 590 (a)): a game of picks told at its last final, once graded (game-pushes.ts: loaded here, as it reads whole
   // games, so a check that loads this module for its matchups never loads the game engine's reads).
   try {
@@ -378,7 +400,15 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`pick pushes: ${(e as Error).message.slice(0, 160)}`);
   }
-  return { days: Math.min(days.size, MAX_DAYS), stored, finals, corrected, errors };
+  // And a lineup that needs you before its next lock (lineup-pushes.ts, lane 6 part 56: an empty slot, a bye, a starter ruled out).
+  try {
+    const { pushSportsLineups } = await import("./lineup-pushes");
+    await pushSportsLineups({ now });
+  } catch (e) {
+    errors.push(`lineup pushes: ${(e as Error).message.slice(0, 160)}`);
+  }
+  await after("pushes");
+  return { days: Math.min(days.size, MAX_DAYS), stored, finals, corrected, errors, moved };
 }
 
 /**

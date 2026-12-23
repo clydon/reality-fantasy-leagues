@@ -17,7 +17,7 @@ import { isRequired, onMovesClosed } from "./moves";
 // sheet live here; its host (moves-run.tsx MovesRun) opens each sheet.
 
 /** One move in a run: the sheet it opens. `key` is the moves list's row key, so a row starts the run at itself. */
-export type RunStep = { key: string; kind: "lineup" | "pick" | "questions" | "pickup"; leagueId: string; game: string; finale?: boolean };
+export type RunStep = { key: string; kind: "lineup" | "pick" | "questions" | "pickup" | "twist"; leagueId: string; game: string; finale?: boolean };
 export type Run = { steps: RunStep[]; at: number; saved: boolean; phase: "open" | "gap" | "end"; skipped: number; ep: number | null };
 
 let run: Run | null = null;
@@ -63,7 +63,7 @@ export function runSteps(show: ShowData): RunStep[] {
   }
   for (const m of show.moves.filter(isRequired)) {
     if (named.has(m.leagueId) && ["lineup", "pick", "questions"].includes(m.kind)) continue;
-    const kind = m.kind === "pickup" ? "pickup" : m.kind === "questions" ? "questions" : null;
+    const kind = m.kind === "pickup" || m.kind === "twist" || m.kind === "questions" ? m.kind : null;
     if (!kind) continue;
     out.push({ key: `${m.kind}:${m.leagueId}:${m.episode ?? ""}`, kind, leagueId: m.leagueId, game: m.leagueName, at: m.deadline ? Date.parse(m.deadline) : Infinity });
   }
@@ -99,7 +99,7 @@ const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(pre
 const sheetOf = (s: RunStep) => (s.kind === "lineup" || s.kind === "pick" ? "moves" : s.kind);
 
 /** The step's sheet closed: saved, the next one (after the gap); else the run ends. `which`: the sheet that closed. */
-export function runClosed(which: "moves" | "questions" | "pickup") {
+export function runClosed(which: "moves" | "questions" | "pickup" | "twist") {
   if (!run || run.phase !== "open") return;
   const step = run.steps[run.at];
   if (!step || sheetOf(step) !== which) return;
@@ -133,11 +133,12 @@ function skip() {
 }
 
 /** The run's line in a sheet, under its title: where you are and what's next. Nothing outside a run. */
-export function RunBar({ sheet }: { sheet: "moves" | "questions" | "pickup" }) {
+export function RunBar({ sheet }: { sheet: "moves" | "questions" | "pickup" | "twist" }) {
   const r = useRun();
   if (!r || r.phase === "end") return null;
   const step = r.steps[r.at];
-  if (!step || sheetOf(step) !== sheet) return null;
+  // One move is no run: "1 of 1 · Last one" over it said nothing.
+  if (!step || sheetOf(step) !== sheet || r.steps.length < 2) return null;
   const next = r.steps[r.at + 1] ?? null;
   return (
     <div data-run-bar={`${r.at + 1}/${r.steps.length}`} className="flex min-h-9 items-center gap-2.5 px-4 pb-2">

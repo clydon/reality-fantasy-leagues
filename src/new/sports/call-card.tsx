@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
+import { Check, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions, useMidCalls } from "../data";
+import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
 import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
 import { toast } from "../ui/toast";
-import { tableOf } from "@/lib/sports/call-points";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
-import { usePointsSwitch } from "./midgame/switches";
 
 // A call in the chat (docs/PLAN-make-a-game.md step 5; the journey's "Calls go into the chat"): a call made on the game (Make a
 // game's Call it) is a game of one question on the couch, and its line in the chat is this card. The question, its answers as
@@ -276,13 +274,13 @@ export function CallCard(p: {
                 style={nudge?.value === o.value ? { animation: "nd-nudge 180ms cubic-bezier(.2,.8,.3,1)" } : undefined}
                 onAnimationEnd={() => setNudge(null)}
                 className={`nd-press relative flex items-center text-left disabled:opacity-100 ${open ? `min-h-12 gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""}` : `h-7 gap-1 rounded-[4px] text-[13.5px] font-semibold ${side ? "pl-0.5 pr-1.5" : "px-1.5"}`} ${
-                  on ? "bg-foreground text-background" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
+                  on ? "chosen" : won ? (open ? "bg-secondary" : "text-good") + " outline-[1.5px] -outline-offset-[1.5px] outline-good" : open ? "outline-1 -outline-offset-1 outline-edge" : ""
                 } ${!open && !on && !won ? "text-muted-foreground" : ""}`}
               >
                 {side && <TeamMark abbr={side.abbr} color={side.color} size={open ? "sm" : "xs"} className={open ? "" : "scale-[.85]"} team={`team:${p.league}:${side.id}`} />}
                 {/* Three across, a side's mark says it (a name cut to "Ca…" said nothing); its name stays for a screen reader. */}
                 <span className={across ? "sr-only" : open ? "min-w-0 flex-1 truncate" : "whitespace-nowrap"}>{o.label}</span>
-                {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] ${on ? "" : "text-good"}`} aria-label="What happened" />}
+                {won && <Check className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3] text-good`} aria-label="What happened" />}
                 {lost && <Cross className={`${open ? "size-4" : "size-3.5"} flex-none stroke-[3]`} aria-label="Not this time" />}
                 {faces.length > 0 && !won && !lost && (
                   <span className="flex flex-none -space-x-1" aria-label={faces.map((f) => (f.you ? "You" : f.name)).join(", ")}>
@@ -350,7 +348,7 @@ export function CallFace(p: {
           const side = p.sides.find((x) => x.id === o.value) ?? null;
           const across = !!side && p.options.length === 3;
           const on = p.mine === o.value;
-          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""} ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`;
+          const cls = `relative flex min-h-12 items-center gap-2 rounded-[6px] px-2.5 text-row font-bold ${across ? "justify-center" : ""} ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`;
           const inner = (
             <>
               {side && <TeamMark abbr={side.abbr ?? null} color={side.color ?? null} size="sm" team={`team:${p.league}:${side.id}`} />}
@@ -376,9 +374,12 @@ export function CallFace(p: {
 /** The night's calls on this game, added up (step 5: "Calls tonight: Andrew 4, You 3"): each person's points across the calls. */
 export function CallTally({ rows, label = "Calls tonight:" }: { rows: { name: string; you: boolean; points: number }[]; label?: string }) {
   if (!rows.length) return null;
+  // One line: past four, you, then whoever has the most, then how many more (lane 6 part 65: twelve ran off it without you).
+  const shown = rows.length > 4 ? [...rows.filter((r) => r.you), ...rows.filter((r) => !r.you)].slice(0, 3) : rows;
   return (
     <p data-call-tally className="mx-3 mb-2 truncate text-detail text-muted-foreground">
-      <b className="font-bold text-foreground">{label}</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      <b className="font-bold text-foreground">{label}</b> {shown.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      {rows.length > shown.length ? ` · ${rows.length - shown.length} more` : ""}
     </p>
   );
 }
@@ -409,75 +410,4 @@ export function rightOf(q: { line?: unknown; verdict?: { state: string; right?: 
   if (v?.state !== "known") return null;
   if (!v.right?.length && typeof v.value === "number" && typeof q?.line === "number") return [v.value > q.line ? "over" : "under"];
   return (v.right ?? []).map(String);
-}
-
-/**
- * The game's calls outside the chat (BACKLOG 308; docs/design-round/call-elsewhere-journey.md): one row on the game's sheet, never a
- * row a call. A call just made that you're not in leads ("Alex's call · 1 min ago", its question: Call it); else how many tonight and
- * the tally. Held from you (scores hidden, behind, a final you haven't seen), only how many: nothing of how they went. A tap opens the
- * watch along, where the cards are.
- */
-export function CallsRow(p: { couchId: string | null; league: string; event: string; held: boolean; over: boolean; onOpen: (live: boolean) => void }) {
-  const { calls, viewOf } = useGameCalls(p.couchId, p.league, p.event);
-  const mids = useMidCalls(p.couchId, p.league, p.event).data?.calls ?? [];
-  const [points] = usePointsSwitch();
-  // Everyone's points and right ones, counted as the watch along counts them.
-  const table = tableOf(
-    mids.map((c) => ({ right: c.came ? [c.came] : null, off: c.came === "off", at: c.at, odds: c.make.odds ?? null, settled: c.cameAt, answers: c.answers ?? [] })),
-    calls.map((c) => { const v = viewOf(c.leagueId); return { right: rightOf(v), answers: (v?.people ?? []).flatMap((x) => (typeof x.answer === "string" ? [{ who: x.userId ?? x.name, name: x.name, you: x.you, answer: x.answer }] : [])) }; })
-  );
-  const byPoints = points && table.some((r) => r.bank != null);
-  const tally = byPoints ? table.map((r) => ({ ...r, points: r.bank ?? "–" })) : table.filter((r) => r.of > 0).sort((a, b) => b.right - a.right || Number(b.you) - Number(a.you)).map((r) => ({ ...r, points: r.right }));
-  const now = useNowMinute();
-  const many = calls.length + mids.length;
-  if (!many) return null;
-  const newest = calls[calls.length - 1] ?? null;
-  // Just made, you're not in it, and the game's yours to see: Call it, straight into the watch along live (held, it waits there too).
-  const fresh = !!newest && !p.over && !p.held && !newest.you?.playing && now - newest.call!.at < 3 * 60_000 && now >= newest.call!.at;
-  const n = `${many} ${many === 1 ? "call" : "calls"}`;
-  const ago = newest ? Math.max(1, Math.round((now - newest.call!.at) / 60_000)) : 0;
-  const title = fresh ? `${newest!.call!.by}'s call · ${ago} min ago` : p.over ? n : `${n} tonight`;
-  const line = fresh
-    ? newest!.call!.text
-    : p.held
-      ? "In the watch along"
-      : tally.length
-        ? tally.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")
-        : calls.some((c) => c.you?.playing) || mids.some((c) => c.mine) || !newest
-          ? "Waiting for them to play out"
-          : `${newest.call!.by}'s, in the watch along`;
-  return (
-    <button
-      type="button"
-      data-game-calls={many}
-      data-calls-state={fresh ? "fresh" : p.held ? "held" : "tally"}
-      onClick={() => p.onOpen(fresh)}
-      aria-label={`Calls on this game: ${title}. ${line}. Opens the watch along.`}
-      className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-    >
-      <span className="grid size-8 flex-none place-items-center rounded-full bg-secondary" aria-hidden>
-        <MessageCircleQuestion className="size-[18px]" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={`block truncate text-row font-semibold ${fresh ? "text-chyron-line" : ""}`}>{title}</span>
-        <span className="mt-[3px] block truncate text-detail text-muted-foreground">{line}</span>
-      </span>
-      <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
-        {fresh ? "Call it" : "Open"}
-        <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-      </span>
-    </button>
-  );
-}
-
-/** Now, to the minute (a row's "1 min ago"), read after mount. */
-function useNowMinute() {
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    tick();
-    const t = setInterval(tick, 30_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
 }

@@ -45,3 +45,10 @@ export function paceFloor(starts: { episode: number; at: string | null }[], now:
   })();
   return limit === null ? floor : Math.max(floor, limit);
 }
+
+/** The latest episode with a game begun by `now` (ms), or null while nothing has: the week someone who shows scores follows as it's
+ *  played (GhostLogic.showLive, lane 6 part 59). */
+export function paceBegun(starts: { episode: number; at: string | null }[], now: number): number | null {
+  const begun = starts.filter((s) => Number.isInteger(s.episode) && !!s.at && Date.parse(s.at) <= now).map((s) => s.episode);
+  return begun.length ? Math.max(...begun) : null;
+}

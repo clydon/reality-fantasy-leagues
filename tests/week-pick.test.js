@@ -80,3 +80,12 @@ test("the move's words: a week's picks counted by game, never one question", () 
   assert.equal(sheetMoveText({ ...base, of: 1, bank: { balance: 500, staked: 0, bonus: 100 } }), "Place your bets (100 bonus bets)");
   assert.equal(sheetMoveText({ ...base, of: 1, answered: 1, bank: { balance: 500, staked: 60, bonus: 100, left: 40 } }), "Bets placed (40 bonus bets left)");
 });
+
+test("a week's picks as they came out (lane 6 part 54: the reveal said \"Answered\"): right of picked, a called-off game in neither", () => {
+  const g = (status, a, b) => ({ status, sides: [{ id: "a", score: a }, { id: "b", score: b }] });
+  const games = new Map([["1", g("final", 27, 24)], ["2", g("final", 20, 23)], ["3", g("in", 7, 3)], ["4", g("off", 0, 0)], ["5", g("final", 10, 10)]]);
+  assert.deepEqual(W.picksRight({ 1: "a", 2: { answer: "a" }, 3: "a", 4: "a", 5: "a" }, games), { right: 1, of: 4 });
+  assert.deepEqual(W.picksRight({ 1: "a", 2: "b" }, games), { right: 2, of: 2 });
+  assert.deepEqual(W.picksRight(null, games), { right: 0, of: 0 });
+  assert.deepEqual(W.picksRight({ 1: null }, games), { right: 0, of: 0 });
+});

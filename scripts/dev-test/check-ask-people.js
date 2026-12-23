@@ -2,8 +2,9 @@
 // the read the screen's plates come from (src/lib/server/sports/pick-matchup.ts `most`: src/lib/sports/ask-people.ts), and the answers
 // that start and join the couch's game on one (src/lib/server/sports/asks.ts answerAsk). A made-up league's game three hours off, its
 // starting quarterback ruled out, its receivers too far apart to ask who has the most:
-//   the read           the back-up against the other side's starter ("Most passing yards?"), nobody for the runners, the closest two
-//                      receivers ("Who has more receiving yards?")
+//   the read           the back-up against the other side's starter ("Most passing yards?"), one runner at his own number ("Whitlow
+//                      gets 104 or more rushing yards?"), the closest two receivers ("Who has more receiving yards?")
+//   one player         answered over or under, kept at the number the screen showed, the engine's result on his yards
 //   an answer          keeps those two; a second person joins; a question that isn't asked now, a plate that's changed (someone on it
 //                      ruled out since, or the words) and a third player are refused, and nothing's made by a refusal
 //   between two        its spec names them, its page offers only them, a third player's answer there is refused
@@ -122,10 +123,10 @@ async function main() {
     // The screen's read, and each question's words and two.
     const read = async () => {
       const m = await readPickMatchup(LEAGUE, EVENT, AWAY, HOME_TEAM, opts);
-      return Object.fromEntries((m?.most ?? []).map((q) => [q.stat, { ids: q.people.map((p) => p.id), said: `${q.between ? "more" : "most"} ${q.people.map((p) => `${keyOf(p.id)} ${p.projected}`).join(" ")}` }]));
+      return Object.fromEntries((m?.most ?? []).map((q) => [q.stat, { ids: q.people.map((p) => p.id), said: `${q.between ? "more" : q.line ? `at ${q.line}` : "most"} ${q.people.map((p) => `${keyOf(p.id)} ${p.projected}`).join(" ")}` }]));
     };
     const most = await read();
-    check(JSON.stringify(Object.values(most).map((x) => x.said)) === JSON.stringify(["most qb2 206 hqb 246", "more wr1 32 hwr2 46"]), "the read: the back-up for the starter who's out; no runners (62 to 104); the closest two receivers, who has more", most);
+    check(JSON.stringify(Object.values(most).map((x) => x.said)) === JSON.stringify(["most qb2 206 hqb 246", "at 103.5 hrb 104", "more wr1 32 hwr2 46"]), "the read: the back-up for the starter who's out; the likelier runner alone (62 to 104); the closest two receivers, who has more", most);
 
     /** An answer as the screen sends it; the season's people come a moment after the game that makes the season, as in the app. */
     const ask = async (who, stat, k, plates, words) => {
@@ -140,6 +141,11 @@ async function main() {
           } else return { status: e.status ?? 500, error: e.message };
         }
       }
+    };
+    /** One player's question answered, as the screen sends it: over or under, his line and its words. */
+    const askOne = async (who, stat, answer, k, line, words) => {
+      const body = { league: LEAGUE, event: EVENT, team: HOME_TEAM, id: `line.${stat}`, answer, line, people: [espnId(k)], ask: words };
+      return answerAsk(users[who], couch, body, opts).then((a) => ({ ask: a }), (e) => ({ status: e.status ?? 500, error: e.message }));
     };
     const PASS = "Most passing yards?";
     const MORE = "Who has more receiving yards?";
@@ -157,6 +163,17 @@ async function main() {
     const a1 = await ask("ann", "PYDS", "qb2", most.PYDS.ids, PASS);
     const a2 = await ask("bo", "PYDS", "hqb", most.PYDS.ids, PASS);
     check(a2.ask?.ask === PASS && !a2.ask.between && a2.ask.answers.map((x) => keyOf(x.answer)).join() === "qb2,hqb" && a2.ask.people.map((p) => `${keyOf(p.id)} ${p.projected}`).join() === "qb2 206,hqb 246", "Most passing yards: the server's two kept with their projections, both answers in", [a1, a2]);
+
+    // One player at his own number: a pair's answer and another player are refused; the second person's words must be the couch's.
+    const RUN = "Whitlow gets 104 or more rushing yards?";
+    const bad = [await askOne("ann", "RYDS", espnId("hrb"), "hrb", 103.5, RUN), await askOne("ann", "RYDS", "over", "rb", 103.5, RUN)];
+    check(bad[0].status === 400 && bad[1].status === 409 && /number changed/.test(bad[1].error), "one player's: neither a name for an answer nor another player", bad);
+    const o1 = await askOne("ann", "RYDS", "over", "hrb", 103.5, RUN);
+    const o2 = await askOne("bo", "RYDS", "under", "hrb", 103.5, RUN);
+    const o3 = await askOne("bo", "RYDS", "under", "hrb", 104.5, "Whitlow gets 105 or more rushing yards?");
+    check(o2.ask?.ask === RUN && o2.ask.line === 103.5 && o2.ask.people.map((p) => keyOf(p.id)).join() === "hrb" && o2.ask.answers.map((x) => x.answer).join() === "over,under" && o3.status === 409, "Whitlow gets 104 or more: started, joined, another number refused", [o1, o2, o3]);
+    const own = StateLogic.gameOf((await pool.query("SELECT state FROM leagues WHERE id = $1", [o2.ask.leagueId])).rows[0].state).ask[0];
+    check(isDeepStrictEqual(own.settle, { by: "stat", stat: "RYDS", take: "value", of: espnId("hrb") }) && own.line === 103.5, "its spec names him and the line", own);
 
     // Between the two.
     const b1 = await ask("ann", "RECYDS", "wr1", most.RECYDS.ids, MORE);
@@ -179,7 +196,7 @@ async function main() {
     forgetLive();
     const next = await read();
     const kept = (await couchAsks(couch, LEAGUE, EVENT, new Date())).find((x) => x.id === "most.RECYDS");
-    check(!next.RECYDS && kept.people.map((p) => keyOf(p.id)).join() === "wr1,hwr2", "one ruled out after: nobody else is close enough to ask now, and the couch's question keeps its two", { next, kept: kept.people });
+    check(next.RECYDS?.said === "at 57.5 hte 58" && kept.people.map((p) => keyOf(p.id)).join() === "wr1,hwr2", "one ruled out after: nobody else is close enough, so the likeliest alone is asked now, and the couch's question keeps its two", { next, kept: kept.people });
 
     // The final: the tight end led with 90; of the two, 41 beats 38.
     const lines = (o = {}) => Object.fromEntries(Object.entries(P).map(([k, [id, , , , did]]) => [id, o[k] ?? did]).filter(([, l]) => Object.keys(l).length));
@@ -191,6 +208,9 @@ async function main() {
     };
     const final = await over(lines());
     check(final["most.RECYDS"] === "wr1 41" && final["most.PYDS"] === "hqb 260", "the final: more of the two (41 to 38, though another had 90); the game's most passer", final);
+    check(final["line.RYDS"] === "under 90", "90 rushing yards: 103 or fewer was right", final);
+    const more = await over(lines({ hrb: { RYDS: 104 } }));
+    check(more["line.RYDS"] === "over 104", "104 on the number: 104 or more was right", more);
     const level = await over(lines({ hwr2: { REC: 5, RECYDS: 41 } }));
     check(level["most.RECYDS"] === "wr1+hwr2 41", "level, both are right", level);
     // Seen, as a phone that's shown the score says (your mark on the season: marks.ts).

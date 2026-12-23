@@ -47,6 +47,14 @@ test("yours only, in the strip's order: live by kickoff, today's by kickoff, eac
   assert.deepEqual(ids(run(SLATE, { played })), ["pit-phi:live", "ten-dal:live", "nyj-lac:today", "jax-nyg:today", "ne-lac:next"]);
 });
 
+test("on now, a game of your own comes before one of a week's picks (the live test of 12-22)", () => {
+  const games = [game("slate-1", "STL", "TB", -0.5 * H, "in"), game("own", "TOR", "WSH", -0.2 * H, "in"), game("slate-2", "BOS", "NYI", -0.4 * H, "in")];
+  const played = { "slate-1": { seasonId: "s", episode: 1, games: 34 }, own: { seasonId: "o", episode: 9, games: 1 }, "slate-2": { seasonId: "s", episode: 1, games: 34 } };
+  assert.deepEqual(ids(run(games, { yours: [], played })), ["own:live", "slate-1:live", "slate-2:live"]);
+  // Held, the same places: where it sits says nothing of how it's going.
+  assert.deepEqual(ids(run(games, { yours: [], played, hidden: () => true })), ["own:started", "slate-1:started", "slate-2:started"]);
+});
+
 test("a game you play that isn't the next of its season, on a later day, waits", () => {
   const games = [game("a", "X", "Y", 30 * H), game("b", "X", "Y", 54 * H)];
   assert.deepEqual(ids(run(games, { yours: [], played: { a: { seasonId: "s", episode: 1 }, b: { seasonId: "s", episode: 2 } } })), ["a:next"]);
@@ -136,4 +144,14 @@ test("around the league (the Scores sheet): the other games on now, today and ju
   assert.deepEqual(out.map((x) => `${x.g.id}:${x.bucket}`), ["live:started", "final:final", "later:today"], "on now (hidden: Started), the final, later today; not the strip's own, not last week's, not Tuesday's");
   const quiet = S.aroundGames({ games: [g("tue", "2026-12-01T23:00:00Z"), g("tue2", "2026-12-01T20:00:00Z"), g("thu", "2026-12-03T23:00:00Z")], skip: new Set(), hidden: () => false, now, dayOf });
   assert.deepEqual(quiet.map((x) => `${x.g.id}:${x.bucket}`), ["tue2:next", "tue:next"], "nothing today: the next game day's, by kickoff");
+});
+
+test("a moneyline names the favourite, never by how many (the NHL live test: the strip said WSH by 155)", () => {
+  assert.equal(lineWords("WSH -155"), "WSH favored");
+  assert.equal(lineWords("NYY -120"), "NYY favored");
+  assert.equal(lineWords("LAC -3"), "LAC by 3");
+  const { lineOf } = jiti("../src/lib/sports/pick-matchup.ts");
+  const sides = [{ id: "23", abbreviation: "WSH" }, { id: "21", abbreviation: "TOR" }];
+  assert.deepEqual(lineOf({ details: "WSH -155", spread: 1.5, overUnder: 6.5 }, sides), { favorite: "23", by: null, even: false, total: 6.5 });
+  assert.deepEqual(lineOf({ details: "WSH -2.5", overUnder: 44.5 }, sides), { favorite: "23", by: 2.5, even: false, total: 44.5 });
 });

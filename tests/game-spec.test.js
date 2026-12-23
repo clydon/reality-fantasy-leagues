@@ -137,8 +137,7 @@ function roundTrip(state, label, sport) {
   // `sport`: a sport's league's page context (BACKLOG 78: a game scored by a sport's stats is checked against its sport, as the server
   // accepts it), else none.
   assert.deepEqual(G.specProblems(spec, sport), [], `${label}: its spec has no problems`);
-  // (An auction already going plays on: only starting one waits, for a screen to bid on.)
-  assert.deepEqual(G.specWaitsFor(spec).filter((w) => !(w.at.endsWith("get.order") && w.step === "later")), [], `${label}: today's engine plays it`);
+  assert.deepEqual(G.specWaitsFor(spec), [], `${label}: today's engine plays it`);
   assert.equal(G.typeOf(spec), S.getLeagueType(state).id, `${label}: the spec plays as its league type`);
   const owned = G.ownedFields(spec);
   const rebuilt = { ...state, settings: G.withSpec(omit(st, [...new Set([...owned, ...gameFields(state)])]), spec) };
@@ -168,7 +167,7 @@ test("the settings fields a spec can write are exactly what the games are made o
 // survive every write Game settings and the desk make: a whole spec (setGame, which writes only OWNED fields and drops the ones it doesn't write), and
 // each field Game settings changes one at a time (updateSettings). benchFill dropped would move a week already played.
 test("a game's settings outside its spec survive every settings write", () => {
-  const kept = { about: "Pick a lineup each week.", aboutOf: "abc123", benchFill: 4, recommended: { activeSlots: 3, benchSlots: 2 }, make: { base: "weekly-lineup" } };
+  const kept = { about: "Pick a lineup each week.", aboutOf: "abc123", benchFill: 4, recommended: { activeSlots: 3, benchSlots: 2 }, make: { base: "weekly-lineup" }, askPeople: [{ id: "espn:1", name: "A Person" }] };
   const s = made("active-roster", (st) => Object.assign(st.settings, JSON.parse(JSON.stringify(kept))));
   const spec = G.specOf(s.settings);
   const writes = [

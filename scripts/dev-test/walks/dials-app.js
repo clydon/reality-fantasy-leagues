@@ -1,4 +1,4 @@
-// Lane B round 2's paths (walks/dials.js on the mock; docs/design-round/game-page-dials.md), walked on the BUILT app (show-games-build.md,
+// Lane B round 2's paths (walked on the mock first, walks/dials.js, in git until 2026-12-23; docs/design-round/game-page-dials.md), walked on the BUILT app (show-games-build.md,
 // slice 5). Each subject is its own world in the local database:
 //   node scripts/dev-test/glance-world.js --state=<stages|bots|oneep|dials> --dress=real --live --out=.ui-atlas/glance/world-<state>.json
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/dials-app.js --base=http://localhost:3022

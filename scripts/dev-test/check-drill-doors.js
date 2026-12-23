@@ -47,7 +47,7 @@
 //   draft-blind-slot   Lineup League's blind draft: someone added to your team, then their slot opens their sheet (Take them out)
 //   draft-done-cell    the draft done ("Couch Cup is set"): a cell on the board opens their sheet ("On …'s team")
 //
-// waivers: waivers-fixture.js --ui=new as Sam (zt_wplayer, owed a replacement for Jelly), brought up here phase by phase; taken
+// waivers: waivers-fixture.js as Sam (zt_wplayer, owed a replacement for Jelly), brought up here phase by phase; taken
 // down at the end unless --keep
 //   waiver-spot        phase open: the spot plate's face (Jelly, out) opens her sheet
 //   waiver-picker-face the claim picker: a free agent's photo opens their sheet over it (Pick at its foot), the picker under it
@@ -620,7 +620,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       try {
         for (const [phase, ids] of Object.entries(WAIVERS)) {
           if (!ids.some(wanted)) continue;
-          await wfx.up(pool, [`--phase=${phase}`, "--ui=new"]);
+          await wfx.up(pool, [`--phase=${phase}`]);
           const season = (await one(`SELECT id FROM show_seasons WHERE name = 'zt-waivers' ORDER BY season_number DESC LIMIT 1`)).id;
           await as("zt_wplayer");
           const page = async () => {

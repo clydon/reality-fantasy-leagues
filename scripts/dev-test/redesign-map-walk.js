@@ -168,7 +168,7 @@ async function gameTab(c, name) {
 /** Route u: Your settings opened from Home's gear (so a step's taps count from Home). */
 async function settingsHome(c) {
   await c.home();
-  await c.tap(c.p.locator("[data-gear]").first());
+  await c.tap(c.p.locator("[data-you-door]").first());
   await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {});
   await settle(c.p, 1500);
 }
@@ -577,10 +577,10 @@ const layoutSteps = [
   { id: "show3", say: "Three games (Couch Cup, Lineup League, Pool Party) and tonight's calls", do: async (c) => { await onlyGames(SHOW3); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, "show3"); } },
   { id: "show6", say: "Six games", do: async (c) => { await onlyGames(null); await backInAt(c, 14); await c.p.waitForTimeout(9000); await chatShare(c, "show6"); } },
   { id: "pool", say: "Pool Party's chip: your pick", do: async (c) => { await c.tap(c.p.locator('[data-wa-chip][aria-label^="Pool Party"]').first()); await c.p.waitForTimeout(800); } },
-  { id: "calls", say: "The Calls chip: your call, and riley's waiting on you (Answer)", do: async (c) => { await c.tap(c.p.locator("[data-wa-chip=calls]").first()); await c.p.waitForTimeout(800); } },
-  { id: "lineup-door", say: "Lineup League's chip, then its door: the game's card in the top, the split opened for the look", do: async (c) => { await c.tap(c.p.locator('[data-wa-chip][aria-label^="Lineup League"]').first()); await c.p.waitForTimeout(500); await c.tap(c.p.locator("[data-wa-door]").first()); await c.p.waitForTimeout(1500); } },
-  { id: "tonight", say: "The bar's Tonight: tonight's moments in the top", do: async (c) => { await c.tap(c.p.locator("[data-wa-door]").first()); await c.p.waitForTimeout(600); await c.tap(c.p.locator("[data-wa-tonight]").first()); await c.p.waitForTimeout(1500); } },
-  { id: "compact", say: "The split at compact (the people row folds; the chat largest)", do: async (c) => { await c.tap(c.p.locator("[data-wa-tonight]").first()); await c.p.waitForTimeout(600); await c.p.locator("[role=separator]").first().focus(); await c.p.keyboard.press("Home"); await c.p.evaluate(() => document.activeElement?.blur()); await c.p.waitForTimeout(800); await chatShare(c, "compact"); } },
+  { id: "calls", say: "Tonight on the shelf: your call, riley's waiting on you (Answer), what's happened", do: async (c) => { await c.tap(c.p.locator("[data-wa-chip=tonight]").first()); await c.p.waitForTimeout(800); } },
+  { id: "lineup-door", say: "Lineup League's chip, then its door: the game's card in the top, the split opened for the look", do: async (c) => { await c.tap(c.p.locator('[data-wa-chip][aria-label^="Lineup League"]').first()); await c.p.waitForTimeout(500); await c.tap(c.p.locator("[data-open] [data-wa-door]").first()); await c.p.waitForTimeout(1500); } },
+  { id: "tonight", say: "Tonight's door: tonight's moments in the top", do: async (c) => { await c.tap(c.p.locator("[data-wa-chip=tonight]").first()); await c.p.waitForTimeout(600); await c.tap(c.p.locator("[data-open] [data-wa-door=tonight]").first()); await c.p.waitForTimeout(1500); } },
+  { id: "compact", say: "The shelf closed (the chat largest)", do: async (c) => { await c.p.locator("[role=separator]").first().focus(); await c.p.keyboard.press("Home"); await c.p.evaluate(() => document.activeElement?.blur()); await c.p.waitForTimeout(800); await chatShare(c, "compact"); } },
   { id: "scoring", say: "A moment being scored (Score it, \"<someone> won reward\")", do: async (c) => { await c.p.locator("[role=separator]").first().focus(); await c.p.keyboard.press("ArrowDown"); await c.p.waitForTimeout(400); await c.tap(c.p.locator("[data-score-it]").first()); await typeIt(c, `${(await castNames(c))[3]} won reward`); } },
   { id: "scored", say: "Score it tapped: the moment lands (a card in the chat, the chips it moved)", do: async (c) => { await c.tap(c.p.locator("[data-read-score]").first()); await c.p.waitForTimeout(2500); } },
   { id: "sports", say: "The sports watch along on Eagles at Jets, live (its game threads)", do: async (c) => { await layoutTakeBack(); await watchAlong(c, null); await c.p.waitForTimeout(9000); await chatShare(c, "sports"); } },
@@ -728,7 +728,7 @@ const ROUTES = {
       { id: "home-5", say: "Home", do: (c) => c.home() },
       { id: "bell", say: "Tap the bell", do: (c) => c.tap(c.p.locator("[data-bell]").first()) },
       { id: "home-6", say: "Home", do: (c) => c.home() },
-      { id: "settings", say: "Tap the gear", do: (c) => c.tap(c.p.locator("[data-gear]").first()) },
+      { id: "settings", say: "Tap your picture", do: (c) => c.tap(c.p.locator("[data-you-door]").first()) },
       { id: "home-7", say: "Home", do: (c) => c.home() },
       { id: "couches", say: "Tap the couch's name (switch couches)", do: (c) => c.tap(c.p.locator("[data-hub-couch]").first()) },
     ],
@@ -755,7 +755,7 @@ const ROUTES = {
   u: {
     title: "Your settings: from Home's gear, the first view and the whole, and each thing a person comes to change",
     steps: [
-      { id: "settings", say: "Tap the gear on Home", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-gear]").first()); await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {}); await settle(c.p, 2500); } },
+      { id: "settings", say: "Tap your picture on Home", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-you-door]").first()); await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {}); await settle(c.p, 2500); } },
       { id: "settings-down", say: "Look down Your settings", do: (c) => c.scroll(700) },
       { id: "notifications", say: "Tap Notifications", do: (c) => settingsRow(c, "notifications", /^Notifications/) },
       { id: "notifications-down", say: "Look down Notifications", do: (c) => c.scroll(700) },
@@ -960,7 +960,7 @@ const ROUTES = {
       { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },
       { id: "guide", say: "Tap On TV (the guide)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-on-tv-open]").first()); } },
       { id: "start", say: "Tap + (Start a game)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
-      { id: "settings", say: "Tap the gear", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-gear]").first()); } },
+      { id: "settings", say: "Tap your picture", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-you-door]").first()); } },
       { id: "couches", say: "Tap the couch's name (switch couches)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-hub-couch]").first()); } },
       { id: "league", say: "Tap the football card in Your shows", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-league-card]").first()); } },
       { id: "league-down", say: "Look down the league", do: (c) => c.scroll(700) },

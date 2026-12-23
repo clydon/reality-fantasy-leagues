@@ -29,8 +29,6 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
-// No embedding model for a paste here (episode_text_chunks): stubbed before the research module binds it.
-require("../../tests/harness/fake-research-db.js").stubEmbeddings();
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -64,7 +62,6 @@ const ZED = "Zed Newman";
     const couch = fx.couchId;
     const sid = fx.seasonId;
     await pool.query("UPDATE show_seasons SET results_by = 'admin' WHERE id = $1", [sid]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const q = `?couch=${couch}`;
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD });

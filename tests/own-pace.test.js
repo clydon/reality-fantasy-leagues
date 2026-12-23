@@ -33,7 +33,7 @@ function finished({ n = 10, eps = 8, people = ["ann", "bo"], bot = true } = {}) 
 }
 const ep = (s, k) => s.episodes.find((e) => e.number === k);
 
-test("paceAll: every seat, the computer player too, starts catching up at the start, its mark the episode before", () => {
+test("paceAll: every seat, a bot too, starts catching up at the start, its mark the episode before", () => {
   const s = finished();
   assert.equal(GhostLogic.ownPace(s), false);
   assert.equal(GhostLogic.anyCatchingUp(s), false);
@@ -256,6 +256,19 @@ test("sync point 1: exclusive teams draft together, the bot drafting from the ca
   assert.equal(GhostLogic.draftDone(s), true, "two each, done");
   assert.equal(ownedBy(s, "ann").length, 2);
   assert.equal(ownedBy(s, "bot").length, 2);
+});
+
+test("asking whether the draft's done writes nothing: whoever joined before it is put in its order on a copy (a page's reads share the state)", () => {
+  const s = exclusiveOutlast();
+  s.draftOrder = ["ann", "bot"];
+  s.players.push({ id: "cy", name: "cy", color: "#0f0", active: true, disabled: false });
+  assert.equal(GhostLogic.paceSeat(s, "cy"), null);
+  const freeze = (x) => {
+    if (x && typeof x === "object" && !Object.isFrozen(x)) Object.values(Object.freeze(x)).forEach(freeze);
+    return x;
+  };
+  assert.equal(GhostLogic.draftDone(freeze(s)), false);
+  assert.deepEqual(s.draftOrder, ["ann", "bot"]);
 });
 
 test("sync point 2: a waiver moment opens a week on the cast as it stood then, only once everyone's there, and settles", async () => {
@@ -517,7 +530,7 @@ test("at your own pace from an episode still to air: made and drafted as a live 
   assert.deepEqual(GhostLogic.lateWindow(s, "ann", 2, NOW), { episode: 3, epId: ep(s, 3).id, until: null });
   assert.equal(GhostLogic.lateWindow(s, "ann", 2, Date.parse(ep(s, 4).airsAt) + 1000)?.episode, 4, "the latest aired is the one open");
   assert.equal(GhostLogic.lateWindow(s, "ann", 3, NOW), null, "watched it: nothing late");
-  // Episode 3's results land: everyone, the computer player too, is catching up from it.
+  // Episode 3's results land: everyone, a bot too, is catching up from it.
   S.addElimination(s, ep(s, 3).id, s.castaways[8].id, "Voted Out");
   assert.equal(GhostLogic.settlePace(s), true);
   for (const id of ["ann", "bo", "bot"]) assert.deepEqual(S.getPlayer(s, id).lateJoin, { startEpisode: 3, catchingUp: true, seenThrough: 2 }, id);

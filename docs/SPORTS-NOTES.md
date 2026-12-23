@@ -65,8 +65,26 @@ still can't start a sports game.
   so week-view.ts `statWeeksOf` reads `ActiveRosterLogic.episodeScore` (`started` who counted, `bench` who missed), never
   `lineupFor` (empty: every point read "On bench"). The week's push tells such a game too (results.ts `week`).
 - **The watch along's games come from the matchup, not the hub** (lane 6 part 21): `/api/sports/mine` keeps one game of yours a matchup (the hub's scores strip), so anything listing your games on one matchup reads the matchup's own (`matchupCouch`, the model's `games`): the door had no card for a draft beside a Call it. And a live table read behind live on your own clock says nothing (the server's table is live; only the phone knows your moment).
+- **Holding off at your own pace** (lane 6 part 59): a seat whose people all show sports scores is moved to the week being played, as
+  showing its score moves it (sport-pace.ts `seatsShowing`, inside `keepSportPace`; the state's `paceBegun`), so `isCatchingUp` is false
+  for it and every read, push and move agrees. It's a write at the first read after a kickoff, and holding on again doesn't undo it. The
+  one read that differs is someone behind live on their own clock or as if live: season-games.ts `readHere` holds the week (`heldWeek`,
+  `heldAt`), never written. A check's world needs `hide_sports_scores` false (redesign-map-world.js `--off=alex --own`), not `--shown`.
+- **A call can be settled before the final** (lane 6 parts 40 and 60: call-settle.ts): the engine grades it only at the final, so a screen
+  that says a call while the game's on asks `callAt` with the score and each period's end (off the league's week read: a side's `by`,
+  `clock.ended`, through `endsOf`; the phone's live game: its plays), after the hold. Never infer "over" from a line score's length: the
+  period being played is in it.
+- **Showing a score rereads the screens** (part 59: scores.tsx `setShownReread`): never add a refetch beside a Show; it runs once the
+  server has it.
 - **A seat behind is told its week** (game-pushes.ts `tellWeek`): its read is the whole game's, always held, its bell turned into
   the result once its season mark passes the week (the notice's `spoils`), not by `safe.events` (showing a game isn't its reveal).
+- **Your moves read a state without box scores** (lane 6 part 57: due-moves.ts and cards.ts stamp air times, not stats), so
+  `currentEpisode` there is a sports season's first week with nothing stored, long past. What's due on a sport comes from the week's
+  own locks (sports/lineup-due.js `openWeek`), never `currentEpisode`.
+- **A lineup's reminder, and every other word that it's due, reads the live state** (lane 6 parts 56 and 57: sports/lineup-due.js), never a seat's
+  view at its mark: under rule 2 a seat behind still sets its lineup before the real kickoff. It's owed only for a problem (no lineup, an
+  empty slot, a bye or no game, a starter ruled out) and keyed by the problems told, so one is told once. db/reminders.js never read a
+  sport (airing show seasons only).
 - **The sheet's lock words come from the server**: `LineupMove.sportLock` is `kickoff` or `results`. Don't infer them from
   `games` or `eachGame`: a week's games can be unlisted (the preseason), and then the sheet fell back to a show's tile sheet and
   said "change it until you show its results".
@@ -102,6 +120,20 @@ still can't start a sports game.
   (`c_…`); a game's lines at your moment (the phone's plays, live-view.tsx) are keyed by the provider's athlete id. Read one through
   the other (asks.ts `providerIdsOf`, the matchup read's `named.lines`), never by stripping a prefix: lane 6 part 34 found every Pick
   a few pick at "0 yds" while the play said 27.
+- **A live line needs a box score.** The server keeps a game being played (live-lines.ts) only through final.ts storedGame, which
+  is null without the summary's box (its people), even with every play in: a stand-in game must serve both (lane 6 part 42 found a
+  live week unread with 187 plays served). A week in progress never counts in head to head's walk; MatchupLogic.weekSoFar reads it.
+- **A read at your moment** (lane 6 parts 43 and 58): `/api/seasons/<id>/games?only=<game>&at=<ms>&event=<id>` tells every game as it
+  stood at `at` (moment-read.ts toldAt): a game over live since is cut too, from its summary asked again, and one that starts later is
+  still to play. Never cut only what's "being played": the watched game itself is final live for anyone far enough behind. Cut at
+  `at` (final.ts gameAt over the kept plays: the sport's own walk); who may ask is moment-read.ts momentMarkOf. A live game without its
+  plays can't be cut, so it's left out, never told whole.
+- **ESPN can refuse the server and answer a phone** (2026-12-21): espn-fetch.ts, lib/sports/direct.ts, HOSTING.md. A new read of a game
+  on the phone goes through direct.ts `espn`, never a bare fetch.
+- **A player's roster news is on the face** (CastFace.hurt, a code): say it with lineup-words.ts hurtWord. His projection is already gone
+  when he's ruled out (projections.ts sitsOut), so never subtract it again.
+- **Showing a game moves the season mark only through weeks nothing is held in** (hold.ts shownMark, held.ts markShown): never write
+  show_follows.seen_through straight to a shown game's week.
 - After any change to a sport's reader, run `node scripts/dev-test/check-sports-tape.js` (every stat of 285 games against the box
   scores). `tests/fixtures/espn/nfl-401873105.json` is one game's whole play log (Bills at Patriots, 2025).
 
@@ -151,3 +183,49 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   puck drop, the first pitch, kickoff; `StartWord` for a line's first word). Never type "kickoff": `tests/sports-start-word.test.js`
   fails on it anywhere under src/ (a football-only line says `start-word: football`). An NBA game for frames:
   `scripts/dev-test/real-game-world.js up --event=<ESPN id> --league=basketball/nba` (a real game, made before its stored start).
+- **A league's leaders are what ranks a draft** (lane 6 part 59): a sport with no `leaders` (leaders.ts) ranks its draft room by roster order
+  with no number, its computer players the same, and has no Players tab. Its first null is cached an hour (sports_cache
+  `espn:leaders:<league>`): delete the row when you add one. A position one man plays (`Sport.oneStarts`) sinks its backups.
+- **A finished game with an end of its own isn't in the season's running read** (lane 6 part 61): `/api/seasons/<id>/games?running=1` drops it the
+  moment the viewer's mark passes its end. Anything drawn at the end (a reveal's end slide, the watch along's recap) reads it alone:
+  data.ts `useGameViews` (the watch along's) and `useEndedGames` (the reveal's, through reveal.tsx `useRevealPlay`).
+- **The couch hub's reading of a sport is empty** (part 61): its stored state has no stat lines, so it says "before the start". A sport's
+  standing comes from the results read (sports/results.tsx `useGlances`), on Home's hero too.
+- **The bell reads a final's words back** (part 61): bell-fold.ts folds a matchup's by game-push.ts `callSaid`, and knows the matchup by the
+  held title ("Bills at Chiefs is over"). Change those words with tests/sports-bell-fold.test.js, which runs them through the writer.
+- **A question's over and under are said three ways** (part 61): play-name.ts `askedAs`, by the question's id: the total ("More than 41"), a
+  player's number ("246 or more"), a line you picked yourself ("Over 41.5"). Never compare a `line.` question to the game's points.
+- **Comments on Reddit live are the wall clock's** (part 61): a replayed game's never show live, only behind (check-sport-live.js).
+- **A list knows a player by name, a star by ESPN's id** (part 62): a result's pick carries `stat` and `of`; the phone looks both up in the
+  matchup's box (matchup-game.ts `yards`, `yardsByName`), so a list costs that read only while such a game is on.
+- **A team's game is read at your mark, and the mark stops before anything hidden** (part 62; hold.ts shownMark): never count its hidden
+  games beside a standing. A game of picks shows game by game, so it does.
+- **The server keeps a live answer 4 s** (live-proxy.ts FLOOR_MS): a check that takes a replay back waits longer than that before it opens a page.
+- **ESPN's depth charts have more than one chart** (part 62): football's formations all count; hockey's power play and penalty kill don't.
+- **Who got into a game is `shape.played` on its kept final** (part 63), never a missing line: a receiver nobody threw to is in no table. Football's
+  comes off ESPN's list of the game (two more reads a final), the rest off the box score. Absent, nobody says: settle as before.
+- **The phone's own lines (`stateAt(t).lines`) hold only what the box score counts**: hockey's points, power-play points and the like are worked out. A question about a stat
+  reads `fullLines(league, lines)` (full-lines.ts); a player's own line leaves them out (`countedOnly`). The server's facts already have them.
+- **A team id is only a team inside its league**: 5 is the Pistons and a hockey club. Key any map of teams by league and id (game-names.ts).
+- **A write sent as someone reaches the end needs `keepalive`** (scores.tsx showScore): that's when they close the app.
+- **`didNotPlay` isn't who sat**: most of an NFL team's inactive don't have it. Use espn.ts readPlayed.
+- **A name a question gives by the provider's id** (`espn:930191`) is found through `aliases`, which now has football's list too.
+- **results.ts sends picks through a map of its own at the end** (`picks: p.picks.map`): a new field on a pick goes there too, or no screen gets it.
+- **The server knows your clock on a watch along** (part 64; `sports_places`, places.ts `momentsIn`, one read a request): every read of your games on
+  a season asks it (season-games.ts `readHere`, `listedOnly` so no card answers instead, results.ts, player-log.ts, couch-hub.ts). For someone who
+  shows scores and is behind on a game: a game scored by stats counts it at their moment (`At`: a moment a game, moment-read.ts), and picks and
+  Squares wait at the week before it (`behindMark`), exactly as a holder's do. A new read of a season's results goes through `gamesHere`, or asks
+  `momentsIn` itself. The final's push reads `whole`.
+- **Away from a watch along over 15 minutes, you are where you left it** (moment-read.ts `seenAt`), whatever the clock ran on to: your pages
+  (`momentsFrom`), the bell and an own-pace seat (places.ts `behindOn`, `momentsOn`). The watch along writes no place while Welcome back is up.
+- **A final for someone behind on it** is kept with `safe.wait` (its games, and 9 AM the next morning on their clock) and never pushed as it ends:
+  notify-prefs.ts leaves it out till they've caught up (`waitedAt`), and game-pushes.ts `pushWaited` says it once in the morning.
+- **A read a phone keeps** (kept-pages.ts) whose answer changes shape moves its number up: tests/kept-shapes.test.js fails till it does. What was kept
+  goes on every phone when something is hidden again: 0493 for marks and shown scores, 0496 for a game taken to your own clock behind live.
+- **People are named, counted and listed by people-named.ts** at any size: `someNamed` in a sentence, `rowsShown` for a folded list, `SkipDots` where it
+  leaves people out. The page model's `couch.podium` holds you beside its three, so a list made of `podium` and `rows` isn't in the table's order.
+- **A categories game's players have counts, never points** (part 64): `CastFace.stats` is their line in the game's categories. Its week so far is
+  `glanceCats().now`, never `weekLive.you`.
+- **A bench world on `football/college-football` cuts a game to its defenses**: that league's reader finds none of the NFL recording's people. Use
+  `--link=football/zt-cats`.
+- **Hockey's rosters say "Active" of everyone fit**: no injury.

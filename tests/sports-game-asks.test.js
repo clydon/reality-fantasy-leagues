@@ -29,7 +29,7 @@ test("a football game's offers: the total from its line, the 1st half, the most 
   assert.equal(total.ask, "More than 44 points in all?");
   assert.deepEqual(total.answers.map((a) => [a.value, a.label]), [["over", "Yes"], ["under", "No"]]);
   assert.equal(total.line, 44.5);
-  assert.equal(half.ask, "Who scores more in the 1st half?");
+  assert.equal(half.ask, "Who wins the 1st half?");
   assert.deepEqual(half.answers.map((a) => a.value), ["buf", "kc"]);
   assert.deepEqual(half.periods, [1, 2]);
   assert.equal(most.ask, "Most passing yards?");
@@ -46,15 +46,15 @@ test("no line: the sport's points a game; other sports' words and parts; none fo
   assert.match(nfl[0].ask, /^More than \d+ points in all\?$/);
   const nhl = gameAsks("hockey/nhl", { sides, total: 6 });
   assert.equal(nhl[0].ask, "More than 6 goals in all?");
-  assert.equal(nhl[1].ask, "Who scores more in the 1st period?");
+  assert.equal(nhl[1].ask, "Who wins the 1st period?");
   const mlb = gameAsks("baseball/mlb", { sides, total: 8.5 });
   assert.equal(mlb[0].ask, "More than 8 runs in all?");
-  assert.equal(mlb[1].ask, "Who scores more in the first 5 innings?");
+  assert.equal(mlb[1].ask, "Who wins the first 5 innings?");
   // One leader isn't a choice: no most.
   assert.deepEqual(gameAsks("football/nfl", { sides, most: [{ ...passing, people: passing.people.slice(0, 1) }] }).map((a) => a.id), ["total", "part.h1", "part.h2"]);
   // No 2nd half where the sport doesn't play halves (hockey's periods, baseball's innings); basketball's and soccer's do.
   assert.ok(!nhl.some((a) => a.id === "part.h2") && !mlb.some((a) => a.id === "part.h2"));
-  assert.equal(gameAsks("basketball/nba", { sides, total: 224.5 }).find((a) => a.id === "part.h2")?.ask, "Who scores more in the 2nd half?");
+  assert.equal(gameAsks("basketball/nba", { sides, total: 224.5 }).find((a) => a.id === "part.h2")?.ask, "Who wins the 2nd half?");
   const soccer = gameAsks("soccer/eng.1", { sides, total: 2.5 });
   assert.deepEqual(soccer.map((a) => a.id), ["total", "part.h1", "part.h2"]);
   assert.deepEqual(soccer.find((a) => a.id === "part.h2").periods, [2, 2]);
@@ -75,7 +75,7 @@ test("the most of each leaders' category both teams have, in the fold's order, t
   const all = mostOf([...rows.slice(0, 2), { key: "rushing", label: "Rushing", sides: [leader("21", "Cook", "940 yds"), leader("22", "Pacheco", "610 yds")] }]);
   const asks = gameAsks("football/nfl", { sides, total: 47.5, most: all });
   assert.deepEqual(asks.map((a) => a.id), ["total", "part.h1", "most.PYDS", "most.RYDS", "most.RECYDS", "part.h2"]);
-  assert.deepEqual(asks.map((a) => a.ask), ["More than 47 points in all?", "Who scores more in the 1st half?", "Most passing yards?", "Most rushing yards?", "Most receiving yards?", "Who scores more in the 2nd half?"]);
+  assert.deepEqual(asks.map((a) => a.ask), ["More than 47 points in all?", "Who wins the 1st half?", "Most passing yards?", "Most rushing yards?", "Most receiving yards?", "Who wins the 2nd half?"]);
   // Never a bet's words.
   for (const a of asks) assert.doesNotMatch(`${a.ask} ${a.name}`, /\b(over|under|line|prop|odds|spread)\b/i);
   // The 2nd half: its kickoff to the end (overtime in it, as the engine's window counts it), its picks closing at kickoff with the rest.

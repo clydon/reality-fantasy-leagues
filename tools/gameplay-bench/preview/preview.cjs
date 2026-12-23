@@ -212,12 +212,12 @@ async function make(o) {
         if (r.status !== 200) throw Error(`The draft couldn't start (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
       }
       for (const pid of couch) {
-        const r = await call(pid, 'POST', `/api/leagues/${league(gameId)}/draft/blind/lock`, { playerId: pid, castawayIds: want[pid] });
+        const r = await call(pid, 'POST', `/api/seasons/${season}/draft`, { leagueId: league(gameId), action: 'lock', playerId: pid, castawayIds: want[pid] });
         if (r.status !== 200) throw Error(`${pid} couldn't lock in (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
       }
       await go(room(gameId), '[data-draft]');
       await shoot('room', 'Draft room', `${label}: the draft room, the couch locked in, yours to make`, { proof: () => textBoxes(/Nobody sees until|Choose \d+/), bugs: [async () => (moment.startMissing ? { kind: 'start', text: 'App bug: Tonight says “Start the draft”, but the draft room has no Start', boxes: [] } : null)] });
-      const r = await call(viewer, 'POST', `/api/leagues/${league(gameId)}/draft/blind/lock`, { playerId: viewer, castawayIds: want[viewer] });
+      const r = await call(viewer, 'POST', `/api/seasons/${season}/draft`, { leagueId: league(gameId), action: 'lock', playerId: viewer, castawayIds: want[viewer] });
       if (r.status !== 200) throw Error(`The viewer couldn't lock in (${r.status})`);
       const real = (await Live.read(ids)).states.get(league(gameId));
       checks.push({ moment: moment.id, check: 'draft', agree: JSON.stringify(teamsOf(real)) === JSON.stringify(want) && !!real.blindDraft?.revealedAt });
@@ -321,10 +321,10 @@ async function make(o) {
     await sync();
     begin('finale', 'finale', last);
     const winner = () => { const t = s.project(top.id, people.find((x) => x !== viewer) || viewer).game.table.slice().sort((a, c) => c.total - a.total); return t[0]; };
-    await go(tonight, '[data-ask-line], [data-progress-reveal], [data-strip]');
+    await go(tonight, '[data-seen-it], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-line], [data-strip]');
     // Where you meet the finale: Tonight, its results waiting for you.
-    await shoot('tonight', 'Tonight', 'Tonight at the finale: its results waiting for you', { proof: () => boxesOf('[data-ask-line], [data-progress-reveal], [data-progress-watched]', { max: 1 }) });
-    const ask = p.locator('[data-ask-yes], [data-progress-reveal], [data-progress-watched]').first();
+    await shoot('tonight', 'Tonight', 'Tonight at the finale: its results waiting for you', { proof: () => boxesOf('[data-seen-it], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-line]', { max: 1 }) });
+    const ask = p.locator('[data-seen-it-yes], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-yes]').first();
     if (await ask.count()) {
       await ask.click();
       await dialog().waitFor({ timeout: 20000 }).catch(() => {});
@@ -344,9 +344,10 @@ async function make(o) {
             await shoot('reveal', 'Reveal', 'The finale’s reveal: where everyone finished', { bugs: [async () => (!differs || !w ? null : { kind: 'reveal', text: rows[0]?.name !== w.name ? `App bug: the reveal puts ${rows[0].name} 1st, but ${w.name} wins the game` : here && there && here !== there ? `App bug: the reveal shows one stage, where you’re ${ord(here)}; in the game you finished ${ord(there)}` : 'App bug: the reveal shows one stage’s points, not the game’s', boxes: await boxesOf('[data-table-move]', { max: 1 }) })] });
             break;
           }
-          await beat.click(); await p.waitForTimeout(1400);
+          // (At the stage's top: Your night's lines, in its middle, are buttons of their own.)
+          await dialog().locator('[data-stage]').last().click({ position: { x: 270, y: 8 } }); await p.waitForTimeout(1400);
         } else {
-          const yes = dialog().locator(':is([data-watched-yes], [data-step-guard-yes], button:has-text("Reveal"))').last();
+          const yes = dialog().locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
           if (!(await yes.isVisible().catch(() => false))) break;
           await yes.click(); await p.waitForTimeout(2000);
         }

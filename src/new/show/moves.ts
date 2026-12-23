@@ -2,11 +2,15 @@
 
 import { called, calledOf, plainName } from "@/lib/game/cast-name.js";
 import { useSyncExternalStore } from "react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
+import { startWords } from "./draft-words";
 import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
+import { surname } from "@/lib/sports/matchup-game";
+import { chipLines } from "@/lib/sports/game-glance";
+import { lineupDueLine, lineupDueTitle, lineupDueWhy } from "@/lib/sports/lineup-words";
 
 // Your moves on a show (docs/PLAN-new-design.md step 1; the mock's refine.js Tonight cards and dock.js): the moves
 // due in this show's games, as the home lists them (/api/me/home: actionItems, the classic action bar's), turned
@@ -17,7 +21,7 @@ export type MovesTab = "lineup" | "pool" | "outlast";
 
 /** Moves that are cards on Tonight, in the order a tie goes ("calls": Weekly Calls' two calls on the next show, step 12 part 2;
  *  "questions": a Prediction Sheet's, step A4 part 2 of docs/PLAN-start-a-game-gpt.md). */
-const REQUIRED = ["draftStart", "lineup", "pickup", "pick", "calls", "questions", "draftTurn", "blindDraft"];
+const REQUIRED = ["draftStart", "lineup", "pickup", "pick", "calls", "questions", "draftTurn", "blindDraft", "twist"];
 export const isRequired = (m: Move) => REQUIRED.includes(m.kind);
 
 /** "Set your episode 5 lineup (2 empty slots)" → 2. */
@@ -52,6 +56,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   const key = `${m.kind}-${m.leagueId}`;
   // Playing at your own pace (docs/PLAN-own-pace-games.md): the episode aired and you haven't watched it, so it's still yours, and
   // the card says why.
+  if (m.captain) return { key, title: m.text, line: `${m.late ? "before you start watching" : when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Pick one", tab: "lineup", leagueId: m.leagueId };
   if (m.late && (m.kind === "lineup" || m.kind === "pick")) {
     const why = `${m.episode != null ? epAt(m.episode) : `${episodeWord} ${m.episode}`} aired · you haven't watched it · ${m.kind === "lineup" ? "set your lineup" : "pick"} first${which}`;
     return m.kind === "lineup"
@@ -60,6 +65,9 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
   }
   switch (m.kind) {
     case "lineup":
+      // A sport's says its week and what it needs, as its game's page does (your-move.ts), whichever screen it's on.
+      if (m.needs?.length && m.episode != null)
+        return { key, title: lineupDueTitle(m.needs, epAt(m.episode)), line: `${lineupDueLine(m.needs, lockTime)}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
       return { key, title: "Set your lineup", line: `${plural(slotsOf(m), "open slot")}${when ? ` · locks ${when}` : paced ? " · until you start watching" : ""}${which}`, action: "Set lineup", tab: "lineup", leagueId: m.leagueId };
     case "pick":
       // What the game asks (l4-shape.md A1: action-items.js's pickAsk), then when it locks: "Pick who stays · locks Wed 8:00 PM".
@@ -70,15 +78,19 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
       // Whoever runs the game (action-items.js runnerItems): nobody picks until they start it (docs/design-round/draft-start-spec.md).
       return {
         key,
-        title: m.draftLate && m.episode != null ? `Move the draft before ${epAt(m.episode)}` : "Start the draft",
-        line: `${m.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"}${which}`,
-        action: "Draft room",
+        title: m.draftLate && m.episode != null ? `Move the draft before ${epAt(m.episode)}` : startWords(m.draft).title,
+        line: `${m.draftLate ? "It's set for after it airs" : startWords(m.draft).line}${which}`,
+        action: m.draft === "draw" ? "Open the draw" : "Draft room",
         href: `${paths.showPage(seasonId, m.draft === "blind" ? "blind" : "draft")}?game=${m.leagueId}`,
       };
     case "draftTurn":
       return { key, title: "Your turn in the draft", line: m.leagueName, action: "Draft", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
     case "blindDraft":
+      if (m.draft === "auction") return { key, title: "Place your bids", line: `$${m.budget?.total ?? 100} for a team of ${m.budget?.each ?? 1}${which}`, action: "Place my bids", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
       return { key, title: "Lock in your draft picks", line: `Pick in private, reveal together${which}`, action: "Pick my team", href: `${paths.showPage(seasonId, "blind")}?game=${m.leagueId}` };
+    case "twist":
+      // The top scorer's twist: only its chooser has it, so the line says why it's theirs.
+      return { key, title: m.episode != null ? `Choose ${epAt(m.episode)}'s twist` : m.text, line: `${[m.detail, when ? `by ${when}` : null].filter(Boolean).join(" · ")}${which}`, action: "Choose", href: paths.gamePage(seasonId, m.leagueId) };
     case "calls":
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
@@ -96,7 +108,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
  *  castName. */
 export const first = called;
 
-type Named = { name: string; role?: string | null; goesBy?: string | null };
+type Named = { name: string; role?: string | null; last?: string | null; goesBy?: string | null };
 const DEFENSE = /^(DEF|DST|D\/ST)$/i;
 /** A cast member's or athlete's name where room is short, both forms: as it's read, and with an initial for when two in the game
  *  would read the same. A show's cast by what they're called ("Kilby", "D. Kilby"; "CT", "CT T."; "Kristin", "Kristin F.": cast-name.js);
@@ -115,8 +127,9 @@ function nameForms(c: Named): [string, string] {
   if (parts.length < 2) return [short, short];
   // Someone the season gives a name of its own is called by it (a crew's too: their role is a job, not a position).
   if (c.role && !c.goesBy) {
-    // A leading initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
-    const sur = (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
+    // The roster's last name where it gives one (lane 6 part 53: "John Michael Gyllenborg" reads "Gyllenborg"); else a leading
+    // initial isn't the first name ("J. Michael Sturdivant" reads "Sturdivant").
+    const sur = c.last ? surname(name, c.last) : (/^[A-Z]\.$/.test(parts[0]) && parts.length > 2 ? parts.slice(2) : parts.slice(1)).join(" ");
     return [sur, `${parts[0].includes(".") ? parts[0] : `${parts[0][0]}.`} ${sur}`];
   }
   return [short, short === parts.at(-1) ? `${parts[0][0]}. ${short}` : `${short} ${parts.at(-1)![0]}.`];
@@ -138,6 +151,14 @@ export function castName(c: Named | null | undefined, g?: { cast: Named[] } | nu
     clashes.set(g.cast, n);
   }
   return (n.get(short) ?? 0) > 1 ? initialed : short;
+}
+
+/** A face's name in a small cell (the reveal's starters): an athlete by surname, never cut, a named size down when long, his number
+ *  under it (lane 6 part 55: the reveal said "Devon" and "Harper", first names; game-glance.ts chipLines, as a pick chip's); a show's
+ *  castaway by what they go by (cast-name.js), else first name. */
+export function faceLines(c: Named & { number?: string | null }, g?: { cast: Named[] } | null): { name: string; long: boolean; second: string | null } {
+  if (!c.role && !/ D\/ST$/.test(c.name.trim())) return { name: calledOf(c), long: false, second: null };
+  return chipLines(castName(c, g), c.number ?? null, null);
 }
 
 /** A castaway of this game's, by id. */
@@ -222,14 +243,15 @@ export function sheetTabs(play: GameView[]): SheetTab[] {
 /** The dock's one line: "1 open slot · no pick · 2 calls". */
 export function dockWords(moves: Move[]): string {
   const words = moves.map((m) => {
-    if (m.kind === "lineup") return plural(slotsOf(m), "open slot");
+    if (m.kind === "lineup") return m.captain ? "no captain" : m.needs?.length ? lineupDueWhy(m.needs) : plural(slotsOf(m), "open slot");
     if (m.kind === "pick") return "no pick";
     if (m.kind === "calls") return "your calls";
     if (m.kind === "questions") return "your sheet";
     if (m.kind === "pickup") return m.text.charAt(0).toLowerCase() + m.text.slice(1);
     if (m.kind === "draftStart") return "the draft to start";
+    if (m.kind === "twist") return "a twist to choose";
     if (m.kind === "draftTurn") return "your draft turn";
-    if (m.kind === "blindDraft") return "draft picks";
+    if (m.kind === "blindDraft") return m.draft === "auction" ? "your bids" : "draft picks";
     return m.text.charAt(0).toLowerCase() + m.text.slice(1);
   });
   const line = [...new Set(words)].join(" · ");

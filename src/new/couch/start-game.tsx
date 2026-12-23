@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame, type Move } from "../data";
+import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame, type Move, type TeamSchedule } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
@@ -11,13 +11,15 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
 import { BoldSheet } from "./gallery-bold/bold-sheet";
+import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
 import { TeamMark } from "../sports/parts";
 import { openSports, startOn } from "../sports/sheets";
 import { useStripGames } from "../hub/scores-strip";
 import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { useNow } from "../sports/scores";
+import { begun as hasBegun, isOver, useGameScores, useNow } from "../sports/scores";
+import { asRow } from "../sports/team";
 import { MatchupRows } from "../sports/matchup-row";
 import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
@@ -60,6 +62,10 @@ export type StartTarget = {
   event?: string | null;
   /** Round e3y: the team a one-game draft is drafted from (its Draft from, set before it opens: the draft card's Patriots). */
   pickFrom?: string | null;
+  /** Open on this kind already made, its first move on it (the wall's Play it for real). */
+  ready?: string | null;
+  /** The door it was opened from, kept with the game it leads to ("games": the Games page; none: anywhere else). */
+  door?: string | null;
   /** Where its first step's back goes (the sheet it was opened from: a game's, docs/PLAN-sports-polish.md step 3); none: it closes. */
   back?: (() => void) | null;
 };
@@ -114,7 +120,7 @@ export function StartGameSheets() {
   }, []);
   return (
     <>
-      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} practice={target?.practice} onOpenChange={onOpenChange} />
+      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} practice={target?.practice} beside={target?.door === "games"} onOpenChange={onOpenChange} />
       <StartRouter key={`start-${n}`} target={target?.seasonId ? target : null} onOpenChange={onOpenChange} />
     </>
   );
@@ -136,7 +142,8 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   // Include it: from the episode on now (its results not in yet).
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
-  const [catchUp, setCatchUp] = useState<number | null>(null);
+  // A show's opens where you are (your own next episode, when you're behind); Run it back and the practice, where the options say.
+  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || asked?.practice || plainStart() ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;
   return (
@@ -147,13 +154,17 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)}
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
-      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null }}
+      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null, ready: target.ready ?? null }}
     />
   );
 }
 
 /** "Survivor 51". */
 const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+
+type TeamGame = TeamSchedule["games"][number];
+/** A team's games on now or to come, in order: one held from you is on by the clock. One long past its start that nobody said was over is left out. */
+const toPlay = (games: TeamGame[], held: (g: TeamGame) => boolean, now: number) => games.filter((g) => !g.calledOff && !isOver(g, held(g), now) && !isOver(g, true, now));
 
 /**
  * A team you follow, first in Start a game (round e3y, docs/design-round/e3y-spec.md; the user, 2026-12-13: "I follow the patriots, I
@@ -165,9 +176,12 @@ function TeamRows({ t }: { t: FollowedTeam }) {
   const sched = useTeamSchedule(t.league, t.id);
   const s = sched.data;
   const now = useNow();
-  const left = (s?.games ?? []).filter((g) => !g.final && !g.calledOff && g.state !== "post" && (!g.at || Date.parse(g.at) > now - 4 * 3_600_000));
+  const scores = useGameScores();
+  const score = (g: TeamGame) => scores(asRow(g, t.league));
+  const left = toPlay(s?.games ?? [], (g) => !score(g).open, now);
   const next = left[0];
-  const begun = !!next && (next.state === "in" || (!!next.at && Date.parse(next.at) <= now));
+  const begun = !!next && hasBegun(next, now);
+  const said = begun ? score(next) : null;
   if (!s) return sched.isLoading ? <span aria-hidden className="my-1 block h-[72px] animate-pulse rounded-[6px] bg-secondary" /> : null;
   if (!next) return null;
   const opp = next.opponent?.short ?? "TBD";
@@ -186,7 +200,7 @@ function TeamRows({ t }: { t: FollowedTeam }) {
         </span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-row font-semibold">{words}</b>
-          <small className="block text-detail text-muted-foreground">{begun ? "On now" : when ? `Next game · ${when}` : "Next game"}</small>
+          <small className="block text-detail text-muted-foreground">{said ? said.when : when ? `Next game · ${when}` : "Next game"}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -239,8 +253,8 @@ function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch 
   // A matchup appears once in Play: in Join in when a couch game on it takes you (piece 3).
   const seen = new Set<string>(listed);
   const all = [...bugs, ...around].filter((b) => (seen.has(b.g.id) ? false : (seen.add(b.g.id), true)));
-  // A game that's over has nothing left to start on (one held is still over: "Final · not seen").
-  const soon = all.filter((b) => !b.g.final && (b.bucket === "live" || b.bucket === "started" || b.bucket === "today"));
+  // A game that's over has nothing left to start on; one held goes by the clock (leaving the row as it ended, it said so).
+  const soon = all.filter((b) => (b.bucket === "live" || b.bucket === "started" || b.bucket === "today") && !isOver(b.g, b.bucket === "started", now));
   const list = (soon.length ? soon : all.filter((b) => b.bucket === "next").slice(0, 6))
     .sort((a, b) => Number(b.bucket === "live" || b.bucket === "started") - Number(a.bucket === "live" || a.bucket === "started") || (a.g.at ? Date.parse(a.g.at) : Infinity) - (b.g.at ? Date.parse(b.g.at) : Infinity))
     .slice(0, 12);
@@ -331,12 +345,13 @@ function EveryTeam({ leagues }: { leagues: { league: string; name: string }[] })
 /** A team picked on Every team: its next game (or the one on now) opened, once its schedule's in. */
 function ToNextGame({ league, team, onNone }: { league: string; team: { id: string; short: string }; onNone: () => void }) {
   const s = useTeamSchedule(league, team.id).data;
+  const scores = useGameScores();
   const now = useNow();
   useEffect(() => {
     if (!s) return;
-    const g = s.games.find((x) => !x.final && !x.calledOff && x.state !== "post" && (!x.at || Date.parse(x.at) > now - 4 * 3_600_000));
+    const g = toPlay(s.games, (x) => !scores(asRow(x, league)).open, now)[0];
     if (!g) return onNone();
-    const begun = g.state === "in" || (!!g.at && Date.parse(g.at) <= now);
+    const begun = hasBegun(g, now);
     openGame(league, g.home === false && g.opponent ? { id: g.opponent.id, short: g.opponent.short } : team, g.id, begun);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);
@@ -349,7 +364,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
  * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its page
  * (where you join it in place), a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
  */
-function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (events: Set<string>) => void; onReady: () => void }) {
+function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: string; beside?: boolean; onListed: (events: Set<string>) => void; onReady: () => void }) {
   const nav = useNav();
   const cg = useCouchGames(couchId, true, { calls: true });
   const ji = useJoinIn(couchId);
@@ -376,7 +391,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const takes = (g: JoinGame) => joinable(g) && !g.lockedDown;
   const seasons = (cg.data?.seasons ?? []).filter((x) => x.games.some((g) => !g.sport && takes(g)));
   const longer = games.filter((g) => g.sport && !g.event && takes(g) && (!g.kickoff || Date.parse(g.kickoff) > now - 4 * 86_400_000));
-  const yours = <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
+  const yours = beside ? null : <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
   // Someone with no team and no sports game (the home's `sports`): the couch's sports fold into one closed row (Home's round: the couch
   // shielded from sports, a way in kept).
   const shielded = noSports && (matchups.length > 0 || longer.length > 0);
@@ -397,7 +412,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
     <button key={g.leagueId} type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-row font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-row font-semibold">{playName(g)}</b>
         {who(g)}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -533,13 +548,13 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A sports game's league (its season's), for its glance words (lane 6: sports/glance-words.tsx); a row of one game only.
   const leagueOf = (g: JoinGame) => homeRead?.shows.find((s) => s.games.some((x) => x.leagueId === g.leagueId))?.sportsLeague ?? null;
   const sportRows: { key: string; title: string; line: string; first: JoinGame; due: boolean; one?: boolean; all?: string[] }[] = [
-    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName({ ...g, over: !!glance.get(g.leagueId)?.ended || !!g.played }, now), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
+    ...sportLonger.map((g) => ({ key: g.leagueId, title: playName(g), line: g.on?.what ?? "", first: g, due: moves.some((m) => m.leagueId === g.leagueId), one: true })),
     ...[...byEvent.values()]
       .sort((a, b) => Math.min(...a.map(at)) - Math.min(...b.map(at)))
       .map((xs) => ({
         key: xs[0].event!,
-        title: xs[0].on?.what ?? playName(xs[0], now),
-        line: xs.length > 1 ? `Your ${xs.length} picks` : playName(xs[0], now),
+        title: xs[0].on?.what ?? playName(xs[0]),
+        line: xs.length > 1 ? `Your ${xs.length} picks` : playName(xs[0]),
         first: xs[0],
         due: xs.some((g) => moves.some((m) => m.leagueId === g.leagueId)),
         one: xs.length === 1,
@@ -566,14 +581,14 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   // A move at the row's size (the main session's read: "Make your episode 6 pick · locks Wed 8…" ran past 390): the episode is the
   // lock's to say; the verb and the thing, then when it locks, on one line.
   // A pick says what the game asks (l4-shape.md A1: "Pick who stays", "Pick 2"), its move's own text.
-  const MOVE_SHORT: Record<string, string> = { lineup: "Set your lineup", draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
+  const MOVE_SHORT: Record<string, string> = { draftTurn: "Your turn in the draft", blindDraft: "Lock in your draft" };
   // The needs-you dot goes before the move's words (the shape: the move is what the row says first).
   const dot = <i data-your-due className="mt-[0.45em] size-2 flex-none rounded-full bg-chyron-line" aria-label="Needs you" />;
   const moveLine = (m: Move) => (
     <>
       {dot}
       {/* The time kept whole on one line ("Thu 8:00 / PM" broke at 390). */}
-      <span className="line-clamp-2 font-semibold text-foreground">{[MOVE_SHORT[m.kind] ?? moveWords(m.text), m.deadline ? `locks ${lockOf(m.deadline).replace(/ (AM|PM)\b/, "\u00a0$1")}` : null].filter(Boolean).join(" · ")}</span>
+      <span className="line-clamp-2 font-semibold text-foreground">{[m.draft === "auction" ? `Place your bids · $${m.budget?.total ?? 100} to spend` : ((m.captain ? null : MOVE_SHORT[m.kind]) ?? moveWords(m.text)), m.deadline ? `${m.kind === "pickup" ? "due" : "locks"} ${lockOf(m.deadline).replace(/ (AM|PM)\b/, "\u00a0$1")}` : null].filter(Boolean).join(" · ")}</span>
     </>
   );
   // A fact games still playing on a show share, said once on its band (lane 7 part 6, PFD R1: "Finale next" opened 18 rows, "Starts
@@ -667,7 +682,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
               {/* Then the ones still going, a game that's over last (part 13: Race to 50, won by Alex, led the finale's list). */}
               {[...x.games].sort((a, b) => Number(moves.some((v) => v.leagueId === b.leagueId)) - Number(moves.some((v) => v.leagueId === a.leagueId)) || Number(glance.get(a.leagueId)?.life === "end") - Number(glance.get(b.leagueId)?.life === "end")).map((g) => {
                 const m = moves.filter((v) => v.leagueId === g.leagueId).sort((a, b) => (a.deadline ? Date.parse(a.deadline) : Infinity) - (b.deadline ? Date.parse(b.deadline) : Infinity))[0];
-                return row(g.leagueId, playName(g, now), m ? moveLine(m) : factLine(g.leagueId, band?.strip), chipOf(g.leagueId), () => open(g));
+                return row(g.leagueId, playName(g), m ? moveLine(m) : factLine(g.leagueId, band?.strip), chipOf(g.leagueId), () => open(g));
               })}
               {x.away.map((m) =>
                 row(m.leagueId, m.leagueName, moveLine(m), null, () => {
@@ -700,7 +715,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                       return (
                         <button key={g.leagueId} type="button" data-your-game={g.leagueId} data-your-archived="" onClick={() => open(g)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-t border-border py-1.5 pl-3 text-left">
                           <span className="min-w-0 flex-1">
-                            <b className="line-clamp-2 text-row font-semibold text-muted-foreground">{playName(g, now)}</b>
+                            <b className="line-clamp-2 text-row font-semibold text-muted-foreground">{playName(g)}</b>
                             <span className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{fact}</span>
                           </span>
                           {h?.chip && <PlaceChip form={h.chip} tone="muted" />}
@@ -735,7 +750,9 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
                     <span className="line-clamp-2">{r.line}</span>
                   )}
                 </>,
-                r.one && !r.due && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,
+                // The place beside a due move too, as a show's row keeps it (lane 6 part 52: the Head-to-head pick'em's "Make your 2 picks" with
+                // no "2nd" between weeks); a game with no place yet has no chip.
+                r.one && leagueOf(r.first) ? <SportGlanceChip league={leagueOf(r.first)!} leagueId={r.first.leagueId} /> : null,
                 () => open(r.first),
                 leagueOf(r.first) ? (
                   <SportRowMarks league={leagueOf(r.first)!} leagueIds={r.all ?? [r.first.leagueId]} fallback={<ShowArt seasonId={`yours-s-${r.key}`} artUrl={(r.first.seasonId && seasons.find((x) => x.seasonId === r.first.seasonId)?.artUrl) || null} name={r.title} bare className="size-11 flex-none rounded-[3px]" />} />
@@ -767,7 +784,7 @@ const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
  *  the tour's practice, the show it practice-added comes first. Round e3y: "What's it on?", the teams you follow first (their next
  *  games), then your shows, then the sports leagues; a team's own seasons (one game, their games) fold into its rows. */
-function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; onOpenChange: (o: boolean) => void }) {
+function PickShowSheet({ open, couchId, practice, beside = false, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
   const couch = home?.couches.find((c) => c.id === couchId) ?? null;
   const nav = useNav();
@@ -835,7 +852,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
-      title={view === "teams" ? "Every team" : practice ? "Start a game" : "Games"}
+      title={view === "teams" ? "Every team" : practice ? "Start a game" : beside ? "What else is on" : "Games"}
       subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : undefined}
       back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
     >
@@ -843,7 +860,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
         <EveryTeam leagues={gridLeagues} />
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
-        {!practice && couchId && <JoinIn couchId={couchId} onListed={setListed} onReady={joinDone} />}
+        {!practice && couchId && <JoinIn couchId={couchId} beside={beside} onListed={setListed} onReady={joinDone} />}
         {/* Start a new game waits for Join in (the slow filmstrip: drawn first, its rows were pushed out of view as Join in arrived). */}
         {!practice && !joinReady && couchId ? null : (
         <>

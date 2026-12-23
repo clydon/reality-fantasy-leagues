@@ -35,6 +35,8 @@ export interface TablePick {
 /** A name's longest word: a step down at 10 letters, another at 12 ("Antetokounmpo" whole at 390, never "Antetokounm / po": lane 6
  *  part 37, the Players tab by surname). */
 const longWord = (name: string) => Math.max(...name.split(/[\s-]+/).map((w) => w.length));
+/** The same with a two-digit number after a one-word name, which keeps its line ("McCaffrey #23" broke between its digits). */
+const nameLen = (r: TableRow) => longWord(r.short) + (r.number && r.number.length > 1 && !/\s/.test(r.short) ? 1 : 0);
 
 export function firstSort(col: TableCol, browse: boolean): TableSort {
   return { col: col.id, flip: browse && col.better === "lower" && !col.per };
@@ -131,7 +133,7 @@ export function TableChips({ chips, value, onPick, label }: { chips: TableChip[]
           aria-pressed={c.key === value}
           data-table-chip={c.key}
           onClick={() => c.key !== value && onPick(c.key)}
-          className={`nd-press h-9 flex-none rounded-full px-3.5 text-body-small font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+          className={`nd-press h-9 flex-none rounded-[3px] px-3.5 text-body-small font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${c.key === value ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
         >
           {c.label}
         </button>
@@ -156,6 +158,7 @@ export function StatsTableView({
   ground = "bg-background",
   restLabel,
   restOpen = false,
+  nobody = "Nobody to show here yet.",
   data = "stats-table",
 }: {
   table: StatsTable;
@@ -170,6 +173,8 @@ export function StatsTableView({
   restLabel?: (n: number) => string;
   /** The fold open whatever was chosen (a search shows every match). */
   restOpen?: boolean;
+  /** What an empty table says. */
+  nobody?: string;
   data?: string;
 }) {
   const col = chip.cols.find((c) => c.id === sort.col) ?? chip.cols[0];
@@ -241,7 +246,7 @@ export function StatsTableView({
             })}
             {pick && <div className={`sticky right-0 z-[2] flex w-12 flex-none items-center justify-center ${ground}`}>Pick</div>}
           </div>
-          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-detail text-muted-foreground">Nobody to show here yet.</p>}
+          {ranked.length === 0 && rest.length === 0 && <p className="px-4 py-6 text-detail text-muted-foreground">{nobody}</p>}
           {show(ranked.slice(0, more))}
           {ranked.length > more && (
             <button type="button" data-show-more onClick={() => setMore((n) => n + PAGE)} className="nd-press flex min-h-12 w-full items-center justify-center border-b border-border text-body-small font-semibold text-muted-foreground">
@@ -322,9 +327,9 @@ function Row({ x, cols, col, bar, leader, pick, onOpen, sport, ground, lowFirst 
           <Face src={r.photo} name={r.short} out={!!r.left} className="size-[30px] flex-none rounded-[5px] bg-secondary" />
           <span className="min-w-0 pl-0.5">
             {/* A long word ("Merriweather") a size down so it keeps a line of its own; past that it breaks, never cut short. */}
-            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${longWord(r.short) >= 12 ? "text-badge" : longWord(r.short) >= 10 ? "text-detail" : "text-row"}`}>
+            <b className={`line-clamp-3 hyphens-auto font-bold leading-[1.15] [overflow-wrap:anywhere] ${nameLen(r) >= 12 ? "text-badge" : nameLen(r) >= 10 ? "text-detail" : "text-row"}`}>
               {r.short}
-              {r.number ? <span className="type-num ml-1 font-normal text-muted-foreground">#{r.number}</span> : null}
+              {r.number ? <span className="type-num ml-1 whitespace-nowrap font-normal text-muted-foreground">#{r.number}</span> : null}
             </b>
             <small className="mt-px flex min-w-0 items-center gap-[5px] whitespace-nowrap text-[12px] text-muted-foreground">
               {r.left && !sport ? (

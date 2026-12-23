@@ -3,7 +3,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight, Minus, Plus, ShieldCheck } from "lucide-react";
-import { inkOf } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { NavLink } from "../nav";
 import { BusyBits, useAction, type ActionOpts } from "./busy";
@@ -12,7 +11,7 @@ import { BusyBits, useAction, type ActionOpts } from "./busy";
 // 2026-10-23/24): yellow only for what you must do (an optional action is an outline); one spoiler chip
 // everywhere; plates are for single moments, never stacked as list items (CaptionPlate is classic's, re-exported).
 
-export { CaptionPlate } from "@/components/ui/caption-plate";
+export { CaptionPlate } from "@/new/ui/caption-plate";
 
 const BTN = {
   /** You need to do it: the one yellow on the screen. */
@@ -25,8 +24,10 @@ const BTN = {
   danger: "bg-live text-live-foreground",
 };
 
-const btnClass = (tone: keyof typeof BTN, wide?: boolean) =>
-  `nd-press flex h-[52px] items-center justify-center gap-2 rounded-[3px] px-4 text-center type-button hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
+/** A full-width one is at least 52 px and grows with its words, so a phone's larger text goes to a second line in place of being cut; one
+ *  given a height keeps it. */
+const btnClass = (tone: keyof typeof BTN, wide?: boolean, className = "") =>
+  `nd-press flex ${wide && !/(^|\s)h-/.test(className) ? "min-h-[52px] py-1.5 leading-tight" : "h-[52px]"} items-center justify-center gap-2 rounded-[3px] px-4 text-center type-button hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
 
 type BtnProps = ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boolean };
 
@@ -39,7 +40,7 @@ type BtnProps = ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boo
 export function Btn({ action, busyLabel, lock, fail, quiet, ...props }: BtnProps & { action?: () => unknown; busyLabel?: string } & Pick<ActionOpts, "lock" | "fail" | "quiet">) {
   if (action) return <ActionBtn {...props} action={action} busyLabel={busyLabel} opts={{ lock, fail, quiet }} />;
   const { tone = "optional", wide, className = "", ...rest } = props;
-  return <button type="button" {...rest} className={`${btnClass(tone, wide)} disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${className}`} />;
+  return <button type="button" {...rest} className={`${btnClass(tone, wide, className)} disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${className}`} />;
 }
 
 function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel, opts, children, onClick, ...props }: BtnProps & { action: () => unknown; busyLabel?: string; opts: ActionOpts }) {
@@ -62,7 +63,7 @@ function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel,
         onClick?.(e);
         if (!e.defaultPrevented && !held) void run(action, opts);
       }}
-      className={`${btnClass(tone, wide)} relative disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${held ? "nd-held" : ""} ${className}`}
+      className={`${btnClass(tone, wide, className)} relative disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${held ? "nd-held" : ""} ${className}`}
     >
       <BusyBits state={state} id={id} />
       {busyLabel ? (
@@ -86,7 +87,7 @@ function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel,
 
 /** A Btn that goes somewhere. */
 export function BtnLink({ tone = "optional", wide, className = "", ...props }: ComponentProps<typeof NavLink> & { tone?: keyof typeof BTN; wide?: boolean }) {
-  return <NavLink {...props} className={`${btnClass(tone, wide)} ${className}`} />;
+  return <NavLink {...props} className={`${btnClass(tone, wide, className)} ${className}`} />;
 }
 
 /** A section's heading: condensed caps, with an aside or one link on its line. `flush`: inside something already padded. */
@@ -147,6 +148,17 @@ export function Row(props: RowBase & ({ href: string; onClick?: never } | { href
   );
 }
 
+/** Where a folded list leaves people out (people-named.ts rowsShown): three dots down the faces, over the row after them. */
+export function SkipDots({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden data-skip className={`absolute flex flex-col gap-[3px] ${className}`}>
+      {[0, 1, 2].map((k) => (
+        <i key={k} className="block size-[2.5px] rounded-full bg-muted-foreground" />
+      ))}
+    </span>
+  );
+}
+
 export function Chip({ on, className = "", ...props }: ComponentProps<"button"> & { on?: boolean }) {
   return (
     <button
@@ -187,8 +199,7 @@ export function GuardChip({ seenThrough, onChange, ep = "Ep", names, className =
       type="button"
       onClick={onChange}
       className={`flex h-9 w-full items-center gap-[7px] rounded-[3px] bg-good/10 px-2.5 text-left text-xs font-bold ${className}`}
-      // The good colour as text: deeper on Studio (games.ts inkOf), where the tint behind it takes it under 4.5:1.
-      style={{ color: inkOf("var(--good)") }}
+      style={{ color: "var(--good)" }}
     >
       <ShieldCheck className="size-[15px] flex-none" aria-hidden />
       <span className="flex-1">

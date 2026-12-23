@@ -8,8 +8,9 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const { pool } = jiti("../src/lib/server/db.ts");
-const { notifyReveal, tellHeld, waitsForFinal } = jiti("../src/lib/server/push-events.ts");
+const { notifyReveal, tellHeld, waitsForFinal, jobTells } = jiti("../src/lib/server/push-events.ts");
 const { stillWatching } = jiti("../src/lib/server/couch-hub.ts");
+const { readNotes, unreadNotes } = jiti("../src/lib/server/notify-prefs.ts");
 
 const CTX = { moments: [{ id: "individualImmunity", label: "Won immunity", defaultPoints: { exclusive: 3, shared: 4 }, answeredBy: "research" }], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [] };
 const SEATS = ["ann", "bo", "cy", "di"];
@@ -31,9 +32,11 @@ const start = (s, n) => SEATS.forEach((p, i) => S.setActiveRosterLineup(s, ep(s,
 const immune = (s, n, winners) => winners.forEach((p) => S.addScoringEvent(s, ep(s, n).id, "individualImmunity", s.castaways[SEATS.indexOf(p) * 3].id));
 const night = (s, n, winners) => (start(s, n), immune(s, n, winners));
 
-/** The database as the bell asks it: one league `s` with a season, `user` on seat `seat` and past episode `mark`. Gives back the rows
- *  kept, by key; `kept` are in the bell already. */
-function bell(s, { seat, mark, kept = [] }) {
+/** How many times the league's state was asked for: each is a new version, so a test that changes the league reads it again. */
+let reads = 0;
+/** The database as the bell asks it: one league `s` with a season, `user` on seat `seat` and past episode `mark` (any league id is this
+ *  one). Gives back the rows kept, by key; `kept` are in the bell already. */
+function bell(s, { seat, mark, kept = [], kind = "competition" }) {
   const rows = new Map(kept.map((k) => [k, null]));
   pool.query = async (sql, params = []) => {
     const one = (r) => ({ rows: [r], rowCount: 1 });
@@ -44,11 +47,19 @@ function bell(s, { seat, mark, kept = [] }) {
       return one({ id: 1 });
     }
     if (/SELECT key FROM notifications/.test(sql)) return { rows: params[1].filter((k) => rows.has(k)).map((key) => ({ key })) };
-    if (/FROM "user" u LEFT JOIN user_settings/.test(sql)) return { rows: params[0].map((user_id) => ({ user_id, ui: "new" })) };
+    if (/FROM "user" u LEFT JOIN user_settings/.test(sql)) return { rows: params[0].map((user_id) => ({ user_id })) };
     if (/FROM leagues l LEFT JOIN shows s/.test(sql)) return one({ name: "Lineup League", season_id: "s1", season_number: 51, show_name: "Survivor" });
-    if (/SELECT l\.state, l\.name, m\.player_id/.test(sql)) return one({ state: s, name: "Lineup League", player_id: seat, episodes: 13 });
+    if (/SELECT l\.state, l\.name, m\.player_id/.test(sql)) return one({ state: s, name: "Lineup League", player_id: seat, episodes: 13, kind });
     if (/SELECT state FROM leagues WHERE id/.test(sql)) return one({ state: s });
     if (/SELECT user_id, player_id FROM league_memberships/.test(sql)) return one({ user_id: "u1", player_id: seat });
+    // The night is read as the reveal's slide reads it (season-episodes.ts nightPart): the game in the season's list, its seats, its state.
+    if (/AS start_episode/.test(sql)) return { rows: ["l1", "l2"].map((id) => ({ id, name: "Lineup League", type_id: "active-roster", season_id: "s1", your_role: "member", show_kind: "competition", runner_ids: [] })) };
+    if (/SELECT league_id, user_id, player_id, results_seen_through/.test(sql)) return { rows: params[0].map((league_id) => ({ league_id, user_id: "u1", player_id: seat, results_seen_through: mark })) };
+    // Their seats on the season, each with its game's version (guard.ts paceMark: statesAt reads the states at them).
+    if (/AS hash, m\.player_id FROM league_memberships/.test(sql)) return one({ id: "l1", hash: String((reads += 1)), player_id: seat });
+    if (/updated_at::text AS hash/.test(sql)) return { rows: params[0].map((id) => ({ id, hash: String((reads += 1)), state: s })) };
+    // News another game's night has said (saidThatNight).
+    if (/right\(title/.test(sql)) return { rows: [...rows].filter(([k, r]) => r && k.startsWith("night:") && k.endsWith(`:${params[2]}`) && r.title.endsWith(`: ${params[3]}`)) };
     if (/AS keep_up/.test(sql)) return one({ mark, keep_up: null, sport: false, immediate: false });
     return { rows: [] };
   };
@@ -68,6 +79,29 @@ test("cut: told the night it happened, and nothing on the nights after", async (
   const still = bell(s, { seat: "ann", mark: 3 });
   await notifyReveal("u1", ["l1"], 3, new Map([["l1", 2]]));
   assert.ok(still.has("night:l1:3"), "someone still in it hears of theirs");
+});
+
+test("a sport's week is the sports job's to tell (sports/game-pushes.ts), so your reveal of it writes no row of its own", async () => {
+  const s = league({ preset: "weekly-lineup" });
+  night(s, 1, ["ann"]);
+  night(s, 2, ["bo"]);
+  for (const kind of ["sport", "competition"]) {
+    const rows = bell(s, { seat: "ann", mark: 2, kind });
+    await notifyReveal("u1", ["l1"], 2, new Map([["l1", 1]]));
+    assert.equal(rows.has("night:l1:2"), kind !== "sport", kind);
+  }
+  // Picks are the job's too, one week's ("Jordan won Week 12 picks") and head to head's, but a season of them: its weeks are your reveal's.
+  const { sportSpec } = require("../src/lib/game/start-gallery/sports.js");
+  const { bases } = require("../src/lib/game/start-gallery/sports.json");
+  const { specContextOf, sportOf } = jiti("../src/lib/sports/index.ts");
+  const picks = (id, from, to) => {
+    const g = S.defaultState();
+    g.players = SEATS.map((p) => ({ id: p, name: p, color: "#000" }));
+    S.updateSettings(g, "setupComplete", true);
+    assert.deepEqual(S.setGame(g, sportSpec(bases.find((b) => b.id === id), "football/nfl", { from, to }), { ctx: specContextOf(sportOf("football/nfl")) }), []);
+    return g;
+  };
+  assert.deepEqual([picks("sp-pickem", 12, 12), picks("sp-h2h-pickem", 12, null), picks("sp-pickem", 12, null), picks("sp-pickem", 12, 18)].map(jobTells), [true, true, false, false]);
 });
 
 test("early results: a lineup's night waits for its points, and is told once with the final ones", async () => {
@@ -90,6 +124,18 @@ test("early results: a lineup's night waits for its points, and is told once wit
   const untold = bell(s, { seat: "bo", mark: 2 });
   await tellHeld("l1", s, 2);
   assert.equal(untold.has("night:l1:2"), false, "results that came final at once held nothing back");
+});
+
+test("nights held for the final results: the same news in two games of one lineup is said once, as at a reveal", async () => {
+  const s = league({ preset: "weekly-lineup" });
+  night(s, 1, ["ann"]);
+  night(s, 2, ["ann"]);
+  const rows = bell(s, { seat: "ann", mark: 2, kept: ["results:s1:2"] });
+  // Both at once, as a season's games hear of its results.
+  await Promise.all([tellHeld("l1", s, 2), tellHeld("l2", s, 2)]);
+  const [first, second] = ["l1", "l2"].map((id) => rows.get(`night:${id}:2`));
+  assert.deepEqual(first, { title: "Lineup League: C0 scored 4", body: "Still 1st · 8 points ahead of bo" });
+  assert.deepEqual(second, { title: "Lineup League: +4 points", body: "Still 1st · 8 points ahead of bo" });
 });
 
 test("which games the early results settle: a whole team by place and a pool's picks, unless a side bet rides on it", () => {
@@ -135,7 +181,7 @@ test("a stage's end is told at the reveal that reaches it, never at a later one"
 
 test("whom an end waits on: someone who doesn't share where they are is counted, never named; an archived game waits on nobody", async () => {
   const row = (name) => ({ userId: name, name, seat: name, place: 1, rank: "1", total: 0, called: 0 });
-  const game = (id) => ({ leagueId: id, seasonId: "s1", ended: true, ownPace: true, through: 6, rows: ["Ann", "Riley", "Sam"].map(row) });
+  const game = (id) => ({ leagueId: id, seasonId: "s1", ended: true, ownPace: true, through: 6, open: { Ann: { to: 6 }, Riley: { to: 6 }, Sam: { to: 6 } }, rows: ["Ann", "Riley", "Sam"].map(row) });
   const asked = [];
   pool.query = async (sql, params) => {
     if (/unnest/.test(sql)) {
@@ -148,4 +194,43 @@ test("whom an end waits on: someone who doesn't share where they are is counted,
   assert.deepEqual(on.waiting, ["", "Sam"]);
   assert.equal(kept.waiting, undefined);
   assert.deepEqual(asked, [["g1"]], "and isn't asked about");
+});
+
+test("the dot counts what the list shows: a new line the list has dropped is never counted (the live test of 12-22)", async () => {
+  const L = "11111111-1111-4111-8111-111111111111";
+  const gone = Date.now() - 3_600_000;
+  const soon = Date.now() + 7_200_000;
+  // A bell of these notices, all new: what the list asks for, and what the dot does (how many, those whose moment can go, what takes one away).
+  const bellOf = (keys) => {
+    const like = (pattern) => keys.filter((k) => new RegExp(pattern).test(k));
+    pool.query = async (sql) => {
+      if (/^SELECT count\(\*\)::int AS n FROM notifications/.test(sql)) return { rows: [{ n: keys.length }] };
+      const lapses = /n\.key ~ '([^']+)' AND NOT COALESCE/.exec(sql);
+      if (lapses) return { rows: like(lapses[1]).map((key) => ({ key, show_id: null })) };
+      const ends = /^SELECT key FROM notifications WHERE user_id = \$1 AND key ~ '([^']+)'/.exec(sql);
+      if (ends) return { rows: like(ends[1]).map((key) => ({ key })) };
+      if (/^SELECT n\.id, n\.type, n\.key/.test(sql)) return { rows: keys.map((key, i) => ({ id: String(i), type: "x", key, title: "t", body: "b", link: "/home", created_at: new Date(), season_id: null, spoils: null, safe: null })) };
+      return { rows: [] };
+    };
+  };
+  const cases = [
+    [[`opinion:${L}:ask`], 0],
+    [[`twist:${L}:3:w1:${gone}`], 0],
+    [[`spick:${L}:left:${gone}`], 0],
+    [[`slineup:${L}:w12-1:${gone}`], 0],
+    [[`wremind:${L}:w1:${gone}`], 0],
+    [[`opinion:${L}:answer`], 1],
+    [[`twist:${L}:3:w1:${soon}`], 1],
+    [["night:l1:2"], 1],
+    // One that another has since taken the place of: the claims' week run, a secret draft done, a call said again at the final, a turn nudged.
+    [[`wremind:${L}:w1:${soon}`, `wran:${L}:w1:1`], 1],
+    [[`dopen:${L}`, `ddone:${L}`], 1],
+    [[`sportscall:${L}:5:q2`, `sportsdone:${L}:5`, "night:l1:2"], 2],
+    [[`dturn:${L}:3`, `dturn:${L}:3:nudge`], 1],
+  ];
+  for (const [keys, n] of cases) {
+    bellOf(keys);
+    assert.equal((await readNotes("u1")).notes.length, n, keys.join(", "));
+    assert.equal(await unreadNotes("u1"), n, `the dot and the list: ${keys.join(", ")}`);
+  }
 });

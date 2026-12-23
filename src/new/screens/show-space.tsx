@@ -17,7 +17,7 @@ import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
-import { MovesStrip } from "../show/strip";
+import { MovesStrip, RunnerJobs } from "../show/strip";
 import { StartCard, UpNextCard, useStartSituation } from "../show/start-card";
 import { SeenItCard } from "../show/seen-it";
 import { RemindSheet } from "../show/remind";
@@ -80,7 +80,7 @@ export function useShow(seasonId: string) {
   const space = useSpace(seasonId, couchId, canRead);
   const play = useSeasonGames(seasonId, couchId, canRead);
   // Each of the show's games on a colour of its own (their squares side by side: BACKLOG 576 (o)).
-  if (play.data?.games?.length) markGames(play.data.games.map((g) => g.leagueId));
+  if (space.data?.games?.length) markGames(space.data.games.map((g) => g.leagueId));
   // A game's read does what's come due in it (league-read.ts readyLeague: a waiver week opening, say), and the home's moves, read
   // beside it, can miss that: the strip said nothing of a replacement until the home's next read (step 3's Alex, 2026-11-15). So
   // once a visit, a games read that lands after the home's, and says it settled something (`settled`), reads the home again. (Every
@@ -390,8 +390,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact />}
         <div data-under-control hidden={tab === "tonight" && !known}>
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
-          {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} />}
+          {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
           {a2 && !ro && <TonightAction show={show} sit={sit} />}
+          {a2 && !ro && <RunnerJobs show={show} />}
           {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
           {tab === "tonight" && !a2 && !ro && <LeftRevealRow show={show} />}
           {/* Playing together, an episode ended with its results in: "Seen it?" first (BACKLOG 451), the Start card under it. */}

@@ -16,6 +16,9 @@ import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
 import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
 import { lookUpsPlan, runDueLookUp } from "@/lib/server/watched-results";
+import { ownLooksNextAt, runDueOwnLook } from "@/lib/server/own-looks";
+import { madeAhead } from "@/lib/server/cards-warm-start";
+import { warmWalls } from "@/lib/server/what-ifs";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
 // one due run. Vercel's own cron can't run minutes after an episode airs on this plan, and the VM is up
@@ -56,6 +59,8 @@ import { lookUpsPlan, runDueLookUp } from "@/lib/server/watched-results";
 // (result-fixes.ts runDueFix; `fix`: its id): a person is waiting on it. `next` counts it.
 // Last, what a season's people go by (goes-by.ts runDueGoesBy, migration 0494): a call that asked nothing else looks it up for the
 // season that's due, twice in a season's life (`names`: the season, which of the two, and how many it filled); `next` counts it.
+// And after that, a couch's own moments no research run brings (own-looks.ts runDueOwnLook; `own`: its season, episode and line); `next`
+// counts it.
 //
 // Authorization: Bearer <CRON_SECRET>, the same value in Vercel and the VM's .env.
 export const maxDuration = 300;
@@ -81,7 +86,7 @@ export const GET = apiRoute(async (req) => {
   const now = nowFrom(req);
   const { due, next: research } = await planRuns(pool, { now });
   const lookUps = await lookUpsPlan(now);
-  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt());
+  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt(), await ownLooksNextAt(now));
   return NextResponse.json({
     due: due.map((d) => ({ season: d.season.slug, seasonNumber: d.season.season_number, episode: d.episode, slot: d.slot, at: d.at })),
     // The clock's own (watched-results.ts), in the order it would ask: after everything in `due`.
@@ -108,13 +113,16 @@ export const POST = apiRoute(async (req) => {
   const recaps = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
   const lookUp = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueLookUp({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
   const names = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const own = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp || names ? null : await runDueOwnLook({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const now = nowFrom(req);
   // A look-up can bring a run with it (its answer split a result: the tie-break is an hour on), so what's scheduled is planned again after one.
   const research = lookUp ? (await planRuns(pool, { now })).next : out.next;
-  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt());
+  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt(), await ownLooksNextAt(now));
   const listings = !out.job && !lookUp && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
-  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, listings });
+  // The wall's replays for what's being watched here (what-ifs.ts), where they're made ahead: results in since, a mark moved on.
+  if (madeAhead()) after(() => warmWalls().catch((e) => console.error("[what-ifs] making them ahead:", e)));
+  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, own, listings });
 });

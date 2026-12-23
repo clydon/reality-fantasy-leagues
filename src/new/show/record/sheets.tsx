@@ -24,6 +24,9 @@ export function Door({ icon: Icon, attr, onClick, children }: { icon: LucideIcon
   );
 }
 
+/** AI read the recaps for it (our bot, or a chat somebody asked); the rest were put in by hand. */
+const lookedUp = (m: Moment) => m.facts.some((f) => f.pages.length > 0);
+
 /** One person's one night: how much, what made it, and the door to their season. */
 export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { ctx: Ctx; name: string; night: Moment[]; onMoment: (m: Moment) => void; onSeason: () => void; onClose: () => void }) {
   const field = useShowField(ctx.show);
@@ -53,7 +56,7 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
             {gone && <Tag tone="live">{wayOf(gone)}</Tag>}
           </span>
         </div>
-        {!ctx.show.readOnly && rows.length > 0 && <h3 className="type-label pb-1 pt-4 text-muted-foreground">Not right? Tap it</h3>}
+        {!ctx.show.readOnly && rows.length > 0 && <h3 className="type-label pb-1 pt-4 text-muted-foreground">{rows.some(lookedUp) ? "Looked up by AI. Not right? Tap it" : "Not right? Tap it"}</h3>}
         {rows.map((x, i) => {
           const u = x.units.find((y) => y.people.includes(name));
           const points = pointsFor(x, ctx.night, name, ctx.facts);

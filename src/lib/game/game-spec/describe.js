@@ -320,7 +320,9 @@ function changedPoints(points, own, moments) {
   if (!isObj(points)) return 0;
   if (!moments) return null;
   const def = new Map(moments.filter((m) => !m.off).map((m) => [m.id, isObj(m.defaultPoints) ? m.defaultPoints[own === 'shared' ? 'shared' : 'exclusive'] || 0 : m.defaultPoints || 0]));
-  return Object.entries(points).filter(([id, p]) => def.has(id) && def.get(id) !== p).length;
+  // One only the couch can say, held at 0 so the game plays (start-gallery's fitCouchWord), is nobody's change.
+  const couch = new Set(moments.filter((m) => m.answeredBy === 'league').map((m) => m.id));
+  return Object.entries(points).filter(([id, p]) => def.has(id) && def.get(id) !== p && !(p === 0 && couch.has(id))).length;
 }
 
 /** Whether the spec takes away every point the rulebook would cost (each moment worth less than 0 now 0 or more, none made
@@ -524,7 +526,7 @@ function sentenceParts(s, w) {
     // A10 part 3: a draw deals the teams; a spread draft takes them across the show's groups. Part 3b: an auction's bids, a
     // salary cap.
     const budget = budgetParts(s);
-    put(s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has ${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
+    put(s.get.order === 'draw' ? `everyone gets ${s.get.each} drawn at random` : s.get.order === 'auction' ? `everyone ${budget ? `has $${budget.total} to bid` : 'bids'} on a team of ${s.get.each}` : `everyone drafts ${s.get.each}`, 'get');
     // G3 part 3b: a pool of some teams' or positions' players.
     if (poolFilter(s)) put(`, ${poolPhrase(s, w)}`, 'pool');
     if (acrossOf(s)) put(` from across the ${acrossWord(s, w)}s`, 'get');
@@ -1322,7 +1324,10 @@ function matchupRules(s, w) {
   const teams = !!teamParts(s);
   const out = [teams
     ? `Each ${w.part} your team plays another head to head, every team in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`
-    : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`];
+    : asks && s.ask.every((q) => q && q.points === 1) && !bankOf(s)
+      // Lane 6 part 52: picks each worth a point (the Head-to-head pick'em, state-logic.js MatchupLogic.byRight) are counted, never "points".
+      ? `Each ${w.part} you play one of the others head to head, everyone in turn: more picks right that ${w.part} wins it, and the same number is a tie (half a win).`
+      : `Each ${w.part} you play one of the others head to head, everyone in turn: more points that ${w.part} wins it, and the same points is a tie (half a win).`];
   if (asks) {
     // Only what this game asks: a question over more than one episode (a run, a phase), or about the whole game.
     const longer = s.ask.some((q) => q.asked !== 'once' && !livesQuestion(q));
@@ -1486,7 +1491,9 @@ function drawRules(s, w) {
     out.push(`It's an auction: everyone has ${b.total} to spend, and bids in private on the ${w.castaway}s they want (backups too), each bid ${b.floor} or more, keeping ${b.floor} for each other place on the team.`);
     out.push(`When everyone has bid, or when the first ${w.part} starts, the bids are settled at once: the highest bid wins its ${w.castaway} at what was bid, then the next highest, and so on. Equal bids are settled by a draw, recorded so it's the same whenever anyone looks.`);
     out.push(b.fallback === 'fill'
-      ? `A team the bids didn't fill (or someone who didn't bid) is filled from who's left, at random, at ${b.floor} each.`
+      ? isObj(s.score) && s.score.by === 'stats'
+        ? `A place no bid won is filled from who's left at ${b.floor}: the lineup's positions first, then the bench, the best by the season so far. No team is left without a position.`
+        : `A team the bids didn't fill (or someone who didn't bid) is filled from who's left, at random, at ${b.floor} each.`
       : `A team the bids didn't fill stays short.`);
   } else if (b && b.trade) {
     out.push(`It's a stock market: everyone has ${b.total} to buy a team. Each ${w.castaway} costs ${b.floor} to ${b.ceiling} by how they're doing, their points so far by this game's rules (the best costs most), and prices move after every ${w.part}. Before anyone's scored, everyone costs the same.`);
@@ -2107,7 +2114,10 @@ function poolPhrase(s, w, chip) {
   if (!f) return null;
   const known = f.teams ? f.teams.map((t) => w.teams.get(t)).filter(Boolean) : [];
   const teams = !f.teams ? null : known.length === f.teams.length ? listOf(known) : f.teams.length === 1 ? "one team's" : `${say(f.teams.length)} teams'`;
-  const positions = f.positions ? listOf(f.positions.map((p) => String(w.positions.get(p) || p).toLowerCase())) : null;
+  // Past four positions the list is nearly everyone's, and read as a code ("two teams' PG, SG, G, SF, PF, F and C only": the live test of
+  // 12-22): their players.
+  const groups = f.positions ? listOf(f.positions.map((p) => String(w.positions.get(p) || p).toLowerCase())) : null;
+  const positions = groups && groups.split(/, | and /).length <= 4 ? groups : null;
   // Cast properties (chunk 4): a property's values ("Interior only").
   const props = f.props ? listOf(Object.values(f.props).flat()) : null;
   const text = `${[teams, positions || props || w.castaways].filter(Boolean).join(' ')} only`;

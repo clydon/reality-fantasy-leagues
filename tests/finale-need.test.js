@@ -12,10 +12,14 @@ const line = (x) => finaleNeed(x).line;
 
 test("points: behind, ahead, level, and what each has to make up", () => {
   const behind = finaleNeed({ lead: "points-race", seats: seats({ ann: 74.5, bo: 80.5, cy: 66 }) });
-  assert.equal(behind.line, "You win if you outscore Bo by more than 6 from here");
+  // Cy can still come too, so beating Bo isn't enough: what you need, never "you win if" (lane 7 part 16: a market's was done and lost).
+  assert.equal(behind.line, "You need to outscore Bo by more than 6 from here");
+  assert.equal(line({ lead: "points-race", seats: seats({ ann: 74.5, bo: 80.5 }) }), "You win if you outscore Bo by more than 6 from here");
   assert.deepEqual(behind.rows, { ann: "6 to make up", cy: "14.5 to make up" });
-  assert.equal(line({ lead: "points-race", seats: seats({ ann: 36, bo: 24, cy: 12 }) }), "You win unless Bo outscores you by more than 12 from here");
-  assert.equal(line({ lead: "points-race", seats: seats({ ann: 24, bo: 24, cy: 12 }) }), "You win if you outscore Bo from here");
+  assert.equal(line({ lead: "points-race", seats: seats({ ann: 36, bo: 24, cy: 12 }) }), "You win if nobody outscores you by more than 12 from here");
+  assert.equal(line({ lead: "points-race", seats: seats({ ann: 36, bo: 24 }) }), "You win unless Bo outscores you by more than 12 from here");
+  assert.equal(line({ lead: "points-race", seats: seats({ ann: 12.25, bo: 15 }) }), "You win if you outscore Bo by more than 2.75 from here");
+  assert.equal(line({ lead: "points-race", seats: seats({ ann: 24, bo: 24, cy: 12 }) }), "You need to outscore Bo from here");
   assert.equal(line({ lead: "points-race", unit: "bank", seats: seats({ ann: 2239, bo: 1304 }) }), "You win unless Bo wins over 935 more than you from here");
   assert.equal(line({ lead: "worth", unit: "worth", seats: seats({ ann: 57, bo: 69 }) }), "You win if you gain more than $12 on Bo from here");
 });

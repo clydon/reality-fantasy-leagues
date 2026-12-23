@@ -46,7 +46,7 @@ test("headlines: one stated limit, 45 characters, asked for and enforced alike",
   for (const kind of ["competition", "sport"]) assert.match(recapPrompt(plan(kind, "Episode")), new RegExp(`Each headline is one line of ${HEADLINE_MAX} characters or fewer`));
   const migration = require("fs").readFileSync(require("path").join(__dirname, "..", "db", "migrations", "0456_episode_headlines.sql"), "utf8");
   assert.ok(migration.includes(`CHECK (length(headline) <= ${HEADLINE_MAX})`), "the database refuses longer");
-  const prod = require("../scripts/headlines-once.prod-answer.json").headlines;
+  const prod = require("./fixtures/headlines-2026-11-21.json").headlines;
   assert.deepEqual(prod.filter((h) => h.headline.length > HEADLINE_MAX), [], "the one-time answer fits");
   assert.equal(readHeadlines(JSON.stringify({ episodes: [{ number: 1, headline: "y".repeat(HEADLINE_MAX + 1), summary: "s" }] }), [1]).size, 0, "longer is dropped");
 });

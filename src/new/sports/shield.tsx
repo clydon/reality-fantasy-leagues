@@ -24,7 +24,7 @@ export function ShieldRow({ held, showing, onShowAll, onHide, trailing }: { held
       </span>
       <span className="min-w-0 flex-1 leading-tight">
         <b className="block truncate text-body-small font-bold">{showing ? "Scores showing" : "Scores hidden"}</b>
-        <small className="block truncate text-detail text-muted-foreground">{showing ? "Live, as they happen" : held ? `${held} hidden` : "Nothing hidden right now"}</small>
+        <small className="block truncate text-detail text-muted-foreground">{showing ? "Live, as they happen" : held ? `${held} hidden` : "Each one hides as its game starts"}</small>
       </span>
       {showing ? (
         <button type="button" data-shield-hide onClick={onHide} className={btn}>

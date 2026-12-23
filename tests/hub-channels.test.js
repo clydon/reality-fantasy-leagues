@@ -5,9 +5,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside, outWords } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
-const { byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
+const { agoOf, byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
 
 const NOW = new Date(2026, 10, 10, 19, 30).getTime(); // a Tuesday evening, on this machine's clock
@@ -116,6 +116,31 @@ test("the bar says what else is due here, and when it locks once that's close", 
   assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
 });
 
+test("how long ago: never sixty minutes", () => {
+  assert.deepEqual([3, 41, 57, 58, 59, 60, 130].map((m) => agoOf(NOW - m * 60_000, NOW)), ["just now", "40 minutes ago", "55 minutes ago", "an hour ago", "an hour ago", "an hour ago", "2 hours ago"]);
+});
+
+test("one word for each way a show of mine can stand, on its poster and in its line", () => {
+  const says = (o) => ((c) => [c.head, c.tag])(the(make({ shows: [show("s", o)] }), "s"));
+  assert.deepEqual(says({ seenThrough: 4 }), ["3 episodes to watch", "3 to watch"]);
+  assert.deepEqual(says({ seenThrough: 0 }), ["7 episodes to watch", "7 to watch"]);
+  assert.equal(says({ seenThrough: 6 })[1], "1 to watch");
+  assert.deepEqual(says({}), ["You’re up to date", "Sun 8 PM"], "more to come, and when");
+  assert.deepEqual(says({ upNext: null, episodeCount: null }), ["You’re up to date", "Up to date"], "more to come, nobody knows when");
+  assert.deepEqual(says({ ...over, games: [game()], finishedAt: at(-2) }), ["You finished it", "Finished"], "the last one's out, and I've seen it");
+  assert.deepEqual(says({ status: "airing", upNext: null, latestAired: 13, seenThrough: 13, games: [game()], finishedAt: at(-2) }), ["You finished it", "Finished"], "whatever its listing still says");
+});
+
+test("something else first, and there's one to watch: it's said under the bar, with I've seen it", () => {
+  const h = (o, m = {}) => make({ shows: [show("s", { latestAired: 8, games: [game()], ...o })], moves: [lineup({ deadline: at(0, 22), ...m })], people: [member("casey", { s: 8 }, { s: at(0, 19) })] });
+  const c = the(h({}), "s");
+  assert.deepEqual([c.act.kind, c.also.title, c.also.line], ["move", "Watch Episode 8", "Casey has seen it"]);
+  assert.match(c.also.seen, /page=reveal&ep=8$/, "a show I play: its reveal, which asks first");
+  assert.equal(lineOf(h({}), c).kind, "watch");
+  assert.equal(the(h({ seenThrough: 8 }), "s").also, null, "nothing to watch");
+  assert.equal(the(make({ shows: [show("s", { latestAired: 8 })] }), "s").also, null, "the bar has it");
+});
+
 test("a finished season goes to the shelf once everyone's through it, and comes back when someone starts it", () => {
   const s = show("s", over);
   assert.deepEqual(make({ shows: [s], people: [member("casey", { s: 13 })] }).finished.map((w) => w.id), ["s"]);
@@ -137,7 +162,7 @@ test("someone with no spoiler protection is never behind; a talk show is only ev
   assert.equal(the(make({ shows: [show("s", { seenThrough: null })] }), "s").act, null);
   const talk = the(make({ shows: [show("t", { seenThrough: 10, latestAired: 50, show: { kind: "talk" } })] }), "t");
   assert.equal(talk.act.n, 50);
-  assert.equal(talk.tag, "Ep 50 out");
+  assert.equal(talk.tag, "1 to watch");
 });
 
 test("a show I play and don't follow is still mine", () => {
@@ -325,14 +350,25 @@ test("two seasons of one show are told apart; a finished one a friend has just f
   const h = make({ shows: [t("t5", 5), t("t3", 3, { seenThrough: 4 }), show("other")] });
   assert.deepEqual(h.watches.map((w) => w.name), ["The Traitors 5", "The Traitors 3", "other"]);
   const au = make({ shows: [t("us", 5), show("au", { seasonNumber: 3, show: { name: "The Traitors", country: "AU" } })] });
-  assert.deepEqual(au.watches.map((w) => [w.name, w.full]), [["The Traitors", "The Traitors 5"], ["The Traitors Australia", "The Traitors Australia 3"]]);
-  assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "All 13 out");
+  assert.deepEqual(au.watches.map((w) => [w.name, w.full, w.place]), [["The Traitors", "The Traitors 5", null], ["The Traitors Australia", "The Traitors Australia 3", "Australia"]]);
+  assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "13 episodes", "never All 13 out: out is who's gone home");
   const done = make({ shows: [show("s", over)], people: [member("casey", { s: 13 }, { s: at(0, 19) })] });
-  assert.equal(the(done, "s").tag, "Casey’s done");
+  assert.equal(the(done, "s").tag, "Finished", "how it stands for me: that Casey has just finished it is their face on it");
   // Last week's finale, one behind: only finishing it. Weeks after, the season's back; a long name's left to its face.
   const late = (id, out) => the(make({ shows: [show("s", { ...over, latestAt: out })], people: [member(id, { s: 12 }, { s: at(0, 19) })] }), "s");
   assert.deepEqual([late("casey", at(-3)).head, late("casey", at(-3)).tag], ["You finished it", "Finished"]);
   assert.deepEqual([late("casey", at(-30)).tag, late("bernadette", at(-30)).tag], ["Casey’s on it", "Watching it"]);
+});
+
+test("how much of a show there is to watch is said of its episodes, never a bare number out", () => {
+  const theirs = (o) => the(make({ couchShows: [show("s", o)], people: [member("casey", { s: 4 })] }), "s");
+  const says = (o) => ((c) => [outWords(c.w), c.act.line])(theirs(o));
+  assert.deepEqual(says({}), ["7 of 13 episodes out", "7 of 13 episodes out"]);
+  assert.deepEqual(says(over), ["all 13 episodes are out", "All 13 episodes are out"]);
+  assert.deepEqual(says({ ...over, show: { terms: { episode: "Race" } } })[0], "all 13 races are out");
+  assert.deepEqual(says({ episodeCount: null }), ["7 episodes out", "7 episodes out"], "nobody knows how many there'll be: not all of them");
+  assert.deepEqual(says({ ...over, episodeCount: 1, latestAired: 1 }), ["1 episode out", "1 episode out"]);
+  assert.deepEqual(says({ status: "upcoming", latestAired: 0 }), ["no episodes out yet", "Before it begins"]);
 });
 
 test("two of us on it and no game: making one is what there is to do; not where it's over, played, asked before, or I'm alone or behind", () => {
@@ -566,6 +602,13 @@ test("a sport's due move is on the team its game is on, else my own in its leagu
   assert.deepEqual([order(h), lineOf(h, h.row[0]).kind, lineOf(h, h.row[0]).title, h.dueCount], [["s"], "sport", "Make your picks", 1]);
 });
 
+test("a sport's lineup that needs me says its week in the sport's word", () => {
+  const season = show("nfl", { show: { kind: "sport", terms: { episode: "Week" } }, games: [game({ leagueId: "n" })], upNext: null });
+  const m = lineup({ leagueId: "n", episode: 12, needs: [{ kind: "out", code: "O", name: "Jalen Hurts", lock: Date.parse(at(1)) }] });
+  const c = the(make({ shows: [season], moves: [m], sports: sportsOf({ plays: new Map([["n", { league: NFL, events: [] }]]), matches: [say(raw("g", "NYJ", "NE", at(5)))] }) }), NEID);
+  assert.equal(c.act.title, "Fix your Week 12 lineup");
+});
+
 test("a live page's fifth line has the soonest move of all, a show's or a sport's, and where it is", () => {
   const season = show("nfl", { show: { kind: "sport" }, games: [game({ leagueId: "n" })], upNext: null });
   const picks = lineup({ kind: "questions", text: "Make your picks", leagueId: "n", leagueName: "Week 10 picks", deadline: at(0, 22) });
@@ -639,4 +682,45 @@ test("my place, as a sentence", () => {
   assert.equal(placeSentence({ rank: "T1", chip: "Tied 1st", fact: "With Alex" }), "You’re tied 1st with Alex");
   assert.equal(placeSentence({ rank: "3", chip: "2 lives", fact: "Safe · one out each week" }), "2 lives, safe, one out each week");
   assert.equal(placeSentence({ rank: null, chip: null, fact: "" }), null);
+});
+
+test("my place, in every kind of game's own words (game/modules.ts leadWords)", () => {
+  const says = (rank, chip, fact) => placeSentence({ rank, chip, fact });
+  // Head to head: whoever's next is somebody's name, never small.
+  assert.equal(says("T1", "Tied 1st", "Riley next"), "You’re tied 1st, Riley next");
+  assert.equal(says("1", "1st", "Beat Sam in Ep 5 · Riley next"), "You’re 1st, beat Sam in Ep 5, Riley next");
+  assert.equal(says("1", "Up 3", "Up 3 on Riley"), "Up 3 on Riley");
+  // Couch teams, by the people on yours; a game in stages, its own place.
+  assert.equal(says("1", "1st", "You and Jordan · 1.75 points ahead"), "You and Jordan are 1st, 1.75 points ahead");
+  assert.equal(says("2", "2nd", "Overall · 4 points behind Jordan"), "You’re 2nd overall, 4 points behind Jordan");
+  // Money, a streak shared.
+  assert.equal(says("2", "2nd", "Worth $106 · $74 behind Riley"), "You’re 2nd, worth $106, $74 behind Riley");
+  assert.equal(says("T1", "Tied 1st", "With Riley · 5 episodes survived"), "You’re tied 1st with Riley, 5 episodes survived");
+  // How I stand first, then what's coming, where there's room for it.
+  assert.equal(says("2", "2nd", "Ep 6 counts double · 4.5 behind Jordan"), "You’re 2nd, 4.5 behind Jordan, Ep 6 counts double");
+  assert.equal(says("2", "2nd", "Finale next · 3 episodes won · Riley has 5"), "You’re 2nd, 3 episodes won, Riley has 5");
+  assert.equal(says(null, null, "No points yet"), "No points yet");
+});
+
+test("names out of a hat are drawn, never drafted", () => {
+  const soon = (kind) => ({ kind, at: null, waits: null, runBy: "Riley", startDue: false, late: null, needs: null });
+  const act = (kind) => the(make({ shows: [show("a", { games: [game({ draftSoon: soon(kind) })] })] }), "a").act;
+  assert.deepEqual([act("draw").title, act("draw").line], ["The draw", "Riley draws the teams"]);
+  assert.deepEqual([act("auction").title, act("auction").line], ["The draft", "Riley starts it"]);
+});
+
+test("playing alone: the game's own number, never a place (lane 7 part 19)", () => {
+  const alone = { leagueId: "l1", seasonId: "a", name: "Lineup League", rank: null, of: 1, chip: "24 points", fact: "Through Ep 5" };
+  assert.equal(placeSentence(alone), "24 points, through Ep 5");
+  const h = make({ shows: [show("a", { games: [game()] })], hub: { games: [alone] } });
+  assert.deepEqual([the(h, "a").standing.place, the(h, "a").standing.fact], [null, "24 points, through Ep 5"]);
+  // Its season just finished: nobody won, and the button says what it came to.
+  const done = { ...alone, ended: true, won: false, winners: [{ userId: "alex", name: "Alex" }], chip: "119.5 points", fact: "76% of possible points", line: "119.5 points · 76% of possible points" };
+  const s = show("a", { ...over, finishedAt: at(-1), games: [game()] });
+  const c = the(make({ shows: [s], hub: { games: [done] } }), "a");
+  assert.deepEqual([c.head, c.won, c.act.line], ["You finished it", false, "119.5 points, 76% of possible points"]);
+  // Someone in it still has episodes to watch: whoever leads hasn't won.
+  const waits = { ...done, of: 3, waiting: true, chip: "2nd", winners: [{ userId: "sam", name: "Sam" }], fact: "Sam leads · Riley still has to watch", line: "Sam leads · Riley still has to watch" };
+  const y = the(make({ shows: [s], hub: { games: [waits] } }), "a");
+  assert.deepEqual([y.head, y.act.line], ["You finished it", "Riley still has to watch"]);
 });

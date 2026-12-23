@@ -1,4 +1,5 @@
-import { TeamSport, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
+import { TeamSport, gameAt, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
+import { OVER_BY_MS, momentFor, toldAt, type At } from "@/lib/sports/moment-read";
 import { allowed, keptAnswer, liveAnswer } from "./live-proxy";
 import { requestSports } from "./request-sports";
 import { sportsTape } from "./index";
@@ -24,7 +25,7 @@ export const LIVE_WAIT_MS = 2_500;
  *  seconds or so, so each look shows the play before the last, never a wait of up to two and a half seconds for the newest. */
 export const KEPT_FINE_MS = 20_000;
 /** A game started longer ago than this isn't asked live (a suspended game, a final the hourly job hasn't kept for hours). */
-export const LIVE_FOR_MS = 8 * 3_600_000;
+export const LIVE_FOR_MS = OVER_BY_MS;
 /** At most this many games asked for one read (an NFL Sunday's early slate is 9, an MLB day's 15). */
 export const MAX_LIVE = 30;
 
@@ -36,8 +37,13 @@ export interface LiveRow {
   starts_at: Date | null;
   state: string | null;
   final: boolean | null;
+  /** When the server saw it final (a read at a moment: toldAt). */
+  final_at?: Date | null;
   lines: unknown;
 }
+
+/** How a row's game is told at a viewer's moment (moment-read.ts toldAt). */
+export const rowAt = (r: Pick<LiveRow, "starts_at" | "final_at">, at: number) => toldAt({ startsAt: r.starts_at?.getTime() ?? null, finalAt: r.final_at?.getTime() ?? null }, at);
 
 /** The games being played, each one's lines so far by `provider|league|event`, and a version that moves when any answer does. */
 export interface LiveLines {
@@ -71,8 +77,12 @@ const PARSED_MAX = 100;
 /**
  * Each of these rows' games being played now, its lines so far, in the provider's ids (score.ts puts them in the league's people);
  * null when none is. A league whose slug starts "zt-" is a check's: asked only of a stand-in, never ESPN. `now` is for checks.
+ * `at` (lane 6 part 43, ms): each as it stood then (final.ts gameAt: its plays up to a viewer's moment behind live), one that can't be
+ * cut left out; begun with nothing in yet, still a game being played (level, every count none). At a moment a game over since is read
+ * too (lane 6 part 58: rowAt "cut"), its settled answer asked once; one that starts after it isn't. Lane 6 part 64: a moment for each
+ * game (moment-read.ts Moments), the ones with none as they stand now.
  */
-export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Promise<LiveLines | null> {
+export async function liveLines(rows: LiveRow[], o: { now?: number; at?: At } = {}): Promise<LiveLines | null> {
   const now = o.now ?? Date.now();
   // A check's request through `next dev` (apiRoute: its stand-in, or none), else what a check in-process set, else a local test
   // server's tape (sportsTape), else ESPN.
@@ -80,17 +90,19 @@ export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Prom
   const base = asked !== undefined ? asked : standIn !== undefined ? standIn : (sportsTape() ?? undefined);
   if (base === null) return null;
   const seen = new Set<string>();
-  const want: { key: string; sport: TeamSport; host: "site"; url: string }[] = [];
+  const want: { key: string; sport: TeamSport; host: "site"; url: string; at: number | undefined }[] = [];
   for (const r of rows) {
     const key = keyOf(r);
-    if (seen.has(key) || r.provider !== "espn" || !beingPlayed(r, now)) continue;
+    const at = momentFor(o.at, r.event_id);
+    const ask = at === undefined ? beingPlayed(r, now) : rowAt(r, at) === "cut" && (r.final || beingPlayed(r, now));
+    if (seen.has(key) || r.provider !== "espn" || !ask) continue;
     seen.add(key);
     const sport = sportOf(r.league);
     if (!(sport instanceof TeamSport)) continue;
     if (base === undefined && /(^|\/)zt-/.test(r.league)) continue;
     const path = `/apis/site/v2/sports/${r.league.split("/").map(encodeURIComponent).join("/")}/summary`;
     try {
-      want.push({ key, sport, host: "site", url: allowed("site", path, new URLSearchParams({ event: String(r.event_id) })).url });
+      want.push({ key, sport, host: "site", url: allowed("site", path, new URLSearchParams({ event: String(r.event_id) })).url, at });
     } catch {
       /* not an address the live route passes: not asked */
     }
@@ -99,10 +111,12 @@ export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Prom
   if (!want.length) return null;
   const answers = await Promise.all(
     want.map(async (w) => {
+      const had = keptAnswer(w.host, w.url, base ?? undefined);
+      // A game over never moves: its settled answer is the one to cut.
+      if (w.at !== undefined && had?.settled) return { w, a: had };
       const asking = liveAnswer(w.host, w.url, true, base ? { base } : {});
       // Never an unhandled rejection when the read has stopped waiting: a failure falls back to what's kept, below.
       asking.catch(() => {});
-      const had = keptAnswer(w.host, w.url, base ?? undefined);
       if (had && Date.now() - had.at <= KEPT_FINE_MS) return { w, a: had };
       const a = await Promise.race([asking.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), LIVE_WAIT_MS))]);
       return { w, a: a ?? keptAnswer(w.host, w.url, base ?? undefined) };
@@ -127,8 +141,10 @@ export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Prom
       if (parsed.size > PARSED_MAX) parsed.delete(parsed.keys().next().value!);
     }
     if (!hit.game || !Object.keys(hit.game.lines).length) continue;
-    games.set(w.key, hit.game);
-    version.push(`${w.key}@${a.at}`);
+    const game = w.at === undefined ? hit.game : gameAt(hit.game, w.at);
+    if (!game) continue;
+    games.set(w.key, game);
+    version.push(`${w.key}@${a.at}${w.at === undefined ? "" : `<${w.at}`}`);
   }
   return games.size ? { games, version: version.sort().join(",") } : null;
 }

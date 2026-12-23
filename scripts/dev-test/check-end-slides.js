@@ -15,7 +15,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { open, BASE, tapStage } = require("./browser");
 const short = require("./short-games-fixture");
 const fixture = require("./new-fixture");
 const args = process.argv.slice(2);
@@ -33,7 +33,9 @@ const ok = (yes, what, why = "") => {
 async function reveal(page, seasonId, n, shot) {
   await page.goto(`${BASE}/show/${seasonId}/tonight?page=reveal&ep=${n}&watched=1`);
   const beat = page.locator("[data-beat]").first();
-  await beat.waitFor({ timeout: 60_000 });
+  const stage = page.locator('[aria-label="The reveal"] [data-stage]').first();
+  // (Its first card stands before its answer is in; a tap then goes nowhere.)
+  await page.locator("[data-beat]:not([aria-busy])").first().waitFor({ timeout: 60_000 });
   // The reads after the write (the running list again, then the ended games alone) land while the first cards are up.
   await page.waitForLoadState("networkidle").catch(() => {});
   const beats = [];
@@ -46,9 +48,9 @@ async function reveal(page, seasonId, n, shot) {
       fs.mkdirSync(OUT, { recursive: true });
       await page.screenshot({ path: path.join(OUT, `${shot}-${key.slice(0, 15)}.png`) });
     }
-    const next = page.getByRole("button", { name: /^(Next|Continue)$/ }).first();
-    if (!(await next.isVisible().catch(() => false))) break;
-    await next.click();
+    // Its stage says "Episode 19: next" till the last one.
+    if (!/: next$/.test((await stage.getAttribute("aria-label")) ?? "")) break;
+    await tapStage(stage);
     await page.waitForFunction((was) => document.querySelector("[data-beat]")?.getAttribute("data-beat") !== was, key, { timeout: 8000 }).catch(() => {});
     if ((await beat.getAttribute("data-beat")) === key) break;
   }

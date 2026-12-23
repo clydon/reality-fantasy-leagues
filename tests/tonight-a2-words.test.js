@@ -172,7 +172,29 @@ test("the couch in words: one sentence for those with you, a line for each elsew
 test("the couch in words: several on one other episode share its line (Sam's view, four ahead on 8)", () => {
   const w = couchWords(["Alex", "Riley", "Jordan", "Casey"].map((n) => ({ id: n, name: n, seen: 8 })), 6);
   assert.equal(w.together, null);
-  assert.deepEqual(w.elsewhere, [{ ids: ["Alex", "Riley", "Jordan", "Casey"], name: "Alex, Riley, Jordan and Casey", line: "Ep 8 · 2 ahead" }]);
+  assert.deepEqual(w.elsewhere, [{ ids: ["Alex", "Riley", "Jordan", "Casey"], name: "Alex, Riley and 2 more", line: "Ep 8 · 2 ahead" }]);
+});
+
+test("the couch in words at twelve: three names at most, everyone when they all are, three lines and the rest in one", () => {
+  const on = (seen, ...names) => names.map((n) => ({ id: n, name: n, seen }));
+  const couch = [...on(5, "Riley", "Jordan", "Casey", "Priya"), ...on(4, "Jo", "Max", "Dana", "Lee"), ...on(3, "Sam"), ...on(1, "Nina"), ...on(0, "Theo", "Omar")];
+  const w = couchWords(couch, 5, { quiet: 1 });
+  assert.equal(w.together, "Riley, Jordan and 2 more are with you on 5");
+  assert.deepEqual(w.elsewhere.map((p) => `${p.name} · ${p.line}`), ["Nina · Ep 1 · 4 behind", "Sam · Ep 3 · 2 behind", "Jo, Max and 2 more · Ep 4 · 1 behind"]);
+  assert.equal(w.quiet, "2 more further back · 1 not sharing");
+  // Someone watching now keeps a line, so the farthest gives theirs up.
+  const live = couchWords(couch.map((p) => (p.id === "Priya" ? { ...p, now: 6 } : p)), 5);
+  assert.deepEqual(live.elsewhere.map((p) => p.line), ["watching Ep 6 now", "Ep 3 · 2 behind", "Ep 4 · 1 behind"]);
+  assert.equal(live.quiet, "3 more further back");
+  assert.equal(couchWords([...on(8, "A"), ...on(7, "B"), ...on(4, "C"), ...on(1, "D"), ...on(12, "E")], 5).quiet, "2 elsewhere");
+  // All of them level.
+  const all = on(5, "Riley", "Jordan", "Casey", "Priya");
+  assert.equal(couchWords(all, 5).together, "Everyone is with you on 5");
+  assert.equal(couchWords(all, 5, { quiet: 1 }).together, "Riley, Jordan and 2 more are with you on 5", "someone who doesn't share isn't counted in");
+  assert.equal(couchWords(all, 5, { complete: true }).together, "Everyone has seen the finale");
+  const none = on(0, "Riley", "Jordan", "Casey", "Priya");
+  assert.equal(couchWords(none, 0).together, "Nobody has started yet");
+  assert.equal(couchWords(none, 0, { aired: false }).together, "Watching with everyone here");
 });
 
 test("the couch in words: one person, nobody started, the finale, nobody else", () => {
@@ -193,14 +215,18 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: false } }, now).big, "Ep 9 tonight");
   assert.equal(answerOf({ mark: 6, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now).big, "2 to watch");
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: true } }, now).big, "Ep 9 · on now");
-  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "5 to go", door: "Watched Ep 3", after: null });
+  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "5 to watch", door: "Watched Ep 3", after: null });
   assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
   assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
   // The finale's been on, nothing left to air, and you've some to go: never "date to come".
-  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "One to go", door: "Watched Ep 13", after: null });
-  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "4 to go");
+  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "One to watch", door: "Watched Ep 13", after: null });
+  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "4 to watch");
   assert.equal(answerOf({ mark: 8, total: 14, complete: false, next: null, aired: 8 }, now).big, "Ep 9 · date to come", "caught up, no date listed");
+  // A finished season whose length nobody lists, watched through: its episodes are out, in its own word ("All 10 are out" is who's gone home).
+  const through = { mark: 10, total: 10, complete: false, next: null, allOut: true };
+  assert.deepEqual(answerOf(through, now), { big: "All caught up", door: "Watched Ep 10", after: "all 10 episodes are out" });
+  assert.equal(answerOf({ ...through, word: "Race" }, now).after, "all 10 races are out");
 });
 
 test("the answer with some you haven't seen is about you: how many, never that they're out (the user, 2026-12-22)", () => {
@@ -216,7 +242,7 @@ test("the answer with some you haven't seen is about you: how many, never that t
   assert.equal(at(10, { outAt: Date.parse("2026-12-15T20:00:00-05:00"), next: { n: 12, at: Date.parse("2026-12-22T20:00:00-05:00"), live: false } }).after, "Ep 12 airs tonight 8 PM");
   assert.deepEqual(at(10, { aired: 12, next: { ...mon, live: true } }), { big: "One to watch", door: "Watched Ep 10", after: "Ep 12 is on now" });
   assert.deepEqual(at(0), { big: "11 to watch", door: "You haven't started", after: null });
-  assert.deepEqual(at(4, { total: 12, next: null, aired: 12, allOut: true }), { big: "8 to go", door: "Watched Ep 4", after: null });
+  assert.deepEqual(at(4, { total: 12, next: null, aired: 12, allOut: true }), { big: "8 to watch", door: "Watched Ep 4", after: null });
   // Up to date: as it was.
   assert.deepEqual(at(11), { big: "Ep 12 · Mon 8 PM", door: "Watched Ep 11", after: "in 6 days" });
   for (const mark of [0, 4, 7, 10]) assert.doesNotMatch(JSON.stringify(at(mark)), /is out|are out|behind/);

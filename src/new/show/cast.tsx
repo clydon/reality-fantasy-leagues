@@ -118,9 +118,14 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     return <EmptyState icon={Users} title={`No ${people} yet`} line={`The ${people} show up here once the season's cast is in.`} />;
   }
   // Where you are, in the words every tab says it in; it opens where to change it, and what's waiting to be revealed.
+  const [at, left] = (all.seenThrough === null ? "Results as they come" : markWords(all.seenThrough, show.latestAired, show.header?.episodeCount ?? 0)).split(" · ");
   const where = (
     <button type="button" data-cast-where onClick={() => openWhere(show, openReveal)} className="nd-press type-row -ml-1 flex min-h-11 min-w-0 flex-1 items-center gap-1 px-1 text-left">
-      <span className="line-clamp-2 leading-tight [text-wrap:balance]">{all.seenThrough === null ? "Results as they come" : markWords(all.seenThrough, show.latestAired, show.header?.episodeCount ?? 0)}</span>
+      {/* What's left under it, as the show's other tabs have it: its dot began the second line at 390. */}
+      <span className="min-w-0 leading-tight">
+        {at}
+        {left && <span className="block text-body-small font-normal text-muted-foreground">{left}</span>}
+      </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
@@ -350,7 +355,7 @@ function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: { key:
     .filter((r) => r.values.length > 1);
   if (!rows.length) return null;
   const chip = (on: boolean) =>
-    `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold ${on ? "bg-foreground text-background" : "bg-card text-foreground"}`;
+    `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold ${on ? "chosen" : "bg-card text-foreground"}`;
   // One choice at a time across them all, so one All; each property's values together, wrapping rather than scrolling sideways.
   return (
     <div data-property-chips role="radiogroup" aria-label="Show only" className="mb-5 flex flex-wrap gap-x-3 gap-y-1.5">
@@ -680,7 +685,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
                       setPos(p);
                       setShown(PAGE);
                     }}
-                    className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+                    className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
                   >
                     {p === "all" ? "All" : p}
                   </button>

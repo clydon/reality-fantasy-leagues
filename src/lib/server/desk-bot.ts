@@ -38,16 +38,6 @@ export interface SeasonBot {
   recent: { episode: number; kind: string; slot: string; ok: boolean | null; message: string | null; at: string }[];
 }
 
-const KIND_WORD: Record<string, string> = { quick: "who went home", full: "the full results", schedule: "when the next episode airs", trivia: "trivia questions", bingo: "bingo squares", facts: "episode facts" };
-
-/** "Checks who went home and the full results" (what a schedule's runs ask about, in a line). */
-export function scheduleLine(schedule: BotScheduleRun[]): string {
-  const kinds = [...new Set(schedule.filter((r) => r.on).map((r) => r.kind))];
-  if (!kinds.length) return "Nothing switched on";
-  const words = kinds.map((k) => KIND_WORD[k] ?? k);
-  return `Checks ${words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0]}`;
-}
-
 /** A season's schedule from its column: its own (null: it follows our usual, `usual`); one that isn't sound reads as our usual. */
 export function scheduleOf(column: unknown, usual: BotScheduleRun[]): BotScheduleRun[] {
   try {

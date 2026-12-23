@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Bot, BookOpen, Check, CheckCheck, ChevronRight, Flag, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
+import { Bot, BookOpen, Check, CheckCheck, ChevronRight, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { heardLabel } from "@/lib/early-access";
 import type { EarlyAccessTally } from "@/lib/server/early-access";
@@ -21,6 +21,7 @@ import { ShowListRow, ShowPage, ShowsPage, SitesPage } from "./shows";
 import { LetInButton, PeoplePage, PersonPage, PersonTags, useDebounced } from "./people";
 import { ReportListRow, ReportPage, ReportsPage } from "./reports";
 import { AiPage } from "./ai";
+import { WallPage } from "../play/wall";
 import { CouchListRow, CouchesPage } from "./couches";
 import { GameListRow, GamePage, GamesPage } from "./games";
 import { andList } from "./seats";
@@ -35,6 +36,7 @@ import { CastPage } from "./cast";
 import { CastawayPage, OldCastawayPage } from "./castaway";
 import { ResearchPage } from "./research";
 import { SetupPage } from "./setup";
+import { VisitsPage } from "./visits";
 
 // The admin's desk (docs/PLAN-new-design.md step 6b part 2; the mock's community.js admin), from the profile menu: Inbox
 // (only what the community couldn't settle, and what settled on its own this week), Find (one search; each thing has a
@@ -43,11 +45,11 @@ import { SetupPage } from "./setup";
 // refused by its own route. People, the library and New show (step 10 part 3) are pages a level down, from Find.
 
 type Tab = "inbox" | "find" | "settings";
-type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai";
+type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall";
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
-export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: DeskKind; id: string; sub?: DeskSeasonPage; showPage?: DeskShowPage; episode?: number; castaway?: string } | null }) {
+export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: DeskKind; id: string; sub?: DeskSeasonPage; showPage?: DeskShowPage; episode?: number; castaway?: string; visits?: boolean } | null }) {
   const me = useMe();
   useDeskStay();
   if (!me.isSuperAdmin) {
@@ -66,6 +68,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (item?.sub === "cast") return <CastPage id={item.id} />;
   if (item?.showPage === "sites") return <SitesPage id={item.id} />;
   if (item?.showPage === "art") return <ArtPage id={item.id} />;
+  if (item?.visits) return <VisitsPage id={item.id} />;
   if (item) {
     const page = { fact: FactPage, season: SeasonPage, castaway: OldCastawayPage, couch: CouchPage, person: PersonPage, show: ShowPage, rulebook: RulebookPage, report: ReportPage, game: GamePage }[item.kind];
     const Page = page;
@@ -78,6 +81,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (tab === "couches") return <CouchesPage />;
   if (tab === "shows") return <ShowsPage />;
   if (tab === "ai") return <AiPage />;
+  if (tab === "wall") return <WallPage />;
   if (tab === "new") return <NewShowFlow />;
   return <DeskTabs tab={tab ?? "inbox"} />;
 }
@@ -444,6 +448,7 @@ function FindTab() {
               line={b ? <>{b.reports.open ? <Worth>{b.reports.open} open</Worth> : "None open"} · {b.reports.done} done</> : " "}
             />
             <DeskRow href={paths.deskAi()} data="browse-ai" lead={<IconLead icon={Sparkles} />} title="AI use" line="What our AI asks cost, by show and season" />
+            <DeskRow href={paths.deskWall()} data="browse-wall" lead={<IconLead icon={LayoutGrid} />} title="The wall" line="Every kind of game, playing on a show you watch" />
           </div>
           <p className="mt-2.5 text-detail leading-snug text-muted-foreground">Seasons, episodes, castaways and results are inside their show. The search finds them all.</p>
           {recent.length > 0 && (

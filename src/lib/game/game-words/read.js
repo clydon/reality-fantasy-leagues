@@ -145,7 +145,10 @@ function readMoment(answer) {
   const nearest = Array.isArray(value.nearest) ? value.nearest.map(str).filter(Boolean).slice(0, 3) : [];
   const said = String(value.about || '').toLowerCase();
   const about = said === 'episode' || said === 'person' ? said : /\bwho\b/i.test(str(value.question) || '') ? 'person' : 'episode';
-  return { reliable, why: str(value.why) || '', about, question: str(value.question) || '', label: str(value.label) || str(value.question) || '', nearest };
+  // ownMomentsPrompt's: a wording recaps would report, whole or not at all.
+  const said2 = value.better && typeof value.better === 'object' ? value.better : {};
+  const better = str(said2.label) && str(said2.question) ? { label: str(said2.label), question: str(said2.question) } : null;
+  return { reliable, why: str(value.why) || '', about, question: str(value.question) || '', label: str(value.label) || str(value.question) || '', nearest, ...(better ? { better } : {}) };
 }
 
 /** momentsPrompt's answer: one rating for each of `n` moments asked, in order (one missing or unreadable: low, with why). */

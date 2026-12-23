@@ -3,6 +3,8 @@
 // still open. What counts as "open" is the action bar's own rule (src/lib/game/action-items.js), so
 // a reminder never says something the app doesn't.
 //
+// And a draft whose set time has come (openDrafts), and the top scorer's twist still to choose (remindTwist), each below.
+//
 //   node db/reminders.js          # send whatever is due now
 //   node db/reminders.js --dry    # say what would be sent, send and record nothing
 //
@@ -33,6 +35,7 @@ const Air = require("../src/lib/game/air-schedule.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const { sendPush } = require("../src/lib/server/push-core.js");
+const { sendOpened } = require("../src/lib/server/draft-pushes.js");
 const { remindMessage, shortEp } = require("../src/lib/server/remind-moves.js");
 const { loadSeasons, isSeasonLive } = require("./season-clock.js");
 const { finalResultsAt } = require("../src/lib/game/final-results.js");
@@ -44,7 +47,7 @@ const WINDOWS = [
   { id: "2h", within: 2 * HOUR },
   { id: "24h", within: 24 * HOUR },
 ];
-const REMINDABLE = new Set(["lineup", "pick", "prediction"]);
+const REMINDABLE = new Set(["lineup", "pick", "prediction", "blindDraft"]);
 // The morning after airtime (9am in the season's zone, at least six hours after it aired): morningAfter, which the final
 // results' time is reckoned from.
 const MORNING = "09:00";
@@ -127,7 +130,6 @@ async function remindKickoff(pool, leagues, now, opts) {
         const words = {
           title: `${what} kicks off ${soonText(new Date(game.air_at), now)}`,
           body: `Your team: ${andList(team.map((c) => surname(c.name)))}${capName ? `. ${capName} is your captain: change it until kickoff` : ""}.`,
-          url: `/?league=${encodeURIComponent(league.id)}`,
           next: `/show/${game.season_id}/game/${league.id}`,
           tag: `kickoff-${league.id}-${game.number}`,
           key: `kickoff:${league.id}:${game.number}`,
@@ -144,15 +146,113 @@ async function remindKickoff(pool, leagues, now, opts) {
   return sent;
 }
 
+/**
+ * Drafts whose set time has come with nobody looking since (lane 7 part 19): opened under the game's row lock, as the first read opens
+ * them (league-read.ts settleStamped), so whichever gets there first tells its people, once. Any season: a draft is before the premiere.
+ */
+async function openDrafts(pool, now, opts) {
+  const only = Array.isArray(opts.leagueIds) && opts.leagueIds.length ? opts.leagueIds : null;
+  const { rows } = await pool.query(
+    `SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = '' AND state->'settings'->>'draftScheduledAt' IS NOT NULL
+        AND state->>'draftStartedAt' IS NULL AND COALESCE((state->>'draftPicksMade')::int, 0) = 0${only ? " AND id = ANY($1::uuid[])" : ""}`,
+    only ? [only] : []
+  );
+  let sent = 0;
+  for (const { id, name, state: seen } of rows) {
+    if (!StateLogic.DraftLogic.openDue(seen, now.getTime())) continue;
+    const client = await pool.connect();
+    let state = null;
+    try {
+      await client.query("BEGIN");
+      const { rows: r } = await client.query("SELECT state FROM leagues WHERE id = $1 FOR UPDATE", [id]);
+      const s = r[0] && r[0].state;
+      if (s && StateLogic.DraftLogic.openByTime(s, now.getTime())) {
+        state = s;
+        if (!opts.dry) await client.query("UPDATE leagues SET state = $1, updated_at = now() WHERE id = $2", [JSON.stringify(s), id]);
+      }
+      await client.query(state && !opts.dry ? "COMMIT" : "ROLLBACK");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      state = null;
+      console.error(`[reminders] opening the draft of ${id}:`, e.message);
+    } finally {
+      client.release();
+    }
+    if (!state) continue;
+    const { rows: ss } = await pool.query("SELECT ss.id, sh.kind FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number::text = $2", [state.settings.showId, String(state.settings.wikiSeason)]);
+    sent += await sendOpened(pool, state, { id, name, seasonId: ss[0]?.id ?? null, sport: ss[0]?.kind === "sport" }, { dry: opts.dry, log: (l) => console.log(`[reminders] ${opts.dry ? "(dry) " : ""}draft open: ${l}`) });
+  }
+  return sent;
+}
+
+/**
+ * The top scorer's twist, still to choose (lane 7 part 19): a day and two hours before it closes (hours before the episode airs, so the
+ * episode's own reminder would come too late), to its chooser alone, once they've watched the episode that made it theirs: until then it
+ * would tell them who scored most.
+ */
+async function remindTwist(pool, league, seasons, now, opts) {
+  const T = StateLogic.TwistLogic;
+  const settings = league.state.settings || {};
+  const season = seasons.get(`${settings.showId}|${settings.wikiSeason}`);
+  if (!season || !T.of(league.state) || StateLogic.RevealLogic.isCatchingUp(league.state)) return 0;
+  const state = JSON.parse(JSON.stringify(league.state));
+  for (const ep of state.episodes || []) {
+    const at = Air.episodeAirTime(season.schedule, ep.number, season.wikiAirDates);
+    if (at) ep.airsAt = at.toISOString();
+  }
+  const { rows } = await pool.query(`SELECT episode, player_id AS "playerId", twist, filed, how FROM twist_choices WHERE league_id = $1`, [league.id]);
+  for (const r of rows) {
+    const ep = r.filed && state.episodes.find((e) => e.number === r.episode);
+    if (ep) ep.twist = { id: r.twist, by: r.playerId, how: r.how || "fallback" };
+  }
+  const { rows: members } = await pool.query(
+    `SELECT m.user_id, m.player_id, f.seen_through, COALESCE(CASE WHEN f.results IS NOT NULL THEN f.results = 'now' END, us.show_results_immediately, false) AS immediate
+       FROM league_memberships m
+       LEFT JOIN show_follows f ON f.user_id = m.user_id AND f.season_id = $2
+       LEFT JOIN user_settings us ON us.user_id = m.user_id
+      WHERE m.league_id = $1 AND m.player_id IS NOT NULL AND m.user_id IS NOT NULL`,
+    [league.id, season.id]
+  );
+  let sent = 0;
+  for (const m of members) {
+    const it = actionItems(state, m.player_id, m.immediate ? null : (m.seen_through ?? 0), { twists: rows, now: now.getTime() }).find((x) => x.kind === "twist");
+    const closes = it && it.deadline ? new Date(it.deadline) : null;
+    const win = closes && windowFor(closes, now);
+    if (!win) continue;
+    if (!opts.dry) {
+      const { rowCount } = await pool.query("INSERT INTO reminder_log (user_id, league_id, kind, episode_number, reminder_window) VALUES ($1,$2,'twist',$3,$4) ON CONFLICT DO NOTHING", [m.user_id, league.id, it.episode, win.id]);
+      if (!rowCount) continue;
+    }
+    const w = await seasonWords(pool, season);
+    const words = {
+      title: `${w.ep} ${it.episode}'s twist is yours to choose`,
+      body: `${league.name} · ${it.detail} · closes ${whenText(closes, now)}`,
+      next: `/show/${season.id}/game/${league.id}`,
+      tag: `twist-${league.id}`,
+      // The bell drops it once it has closed (notify-prefs.ts reminderHolds) or their choice is in (readNotes).
+      key: `twist:${league.id}:${it.episode}:${win.id}:${closes.getTime()}`,
+      seasonId: season.id,
+      // Moved back behind that episode since, the bell says nothing of who scored most.
+      spoils: it.episode - 1,
+      safe: { title: `${w.label}: a move is waiting`, body: `${league.name} · watch ${w.ep} ${it.episode - 1} first` },
+    };
+    console.log(`[reminders] ${opts.dry ? "(dry) " : ""}${m.user_id} -- ${words.title}: ${words.body}`);
+    if (!opts.dry) await sendPush(pool, [m.user_id], "reminder", words, { seasonId: season.id });
+    sent++;
+  }
+  return sent;
+}
+
 async function runReminders(pool, opts = {}) {
   const now = opts.now || new Date();
+  const opened = await openDrafts(pool, now, opts);
   // A sport's draft's kickoff push (BACKLOG 471) first: its season needn't be one the clock below calls airing.
   const onlyK = Array.isArray(opts.leagueIds) && opts.leagueIds.length ? opts.leagueIds : null;
   const { rows: sportLeagues } = await pool.query(
     `SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = '' AND state->'settings' ? 'statScoring'${onlyK ? " AND id = ANY($1::uuid[])" : ""}`,
     onlyK ? [onlyK] : []
   );
-  const kicked = await remindKickoff(pool, sportLeagues, now, opts);
+  const kicked = opened + (await remindKickoff(pool, sportLeagues, now, opts));
   const key = (s) => `${s.slug}|${s.season_number}`;
   // Every airing season, for both the players' reminders and the commissioners' results nudge (see the top of the file). The
   // players' went only to seasons with auto-research's switch on until that switch went with paid research; the user chose
@@ -166,12 +266,13 @@ async function runReminders(pool, opts = {}) {
   const { rows: leagues } = await pool.query(`SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = ''${only ? " AND id = ANY($1::uuid[])" : ""}`, only ? [only] : []);
   let sent = kicked;
   // The players' reminders are gathered across leagues first, then sent one per person, show and episode (the design round's
-  // step 8: three linked games are one push, not three), worded by remind-moves.js like a commissioner's own.
+  // step 8: three linked games are one push, not three), worded by remind-moves.js like a friend's Nudge.
   const queue = new Map();
   for (const league of leagues) {
     try {
       await remindLeague(pool, league, airing, now, opts, queue);
       await remindLate(pool, league, airing, now, opts, queue);
+      sent += await remindTwist(pool, league, airing, now, opts);
     } catch (e) {
       // One league's bad state mustn't cost every other league its reminders.
       console.error(`[reminders] league ${league.id}:`, e.message);
@@ -236,7 +337,6 @@ async function finalResults(pool, season, leagues, now, opts) {
       return {
         title: `Ep ${n} final results are in`,
         body: `${label} · ${sees ? "Every point's in. Watch the final results." : "Reveal when you've watched."}`,
-        url: `${sees ? "/episodes" : "/"}?league=${encodeURIComponent(gameOf.get(reader.userId) ?? leagueIds[0])}`,
         next: sees ? `/show/${season.id}/tonight?page=reveal&ep=${n}` : `/show/${season.id}/tonight`,
         tag: `results-${season.id}-${n}`,
         key: F,
@@ -292,7 +392,7 @@ async function remindLate(pool, league, seasons, now, opts, queue = null) {
       if (!rowCount) continue;
     }
     const airAt = Air.episodeAirTime(season.schedule, w.episode, season.wikiAirDates);
-    const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, href: it.href || "/", kind: it.kind, episode: w.episode, ownPace: true }));
+    const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, kind: it.kind, episode: w.episode, ownPace: true }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves }, now, opts);
     sent++;
@@ -334,7 +434,7 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
     // Everything still open, gathered with their other games on the show (sendQueued sends one push for them all). Someone at
     // their own pace locks as they watch, so their reminder says when it airs rather than when it locks.
     const ownPace = !!StateLogic.GhostLogic.playsOwnPace(state, m.player_id);
-    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace }));
+    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, kind: it.kind, episode: ep.number, ownPace }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves }, now, opts);
     sent++;
@@ -385,7 +485,7 @@ async function sendQueued(pool, queue, now, opts) {
   return sent;
 }
 
-module.exports = { runReminders, windowFor, morningAfter, finalResults, remindLate, remindKickoff, surname };
+module.exports = { runReminders, windowFor, morningAfter, finalResults, remindLate, remindKickoff, remindTwist, openDrafts, surname };
 
 if (require.main === module) {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });

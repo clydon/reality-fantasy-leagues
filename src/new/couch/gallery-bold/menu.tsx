@@ -13,11 +13,12 @@ import { TeamMark } from "../../sports/parts";
 import { Pictogram } from "./icons";
 import { FOCUS, PICKED } from "./parts";
 import { epOf, howLongOf, lockWords, say, stretchLine, tileRun, withSpan, type Community, type HowLong, type Input, type Span } from "./model";
-import { Seg } from "./setup";
+import { canOwn, Seg } from "./setup";
 import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
 import { DraftLead, MatchupRow, TeamSeasonSquares, ThisGameSquares, type MatchGame } from "./matchup";
+import { scoreWord } from "@/lib/sports/make-game";
 import type { Draft } from "../../sports/make-model";
 
 // Start a game's first screen, the sheet (docs/PLAN-create-a-game.md step B1; mock frames a-menu, a-menu-typed, b-menu, a-every,
@@ -31,9 +32,9 @@ type GM = typeof GalleryModule;
 /** A tile held off by the couch's size says its way in where computer players make up the count (round e3o: Outlast alone read
  *  "Needs 2 of you" as a dead end, while "Play it with a computer player" was one tap in). */
 const smallWhy = (v: { need?: number; bots?: number } | undefined) =>
-  v?.bots ? `With ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}` : `Needs ${v?.need ?? 2} of you`;
+  v?.bots ? `With ${v.bots === 1 ? "a bot" : `${v.bots} bots`}` : `Needs ${v?.need ?? 2} of you`;
 
-const playWith = (bots: number) => `Play it with ${bots === 1 ? "a computer player" : `${bots} computer players`}`;
+const playWith = (bots: number) => `Play it with ${bots === 1 ? "a bot" : `${bots} bots`}`;
 
 // ---------- say it ----------
 
@@ -94,10 +95,11 @@ export function examplesOf(gm: GM, input: Input, o: WizardOptions, sport: SportV
     const g = (chosen as ReturnType<typeof nextGame>) ?? nextGame(sport.pack);
     const short = (name: string, id?: string) => (id && marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
     const team = (o.wizard as { scope?: { team?: { name?: string } | null } } | undefined)?.scope?.team?.name;
-    if (g && typeof g.line === "number") out.push(`Over/under ${g.line} points in ${sidesOf(g, short)}`);
+    // In the sport's own words (the NHL live test: "Over/under 6.5 points" and "A fan runs on the field" on a hockey game).
+    if (g && typeof g.line === "number") out.push(`Over/under ${g.line} ${scoreWord(sport.league)} in ${sidesOf(g, short)}`);
     if (team) out.push(`Pick'em on every ${short(team)} game`);
     else if (g) out.push(`Pick'em on ${sidesOf(g, short)}`);
-    if (g && g.sides.length === 2) out.push("A fan runs on the field");
+    if (g && g.sides.length === 2) out.push((OWN_EXAMPLE[sport.family ?? ""] ?? "A fan runs on the field?").replace(/\?$/, ""));
     return out;
   }
   const pg = input.pg;
@@ -577,6 +579,8 @@ export function MenuBody(p: MenuProps) {
   const g = sport && chip === "game" && !tg ? nextGame(sport.pack) : null;
   const short = (name: string, id?: string) => (id && p.marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
   const every = Menu.everyCount({ bases: p.bases, state });
+  // Your own question, where something can settle it (setup.tsx canOwn).
+  const own = canOwn(input);
   const ownLine = sport ? (chip === "game" ? (OWN_EXAMPLE[sport.family ?? ""] ?? "Your question, on this game") : "Your question, on any game") : "Your question, in your words";
   // Round e3y: the Game-night draft first on This game, wide, its Draft from up front (DraftLead).
   const draftV = tg && chip === "game" ? p.verdicts.get("sp-game-draft") : undefined;
@@ -641,11 +645,11 @@ export function MenuBody(p: MenuProps) {
                 // the counts ("5 each", "3 play") and the questions wait in the tile's own screen.
                 const d = drawn(gm, b, t.spec, input, people);
                 const line = say(Menu.TILE_LINES[b.id] ?? b.plain, input.nouns, true);
-                const count = g.bases.length + (gi === groups.length - 1 ? 1 : 0);
-                const wide = count % 2 === 1 && i === g.bases.length - 1 && gi !== groups.length - 1;
+                const count = g.bases.length + (own && gi === groups.length - 1 ? 1 : 0);
+                const wide = count % 2 === 1 && i === g.bases.length - 1 && !(own && gi === groups.length - 1);
                 return <MenuSquare key={b.id} id={b.id} lead={gi === 0} wide={wide} name={name} off={t.off} d={{ ...d, line, slots: [] }} onOpen={() => p.onGame(b, t.spec)} onHow={p.onHow ? () => howGroup(g.bases, i, g.name) : undefined} />;
               })}
-              {gi === groups.length - 1 && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
+              {own && gi === groups.length - 1 && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
             </div>
           </section>
         ))}
@@ -704,7 +708,7 @@ export function MenuBody(p: MenuProps) {
             key={tg.chosen.id}
             league={tg.league}
             event={tg.chosen.id!}
-            own={<OwnSquare line={ownLine} onOpen={tg.onOwn} />}
+            own={own ? <OwnSquare line={ownLine} onOpen={tg.onOwn} /> : null}
             onMake={tg.onMake}
             span={tg ? sidesOf(tg.chosen, short) + (tg.chosen.at ? ` · ${lockWords(tg.chosen.at)}` : "") : null}
             onHow={p.onHow ? (items, i) => p.onHow!({ items, i, group: "This game", people }) : undefined}
@@ -748,7 +752,7 @@ export function MenuBody(p: MenuProps) {
           })}
           </>
         )}
-        {!(tg && chip === "game") && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
+        {own && !(tg && chip === "game") && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
       </div>
       <button type="button" data-gallery-every onClick={p.onEvery} className={`nd-press mt-1.5 flex min-h-[52px] w-full items-center justify-center gap-1 font-bold text-muted-foreground ${FOCUS}`}>
         Every kind of game{every ? ` · ${every}` : ""}

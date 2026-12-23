@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import showcase from "@/components/landing/showcase.json";
-import { colourTag } from "@/components/ui/caption-plate";
+import showcase from "@/new/welcome/showcase.json";
+import SMALL from "@/lib/small-print.json";
 import { frameStyle, splitFrame } from "@/lib/art-frame";
 import { useCatalog, type CatalogSeason } from "../data";
 import { GAME_STYLE } from "../games";
@@ -13,6 +13,17 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { startWith } from "../way-in";
 import { useHydrated, useReducedMotion } from "./hooks";
+
+/** A tag in a tribe's own colour, with whichever ink reads on it: near-black on a light colour, white on a dark one. */
+function colourTag(hex: string): React.CSSProperties {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return { background: hex, color: "#fff" };
+  const n = parseInt(m[1], 16);
+  const lin = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const lum = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  // Where white and near-black give the same contrast.
+  return { background: hex, color: lum > 0.18 ? "#121018" : "#fff" };
+}
 import "./welcome.css";
 
 // The landing (/welcome, docs/PLAN-new-design.md step 9 part 2): a port of the mock's landing.js welcomeRoute, the
@@ -168,14 +179,16 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         <Wordmark />
         <nav aria-label="Footer">
           <NavLink href={paths.signin()}>Sign in</NavLink>
+          <NavLink href={paths.about}>About</NavLink>
           <a href="#lp" onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }))}>
             Back to top
           </a>
         </nav>
-        <p className="legal">
-          Game Your Show is a fan-made game and is not affiliated with, endorsed by or sponsored by any network, studio or show. Show names and cast likenesses belong to their
-          respective owners.
-        </p>
+        <div className="legal">
+          <p>{SMALL.fun}</p>
+          <p>{SMALL.ai}</p>
+          <p>{SMALL.apart} Photos from TMDB, TVmaze and the networks.</p>
+        </div>
       </footer>
       <CodeSheet open={code} onOpenChange={setCode} onCode={(c) => nav.push(paths.join(c))} />
     </div>
@@ -681,7 +694,7 @@ function WatchPhone({ reduce }: { reduce: boolean }) {
     return { n, line: COUCH[n % COUCH.length] };
   });
   return (
-    // A phone in a watch along: Night in both themes, as the watch along is (step 15 part 4).
+    // A phone in a watch along.
     <div className="lp-waphone dark text-foreground" aria-hidden>
       <div className="bar">
         <b className="cap">Survivor 51</b>

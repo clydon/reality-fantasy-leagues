@@ -11,7 +11,8 @@ import { useCouchOthers, usePlayerLog, useSeasonStats, type CastStat, type GameV
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { bioLine, mainValue, propsLine } from "@/lib/cast-props-words";
 import { BANDS, bandOf, type Band } from "@/lib/game/moment-bands";
-import { gameColour, ordinal } from "../games";
+import { ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
@@ -210,8 +211,10 @@ function weekColumns(g: GameView, id: string | null, n: number, out: number | nu
 function gameHeadline(g: GameView, name: string): string {
   const face = g.cast.find((x) => same(x.name, name));
   const mine = face?.points ?? 0;
-  const p = placeOf(g.cast.map((x) => x.points ?? 0), mine);
-  return `${signed(mine)} so far · ${placeWord(p)} of ${g.cast.length}`;
+  // Who can be in this game, as its page's row and table count them (castWeeks: a draft of one game's two teams, never "3rd of 530").
+  const cast = g.castWeeks ? g.cast.filter((x) => x === face || x.id in g.castWeeks!.points) : g.cast;
+  const p = placeOf(cast.map((x) => x.points ?? 0), mine);
+  return `${signed(mine)} so far · ${placeWord(p)} of ${cast.length}`;
 }
 
 function ChartHead({ left, right }: { left: ReactNode; right: ReactNode }) {
@@ -442,7 +445,7 @@ function GameWeeks({ g, id, n, out, words, name, span, onEpisode, at = null }: {
   const all = Object.values(g.castWeeks.points).flat().filter((v): v is number => typeof v === "number");
   return (
     <div className="pb-1" data-game-weeks={g.leagueId}>
-      <Columns cols={cols} colour={() => gameColour(g.gameName)} out={out} counted={counted} words={words} aria={`${first(name)}'s points in ${gameName(g)} each ${words.episode.toLowerCase()}`} onEpisode={onEpisode} fixedW={fitW(n, span)} cap h={72} scale={{ top: Math.max(1, ...all), bot: Math.min(0, ...all) }} at={at} />
+      <Columns cols={cols} colour={() => gameMark(g.leagueId, g.name).color} out={out} counted={counted} words={words} aria={`${first(name)}'s points in ${gameName(g)} each ${words.episode.toLowerCase()}`} onEpisode={onEpisode} fixedW={fitW(n, span)} cap h={72} scale={{ top: Math.max(1, ...all), bot: Math.min(0, ...all) }} at={at} />
       <ChartKey items={[]} out={null} counted={countedWord(counted, cols)} words={words} />
     </div>
   );
@@ -728,7 +731,9 @@ export function GamesRows({ show, seasonId, name, go, from = null, scored = fals
         const on = open === g.leagueId;
         const rows = on ? holderRows(g, id, w) : [];
         // A castaway's row: their points there, signed, and where that places them in that game's cast.
-        const place = scored && points !== null ? `${placeWord(placeOf(g.cast.map((x) => x.points ?? 0), points))} of ${g.cast.length}` : null;
+        // No place while everyone's level (lane 7 part 15: "1st of 18" on 0 beside a bid you're about to make read as the best of them).
+        const all = g.cast.map((x) => x.points ?? 0);
+        const place = scored && points !== null && all.some((x) => x !== all[0]) ? `${placeWord(placeOf(all, points))} of ${g.cast.length}` : null;
         return (
           <div key={g.leagueId} className="border-t border-border" data-person-game={g.leagueId}>
             <button
@@ -1188,7 +1193,7 @@ export function AthleteSheet({ seasonId, show, p, lens, lenses, onLens, go, from
           <ChartHead left={`Each ${w.episode.toLowerCase()}`} right={gameHeadline(lens, p.name)} />
           {cols.some((x) => x.parts.length) ? (
             <>
-              <Columns cols={cols} colour={() => gameColour(lens.gameName)} out={null} counted={counted} words={w} aria={`${p.name}'s points in ${gameName(lens)}`} />
+              <Columns cols={cols} colour={() => gameMark(lens.leagueId, lens.name).color} out={null} counted={counted} words={w} aria={`${p.name}'s points in ${gameName(lens)}`} />
               <ChartKey items={[]} out={null} counted={countedWord(counted, cols)} words={w} />
             </>
           ) : (

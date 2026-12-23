@@ -1,4 +1,4 @@
-// The glance round's chosen league-page paths (scripts/dev-test/walks/glance.js: league, league-pool, league-stats, and the cut), walked
+// The glance round's chosen league-page paths (walked on the mock first, walks/glance.js, in git until 2026-12-23: league, league-pool, league-stats, and the cut), walked
 // on the BUILT app (docs/design-round/show-games-build.md, slice 1, "The walk"), on glance-world.js's world written to the local database:
 //   node scripts/dev-test/glance-world.js --out=.ui-atlas/glance/world.json --episodes=8 --dress=real --live
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/glance-app.js --base=http://localhost:3022
@@ -233,7 +233,7 @@ module.exports = (ctx) => {
           expect: "It opens in place: everyone's run, who picked whom in Ep 8, and the way into the game",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.pool}"] [data-board-toggle]`).click(),
           wait: 900,
-          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /in a row/.test(await p.locator('[data-board-open="open"]').innerText()) && /Episode 8/i.test(await p.locator('[data-board-open="open"]').innerText()),
+          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 1 && /in a row|lives/i.test(await p.locator('[data-board-open="open"]').innerText()) && /stayed|went home/i.test(await p.locator('[data-board-open="open"]').innerText()),
         },
         {
           you: "Tap Open Last One Standing",
@@ -315,10 +315,10 @@ module.exports = (ctx) => {
         },
         {
           you: "Tap Weekly Start/Bench",
-          expect: "Weekly Start/Bench opens too (each card its own): the standings, everyone's plays, my miss",
+          expect: "Weekly Start/Bench opens too (each card its own): the standings, everyone's plays on their own rows, why mine scored",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
           wait: 700,
-          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 2 && /Standings after/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && /Your miss/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()),
+          check: async (p) => (await p.locator('[data-board-open="open"]').count()) === 2 && /Standings/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-row-why]`).count()) > 0,
         },
       ],
     },
@@ -376,14 +376,14 @@ module.exports = (ctx) => {
           expect: "It opens in place: the standings, everyone's lineup that night (Jordan and Sam +2), and the way into the game",
           do: (p) => p.locator(`[data-glance-row="${w.live.leagues.lineup}"] [data-board-toggle]`).click(),
           wait: 900,
-          check: async (p) => /Standings after/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
+          check: async (p) => /Standings/i.test(await p.locator(`[data-glance-row="${w.live.leagues.lineup}"]`).innerText()) && (await p.locator("[data-board-open-game]").count()) === 1,
         },
         {
           you: "Tap Open Weekly Start/Bench",
           expect: "Its page as the players see it, Join first: Riley leads by 1 pt, nobody ringed",
           do: (p) => p.locator("[data-board-open-game]").click(),
           wait: 3500,
-          check: async (p) => /\w+ leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()) && (await p.locator("[data-game-manage]").count()) === 0,
+          check: async (p) => /\w+ leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()),
         },
         { you: "Phone Back", expect: "The couch's games again", do: back, wait: 1200, check: async (p) => (await p.locator("[data-couch-games]").count()) === 1 },
       ],
@@ -458,9 +458,9 @@ module.exports = (ctx) => {
       steps: [
         {
           you: "Look at the first screen",
-          expect: "Ep 7 and 8 are out, the game held at Ep 6, today's reveal as the button; my move is Ep 7's",
+          expect: "2 to watch, the game held at Ep 6, Watch Episode 7 with I've seen it beside it; my move is Ep 7's",
           do: async () => {},
-          check: async (p) => /Ep 7 and 8 are out/.test(await says(p)) && /holds at Ep 6/.test(await says(p)) && (await p.locator("[data-week-reveal]").count()) === 1 && /Ep 7 · your lineup/.test(await says(p)),
+          check: async (p) => /2 to watch/i.test(await says(p)) && !/Ep [78]: /.test(await says(p)) && (await p.locator('[data-watch-next="7"]').count()) === 1 && (await p.locator("[data-week-reveal]").count()) === 1 && /Ep 7 · your lineup/.test(await says(p)),
         },
       ],
     },

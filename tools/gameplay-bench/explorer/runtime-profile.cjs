@@ -79,9 +79,10 @@ function inspect(document) {
     if (sport && stats) {
       if (spec.get?.by !== 'draft') add(game.id, p + '/get/by', "Only a drafted team is connected for a game scored by a sport's stats");
       // (Categories, the third slice: score.categories, a list of the sport's stats, ranked head to head by each category, by most
-      // categories, 'matchups', or across everyone, 'roto'. A total needs points; categories need none.)
+      // categories, 'matchups', or across everyone, 'roto'. A total needs points; categories need none. Weeks won, 'weeks', the
+      // gallery's Weekly high score: each week's top points win it, lane 6 part 50.)
       const cats = Array.isArray(spec.score?.categories) && spec.score.categories.length > 0;
-      if (!(cats ? ['categories', 'matchups', 'roto'] : ['total', 'matchups']).includes(spec.rank?.by)) add(game.id, p + '/rank/by', cats ? "A game of a sport's categories is ranked by each category ('categories'), by most of them ('matchups') or across everyone ('roto')" : "Only a game scored by a sport's stats ranked by total or head to head is connected");
+      if (!(cats ? ['categories', 'matchups', 'roto'] : ['total', 'matchups', 'weeks']).includes(spec.rank?.by)) add(game.id, p + '/rank/by', cats ? "A game of a sport's categories is ranked by each category ('categories'), by most of them ('matchups') or across everyone ('roto')" : "Only a game scored by a sport's stats ranked by total, head to head or weeks won is connected");
       if (spec.score?.categories !== undefined && !cats) add(game.id, p + '/score/categories', "A sport's categories are a list of its stats");
       // (Points by place, core-runtime-36: a place's points by place or range, golf's and racing's POS, F1's SPR and QUAL; a field's
       // results carry its standings. A place is a field's: on a team sport or a card there is none to score.)
@@ -175,7 +176,7 @@ function inspect(document) {
     // A bounty (score.bounty): points that move between seats when one of yours votes out one of theirs, read from who voted for
     // whom (the world's votes, as research's answer: runtime-data.cjs researchOf), stamped as the server stamps it on every read.
     if (spec.score?.bounty !== undefined && !G.bountyOf(spec)) add(game.id, p + '/score/bounty', 'A bounty needs a draft scored by moments or place');
-    if (!context.format || !F.isBuiltInFormat(context.format.id) || Object.keys(context.format).some(k => k !== 'id')) add(game.id, '/world/contexts/' + document.world.contexts.indexOf(context) + '/format', 'Provide an explicit built-in format; custom rulebook generation is not connected');
+    if (!context.format || !(context.rulebook?.data || F.isBuiltInFormat(context.format.id)) || Object.keys(context.format).some(k => k !== 'id')) add(game.id, '/world/contexts/' + document.world.contexts.indexOf(context) + '/format', 'Provide an explicit built-in format, or the season\'s own rulebook (context.rulebook)');
     // A pool that never repeats skips a night you've picked everyone still in (get.fallback 'skip'): automatic, the pool's walk.
     if (spec.get?.fallback && spec.get.fallback !== 'miss' && !(spec.get.fallback === 'skip' && spec.get.by === 'pick' && spec.get.repeat === 'never')) add(game.id, p + '/get/fallback', 'Fallback acquisition fixture adapter not implemented');
     // Weekly Calls (the show's calls, its one question: runtime-calls.cjs): a person's calls on the context, settled by the season's

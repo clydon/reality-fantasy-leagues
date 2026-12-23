@@ -13,21 +13,23 @@
 // recording): said once on its matchup with its Show, its rows keeping only what you picked, and the record leaves it out. One way of
 // writing a record everywhere ("7 of 10 right"); a rate only over three picks or more.
 
+import { someNamed } from "@/lib/game/people-named";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
-import { useSportsResults, type ResultGame, type SportPick, type SportResult } from "../data";
+import { useMatchupGames, useSportsResults, type MatchupGame, type ResultGame, type SportPick, type SportResult } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
 import { Avatar } from "../ui/bars";
 import { People } from "../show/whats-on";
-import { sportsGameName } from "@/lib/sports/play-name";
-import { listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
+import { sportsGameName, totalSaid } from "@/lib/sports/play-name";
+import { athleteWords, listedAndRecord, sportGlance, type SportGlance } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
+import { endsOf } from "@/lib/sports/call-settle";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
-import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
+import { ShowButton, isOver, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { eastDay as eastDayOf } from "@/lib/sports/hold";
 import { SportsLabel, TeamMark } from "./parts";
@@ -98,32 +100,34 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
   const { yours } = useLeagueGames(league);
   return useMemo(() => {
     const byId = new Map((q.data?.games ?? []).map((g) => [g.id, g]));
-    // Its next lock (a game of its not yet begun), for "This week's picks" against "Week 12 picks" (play-name.ts, the Games sheet's rule).
-    const nextOf = (r: SportResult) => r.events.map((e) => byId.get(e)?.at ?? null).filter((at): at is string => !!at && Date.parse(at) > now).sort()[0] ?? null;
     const kindOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now).split(" · ")[0];
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null }).split(" · ")[0];
     };
     const nameOf = (r: SportResult) => {
       const ref = yours.find((y) => y.g.leagueId === r.leagueId)?.g;
-      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null, kickoff: nextOf(r) }, now);
+      return sportsGameName({ name: ref?.name ?? r.name, on: ref?.on ?? null });
     };
     const heldOf = (id: string | null) => {
       if (!known) return true;
       const g = id ? byId.get(id) : undefined;
       if (!g) return false;
-      const s = scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
+      const s = scores({ id: g.id, league, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
       return s.started && !s.open;
     };
+    // A held one is over by the clock, never by its ending: its row, or one more hidden, said it had.
+    const overOf = (g: ResultGame) => isOver({ at: g.at, state: "in", final: g.final }, heldOf(g.id), now);
     const every: Seen[] = (q.data?.results ?? []).map((r) => {
       const games = r.events.map((id) => byId.get(id)).filter((g): g is ResultGame => !!g);
-      return { r, games, held: games.some((g) => heldOf(g.id)), done: games.length > 0 && games.every((g) => g.final), kind: kindOf(r), name: nameOf(r) };
+      return { r, games, held: games.some((g) => heldOf(g.id)), done: games.length > 0 && games.every(overOf), kind: kindOf(r), name: nameOf(r) };
     });
     // An archived game is off every list but stays in your record: `seen` lists, `counted` keeps it.
     const { listed: seen, record } = listedAndRecord(every);
     // The picks the record counts: each one's game open to you (a week's Pick'em counts its games one by one).
     const counted: Counted[] = [];
     for (const s of record) {
+      // A Betting pool's bets aren't picks (lane 6 part 49: they counted in "Your picks this season"); its bank is its own.
+      if (s.r.bank) continue;
       for (const p of s.r.picks) {
         if (heldOf(p.event)) continue;
         const game = p.event ? (byId.get(p.event) ?? null) : null;
@@ -131,7 +135,7 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
         counted.push({ p, r: s.r, kind: s.kind, game, at, week: weekOf(at, lnow) });
       }
     }
-    const heldCount = seen.filter((s) => s.held && s.r.picks.some(settled)).length;
+    const heldCount = seen.filter((s) => !s.r.bank && s.r.picks.length > 0 && s.games.some((g) => heldOf(g.id) && overOf(g))).length;
     const sides = new Map<string, Side>();
     for (const g of q.data?.games ?? []) for (const x of g.sides) sides.set(x.id, x);
     return { seen, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
@@ -139,8 +143,8 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
 }
 type Results = ReturnType<typeof useResults>;
 
-/** A live game's score by side (the results read has scores only at the final). */
-export type LiveScores = Map<string, Map<string, number>>;
+/** A live game's score by side (the results read has scores only at the final), and each period's end passed. */
+export type LiveScores = Map<string, { score: Map<string, number>; ends: Record<string, number>[] }>;
 
 /**
  * The live scores of your games on now that you see (BACKLOG 590 (e): a shown live Call it said "under way"), from the league's week
@@ -158,14 +162,33 @@ export function useLiveScores(league: string, res: Results, now: number): LiveSc
   for (const g of week.games) {
     if (g.final || g.state !== "in") continue;
     const sides = new Map(g.sides.filter((x) => x.score != null && Number.isFinite(Number(x.score))).map((x) => [x.id, Number(x.score)] as [string, number]));
-    if (sides.size === 2) out.set(g.id, sides);
+    if (sides.size === 2) out.set(g.id, { score: sides, ends: endsOf(Object.fromEntries(g.sides.map((x) => [x.id, x.by ?? []])), g.clock?.ended ?? 0) });
   }
   return out;
 }
 
-/** glancesOf with the live scores of your games on now. */
+/** Each player's yards so far in the games on now that a pick of yours on a player is in and you see, by game: his matchup's own read,
+ *  asked only while there is one. */
+export function useLiveYards(league: string, res: Results, now: number): Map<string, MatchupGame["yards"]> {
+  const on = !league || !res.ready ? [] : [...new Set(res.seen.flatMap((s) => s.r.picks.filter((p) => p.stat && p.outcome === "waiting" && p.event).map((p) => p.event!)))].filter((e) => {
+    const g = res.byId.get(e);
+    return !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !res.heldOf(e);
+  });
+  const reads = useMatchupGames(league, on);
+  return new Map(
+    on.flatMap((e, i) => {
+      const g = reads[i]?.data?.game;
+      if (!g) return [];
+      // By id and by name in one: an id is a number, a name never is.
+      const keys = Object.keys(g.yards) as (keyof MatchupGame["yards"])[];
+      return [[e, Object.fromEntries(keys.map((k) => [k, { ...g.yards[k], ...g.yardsByName?.[k] }]))] as const];
+    })
+  );
+}
+
+/** glancesOf with the live scores, and your players' numbers, of your games on now. */
 export function useGlances(league: string, res: Results, now: number): Map<string, SportGlance> {
-  return glancesOf(res, now, useLiveScores(league, res, now), league);
+  return glancesOf(res, now, useLiveScores(league, res, now), league, useLiveYards(league, res, now));
 }
 
 /**
@@ -173,14 +196,14 @@ export function useGlances(league: string, res: Results, now: number): Map<strin
  * settled, then your place; held games never said), by game, from the same results read: the league's Games tab, Home's Games sheet
  * and the watch along say a game the same way (lane 6 of the game-type plan). Empty until the read and Hide sports scores are known.
  */
-export function glancesOf(res: Results, now: number, live?: LiveScores, league?: string | null): Map<string, SportGlance> {
+export function glancesOf(res: Results, now: number, live?: LiveScores, league?: string | null, yards?: ReturnType<typeof useLiveYards>): Map<string, SportGlance> {
   const out = new Map<string, SportGlance>();
   if (!res.ready) return out;
   for (const s of res.seen) {
     const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
     const words = sportGlance({
       events: s.r.events,
-      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, sides: live?.has(g.id) && !g.final ? g.sides.map((x) => ({ ...x, score: live.get(g.id)!.get(x.id) ?? x.score })) : g.sides })),
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, ...(yards?.has(g.id) ? { yards: yards.get(g.id) } : {}), ...(live?.has(g.id) && !g.final ? { sides: g.sides.map((x) => ({ ...x, score: live.get(g.id)!.score.get(x.id) ?? x.score })), ends: live.get(g.id)!.ends } : { sides: g.sides }) })),
       picks: s.r.picks,
       asks: s.r.asks,
       over: s.r.over,
@@ -190,8 +213,10 @@ export function glancesOf(res: Results, now: number, live?: LiveScores, league?:
       winners: s.r.winners,
       held: (e) => res.heldOf(e),
       cats: s.r.cats,
+      match: s.r.match,
       squares: s.r.squares,
       bracket: s.r.bracket,
+      bank: s.r.bank,
       week: s.r.h2h?.episode ?? null,
       start: startWord(league),
       league: league ?? null,
@@ -230,23 +255,18 @@ function tally(picks: Counted[], seen: Seen[]) {
     if (c.p.outcome !== "right") break;
     run++;
   }
-  const missed = seen.filter((s) => !s.held && s.done && s.r.asks && s.r.picks.length === 0).length;
+  const missed = seen.filter((s) => !s.held && s.done && s.r.asks && !s.r.bank && s.r.picks.length === 0).length;
   return { right, wrong, decided, rate: decided ? Math.round((right / decided) * 100) : null, run, missed };
-}
-
-/** This week's right and picked, as far as you've seen (This week's fold says it). */
-export function useWeekTally(league: string, lnow: LeagueNow | null) {
-  const res = useResults(league, lnow);
-  const key = weekOf(new Date().toISOString(), lnow).key;
-  return tally(res.counted.filter((c) => c.week.key === key), []);
 }
 
 /** What an answer named, in words: a side's name, "Over 47.5", a person's name. */
 export function answerWords(p: SportPick, sides: Map<string, Side>): string {
   if (p.mine == null) return "No pick";
   if (p.answer === "side") return sides.get(p.mine)?.short ?? p.mine;
-  if (p.answer === "overUnder") return `${p.mine === "over" ? "Over" : "Under"}${p.line != null ? ` ${p.line}` : ""}`;
+  if (p.answer === "overUnder") return totalSaid(p.mine, p.line, p.asked);
   if (p.answer === "yesNo") return p.mine === "yes" ? "Yes" : "No";
+  // An athlete by surname and number ("Mahomes #15"; athlete-last-name-number), never the full name.
+  if (p.answer === "person" && p.name) return athleteWords(p.name, p.number, p.last);
   return p.name ?? p.mine;
 }
 
@@ -287,8 +307,8 @@ export function placeWords(r: SportResult): string | null {
   if (r.players < 2 || !r.winners.length) return null;
   if (r.level) return r.players === 2 ? `Tied with ${first(r.winners.find((w) => !w.you)?.name ?? "them")}` : `All ${r.players} tied`;
   const others = r.winners.filter((w) => !w.you);
-  if (r.winners.some((w) => w.you)) return others.length ? `Tied first with ${others.map((w) => first(w.name)).join(", ")}` : "You won";
-  return `${others.map((w) => first(w.name)).join(" and ")} won${r.players > 2 && r.you.place ? ` · you ${ordinal(r.you.place)}` : ""}`;
+  if (r.winners.some((w) => w.you)) return others.length ? `Tied first with ${someNamed(others.map((w) => first(w.name)))}` : "You won";
+  return `${someNamed(others.map((w) => first(w.name)))} won${r.players > 2 && r.you.place ? ` · you ${ordinal(r.you.place)}` : ""}`;
 }
 
 /** A finished game's outcome: its line (your answer first), its mark, and its words for a screen reader. */
@@ -303,7 +323,27 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
       <span className={`min-w-0 shrink-[3] truncate ${won ? "font-semibold text-good" : "text-muted-foreground"}`}>{place}</span>
     </>
   );
-  if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} pts</span>, mark: null, label: place ?? "" };
+  // A draft or Squares has no pick to say while its game is held (lane 6 part 62: "Your pick: 0 points").
+  if (!r.asks && s.held) return { line: <span className="font-normal text-muted-foreground">Score hidden</span>, mark: null, label: "Score hidden" };
+  if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} {r.you.points === 1 ? "point" : "points"}</span>, mark: null, label: place ?? "" };
+  // A Betting pool (lane 6 part 49): your bank, then who won ("Bank 550 · up 50 · Jordan won · you 2nd"), never its bets counted as
+  // picks ("2 of 3 right · +550"); held, your bets and what's riding.
+  if (r.bank) {
+    const b = r.bank;
+    const n = (v: number) => Math.round(v).toLocaleString("en-US");
+    const d = r.you.points - b.start;
+    const words = !b.bets ? "No bets" : s.held ? `${b.bets} · ${n(b.staked)} riding` : !r.seats?.length ? `${b.bets} ${b.bets === 1 ? "bet" : "bets"} · ${n(b.staked)} riding` : `Bank ${n(r.you.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"}`;
+    return {
+      line: (
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={`min-w-0 flex-none truncate ${s.held ? "text-muted-foreground" : ""}`}>{words}</span>
+          {placeEl}
+        </span>
+      ),
+      mark: null,
+      label: `${words}${s.held ? ": result hidden" : ""}${place ? `. ${place}` : ""}`,
+    };
+  }
   if (!r.picks.length) return { line: <span className="text-muted-foreground">No pick</span>, mark: <Mark outcome="off" />, label: "No pick" };
   if (r.picks.length === 1) {
     const p = r.picks[0];
@@ -321,7 +361,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
         mark: null,
         label: `You picked ${what}: result hidden`,
       };
-    const tail = p.outcome === "off" ? (p.answer === "overUnder" ? "Push" : "Called off") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
+    const tail = p.outcome === "off" ? (p.answer === "overUnder" && !p.sat ? "Push" : p.sat ? "Called off" : "No result") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
     return {
       line: (
         <span className="flex min-w-0 items-center gap-1.5">
@@ -373,7 +413,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
   const key = `${s.r.leagueId}:${s.r.events[0] ?? ""}`;
   return (
     <NavLink
-      href={paths.gamePage(s.r.seasonId, s.r.leagueId)}
+      href={s.part ? paths.gameOn(s.r.seasonId, s.r.leagueId, s.r.events[0]) : paths.gamePage(s.r.seasonId, s.r.leagueId)}
       data-result-game={s.r.leagueId}
       data-result-row={key}
       data-result-held={s.held ? "yes" : undefined}
@@ -391,7 +431,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
         <span className="mt-1 flex min-w-0 items-center gap-2 text-row font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
           {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
-          {s.held && <span className="flex-none font-normal text-muted-foreground">Your pick:</span>}
+          {s.held && s.r.asks && <span className="flex-none font-normal text-muted-foreground">{s.r.bank ? "Your bets:" : "Your pick:"}</span>}
           {o.line}
         </span>
       </span>
@@ -593,7 +633,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
   };
   const events = [...new Set(res.seen.flatMap((s) => (s.r.events.length === 1 ? s.r.events : s.r.picks.filter((p) => p.outcome !== "waiting").map((p) => p.event))).filter((e): e is string => !!e))];
   const matchups = events
-    .map((id) => ({ g: res.byId.get(id) ?? null, id, rows: rowsOn(res, id).filter((s) => (s.done || s.r.picks.some(settled)) && keepRow(s)) }))
+    .map((id) => ({ g: res.byId.get(id) ?? null, id, rows: rowsOn(res, id).filter((s) => (s.done || (!s.held && s.r.picks.some(settled))) && keepRow(s)) }))
     .filter((m) => m.rows.length > 0 && m.g);
   const weekGroups = new Map<string, { w: Week; at: string; items: typeof matchups }>();
   for (const m of matchups) {
@@ -753,7 +793,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
         {t.decided > 0 && <small className="text-detail text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
       </h3>
       {heads.map(({ g, id, rows }) => {
-        const s0 = g ? scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
+        const s0 = g ? scores({ id: g.id, league, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
         const held = s0 && s0.started && !s0.open ? { when: s0.when } : null;
         const [a, b] = g?.sides ?? [];
         return (

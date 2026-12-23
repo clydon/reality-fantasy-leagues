@@ -23,6 +23,7 @@ import { frozenForChecks } from "./request-once";
 import { DEFAULT_RUNTIME_MIN, finalAtOf, LOOKAHEAD_MS, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { askOfState } from "./still-asking";
 import { sportCard, type SportCard } from "./sports/results";
+import { stampLineupDue } from "./sports/lineup-stamp";
 import { partOf } from "./sports/score";
 import { stampedLeague } from "./league-read";
 import { gamesCard, lateOf, liveAt, markOver, standingHere, type GameHere, type GamesPart } from "./season-games";
@@ -33,6 +34,7 @@ import { once } from "./request-once";
 import { backgroundNow, promote, yieldToLooks, type Background } from "./looks";
 import { gameName } from "./league-season";
 import { kindOf } from "@/lib/game/spans";
+import { twistRows } from "./twists";
 
 // Cards (docs/PLAN-settle-once.md step 3): what one game says to one seat at one mark, kept with the versions of what it was made from
 // (migration 0480: the game's, its season's), so a look reads the answer instead of reading the game in full and working it out again.
@@ -88,14 +90,39 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // athlete's line led by the place that scored ("Won · 21 BIR").
 // 19: a surname keeps its suffix (lane 6 part 26: "Cook III", as the page says it), in a sport's matchup and result names.
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
-// 21: redesign-sports' (a sport's lineup due, part 57). 22: a seat that can't score any more is asked for nothing (seat-done.js), and
-// a pool's and couch teams' how at the end (lane 7 part 12). 23, on two branches at once: a game that ended before its season asks for
-// nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts (redesign, lane 7 part 13).
-// 24: another merge's. 25: the merge of the two 23s raised it, so a card made by either is made again.
+// 21: a sports lineup due by the live week's one rule (lane 6 part 57: sports/lineup-due.js), its `needs` on the move and on its view.
+// 22: a seat that can't score any more is asked for nothing (seat-done.js), and a pool's and couch teams' how at the end (lane 7 part 12).
+// From 23 to 27 two branches counted apart, so each of those numbers was used by both. The sports lane's:
+// 23: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an athlete's last name kept.
+// 24: the redesign's 23 merged in (2026-12-21). 25: roto's points week by week (lane 6 part 61: `categories.rotoBy`), its season's graph.
+// 26: production's fixes, a team's players and the mid-game calls merged in (2026-12-22).
+// 27: a pick on a player's number says the stat and whose (lane 6 part 62: a list says it as it stands).
+// The redesign's:
+// 23: a game that ended before its season asks for nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts
+// (lane 7 part 13). 24: an auction's bids due, a secret draft's `draft.sealed` and an over or under's `line` (lane 7 part 15).
+// 25: a game's own part over the season, for its page (grid-8: GameView.season: goals, a market's worth, what changed; lane 8 part 4).
 // 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
-// 27 to 29: other branches' (2026-12-22). 30: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and
-// what they go by in the words a card is told in.
-export const CARDS_FORMAT = 30;
+// 27 to 29, on two branches at once. The redesign's: 27, the merge of release-2 (26) and grid-8 (25) into the redesign (24) raised it; 28, a
+// couch team's place is among the teams, a market's night in its money (lane 7 part 16); 29, who's just above by their place ("3 points
+// behind Riley in 2nd"), a lineup with no captain (`captainless`, a move due), the next episode that counts more (`counts`), and the watch
+// along's moments at what they paid (lane 7 part 17). redesign-sports': 28, the redesign (27) merged into it (27); 29, a pick called off over
+// a player who never got into the game says who (`sat`, lane 6 part 63).
+// 30, on three branches: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and what they go by in the
+// words a card is told in (release 4); a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18);
+// a week's picks made part-way leave out its games already begun (redesign-sports, the live test of 2026-12-22).
+// 31, on two: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part
+// 19); everyone in a game of some teams' players is only theirs, and who on a team never got in says so (redesign-sports, the same night).
+// 32, on two branches too: release 4 (30), the redesign (31) and redesign-sports (29) as one (release 5); a guillotine says who the next cut
+// would take by what it goes by, the points since the last one (`cut`: cut-stand.ts, lane 7 part 20).
+// 33, on two branches again: those two as one; and who picked whom to win is counted only once that call has locked (`winners`:
+// season-picks.ts), so no kept card says it early.
+// 34, on two branches once more: all of it as one (release 5); and a sport's places that take a group ("Util", "G", "P") know who fits before
+// its season has a game linked (position-groups.ts, lane 7 part 21).
+// 35: above both, before they were one.
+// 36: a sport's auction, the live test of 2026-12-22 and release 4.1 in release 5, once for the three, so a card made by any of them is made again.
+// 37: whoever wins after a merge nobody recorded is named, never the tribe they started on, in the episodes a card keeps (the persona pass).
+// 38: that and release 4.2 in release 5, so a card made by either alone is made again.
+export const CARDS_FORMAT = 38;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -103,6 +130,25 @@ export const CARDS_FORMAT = 30;
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
 const SIX_HOURS = 6 * 3600_000;
+const DAY = 24 * 3600_000;
+/** How long after its last game a sport's game is at rest (atRest). */
+const REST_AFTER = 2 * DAY;
+/**
+ * How long a card or a kept mark of something still running is served before it's made again whatever else, so a moment nobody named heals itself:
+ * six hours, or a week for one at rest (`last`: when the last of its games started; null, something's still to come). Whatever is written there, a
+ * correction or another game, moves its version and makes it stale at once.
+ */
+export const heldFor = (last: number | null, now: number) => (last !== null && last < now - REST_AFTER ? 7 * DAY : SIX_HOURS);
+/**
+ * When the last of a game's sports games started, once every one up to its end (its season's, with none of its own) is final or was called off; null
+ * while one's still to come, or on a show. The state as it's stored can't say: a sport's finals are stamped on as it's read, so gameOver is false for
+ * good, and a couch's one-week games were made again every six hours long after their week (19 of the user's 35 cards on nearly every first Home of
+ * the week to December 23, 2026: 6 to 21 seconds each).
+ */
+export function atRest(clock: SeasonClock | undefined, end: number | null): number | null {
+  const mine = (clock?.episodes ?? []).filter((e) => end === null || e.n <= end);
+  return mine.length && mine.every((e) => !e.open) && (end === null || mine.some((e) => e.n === end)) ? Math.max(...mine.map((e) => e.last)) : null;
+}
 /** How soon a card one of whose parts threw is made again (homeList): a database blip heals, and a part that throws every time costs a
  *  making every ten minutes, not one a look. */
 const PART_RETRY_MS = 10 * 60_000;
@@ -305,7 +351,23 @@ interface Kept {
   /** Its versions still match, it's of this format and this engine made it (or it's final and the asking screen is Home), and it has the
    *  asking screen's part. */
   current: boolean;
+  /** Why it isn't, for the log (whyMade): the first of what doesn't hold; null while it does. */
+  why: "another build" | "its game moved" | "its season moved" | "no such part" | null;
 }
+
+/** Why each of these seats' cards is about to be made, counted: "17 its season moved, 2 lapsed". Said once a read where it's several
+ *  (cardsFor), so the server's own log tells what makes a first Home slow (BACKLOG 742): no copy of its database showed it. */
+function whyMade(missed: Want[], rows: Kept[], now: number): string {
+  const by = new Map<string, number>();
+  for (const w of missed) {
+    const r = rows.find((x) => x.league_id === w.leagueId && x.seat === w.seat && w.markOf(x.lj) === x.mark);
+    const why = !r ? (rows.some((x) => x.league_id === w.leagueId && x.seat === w.seat) ? "at another mark" : "never made") : (r.why ?? (r.next_at !== null && new Date(r.next_at).getTime() <= now ? "lapsed" : "asked again"));
+    by.set(why, (by.get(why) ?? 0) + 1);
+  }
+  return [...by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(", ");
+}
+/** As many made in one read as is worth a line. */
+const SAY_FROM = 5;
 
 /** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too.
  *  A final card outlives the engine that made it for Home alone, whose list is small and read on every visit; every other screen's part
@@ -316,7 +378,9 @@ export async function keptCards(pairs: { leagueId: string; seat: string }[], db:
   const { rows } = await db.query(
     `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
             (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND ((c.final AND $6) OR c.engine = $3)
-             AND (c.list -> $5::text) IS NOT NULL) AS current
+             AND (c.list -> $5::text) IS NOT NULL) AS current,
+            CASE WHEN c.format <> $4 OR NOT ((c.final AND $6) OR c.engine = $3) THEN 'another build' WHEN c.league_v <> COALESCE(lv.v, 0) THEN 'its game moved'
+                 WHEN c.season_v <> COALESCE(sv.v, 0) THEN 'its season moved' WHEN (c.list -> $5::text) IS NULL THEN 'no such part' END AS why
        FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
        JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
@@ -421,6 +485,7 @@ async function fromKept(pairs: Want[], screen: Screen): Promise<{ out: Map<strin
     }
     out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, ...(viewed ? { view: had.view ?? null } : {}), made: false });
   }
+  if (missed.length >= SAY_FROM) console.log(`[cards] ${screen}: ${missed.length} of ${pairs.length} to make: ${whyMade(missed, rows, now)}`);
   return { out, missed };
 }
 
@@ -1044,7 +1109,7 @@ export async function homeList(
   o: CardOf
 ): Promise<{ list: HomeList; view: string | null; mark: number; nextAt: number | null; final: boolean; kept: boolean; readsLive: boolean }> {
   const s0 = copyState(state);
-  const s1 = copyState(state);
+  let s1 = copyState(state);
   // Air times that can't be stamped: dueMoves leaves the moves out (its catch, below), the runner's moves go on without them (the home's
   // own `.catch(() => {})`).
   const unstamped = await stampAirTimes(pool, s1, leagueId).then(
@@ -1080,10 +1145,12 @@ export async function homeList(
     const runs = o.runnerIds.includes(player);
     try {
       if (unstamped) throw unstamped;
-      moves = actionItems(s1, player, seen, { commissioner: false });
+      s1 = await stampLineupDue(s1); // as dueMoves (sports/lineup-due.js)
+      const tw = await twistRows(pool, s1, leagueId);
+      moves = actionItems(s1, player, seen, { commissioner: false, ...tw });
       if (runs) {
         try {
-          const run = actionItems(s1, player, seen, { commissioner: true });
+          const run = actionItems(s1, player, seen, { commissioner: true, ...tw });
           if (JSON.stringify(run) !== JSON.stringify(moves)) movesRun = run;
         } catch (e) {
           failed(e);
@@ -1374,8 +1441,8 @@ export async function homeList(
   }
   // The view's own instants too (each question's lock, each game's start: the sheet and the lineup read them).
   const moment = nextMoment([s1, s0, list, worked, column ? JSON.parse(column) : null], o.now);
-  // Never more than six hours off while the game runs, nor ten minutes where a part threw, and never final then.
-  const cap = partFailed ? PART_RETRY_MS : running ? SIX_HOURS : null;
+  // Never more than six hours off while the game runs (a week once a sport's game is at rest: atRest), nor ten minutes where a part threw, and never final then.
+  const cap = partFailed ? PART_RETRY_MS : running ? heldFor(atRest(o.clock, StateLogic.endEpisode(s0)), o.now) : null;
   const nextAt = cap === null ? moment : Math.min(moment ?? Infinity, o.now + cap);
   const final = cap === null && moment === null && !list.ask.ownPace && !Object.values(results.stages).includes("early");
   return { list, view: column, mark, nextAt, final, kept: !caught, readsLive: partsLive || (sheetMove !== undefined && sheetReadsLive) };
@@ -1394,11 +1461,13 @@ export function resultsOf(state: LeagueState): HomeList["results"] {
 }
 
 /** A season's sports games' starts, for the moments a card's next moment works out from them: each episode's first and last start (of
- *  every game, and of those played: a game called off is no start to sports/pace.ts), and the season's next game. */
+ *  every game, and of those played: a game called off is no start to sports/pace.ts), and the season's next game. And each episode's last start,
+ *  and whether any of its games is still to be final (`open`). */
 export interface SeasonClock {
   next: number | null;
   firsts: number[];
   lasts: number[];
+  episodes?: { n: number; last: number; open: boolean }[];
 }
 
 /** The clocks of these seasons (a season with no sports games has none), in one read, at `now` (cardContexts'). */
@@ -1407,11 +1476,12 @@ export async function seasonClocks(seasonIds: string[], db: Queryable = pool, no
   if (!seasonIds.length) return out;
   const { rows } = await db.query(
     `WITH g AS (
-       SELECT e.season_id, e.episode, e.starts_at, NOT COALESCE(f.state = 'post' AND NOT f.final, false) AS played
+       SELECT e.season_id, e.episode, e.starts_at, NOT COALESCE(f.state = 'post' AND NOT f.final, false) AS played,
+              NOT COALESCE(f.final OR f.state = 'post', false) AS open
          FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
         WHERE e.season_id = ANY($1::uuid[]) AND e.starts_at IS NOT NULL
      )
-     SELECT season_id, extract(epoch FROM min(starts_at)) * 1000 AS first, extract(epoch FROM max(starts_at)) * 1000 AS last,
+     SELECT season_id, episode, bool_or(open) AS open, extract(epoch FROM min(starts_at)) * 1000 AS first, extract(epoch FROM max(starts_at)) * 1000 AS last,
             extract(epoch FROM min(starts_at) FILTER (WHERE played)) * 1000 AS played_first,
             extract(epoch FROM max(starts_at) FILTER (WHERE played)) * 1000 AS played_last,
             extract(epoch FROM min(starts_at) FILTER (WHERE starts_at > $2)) * 1000 AS next
@@ -1420,9 +1490,11 @@ export async function seasonClocks(seasonIds: string[], db: Queryable = pool, no
   );
   const ms = (x: unknown) => (x === null || x === undefined ? null : Number(x));
   for (const r of rows) {
-    const c = out.get(r.season_id) ?? { next: null, firsts: [], lasts: [] };
+    const c = out.get(r.season_id) ?? { next: null, firsts: [], lasts: [], episodes: [] };
     for (const f of [ms(r.first), ms(r.played_first)]) if (f !== null) c.firsts.push(f);
     for (const l of [ms(r.last), ms(r.played_last)]) if (l !== null) c.lasts.push(l);
+    const last = ms(r.last);
+    if (last !== null) c.episodes!.push({ n: Number(r.episode), last, open: !!r.open });
     const next = ms(r.next);
     if (next !== null && (c.next === null || next < c.next)) c.next = next;
     out.set(r.season_id, c);

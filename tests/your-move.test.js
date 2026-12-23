@@ -124,6 +124,14 @@ test("Outlast's draft: coming up, your turn, someone else's, blind; the draft ro
   const lockedIn = yourMove(game(), ctx({ draft: draft({ kind: "blind", phase: "live", locked: ["me"] }) }));
   assert.equal(lockedIn.title, "You're in");
   assert.equal(lockedIn.due, false);
+  assert.equal(lockedIn.line, "Waiting for riley · change until everyone's in", "whose sheet isn't in, by name");
+  // An auction's sealed bids (lane 7 part 15): the turn-based room's address, the money there is, and who the opening waits on.
+  const money = { kind: "auction", phase: "live", auction: { total: 100 } };
+  const bid = yourMove(game(), ctx({ draft: draft(money) }));
+  assert.deepEqual([bid.title, bid.line, bid.action, bid.due], ["Place your bids", "$100 for a team of 5, in secret", "Bid", true]);
+  assert.deepEqual(bid.go, { href: "/show/S/draft?game=L1" });
+  const bidsIn = yourMove(game(), ctx({ draft: draft({ ...money, locked: ["me"] }) }));
+  assert.deepEqual([bidsIn.title, bidsIn.line, bidsIn.action, bidsIn.due], ["Your bids are in", "Waiting for riley · change until everyone's in", "Change", false]);
   assert.equal(yourMove(game(), ctx({ draft: draft({ phase: "done" }) })), null, "a done draft says nothing");
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Eye } from "lucide-react";
+import { Check, Eye, EyeOff } from "lucide-react";
 import { useEpisodeGames, type QuestionView } from "../data";
 import { Face } from "../show/parts";
 import { surname } from "@/lib/sports/matchup-game";
@@ -37,7 +37,7 @@ function HeldCard({ b, seasonId, episode, league, onShown }: { b: Bracket; seaso
           <p className="type-label text-muted-foreground">Your champion</p>
           <b className="text-row block truncate font-semibold">{b.champion ? surname(b.champion.name) : "Not picked"}</b>
           <p className="text-detail inline-flex items-center gap-1.5 text-muted-foreground">
-            <Eye className="size-4" aria-hidden />
+            <EyeOff className="size-4" aria-hidden />
             Results hidden
           </p>
         </div>

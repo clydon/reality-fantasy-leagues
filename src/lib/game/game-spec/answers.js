@@ -98,7 +98,7 @@ const Wallet = require('../wallet/index.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const WAITING = Object.freeze({ state: 'waiting' });
-const off = (why) => ({ state: 'off', why });
+const off = (why, sat) => ({ state: 'off', why, ...(sat ? { sat } : {}) });
 function known(right, value, groups) {
   const v = { state: 'known', right };
   if (value !== undefined) v.value = value;
@@ -111,6 +111,8 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const ORDINAL = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 const NOBODY = "It didn't happen";
+/** A named player who never got into the game (lane 6 part 63): the screens name them from the verdict's `sat`. */
+const SAT = "Who it's about didn't play: it doesn't count either way";
 /** B0 (PLAN-create-a-game.md): whom a question about a moment counts in an episode: one person (settle.who), or the first one voted
  *  out there (settle.about 'votedOut', the user's rule of 2026-12-07: on a double boot the first; nobody voted out, void). Null:
  *  everyone, as the moment's count is. { ids } or an off verdict. */
@@ -461,6 +463,12 @@ function outsideVerdict(q, episode, facts) {
  * no winner, nobody with the stat). A final: who wins (a team game's side, a field's first, a card's bout's winner), both sides'
  * points, the margin. A stat: of a player, theirs; of a team, among its players (its players' added, for a value); of a list of
  * players, who has the most among them alone; else the game's.
+ *
+ * Lane 6 part 63 (decided 2026-12-22, as a sportsbook has it): a question about a player it names is off for everyone, no points
+ * either way, when they never got into the game (`g.played`, who did, where the provider says: never read off a missing line, since
+ * a receiver nobody threw to is missing too and "or fewer" is right for them). Between the players it names, one is enough. Played at
+ * all, then left: it stands on what they did. The most of a side or of the game, anyone in it: it stands, and whoever named someone
+ * who sat gets nothing. `sat` says who.
  */
 function standingIn(st, g, q) {
   const lines = isObj(g.lines) ? g.lines : {};
@@ -513,6 +521,11 @@ function standingIn(st, g, q) {
   const aliases = isObj(g.aliases) ? g.aliases : {};
   let whose = Object.keys(lines).filter((id) => st.of === undefined || (ofTeam ? teams[id] === st.of : id === st.of || aliases[id] === st.of));
   const of = (id) => (isNum(lines[id] && lines[id][st.stat]) ? lines[id][st.stat] : 0);
+  if (Array.isArray(g.played) && st.of !== undefined && !ofTeam) {
+    const got = new Set(g.played);
+    const sat = (Array.isArray(st.of) ? st.of : [st.of]).filter((x) => !got.has(x) && !g.played.some((id) => aliases[id] === x));
+    if (sat.length) return { off: SAT, sat };
+  }
   // Between the players it names ("Who has more rushing yards?", the matchup's two), whoever leads the game: a count missing is none of
   // it, level they're each right (as the most's ties are), and none of them with any, or only someone who never played ahead, is off.
   if (Array.isArray(st.of)) {
@@ -551,6 +564,10 @@ function spanGame(q, facts) {
   if (!games.length) return null;
   const lines = {};
   const teams = {};
+  const aliases = {};
+  // Who got into any of them, once every one says who did.
+  const said = games.filter((g) => g.status !== 'off');
+  const played = said.length && said.every((g) => Array.isArray(g.played)) ? { played: [...new Set(said.flatMap((g) => g.played))] } : {};
   for (const g of games) {
     if (g.status === 'off') continue;
     // Places don't add up (the check refuses one asked so): only the counts.
@@ -560,11 +577,12 @@ function spanGame(q, facts) {
       for (const [k, v] of Object.entries(l)) if (isNum(v) && !placed.has(k)) into[k] = (into[k] || 0) + v;
     }
     Object.assign(teams, g.teams || {});
+    Object.assign(aliases, g.aliases || {});
   }
   const counted = facts.to !== null ? last - facts.from + 1 : null;
   const over = (counted === null ? facts.over : games.length === counted) && games.every((g) => g.status === 'final' || g.status === 'off');
   const status = over ? 'final' : games.some((g) => g.status !== 'pre') ? 'in' : 'pre';
-  return { status, sides: [], lines, teams, placed: games[0].placed };
+  return { status, sides: [], lines, teams, placed: games[0].placed, ...played, ...(Object.keys(aliases).length ? { aliases } : {}) };
 }
 
 /**
@@ -634,7 +652,7 @@ function gameVerdict(q, g, line = isNum(q.line) ? q.line : null) {
     return g.status === 'final' ? { ...known([]), bracket: field } : { state: 'waiting', live: { bracket: field } };
   }
   const now = standingIn(st, g, q);
-  if (g.status === 'final') return now.off ? off(now.off) : { ...known(now.right || [], now.value), ...ln };
+  if (g.status === 'final') return now.off ? off(now.off, now.sat) : { ...known(now.right || [], now.value), ...ln };
   if (st.by === 'final' && st.take === 'total' && q.answer === 'overUnder' && line !== null && isNum(now.value) && now.value > line) return { ...known([], now.value), early: true, ...ln };
   return now.off ? WAITING : { state: 'waiting', live: now };
 }
@@ -1683,7 +1701,7 @@ function botsWhy(spec) {
     return null;
   }
   const not = (full.ask || []).filter((q) => !isCalls(q)).find((q) => !botAnswers(q));
-  return not ? `Computer players don't answer "${not.ask || 'that question'}" yet` : null;
+  return not ? `Bots don't answer "${not.ask || 'that question'}" yet` : null;
 }
 /** Whether a question's faces come from the server's facts (answers.ts factFaces): about each game, a trivia round, a side, a
  *  bracket. A person's answer and a computer player's are checked against the same ones. */

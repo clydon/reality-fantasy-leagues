@@ -6,8 +6,9 @@ import type { MatchupGame, MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
 import { toast } from "../../ui/toast";
 import { Face } from "../../show/parts";
-import { LEADER_STATS, askResult, partPoints } from "@/lib/sports/game-asks";
+import { askResult, leaderOfAsk, partPoints } from "@/lib/sports/game-asks";
 import { StartRow } from "./games";
+import { startPassed } from "./hero";
 import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
 import { teamField } from "../team-field";
 import { onPace, partShare, playedFromDetail, totalWords, type GameProjection } from "@/lib/sports/game-line";
@@ -20,21 +21,23 @@ import { startWord } from "@/lib/sports/make-game";
 // pair's pick part at a smaller size, the couch's faces on each answer as they're made, Take back on the row once yours. Each is one
 // quiet couch game (asks.ts), started by the first answer. One connected panel under who's favoured: its head says the payoff once;
 // a fold, More ways to play, holds the rest as the same rows (most passing, rushing and receiving yards, each two players' plates, one a
-// team: the most projected in this game who isn't ruled out, the server's two: ask-people.ts; the 2nd half), then Start a game on this
+// team: the most projected in this game who isn't ruled out, the server's two: ask-people.ts, or with no fair pair one player at his own
+// number, his face at the row's head; the 2nd half), then Start a game on this
 // one (Pick a few, a draft, Squares). Locked at kickoff; while it's on, how the total is going and each player's number so far; once
 // it's over, the right answer lit and its faces ticked, "+1" or "0" for you (a most's from the engine's verdict, on the couch's read).
 // Held: the faces only.
 
 type Pending = { id: string; answer: string | null };
 
-/** The couch's faces on one answer, yours first and ringed, and under them who they are: You first, then first names, three before
- *  "+N" (the user's rule: a face never says who someone is on its own; the cold read: "Sam +1" hid a name). A size below the pair's. */
+/** The couch's faces on one answer, yours first and ringed, and under them who they are: You first, then every first name (the user's rule:
+ *  a face never says who someone is on its own; the cold read: "Sam +1" hid a name). Past three, two faces and how many more, the
+ *  names on as many lines as they take (lane 6 part 65: twelve on a matchup). A size below the pair's. */
 function Faces({ people, meId, ticked, part }: { people: { userId: string; name: string }[]; meId: string; ticked: boolean; part?: "faces" | "names" }) {
   const ordered = [...people.filter((p) => p.userId === meId), ...people.filter((p) => p.userId !== meId)];
   return (
     <span data-ask-faces={part ?? "both"} className={`flex max-w-full flex-col items-center gap-0.5 ${part === "names" ? "" : "min-h-5"}`}>
       {part !== "names" && <span className="flex items-center justify-center gap-1">
-        {ordered.slice(0, 4).map((p) => (
+        {ordered.slice(0, ordered.length > 3 ? 2 : 4).map((p) => (
           <span key={p.userId} className={`roll-in relative rounded-[3px] ${p.userId === meId ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
             <Avatar id={p.userId} name={p.name} size={20} />
             {ticked && (
@@ -44,13 +47,28 @@ function Faces({ people, meId, ticked, part }: { people: { userId: string; name:
             )}
           </span>
         ))}
+        {ordered.length > 3 && <span aria-hidden className="grid h-5 place-items-center rounded-[3px] bg-background/60 px-1 text-badge font-bold tabular-nums text-muted-foreground">+{ordered.length - 2}</span>}
       </span>}
       {part !== "faces" && ordered.length > 0 && (
-        <span data-ask-names className="max-w-full truncate text-detail text-muted-foreground">
-          {ordered.slice(0, 3).map((p) => (p.userId === meId ? "You" : p.name)).join(" · ")}
-          {ordered.length > 3 ? ` +${ordered.length - 3}` : ""}
+        <span data-ask-names className={`max-w-full text-detail text-muted-foreground ${ordered.length > 3 ? "text-balance text-center leading-snug" : "truncate"}`}>
+          {ordered.length > 3 ? ordered.map((p) => (p.userId === meId ? "You" : p.name)).join(", ").replace(/, ([^,]*)$/, " and $1") : ordered.map((p) => (p.userId === meId ? "You" : p.name)).join(" · ")}
         </span>
       )}
+    </span>
+  );
+}
+
+/** A player's headshot in a round crop (never a couch member's square face), their team's colour a ring round it; without one, their
+ *  number. */
+function PlayerFace({ p, team, className = "size-[30px]" }: { p: { label: string; jersey?: string | null; photo?: string | null }; team: MatchupTeam | null; className?: string }) {
+  const ring = team?.color && /^[0-9a-f]{6}$/i.test(team.color) ? { boxShadow: `0 0 0 2px oklch(from #${team.color} clamp(0.55, l, 0.8) max(c, 0.08) h)` } : undefined;
+  return p.photo ? (
+    <span className="flex-none rounded-full" style={ring}>
+      <Face src={p.photo} name={p.label} className={`${className} rounded-full bg-secondary`} />
+    </span>
+  ) : (
+    <span aria-hidden className={`type-num grid ${className} flex-none place-items-center rounded-full bg-secondary text-detail text-muted-foreground tabular-nums`} style={ring}>
+      {p.jersey ?? p.label.slice(0, 1)}
     </span>
   );
 }
@@ -61,18 +79,9 @@ function AnswerLabel({ a, value, label, sides, number, sub, team, letters = true
   if (a.shape === "person") {
     const x = a.answers.find((v) => v.value === value);
     // Their team's colour as a ring round the headshot (Prime Time: colour wherever it can say something), its letters by the number.
-    const ring = team?.color && /^[0-9a-f]{6}$/i.test(team.color) ? { boxShadow: `0 0 0 2px oklch(from #${team.color} clamp(0.55, l, 0.8) max(c, 0.08) h)` } : undefined;
     return (
       <span data-ask-person className="flex min-w-0 max-w-full items-center gap-2 text-left">
-        {x?.photo ? (
-          <span className="flex-none rounded-full" style={ring}>
-            <Face src={x.photo} name={label} className="size-[30px] rounded-full bg-secondary" />
-          </span>
-        ) : (
-          <span aria-hidden className="type-num grid size-[30px] flex-none place-items-center rounded-full bg-secondary text-[12px] text-muted-foreground tabular-nums" style={ring}>
-            {x?.jersey ?? label.slice(0, 1)}
-          </span>
-        )}
+        <PlayerFace p={{ ...x, label }} team={team} />
         <span className="min-w-0">
           <span className="flex min-w-0 items-baseline gap-1">
             <span className="type-caption truncate text-body leading-none">{label}</span>
@@ -94,11 +103,13 @@ function AnswerLabel({ a, value, label, sides, number, sub, team, letters = true
 /** An answer's half (Prime Time): its inner edge on the seam's slant. Yours, one way for every kind of answer: the slate lift with
  *  the white rule along its top, green once it came true (the checks: a team-coloured answer of yours and a grey one read as two
  *  "yours"; a rule on the right answer that wasn't yours read as yours). A team's own colour is a thin edge on its outer side, on
- *  both halves alike, so it names the team and never reads as picked. */
-function cellStyle(i: number, s: { yours: boolean; right: boolean; edge: string | null }): React.CSSProperties {
+ *  both halves alike, so it names the team and never reads as picked. Yours and wrong, it keeps its rule and loses the lift, as a losing
+ *  side does in the hero (the user, 2026-12-19: "if someone wins, their team is faded"; lane 6 part 65: the wrong answer was the
+ *  brighter half). */
+function cellStyle(i: number, s: { yours: boolean; right: boolean; lost: boolean; edge: string | null }): React.CSSProperties {
   const shadows = [s.yours ? `inset 0 3px 0 ${s.right ? "var(--good)" : "var(--foreground)"}` : null, s.edge ? `inset ${i ? -3 : 3}px 0 0 ${s.edge}` : null].filter(Boolean);
   return {
-    background: s.yours ? "color-mix(in oklab, var(--foreground) 13%, var(--card))" : "var(--card)",
+    background: s.yours && !s.lost ? "color-mix(in oklab, var(--foreground) 13%, var(--card))" : "var(--card)",
     boxShadow: shadows.length ? shadows.join(", ") : undefined,
     clipPath: i ? "polygon(8px 0,100% 0,100% 100%,0 100%)" : "polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)",
     marginLeft: i ? -5 : 0,
@@ -128,11 +139,16 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const people = (value: string) => [...(mine === value ? [{ userId: meId, name: "You" }] : []), ...others.filter((p) => p.answer === value)];
   // How it came out, once it's over and shown: the right answers ([] where none counted: a part tied, nobody with the stat), else
   // null. A most's is the engine's verdict on the couch's read; the total's and a part's are read off the final's line score.
-  const result = moment === "final" && !held ? (a.shape === "person" ? (a.game?.result?.right ?? null) : ((r) => (r === null ? null : r === "none" ? [] : [r]))(askResult(a, g.sides))) : null;
+  // Settled before the final (lane 6 part 60, call-settle.ts's rule): a part once it's over, a total once it's past its line.
+  const partOver = !!a.periods && !a.toEnd && (g.sides[0].lines.length > a.periods[1] || (g.sides[0].lines.length === a.periods[1] && /^(halftime|half-time|end )/i.test(g.detail ?? "")));
+  const early = moment === "live" && !held && (a.id === "total" ? a.line !== null && g.sides.every((s) => s.score != null) && (g.sides[0].score ?? 0) + (g.sides[1].score ?? 0) > a.line : a.shape === "side" && partOver);
+  // One player at his own number: his face heads the row, his answers a number's (never settled before the final: yards can go back).
+  const star = a.player ?? null;
+  const result = (moment === "final" || early) && !held ? (a.shape === "person" || star ? (a.game?.result?.right ?? null) : ((r) => (r === null ? null : r === "none" ? [] : [r]))(askResult(a, g.sides))) : null;
   const [away, home] = g.sides;
   // A player's number: their projection going in (below); once it's on and shown, theirs in the game so far (0 before they've any, once
   // the box says anyone's), and at the final; held, none.
-  const leaderKey = a.shape === "person" ? LEADER_STATS.find((c) => `most.${c.stat}` === a.id)?.key : undefined;
+  const leaderKey = leaderOfAsk(a.id)?.key;
   const bare = (value: string) => value.replace(/^[a-z]+:/, "");
   const yardsNow = (value: string): number | null => (held || !leaderKey || g.leadersOf !== "game" ? null : (g.yards?.[leaderKey]?.[bare(value)] ?? 0));
   // Each one's projected yards in this game (Sleeper's lines, theirs by who they are), as they stand now, else as the question was made
@@ -145,8 +161,11 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const projBoth = a.shape === "person" && a.answers.every((x) => projOf(x.value) !== null);
   // The season's numbers only where neither is projected: never one's game beside the other's season (the user, 2026-12-21).
   const bySeason = a.shape === "person" && a.answers.every((x) => projOf(x.value) === null);
+  // Called off: a player it's about never got into the game (lane 6 part 63), never "0 yds" for them.
+  const sat = moment === "final" && !held ? (a.game?.result?.sat ?? null) : null;
   const numberOf = (value: string): string | null => {
     if (a.shape !== "person") return null;
+    if (sat?.includes(value)) return "Didn't play";
     // Going in, this game's projection (the question is this game's); with nobody projected, the season's, said so (the cold read:
     // "3,200 yds" read as this game's).
     // Said on the plate itself (the cold read: a label at the row's far end was missed and "266 yds" read as done).
@@ -165,6 +184,18 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     const now = yardsNow(value);
     return moment === "live" && played !== null && now !== null ? `Projected ${onPace(want, now, played).toLocaleString("en-US")}` : null;
   };
+  // One player's line under his question: whose he is and what he's projected going in and once it's over; while it's on, his number so
+  // far and where it's heading. Held, never his number.
+  const starTeam = star ? (g.sides.find((s) => s.id === star.team) ?? null) : null;
+  const starLine = ((): string | null => {
+    if (!star) return null;
+    if (sat) return [starTeam?.name, "Didn't play"].filter(Boolean).join(" · ");
+    const want = projectedYards(players, star.team ?? "", star.name, a.make.stat, bare(star.id)) ?? star.projected ?? null;
+    const going = want === null ? null : `Projected ${want.toLocaleString("en-US")}`;
+    const now = moment === "live" ? yardsNow(star.id) : null;
+    if (now === null) return [starTeam?.name, going].filter(Boolean).join(" · ") || null;
+    return [`${now.toLocaleString("en-US")} yds so far`, want !== null && played !== null ? `Projected ${onPace(want, now, played).toLocaleString("en-US")}` : null].filter(Boolean).join(" · ");
+  })();
   // The question's projection, under it, in plain numbers (BACKLOG 551): the total's (the line's, whole), the first part's (its share
   // of each team's projected score, each team named: the cold read couldn't tell which was which); while it's on and shown, where it's
   // heading ("Projected", the stats panel's one forecast word). A forecast, never a result: it shows held too, where it's heading never does. A later part says none (its share is the first's
@@ -196,14 +227,14 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     const next = value === null || was === value ? null : value;
     setPending({ id: a.id, answer: next });
     setSaving(true);
-    const run = (v: string | null) => write({ event, team: home.id, id: a.id, answer: v, line: a.line, ...(a.shape === "person" ? { people: a.answers.map((x) => x.value), ask: a.ask } : {}) }).then(onChanged);
+    const run = (v: string | null) => write({ event, team: home.id, id: a.id, answer: v, line: a.line, ...(star ? { people: [star.id], ask: a.ask } : a.shape === "person" ? { people: a.answers.map((x) => x.value), ask: a.ask } : {}) }).then(onChanged);
     try {
       await run(next);
       // One undo a state (PFD's R10): a first answer's is Take back, on the row; a change's and a take-back's is the toast's.
       if (was !== null) {
         const label = a.answers.find((x) => x.value === next)?.label;
         const back = a.answers.find((x) => x.value === was)?.label;
-        toast(next && label ? `${a.ask} ${label}` : "Pick taken back", {
+        toast(next && label ? (star ? `${star.name}: ${label}` : `${a.ask} ${label}`) : "Pick taken back", {
           quiet: true,
           label: next && back ? `Back to ${back}` : "Put it back",
           undo: () => {
@@ -215,7 +246,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     } catch (e) {
       setPending(null);
       const why = (e as Error).message || "";
-      toast(/players changed/i.test(why) ? "The players changed. Pick again." : /start|closed|lock/i.test(why) ? `Locked at ${startWord(league)}` : "That didn't go through. Try again.", { quiet: true });
+      toast(/players changed/i.test(why) ? "The players changed. Pick again." : /number changed/i.test(why) ? "The number changed. Pick again." : /start|closed|lock/i.test(why) ? `Locked at ${startWord(league)}` : "That didn't go through. Try again.", { quiet: true });
     } finally {
       setSaving(false);
       going.current = false;
@@ -225,13 +256,12 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   // While it's on, how the total is going (a score: held, nothing); a part once it's over, its score (a part to the end, the 2nd half,
   // is over only at the final).
   const word = a.ask.match(/ (\w+) in all\?$/)?.[1] ?? "points";
-  const partOver = !!a.periods && !a.toEnd && (away.lines.length > a.periods[1] || (away.lines.length === a.periods[1] && /half/i.test(g.detail ?? "")));
   const partScore = partPoints(a, g.sides);
   const total =
     moment !== "live" || held
       ? null
       : a.id === "total" && g.sides.every((s) => s.score != null)
-        ? `${(away.score ?? 0) + (home.score ?? 0)} ${word} so far`
+        ? `${(away.score ?? 0) + (home.score ?? 0)} ${(away.score ?? 0) + (home.score ?? 0) === 1 ? word.replace(/s$/, "") : word} so far`
         : partOver && partScore
           ? `${partScore[0]}–${partScore[1]} after the ${a.make.words.label.toLowerCase()}`
           : null;
@@ -241,29 +271,43 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     result === null
       ? null
       : a.id === "total"
-        ? `${(away.score ?? 0) + (home.score ?? 0)} in all`
+        ? `${(away.score ?? 0) + (home.score ?? 0)} ${early ? "so far" : "in all"}`
+        : star
+          ? a.game?.result?.value != null
+            ? `${a.game.result.value.toLocaleString("en-US")} yds`
+            : null
         : a.shape === "person"
           ? result.some((r) => numberOf(r)) || a.game?.result?.value == null
             ? null
             : `${a.game.result.value.toLocaleString("en-US")}${/yards$/.test(a.ask.replace(/\?$/, "")) ? " yds" : ""}`
           : partScore
-            ? `${partScore[0]}–${partScore[1]}`
+            ? // The side that took it, its own points first ("10–3" on the Chiefs' plate, never "3–10").
+              result[0] === home.id
+              ? `${partScore[1]}–${partScore[0]}`
+              : `${partScore[0]}–${partScore[1]}`
             : null;
-  const you = result && result.length && mine ? (result.includes(mine) ? "+1 point" : "0 points") : null;
-  const nobody = result === null ? null : !result.length ? (a.shape === "side" ? "Tied" : "No one") : !mine && !(a.game?.answers ?? []).some((p) => result.includes(p.answer)) ? "No one" : null;
+  // Its point comes with the final; settled before it, Right or Wrong alone.
+  const won = !!mine && !!result?.includes(mine);
+  const you = result && result.length && mine ? (early ? (won ? "Right" : "Wrong") : won ? "+1 point" : "0 points") : null;
+  const nobody = result === null ? null : sat ? "Called off" : !result.length ? (a.shape === "side" ? "Tied" : "No one") : !mine && !(a.game?.answers ?? []).some((p) => result.includes(p.answer)) ? "No one" : null;
   return (
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
       <div className="flex min-h-9 items-center gap-2">
+        {star && (
+          <span data-ask-star={star.id} className="mr-1 flex flex-none">
+            <PlayerFace p={{ label: star.name, jersey: star.jersey, photo: star.photo }} team={starTeam} className="size-10" />
+          </span>
+        )}
         <span className="min-w-0 flex-1">
           <b data-ask-question className="block text-row font-semibold leading-tight">{a.ask}</b>
-          {projLine && <span data-ask-projected className="mt-1 block text-detail text-muted-foreground tabular-nums">{projLine}</span>}
+          {(starLine ?? projLine) && <span data-ask-projected className="mt-1 block text-detail text-muted-foreground tabular-nums">{starLine ?? projLine}</span>}
         </span>
         {open && mine ? (
           <button type="button" data-ask-takeback onClick={() => void answer(null)} disabled={saving} className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold italic tracking-[0.03em] outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5 disabled:opacity-50">
             Take back
           </button>
         ) : you ? (
-          <b data-ask-result={you === "+1 point" ? "right" : "wrong"} className={`flex-none ${you === "+1 point" ? "type-score text-[19px] text-good" : "text-body-small font-semibold text-muted-foreground"}`}>{you}</b>
+          <b data-ask-result={won ? "right" : "wrong"} className={`flex-none ${won && !early ? "type-score text-[19px] text-good" : `text-body-small font-semibold ${won ? "text-good" : "text-muted-foreground"}`}`}>{you}</b>
         ) : open && a.shape === "person" ? (
           // A leader's number going in is the season's, said once on the row as the figures' label (the cold reads: "3,200 yds" read
           // as this game's; "This season" read as the question's).
@@ -284,20 +328,21 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
           const team = a.shape === "side" ? g.sides.find((s) => s.id === x.value) : a.shape === "person" ? (g.sides[i] ?? null) : null;
           // An open answer shows it's a button (the cold read: flat boxes, an unanswered row a blank table): a hairline edge at rest.
           const edge = open && !yours ? "outline-1 -outline-offset-1 outline-edge/60" : "";
-          const cls = `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${lost && !(yours && !held) ? "opacity-55" : ""} ${a.shape === "person" ? "!justify-start" : ""} ${edge}`;
+          const cls = `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${!lost ? "" : yours && !held ? "[&>*]:opacity-60" : "opacity-55"} ${a.shape === "person" ? "!justify-start" : ""} ${edge}`;
           const ok = (c: string | null | undefined) => !!c && /^[0-9a-f]{6}$/i.test(c);
-          const style = cellStyle(i, { yours: yours && !held, right, edge: a.shape === "side" && ok(team?.color) ? teamField(team!.color, "lit") : null });
+          const style = cellStyle(i, { yours: yours && !held, right, lost, edge: a.shape === "side" && ok(team?.color) ? teamField(team!.color, "lit") : null });
           const body = (
             <>
               <span className="relative flex min-w-0 max-w-full items-center justify-center gap-1.5">
                 <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} sub={subOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} letters={!(moment === "pre" && projBoth)} />
                 {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
-                {a.shape !== "person" && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
+                {/* One player's line keeps its words whole at the final, its tick beside them: the faces under it, as a player's plate has them. */}
+                {a.shape !== "person" && !(star && result) && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
               </span>
 
               {/* Why it was right, on it ("51 in all", "13–10"): the row's end says only what it was worth to you. */}
               {right && outcome && <span data-ask-outcome className="text-detail font-semibold tabular-nums">{outcome}</span>}
-              <Faces people={people(x.value)} meId={meId} ticked={right} part={a.shape === "person" ? undefined : "names"} />
+              <Faces people={people(x.value)} meId={meId} ticked={right} part={a.shape === "person" || (star && result) ? undefined : "names"} />
             </>
           );
           return open ? (
@@ -328,9 +373,6 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     </div>
   );
 }
-
-/** Its stored start has passed (the lock's time, the server's), whatever the provider's state says yet. */
-const startPassed = (g: MatchupGame) => !!g.at && Date.parse(g.at) <= Date.now();
 
 /**
  * The panel: before kickoff the open questions (the total, the 1st half), then the fold with the rest and Start a game on this one;

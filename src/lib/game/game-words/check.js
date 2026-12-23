@@ -11,6 +11,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
 const schema = require('../game-spec/schema.js');
 const { describeSpec } = require('../game-spec/describe.js');
+const { noScreen, withoutHeld } = require('../start-gallery/no-screen.js');
 const { WORDS, plays } = require('./manual.js');
 const { SPEC_PARTS } = require('./read.js');
 const { statKeyIn } = require('./pack.js');
@@ -731,6 +732,15 @@ function checkDraft(draft, { ctx = null, pack = null, words = '', kind, carry = 
       result.cantYet.push({ what: w.part, why: w.why, nearest: null, step: w.step });
     }
     result.waits = wait.waits;
+    // What the app has no screen for yet: out where the rest still plays, said; else the game waits for it.
+    const held = withoutHeld(spec);
+    spec = held.spec;
+    for (const w of held.out) {
+      result.dropped.push({ part: w.at, value: null, why: w.why });
+      result.cantYet.push({ what: w.at, why: w.why, nearest: null });
+    }
+    const none = noScreen(spec);
+    if (none) fix.problems.push({ at: none.at, problem: none.why });
   }
   result.problems = fix.problems;
   result.spec = spec;

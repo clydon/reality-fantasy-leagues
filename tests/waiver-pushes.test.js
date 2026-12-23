@@ -10,7 +10,6 @@ const S = require("../src/lib/game/state-logic.js");
 const WP = require("../src/lib/server/waiver-pushes.js");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const { runWaivers } = require("../db/waivers.js");
-const { statusPlate } = jiti("../src/lib/game/status-plate.ts");
 const W = S.WaiverLogic;
 
 const HOUR = 3600e3;
@@ -85,20 +84,20 @@ function processedCanvas() {
 test("processed: names to those who've revealed, the same words to those who haven't, nothing for a quiet week", () => {
   const { s } = processedCanvas();
   const msgs = Object.fromEntries(WP.processedMessages(s, W.current(s), "Couch Crew", PEOPLE, "Survivor 991").map((m) => [m.userId, m.message]));
-  assert.equal(msgs["u-sam"].title, "You got Ori and Maggie");
-  assert.equal(msgs["u-sam"].body, "Survivor 991 · Couch Crew · Free agency until Ep 4 airs");
+  assert.equal(msgs["u-sam"].title, "Couch Crew: you got Ori and Maggie");
+  assert.equal(msgs["u-sam"].body, "On your team for Ep 4");
   // Who's seen the episode opens the run itself (sendProcessed: run).
   assert.equal(msgs["u-sam"].run, true);
-  assert.equal(msgs["u-sam"].url, "/waivers/results/3");
+  assert.equal(msgs["u-sam"].run, true, "the run itself is what it opens");
   // Kim is ahead of Sam, and a replacement no longer goes first: Kim gets Rob.
-  assert.equal(msgs["u-kim"].title, "You got Rob");
+  assert.equal(msgs["u-kim"].title, "Couch Crew: you got Rob");
   // Josie: no names, no "owed", the same as anyone who hasn't revealed.
-  assert.equal(msgs["u-josie"].title, "Couch Crew waivers ran");
-  assert.equal(msgs["u-josie"].body, "Survivor 991 · Couch Crew · Reveal Ep 3 to see every move");
+  assert.equal(msgs["u-josie"].title, "Couch Crew: waivers ran");
+  assert.equal(msgs["u-josie"].body, "Survivor 991 · reveal Ep 3 to see every move");
   assert.equal(msgs["u-josie"].run, false);
   assert.doesNotMatch(JSON.stringify(msgs["u-josie"]), /Rob|Maggie|Patt|Jelly|pickup/);
   // Dee: a window with free agency, so the unused swap is still worth a line.
-  assert.match(msgs["u-dee"].body, /Your add\/drop is still unused/);
+  assert.match(msgs["u-dee"].body, /^One of yours for a free agent, until Ep 4 airs$/);
 
   // Not a window: Dee (untouched) hears nothing.
   const quiet = opened({ swapEvery: 4 });
@@ -107,7 +106,7 @@ test("processed: names to those who've revealed, the same words to those who hav
   assert.ok(!q.includes("u-dee"));
   // Sam made no claim and is still owed: told to use free agency.
   const samQ = WP.processedMessages(quiet, W.current(quiet), "Couch Crew", PEOPLE).find((m) => m.userId === "u-sam");
-  assert.equal(samQ.message.title, "You still have someone to replace");
+  assert.equal(samQ.message.title, "Couch Crew: still someone to replace");
   assert.ok(q.includes("u-josie"));
 });
 
@@ -211,7 +210,7 @@ test("the hourly job processes a week whose time has come, writes it, and announ
   assert.equal(pool.writes.length, 1);
   assert.equal(W.current(pool.writes[0]).phase, "processed");
   assert.ok(r.announced >= 2, "Sam (still owed) and Josie (not revealed) hear about it");
-  assert.ok(lines.some((l) => l.includes("u-josie -- Couch Crew waivers ran")));
+  assert.ok(lines.some((l) => l.includes("u-josie -- Couch Crew: waivers ran")));
 
   // Nothing new an hour later: no second announcement.
   pool.state = pool.writes[0];
@@ -234,7 +233,7 @@ test("the alert strip: someone to replace with no claim in, never before you've 
   const s = opened();
   const [it] = actionItems(s, "sam", 3).filter((x) => x.kind === "pickup");
   assert.equal(it.text, "Replace Jelly");
-  assert.equal(it.href, "/waivers/claim?drop=jelly");
+  assert.equal(it.drop, "jelly");
   assert.equal(it.by, new Date(PROCESS_AT).toISOString());
   assert.equal(it.detail, "first choice, then backups");
   assert.equal(actionItems(s, "sam", 2).filter((x) => x.kind === "pickup").length, 0, "not revealed");
@@ -247,32 +246,8 @@ test("the alert strip: someone to replace with no claim in, never before you've 
   const fa = opened();
   W.process(fa, {}, { now: PROCESS_AT });
   const [f] = actionItems(fa, "sam", 3).filter((x) => x.kind === "pickup");
-  assert.equal(f.href, "/waivers/free-agency?drop=jelly");
+  assert.equal(f.drop, "jelly");
   assert.equal(f.by, new Date(EP4_AIRS).toISOString());
-});
-
-test("Overview's status plate: claim in, a waiver window, free agency with your swap unused", () => {
-  const s = opened();
-  W.setClaimsIn(s, W.current(s), ["sam", "kim"]);
-  const sam = statusPlate(s, { me: "sam", isCommissioner: false, now: T0 });
-  assert.equal(sam.tag, "Waivers");
-  assert.match(sam.title, /^Claims due /);
-  assert.equal(sam.detail, "Your claim is in · 2 of 5 in");
-  assert.equal(sam.href, "/waivers");
-
-  const dee = statusPlate(s, { me: "dee", isCommissioner: false, now: T0 });
-  assert.equal(dee.tag, "Window");
-  assert.equal(dee.title, "Waiver window open");
-
-  W.process(s, {}, { now: PROCESS_AT });
-  const fa = statusPlate(s, { me: "dee", isCommissioner: false, now: PROCESS_AT });
-  assert.equal(fa.tag, "FA");
-  assert.equal(fa.detail, "Your add/drop is unused · first come");
-  assert.equal(fa.href, "/waivers/free-agency");
-
-  // Not a window, nothing owed, no claim: the usual weekly plate.
-  const quiet = opened({ swapEvery: 4 });
-  assert.notEqual(statusPlate(quiet, { me: "dee", isCommissioner: false, now: T0 }).tag, "Waivers");
 });
 
 test("the spoiler view drops who was nudged", () => {
@@ -303,12 +278,11 @@ test("window open: the sheet's line to the rotation, no names, reveal first if y
   assert.deepEqual(Object.keys(msgs).sort(), ["u-dee", "u-josie", "u-sam"]);
   assert.equal(msgs["u-sam"].title, "Waiver window open: Replace who's out · Up to 2 add/drops");
   assert.equal(msgs["u-sam"].body, "Couch Crew: optional · claims due Mon 8:00 PM EDT.");
-  assert.equal(msgs["u-sam"].url, "/waivers");
   assert.equal(msgs["u-josie"].title, msgs["u-sam"].title, "the same line, revealed or not");
   assert.equal(msgs["u-josie"].body, "Couch Crew: claims due Mon 8:00 PM EDT. Reveal Episode 3 first to make yours.");
   assert.doesNotMatch(JSON.stringify(msgs), NAMES);
   // The sheet (and the commissioner's plate) say it the same way: waivers-words.ts re-exports this line.
-  assert.equal(jiti("../src/components/waivers/waivers-words.ts").windowLine(s, period), line);
+  assert.equal(jiti("../src/lib/game/waiver-sentences.ts").windowLine(s, period), line);
 });
 
 test("window changed: told again only if the line or the deadline moved", () => {

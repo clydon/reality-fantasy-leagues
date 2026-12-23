@@ -18,6 +18,8 @@ import { lockedIdsFor } from "./blind-draft";
 export interface Bid {
   castawayId: string;
   bid: number;
+  /** A sport's: the place on the team it's for (AuctionLogic: one win a place, so a lower bid there is the backup). */
+  place?: number;
 }
 
 /** Stores one player's sealed bids (validated by the caller: AuctionLogic.validateBids), republishes who's locked in, and settles

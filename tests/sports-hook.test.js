@@ -173,6 +173,34 @@ test("best ball, everyone drafted, and an episode's multiplier on stats", () => 
   assert.equal(score(timed, "ann"), cents(2 * top2(SIXERS_THREE)));
 });
 
+test("best ball's week still being played: each holding's line has its points so far, the whole line's (lane 6 part 47: '–' beside a TD)", () => {
+  const { castOf } = jiti("../src/lib/game/game-view.ts");
+  const best = league(BEST);
+  S.StatsLogic.stamp(best, { lines: { 2: linesIn(best) } });
+  ep(best, 2).statEarly = true;
+  const cast = castOf(best);
+  for (const name of SIXERS_THREE) {
+    const c = cast.find((x) => x.name === name);
+    assert.equal(c.statsOf, 2, name);
+    assert.equal(c.statsPoints, S.roundPoints(phone(name)), `${name}: the whole line's points, not its three parts'`);
+  }
+});
+
+test("one game's draft: everyone in it is its two teams' (and anyone on a team), and who on a team never got in is marked", () => {
+  const { castOf } = jiti("../src/lib/game/game-view.ts");
+  const { castWeeks } = jiti("../src/lib/game/week-view.ts");
+  const s = league(base({ count: { all: true }, pool: { of: "cast", where: { teams: ["20"] } } }), { ...CTX, teamList: { 20: "76ers", 5: "Cavaliers" } });
+  s.castaways[1].ownerIds = [];
+  s.castaways[4].ownerIds = [];
+  const lines = linesIn(s);
+  delete lines[s.castaways[0].id];
+  delete lines[s.castaways[1].id];
+  S.StatsLogic.stamp(s, { lines: { 1: lines }, teams: Object.fromEntries(s.castaways.map((c, i) => [c.id, i < 3 ? "20" : "5"])) });
+  const ids = Object.keys(castWeeks(s).points);
+  assert.deepEqual(s.castaways.map((c) => ids.includes(c.id)), [true, true, true, true, false, true], "a Cavalier nobody has isn't in it");
+  assert.deepEqual(castOf(s).map((c) => !!c.didntPlay), [true, false, false, false, false, false], "only someone on a team");
+});
+
 test("a free agent's points so far are their stat lines' at the table (waivers take the best)", () => {
   const s = league(LINEUP);
   S.StatsLogic.stamp(s, { lines: { 1: linesIn(s), 2: { [cid(s, SIXERS_THREE[2])]: { PTS: 40 } } } });
@@ -355,6 +383,27 @@ test("head to head on categories: each episode's starters' totals compared categ
   assert.equal(S.MatchupLogic.view(S.SpoilerLogic.viewThrough(s, 0), "ann").record.wins, 0);
   assert.equal(G.specOf(s.settings).rank.by, "categories");
   assert.equal(S.StatsLogic.stampedKeys().includes("statDefs"), true);
+});
+
+// Lane 6 part 42 (S4's live line): a week in progress (its games' lines so far, counted early) is read apart as it stands, the walk's
+// own pairs, and never counts: the record is the weeks decided.
+test("head to head on categories: the week in progress as it stands, read apart, never in the record", () => {
+  const s = cats({ by: "categories" });
+  const m = Cats.categoryMatchup(direct(s, SIXERS_THREE.slice(0, 2)), direct(s, CAVS_THREE.slice(0, 2)), CATS, DEFS);
+  assert.equal(S.MatchupLogic.weekSoFar(s), null, "both weeks decided: none in progress");
+  ep(s, 2).statEarly = true;
+  const now = S.MatchupLogic.weekSoFar(s);
+  assert.equal(now.number, 2);
+  assert.equal(now.games.length, 1);
+  const g = now.games[0];
+  const [aWins, bWins] = g.a === "ann" ? [m.a.wins, m.b.wins] : [m.b.wins, m.a.wins];
+  assert.deepEqual([g.aWins, g.bWins], [aWins, bWins]);
+  assert.equal(g.cats.length, CATS.length);
+  assert.equal(S.MatchupLogic.view(s, "ann").record.wins, m.a.wins, "only week 1 counts");
+  // Roto has no weeks.
+  const r = cats({ by: "roto" });
+  ep(r, 2).statEarly = true;
+  assert.equal(S.MatchupLogic.weekSoFar(r), null);
 });
 
 test("roto: each category ranks everyone on the game so far, the row's total its roto points", () => {
@@ -880,7 +929,7 @@ test("a question about each game's answers: its games' sides only, each rank onc
 });
 
 test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the board and the watch along's row say one sentence", () => {
-  const { squaresLead, payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const { squaresLead, squaresLeader, payNames } = jiti("../src/lib/sports/squares-view.ts");
   const names = payNames("football/nfl");
   const pay = (at, state, seat, points = 1) => ({ at, points, state, score: null, cell: null, seat, rolled: 0 });
   const base = { me: "p1", picked: 22, held: false, now: null, over: false, begun: true, seatName: (s) => ({ p2: "Sam" })[s] ?? "someone", leader: null, names, kick: null, finalLine: null };
@@ -894,6 +943,10 @@ test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the b
   // Over: what you won, or who did.
   const done = { ...v, pays: [pay(1, "paid", "p2"), pay("half", "paid", "p1"), pay(3, "empty", null), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: done, over: true, finalLine: "Final · Jets 17, Eagles 24" }).lead, "You won the half · 1 point");
+  // Somebody won more: they lead, and yours beside it (lane 6 part 65).
+  assert.equal(squaresLead({ ...base, v: done, over: true, leader: { name: "Sam", points: 3 }, finalLine: "Final" }).lead, "Sam won with 3 points · you had 1");
+  // Two level on the most are both named, never the first alone.
+  assert.deepEqual(squaresLeader([{ name: "Sam", points: 2 }, { name: "Jo", points: 0 }, { name: "Lee", points: 2 }]), { name: "Sam and Lee", points: 2, each: true });
   const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
   // Over with every pay on a square nobody took: nobody's won, never "yet" (the NBA live test's fix, 7bcc2bf8); still on, "yet".
@@ -924,4 +977,9 @@ test("a square after the lock (lane 6 part 35, squares-view.ts cellSays; the NBA
   const base = { v, me: "p1", picked: 0, held: false, now: null, over: false, begun: false, seatName: () => "Sam", leader: null, names: payNames("basketball/nba"), kick: "Tue 10:00 PM", finalLine: null };
   assert.equal(squaresLead({ ...base, start }).when, "Locks at tip-off, Tue 10:00 PM");
   assert.equal(squaresLead({ ...base, kick: null, start: "puck drop" }).when, "Locks at puck drop");
+});
+
+test("a score counted: one goal is one goal (the live test of 12-22)", () => {
+  const { scoreSaid } = jiti("../src/lib/sports/make-game.ts");
+  assert.deepEqual([scoreSaid(1, "hockey/nhl"), scoreSaid(6, "hockey/nhl"), scoreSaid(1, "baseball/mlb"), scoreSaid(0, "basketball/nba")], ["1 goal", "6 goals", "1 run", "0 points"]);
 });

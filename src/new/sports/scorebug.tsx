@@ -10,7 +10,7 @@
 
 import { teamWash } from "./team-field";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, Gamepad2, Tv } from "lucide-react";
+import { EyeOff, Gamepad2, Tv } from "lucide-react";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
 import { teamBg } from "./parts";
@@ -81,8 +81,7 @@ const downWords = (d: string) => d.replace("&", "and");
  * says Final alone. `finalsOpen`: a final shows its score unless hidden (the sports pages' rule: B1's decision 2); without it, a
  * final asks first (the hub's: A1). `pollOnScreen`: a live game asks for its clock only while on screen (a list of many).
  */
-/** A side's tag on the bug: the team's colour as a slab (a tag, never a fill; its edge from the foreground so a pale colour holds on
- *  Studio too), or your couch's picture for the team in its place, a 22 px square that carries the colour on its own cut corner
+/** A side's tag on the bug: the team's colour as a slab (a tag, never a fill; its edge from the foreground), or your couch's picture for the team in its place, a 22 px square that carries the colour on its own cut corner
  *  (docs/PLAN-team-logos.md). */
 function TeamSlab({ team, color }: { team: string; color: string | null | undefined }) {
   const picture = useTeamPicture(team);
@@ -283,7 +282,7 @@ export function Scorebug({
       {live && scored && <i aria-hidden data-bug-live className="absolute inset-x-0 top-0 h-0.5 bg-live" />}
       <span className="relative flex min-w-0 flex-col justify-center gap-0.5 pr-2">
         {rows}
-        {/* Where the scores would be: an eye (Show) or a TV (watching as if live), clear of the faces; the status column says which. */}
+        {/* Where the scores would be: a crossed eye (hidden; a tap opens the game's sheet) or a TV (watching as if live), clear of the faces; the status column says which. */}
         {pending && (
           <span data-bug-pending className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center">
             <i aria-hidden className="size-4 animate-spin rounded-full border-2 border-border border-t-foreground motion-reduce:animate-none" />
@@ -294,7 +293,7 @@ export function Scorebug({
             data-bug-ask={s.recording ? "watching" : "show"}
             className="absolute right-2 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-[4px] bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-edge"
           >
-            {s.recording ? <Tv className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+            {s.recording ? <Tv className="size-4" aria-hidden /> : <EyeOff className="size-4" aria-hidden />}
           </span>
         )}
       </span>

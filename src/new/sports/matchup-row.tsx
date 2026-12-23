@@ -100,12 +100,12 @@ export function PlayingLine({ g }: { g: JoinGame }) {
 
 /** A longer game's row (Play's long rows): its art, its name by what you do, who's playing (or `under`: your pick, in one you're in),
  *  a chevron. It opens; it never picks or joins. */
-export function PlayGameRow({ g, now, onClick, start, under }: { g: JoinGame; now: number; onClick: () => void; start?: ReactNode; under?: ReactNode }) {
+export function PlayGameRow({ g, onClick, start, under }: { g: JoinGame; onClick: () => void; start?: ReactNode; under?: ReactNode }) {
   return (
     <button type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-row font-semibold">{playName(g, now)}</b>
+        <b className="block truncate text-row font-semibold">{playName(g)}</b>
         {under ?? <PlayingLine g={g} />}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

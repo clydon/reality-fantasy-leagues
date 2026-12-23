@@ -33,9 +33,10 @@ test("Make it…: four first, then More ways, each fitting the game, not on yet,
   const draft = C.makeItFor(gameOf("fantasy"), pg);
   // Side bets ended (BACKLOG 607): a draft's fourth shortcut is teams, not "With bets".
   assert.deepEqual(draft.first.map((x) => x.name), ["Head to head", "A race to 50", "A secret traitor", "In teams"]);
-  assert.deepEqual(draft.more.map((x) => x.name), ["Redraft at the merge", "Computer players"]);
+  assert.deepEqual(draft.more.map((x) => x.name), ["Redraft at the merge", "Bots"]);
   const sheet = C.makeItFor(gameOf("sheet"), pg);
-  assert.deepEqual(sheet.first.map((x) => x.id), ["host", "beatbot", "majority", "bank"]);
+  // A rotating host has no screen to set its questions on yet (no-screen.js), so it isn't offered.
+  assert.deepEqual(sheet.first.map((x) => x.id), ["beatbot", "majority", "bank", "matchups"]);
   assert.deepEqual(C.makeItFor(gameOf("pool"), pg).first.map((x) => x.id).slice(0, 2), ["standing", "second"]);
   for (const id of ["fantasy", "outlast", "pool", "sheet", "overunder", "bank", "lives"]) {
     const s = gameOf(id);

@@ -35,7 +35,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, api, BASE } = require("./browser");
+const { open, api, BASE, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
 const soloFixture = require("./solo-fixture");
 const fakeGifs = require("./fake-gifs");
@@ -73,7 +73,6 @@ function check(ok, what, detail = "") {
     const X = fx.extraCouchId;
     const U = fx.users;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    for (const id of Object.values(U)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
 
     const stand = { "x-gys-gifs": gifs.url };
     const as = {};
@@ -360,7 +359,7 @@ function check(ok, what, detail = "") {
       const beatNow = async () => reveal.locator("[data-beat]").getAttribute("data-beat").catch(() => null);
       const next = async () => {
         const was = await beatNow();
-        await reveal.locator("[data-stage]").click();
+        await tapStage(reveal.locator("[data-stage]"));
         await vp.waitForFunction((w) => document.querySelector("[role=dialog][aria-label='The reveal'] [data-beat]")?.getAttribute("data-beat") !== w, was, { timeout: 5000 }).catch(() => {});
         await vp.waitForTimeout(300);
       };
@@ -412,14 +411,17 @@ function check(ok, what, detail = "") {
         "back on the slide: his tile in place of Yours goes here, no Add your GIF, still the GIF slide"
       );
       await V.shot("reveal-gifs-yours");
+      let lines = [];
       for (let k = 0; k < 10; k++) {
+        if (await reveal.locator('[data-beat="yours"]').count()) lines = await reveal.locator("[data-night-line]").evaluateAll((els) => els.map((e) => e.dataset.nightLine));
         if ((await reveal.getByRole("button", { name: /^Back to / }).count()) && (await reveal.getByRole("button", { name: /^Back to / }).first().isVisible())) break;
         await next();
         const b = await beatNow();
         if (beats.at(-1) !== b) beats.push(b);
       }
       const after = beats.slice(beats.indexOf("gifs") + 1);
-      check(after.length === 3 && Object.values(fx.leagues).filter((id) => after.includes(`slide-${id}`)).length === 3, "then a slide for each of his three games", beats.join(" > "));
+      // (A game whose slide would only say its line again is left out of the tap through.)
+      check(after[0] === "yours" && lines.length === 3 && lines.every((id) => Object.values(fx.leagues).includes(id)) && after.length > 1 && after.slice(1).every((b) => lines.some((id) => b === `slide-${id}`)), "then Your night, a line for each of his three games, and their slides", `${beats.join(" > ")} | ${lines.join()}`);
       check(V.errors().length === 0, "no page errors (the reveal)", V.errors().join(" | "));
     }
   } catch (e) {

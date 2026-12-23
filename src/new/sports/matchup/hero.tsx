@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Lock } from "lucide-react";
 import { answersApi, type MatchupCouchGame, type MatchupGame, type MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
+import { secondTap } from "../../ui/busy";
 import { toast } from "../../ui/toast";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf } from "../scores";
@@ -12,8 +13,9 @@ import { usePickWriters, type Moment } from "./model";
 import { teamsClose } from "./split-bar";
 import { recordWords, teamField } from "../team-field";
 import { HalfLogo } from "../team-half";
+import { someNamed } from "@/lib/game/people-named";
 import { startWord } from "@/lib/sports/make-game";
-import { callStanding } from "@/lib/sports/game-glance";
+import { callStanding, calledSaid } from "@/lib/sports/game-glance";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -23,6 +25,11 @@ import { callStanding } from "@/lib/sports/game-glance";
 // in on this game that asks who wins (the spec's one pick, every game it counts in); in none, it starts or joins the couch's Call it.
 // Its reach and payoff are said before the tap; Undo after. Once it's final and shown, the winner's side takes the lift, its faces a
 // tick each, the loser's side dims, and one line says how it went for you.
+//
+// docs/design-round/one-matchup-spec.md (2026-12-23): while it's open each half ends in its button, a bar in the team's own colour with
+// the words of the tap on it ("Pick Eagles", then "Your pick" and "Switch to Texans"): the readers took Yes and No, further down, for
+// buttons and the teams for a picture. The same head, `only` one game's picks on it, is a who-wins game's own page (one-matchup.tsx); and
+// `MatchupHead` is the head with nothing to pick in it, for every other game on one matchup.
 
 export type Picker = { userId: string; name: string; side: string; you: boolean };
 
@@ -55,13 +62,32 @@ export function pickPlan(games: MatchupCouchGame[], couchId: string | null) {
 
 /** "Call it", "Week 12 Pick'em", "Riley's Pick'em": a game here by what people call it. */
 export function gameName(g: MatchupCouchGame, week: string | null): string {
-  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, This week's picks, a draft by its kind; a week's sheet by its lock.
-  if (g.kind === "week" && !g.join.on && week) return playName({ ...g.join, on: { what: week }, kickoff: g.locksAt });
-  return playName(g.kind === "week" ? { ...g.join, kickoff: g.locksAt ?? g.join.kickoff } : g.join);
+  // Named by what you do in it (piece 3: lib/sports/play-name.ts): Who wins, Week 12 picks, a draft by its kind.
+  return playName(g.kind === "week" && !g.join.on && week ? { ...g.join, on: { what: week } } : g.join);
 }
 
-/** First names, yours as You first, three then "+N" (the user's rule: a face never says who someone is on its own). */
-const namesOf = (faces: Picker[]) => (faces.length ? `${faces.slice(0, 3).map((f) => f.name).join(" · ")}${faces.length > 3 ? ` +${faces.length - 3}` : ""}` : "");
+/** First names, yours as You first (the user's rule: a face never says who someone is on its own); past three, how many, every name in the
+ *  list under the hero (WhoPicked: lane 6 part 65, twelve on one matchup cut its names and lost its count). */
+const namesOf = (faces: Picker[]) => (faces.length <= 3 ? faces.map((f) => f.name).join(" · ") : faces[0].you ? `You and ${faces.length - 1} more` : `${faces.length} people`);
+
+/** Everyone on each side, past three of them: each face with its name, yours first, under its own half (people-named.ts's rule T4). */
+function WhoPicked({ sides }: { sides: { id: string; name: string; faces: Picker[] }[] }) {
+  if (!sides.some((s) => s.faces.length > 3)) return null;
+  return (
+    <div data-matchup-who className="mt-3 grid grid-cols-2 gap-x-4">
+      {sides.map((s, k) => (
+        <ul key={s.id} aria-label={`On the ${s.name}`} className={`flex flex-wrap content-start gap-x-3 gap-y-1.5 ${k ? "justify-end" : ""}`}>
+          {s.faces.map((f) => (
+            <li key={f.userId} className="flex items-center gap-1.5">
+              <Avatar id={f.userId} name={f.name} size={20} />
+              <span className={`text-detail ${f.you ? "font-bold" : "text-muted-foreground"}`}>{f.name}</span>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  );
+}
 
 type SideState = "open" | "picked" | "plain" | "won" | "lost";
 
@@ -85,7 +111,7 @@ function YourTab({ tab, away }: { tab: Tab; away: boolean }) {
  *  tab from before kickoff to the final (the rule green once it came true; a pick that lost keeps its rule and tab on its own colour,
  *  unlit). The winner is said by its tick, its faces' ticks and the score; a loser you didn't pick greys down. The couch's faces on a
  *  dark band at its foot, first names under them. */
-function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, tab, step, onPick }: { t: MatchupTeam; side: "away" | "home"; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | Tab; step: boolean; onPick: (() => void) | null }) {
+function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, tab, step, onPick, bar = "pick", slim = false }: { t: MatchupTeam; side: "away" | "home"; league: string; faces: Picker[]; recordShown: boolean; state: SideState; mine: boolean; ball: boolean; busy: boolean; tab: false | Tab; step: boolean; onPick: (() => void) | null; bar?: "pick" | "yours" | "switch"; /** Nothing to pick here (MatchupHead): no faces' foot, half the height. */ slim?: boolean }) {
   const away = side === "away";
   const dim = state === "lost";
   const rule = mine ? (state === "won" ? "bg-good" : "bg-white") : null;
@@ -102,13 +128,13 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
         style={{ background: teamField(t.color, field, step), [away ? "left" : "right"]: 0, width: "calc(100% + 36px)", ...(away ? {} : { maskImage: blend, WebkitMaskImage: blend }) }}
       />
       {/* The team's logo, half of it, at the outer edge, fading into its colour (team-half.tsx). */}
-      <span aria-hidden className="absolute inset-x-0 top-0 bottom-[52px] overflow-hidden">
-        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} edge={away ? "left" : "right"} size={188} faded={dim} rest={!mine} />
+      <span aria-hidden className={`absolute inset-x-0 top-0 overflow-hidden ${slim ? "bottom-0" : onPick ? "bottom-12" : "bottom-[52px]"}`}>
+        <HalfLogo league={league} id={t.id} abbr={t.abbreviation} edge={away ? "left" : "right"} size={slim ? 176 : onPick ? 212 : 188} faded={dim} rest={!mine && !onPick && !slim} />
       </span>
       {rule && <span aria-hidden data-matchup-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${rule}`} />}
       {tab && <YourTab tab={tab} away={away} />}
       {/* The name toward the middle, on the colour; the logo holds the outer edge. */}
-      <span className={`relative z-[1] flex h-full flex-col ${away ? "items-end pl-14 pr-3.5 text-right" : "items-start pl-3.5 pr-14 text-left"} pt-9`}>
+      <span className={`relative z-[1] flex h-full flex-col ${away ? "items-end pl-14 pr-3.5 text-right" : "items-start pl-3.5 pr-14 text-left"} ${slim ? "pt-4" : "pt-9"}`}>
         <span className={`type-caption text-[30px] leading-[0.92] text-white [text-shadow:0_1px_3px_rgba(0,0,0,.5)] ${dim ? "opacity-60" : ""}`}>
           {ball && <span aria-label="Has the ball" className={`inline-block size-2 -translate-y-1.5 rounded-full bg-white ${away ? "mr-1.5" : "order-last ml-1.5"}`} />}
           {t.name}
@@ -118,11 +144,12 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
           {recordShown && t.record ? <span className="motion-safe:animate-[nd-fade-in_300ms_ease-out_both]">{recordWords(t.record, league)}</span> : null}
         </span>
       </span>
-      {/* The couch on this side, on a dark band at the field's foot so small names hold on any team's colour. */}
-      <span data-matchup-faces={t.id} className={`absolute inset-x-0 bottom-0 flex min-h-[52px] flex-col justify-center gap-1 bg-black/35 py-1.5 ${away ? "items-start pl-4 pr-10" : "items-end pl-10 pr-4"}`}>
+      {/* The couch on this side, on a dark band at the field's foot so small names hold on any team's colour; while it's open, over the
+          button, on a shade with no edge (an empty band read as a missing part). */}
+      {!slim && <span data-matchup-faces={t.id} className={`absolute inset-x-0 flex min-h-[52px] flex-col justify-center gap-1 py-1.5 ${onPick ? "bottom-12 bg-linear-to-t from-black/50 to-transparent" : "bottom-0 bg-black/35"} ${away ? "items-start pl-4 pr-10" : "items-end pl-10 pr-4"}`}>
         {/* Faces in the names' order on both sides (PFD: the home side's ringed face sat outermost while its names read "You" first). */}
         <span className={`flex gap-1 ${dim ? "opacity-60" : ""}`}>
-          {faces.slice(0, 4).map((f) => (
+          {faces.slice(0, faces.length > 4 ? 2 : 4).map((f) => (
             <span key={f.userId} className={`roll-in relative rounded-[3px] ${f.you ? "outline-2 outline-offset-1 outline-white" : ""}`}>
               <Avatar id={f.userId} name={f.name} size={22} />
               {state === "won" && (
@@ -132,13 +159,15 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
               )}
             </span>
           ))}
+          {faces.length > 4 && <span aria-hidden className="grid h-[22px] place-items-center rounded-[3px] bg-black/45 px-1 text-badge font-bold tabular-nums text-white">+{faces.length - 2}</span>}
           {!faces.length && <span className="h-[22px]" />}
         </span>
         <span data-matchup-names={t.id} className="max-w-full truncate text-[12px] font-semibold text-white/85">{namesOf(faces) || " "}</span>
-      </span>
+      </span>}
+      {onPick && <PickBar t={t} away={away} bar={bar} step={step} />}
     </>
   );
-  const cls = "relative block h-[214px] min-w-0 overflow-visible text-left";
+  const cls = `relative block ${slim ? "h-[146px]" : onPick ? "h-[242px]" : "h-[214px]"} min-w-0 overflow-visible text-left`;
   if (!onPick) return <div data-matchup-side={t.id} className={cls}>{body}</div>;
   return (
     <button
@@ -151,6 +180,53 @@ function Side({ t, side, league, faces, recordShown, state, mine, ball, busy, ta
       className={`nd-press ${cls} focus-visible:outline-2 focus-visible:outline-foreground disabled:opacity-100`}
     >
       {body}
+    </button>
+  );
+}
+
+/** The half's button (one-matchup-spec.md §4): the tap in words, on the team's own colour, an empty ring that ticks when it's yours. Yours
+ *  picked, it says so and the other says what a tap there does. The two part on the seam's slant, as every pair of answers here does. */
+function PickBar({ t, away, bar, step }: { t: MatchupTeam; away: boolean; bar: "pick" | "yours" | "switch"; step: boolean }) {
+  const words = bar === "yours" ? "Your pick" : bar === "switch" ? `Switch to ${t.name}` : `Pick ${t.name}`;
+  return (
+    <span
+      data-matchup-bar={bar}
+      className={`absolute inset-x-0 bottom-0 z-[1] flex h-12 items-center justify-center gap-2 px-3 text-white transition-[background-color] duration-200 ease-out motion-reduce:transition-none ${away ? "mr-[1.5px]" : "ml-[1.5px]"}`}
+      style={{ background: bar === "pick" ? teamField(t.color, "lit", step) : bar === "yours" ? "rgba(0,0,0,.42)" : teamField(t.color, "rest", step), clipPath: away ? "polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)" : "polygon(8px 0,100% 0,100% 100%,0 100%)" }}
+    >
+      {bar === "yours" ? (
+        <span aria-hidden className="chip-land grid size-5 flex-none place-items-center rounded-full bg-white text-black">
+          <Check className="size-3.5 stroke-[4]" />
+        </span>
+      ) : bar === "pick" ? (
+        <span aria-hidden className="size-5 flex-none rounded-full border-2 border-white/85" />
+      ) : null}
+      {/* On one line whatever the team's name ("Switch to Timberwolves" on a small phone): its size from its letters and half the screen. */}
+      <span className={`type-caption whitespace-nowrap leading-none ${bar === "switch" ? "text-white/80" : ""}`} style={{ fontSize: `min(20px, calc((50vw - ${bar === "switch" ? 30 : 58}px) / ${(words.length * 0.47).toFixed(2)}))` }}>
+        {words}
+      </span>
+    </span>
+  );
+}
+
+/** Its stored start has passed (the lock's time, the server's), whatever the provider's state says yet. */
+export const startPassed = (g: MatchupGame) => !!g.at && Date.parse(g.at) <= Date.now();
+
+/** The head with nothing to pick in it: the two teams' halves, the score bug on their seam (every game on one matchup that isn't who
+ *  wins: one-matchup.tsx). The same halves, half as tall. */
+export function MatchupHead({ g, league, moment, held, recordsHeld, onOpen }: { g: MatchupGame; league: string; moment: Moment; held: boolean; recordsHeld: boolean; /** A tap anywhere on it: all of the matchup (the cold read: the teams look like the buttons they are on a who-wins page). */ onOpen: () => void }) {
+  const [away, home] = g.sides;
+  const winner = moment === "final" && !held ? (g.sides.find((s) => s.winner)?.id ?? null) : null;
+  const step = teamsClose(away.color, home.color);
+  const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
+  const props = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: [], recordShown: !held && !recordsHeld, state: (winner ? (winner === t.id ? "won" : "lost") : "plain") as SideState, mine: false, ball: ball === t.id, busy: false, tab: false as const, step: step && side === "away", onPick: null, slim: true });
+  return (
+    <button type="button" data-matchup-head onClick={onOpen} aria-label={`${away.name} at ${home.name}: all of the matchup`} className="nd-press relative grid w-full grid-cols-2">
+      <Side {...props(away, "away")} />
+      <Side {...props(home, "home")} />
+      <div className="pointer-events-none absolute bottom-0 left-1/2 z-[3] -translate-x-1/2 translate-y-2">
+        <Middle g={g} league={league} moment={moment} held={held} />
+      </div>
     </button>
   );
 }
@@ -200,10 +276,12 @@ export function liveClock(g: Pick<MatchupGame, "detail">, league: string): strin
 /** Where a pick went, said as done (the cold read: game names with a tick beside Take back read as buttons still to press, and nothing
  *  said it saved): "✓ Saved in Call it and Pick'em", "Saved in 3 games" past two so it never wraps; "Saving…" until it lands. Then Take
  *  back, the same small part on every pick (the shape: 32 px, a 44 px tap). */
-export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
+export function Where({ names, saving, onTakeBack, here = null }: { names: string[]; saving: boolean; onTakeBack: () => void; /** On one game's own page: how many of your other games the pick counts in too. */ here?: number | null }) {
   // The week is in the top bar: here a week's Pick'em is "this week's Pick'em" (the cold read: "Pick'em" alone wasn't a game).
   const short = names.map((n, i) => (i > 0 ? n.replace(/^This week's/, "this week's") : n));
-  const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
+  // Two named where they fit the line beside Take back ("Week 10 picks and Who …": the live test of 12-22); they're listed under On this game.
+  const both = short.join(" and ");
+  const said = short.length > 2 || (short.length > 1 && both.length > 24) ? `${short.length} games` : both;
   // The couch's Who wins alone: you're in it (the cold read: "Saved in Who wins" read as the question, not a game joined).
   const alone = short.length === 1 && short[0] === "Who wins";
   return (
@@ -214,7 +292,7 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
         ) : (
           <>
             <Check aria-hidden className="chip-land size-4 flex-none stroke-[3]" />
-            <span className="truncate">{alone ? "You're in" : `Saved in ${said}`}</span>
+            <span className="truncate">{here !== null ? (here ? `Saved here and in ${here} other ${here === 1 ? "game" : "games"}` : "Saved") : alone ? "You're in" : `Saved in ${said}`}</span>
           </>
         )}
       </span>
@@ -225,9 +303,11 @@ export function Where({ names, saving, onTakeBack }: { names: string[]; saving: 
   );
 }
 
-export function MatchupHero({ g, league, event, moment, held, recordsHeld, games, meId, couchId, week, onChanged }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; recordsHeld: boolean; games: MatchupCouchGame[]; meId: string; couchId: string | null; week: string | null; onChanged: () => void }) {
+export function MatchupHero({ g, league, event, moment, held, recordsHeld, games, meId, couchId, week, onChanged, only = null, waiting = null, pays = null }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; recordsHeld: boolean; games: MatchupCouchGame[]; meId: string; couchId: string | null; week: string | null; onChanged: () => void; /** One game's own page (one-matchup.tsx): its picks and points alone. A tap still counts in every game of yours that asks who wins this one. */ only?: string | null; /** Who's in that game with no pick yet, where its picks show. */ waiting?: { userId: string; name: string }[] | null; /** What it pays and when it closes, where who wins isn't all it asks: then how it went is the whole sheet's to say, under the head. */ pays?: string | null }) {
   const [away, home] = g.sides;
-  const plan = pickPlan(games, couchId);
+  const own = only ? (games.find((x) => x.leagueId === only) ?? null) : null;
+  const every = pickPlan(games, couchId);
+  const plan = own ? { ...every, mineIn: own.you.playing ? [own] : [], viaCall: false, mine: own.you.pick, differ: false } : every;
   const write = usePickWriters(league, couchId);
   // The tap shows at once (human guards: every tap answers at once); it holds until the read says the same (never a flicker back to the
   // old side between the save and the read), and a refusal puts it back.
@@ -235,14 +315,15 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const [saving, setSaving] = useState(false);
   const going = useRef(false);
   const before = moment === "pre";
-  const canPick = before && !!couchId && (plan.targets.length > 0 || plan.viaCall);
+  // (Its start passed while the provider still says "pre": locked, as the server is, never a button a tap is refused on.)
+  const canPick = before && !startPassed(g) && !!couchId && (own ? own.you.open : plan.targets.length > 0 || plan.viaCall);
   const mine = pending ? pending.side : plan.mine;
   useEffect(() => {
     if (!pending || saving) return;
     const t = setTimeout(() => setPending(null), plan.mine === pending.side ? 0 : 8000);
     return () => clearTimeout(t);
   }, [pending, saving, plan.mine]);
-  const all = pickersOf(games, meId);
+  const all = pickersOf(own ? [own] : games, meId);
   const shown = pending ? [...all.filter((p) => !p.you), ...(pending.side ? [{ userId: meId, name: "You", side: pending.side, you: true }] : [])] : all;
   const facesOf = (side: string) => [...shown.filter((p) => p.side === side && p.you), ...shown.filter((p) => p.side === side && !p.you)];
   const winner = moment === "final" && !held ? (g.sides.find((s) => s.winner)?.id ?? null) : null;
@@ -250,7 +331,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const stateOf = (id: string): SideState => (canPick ? (mine === id ? "picked" : "open") : winner ? (winner === id ? "won" : "lost") : mine === id && !held ? "picked" : "plain");
 
   const pick = async (side: string | null) => {
-    if (going.current || !canPick) return;
+    // A double tap is a pick, never a pick and a take-back, however quickly the first was saved.
+    if (going.current || !canPick || secondTap()) return;
     going.current = true;
     // A new move puts away the last one's toast: an Undo only ever undoes the last thing done.
     toast.dismiss();
@@ -293,17 +375,19 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   // how it went).
   // Yours in every moment (the checks: at the final a lone rule read as the header's underline); held, a pick is no spoiler, and its lock
   // stays at the final (going, it said the game was over).
-  const yoursTab = (id: string): false | Tab => (mine !== id ? false : canPick ? "open" : moment === "live" || (held && moment === "final") ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
-  const each = plan.mineIn.length > 1 ? " in each game" : "";
-  const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
+  const yoursTab = (id: string): false | Tab => (mine !== id || canPick ? false : moment === "live" || (held && moment === "final") ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
+  const paid = calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine);
+  const yourResult = winner && plan.mine && !pays ? (plan.mine === winner ? "right" : "wrong") : null;
   // Live and shown, how your pick stands, in the glance's words (lane 6 part 37: the live reveal lifted the score but never said what it
   // meant for you): "You're losing · Eagles up 4".
-  const standing = moment === "live" && !held && plan.mine ? callStanding({ answer: "side", mine: plan.mine, label: g.sides.find((s) => s.id === plan.mine)?.name ?? "", sides: g.sides.map((s) => ({ id: s.id, short: s.name, score: s.score })) }) : null;
+  const standingAll = moment === "live" && !held && plan.mine ? callStanding({ answer: "side", mine: plan.mine, label: g.sides.find((s) => s.id === plan.mine)?.name ?? "", sides: g.sides.map((s) => ({ id: s.id, short: s.name, score: s.score })) }) : null;
+  // One question of several says whose standing it is (the cold read: "You're winning" on a sheet of three).
+  const standing = pays ? (standingAll?.replace(/^You're (winning|losing)/, "Your pick's $1") ?? null) : standingAll;
   const recordShown = !held && !recordsHeld;
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
   // Two close colours (two navies, two greens): the away field takes a lighter step of its own (split-bar's rule for its halves).
   const step = teamsClose(away.color, home.color);
-  const sideProps = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: facesOf(t.id), recordShown, state: stateOf(t.id), mine: mine === t.id, ball: ball === t.id, busy: saving, tab: yoursTab(t.id), step: step && side === "away" });
+  const sideProps = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: facesOf(t.id), recordShown, state: stateOf(t.id), mine: mine === t.id, ball: ball === t.id, busy: saving, tab: yoursTab(t.id), step: step && side === "away", bar: mine === t.id ? ("yours" as const) : mine ? ("switch" as const) : ("pick" as const) });
   return (
     <section data-matchup-hero aria-label={`${away.name} at ${home.name}`} className="px-4">
       {/* The two teams' halves edge to edge across the screen, the score bug on their seam. */}
@@ -314,42 +398,51 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
           <Middle g={g} league={league} moment={moment} held={held} />
         </div>
       </div>
+      <WhoPicked sides={[away, home].map((t) => ({ id: t.id, name: t.name, faces: facesOf(t.id) }))} />
       {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
       {canPick && mine ? (
-        <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} />
+        <>
+          <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} here={own ? plan.targets.filter((x) => x.leagueId !== own.leagueId).length : null} />
+          {/* Which ones, by name (both cold reads: "3 other games" said not which). */}
+          {own && plan.targets.length > 1 && <p data-matchup-also className="pb-1 text-center text-detail text-muted-foreground">{plan.targets.filter((x) => x.leagueId !== own.leagueId).map((x) => gameName(x, week)).join(" · ")}</p>}
+        </>
+      ) : canPick && own ? (
+        // On its own page: what it pays and when it closes, once (the bug has the time).
+        <p data-matchup-payoff className="mt-2 flex min-h-11 items-center justify-center text-center text-body-small text-muted-foreground">
+          {pays ?? `+${own.points ?? 1} if you're right · change it until ${startWord(league)}`}
+        </p>
       ) : canPick ? (
         <p data-matchup-payoff className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-center text-detail text-muted-foreground">
-          {plan.viaCall ? (
-            <>
-              {/* Until you've picked, the line says the tap itself (the cold read: nothing said a team box picks). */}
-              {/* What joining means, said as what she'd see (the cold read: "joins the couch's Call it" read as signing up to something). */}
-              <b className="font-semibold text-foreground">Tap who wins</b> · the couch sees your pick · +1 if right
-            </>
-          ) : where.length > 1 ? (
-            <>
-              <b className="font-semibold text-foreground">Tap who wins</b> · counts in {where.length} games · +{plan.targets[0]?.points ?? 1} each
-            </>
-          ) : (
-            <>
-              <b className="font-semibold text-foreground">Tap who wins</b> · counts in {where[0]} · +{plan.targets[0]?.points ?? 1} if right
-            </>
-          )}
+          {/* The bars say the tap; this, what it's worth and where it counts (one-matchup-spec.md: once, before the tap). */}
+          {plan.viaCall ? `The couch sees your pick · +1 if you're right` : where.length > 1 ? `+${plan.targets[0]?.points ?? 1} in each of ${where.length} games if you're right` : `Counts in ${where[0]} · +${plan.targets[0]?.points ?? 1} if you're right`}
         </p>
       ) : null}
+      {!!waiting?.length && (
+        <p data-matchup-waiting className="pb-1 text-center text-detail text-muted-foreground">
+          {canPick ? "Still to pick: " : "No pick: "}
+          <b className="font-semibold text-foreground">{someNamed(waiting.map((w) => w.name))}</b>
+        </p>
+      )}
       {before && plan.differ && <p className="mt-1 text-center text-detail text-muted-foreground">Your picks differ between games: a tap sets them all</p>}
       {standing && (
         <p data-matchup-standing className="mt-3 text-center text-body-small">
           <b className="font-semibold">{standing}</b>
+          {/* Your games here picked both sides: how many this one is for, or it speaks for a row saying the other (the critique). */}
+          {plan.differ && <span className="block text-detail text-muted-foreground">{`The ${g.sides.find((s) => s.id === plan.mine)?.name}${calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine)}`}</span>}
         </p>
       )}
+      {own && winner && !pays && (() => {
+        const called = facesOf(winner).filter((f) => !f.you).map((f) => f.name);
+        return called.length ? <p data-matchup-called className="mt-3 text-center text-row font-semibold">{`${someNamed(called)} called it${yourResult === "right" ? " too" : ""}`}</p> : null;
+      })()}
       {yourResult && (
         <p data-matchup-result={yourResult} className="mt-3 text-center text-body-small">
           {yourResult === "right" ? (
-            <b className="font-semibold text-good">You called it · +1{each}</b>
+            <b className="font-semibold text-good">You called it · +{own?.points ?? 1}{own ? "" : paid}</b>
           ) : (
             <span>
-              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">0 points</b>
+              You had the {g.sides.find((s) => s.id === plan.mine)?.name}{plan.differ ? calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine) : ""} · <b className="font-semibold">0 points</b>
             </span>
           )}
         </p>

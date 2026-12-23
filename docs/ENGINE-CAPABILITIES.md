@@ -9,9 +9,9 @@ A row plays now when its spec passes the validator (`specProblems`, with what it
 needs waits (`specWaitsFor`); it then says the game in the engine's own words (`describeSpec`). A show the tracker has no
 rules for is checked against a show of its kind, and says so.
 
-**Now:** 239 ✅ · 29 ⏳ · 3 🆕 · 2 ❓ · 23 💬, of 296.
-**Waiting, by step:** A10 2 · C8 1 · A14 2 · A15 18 · L3 1 · L4 2 · G1 3.
-**Computer players** play 239 of the 239 that play now. Each row says so where they don't.
+**Now:** 241 ✅ · 27 ⏳ · 3 🆕 · 2 ❓ · 23 💬, of 296.
+**Waiting, by step:** C8 1 · A14 2 · A15 18 · L3 1 · L4 2 · G1 3.
+**Computer players** play 241 of the 241 that play now. Each row says so where they don't.
 
 ## The dials
 
@@ -65,7 +65,7 @@ Every watch-along game is a setting on these dials (the plan's "Where the engine
 | ✅ | Rank them | A game for Survivor 51: everyone answers one question before each episode: rank who goes home, surest first, all season. A point for each right answer. |
 | ✅ | Spread 10 chips | A game for Survivor 51: everyone answers one question before each episode: spread 10 chips on who wins immunity, all season. A point for each right answer. |
 | ✅ | Wager your points | A game for Survivor 51: everyone answers one question before each episode: will an idol be found tonight, all season. A point for each right answer. Stake up to 5 points on it: double or nothing. |
-| ⏳ | Bid (an auction draft) | A10: an auction (A10 part 3b): sealed bids settled at once, the highest first at what was bid, ties by a recorded draw; a team the bids didn't fill filled at the lowest price |
+| ✅ | Bid (an auction draft) | An Outlast for Survivor 51: everyone has $100 to bid on a team of 3, all season. Each scores by how long they last: the last one standing carries you. |
 | ✅ | Trade (buy and sell castaways) | A Weekly Lineup for Survivor 51: everyone drafts 4 with 100 to spend, then buys and sells after every episode and starts 2 each episode, all season. Scored by Survivor 51's rules. |
 | ✅ | A random draw (names out of a hat) | An Outlast for Survivor 51: everyone gets 2 drawn at random, all season. Each scores by how long they last: the last one standing carries you. |
 | ✅ | Vote among the players | A game in two stages for The Challenge 42: Draft, an Outlast: everyone drafts 3, until the format changes. Each scores by how long they last: the last one standing carries you; then New draft, an Outlast: everyone drafts 3, from each major change of format. Each scores by how long they last: the last one standing carries you. Overall, each stage's points add up. You vote on each new stage. |
@@ -206,7 +206,7 @@ Requests that push the dials, from fantasy leagues, beyond them, and live with t
 |---|---|---|---|---|---|
 | ✅ | s01 | Survivor 51 | Guillotine: everyone drafts 4, the lowest scorer each week is out and their castaways go back in the pool. | win | A game for Survivor 51: everyone drafts 4, and all 4 count each episode, all season. Scored by Survivor 51's rules. Each episode the lowest scorer is out. Last one standing wins. |
 | ✅ | s02 | Survivor 51 | Points every week, but at the merge the bottom half of us is cut. | win, shape | A Weekly Lineup for Survivor 51: everyone drafts 5 and starts 3 each episode, all season. Scored by Survivor 51's rules. Before Merged starts the bottom half is cut. Last one standing wins. |
-| ⏳ | s03 | Survivor 51 | Auction draft: everyone gets $100 to bid on castaways. | answer | A10: an auction (A10 part 3b): everyone bids in private on whom they want, settled at once when everyone has bid or the first episode starts; the highest bid wins at what was bid, ties by a recorded draw; a team the bids didn't fill is filled at the lowest price |
+| ✅ | s03 | Survivor 51 | Auction draft: everyone gets $100 to bid on castaways. | answer | A Weekly Lineup for Survivor 51: everyone has $100 to bid on a team of 5 and starts 3 each episode, all season. Scored by Survivor 51's rules. |
 | ✅ | s04 | Dancing with the Stars 35 | Salary cap: couples cost more the better they're doing. | answer | A Weekly Lineup for Dancing with the Stars 35: everyone drafts 4 under a salary cap of 100 and starts 2 each episode, all season. Scored by Dancing with the Stars 35's rules. (Checked against The Amazing Race's rules, a show of its kind.) |
 | ✅ | s05 | Survivor 51 | Everyone drafts one castaway from each tribe. | who | An Outlast for Survivor 51: everyone drafts 3 from across the tribes, all season. Each scores by how long they last: the last one standing carries you. |
 | ✅ | s06 | Survivor 51 | Draft a guy and a girl each, and they score together. | who | A game for Survivor 51: everyone drafts 2 from across the genders, and all 2 count each episode, all season. Scored by Survivor 51's rules. |
@@ -331,7 +331,7 @@ Start a game's eval set (the playtest lane's P2, 2026-10-28), each request now t
 | ✅ | w055 | soccer: Premier League | Premier League this weekend, draft 3 strikers each, goals 5 assists 3 | A game for soccer: Premier League: everyone drafts 3, forwards only, just Week 1. Scored 5 a goal and 3 an assist. |
 | ⏳ | w056 | basketball: March Madness | march madness bracket | L4: a bracket of a league's playoffs plays on the NBA's (L8 part 1's engine items, part 2: the defaults' bracket); college's tournament isn't read as a playoffs slate yet |
 | ✅ | w057 | basketball: Knicks | the knicks game tonight: top scorer and whether they win | A game for basketball: Knicks: everyone answers two questions before Game 1: who scores the most points and do the Knicks win. A point for each right answer. |
-| ✅ | w058 | Below Deck 13 | Below Deck game | A Weekly Lineup for Below Deck 13: everyone drafts 5 and starts 3 each episode, all season. Scored by Below Deck 13's rules, with two moments' points changed. |
+| ✅ | w058 | Below Deck 13 | Below Deck game | A Weekly Lineup for Below Deck 13: everyone drafts 5 and starts 3 each episode, all season. Scored by Below Deck 13's rules. |
 | ✅ | w059 | The Late Show with Stephen Colbert | game for the late show with stephen colbert | A Weekly Bingo for The Late Show with Stephen Colbert: a new bingo card every episode, all season. Most lines by the finale wins. (Checked against Saturday Night Live's rules, a show of its kind.) |
 | ✅ | w060 | Saturday Night Live | SNL bingo this weekend | A Weekly Bingo for Saturday Night Live: a new bingo card every episode, just Episode 1. Most lines by Episode 1 wins. |
 | ⏳ | w061 | The Real Housewives | a real housewives draft where you get points for drama | G1: drama isn't a moment research answers: the new-moment path |
@@ -342,7 +342,7 @@ Start a game's eval set (the playtest lane's P2, 2026-10-28), each request now t
 | ✅ | w066 | The Traitors (US) 5 | traitors finale game: predict who wins | A game for The Traitors (US) 5: everyone answers one question before it starts: who wins, all season. 5 points for each right answer. |
 | ✅ | w067 | Survivor 51 | Survivor 51 episodes 8 through 10 only | A Weekly Lineup for Survivor 51: everyone drafts 5 and starts 3 each episode, Episodes 8–10. Scored by Survivor 51's rules. |
 | ✅ | w068 | Dancing with the Stars 35 | dwts the rest of the way | A Weekly Lineup for Dancing with the Stars 35: everyone drafts 5 and starts 3 each episode, all season. Scored by Dancing with the Stars 35's rules. (Checked against The Amazing Race's rules, a show of its kind.) |
-| ✅ | w069 | Below Deck 13 | next two weeks of below deck | A Weekly Lineup for Below Deck 13: everyone drafts 5 and starts 3 each episode, Episodes 7–8. Scored by Below Deck 13's rules, with two moments' points changed. |
+| ✅ | w069 | Below Deck 13 | next two weeks of below deck | A Weekly Lineup for Below Deck 13: everyone drafts 5 and starts 3 each episode, Episodes 7–8. Scored by Below Deck 13's rules. |
 | ✅ | w070 | Survivor 51 | predict the final 3 of survivor 51 | A game for Survivor 51: everyone answers one question before it starts: who makes the final three (pick 3), all season. A point for each of them you get. |
 | ✅ | w071 | The Traitors (US) 5 | everyone guess the traitors winner and how many traitors make the end | A game for The Traitors (US) 5: everyone answers two questions before it starts: who wins and how many Traitors make the end, all season. Points for each right answer. |
 | ✅ | w072 | Survivor 51 | will anyone quit survivor this season yes or no | A game for Survivor 51: everyone answers one question before it starts: will anyone quit this season, all season. 2 points for each right answer. |

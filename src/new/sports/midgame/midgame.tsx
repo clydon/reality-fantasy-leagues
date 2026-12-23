@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { someNamed } from "@/lib/game/people-named";
 import { ChevronRight } from "lucide-react";
 import { TAP, tableOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import { countOf, resultOf } from "@/lib/sports/call-view";
@@ -233,7 +234,7 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
             ))}
           </span>
           <small className="type-small truncate text-muted-foreground">
-            {had.map((x) => x.name).join(" and ")} called it{r.right ? " too" : ""}
+            {someNamed(had.map((x) => x.name))} called it{r.right ? " too" : ""}
           </small>
         </span>
       )}
@@ -277,7 +278,7 @@ function Won({ mid, small = false }: { mid: Midgame; small?: boolean }) {
 function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip for it to wait in. */ waits: boolean; onOff: () => void }) {
   return (
     <span data-mid-put role="status" className="type-small flex min-h-11 items-center gap-1 pl-3 pr-5">
-      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : waits ? "Still in Calls" : "Put away"}</span>
+      <span className="text-muted-foreground">{off ? "Off. The switch is with your calls, in Plays" : waits ? "Still in Calls" : "Put away"}</span>
       {!off && (
         <button type="button" data-mid-off onClick={onOff} className="h-11 px-2 text-body-small font-bold underline underline-offset-[3px]">
           Turn these calls off
@@ -450,7 +451,7 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
     );
   }
   return (
-    <div data-wa-row="calls" data-mid-row={key} role="tabpanel" aria-label="Your calls" className="relative flex h-[52px] items-center overflow-hidden pl-3">
+    <div data-wa-row="calls" data-mid-row={key} role="tabpanel" aria-label="Your calls" className="relative flex h-[58px] items-center overflow-hidden pl-3">
       <div key={key} className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch motion-safe:animate-[count-roll_.42s_cubic-bezier(.16,1,.3,1)_both]">
         {body}
       </div>

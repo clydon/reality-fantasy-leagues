@@ -47,6 +47,7 @@ interface RawAthlete {
   id?: string | number;
   displayName?: string;
   fullName?: string;
+  lastName?: string;
   position?: { displayName?: string; name?: string; abbreviation?: string };
   headshot?: { href?: string } | string;
   jersey?: string;
@@ -66,6 +67,8 @@ interface RawCompetitor {
   team?: RawTeam;
   athlete?: RawAthlete;
   score?: string | number | { displayValue?: string };
+  /** A scoreboard's: its points by period once it's begun ({ value: 7, period: 1 }). */
+  linescores?: { value?: number | string; displayValue?: string }[];
   winner?: boolean;
   order?: number;
   /** A scoreboard's: each side's records, the season's first ({ type: "total", summary: "6-2" }). */
@@ -192,6 +195,7 @@ function readPerson(a: RawAthlete, position?: { displayName?: string; name?: str
   return {
     id: idOf(a.id),
     name: str(a.displayName) ?? str(a.fullName) ?? "",
+    ...(str(a.lastName) ? { last: str(a.lastName) } : {}),
     position: str(a.position?.displayName) ?? str(a.position?.name) ?? str(position?.displayName) ?? str(position?.name),
     headshot: sizedHeadshot(str(shot)),
   };
@@ -207,6 +211,8 @@ function readCompetitor(c: RawCompetitor): Competitor {
     winner: typeof c.winner === "boolean" ? c.winner : null,
     place: Number.isInteger(c.order) ? (c.order as number) : null,
     record: str((c.records ?? []).find((r) => r.type === "total")?.summary ?? c.records?.[0]?.summary),
+    // A team's points by period (lane 6 part 60: a part's call is settled once the part is over). A field's rounds aren't these.
+    ...(c.team && Array.isArray(c.linescores) && c.linescores.length ? { by: c.linescores.map((l) => Number(l?.value ?? l?.displayValue) || 0) } : {}),
   };
 }
 
@@ -220,7 +226,11 @@ function networksOf(c: RawCompetition | undefined): string[] {
 /** A game on, its period and clock as the scoreboard has them (ESPN's status), or null. */
 function clockOfStatus(s: RawStatus | undefined): SportsEvent["clock"] {
   if (s?.type?.state !== "in") return null;
-  return { period: Number.isInteger(s.period) ? (s.period as number) : null, display: str(s.displayClock), detail: str(s.type?.shortDetail), half: s.type?.name === "STATUS_HALFTIME" };
+  const period = Number.isInteger(s.period) ? (s.period as number) : null;
+  const half = s.type?.name === "STATUS_HALFTIME";
+  // How many periods are over (sport.ts periodScores' rule): the one it's in too between periods.
+  const between = half || s.type?.name === "STATUS_END_PERIOD" || /^end\b/i.test(s.type?.shortDetail ?? "");
+  return { period, display: str(s.displayClock), detail: str(s.type?.shortDetail), half, ...(period === null ? {} : { ended: between ? period : Math.max(0, period - 1) }) };
 }
 
 /** A sportsbook's line (src/lib/sports/matchup.ts, shared with the phone's poller). */
@@ -386,7 +396,7 @@ export function readRoster(raw: { athletes?: (RawAthlete & { position?: unknown;
 }
 
 interface RawDepth {
-  depthchart?: { positions?: Record<string, { position?: { abbreviation?: string }; athletes?: RawAthlete[] }> }[];
+  depthchart?: { name?: string; positions?: Record<string, { position?: { abbreviation?: string }; athletes?: RawAthlete[] }> }[];
 }
 
 /** A team's depth chart (site.api …/teams/{id}/depthcharts): every formation's places ("3WR 1TE", "Base 3-4 D", "Special Teams"), each with
@@ -394,6 +404,8 @@ interface RawDepth {
 export function readDepthChart(raw: RawDepth | null): DepthSpot[] | null {
   const out: DepthSpot[] = [];
   for (const formation of raw?.depthchart ?? []) {
+    // Hockey's power play and penalty kill are the same people again, not who starts.
+    if (/^(power play|penalty kill)/i.test(formation.name ?? "")) continue;
     for (const spot of Object.values(formation.positions ?? {})) {
       const at = str(spot.position?.abbreviation)?.toUpperCase();
       const people = (spot.athletes ?? []).filter((a) => idOf(a.id)).map((a) => ({ id: idOf(a.id), injury: injuryOf(a.injuries?.[0]) }));
@@ -407,19 +419,32 @@ export function readDepthChart(raw: RawDepth | null): DepthSpot[] | null {
 const FOOTBALL_POSITIONS: Record<string, string> = { 1: "WR", 4: "C", 7: "TE", 8: "QB", 9: "RB", 10: "FB", 12: "NT", 22: "PK", 23: "P", 29: "CB", 30: "LB", 31: "DE", 32: "DT", 35: "DB", 36: "S", 37: "DL", 39: "LS", 45: "OL", 46: "OT", 47: "G", 73: "G", 78: "LS", 264: "EDGE" };
 
 interface RawGameList {
-  entries?: { playerId?: string | number; displayName?: string; jersey?: string; starter?: boolean; didNotPlay?: boolean; position?: { $ref?: string } }[];
+  entries?: { playerId?: string | number; displayName?: string; jersey?: string; starter?: boolean; didNotPlay?: boolean; valid?: boolean; statistics?: { $ref?: string }; position?: { $ref?: string } }[];
+}
+
+/**
+ * Who of a team's own list got into its game (lane 6 part 63), or null where the list can't say. ESPN links someone's numbers once
+ * they've had a snap on any unit: of the 2,891 it linked on two weeks' NFL lists (2025's Week 15, 2026's Week 14), 2,888 are in the
+ * league's snap counts (the other three's names match nobody there), and nobody it didn't link is. `didNotPlay` alone misses most of the inactive. A college list links only whoever is in the
+ * box score, and calls its 22 starters alone `valid`; the NFL's says the same of both, so a list where the two differ can't say.
+ */
+export function readPlayed(raw: RawGameList | null): string[] | null {
+  const entries = (raw?.entries ?? []).filter((e) => idOf(e.playerId));
+  if (!entries.some((e) => e.statistics) || entries.some((e) => !!e.statistics !== (e.valid === true))) return null;
+  return entries.filter((e) => e.statistics && e.didNotPlay !== true).map((e) => idOf(e.playerId));
 }
 
 /** A football team's own list for a game (the core's …/competitors/{team}/roster, out around kickoff): everyone it dressed or left out that
  *  day, by surname, with who started and who never got in; null while there's nobody on it. */
 export function readGameList(league: string, raw: RawGameList | null): ListedPlayer[] | null {
+  const played = readPlayed(raw);
   const out = (raw?.entries ?? []).flatMap((e): ListedPlayer[] => {
     const id = idOf(e.playerId);
     const name = str(e.displayName);
     if (!id || !name) return [];
     const position = FOOTBALL_POSITIONS[/\/positions\/(\d+)/.exec(e.position?.$ref ?? "")?.[1] ?? ""] ?? null;
     const photo = sizedHeadshot(`https://a.espncdn.com/i/headshots/${league.split("/").pop()}/players/full/${id}.png`);
-    return [{ id, name, position, jersey: str(e.jersey), photo, started: e.starter === true, sat: e.didNotPlay === true }];
+    return [{ id, name, position, jersey: str(e.jersey), photo, started: e.starter === true, sat: e.didNotPlay === true || (!!played && !played.includes(id)) }];
   });
   return out.length ? out : null;
 }
@@ -849,6 +874,11 @@ export function espn(base?: string): SportsProvider {
   const core = base ?? CORE;
   const get = async <T,>(url: string): Promise<T | null> => (await answerOf(url)) as T | null;
   const path = (league: string) => league.split("/").map(encodeURIComponent).join("/");
+  // A team's own list for a game: ~28 KB raw; a 404 until ESPN has it.
+  const listOf = (league: string, event: string, team: string) => {
+    const [sport, slug, id] = [...league.split("/"), event].map(encodeURIComponent);
+    return get<RawGameList>(`${core}/v2/sports/${sport}/leagues/${slug}/events/${id}/competitions/${id}/competitors/${encodeURIComponent(team)}/roster`);
+  };
   return {
     id: "espn",
     name: "ESPN",
@@ -904,10 +934,9 @@ export function espn(base?: string): SportsProvider {
     async depthChart(league, team) {
       return readDepthChart(await get(`${site}/apis/site/v2/sports/${path(league)}/teams/${encodeURIComponent(team)}/depthcharts`));
     },
-    // ~28 KB raw, read to ~10 KB; a 404 until ESPN has it.
+    // Read to ~10 KB.
     async gameList(league, event, team) {
-      const [sport, slug, id] = [...league.split("/"), event].map(encodeURIComponent);
-      return readGameList(league, await get(`${core}/v2/sports/${sport}/leagues/${slug}/events/${id}/competitions/${id}/competitors/${encodeURIComponent(team)}/roster`));
+      return readGameList(league, await listOf(league, event, team));
     },
     // ~90 KB raw (every category, the opponents' too), read to the ~1 KB the stats panel's rows read.
     async teamSeason(league, team) {
@@ -922,7 +951,12 @@ export function espn(base?: string): SportsProvider {
       if (!sport) return null;
       if (!(sport instanceof TeamSport)) return eventFinal(sport, league, event, { site, core, web });
       const raw = await get<EspnSummary>(`${site}/apis/site/v2/sports/${path(league)}/summary?event=${encodeURIComponent(event)}`);
-      return raw ? storedGame(sport, raw) : null;
+      const g = raw ? storedGame(sport, raw) : null;
+      if (!g?.final || sport.whoPlayed !== "list") return g;
+      // Both teams' lists, or nothing said of who played (one not out yet, or refused): the final is kept without it and says once it's
+      // read again (finals.ts, a day on). Everyone with a line got in, whatever a list says.
+      const lists = await Promise.all(g.sides.map((s) => listOf(league, event, s.id).then(readPlayed, () => null)));
+      return lists.length && lists.every((l) => l) ? { ...g, played: [...new Set([...lists.flatMap((l) => l!), ...Object.keys(g.people), ...Object.keys(g.lines)])] } : g;
     },
     async plays(league, event) {
       const sport = sportOf(league);
@@ -934,12 +968,12 @@ export function espn(base?: string): SportsProvider {
       return readSeasonStats(await get(`${web}/apis/common/v3/sports/${path(league)}/athletes/${encodeURIComponent(athlete)}/stats?season=${season}`), season);
     },
     // ~25 MB raw for the NFL's three asks (~1 MB gzipped on the wire), read into ~200 KB; asked hours apart at most (cache.ts).
-    async leaders(league) {
+    async leaders(league, season) {
       const def = sportOf(league)?.leaders?.espn;
       if (!def) return null;
       const answers = await Promise.all(
         def.asks.map(async (ask) => {
-          const url = (page: number) => `${web}/apis/common/v3/sports/${path(league)}/statistics/byathlete?${ask.category ? `category=${encodeURIComponent(ask.category)}&` : ""}seasontype=2&isqualified=false&limit=1000&page=${page}`;
+          const url = (page: number) => `${web}/apis/common/v3/sports/${path(league)}/statistics/byathlete?${ask.category ? `category=${encodeURIComponent(ask.category)}&` : ""}seasontype=2&${season ? `season=${season}&` : ""}isqualified=false&limit=1000&page=${page}`;
           const first = await get<RawLeaderPage & { pagination?: { pages?: number } }>(url(1));
           const more = Math.min(Math.max((first?.pagination?.pages ?? 1) - 1, 0), 2);
           const rest = await Promise.all(Array.from({ length: more }, (_, i) => get<RawLeaderPage>(url(i + 2))));

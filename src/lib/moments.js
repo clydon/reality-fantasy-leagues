@@ -1,10 +1,9 @@
 // The moments people choose their notifications by (docs/PLAN-new-design.md step 15 part 2; settings Round 1,
-// docs/design-round/settings-r1-spec.md): a moment is a few of push-core.js's notification types, so classic's per-type switches
-// and the new design's per-moment ones are one setting (notification_prefs.disabled, still keyed by type). Plain CommonJS with no
-// imports: push-core.js require()s it under bare node (the hourly jobs), and the new design's Settings and a show's ⋯ menu import it.
+// docs/design-round/settings-r1-spec.md): a moment is a few of push-core.js's notification types, kept by type (notification_prefs.disabled).
+// Plain CommonJS with no imports: push-core.js require()s it under bare node (the hourly jobs), and Settings and a show's ⋯ menu import it.
 //
-// A moment is on only while every one of its types is (settings Round 1: a switch that read On while classic had one of its types
-// off said you'd hear something you wouldn't); switching it writes all of its types, so turning it on mends a mix. A type added
+// A moment is on only while every one of its types is (settings Round 1: a switch that read On while one of its types was off, from
+// the older design's switch per type, said you'd hear something you wouldn't); switching it writes all of its types, so turning it on mends a mix. A type added
 // later is on for everyone, as push-core's types always were. Round 1's moments, named for what reaches you:
 //   - Reminders before your moves lock (picks, lineups, your draft turn, waivers);
 //   - Results (who went home soon after the episode, then the final scores at noon the next day: one switch since Round 1, C2);
@@ -46,12 +45,14 @@ const MOMENTS = [
     perShow: false,
     fixed: true,
   },
+  // Site admins' alone (`admin`): its switch and its pushes reach nobody else (server/visits.ts).
+  { id: "arrivals", title: "Somebody's here", line: "When somebody opens the site after an hour or more away", types: ["arrival"], perShow: false, admin: true },
   { id: "chat", title: "Couch chat", line: "Every message, skip possible spoilers, or never", types: ["chat"], perShow: true },
 ];
 
-/** Types no moment covers any more, and that are never sent: Backstage's results to fill in, and wiki results to review (C4). */
+/** Types no moment covers any more, and that are never sent: Backstage's results to fill in (C4). */
 // newBet: side bets were dropped (BACKLOG 607, the user 2026-12-20), so nobody posts one and nothing sends it; the bell keeps old ones.
-const RETIRED = new Set(["resultsDue", "wikiReview", "newBet"]);
+const RETIRED = new Set(["resultsDue", "newBet"]);
 
 /** Couch chat's three choices. */
 const CHAT_CHOICES = [
@@ -68,12 +69,6 @@ const CHAT_CHOICES = [
 const MOMENT_OF = new Map(MOMENTS.flatMap((m) => m.types.map((t) => [t, m.id])));
 /** A show's offs saved before Round 1 by the old ids (Early results, Final results): either is Results now. */
 const LEGACY = { early: "results", final: "results" };
-
-/**
- * Types only the new design has a page for (a poll, a planned night, a flag...): pushed only to someone on the new design, since
- * classic's own screens can't open them. Their notices still go in the bell, for the day they switch.
- */
-const NEW_ONLY = new Set(["gameStarted", "planned", "planOff", "poll", "opinion", "liveCall", "bingoLine", "flagSettled", "researchDone", "resultsChanged"]);
 
 /** The moment a notification type belongs to (null for a retired one). */
 function momentOf(type) {
@@ -127,4 +122,4 @@ function pushAllowed(type, disabled, showOff, anyOf, extra) {
   return types.some((t) => !(disabled && disabled[t]) && !off.has(momentOf(t)));
 }
 
-module.exports = { MOMENTS, RETIRED, CHAT_CHOICES, NEW_ONLY, momentOf, momentOn, chatMode, showOffSet, mutedNow, pushAllowed };
+module.exports = { MOMENTS, RETIRED, CHAT_CHOICES, momentOf, momentOn, chatMode, showOffSet, mutedNow, pushAllowed };

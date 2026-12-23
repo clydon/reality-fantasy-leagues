@@ -89,7 +89,7 @@ async function make(o) {
       const r = await (await as(people[0]))('POST', `/api/seasons/${made.season}/draft`, { leagueId: league(made, gameId), action: 'start' });
       if (r.status !== 200) throw Error(`The draft couldn't start (${r.status}): ${JSON.stringify(r.body).slice(0, 160)}`);
       for (const pid of couch) {
-        const x = await (await as(pid))('POST', `/api/leagues/${league(made, gameId)}/draft/blind/lock`, { playerId: pid, castawayIds: want[pid] });
+        const x = await (await as(pid))('POST', `/api/seasons/${made.season}/draft`, { leagueId: league(made, gameId), action: 'lock', playerId: pid, castawayIds: want[pid] });
         if (x.status !== 200) throw Error(`${pid} couldn't lock in (${x.status})`);
       }
     });
@@ -162,7 +162,7 @@ async function make(o) {
   // 5. The finale: the couch has watched; Tonight and the reveal before the viewer has, the game page after.
   begin('finale', last);
   const pre = stateOf(s.snapshot());
-  screen('tonight', 'Tonight', pre, (made) => where.tonight(made), null, { selector: '[data-ask-line], [data-progress-reveal], [data-progress-watched]' });
+  screen('tonight', 'Tonight', pre, (made) => where.tonight(made), null, { selector: '[data-seen-it], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-line]' });
   // `watched`: the reveal itself, its ask answered (a bare link asks first: every Reveal asks, BACKLOG 524).
   screen('reveal', 'Reveal', pre, (made) => where.tonight(made, `?page=reveal&ep=${last}&watched=1`));
   s.apply({ type: 'reveal', contextId: ctxId, personId: viewer }, 'preview');

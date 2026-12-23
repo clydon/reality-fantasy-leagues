@@ -11,6 +11,8 @@ export interface PartSide {
   score: string | null;
   winner: boolean | null;
   record: string | null;
+  /** Its points by period (lane 6 part 60): its score, a quarter at a time. */
+  by?: number[];
 }
 export interface PartClock {
   period: number | null;
@@ -40,6 +42,11 @@ export interface GameResult {
   clock: PartClock | null;
 }
 
+/** Who a side is: all a schedule says of it. By name, so a field somebody adds stays out till it's known to say nothing of how it went (its points by
+ *  period came along with the schedule, unseen, on the branch that added them: found at the join of 2026-12-23). */
+const WHO = new Set(["id", "name", "short", "abbreviation", "color", "home"]);
+const whoOf = <S extends PartSide>(s: S): S => ({ ...(Object.fromEntries(Object.entries(s).filter(([k]) => WHO.has(k))) as S), score: null, winner: null, record: null });
+
 /** The week with nothing a result could be read from: every game as before it starts (a game called off still says so). */
 export function scheduleOnly<G extends PartGame, W extends { days: { day: string; games: G[] }[] }>(week: W): W {
   return {
@@ -54,11 +61,13 @@ export function scheduleOnly<G extends PartGame, W extends { days: { day: string
         note: null,
         // Postponed or canceled is the schedule's; suspended is a game's state (begun, then stopped).
         called: g.called === "suspended" ? null : g.called,
-        sides: g.sides.map((s) => ({ ...s, score: null, winner: null, record: null })),
+        sides: g.sides.map(whoOf),
       })),
     })),
   };
 }
+
+const howOf = (s: PartSide) => ({ score: s.score, winner: s.winner, record: s.record, ...(s.by ? { by: s.by } : {}) });
 
 /** The results of the asked games (their ids), from the week as read. */
 export function resultsOf<G extends PartGame>(week: { days: { games: G[] }[] }, events: Set<string>): GameResult[] {
@@ -66,7 +75,7 @@ export function resultsOf<G extends PartGame>(week: { days: { games: G[] }[] }, 
   for (const d of week.days)
     for (const g of d.games)
       if (events.has(g.id) && !out.has(g.id))
-        out.set(g.id, { id: g.id, league: g.league, state: g.state, final: g.final, called: g.called, sides: g.sides.map((s) => ({ id: s.id, score: s.score, winner: s.winner, record: s.record })), clock: g.clock });
+        out.set(g.id, { id: g.id, league: g.league, state: g.state, final: g.final, called: g.called, sides: g.sides.map((s) => ({ id: s.id, ...howOf(s) })), clock: g.clock });
   return [...out.values()];
 }
 
@@ -76,6 +85,6 @@ export function withResults<G extends PartGame>(games: G[], results: Map<string,
     const r = results.get(g.id);
     if (!r) return g;
     const by = new Map(r.sides.map((s) => [s.id, s]));
-    return { ...g, state: r.state, final: r.final, called: r.called ?? g.called, clock: r.clock, sides: g.sides.map((s) => ({ ...s, ...(by.get(s.id) ? { score: by.get(s.id)!.score, winner: by.get(s.id)!.winner, record: by.get(s.id)!.record } : {}) })) };
+    return { ...g, state: r.state, final: r.final, called: r.called ?? g.called, clock: r.clock, sides: g.sides.map((s) => ({ ...s, ...(by.get(s.id) ? howOf(by.get(s.id)!) : {}) })) };
   });
 }

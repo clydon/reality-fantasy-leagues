@@ -72,6 +72,10 @@
     "bestBall": {
       "about": "Best ball: draft a full roster and never set a lineup: each game, your best twelve count, most points wins.",
       "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "draft", "each": 16, "order": "snake", "own": "exclusive" }, "count": { "best": 12 }, "score": { "by": "stats", "points": { "G": 6, "A": 4, "PM": 2, "PPP": 2, "SOG": 0.9, "BLK": 1, "W": 5, "GA": -3, "SV": 0.6, "SO": 5 } }, "rank": { "by": "total" }, "closes": "start" }
+    },
+    "squares": {
+      "about": "Squares on each game (the live test's grid, 2026-12-21): take squares on a 10-by-10 grid of the two scores' last digits, the digits drawn at random once everyone has theirs. The square of the score wins a point at the end of each of the first two periods and two for the final score (overtime and a shootout's goal in it), most points wins.",
+      "spec": { "spec": 1, "span": { "from": 1, "to": null }, "pool": { "of": "cast", "where": null }, "get": { "by": "squares", "grid": 10, "take": "pick" }, "count": null, "score": { "by": "squares", "pays": [{ "at": 1, "points": 1 }, { "at": 2, "points": 1 }, { "at": "final", "points": 2 }] }, "rank": { "by": "total" }, "closes": "start" }
     }
   },
   "leagues": {

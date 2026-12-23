@@ -51,14 +51,6 @@ export function remindWaivers(
   now: number,
   opts?: { dry?: boolean; log?: (line: string) => void }
 ): Promise<number>;
-/** The commissioner's Nudge to one player, or null when they have no account. */
-export function nudgeMessage(
-  db: Db,
-  leagueId: string,
-  state: LeagueState,
-  playerId: string,
-  byName: string
-): Promise<{ userIds: string[]; message: PushMessage; seasonId: string | null } | null>;
 /** The running week as a window before the commissioner's change, or null when none is open. */
 export interface WindowSnapshot {
   id: string;

@@ -91,8 +91,7 @@ test("the gallery pass on Survivor 51: three groups of tiles that play, by how o
   assert.equal(groups[0].bases[0].id, "fantasy", "the most played first");
   for (const g of groups) for (const b of g.bases) assert.ok(M.TILES.includes(b.id), `${g.id}: ${b.id} is a tile`);
   const ways = M.foldsOf("fantasy", show).map((w) => w.base.id);
-  assert.ok(ways.includes("guillotine"), ways.join());
-  assert.ok(!ways.includes("auction"), "no bidding room yet: an auction draft waits (schema.js get.order)");
+  assert.ok(ways.includes("guillotine") && ways.includes("auction"), ways.join());
   for (const w of M.foldsOf("bank", show)) assert.equal(verdict.get(w.base.id), "plays", w.base.id);
   assert.equal(M.tileOf("guillotine"), "fantasy");
   assert.equal(M.tileOf("fantasy"), "fantasy");
@@ -126,11 +125,12 @@ const tilesOf = (o) => M.tileGroups(o).flatMap((g) => g.bases.map((b) => b.id));
 test("a tile that can't play here but folds an option that does shows that option in its place, and isn't one of its own ways", () => {
   // (Below Deck's Fantasy league stands for itself: the one moment only the couch can say is left out of its points, never the tile.)
   assert.equal(menuOf(Samples.belowDeck).state("fantasy"), "plays");
-  const stand = { belowDeck: ["calls", "most"], pluribus: ["calls", "most"], snl: ["majority"] };
+  // (A show nobody goes home on has its Prediction sheet since 2026-12-23, asked about its own moments: fitResults.)
+  const stand = { belowDeck: ["most"], pluribus: ["most"], snl: ["majority"] };
   for (const [show, want] of Object.entries(stand)) {
     const o = menuOf(Samples[show]);
     const tiles = tilesOf(o);
-    assert.equal(o.state("sheet"), "off", `${show}: nobody goes home, so no Prediction sheet`);
+    assert.equal(o.state("sheet"), show === "snl" ? "off" : "plays", `${show}: a Prediction sheet where research answers who does something`);
     assert.deepEqual(tiles.filter((id) => !M.TILES.includes(id)), want, show);
     for (const id of want) {
       assert.equal(o.state(id), "plays", `${show}: ${id}`);
@@ -142,11 +142,39 @@ test("a tile that can't play here but folds an option that does shows that optio
   }
 });
 
-test("Survivor, The Traitors and The Challenge keep the tiles they had: the fourteen (no secret roles on The Challenge, so no Secret Traitors), no option standing in", () => {
-  assert.deepEqual(tilesOf(show), M.TILES, "Survivor 51");
+test("a show whose results don't say who goes home asks about its own moments: a sheet, bets and playing together, never the same moment twice", () => {
+  const page = C.pageFacts({ ctx: { ...contextOf({ blocks: Samples.belowDeck, aliases: {} }), show: "the show", couch: 4 }, pack: { cast: [], episodes: { aired: 3, next: { number: 4 }, total: 12 } } });
+  for (const id of ["sheet", "bank", "double", "pot", "jackpot", "coop"]) {
+    const s = C.baseSpec(C.baseById(id), { from: 4, to: null }, page);
+    assert.ok(C.check(s, page).ok, `${id}: ${C.check(s, page).problems}`);
+    const about = s.ask.map((q) => q.settle.moment).filter(Boolean);
+    assert.ok(!s.ask.some((q) => q.settle.by === "results"), id);
+    assert.equal(new Set(about).size, about.length, `${id}: ${about}`);
+    assert.doesNotMatch(s.ask[0].ask, /Who does it:/, id);
+  }
+  // The stake, the split and the rollover are the kind's own still; a call on who wins has nothing to stand in for it.
+  assert.equal(C.baseSpec(C.baseById("pot"), { from: 4, to: null }, page).ask[0].share, "split");
+  assert.equal(C.baseSpec(C.baseById("jackpot"), { from: 4, to: null }, page).ask[0].rollover, true);
+  assert.equal(C.galleryFor(page, { from: 4, to: null }).find((x) => x.id === "seasonpred").state, "off");
+  // Survivor's own is as it was.
+  assert.equal(C.baseSpec(C.baseById("sheet"), { from: pg.from, to: null }, pg).ask[0].ask, "Who goes home?");
+});
+
+test("every kind is in one group, once, with a line that fits under its picture", () => {
+  const all = M.KIND_GROUPS.flatMap((g) => g.kinds);
+  assert.equal(new Set(all).size, all.length);
+  assert.deepEqual([...M.TILES, ...Object.keys(M.FOLDS)].filter((id) => !all.includes(id)), []);
+  for (const id of all) assert.ok(M.KIND_LINES[id] && M.KIND_LINES[id].length <= 16, `${id}: ${M.KIND_LINES[id]}`);
+  assert.deepEqual(M.kindGroups(show).map((g) => g.id), ["team", "each", "bets", "season", "twist"]);
+});
+
+// Rotating host waits for a screen its host can set the questions on (start-gallery/no-screen.js).
+const OFFERED = M.TILES.filter((t) => t !== "host");
+test("Survivor, The Traitors and The Challenge keep the tiles they had: thirteen (no secret roles on The Challenge, so no Secret Traitors), no option standing in", () => {
+  assert.deepEqual(tilesOf(show), OFFERED, "Survivor 51");
   for (const id of ["survivor", "traitors", "challenge"]) {
     const r = rulebookFor(id);
-    assert.deepEqual(tilesOf(menuOf(r.blocks, r.aliases)), id === "challenge" ? M.TILES.filter((t) => t !== "traitors") : M.TILES, id);
+    assert.deepEqual(tilesOf(menuOf(r.blocks, r.aliases)), id === "challenge" ? OFFERED.filter((t) => t !== "traitors") : OFFERED, id);
   }
 });
 

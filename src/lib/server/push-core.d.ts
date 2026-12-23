@@ -16,7 +16,6 @@ export type NotificationType =
   | "invite"
   | "memberJoined"
   | "couchJoined"
-  | "wikiReview"
   | "gameStarted"
   | "planned"
   | "planOff"
@@ -26,20 +25,12 @@ export type NotificationType =
   | "bingoLine"
   | "flagSettled"
   | "researchDone"
-  | "resultsChanged";
-
-export interface NotificationTypeDef {
-  id: NotificationType;
-  label: string;
-  description: string;
-  /** What the Account settings "Test" button sends for this type. */
-  sample: { title: string; body: string };
-}
+  | "resultsChanged"
+  | "arrival";
 
 /** Someone a notice is for: what decides their words (the guard is the caller's) and where it opens. */
 export interface PushReader {
   userId: string;
-  ui: "classic" | "new";
   /** Their phone's time zone (user_settings.tz), else null: say a time in the season's own zone. */
   tz: string | null;
   /** Couch chat: every message, skip possible spoilers, or never (the chat's couch's own choice, when it has one). */
@@ -49,9 +40,7 @@ export interface PushReader {
 export interface PushMessage {
   title: string;
   body: string;
-  /** Where tapping it goes in classic. Defaults to "/". */
-  url?: string;
-  /** Where tapping it goes in the new design (and the bell's row). Defaults to "/home". */
+  /** Where tapping it goes (and the bell's row). Defaults to "/home". */
   next?: string;
   /** Collapses repeats on the device; defaults to the type. */
   tag?: string;
@@ -73,13 +62,17 @@ export interface PushMessage {
   pushSafe?: boolean;
   /** Kept in the bell, never pushed (a pay held for someone behind on their own clock: a push can't wait for their clock). */
   bellOnly?: boolean;
+  /** What the phone says instead, and where it opens (one push for several finals on one matchup: sports/bell-fold.ts). */
+  push?: { title: string; body: string; next?: string };
+  /** An alert that grew: on the phone it takes the place of the one with its tag, without buzzing again. */
+  quiet?: boolean;
   /** Any of these types being on is enough to push it. */
   anyOf?: NotificationType[];
 }
 
 export type PushWords = PushMessage | ((reader: PushReader) => PushMessage | null | Promise<PushMessage | null>);
 
-export const NOTIFICATION_TYPES: NotificationTypeDef[];
+export const TYPE_IDS: Set<NotificationType>;
 export function momentOf(type: string): string | null;
 /** A loopback push service in development (scripts/dev-test/fake-push.js); never in production. */
 export function loopback(endpoint: string): boolean;

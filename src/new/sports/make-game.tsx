@@ -7,6 +7,7 @@ import {
   draftAct,
   useGameQuestions,
   useSeasonDraft,
+  useSetRecording,
   type MakePlayer,
   type SportStarted,
 } from "../data";
@@ -14,6 +15,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { Btn } from "../ui/parts";
 import * as MG from "@/lib/sports/make-game";
 import { useMakeModel, type Art, type Draft } from "./make-model";
 import { BestCall } from "./best-call";
@@ -23,6 +25,8 @@ const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th"
 import { Glyph } from "./make-glyphs";
 import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
 import { openSports } from "./sheets";
+import { showScore, useGameScore } from "./scores";
+import { useOpenSportLive } from "./live-view";
 import { SportPick } from "../stats/sport-pick";
 import { CallFace } from "./call-card";
 import { Face } from "../show/parts";
@@ -65,6 +69,12 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   const M = useMakeModel(league, event, d);
   const { game, sides, ordered, couch, behind, m, at, choices, def, callOf, players, midGame, pick, missing, moved, chosen, ofP, autoLine, lineNow, askOf, busy, playerOf } = M;
   void def;
+  // Its score held from you, and no clock of yours on it: what's still to start would say how far along it is, or that it's over. So it asks
+  // first, in the same words either way (it said "Q3 4:12", then "This game is over").
+  const openLive = useOpenSportLive();
+  const setRecording = useSetRecording();
+  const score = useGameScore(game ? { id: event, league, at: game.startsAt ? new Date(game.startsAt).toISOString() : null, state: game.status, final: game.status === "post" } : null);
+  const held = !behind && view !== "started" && score.started && !score.open;
   // The best call right now, over the squares (best-call.tsx): football's so far, as the calls that come up are.
   const best = league.startsWith("football/");
 
@@ -111,21 +121,21 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   return (
     <Sheet
       open
-      tall
+      tall={!held}
       onOpenChange={(o) => !o && onClose()}
       title={view === "started" && made ? (made.d.kind === "pool" ? (made.d.how === "draft" ? "The draft" : "Your pick") : "Your call") : view === "setup" && d ? titleOf(d) : view === "stats" ? "What counts" : view === "player" ? "Whose number" : "Make a game"}
       subtitle={
         <span data-make-sub className="flex items-center gap-1.5">
           {sides.length === 2 && <TeamCodes sides={sides} />}
           <span className="truncate">
-            {matchup} · {at.words}
+            {matchup} · {held ? score.when : at.words}
             {behind ? " on your clock" : ""}
           </span>
         </span>
       }
       back={backTo ? { label: "Back", onClick: () => setView(backTo) } : undefined}
       foot={
-        view === "setup" && d ? (
+        view === "setup" && d && !held ? (
           <div data-make-foot data-toast-floor className="flex flex-col gap-2">
             <p data-make-said aria-live="polite" className={`${d.kind === "call" && !moved ? "hidden" : "min-h-[60px]"} text-body-small leading-snug text-muted-foreground`}>
               {moved && <b className="block font-semibold text-chyron-line">{moved}</b>}
@@ -146,7 +156,33 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
       }
     >
       <div data-make-game={event} data-make-view={view} className="flex min-h-full flex-col pb-2">
-        {at.status === "post" ? (
+        {held ? (
+          <div data-make-held className="flex flex-col gap-4 pt-1">
+            <p className="text-row text-muted-foreground">What you can still make depends on where the game is now, and you&rsquo;re hiding its score.</p>
+            <div className="flex flex-wrap gap-2">
+              <Btn
+                data-make-watch
+                className="h-11 px-4"
+                onClick={() => {
+                  onClose();
+                  openLive(league, event);
+                }}
+              >
+                Watch along
+              </Btn>
+              <Btn
+                data-make-show
+                className="h-11 px-4"
+                busyLabel="Showing…"
+                action={async () => {
+                  if (await showScore(event, league)) void setRecording(event, league, false).catch(() => {});
+                }}
+              >
+                Show the score
+              </Btn>
+            </div>
+          </div>
+        ) : at.status === "post" ? (
           <p className="text-row text-muted-foreground">This game is over: nothing left to make a game on.</p>
         ) : view === "menu" ? (
           <>
@@ -237,7 +273,7 @@ function Menu({
     <>
       <div role="tablist" aria-label="Kinds of game" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {CHIPS.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-make-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-full px-4 text-row font-semibold ${chip === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-make-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-[3px] px-4 text-row font-semibold ${chip === c.id ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {c.label}
           </button>
         ))}
@@ -435,13 +471,13 @@ function Setup({
                 aria-checked={d.how === id}
                 data-make-how={id}
                 onClick={() => setD({ ...d, how: id })}
-                className={`nd-press flex min-h-[76px] flex-col items-start justify-center gap-1 rounded-[8px] px-3 py-2.5 text-left ${d.how === id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+                className={`nd-press flex min-h-[76px] flex-col items-start justify-center gap-1 rounded-[8px] px-3 py-2.5 text-left ${d.how === id ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
               >
                 <span className="flex items-center gap-1.5 text-row font-bold">
                   <Glyph name={icon} className="size-4" />
                   {title}
                 </span>
-                <span className={`text-detail leading-snug ${d.how === id ? "text-background/75" : "text-muted-foreground"}`}>{line}</span>
+                <span className="text-detail leading-snug text-muted-foreground">{line}</span>
               </button>
             ))}
           </div>
@@ -485,7 +521,7 @@ function Setup({
           <Label>Most of</Label>
           <div role="radiogroup" aria-label="Most of" className="flex flex-wrap gap-2">
             {MG.amountsOf(league).map((a) => (
-              <button key={a.key} type="button" role="radio" aria-checked={d.stat === a.key} onClick={() => setD({ ...d, stat: a.key })} className={`nd-press h-11 rounded-full px-4 text-row font-semibold ${d.stat === a.key ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+              <button key={a.key} type="button" role="radio" aria-checked={d.stat === a.key} onClick={() => setD({ ...d, stat: a.key })} className={`nd-press h-11 rounded-[3px] px-4 text-row font-semibold ${d.stat === a.key ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
                 {a.plural.replace(/^./, (x) => x.toUpperCase())}
               </button>
             ))}
@@ -501,7 +537,7 @@ function Setup({
       <Timeline league={league} choices={choices} at={at} partId={d.partId} onPick={(id) => setD({ ...d, partId: id, line: d.kind === "ou" ? null : d.line })} />
       <div role="radiogroup" aria-label="When" className="mt-3 flex flex-wrap gap-2">
         {choices.map((c) => (
-          <button key={c.id} type="button" role="radio" aria-checked={d.partId === c.id} data-make-part={c.id} onClick={() => setD({ ...d, partId: c.id, line: d.kind === "ou" ? null : d.line })} className={`nd-press h-11 rounded-full px-4 text-row font-semibold ${d.partId === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={c.id} type="button" role="radio" aria-checked={d.partId === c.id} data-make-part={c.id} onClick={() => setD({ ...d, partId: c.id, line: d.kind === "ou" ? null : d.line })} className={`nd-press h-11 rounded-[3px] px-4 text-row font-semibold ${d.partId === c.id ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {c.label}
           </button>
         ))}
@@ -517,7 +553,7 @@ function Tile({ on, onClick, label, children, data, radio = true }: { on: boolea
       {...(radio ? { role: "radio", "aria-checked": on } : {})}
       data-make-counts={data}
       onClick={onClick}
-      className={`nd-press flex h-[88px] w-[84px] flex-none flex-col items-center justify-center gap-1.5 rounded-[8px] px-1 text-center ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+      className={`nd-press flex h-[88px] w-[84px] flex-none flex-col items-center justify-center gap-1.5 rounded-[8px] px-1 text-center ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
       {children}
       <span className="w-full truncate text-detail font-semibold">{label}</span>
@@ -572,7 +608,7 @@ function Timeline({ league, choices, at, partId, onPick }: { league: string; cho
                 disabled={past(n) || !starts}
                 aria-label={`${label(n)}${past(n) ? ": already played" : ""}`}
                 onClick={() => starts && onPick(starts.id)}
-                className={`type-caption h-12 w-full rounded-[4px] text-[18px] ${lit ? "bg-foreground text-background" : past(n) ? "bg-[repeating-linear-gradient(135deg,var(--secondary)_0_6px,transparent_6px_10px)] text-muted-foreground/50" : "bg-card text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+                className={`type-caption h-12 w-full rounded-[4px] text-[18px] ${lit ? "chosen" : past(n) ? "bg-[repeating-linear-gradient(135deg,var(--secondary)_0_6px,transparent_6px_10px)] text-muted-foreground/50" : "bg-card text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
               >
                 {label(n)}
               </button>

@@ -15,7 +15,7 @@
 // nothing in the database changes for it.
 //
 //   node scripts/dev-test/story-numbers.js [--out=.ui-atlas/stories/numbers-holders/before] [--width=390 --height=844]
-//                                          [--theme=night|studio] [--clash] [--keep]
+//                                          [--clash] [--keep]
 //   node scripts/dev-test/story-numbers.js down
 //
 // Needs the dev server (npm run dev). Brings new-fixture.js up (refreshing it) and takes it down at the end unless --keep. Touches
@@ -32,7 +32,6 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const OUT = path.resolve(opt("out", ".ui-atlas/stories/numbers-holders/before"));
 const W = Number(opt("width", 390)), H = Number(opt("height", 844));
-const THEME = opt("theme", "night");
 const CLASH = args.includes("--clash");
 const BASE = process.env.BASE || "http://localhost:3000";
 
@@ -88,8 +87,6 @@ async function shoot(page, id) {
   try {
     const up = await fixture.up(pool);
     await widen(pool);
-    // The theme is the account's (user_settings.theme: the server puts its cookie back to it), so alex's account wears it.
-    await pool.query(`INSERT INTO user_settings (user_id, theme) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET theme = $2`, [up.users.alex, THEME]);
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, height: H });
     close = b.close;
     const { page } = b;
@@ -101,7 +98,6 @@ async function shoot(page, id) {
       if (!(res.headers()["content-type"] || "").includes("json")) return route.fulfill({ response: res });
       return route.fulfill({ response: res, body: (await res.text()).replace(/"zt_nd_([a-z]+)"/g, '"$1"') });
     });
-    await page.context().addCookies([{ name: "gys_theme", value: THEME, url: BASE }]);
     await page.context().addInitScript(() =>
       document.addEventListener("DOMContentLoaded", () => {
         const st = document.createElement("style");

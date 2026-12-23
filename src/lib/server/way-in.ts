@@ -166,14 +166,13 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
 const MAX_FOLLOWS = 40;
 
 /**
- * First run's shows for a new account (POST /api/me/first-run): each followed openly with where you are, and the new
- * design as the one this account opens on. Open to an account still waiting to get in (its own shows are all it
- * saves). A season you already play keeps its mark (it moves with your games' reveals).
+ * First run's shows for a new account (POST /api/me/first-run): each followed openly with where you are. Open to an account
+ * still waiting to get in (its own shows are all it saves). A season you already play keeps its mark (it moves with your games' reveals).
  */
 /** First run's teams and leagues at most (docs/PLAN-sports-couch.md B3: first run finds teams too, BACKLOG 43). */
 const MAX_TEAMS = 20;
 
-export async function saveFirstRun(user: SessionUser, body: { follows?: unknown; teams?: unknown; ui?: unknown; face?: unknown; colour?: unknown }, listings?: string, sports: { providers?: SportsProvider[] } = {}): Promise<{ saved: number }> {
+export async function saveFirstRun(user: SessionUser, body: { follows?: unknown; teams?: unknown; face?: unknown; colour?: unknown }, listings?: string, sports: { providers?: SportsProvider[] } = {}): Promise<{ saved: number }> {
   const follows = Array.isArray(body.follows) ? body.follows : [];
   if (follows.length > MAX_FOLLOWS) throw new HttpError(400, `At most ${MAX_FOLLOWS} shows at once`);
   let saved = 0;
@@ -220,12 +219,6 @@ export async function saveFirstRun(user: SessionUser, body: { follows?: unknown;
     await pool.query(
       `INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3, updated_at = now()`,
       [user.id, body.face, body.colour]
-    );
-  }
-  if (body.ui === "new") {
-    await pool.query(
-      `INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new', updated_at = now()`,
-      [user.id]
     );
   }
   return { saved };

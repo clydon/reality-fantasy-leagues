@@ -46,8 +46,8 @@
 //        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
 //        <run>/midseason/, a week's only when one of its checks fails (--shots=all: every week's).
 //        Speed (BACKLOG 459 (3), (5)): a page is read once it has settled (its own marker, no skeleton, a quiet DOM: settle()), never
-//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep); results
-//        filed here aren't embedded (EMBED_RESEARCH=off); e2e-serve.js serves a production build for a long pass.
+//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep);
+//        e2e-serve.js serves a production build for a long pass.
 //        Notifications and pushes (the user, 2026-12-10): the hourly reminder job runs on the run's own game at the reminder times (a
 //        day and two hours before airtime, after it at own pace), and after each episode every seat's notifications (the bell's rows,
 //        what a push says) are kept in run.json `pushes` for the reviewers, with a check that none gives away an episode the seat
@@ -116,8 +116,6 @@ process.env.AUTH_DATABASE_URL = (process.env.AUTH_DATABASE_URL || "").replace(/\
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL)) throw new Error("e2e-play runs against a local database only");
 process.env.BASE = opt("base-url", process.env.BASE || "http://localhost:3013");
 const BASE = process.env.BASE;
-// Results filed here (playtest.js fileResults, in this process) skip research's embedding: no screen a run reads uses it (db/embeddings.js).
-process.env.EMBED_RESEARCH ||= "off";
 const W = 390, H = 844;
 const CASE = opt("case", "couch");
 if (!["couch", "solo", "bots"].includes(CASE)) throw new Error("--case is couch, solo or bots");
@@ -171,6 +169,7 @@ const GALLERY_BASE = MATCHUP ? "sp-game-draft" : SPORT ? "sp-league" : BASE_ID;
 // The app the run talks to reads its sports from the tape (e2e-serve.js --tape), and so does this process's app code (its jobs).
 if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PORT)}`;
 
+const Ways = require("./game-ways");
 const E2E = require("./e2e-create");
 const ARCH = ["live", "behind", "binge", "forgets"];
 
@@ -1488,7 +1487,7 @@ async function draftStage(r) {
   for (const seat of r.seats.slice(1).filter((x) => x !== away)) {
     const theirs = preferOf(seat, st, ids).slice(0, need);
     const a = await apiOf(seat);
-    const res = await a.call("POST", `/api/leagues/${r.leagueId}/draft/blind/lock`, { playerId: r.pids[seat.username], castawayIds: theirs });
+    const res = await Ways.lock(a, r.leagueId, { playerId: r.pids[seat.username], castawayIds: theirs });
     if (res.status !== 200) r.problems.push(`${seat.label}'s draft lock: ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
     D.picks[seat.username] = theirs;
   }
@@ -2528,112 +2527,127 @@ async function browserStakes(r, n, k) {
   const held = async () => ((await stakesOf(r, pid))[k] || {});
   let root = await open();
   await E2E.shot(p, path.join(dir, `ep${n}-0-sheet.jpg`));
+  // Bets go one at a time (bet-flow.tsx, 2026-12-23): the question asked for opened, wherever it is (asked now, placed, left out, or further on).
+  const bank = () => root.locator("[data-bets]").first();
+  const ask = async (id) => {
+    for (let i = 0; i < 10; i++) {
+      if ((await attrOf(root, "[data-bet-ask]", "data-bet-ask")) === id) return root.locator(`[data-bet-ask="${id}"]`).first();
+      const placed = root.locator(`[data-bet-change="${id}"]`);
+      const left = root.locator(`[data-offer="${id}"]`);
+      if (await placed.count()) await placed.first().click().catch(() => {});
+      else if (await left.count()) await left.first().click().catch(() => {});
+      else if (await root.locator("[data-bet-skip]").count()) await root.locator("[data-bet-skip]").first().click().catch(() => {});
+      else return null;
+      await p.waitForTimeout(250);
+    }
+    return null;
+  };
+  const chip = async (q, at) => {
+    const all = q.locator("[data-stake]");
+    if ((await all.count()) > at) await all.nth(at).click().catch(() => {});
+    return Number(await q.locator('[data-stake][aria-checked="true"]').first().getAttribute("data-stake").catch(() => 0)) || 0;
+  };
+  const place = async (q) => {
+    await q.locator("[data-bet-place]").first().click().catch(() => {});
+    await p.waitForTimeout(1200);
+  };
   if (n === 2 && plan.boot) {
-    // Back without saving: a face tapped, then Back; nothing held.
+    // Back without placing: a face tapped, then Back; nothing held.
     const before = JSON.stringify(await held());
-    await root.locator(`[data-question="boot"] [data-answer-face="${plan.boot.answer}"]`).first().click().catch(() => {});
+    const q = await ask("boot");
+    await q?.locator(`[data-answer-face="${plan.boot.answer}"]`).first().click().catch(() => {});
     await p.goBack().catch(() => {});
     await p.waitForTimeout(800);
-    guards.push({ episode: k, what: "a face tapped, then Back without saving", ok: JSON.stringify(await held()) === before, saw: JSON.stringify(await held()) === before ? "nothing changed" : "CHANGED" });
+    guards.push({ episode: k, what: "a face tapped, then Back without placing it", ok: JSON.stringify(await held()) === before, saw: JSON.stringify(await held()) === before ? "nothing changed" : "CHANGED" });
     root = await open();
   }
   const shown = {};
   if (bonusB && n === 1) {
-    // A slider dragged too far can't spend the bank: with Add from your bank off, no stake's most passes the bonus bets.
-    const maxes = await root.locator("[data-stake-slider]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("max"))));
+    // The bank stays out of it until asked: no amount offered passes the bonus bets.
+    const most = Math.max(0, ...(await root.locator("[data-bet-ask] [data-stake]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-stake"))))));
     const sw = await attrOf(root, "[data-bank-add]", "data-bank-add");
-    guards.push({ episode: k, what: "Add from your bank is off until asked for: no stake's most passes the bonus bets", ok: sw === "off" && maxes.length > 0 && maxes.every((m) => m <= (bonusB.bonus.one ?? bonusB.bonus.each)), saw: `switch ${sw || "(none)"}; stake mosts ${maxes.join(", ") || "(none)"}` });
+    guards.push({ episode: k, what: "Betting from your bank is off until asked for: no amount passes the bonus bets", ok: sw === "off" && most > 0 && most <= (bonusB.bonus.one ?? bonusB.bonus.each), saw: `switch ${sw || "(none)"}; the most offered ${most}` });
   }
   for (const [id, v] of Object.entries(plan)) {
-    const q = root.locator(`[data-question="${id}"]`).first();
     if (id === "ticket") {
-      for (const leg of v.legs) await q.locator(`[data-answer-leg="${leg}"]`).first().click().catch(() => {});
-    } else if (id === "idol") await q.locator(`[data-answer-option="${v.answer}"]`).first().click().catch(() => {});
+      // Offered once the bets under it are in, nothing ticked.
+      if (!(await root.locator("[data-ticket-make]").count())) continue;
+      await root.locator("[data-ticket-make]").first().click().catch(() => {});
+      const ticked = await root.locator('[data-ticket-sheet] [data-answer-leg][aria-checked="true"]').count();
+      if (n === 1) guards.push({ episode: k, what: "the ticket opens with nothing ticked", ok: ticked === 0, saw: `${ticked} ticked` });
+      const t = root.locator("[data-ticket-sheet]").first();
+      for (const leg of v.legs) await t.locator(`[data-answer-leg="${leg}"]`).first().click().catch(() => {});
+      const on = await chip(t, 0);
+      await t.locator("[data-ticket-place]").first().click().catch(() => {});
+      await p.waitForTimeout(1200);
+      shown[id] = on;
+      continue;
+    }
+    // Every fourth week, a hunch on the boot alone.
+    if (bonusB && k % 4 === 0 && id !== "boot") continue;
+    const q = await ask(id);
+    if (!q) continue;
+    if (id === "idol") await q.locator(`[data-answer-option="${v.answer}"]`).first().click().catch(() => {});
     else {
       if (n >= 3 && n % 2 && id === "boot") {
-        // A mis-tap: another face first.
+        // A mis-tap: another face first; the pick folds to them, and Change opens the faces again.
         const other = await q.locator("[data-answer-face]").evaluateAll((els, want) => els.map((e) => e.getAttribute("data-answer-face")).find((x) => x !== want), v.answer);
         if (other) await q.locator(`[data-answer-face="${other}"]`).first().click().catch(() => {});
-        // (A pick folds to the person picked: Change opens the faces again.)
         const change = q.locator("[data-answer-change]");
         const folded = (await change.count()) > 0;
-        if (folded) await change.first().click().catch(() => {});
-        guards.push({ episode: k, what: "a mis-tap on who goes home, then the face meant", ok: true, saw: folded ? "tapped another face first; the pick folded, Change opened the faces again" : "tapped another face first" });
+        guards.push({ episode: k, what: "a mis-tap on who goes home, then the face meant", ok: folded, saw: folded ? "the pick folded, Change opened the faces again" : "the faces stayed open" });
       }
+      if (await q.locator("[data-answer-change]").count()) await q.locator("[data-answer-change]").first().click().catch(() => {});
       await q.locator(`[data-answer-face="${v.answer}"]`).first().click().catch(() => {});
-      if (bonusB) {
-        // The pick folds to the person picked, the stake straight under it.
-        const picked = await attrOf(q, "[data-answer-picked]", "data-answer-picked");
-        if (n === 1) guards.push({ episode: k, what: `a pick on ${id} folds to the person picked`, ok: picked === v.answer, saw: picked ? "folded to the pick" : "the faces stayed open" });
-        // A split (the user, 2026-12-12: "Can't decide? Pick two."): some weeks the Tinkerer splits immunity with a second face.
-        if (id === "imm" && k % 3 === 2 && (await q.locator("[data-answer-split]").count())) {
-          await q.locator("[data-answer-split]").first().click().catch(() => {});
-          const second = await q.locator("[data-answer-face]").evaluateAll((els, want) => els.map((e) => e.getAttribute("data-answer-face")).find((x) => x !== want), v.answer);
-          if (second) await q.locator(`[data-answer-face="${second}"]`).first().click().catch(() => {});
-          const two = await q.locator("[data-answer-split-picked]").count();
-          const tag = (await textOf(q, "[data-pays]")) || "";
-          // Said plainly (the user, 2026-12-12): "Cirie or Angelina", the tag what the whole stake wins (¾×, under a single's 2×).
-          const names = two ? (await textOf(q, "[data-answer-split-picked]")) || "" : "";
-          guards.push({ episode: k, what: "Can't decide? Pick two: a second face joins the first, \"A or B\", the whole stake wins ¾×", ok: two > 0 && / or /.test(names) && /wins\s*¾×/.test(tag), saw: `${two ? `folded to "${names.trim().split("\n")[0]}"` : "NOT folded to two"}; the tag "${tag.trim()}"` });
-        }
+      const picked = await attrOf(q, "[data-bet-picked]", "data-bet-picked");
+      if (n === 1) guards.push({ episode: k, what: `a pick on ${id} folds to the person picked`, ok: picked === v.answer, saw: picked ? "folded to the pick" : "the faces stayed open" });
+      // A split (the user, 2026-12-12: "Can't decide? Pick two."): some weeks the Tinkerer splits immunity with a second face.
+      if (bonusB && id === "imm" && k % 3 === 2 && (await q.locator("[data-answer-split]").count())) {
+        await q.locator("[data-answer-split]").first().click().catch(() => {});
+        const second = await q.locator("[data-answer-face]").evaluateAll((els, want) => els.map((e) => e.getAttribute("data-answer-face")).find((x) => x !== want), v.answer);
+        if (second) await q.locator(`[data-answer-face="${second}"]`).first().click().catch(() => {});
+        const names = (await textOf(q, "[data-bet-picked]")) || "";
+        guards.push({ episode: k, what: 'Can\'t decide? Pick two: a second face joins the first, "A or B"', ok: / or /.test(names), saw: `"${names.trim().split("\n")[0]}"` });
       }
     }
-    const presets = q.locator("[data-stake-preset]");
-    if (bonusB) {
-      // By its presets: half its most on the boot, half its most on immunity, a quarter on the rest; every fourth week a hunch on the boot
-      // instead: the bank switched on, a quarter of what the boot may take (its bonus bets and some of the bank), nothing else. (With
-      // no limits, the user's default of 2026-12-12, a bet's most is the whole bank: the Fan is the seat that goes all in.)
-      if (k % 4 === 0) {
-        if (id === "boot") {
-          if ((await attrOf(root, "[data-bank-add]", "data-bank-add")) === "off") await root.locator("[data-bank-add]").first().click().catch(() => {});
-          await p.waitForTimeout(200);
-          if ((await presets.count()) > 1) await presets.nth(1).click().catch(() => {});
-        }
-      } else if (id === "boot") {
-        // Half of what it may take (with no limit on one bet, "All" would be every bonus bet on the boot).
-        if ((await presets.count()) > 2) await presets.nth(2).click().catch(() => {});
-      } else {
-        const at = id === "imm" ? 2 : 1;
-        if ((await presets.count()) > at) await presets.nth(at).click().catch(() => {});
-      }
-    } else if ((await presets.count()) > 1) await presets.nth(1).click().catch(() => {});
-    shown[id] = Number((await textOf(q, "[data-stake-shown]")) || 0) || 0;
+    // By the amounts offered (25, 50, 100, all): the hunch from the bank; else 50 on the boot and immunity, 25 on the rest.
+    if (bonusB && k % 4 === 0) {
+      if ((await attrOf(root, "[data-bank-add]", "data-bank-add")) === "off") await root.locator("[data-bank-add]").first().click().catch(() => {});
+      await p.waitForTimeout(200);
+      shown[id] = await chip(q, 2);
+    } else shown[id] = await chip(q, id === "boot" || id === "imm" ? 1 : 0);
+    const said = (await textOf(q, "[data-bet-place]")) || "";
+    if (n === 1) guards.push({ episode: k, what: `the button says what the bet on ${id} does`, ok: new RegExp(`Place this bet: ${shown[id]} to win \\d`).test(said), saw: said.trim() });
+    await place(q);
   }
   if (bonusB) {
-    // The sheet's head counts the bonus bets down as the stakes go on, then what's drawn from the bank, and says the night's risk.
+    // The head counts the bonus bets down as each is placed, and says what's drawn from the bank.
     const each = bonusB.bonus.each;
     // (A bet's bonus part is held to the most on one bet, `one`: the rest of it is the bank's.)
     const one = bonusB.bonus.one ?? Infinity;
     const T = Object.values(shown).reduce((t, x) => t + x, 0);
     const used = Math.min(each, Object.values(shown).reduce((t, x) => t + Math.min(x, one), 0));
-    const left = Number(await attrOf(root, "[data-bank-bar]", "data-bonus-left"));
-    const from = Number(await attrOf(root, "[data-bank-bar]", "data-from-bank"));
-    const risk = (await textOf(root, "[data-bank-risk]")) || "";
-    const riskOk = T > used ? new RegExp(`\\b${T - used} of your bank at risk`).test(risk) : T > 0 ? /nothing at risk/i.test(risk) : /or they're gone/i.test(risk);
-    const over = await root.locator("[data-bonus-leftover]").count();
-    const short = T > 0 && used < each;
-    r.episodes[n].probes.push({ what: `the sheet's head as ${me.label} stakes Ep ${k}: bonus bets left, what's from the bank, the night's risk`, expect: `${each - used} bonus bets left, ${T - used} from the bank${T > used ? `, "${T - used} of your bank at risk"` : T ? ', "Nothing at risk"' : ""}${short ? ", the leftover said" : ""}`, ok: left === each - used && from === T - used && riskOk && (short ? over > 0 : over === 0), saw: `${left} left, ${from} from the bank, "${risk}"${over ? ", leftover said" : ""}` });
+    const left = Number(await bank().getAttribute("data-bonus-left").catch(() => NaN));
+    const from = Number(await bank().getAttribute("data-from-bank").catch(() => NaN));
+    r.episodes[n].probes.push({ what: `the head as ${me.label} bets on Ep ${k}: bonus bets left, what's from the bank`, expect: `${each - used} left, ${T - used} from the bank`, ok: left === each - used && from === T - used, saw: `${left} left, ${from} from the bank` });
   }
   await E2E.shot(p, path.join(dir, `ep${n}-1-staked.jpg`), { whole: true });
-  await root.locator("[data-sheet-save]").first().click().catch(() => {});
-  await p.waitForTimeout(1500);
   if (n === 4 && plan.boot) {
-    // A changed mind: the boot's stake to half, saved again. (Saved, a betting pool's bets fold to the list of them: Change your bets
-    // opens the sheet again.)
-    const change = p.locator("[data-questions-change]:visible");
-    if (await change.count()) {
-      await change.first().click().catch(() => {});
-      await p.locator('[data-question="boot"]').first().waitFor({ timeout: 10000 }).catch(() => {});
-      root = (await p.locator("[role=dialog]:visible [data-sheet]").count()) ? p.locator("[role=dialog]:visible [data-sheet]").first() : p.locator("[data-sheet]").first();
+    // A changed mind: the boot's amount changed after it's placed.
+    const q = await ask("boot");
+    if (q) {
+      shown.boot = await chip(q, 0);
+      await place(q);
     }
-    const q = root.locator('[data-question="boot"]').first();
-    const presets = q.locator("[data-stake-preset]");
-    if ((await presets.count()) > 2) await presets.nth(2).click().catch(() => {});
-    shown.boot = Number((await textOf(q, "[data-stake-shown]")) || 0) || 0;
-    await root.locator("[data-sheet-save]").first().click().catch(() => {});
-    await p.waitForTimeout(1500);
-    guards.push({ episode: k, what: "a changed mind: the boot's stake changed after saving, saved again", ok: ((await held()).boot || {}).stake === shown.boot, saw: `held ${((await held()).boot || {}).stake}, shown ${shown.boot}` });
+    guards.push({ episode: k, what: "a changed mind: the boot's amount changed after placing it", ok: ((await held()).boot || {}).stake === shown.boot, saw: `held ${((await held()).boot || {}).stake}, shown ${shown.boot}` });
   }
+  // Whatever's left is left out, and Done closes the sheet.
+  for (let i = 0; i < 8 && (await root.locator("[data-bet-skip]").count()); i++) {
+    await root.locator("[data-bet-skip]").first().click().catch(() => {});
+    await p.waitForTimeout(150);
+  }
+  await root.locator("[data-sheet-save]").first().click({ timeout: 3000 }).catch(() => {});
+  await p.waitForTimeout(800);
   await E2E.shot(p, path.join(dir, `ep${n}-2-saved.jpg`));
   const h = await held();
   const same = Object.keys(shown).every((id) => (h[id] || {}).stake === shown[id]);
@@ -3214,7 +3228,7 @@ async function watchAlongShots(r, n, dirName = "watch") {
       await p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ }).waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start sheet stayed after Start`));
     }
     // The live view's top line (its clock ticks each second, so it settles at its cap).
-    await settle(p, "[data-watch-top], [data-watch-card]", { timeout: 20000, max: 4000 });
+    await settle(p, "[data-watch-top]", { timeout: 20000, max: 4000 });
     await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
     await E2E.shot(p, path.join(dir, `ep${n}-watch-full.jpg`), { whole: true });
   } catch (e) {
@@ -3303,8 +3317,8 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
       saw.card = await textOf(p, "[data-waiver-block]");
       if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-2-game.jpg`), { pause: 0 });
       await p.goto(`${BASE}/show/${r.season.seasonId}/waivers?game=${r.leagueId}`, { waitUntil: "domcontentloaded" });
-      // Waivers' own rows (its How waivers work row, a week's row, the plate), or a seat behind's wall ("Reveal Episode 6 first").
-      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+      // Waivers' own rows (its How waivers work row, a week's row, the plate), or a seat behind's wall ("Episode 6 comes first").
+      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/comes first$/i)), { timeout: 20000 });
       saw.waivers = await text(p);
       if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-3-waivers.jpg`), { pause: 0 });
     };
@@ -3333,7 +3347,7 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
         const epOf = (id) => (st.episodes.find((e) => e.id === id) || {}).number;
         const later = st.castaways.filter((c) => c.status === "eliminated" && epOf(c.exitEpisodeId) > mark).map((c) => c.name);
         const named = later.filter((nm) => saw.waivers.includes(nm) || saw.waivers.includes(nm.split(" ")[0] + "'s"));
-        add("Waivers: nothing past the mark (behind)", `Reveal Episode ${want.episode} first, none of ${later.length} later exits named`, named.length ? `names ${named.join(", ")}` : saw.waivers, saw.waivers.toLowerCase().includes(`reveal episode ${want.episode} first`) && !named.length);
+        add("Waivers: nothing past the mark (behind)", `Episode ${want.episode} comes first, none of ${later.length} later exits named`, named.length ? `names ${named.join(", ")}` : saw.waivers, saw.waivers.toLowerCase().includes(`episode ${want.episode} comes first`) && !named.length);
       }
     }
     // A swap window (the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they could swap?").
@@ -3667,8 +3681,9 @@ async function pageFor(p, r) {
     out.yourLine = (await textOf(p, "[data-your-line]")) || null;
     const se = await attrOf(p, "[data-sheet-episode]", "data-sheet-episode");
     out.sheetEp = se ? Number(se) : null;
-    // The sheet's bank bar (round e3b): its three figures, Bank, On these, Left.
-    out.bankBar = await p.locator("[data-bank-bar]").first().evaluate((e) => [...e.querySelectorAll("b")].map((b) => Number((b.textContent || "").replace(/[^0-9.\-]/g, "")))).catch(() => null);
+    // The bets' head: your bank, and what's left to bet.
+    const bal = await attrOf(p, "[data-bank-bar]", "data-bank-balance");
+    out.bankBar = bal == null ? null : { balance: Number(bal), left: Number(((await textOf(p, "[data-bets-left] b")) || "").replace(/[^0-9.]/g, "")) };
     // With bonus bets (the user's rules, 2026-12-11) the sheet's head is tonight's budget: the bonus bets left, what's from the bank.
     const hl = await attrOf(p, "[data-bank-bar]", "data-bonus-left");
     out.bankHead = hl != null && hl !== "" ? { left: Number(hl), fromBank: Number(await attrOf(p, "[data-bank-bar]", "data-from-bank")), balance: Number(await attrOf(p, "[data-bank-bar]", "data-bank-balance")), risk: (await textOf(p, "[data-bank-risk]")) || "" } : null;
@@ -3791,9 +3806,9 @@ const clockOf = (d) => (d ? new Date(d).toLocaleTimeString("en-US", { hour: "num
 /** Plays an episode's reveal on Tonight as the seat (each beat shot), as playtest-looks.js does. */
 async function revealIn(p, r, k, dir, tag) {
   await tabOf(p, r, "tonight");
-  // Tonight's reveal: "Reveal Ep 7", or at own pace "I've watched Ep 7 · Reveal"; playing together, "Seen it?" once the episode has
-  // ended and its results are in (BACKLOG 451: the seat answers Seen it, show me).
-  const go = p.getByRole("button", { name: new RegExp(`(^Reveal (Episode|Ep) ${k}\\b|watched (Episode|Ep) ${k} · Reveal)`) }).first();
+  // Tonight's reveal: "I've seen it" under Watch Episode 7 (a sport's "Show Wk 7"), which asks once; playing together with the newest
+  // one's results in, "Seen it?" (BACKLOG 451: the seat answers Seen it, show me).
+  const go = p.locator(`[data-progress-pace="${k}"], [data-start-seen="${k}"], [data-progress-reveal="${k}"], [data-ask-yes]`).first();
   const seenIt = p.locator(`[data-seen-it="${k}"] [data-seen-it-yes]`).first();
   await Promise.race([go.waitFor({ timeout: 15000 }), seenIt.waitFor({ timeout: 15000 })]).catch(() => {});
   let via = "reveal";
@@ -3801,10 +3816,18 @@ async function revealIn(p, r, k, dir, tag) {
     via = "seen it";
     await E2E.shot(p, path.join(dir, `${tag}-reveal-0-seen-it.jpg`));
     await seenIt.click();
-  } else if (await go.count()) await go.click();
-  else {
+  } else if (await go.count()) {
+    await go.click();
+    // Its ask ("Watched all of Episode 7?", with what isn't in): the seat has.
+    const yes = p.locator("[data-reveal-yes]:visible, [data-pace-reveal-anyway]:visible, [data-step-guard-yes]:visible").first();
+    if (await yes.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
+      await p.waitForTimeout(600);
+      await E2E.shot(p, path.join(dir, `${tag}-reveal-0-ask.jpg`));
+      await yes.click();
+    }
+  } else {
     await E2E.shot(p, path.join(dir, `${tag}-reveal-none.jpg`));
-    return { ok: false, why: `Tonight offers no "Reveal Ep ${k}"${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
+    return { ok: false, why: `Tonight offers no "I've seen it" for Ep ${k}${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
   }
   const words = {};
   const beats = await stepBeats(p, dir, `${tag}-reveal`, words);
@@ -3818,7 +3841,7 @@ async function revealIn(p, r, k, dir, tag) {
 async function stepBeats(p, dir, prefix, words = {}) {
   let prev = null;
   const beats = [];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 24; i++) {
     await p.waitForFunction((pv) => {
       const b = document.querySelector("[data-beat]");
       return !!b && b.getAttribute("data-beat") !== pv;
@@ -3833,9 +3856,9 @@ async function stepBeats(p, dir, prefix, words = {}) {
     words[beat] = ((await textOf(p, '[aria-label="The reveal"]:visible')) || (await textOf(p, "[data-beat]"))).replace(/\s+/g, " ").trim();
     await E2E.shot(p, path.join(dir, `${prefix}-${i + 1}-${beat}.jpg`));
     const stage = p.locator('[aria-label="The reveal"] [data-stage]');
-    if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
+    if (/(: the last one|^Show every game)$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) || "")) break;
     prev = beat;
-    await stage.click().catch(() => {});
+    await require("./browser").tapStage(stage).catch(() => {});
   }
   return beats;
 }
@@ -3952,7 +3975,7 @@ function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
       const T = stakeSum(B.next || {});
       // Strict stays strict (the user, 2026-12-11): a bet that names who's still in waits until the seat has seen the episode before,
       // and says so with when it locks; a yes or no names nobody, so it stays open and takes the bonus bets.
-      if (B.behind) add("playing together and behind: a bet that waits says what to watch first, and when it locks", /opens once you've seen [^.]+\. It locks/i.test(pg.text) || /Watch .+ to bet on .+locks/i.test(line), (/[^.]*opens once you've seen[^.]*\.[^.]*\./i.exec(pg.text) || [line || "(nothing says so)"])[0].slice(0, 160), `opens once you've seen Ep ${eng.next - 1}; locks at Ep ${eng.next}'s air time`);
+      if (B.behind) add("playing together and behind: a bet that waits says what to watch first, and when it locks", /opens? once you['’]ve seen Ep/i.test(pg.text) || /Watch .+ to bet on .+locks/i.test(line), (/[^.]*opens once you've seen[^.]*\.[^.]*\./i.exec(pg.text) || [line || "(nothing says so)"])[0].slice(0, 160), `opens once you've seen Ep ${eng.next - 1}; locks at Ep ${eng.next}'s air time`);
       if (B.behind && !pg.bankHead) {
         add("playing together and behind: no bet asked that can't be placed", !/place your bets/i.test(strip || ""), strip || "(no strip)", "no \"Place your bets\"");
       } else if (pg.sheetEp === eng.next) {
@@ -3967,7 +3990,7 @@ function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
   // The rules restated against the grade (bonus bets: the cover, the payouts, the limit, no bank below zero; the season's at its end).
   for (const x of B.rules || []) add(x.what, x.ok, x.saw, x.expect);
   // R2: "bank" names one number on the sheet: its bank bar (Bank, On these, Left) against the engine; no stake control calls itself a bank.
-  if (pg.bankBar) add("the sheet's bank bar: your bank and what's left", pg.bankBar[0] === B.balance && pg.bankBar[2] === B.left, `Bank ${pg.bankBar[0]} · on these ${pg.bankBar[1]} · left ${pg.bankBar[2]}`, `Bank ${B.balance} · left ${B.left}`);
+  if (pg.bankBar) add("the bets' head: what's left to bet", pg.bankBar.balance === B.balance && pg.bankBar.left === B.left, `Bank ${pg.bankBar.balance} · ${pg.bankBar.left} left to bet`, `Bank ${B.balance} · ${B.left} left to bet`);
   if (pg.stakeBanks && pg.stakeBanks.length) add("no stake control says \"bank\"", false, pg.stakeBanks.map((n) => `bank ${n}`).join(", "), "Stake · up to N");
   if (!eng.over && !B.broke && eng.next != null) add("the bets due: which episode", pg.sheetEp === eng.next, pg.sheetEp != null ? `the sheet is for Ep ${pg.sheetEp}` : "(no sheet on the page)", `Ep ${eng.next}`);
   // Moves you can't miss: a week the seat never bet on, once it has seen it, is said (the Drive-by never bets; the Forgetter forgot Ep 4).
@@ -4070,7 +4093,8 @@ function finaleChecks(r, add, eng, rv) {
   if (!rv || rv.episode !== E || eng.seen < E) return;
   add("the finale's reveal plays", (rv.beats || []).length > 0, (rv.beats || []).join(" › ") || rv.why || "nothing played", "its beats");
   const words = rv.words || {};
-  const game = Object.entries(words).find(([k]) => k.startsWith(`game-${r.leagueId}`));
+  // (Its slide is left out where its winner's slide says it all: docs/design-round/your-night-spec.md.)
+  const game = Object.entries(words).find(([k]) => k === `slide-${r.leagueId}` || k.startsWith(`game-${r.leagueId}`));
   if (game) {
     const [, w] = game;
     // The night the winner is crowned everyone left goes out with a place: a team's best finisher heads the beat ("Aubry won it all",
@@ -4080,7 +4104,7 @@ function finaleChecks(r, add, eng, rv) {
     add("the finale's Outlast beat: your team's end, the winner no loss", best ? new RegExp(`${best.first}\\s+(won it all|finished ${best.place})`, "i").test(w) && !/\b0 of \d+ still in\b/i.test(w) : /\b0 of \d+ still in\b|went before the finale/i.test(w), said, best ? `${best.first} ${best.place === "1st" ? "won it all" : `finished ${best.place}`}` : `nobody of theirs in the finale (round e3o: "All ${eng.myTeam.length} went before the finale")`);
     add("the finale's Outlast beat: never \"Nobody else lost anyone\" the night it ended", !/Nobody else lost anyone/i.test(w), (/Nobody else lost anyone|[^.]{0,20}'s \w+ (won it all|finished \d+\w\w)[^.]{0,60}/i.exec(w) || [w.slice(0, 80)])[0], "each other seat's best finisher");
     if (eng.winnerOnTeam) add("the finale's Outlast beat: your castaway won it all", /won it all|\bWon\b/i.test(w), said, `${eng.winner} won it all`);
-  } else add("the finale's reveal has the Outlast game's beat", false, Object.keys(words).join(" › "), `a beat for the game (game-${r.leagueId}-…)`);
+  } else add("the finale's reveal has the Outlast game's beat", !!words[`winner-${r.leagueId}`], Object.keys(words).join(" › "), `a slide for the game, or its winner's (slide-${r.leagueId}, winner-${r.leagueId})`);
   const all = Object.values(words).join(" | ");
   if (eng.ending) add("the finale's reveal says how the game ended for you", all.includes(eng.ending), (/[^|]{0,30}\bwon\b[^|]{0,60}/.exec(all) || ["(no beat says who won)"])[0].trim(), eng.ending);
   else if (eng.waiting && eng.waiting.length) add("the finale's reveal claims no winner while someone's still to play", !/\bYou won\b|\bwon · you\b/.test(all), (/[^|]{0,30}\bwon\b[^|]{0,60}/.exec(all) || ["nothing claims a winner"])[0].trim(), `${eng.waiting.join(", ")} still to play`);
@@ -4779,8 +4803,8 @@ async function openExtras(r, dir) {
       await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
       await settle(p, "[data-beat]", { timeout: 15000 });
       for (let i = 0; i < 12; i++) {
-        if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
-        await p.locator('[aria-label="The reveal"] [data-stage]').click().catch(() => {});
+        if (/(: the last one|^Show every game)$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) || "")) break;
+        await require("./browser").tapStage(p.locator('[aria-label="The reveal"] [data-stage]')).catch(() => {});
         await settle(p, null, { quiet: 300, max: 2000 });
       }
     },
@@ -4789,7 +4813,7 @@ async function openExtras(r, dir) {
     waivers: async (p) => {
       // (Waivers has no show tab marker: tabOf would wait its 60 s for one. Its own markers, or the reveal-first wall.)
       await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
-      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/comes first$/i)), { timeout: 20000 });
     },
     home: async (p) => {
       await p.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
@@ -4842,7 +4866,7 @@ async function openExtras(r, dir) {
 const FLOWS = [
   {
     key: "pace-ask",
-    what: "a seat behind at its own pace with its next move undone: the behind card leads with the move; Reveal asks whether it has started the episode (Not yet: the move; Yes: the reveal); the same ask from Tonight (round e3b, the reveal)",
+    what: "a seat behind at its own pace with its next move undone: the behind card leads with the move; I've seen it asks whether it watched all of the episode and says the move isn't in (Not yet: the move; Yes: the reveal); the same ask from Tonight (round e3b, the reveal)",
     play: async (r, dir, seats) => {
       const rows = [];
       for (const seat of seats) {
@@ -4850,7 +4874,7 @@ const FLOWS = [
         await asSeat(seat, r.couchId, async (p) => {
           await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
           await settle(p, "[data-game-page]", { timeout: 20000 });
-          if (!(await p.locator("[data-week-move]").count())) return void (row.why = (await p.locator("[data-week-made]").count()) ? "its move is in: the reveal leads, with the move's line" : "no own-pace move undone at this moment");
+          if (!(await p.locator("[data-week-move]").count())) return void (row.why = (await p.locator("[data-week-made]").count()) ? "its move is in: watching it leads, with the move's line" : "no own-pace move undone at this moment");
           row.move = ((await textOf(p, "[data-week-move]")) || "").trim();
           row.file = path.join(dir, `${seat.arch}-f-pace-card.jpg`);
           await E2E.shot(p, row.file, { pause: 0 });
@@ -4862,8 +4886,8 @@ const FLOWS = [
           await p.locator("[data-pace-move]").first().click({ timeout: 5000 }).catch(() => null);
           await settle(p, null, { quiet: 600, max: 3000 });
           await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-notyet.jpg`), { pause: 0 });
-          row.ok = /have you started/i.test(row.asked) && /Not yet/.test(row.asked) && /Yes · Reveal/.test(row.asked) && (await p.locator("[data-week-move]").count()) > 0;
-          // The move made (its habit's stakes, through the API; the look puts every row back): the reveal leads again, the move's line
+          row.ok = /watched all of/i.test(row.asked) && /Not yet/.test(row.asked) && /Yes, show me/.test(row.asked) && (await p.locator("[data-week-move]").count()) > 0;
+          // The move made (its habit's stakes, through the API; the look puts every row back): watching it leads, the move's line
           // beside it with Change.
           const k = (await seenOf(r, seat, await stateOf(r.leagueId))) + 1;
           row.staked = await apiStakes(r, seat, k).catch((e) => `not staked: ${e.message}`);
@@ -4871,9 +4895,9 @@ const FLOWS = [
           await settle(p, "[data-game-page]", { timeout: 20000 });
           row.made = ((await textOf(p, "[data-week-made]")) || "").trim() || null;
           await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-made.jpg`), { pause: 0 });
-          // Tonight's reveal control asks the same.
+          // Tonight's I've seen it asks the same.
           await tabOf(p, r, "tonight");
-          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|I've watched)/i }).locator("visible=true").first();
+          const go = p.locator("[data-progress-pace]:visible, [data-start-seen]:visible").first();
           if (await go.count()) {
             await go.click({ timeout: 5000 }).catch(() => null);
             await p.locator("[data-pace-ask]").first().waitFor({ timeout: 8000 }).catch(() => null);
@@ -4966,7 +4990,7 @@ const FLOWS = [
         rows.push(row);
         await asSeat(seat, r.couchId, async (p) => {
           await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
-          await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+          await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/comes first$/i)), { timeout: 20000 });
           if (!(await tapSel(p, "[data-wv-fa]"))) return void (row.why = "free agency isn't open at this moment (after a week's claims run, until airtime)");
           await E2E.shot(p, path.join(dir, `${seat.arch}-f-fa-1-list.jpg`), { pause: 0 });
           if (!(await tapSel(p, "[role=dialog] [data-fa-add]"))) return void (row.why = "nobody free to pick up, or nothing left to move this week");

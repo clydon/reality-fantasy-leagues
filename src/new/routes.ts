@@ -24,17 +24,14 @@
 //   /desk/season/[id]/cast                   its Cast: getting it, what an answer changes, Send to its games (depth 3: step 5, part 5a)
 //   /desk/season/[id]/e/[n]                  one of its episodes: its results, answers and trivia (depth 4: step 4, part 4b)
 //   /desk/season/[id]/c/[castId]             one of its cast: name, photo, starting group, Lock, Remove (depth 4: step 5, part 5b)
+//   /desk/person/[id]/visits                 what they've been doing: the arrival alert opens it (depth 3: docs/RELEASE-ARRIVALS.md)
 //   /desk/show/[id]/sites                    a page under a show: its Research sites (depth 3: step 7, part 7a)
 //   /desk/show/[id]/art                      its Art and photos: each frame's source and framing, cast photos (depth 3: part 7b)
 //
-// Classic owns everything else ("/", /account, /waivers, /setup, /admin...); the two designs never share a path.
+// "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
-/** This device's copy of which design the account opens on (src/lib/server/ui-choice.ts); next.config.ts's
- *  redirect of "/" reads it. */
-export const UI_COOKIE = "gys_ui";
-
-/** The paths the new design owns. AuthGate (classic's shell) leaves these alone. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin"] as const;
+/** The first parts of the app's own addresses. */
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -73,9 +70,13 @@ export function isBackstagePage(v: string): v is BackstagePage {
 
 /** First run's steps: what you watch and how far you are, who you are, who with (docs/PLAN-front-door.md part 2). */
 export const START_STEPS = 3;
+/** And one more for somebody whose couch is made: a first game on it (welcome/first-game.tsx). */
+export const START_GAME = 4;
 
 export const paths = {
   home: "/home",
+  /** Games (docs/PLAN-play.md): your games in a row, then the wall. */
+  games: "/games",
   welcome: "/welcome",
   /** Signing in, then on to `next` (a path of this site) once you're in. */
   signin: (next?: string) => (next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"),
@@ -115,9 +116,24 @@ export const paths = {
   /** Everyone by everything. */
   castTable: (seasonId: string) => `/show/${seasonId}/cast/table`,
   /** A game's own page (U1), over the show: its title card, your move, where you stand, the couch, what happened, how it plays. */
-  gamePage: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}`,
+  /** A game's page; `at`, what was tapped, so it opens on it (the user, 2026-12-21: "the tap in should be contextual"): an episode (its
+   *  results), a person (you and them), a tab. */
+  gamePage: (seasonId: string, leagueId: string, at?: { ep?: number; who?: string; tab?: string }) => {
+    const q = new URLSearchParams();
+    if (at?.tab) q.set("tab", at.tab);
+    if (at?.ep) q.set("ep", String(at.ep));
+    if (at?.who) q.set("who", at.who);
+    return `/show/${seasonId}/game/${leagueId}${q.size ? `?${q}` : ""}`;
+  },
+  /** A game over several matchups (a week's picks) opened from one of them: that matchup first (slate.tsx reads `on`; the user,
+   *  2026-12-21: "the tap in should be contextual"). A game on one matchup takes no notice. */
+  gameOn: (seasonId: string, leagueId: string, event: string) => `/show/${seasonId}/game/${leagueId}?on=${encodeURIComponent(event)}`,
   start: (step: number) => `/start/${step}`,
   join: (code: string) => `/join/${code}`,
+  /** What this is, and where its pictures and scores come from: open to anyone. In the app the same page is behind Help. */
+  about: "/about",
+  /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */
+  joinGame: (code: string, leagueId: string) => `/join/${code}?game=${leagueId}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,
   /** Find › People, searched or filtered from the start (Browse's "N waiting", Find's "All N people matching"). */
   deskPeople: (o: { q?: string; f?: string } = {}) => {
@@ -126,6 +142,8 @@ export const paths = {
   },
   /** Find › AI use (docs/AI-USAGE.md): what our AI asks cost. */
   deskAi: () => "/desk/ai",
+  /** Find › The wall (docs/PLAN-play.md slice 2): every kind of game, playing on a season you watch. */
+  deskWall: (season?: string) => `/desk/wall${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   /** Find › Reports, open or done, searched from the start (Find's "All N reports matching"). */
   deskReports: (o: { q?: string; f?: string } = {}) => {
     const qs = new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString();
@@ -151,6 +169,8 @@ export const paths = {
   /** New show; `season`: a season that's here, to set up (How do you want to start?). */
   deskNew: (season?: string) => `/desk/new${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   deskItem: (kind: DeskKind, id: string) => `/desk/${kind}/${id}`,
+  /** What somebody's been doing (docs/RELEASE-ARRIVALS.md), under their page. */
+  deskVisits: (id: string) => `/desk/person/${id}/visits`,
   /** A page under a season (docs/PLAN-desk-parity.md steps 3-5): its Setup, its Research and the bot. */
   deskSeasonPage: (id: string, page: DeskSeasonPage) => `/desk/season/${id}/${page}`,
   /** A season's Bingo bank, on one episode's squares or the season's (docs/PLAN-desk-parity.md part 4c). */
@@ -164,7 +184,7 @@ export const paths = {
 /** The desk's tabs, and the kinds of thing it has a page for. */
 export const DESK_TABS = ["inbox", "find", "settings"] as const;
 /** The desk's own pages, a level down from its tabs. */
-export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai"] as const;
+export const DESK_PAGES = ["library", "new", "people", "reports", "games", "couches", "shows", "ai", "wall"] as const;
 export const DESK_KINDS = ["fact", "season", "castaway", "couch", "person", "show", "rulebook", "report", "game"] as const;
 export type DeskKind = (typeof DESK_KINDS)[number];
 export const isDeskKind = (v: string): v is DeskKind => (DESK_KINDS as readonly string[]).includes(v);
@@ -213,6 +233,7 @@ export function depthOf(href: string): number {
     case "league":
       // A team's page (B2) and a game's matchup screen are a level under its league's tabs.
       return (p[3] === "team" || p[3] === "game") && p[4] ? 2 : 1;
+    case "games":
     case "settings":
     case "start":
     case "join":
@@ -226,10 +247,9 @@ export function depthOf(href: string): number {
 }
 
 /**
- * Up from a page: where its own Back button leads, without the page you came from (src/components/phone-back.tsx,
+ * Up from a page: where its own Back button leads, without the page you came from (src/new/app/phone-back.tsx,
  * the phone's back once the trail has run out). Null at the top: the hub, the landing. A page pushed over the screen
- * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says. Classic's
- * pages aren't here (lib/nav-trail.ts has theirs).
+ * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says.
  */
 export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean } = {}): string | null {
   const [path, query = ""] = href.split("#")[0].split("?");
@@ -263,12 +283,13 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       if (p[2] === "cast" && p[3]) return paths.castStats(p[1]);
       return paths.home;
     case "desk":
-      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai") return paths.desk("find");
+      if (p[1] === "library" || p[1] === "people" || p[1] === "reports" || p[1] === "games" || p[1] === "couches" || p[1] === "shows" || p[1] === "ai" || p[1] === "wall") return paths.desk("find");
       if (p[1] === "report") return paths.deskReports();
       if (p[1] === "game") return paths.deskGames();
       if (p[1] === "couch") return paths.deskCouches();
       if (p[1] === "show" && p[2] && p[3]) return paths.deskItem("show", p[2]);
       if (p[1] === "show") return paths.deskShows();
+      if (p[1] === "person" && p[2] && p[3]) return paths.deskItem("person", p[2]);
       if (p[1] === "new") return paths.desk("library");
       // The engine lab (step A5 of docs/PLAN-start-a-game-gpt.md): a page of its own under the desk.
       if (p[1] === "lab") return paths.desk();

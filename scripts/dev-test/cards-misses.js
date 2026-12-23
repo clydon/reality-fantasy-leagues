@@ -782,12 +782,12 @@ async function checkMisses(log = () => {}) {
     console.error = (...a) => logged.push(a.map(String).join(" "));
     try {
       for (const k of Object.keys(release)) delete process.env[k];
-      // Finding 4: a settle under the making that changes whether the seat counts games live (a late join written by a stand-in settle)
+      // Finding 4: a settle under the making that changes whether the seat counts games live (a late join still catching up, written by a stand-in settle)
       // costs a card of Home's parts alone nothing (it reads no game readied): kept. With the Games tab's part made (which does), not.
       const liveChange = await copyOf("livechange", "ztLiveChange");
       const lcWant = [{ leagueId: liveChange, seat: w.seat, markOf: () => ALL }];
       const joinLate = (id) =>
-        pool.query(`UPDATE leagues SET state = jsonb_set(state, '{players,0,lateJoin}', '{"startEpisode": 1, "catchingUp": false}'), updated_at = now() WHERE id = $1`, [id]).then(() => true);
+        pool.query(`UPDATE leagues SET state = jsonb_set(state, '{players,0,lateJoin}', '{"startEpisode": 1, "catchingUp": true}'), updated_at = now() WHERE id = $1`, [id]).then(() => true);
       standIn.settle = (id, ...a) => (id === liveChange ? joinLate(id) : settleLeague(id, ...a));
       const lcCard = (await homeCards(lcWant)).get(`${liveChange}|${w.seat}`);
       // Home's parts read nothing readied only where the game has no sheet the card says (homeList's sheetHolder readies it): this one is

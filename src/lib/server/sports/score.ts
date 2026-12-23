@@ -7,10 +7,11 @@ import type { SportsGameFacts } from "@/lib/game/game-spec";
 import type { LeagueState } from "@/lib/game/types";
 import type { CategoryDefs } from "@/lib/game/sequence/categories";
 import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, partGame, playoffsFacts, playoffsStart, renamed, sportOf, storedFacts, type PlayWindow, type PlayoffGame, type StatBout, type StoredFinal, type StoredGame, type StoredPeople, type StoredShape, type Stats } from "@/lib/sports";
+import { momentFor, momentsKey, type At } from "@/lib/sports/moment-read";
 import { pool } from "../db";
 import { frozen } from "../request-once";
 import { sportsProviders } from "./index";
-import { keyOf, liveLines, type LiveRow } from "./live-lines";
+import { keyOf, liveLines, rowAt, type LiveRow } from "./live-lines";
 import { requestSports } from "./request-sports";
 import type { SportsProvider } from "./types";
 import { ask } from "../ask";
@@ -99,7 +100,7 @@ function statusOf(r: { state: string | null; final: boolean | null; lines: unkno
 }
 
 /** A season's games, cast and slate as leagueGames reads them (stampStats keeps them while its fingerprint holds). */
-interface SeasonRows {
+export interface SeasonRows {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   rows: (LiveRow & { note: string | null; best_of: number | null } & Record<string, any>)[];
   cast: { id: string; name: string; role: string | null; provider_ids: Record<string, string> | null }[];
@@ -113,15 +114,15 @@ export const partOf = (state: LeagueState): PlayWindow | null => ((StateLogic.ga
 const linkedGames = (plays: boolean) => `FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
          ${plays ? "LEFT JOIN sports_plays sp ON sp.provider = e.provider AND sp.league = e.league AND sp.event_id = e.event_id" : ""}
         WHERE e.season_id = $1`;
-/** A game's row in a word: it moves with any write of the game (updated_at, its final's lines_at, its line's, its kept plays') or of
- *  how it's linked. */
-const rowStamp = (plays: boolean) => `md5(jsonb_build_array(e.name, e.starts_at, e.teams, e.note, e.best_of, f.state, f.final, f.called, f.updated_at, f.lines_at, f.odds_at${plays ? ", sp.kept_at" : ""})::text) AS stamp`;
+/** A game's row in a word: it moves with any write of the game (updated_at, when it was seen final, its final's lines_at, its line's, its
+ *  kept plays') or of how it's linked. */
+const rowStamp = (plays: boolean) => `md5(jsonb_build_array(e.name, e.starts_at, e.teams, e.note, e.best_of, f.state, f.final, f.final_at, f.called, f.updated_at, f.lines_at, f.odds_at${plays ? ", sp.kept_at" : ""})::text) AS stamp`;
 
 /** A season's games in one order, whatever was written last (by the episode alone, a week's came as they lay on disk, and each write
  *  shuffled them); `events`, only those. */
 async function gameRows(seasonId: string, plays: boolean, events?: string[]): Promise<SeasonRows["rows"]> {
   const { rows } = await pool.query(
-    `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.teams, f.lines, f.people, f.shape, f.called,
+    `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.final_at, f.teams, f.lines, f.people, f.shape, f.called,
               (f.odds->>'overUnder')::float8 AS line, f.odds_at AS line_at, ${plays ? "sp.plays" : "NULL::jsonb AS plays"}, ${rowStamp(plays)}
          ${linkedGames(plays)}${events ? " AND e.event_id = ANY($2)" : ""} ORDER BY e.episode, e.starts_at, e.event_id COLLATE "C"`,
     events ? [seasonId, events] : [seasonId]
@@ -188,8 +189,10 @@ export async function leagueGames(state: LeagueState, o: { mark?: number | null;
  * leagueGames' working out, from a season's rows. Step 1.1, part 3 (docs/PLAN-sports-ready.md): `live`, the lines so far of games
  * being played (live-lines.ts, by `provider|league|event`), each counted with its episode as a final's lines are, the episode early
  * (`out.live`), and the game itself still being played for the grader (no question settles on it, no matchup is decided by it).
+ * `at` (lane 6 part 58, ms): every game as it stood then (live-lines.ts rowAt): one that starts later still to play, one being played
+ * then its cut (`live`, a final's too), or nothing of it when it can't be cut.
  */
-function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame> } = {}): LeagueGames | undefined {
+export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame>; at?: At } = {}): LeagueGames | undefined {
   const { rows, cast, slated } = data;
   if (!rows.length) return undefined;
   // Docs/PLAN-make-a-game.md step 1: a game on part of a game scores its one game's part (its plays inside it), decided the moment
@@ -274,10 +277,15 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       continue;
     }
     const early = Number(r.episode) < (lastOf.get(`${r.provider}|${r.league}|${r.event_id}`) ?? 0);
-    const was = early && statusOf(r, now) === "final" ? "in" : statusOf(r, now);
+    const stood = early && statusOf(r, now) === "final" ? "in" : statusOf(r, now);
+    // At a viewer's moment (`at`): a game after it is still to play; one being played then is on, its score its cut's or none.
+    const at = momentFor(o.at, event);
+    const told = at === undefined || stood === "off" ? "whole" : rowAt(r, at);
+    const over = told === "cut" && !!o.live?.get(keyOf(r))?.final;
+    const was = told === "pre" ? "pre" : told === "cut" && !over && stood === "final" ? "in" : stood;
     // Step 1.1, part 3: a game being played, its lines so far (never a race weekend's earlier session: it's scored on its last). The
     // live feed has it on even when its row, refreshed hourly, still says it's to start.
-    const live = (was === "in" || was === "pre") && !early ? o.live?.get(keyOf(r)) : undefined;
+    const live = (was === "in" || was === "pre") && told !== "pre" && !early ? o.live?.get(keyOf(r)) : undefined;
     const status = live ? "in" : was;
     if (status !== "final" && status !== "off") open.add(n);
     if (status !== "final") {
@@ -286,7 +294,7 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
       // Lane 6 part 18: a game being played, its score and the periods it has finished as the live feed has them (Squares pays at a
       // quarter's end while it's on: TeamSport.periodScores, finished periods only), never the row's hourly score.
       const now = live && !live.kind ? { sides: live.sides.map((x) => ({ id: x.id, score: x.score })), ...(live.periods?.length ? { periods: live.periods } : {}) } : null;
-      setGame(n, event, { status, sides: status === "pre" ? teams.map((id) => ({ id, score: 0 })) : (now?.sides ?? known), ...(now?.periods ? { periods: now.periods } : {}), lines: {}, teams: {}, ...called });
+      setGame(n, event, { status, sides: status === "pre" || (told === "cut" && !now) ? teams.map((id) => ({ id, score: 0 })) : (now?.sides ?? known), ...(now?.periods ? { periods: now.periods } : {}), lines: {}, teams: {}, ...called });
       if (!live) continue;
       out.live.add(n);
     }
@@ -295,7 +303,9 @@ function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | nu
     const idOf = (athlete: string) => who.get(`${r.provider}:${athlete}`)?.id ?? `${r.provider}:${athlete}`;
     // Each linked person's provider id by the league's id for them: a question can name a person the provider's way (Make a game).
     const aliases: Record<string, string> = {};
-    for (const athlete of Object.keys(people)) if (idOf(athlete) !== `${r.provider}:${athlete}`) aliases[idOf(athlete)] = `${r.provider}:${athlete}`;
+    // Football's list has people its box score hasn't (a receiver nobody threw to: lane 6 part 63), named the same way.
+    const kindOf = live ? null : (r.shape as StoredShape | null);
+    for (const athlete of [...Object.keys(people), ...(kindOf?.kind === "team" ? (kindOf.played ?? []) : [])]) if (idOf(athlete) !== `${r.provider}:${athlete}`) aliases[idOf(athlete)] = `${r.provider}:${athlete}`;
     const aliased = (f: SportsGameFacts): SportsGameFacts => (Object.keys(aliases).length ? { ...f, aliases } : f);
     for (const [athlete, p] of Object.entries(people)) {
       const c = who.get(`${r.provider}:${athlete}`);
@@ -467,7 +477,7 @@ function storedOf(sport: NonNullable<ReturnType<typeof sportOf>>, lines: Record<
   if (sport instanceof TeamSport) {
     const t = shape?.kind === "team" ? shape : null;
     const so = t?.shootout ?? {};
-    return { final: true, sides: sides.map((s) => (typeof so[s.id] === "number" ? { ...s, shootout: so[s.id] } : s)), ...(t?.periods?.length ? { periods: t.periods } : {}), lines, people };
+    return { final: true, sides: sides.map((s) => (typeof so[s.id] === "number" ? { ...s, shootout: so[s.id] } : s)), ...(t?.periods?.length ? { periods: t.periods } : {}), ...(t?.played ? { played: t.played } : {}), lines, people };
   }
   if (sport instanceof BoutSport) {
     const s = shape?.kind === "card" ? shape : { card: { event: "", bouts: [], field: [] }, byBout: {}, results: [] };
@@ -524,7 +534,8 @@ function stampOf(g: LeagueGames): Stamp {
   const byGame = Object.fromEntries([...g.byGame].map(([n, m]) => [n, Object.fromEntries(m)]));
   // Lane 6 part 8 (S3's live week): a week in progress, each of its games' state (pre, in, final, off), so a matchup says each
   // starter's to come, live or final. Only for a copy that counts the week (a held one's games all read pre: gamesFrom's mark).
-  const states = Object.fromEntries(early.filter((n) => g.slate.has(n)).map((n) => [n, Object.fromEntries([...g.slate.get(n)!].map(([event, f]) => [event, f.status]))]));
+  // An episode of one game says that game's (lane 6 part 64: everyone in it read "hidden" to someone who'd shown it).
+  const states = Object.fromEntries(early.map((n) => [n, Object.fromEntries([...(g.slate.get(n) ?? g.eachGame.get(n) ?? [])].map(([event, f]) => [event, f.status]))]));
   return { lines, early, states, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, periodWords: g.periodWords, byGame };
 }
 
@@ -613,9 +624,11 @@ export function forgetSeasonRows() {
  *
  * Step 1.1, part 3 (docs/PLAN-sports-ready.md): `live`, the games being played counted too, their lines so far (live-lines.ts), as
  * a week in progress. Only for a read whose viewer the season shows everything to (season-games.ts decides): never a write
- * (withLeagueLock), a seat at its own pace or behind, or anyone hiding sports scores.
+ * (withLeagueLock), a seat at its own pace or behind, or anyone hiding sports scores. With `at` (lane 6 part 43, ms), each as it
+ * stood then, a game over since cut there too (lane 6 part 58; live-lines.ts: a viewer behind live on their own clock, at their
+ * moment; season-games.ts decides who may ask).
  */
-export async function stampStats(state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> {
+export async function stampStats(state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   if (!StateLogic.StatsLogic.reads(state)) return state;
   const s = (state.settings ?? {}) as { showId?: string; wikiSeason?: unknown };
   const which = `${s.showId}/${s.wikiSeason}`;
@@ -650,19 +663,22 @@ export async function stampStats(state: LeagueState, o: { live?: boolean } = {})
   // Step 1.1, part 3: the games being played, their lines so far, when this read may have them.
   if (o.live) {
     const data = await dataOf();
-    const live = await liveLines(data.rows).catch((e) => {
+    const live = await liveLines(data.rows, o.at === undefined ? {} : { at: o.at }).catch((e) => {
       console.error("[sports] live lines:", e);
       return null;
     });
-    if (live) {
-      const liveKey = `${key}|${live.version}`;
-      let lhit = liveStamps.get(id);
+    if (live || o.at !== undefined) {
+      // At a moment, each game as it stood then, the ones over since too (gamesFrom's `at`), with or without a game on.
+      const liveKey = o.at === undefined ? `${key}|${live!.version}` : `${print.rows}|${cast}${partKey}|${live?.version ?? ""}@${momentsKey(o.at)}`;
+      // A read at a moment (`at`) kept apart from the live one, so neither puts the other out.
+      const lid = o.at === undefined ? id : `${id}|at`;
+      let lhit = liveStamps.get(lid);
       if (!lhit || lhit.key !== liveKey) {
-        const g = gamesFrom(state, data, { live: live.games });
+        const g = gamesFrom(state, data, { ...(live ? { live: live.games } : {}), ...(o.at === undefined ? {} : { at: o.at }) });
         if (g) {
           lhit = { key: liveKey, stamp: stampOf(g) };
-          liveStamps.delete(id);
-          liveStamps.set(id, lhit);
+          liveStamps.delete(lid);
+          liveStamps.set(lid, lhit);
           if (liveStamps.size > MAX_STAMPS) liveStamps.delete(liveStamps.keys().next().value!);
         }
       }

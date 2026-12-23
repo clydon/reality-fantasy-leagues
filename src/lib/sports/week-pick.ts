@@ -66,3 +66,24 @@ export function pickersIn(people: { playerId: string; userId: string | null; nam
 
 /** Whether a question about each game has a pick: a side, or { answer } when ranked. */
 export const picked = (v: unknown): boolean => (v && typeof v === "object" ? (v as { answer?: unknown }).answer != null : v != null && v !== "");
+
+/** A week's picks as they came out (lane 6 part 54: the reveal said a week's picks "Answered", twice over, in a box made for "Yes"):
+ *  how many of the games you picked are final with your side ahead (`right`), of how many picked (`of`); a game called off counts
+ *  for neither. `picks`: your answer by game id (a side's id, or { answer }), `games`: each game's state and score. */
+export function picksRight(picks: unknown, games: Map<string, { status: string; sides: { id: string; score: number }[] }> | null | undefined): { right: number; of: number } {
+  const mine = picks && typeof picks === "object" && !Array.isArray(picks) ? (picks as Record<string, unknown>) : {};
+  let right = 0;
+  let of = 0;
+  for (const [id, v] of Object.entries(mine)) {
+    const side = v && typeof v === "object" ? (v as { answer?: unknown }).answer : v;
+    if (typeof side !== "string") continue;
+    const g = games?.get(id);
+    if (g?.status === "off") continue;
+    of++;
+    if (g?.status !== "final") continue;
+    const top = Math.max(...g.sides.map((s) => s.score));
+    const won = g.sides.filter((s) => s.score === top);
+    if (won.length === 1 && won[0].id === side) right++;
+  }
+  return { right, of };
+}

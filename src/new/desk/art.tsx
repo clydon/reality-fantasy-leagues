@@ -112,7 +112,7 @@ function InFront({ s, busy, onChange }: { s: DeskShow; busy: boolean; onChange: 
     <div data-art-front={on ? "on" : "off"} className="flex items-center gap-3.5 border-t border-border py-3">
       <span className="dark relative block h-[150px] w-[118px] flex-none overflow-hidden rounded-[3px] bg-[#06080c] text-white" aria-hidden>
         <span className="absolute left-0 top-0 block h-[640px] w-[390px] origin-top-left scale-[0.3026]">
-          <Picture key={`${on}|${src}|${at}`} w={{ id: s.id, name, full: name, old: false, poster: null, art: { src, x: at }, cut: cut?.off ? null : whole }} on dir={0} />
+          <Picture key={`${on}|${src}|${at}`} w={{ id: s.id, name, full: name, old: false, poster: null, art: { src, x: at }, cut: cut?.off ? null : whole }} on />
         </span>
       </span>
       <span className="min-w-0 flex-1">
@@ -240,7 +240,7 @@ export function ArtPage({ id }: { id: string }) {
           line={a.off ? "On: its name on a plain card everywhere" : "For a show whose art shouldn't be shown"}
           onChange={(off) => void go({ off })}
         />
-        <p className={NOTE}>TMDB&apos;s and TVmaze&apos;s are credited in Your settings › Where art and data come from.</p>
+        <p className={NOTE}>TMDB&apos;s and TVmaze&apos;s are credited in Help › About Game Your Show.</p>
       </Section>
       <LatestHistory lines={s.history} emptyLine="Nothing changed here yet." />
       <ShowDeleteRow s={s} />

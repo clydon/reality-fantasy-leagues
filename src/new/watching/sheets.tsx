@@ -231,7 +231,7 @@ type Step =
   // `season`: one of the listing's seasons picked by number (Where are you's picker), else the one adding it would follow.
   | { kind: "listing"; hit: ListingHit; season?: number }
   | { kind: "name"; name: string }
-  // A team or a league the search found (U1's sports slice): its season, Play the next game and Start a gameâ€¦
+  // A team or a league the search found (U1's sports slice): its season, Play the next game and Start a game…
   | { kind: "league"; league: string; leagueName: string }
   // The tour's practice, where the save would have been (`demo`: one the tour added itself), and the end of its demo.
   | { kind: "practiced"; label: string; demo?: boolean }

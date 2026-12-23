@@ -2,6 +2,7 @@ import type { MostFacts } from "./game-asks";
 import type { PlayersSheet } from "./players-sheet";
 import type { ProjectedPlayer } from "./projections";
 import type { TeamSeason } from "./season-averages";
+import { MONEYLINE } from "./matchup";
 // A game's matchup for someone picking a winner (docs/design-round/week-pickem-journey.md; the user, 2026-12-06: "matchups have some
 // expandable stats; their record, past games, anyone hurt"): the line and total, each side's record, home or away record, last five
 // results, points a game and who's hurt, and their meetings this season. Pure: the server's read (src/lib/server/sports/pick-matchup.ts)
@@ -27,6 +28,8 @@ export interface MatchupScheduleGame {
 export interface MatchupRosterPlayer {
   id: string;
   name: string;
+  /** Their last name as the roster gives it (lane 6 part 53), for their surname; absent when it gives none. */
+  last?: string | null;
   position: string | null;
   /** Their headshot, when the roster has one (a face goes with the name). */
   photo?: string | null;
@@ -97,6 +100,8 @@ export interface MatchupSide {
 export interface MatchupPlayer {
   id: string;
   name: string;
+  /** Their last name as the roster gives it (lane 6 part 53), for their surname; absent when it gives none. */
+  last?: string | null;
   position: string | null;
   photo: string | null;
   jersey: string | null;
@@ -150,7 +155,8 @@ export function lineOf(odds: { details?: string | null; spread?: number | null; 
   const who = m?.[1].toLowerCase();
   const fav = who ? sides.find((s) => [s.abbreviation, s.short].some((x) => x?.toLowerCase() === who)) : null;
   if (!fav && total === null) return null;
-  return { favorite: fav?.id ?? null, by: fav && m ? Number(m[2]) : null, even: false, total };
+  // A moneyline ("WSH -155", hockey's and baseball's) names the favourite, never by how many (matchup.ts MONEYLINE).
+  return { favorite: fav?.id ?? null, by: fav && m && Number(m[2]) < MONEYLINE ? Number(m[2]) : null, even: false, total };
 }
 
 /**
@@ -184,7 +190,7 @@ export function pickMatchup(event: string, away: MatchupSideIn, home: MatchupSid
       roster:
         s.players?.people ??
         (s.roster ?? [])
-          .map((p) => ({ id: p.id, name: p.name, position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, code: p.injury?.code ?? null, status: p.injury?.status ?? null }))
+          .map((p) => ({ id: p.id, name: p.name, ...(p.last ? { last: p.last } : {}), position: p.position, photo: p.photo ?? null, jersey: p.jersey ?? null, code: p.injury?.code ?? null, status: p.injury?.status ?? null }))
           .sort((a, b) => rank(a.position) - rank(b.position) || a.name.localeCompare(b.name)),
       sheet: s.players?.sheet ?? null,
       season: s.season ?? null,

@@ -23,6 +23,7 @@ const StateLogic = require("./state-logic.js");
 const Formats = require("./formats/index.js");
 const Spec = require("./game-spec/index.js");
 const { copyState } = require("./copy-state.js");
+const { ruledOut } = require("../sports/ruled-out.js");
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const {
@@ -273,16 +274,18 @@ function blindSubmissions(state) {
 
 // What each bot would bid in an auction that's open and waiting on it (step A10 part 3b): its favourites by its own ratings, a
 // team's worth and as many again as backups, as a sheet (AuctionLogic.sheetFor: the budget over the team it wants by rank, the
-// backups at the lowest price). The server locks them in (src/lib/server/bots.ts), since bids are kept out of `state`.
+// backups at the lowest price); a sport's, a whole legal team by position at what each player's worth, moved by the seat's own chance
+// (AuctionLogic.wholeSheetFor), so no computer player ends with fifteen receivers. The server locks them in (src/lib/server/bots.ts), since bids are kept out of `state`.
 function auctionBids(state) {
   if (!botIds(state).length || !AuctionLogic.on(state) || !piecesOf(state).hasRoster) return [];
   if (!DraftLogic.isStarted(state) || !AuctionLogic.ready(state)) return [];
   // G3 part 3b: only those in the game's pool (PoolLogic).
   const free = PoolLogic.offered(state).filter((c) => !(c.ownerIds || []).length).map((c) => c.id);
+  const byPosition = AuctionLogic.byPosition(state);
   return botIds(state)
     .filter((pid) => !AuctionLogic.hasLocked(state, pid))
     // Step A10 part 4: a sheet for the places its keepers leave.
-    .map((pid) => ({ playerId: pid, bids: AuctionLogic.sheetFor(state, draftOrderFor(state, pid, free, []).slice(0, KeeperLogic.places(state, pid) * 2), pid) }))
+    .map((pid) => ({ playerId: pid, bids: byPosition ? AuctionLogic.wholeSheetFor(state, pid, (key) => hashOf(`${pid}|${key}`)) : AuctionLogic.sheetFor(state, draftOrderFor(state, pid, free, []).slice(0, KeeperLogic.places(state, pid) * 2), pid) }))
     .filter((x) => !AuctionLogic.validateBids(state, x.playerId, x.bids));
 }
 
@@ -311,10 +314,9 @@ function lineups(state) {
 // reserve or an injured list, a suspension: state.castInjuries), or with no game in the episode (their team on a bye or idle that
 // day: ep.byeTeams; on a lineup locking at each game, none of theirs listed: ep.holdingGames). Questionable, doubtful and day to day
 // still play, as most managers start them.
-const SITS = new Set(["O", "IR", "SUSP", "PUP"]);
 function sitsOut(state, ep, id) {
   const hurt = state.castInjuries && state.castInjuries[id];
-  if (hurt && (SITS.has(hurt.code) || /^IL\d+$/.test(hurt.code))) return true;
+  if (hurt && ruledOut(hurt.code)) return true;
   if (Array.isArray(ep.byeTeams) && ep.byeTeams.length) {
     const c = Core.getCastaway(state, id);
     const team = c && c.tribeId ? Core.getTribe(state, c.tribeId) : null;
@@ -1182,4 +1184,4 @@ function catchUpWeeks(state, n) {
   return out;
 }
 
-module.exports = { LEVELS, DEFAULT_LEVEL, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };
+module.exports = { LEVELS, DEFAULT_LEVEL, ruledOut, isBot, botIds, ratings, run, hasWork, draftFill, catchUpTo, readyFor, paceTeams, blindSubmissions, auctionBids, waiverClaim, groupSlotPicks, ANSWERS, answersQuestion, answersAll, answeredQuestions, answers, catchUpAnswers, catchUpWeeks, stakesPoints, needsRoom, hostLines, needsFacts, factsDue };

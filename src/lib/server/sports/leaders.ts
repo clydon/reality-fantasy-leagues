@@ -44,6 +44,8 @@ export interface LeagueTable extends StatsTable {
   span: string | null;
   /** What a span of the phone's own can run over (rangeOf), or null when the league has no calendar for one. */
   range: SpanRange | null;
+  /** Nobody has played yet, so these are last season's: its name ("2025"), for the table to say so over its list. */
+  lastSeason?: string;
   /** A stretch's games still being read (their box scores, once each, kept for everyone): how many are in of how many. */
   filling?: { have: number; of: number } | null;
 }
@@ -164,6 +166,18 @@ export function spanChip(chip: TableChip, ratio: number, games: number): TableCh
   return { ...chip, cols, qualify: { ...q, n, words } };
 }
 
+/**
+ * A season's table in its first weeks (lane 6 part 62: "Nobody to show here yet." over "a touchdown, 3+ games", in the week most people
+ * open it): under RATE_GAMES games in, it's ranked on what has been played, its games said ("2026, 2 games in"), never on a rule nobody
+ * can meet yet. `last`: nobody has played, so these are last season's, said so.
+ */
+export function seasonShown(chips: TableChip[], people: { games: number }[], label: string, last: string | null = null): { chips: TableChip[]; through: string } {
+  if (last) return { chips, through: last };
+  const most = people.reduce((m, x) => Math.max(m, x.games), 0);
+  if (!most || most >= RATE_GAMES) return { chips, through: label };
+  return { chips: chips.map((c) => spanChip(c, most / RATE_GAMES, most)), through: `${label}, ${most} ${most === 1 ? "game" : "games"} in` };
+}
+
 const isLeague = (v: string) => /^[a-z0-9-]+\/[a-z0-9.-]+$/.test(v);
 
 /** "through Week 11" (a calendar of weeks: the last week before `from`), "through Nov 22" (the day before), or null. */
@@ -187,18 +201,22 @@ export function throughWords(from: string, cal: LeagueCalendar | null): string |
  * rosters (season_cast.jersey, migration 0476; a season's newest first); none for a league nobody has a season of. A read that fails
  * gives none: the table shows without them.
  */
-async function jerseysOf(provider: string, league: string): Promise<Map<string, string>> {
+async function jerseysOf(provider: string, league: string): Promise<Map<string, string> & { lasts: Map<string, string> }> {
+  const none = Object.assign(new Map<string, string>(), { lasts: new Map<string, string>() });
   try {
     const { rows } = await pool.query(
-      `SELECT DISTINCT ON (c.provider_ids->>$1) c.provider_ids->>$1 AS id, c.jersey
+      `SELECT DISTINCT ON (c.provider_ids->>$1) c.provider_ids->>$1 AS id, c.jersey, c.last_name
          FROM season_cast c JOIN show_seasons ss ON ss.id = c.season_id JOIN shows s ON s.id = ss.show_id
-        WHERE s.sports_league LIKE '%' || $1 || ':' || $2 AND c.jersey IS NOT NULL AND c.provider_ids ? $1
+        WHERE s.sports_league LIKE '%' || $1 || ':' || $2 AND (c.jersey IS NOT NULL OR c.last_name IS NOT NULL) AND c.provider_ids ? $1
         ORDER BY c.provider_ids->>$1, ss.created_at DESC`,
       [provider, league]
     );
-    return new Map(rows.map((r) => [String(r.id), String(r.jersey)]));
+    // Each one's number, and (lane 6 part 56) the roster's last name for the row's surname (matchup-game.ts surname).
+    return Object.assign(new Map(rows.filter((r) => r.jersey).map((r) => [String(r.id), String(r.jersey)])), {
+      lasts: new Map(rows.filter((r) => r.last_name).map((r) => [String(r.id), String(r.last_name)])),
+    });
   } catch {
-    return new Map();
+    return none;
   }
 }
 
@@ -206,7 +224,7 @@ async function jerseysOf(provider: string, league: string): Promise<Map<string, 
 export async function leagueTable(
   league: string,
   providers: SportsProvider[],
-  o: { hideFrom?: string | null; span?: string | null; now?: number; onMissing?: (refs: EventRef[]) => void } = {}
+  o: { hideFrom?: string | null; span?: string | null; last?: boolean; now?: number; onMissing?: (refs: EventRef[]) => void } = {}
 ): Promise<LeagueTable> {
   const sport = sportOf(league);
   if (!isLeague(league) || !sport) throw new HttpError(400, "Say which league");
@@ -222,6 +240,17 @@ export async function leagueTable(
   } catch (e) {
     if (e instanceof SportsUnavailable) return { ...empty("", { line: "The numbers can't be read right now. Try again in a while." }), source: p.name };
     throw e;
+  }
+  // Nobody has played yet: last season's, which hides nothing; only for a table that says so (`last`: the Players tab, never a pick's).
+  const played = (l: LeagueLeaders | null) => !!l?.people.some((x) => x.games > 0);
+  let last: string | null = null;
+  const year = cal?.season ?? got?.season ?? null;
+  if (o.last && !played(got) && year) {
+    const before = await p.leaders(league, year - 1).catch(() => null);
+    if (played(before)) {
+      last = before!.label;
+      got = { ...before!, label: got?.label ?? cal?.label.split(" ")[0] ?? String(year) };
+    }
   }
   if (!got) return empty("");
   const now = o.now ?? Date.now();
@@ -250,7 +279,7 @@ export async function leagueTable(
     const rows: TableRow[] = got.people.filter((x) => matched.has(x.id)).map((x) => ({
       id: x.id,
       name: x.name,
-      short: surname(x.name),
+      short: surname(x.name, numbers.lasts.get(x.id)),
       photo: x.headshot,
       tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
       sub: x.position,
@@ -287,7 +316,7 @@ export async function leagueTable(
       rows.push({
         id,
         name: x.name,
-        short: surname(x.name),
+        short: surname(x.name, numbers.lasts.get(id)),
         photo: x.headshot,
         tag: team ? { label: abbr.get(team) ?? x.abbr ?? "", colour: colour.get(team) ?? null, name: named.get(team) ?? null } : null,
         sub: x.position,
@@ -310,7 +339,7 @@ export async function leagueTable(
       filling: counted.of > counted.have ? { have: counted.have, of: counted.of } : null,
     };
   }
-  if (hideFrom && Date.parse(got.at) > Date.parse(hideFrom)) {
+  if (!last && hideFrom && Date.parse(got.at) > Date.parse(hideFrom)) {
     // Asked since a game you're holding began: the answer before it, if that one's older than the game.
     const before = await leadersBefore<LeagueLeaders>(p.id, league, { db: pool });
     const words = throughWords(hideFrom, cal);
@@ -326,7 +355,7 @@ export async function leagueTable(
   const rows: TableRow[] = got.people.map((x) => ({
     id: x.id,
     name: x.name,
-    short: surname(x.name),
+    short: surname(x.name, numbers.lasts.get(x.id)),
     photo: x.headshot,
     tag: x.abbr ? { label: x.abbr, colour: (x.team && colour.get(x.team)) ?? null, name: (x.team && named.get(x.team)) ?? null } : null,
     sub: x.position,
@@ -336,7 +365,8 @@ export async function leagueTable(
     stats: { ...x.stats, GP: x.games },
   }));
   // The answer's own season and time: a held game's swap to the one before it reads as that one (362: `at` was the newer read's).
-  return { ...base, season: got.label, at: got.at, chips, rows, through: got.label, held, span: null };
+  const shown = seasonShown(chips, got.people, got.label, last);
+  return { ...base, season: last ?? got.label, at: got.at, chips: shown.chips, rows, through: shown.through, held, span: null, ...(last ? { lastSeason: last } : {}) };
 }
 
 /**

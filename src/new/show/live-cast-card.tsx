@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { LiveSeen, ScoreIt } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
 import { StatTable } from "../stats/stat-table";
@@ -10,9 +10,8 @@ import { markWords } from "@/lib/game/moment-mark";
 import { FitLine, FitName } from "../ui/fit-line";
 
 // The watch along's cast card (docs/PLAN-watch-along-split.md W3; first designed in docs/design-round/live-cast-card-spec.md: "helpful
-// for people who are bad at names"), pinned first in the top. Folded, it's a rail: one row of faces with first names and each group's
-// colour, swiped sideways when the cast is longer than the row, the faces fading under a round button at its end that opens the card;
-// who's out ends the rail past a thin divider. No count on the rail (the user: "still in" only fits a competition). Opened (the shared
+// for people who are bad at names"), pinned first in the top. The shelf over the talk has everybody by face and name (CastPanel; the user,
+// 2026-12-23: "a helpful reference to the cast and who's in"), its door saying how many are in where people leave. Opened (the shared
 // shell, src/new/ui/cast-card.tsx): Faces · Stats, the count in the show's own words ("12 still in" only where people leave), everyone
 // by group, then who's out, greyed, with the episode they went, the most recent first (the user: shown by default). A face anywhere
 // opens that person's sheet. Someone goes home: once you've seen it the card opens itself (src/new/ui/fold.tsx), scrolled so their
@@ -110,9 +109,9 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
         data-out={out ? (p.out === n ? "tonight" : "1") : undefined}
         onClick={() => onOpen(p.name)}
         aria-label={`${p.name}${out ? (p.out === n ? ", out tonight" : `, out in episode ${p.out}`) : ""}${did ? `, ${did} tonight` : ""}`}
-        className="nd-press flex w-full flex-col items-center gap-[3px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        className="nd-press relative flex w-full flex-col items-center gap-[3px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
-        <span className={`relative block size-[46px] overflow-hidden rounded-[2px] bg-secondary ${out ? "grayscale" : ""}`}>
+        <span className={`relative block size-[42px] [@media(max-height:700px)]:size-[36px] overflow-hidden rounded-[2px] bg-secondary ${out ? "grayscale" : ""}`}>
           {p.photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo
             <img src={p.photo} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
@@ -123,16 +122,17 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           {out && <i aria-hidden className="absolute inset-0 bg-card/55" />}
         </span>
         {/* A first name is never cut (lane 7 part 11: "Sharo…"): it may use the gap beside its face, then steps down, then takes two lines. */}
-        <b className={`-mx-[3px] block min-h-[16px] w-[56px] font-semibold leading-[16px] ${out ? "text-muted-foreground" : ""}`}>
+        <b className={`block min-h-[16px] w-full font-semibold leading-[16px] ${out ? "text-muted-foreground" : ""}`}>
           <FitLine two sizes={[12.5, 11.5, 10.5, 9.5]}>{first}</FitLine>
         </b>
-        <span className="-mx-[3px] flex h-[14px] w-[56px] items-center justify-center">
+        {/* Tonight's word, on the foot of their face: a strip of its own under the names was empty most of the night. */}
+        <span className="absolute inset-x-0 top-7 [@media(max-height:700px)]:top-[22px] flex h-[14px] items-center justify-center [&>*]:rounded-[2px] [&>*]:bg-card [&>*]:px-1 [&>*]:leading-[14px]">
           {p.out === n ? (
             <b data-cast-ep className="out-wipe text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-live">Out</b>
           ) : out ? (
             <small data-cast-ep className="text-badge font-bold text-muted-foreground">Ep {p.out}</small>
           ) : did ? (
-            <small data-cast-did className="type-caption block max-w-[52px] rounded-[2px] bg-quiet-tag px-1 leading-[14px] text-muted-foreground motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:4px]">
+            <small data-cast-did className="type-caption block max-w-full rounded-[2px] bg-quiet-tag px-1 leading-[14px] text-muted-foreground motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:4px]">
               <FitLine sizes={[11.5, 10.5, 9.5]}>{did}</FitLine>
             </small>
           ) : null}
@@ -173,43 +173,49 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
   );
 }
 
-/** Folded: the rail. A face opens that person's sheet; the chevron at its end opens the card. */
-export function CastRail({ sc, results, n, onOpen, onCard }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; onCard: () => void }) {
-  const { left, did } = tonightOf(results, sc);
-  const { groups, out } = peopleOf(sc, left, n);
-  const people = cap(sc.words.people);
+/** Everybody still in, and who's gone after them, greyed: the shelf's panel (ui/shelf.tsx), a face and a name each and no more. Six across,
+ *  or seven where that's what puts everybody still in on two rows.
+ *  Its head says the groups by their colour; Stats is the cast card's own side, further down the top. A face opens that person's sheet. */
+export function CastPanel({ sc, results, n, onOpen, onStats }: { sc: ScoreIt; results: LiveSeen[]; n: number; onOpen: (name: string) => void; onStats: () => void }) {
+  const { left, did, groupDid } = tonightOf(results, sc);
+  const { groups, out, stillIn } = peopleOf(sc, left, n);
+  const named = groups.filter((g) => g.name);
+  const leaves = leavesOf(sc, left);
   return (
-    <div data-cast-rail className="relative rounded-[4px] bg-card">
-      <ul
-        aria-label={people}
-        className="flex gap-1.5 overflow-x-auto overscroll-x-contain py-2 pl-2.5 pr-14 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 76px), transparent calc(100% - 24px))", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 76px), transparent calc(100% - 24px))" }}
-      >
-        {groups.flatMap((g) => g.people).map((p) => (
-          <li key={p.name} className="w-[50px] flex-none">
+    <div data-cast-panel className="px-2.5 pb-2">
+      <div className="flex h-[30px] items-center gap-3 text-detail text-muted-foreground">
+        {named.length > 1 ? (
+          named.map((g) => (
+            <span key={g.name} data-cast-legend={g.name!} className="flex min-w-0 items-center gap-1.5">
+              <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: sc.groups.find((x) => x.name === g.name)?.color ?? "var(--muted-foreground)" }} />
+              <span className="truncate">
+                {g.name}
+                {groupDid.get(g.name!) ? `, ${groupDid.get(g.name!)}` : ` ${g.people.length}`}
+              </span>
+            </span>
+          ))
+        ) : (
+          <span className="truncate">{leaves ? `${stillIn} still in${out.length ? `, ${out.length} out` : ""}` : cap(sc.words.people)}</span>
+        )}
+        <button type="button" data-cast-stats onClick={onStats} className="nd-press relative ml-auto flex h-8 flex-none items-center gap-0.5 font-bold after:absolute after:-inset-x-2 after:-inset-y-1.5">
+          Stats
+          <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </div>
+      <ul aria-label={cap(sc.words.people)} className={`grid gap-y-1 ${stillIn > 12 ? "grid-cols-7" : "grid-cols-6"}`}>
+        {[...groups.flatMap((g) => g.people), ...out].map((p) => (
+          <li key={p.name}>
             <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} did={did.get(p.name) ?? null} />
           </li>
         ))}
-        {out.length > 0 && <li aria-hidden data-cast-divider className="mx-1 my-1 w-px flex-none self-stretch bg-border" />}
-        {out.map((p) => (
-          <li key={p.name} className="w-[50px] flex-none">
-            <Face p={p} sc={sc} n={n} size="rail" onOpen={onOpen} />
-          </li>
-        ))}
       </ul>
-      <button
-        type="button"
-        data-fold-opener
-        aria-expanded={false}
-        aria-label={`Open the ${sc.words.people} card`}
-        onClick={onCard}
-        // A plain chevron over the rail's fade (l1-views-shape.md, layout A's fourth removal: no box, no ring), the rail's height its target.
-        className="nd-press absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-[4px] text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-      >
-        <ChevronDown className="size-4" aria-hidden />
-      </button>
     </div>
   );
+}
+/** What the cast's door says: how many are still in where people leave, else how many there are. */
+export function castCount(sc: ScoreIt, results: LiveSeen[], n: number): { n: number; unit?: string } {
+  const { left } = tonightOf(results, sc);
+  return leavesOf(sc, left) ? { n: peopleOf(sc, left, n).stillIn, unit: "in" } : { n: sc.cast.length };
 }
 
 /** Someone going home as the card opened itself: who, and a new `n` each time. */
@@ -227,6 +233,7 @@ export function CastCard({
   onFold,
   just = false,
   going = null,
+  stats = false,
 }: {
   sc: ScoreIt;
   results: LiveSeen[];
@@ -239,8 +246,15 @@ export function CastCard({
   onFold: () => void;
   just?: boolean;
   going?: Going | null;
+  /** Opened for its Stats (the shelf's cast has the faces). */
+  stats?: boolean;
 }) {
-  const [side, setSide] = useState<CastSide>("faces");
+  const [side, setSide] = useState<CastSide>(stats ? "stats" : "faces");
+  const [asked, setAsked] = useState(stats);
+  if (asked !== stats) {
+    setAsked(stats);
+    if (stats) setSide("stats");
+  }
   const { did, groupDid, left } = tonightOf(results, sc);
   const leaves = leavesOf(sc, left);
   const people = cap(sc.words.people);

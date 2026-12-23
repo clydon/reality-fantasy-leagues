@@ -9,8 +9,9 @@ import { paths } from "../../routes";
 import { Faces } from "../../ui/bars";
 import { toast } from "../../ui/toast";
 import { openMakeGame } from "../make-open";
+import { SportGlanceLine } from "../glance-words";
 import { TeamMark } from "../parts";
-import { openSports } from "../sheets";
+import { openSports, toTheMove } from "../sheets";
 import { gameName } from "./hero";
 import { surname } from "@/lib/sports/matchup-game";
 import { usePickWriters, type Moment } from "./model";
@@ -39,6 +40,17 @@ export function StartRow({ league, leagueName, event, moment }: { league: string
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
   );
+}
+
+/** What a game you're in still wants of you before it starts, by what the read knows (the cold read: "You're in" over nothing picked):
+ *  questions unanswered, players unnamed, a bank with nothing on it. */
+function toDo(x: MatchupCouchGame): string | null {
+  if (x.bank) {
+    const staked = (x.bank.seats.find((s) => s.you)?.bets ?? []).reduce((n, b) => n + b.stake, 0);
+    return staked ? null : `${x.bank.start} to bet, nothing on it yet`;
+  }
+  if (x.tally) return x.tally.answered < x.tally.asked ? `${x.tally.answered} of ${x.tally.asked} picked` : null;
+  return x.named && !x.named.mine.length ? "No players picked yet" : null;
 }
 
 export function MatchupGames({ g, league, event, moment, held, games, couchId, week, onChanged }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; games: MatchupCouchGame[]; couchId: string | null; week: string | null; onChanged: () => void }) {
@@ -85,6 +97,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                 <>
                   <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
                   <span>{pick.name}</span>
+                  {before && x.kind === "pick" && toDo(x) && <span className="text-foreground">· {toDo(x)}</span>}
                 </>
               ) : x.named?.mine.length ? (
                 <span>Your picks: {x.named.mine.map((m) => surname(m.name)).join(", ")}</span>
@@ -92,7 +105,8 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                 // A game this one counts in that isn't a pick of a side (Squares, a draft, an over/under; Pick a few above, by your picks):
                 // you're in it, never "No pick yet", and its page says how you stand (the live tests, 2026-12-20: "Squares · No pick" for
                 // someone holding 40 squares; on the NBA's, four games alex had played all said it).
-                <span>You&rsquo;re in</span>
+                // How it stands or ended, in the words its row says everywhere else (lane 6 part 62: "You're in", under a final).
+                <>{before && x.you.playing && toDo(x) ? <b className="font-semibold text-foreground">{toDo(x)}</b> : <SportGlanceLine league={league} leagueId={x.leagueId} fallback={<>You&rsquo;re in</>} />}</>
               ) : (
                 <span>{before ? "No pick yet" : "No pick"}</span>
               )}
@@ -130,8 +144,8 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           // sheet of words first. A row that only opens never says Join (PFD R5).
           // A week's picks open on this game (slate.tsx `on`): its row first, the rest of the week under it. Told by its games, not its
           // kind: to someone not playing it's "other" (matchup-couch.ts), and that's who found it opening on nothing (the user, 2026-12-21).
-          const at = x.games > 1 ? `?${x.kind === "week" && before && x.you.playing ? "to=move&" : ""}on=${encodeURIComponent(event)}` : "";
-          const open = !here && (x.you.playing || (takes(x) && x.games > 1)) ? () => nav.push(`${paths.gamePage(x.seasonId, x.leagueId)}${at}`) : null;
+          const at = x.games > 1 ? paths.gameOn(x.seasonId, x.leagueId, event) : paths.gamePage(x.seasonId, x.leagueId);
+          const open = !here && (x.you.playing || (takes(x) && x.games > 1)) ? () => nav.push(x.kind === "week" && before && x.you.playing ? toTheMove(at, "questions") : at) : null;
           const closed = !x.you.playing && !takes(x);
           const body = (
             <>

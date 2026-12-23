@@ -26,8 +26,29 @@ export interface CategoriesView {
   /** Head to head: every week's games with their categories (a: the first seat, b: the second, null with `median` when one played
    *  everyone else's middle), the playoffs' too (`round`). */
   weeks?: { episode: number; a: string; b: string | null; median: boolean; round: number | null; cats: CategoryCell[] }[];
+  /** Head to head: the week in progress as it stands (lane 6 part 42: its games' lines so far, MatchupLogic.weekSoFar), the same
+   *  shape as a week played; absent without one. Nothing counts from it: the week is decided once its last game is final. */
+  now?: { episode: number; a: string; b: string | null; median: boolean; cats: CategoryCell[] }[];
+  /** Head to head: the season's last week of play when no playoffs follow it (lane 6 part 45: the final week's stake, seasonStake). */
+  lastWeek?: number;
+  /** Head to head: that last week when it's next and not begun (lane 6 part 63), and who plays whom in it. */
+  ahead?: { episode: number; pairs: { a: string; b: string | null }[] };
   /** Roto: each seat's total in each category and the points it earned there, best total first. */
   roto?: { playerId: string; total: number; points: Record<string, number>; values: Record<string, number | null> }[];
+  /** Roto: each seat's points as they stood after each week played (RotoLogic.byEpisode), what its season's graph plots. */
+  rotoBy?: { episode: number; totals: Record<string, number> }[];
+}
+
+/** Roto as a seat's reveal says it (lane 6 part 61: eighteen faces, each "0"): its place in each category, and before that week. */
+export function rotoPlaces(now: CategoriesView | null, was: CategoriesView | null, playerId: string): { stat: string; place: number; was: number | null; of: number }[] {
+  const placeIn = (v: CategoriesView | null, stat: string) => {
+    const mine = v?.roto?.find((r) => r.playerId === playerId)?.points[stat];
+    return mine === undefined ? null : 1 + v!.roto!.filter((r) => r.points[stat] > mine).length;
+  };
+  return (now?.stats ?? []).flatMap((stat) => {
+    const place = placeIn(now, stat);
+    return place === null ? [] : [{ stat, place, was: placeIn(was, stat), of: now!.roto!.length }];
+  });
 }
 
 type Cats = { by: "categories" | "matchups" | "roto"; categories: string[] };
@@ -47,7 +68,7 @@ export function categoriesOf(view: LeagueState): CategoriesView | null {
   if (c.by === "roto") {
     try {
       const t = StateLogic.RotoLogic.table(view);
-      return { ...base, roto: t.rows.map((r) => ({ playerId: r.id, total: r.total, points: r.points, values: { ...(t.totals.get(r.id) ?? {}) } })) };
+      return { ...base, roto: t.rows.map((r) => ({ playerId: r.id, total: r.total, points: r.points, values: { ...(t.totals.get(r.id) ?? {}) } })), rotoBy: StateLogic.RotoLogic.byEpisode(view) };
     } catch {
       return base;
     }
@@ -65,7 +86,72 @@ export function categoriesOf(view: LeagueState): CategoriesView | null {
     if (!rd.played) return;
     for (const g of rd.games) if (g.a && g.b && g.cats) weeks.push({ episode: rd.number, a: g.a, b: g.b, median: false, round: k + 1, cats: g.cats });
   });
-  return { ...base, weeks };
+  let now: NonNullable<CategoriesView["now"]> = [];
+  try {
+    const w = (StateLogic.MatchupLogic as unknown as { weekSoFar(s: LeagueState): { number: number; games: { a: string; b: string | null; cats: CategoryCell[] | null }[] } | null }).weekSoFar(view);
+    if (w) now = w.games.filter((g) => g.cats).map((g) => ({ episode: w.number, a: g.a, b: g.b, median: g.b === null, cats: g.cats! }));
+  } catch {
+    now = [];
+  }
+  // The season's last week (lane 6 part 45), when nothing is played after it: the game's own end (its span's: Start a game sets one,
+  // the NFL's Week 17), else its season's once that's known (state.seasonLast). Never the last episode listed: a league's weeks are
+  // added as they near (a real NFL league held 17 of its 18), so the latest isn't the last.
+  let lastWeek: number | null = null;
+  try {
+    const M = StateLogic.MatchupLogic as unknown as { lastOf(s: LeagueState): number | null; playoffsFrom(s: LeagueState, p?: unknown): number | null };
+    const sl = (view as unknown as { seasonLast?: unknown }).seasonLast;
+    if (M.playoffsFrom(view) === null) lastWeek = M.lastOf(view) ?? (Number.isInteger(sl) ? (sl as number) : null);
+  } catch {
+    lastWeek = null;
+  }
+  // The last week next and not begun: who plays whom in it, so what it asks of you is said before it starts (part 63).
+  let ahead: CategoriesView["ahead"];
+  try {
+    const M = StateLogic.MatchupLogic as unknown as { pairsAt(s: LeagueState, n: number): { a: string; b: string | null }[] };
+    if (lastWeek !== null && !now.length && Math.max(0, ...weeks.map((w) => w.episode)) === lastWeek - 1) ahead = { episode: lastWeek, pairs: M.pairsAt(view, lastWeek) };
+  } catch {
+    ahead = undefined;
+  }
+  return { ...base, weeks, ...(now.length ? { now } : {}), ...(lastWeek !== null ? { lastWeek } : {}), ...(ahead?.pairs.length ? { ahead } : {}) };
+}
+
+/**
+ * What the season's last week asks of you (lane 6 part 45, the grid's final state: "what must happen for you to win"), head to head
+ * by categories with nothing after it: the fewest of this week's `n` categories you must take to finish 1st whatever anyone else does
+ * (a record's worth its wins and half its ties; your opponent takes every category you don't, everyone else all `n`). `need` 0: you
+ * have already; null: no number of them does, and then `slip` is who must do badly for you to finish 1st taking them all (empty: 1st
+ * is out of reach). Null before the week's games pair you with anyone.
+ */
+export function seasonStake(records: { id: string; wins: number; ties: number }[], pairs: { a: string; b: string | null }[], me: string, n: number): { need: number | null; slip: string[] } | null {
+  const worth = (r: { wins: number; ties: number }) => r.wins + r.ties / 2;
+  const mine = records.find((r) => r.id === me);
+  const pair = pairs.find((g) => g.a === me || g.b === me);
+  if (!mine || !pair) return null;
+  const opp = pair.a === me ? pair.b : pair.a;
+  const plays = new Set(pairs.flatMap((g) => [g.a, g.b]).filter((x): x is string => !!x));
+  const gain = (r: { id: string }, x: number) => (r.id === opp ? n - x : plays.has(r.id) ? n : 0);
+  for (let x = 0; x <= n; x++) if (records.every((r) => r.id === me || worth(mine) + x > worth(r) + gain(r, x))) return { need: x, slip: [] };
+  // Not in your hands: taking all `n`, can the rest still fall so you finish 1st? Two who play each other share the week's `n` (one of
+  // them gains), the middle's or a bye's anything down to 0. If so, who could still pass you must slip; if not, 1st is out of reach.
+  const top = worth(mine) + n;
+  const of = new Map(records.map((r) => [r.id, worth(r)]));
+  const can = pairs.every((g) => {
+    if (g.a === me || g.b === me) return true;
+    const a = of.get(g.a) ?? 0;
+    if (g.b === null || !of.has(g.b)) return a < top;
+    const b = of.get(g.b)!;
+    for (let y = 0; y <= n; y++) if (a + y < top && b + n - y < top) return true;
+    return false;
+  }) && records.every((r) => r.id === me || (plays.has(r.id) && r.id !== opp) || worth(r) < top);
+  return { need: null, slip: can ? records.filter((r) => r.id !== me && top <= worth(r) + gain(r, n)).map((r) => r.id) : [] };
+}
+
+/** A seat's week in progress as it stands, turned to them (weekFor's shape), or null without one. */
+export function nowFor(v: CategoriesView, playerId: string): (NonNullable<ReturnType<typeof weekFor>> & { episode: number }) | null {
+  const g = (v.now ?? []).find((x) => x.a === playerId || x.b === playerId);
+  if (!g) return null;
+  const w = weekFor({ ...v, weeks: [{ ...g, round: null }] }, playerId, g.episode);
+  return w ? { ...w, episode: g.episode } : null;
 }
 
 /** A seat's latest week played, turned to them (weekFor), or null before any. */
@@ -107,9 +193,16 @@ export function glanceCats(g: { categories?: CategoriesView; table: { playerId: 
   const me = g.table.find((r) => r.you);
   const w = me ? latestFor(v, me.playerId) : null;
   const week = w ? { episode: w.episode, against: w.against ? (names.get(w.against) ?? null) : null, median: w.median, won: w.won, lost: w.lost, tied: w.tied } : null;
+  // This week as it stands (lane 6 part 42): its games' lines so far, never guessed; absent once it's decided or before it begins.
+  const n0 = me ? nowFor(v, me.playerId) : null;
+  const now = n0 ? { episode: n0.episode, against: n0.against ? (names.get(n0.against) ?? null) : null, median: n0.median, won: n0.won, lost: n0.lost, tied: n0.tied } : null;
+  // The season's last week, nothing after it (lane 6 part 45): what this week asks of you.
+  const last = n0 && v.lastWeek === n0.episode ? (v.now ?? []) : !n0 ? v.ahead?.pairs : undefined;
+  const st = last && me ? seasonStake(g.table.filter((r) => r.record).map((r) => ({ id: r.playerId, wins: r.record!.wins, ties: r.record!.ties })), last, me.playerId, n) : undefined;
   const records = [...g.table]
     .filter((r) => r.record)
     .sort((a, b) => a.place - b.place)
     .map((r) => ({ name: r.name, place: r.place, wins: r.record!.wins, losses: r.record!.losses, ties: r.record!.ties, you: r.you, champion: r.record!.champion }));
-  return { by: v.by, n, week, records };
+  const stake = st ? { need: st.need, slip: st.slip.map((id) => names.get(id) ?? id) } : undefined;
+  return { by: v.by, n, week, records, ...(now ? { now } : {}), ...(stake ? { stake } : {}) };
 }
