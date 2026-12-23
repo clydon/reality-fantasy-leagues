@@ -1,7 +1,10 @@
 # The front page's pictures, cut to the size they're drawn at, from what fetch-art.js and cut-art.py left in .ui-atlas/front2 (never committed).
 #   python scripts/front/pictures.py [<show> ...]      (only those, and the casts)
+#   python scripts/front/pictures.py --tv              the list's posters (seed-shows.js fetched them): <show>.small.webp, a bigger one for a show with no
+#                                                      cut-out, a lighter cut-out for a phone (<show>.near.s.webp), and each poster's own light (tv/looks.json)
 # Writes .ui-atlas/front2/a: <show>.near.webp (the person alone, to their edges), <show>.far.webp (what's behind, a phone's width of it), <show>.wide.webp
 # (all of it), <show>.poster.webp, cast/<season>/<name>.webp; and where.json, each near and far as shares of the whole picture.
+import colorsys
 import glob
 import json
 import os
@@ -18,14 +21,17 @@ SHOWS = {
     "loveisland": ("loveisland-p2", (0, 0.2, 1, 1), "loveisland-p0"),
     "dragrace": ("dragrace-p0", (0, 0.165, 1, 0.72), "dragrace-p1"),
     "traitors": ("traitors-b0", (0, 0, 1, 1), "traitors-p1"),
-    "bakeoff": ("bakeoff-b4", (0, 0, 1, 1), "bakeoff-p2"),
+    "bakeoff": ("bakeoff-b0", (0, 0, 1, 0.6), "bakeoff-p0"),
+    "hellskitchen": ("hellskitchen-b2", (0, 0, 1, 1), "hellskitchen-p1"),
+    "maskedsinger": ("maskedsinger-b2", (0, 0, 1, 1), "maskedsinger-p4"),
+    "pitt": ("pitt-b0", (0, 0, 1, 1), "pitt-p2"),
     "severance": ("severance-b3", (0, 0, 1, 1), "severance-p1"),
     "bear": ("bear-b5", (0, 0, 1, 1), "bear-p2"),
     "whitelotus": ("whitelotus-b4", (0, 0, 1, 1), "whitelotus-p3"),
     "belowdeck": ("belowdeck-p2", (0, 0, 1, 0.64), "belowdeck-p1"),
     "bigbrother": ("bigbrother-b0", (0, 0, 1, 1), "bigbrother-p2"),
-    "taskmaster": ("taskmaster-b1", (0, 0, 1, 1), "taskmaster-p0"),
-    "dwts": ("dwts-b2", (0, 0, 1, 1), "dwts-p2"),
+    "taskmaster": ("taskmasteruk-b3", (0, 0, 1, 0.72), "taskmasteruk-p0"),
+    "dwts": ("dwts-b0", (0, 0, 1, 1), "dwts-p0"),
     "bachelor": ("bachelor-b0", (0, 0, 1, 1), "bachelor-p1"),
     "topchef": ("topchef-b4", (0, 0, 1, 1), "topchef-p3"),
     "amazingrace": ("amazingrace-b5", (0, 0, 1, 1), "amazingrace-p3"),
@@ -33,6 +39,41 @@ SHOWS = {
     "loveisblind": (None, None, "loveisblind-p4"),
     "housewives": (None, None, "housewives-p0"),
 }
+
+
+def light(im):
+    """A picture's own light: the strongest colour in it, as a middle one white's read on, a near-black and a pale one."""
+    best, most = (0.6, 0.5), 0
+    seen = {}
+    for r, g, b in im.convert("RGB").resize((60, 60)).getdata():
+        h, l, s = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
+        if 0.12 < l < 0.88 and s > 0.25:
+            seen[round(h * 18) % 18] = seen.get(round(h * 18) % 18, 0) + s
+    if seen:
+        k = max(seen, key=seen.get)
+        best = (k / 18, 0.72)
+    def said(l, s):
+        return "#" + "".join(f"{round(v * 255):02x}" for v in colorsys.hls_to_rgb(best[0], l, s))
+    return {"c": said(0.4, best[1]), "deep": said(0.06, 0.5), "glow": said(0.78, 0.8)}
+
+
+if "--tv" in sys.argv:
+    looks = {}
+    for f in sorted(glob.glob(f"{R}/tv/*.jpg")):
+        k = os.path.basename(f)[:-4]
+        i = Image.open(f)
+        i.draft("RGB", (900, 1300))
+        i = i.convert("RGB")
+        looks[k] = light(i)
+        s = i.copy()
+        s.thumbnail((230, 400), Image.LANCZOS)
+        s.save(f"{A}/{k}.small.webp", quality=70, method=6)
+    json.dump(looks, open(f"{R}/tv/looks.json", "w"), indent=1)
+    for f in glob.glob(f"{A}/*.near.webp"):
+        i = Image.open(f)
+        i.resize((round(i.width * 0.78), round(i.height * 0.78)), Image.LANCZOS).save(f[:-5] + ".s.webp", quality=72, method=6)
+        print(os.path.basename(f), os.path.getsize(f[:-5] + ".s.webp") // 1024, end="  ")
+    sys.exit()
 where = {}
 ONLY = sys.argv[1:]
 if ONLY:

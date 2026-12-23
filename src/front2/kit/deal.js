@@ -81,7 +81,7 @@ export function deal(box, { faces = null, squares, colour, games = GAMES, now = 
   box.classList.add("d-box");
   box.innerHTML = `<svg class="d-lines" aria-hidden="true"></svg><div class="d-heads">${["you", "maya", "dev"].map((p, i) => `<span>${face(p, 34)}<b class="num" data-to="${[31, 24, 19][i]}">0</b></span>`).join("")}</div>`;
   const toks = Array.from({ length: 12 }, (_, i) => {
-    const t = make(`<div class="d-tok"><i class="d-plate"></i><span class="d-who">${faces ? `<img ${now ? `src="${faces[i]}"` : src(faces[i])} alt="">` : pal(i * 7 + (i >> 2))}</span><i class="d-dim"></i><span class="d-sq"><b></b></span><i class="d-back"></i><em class="d-tag cap"></em></div>`);
+    const t = make(`<div class="d-tok"><i class="d-plate"></i><span class="d-who">${faces ? `<img ${now ? `src="${faces[i]}"` : src(faces[i])} alt="">` : ""}${pal(i * 7 + (i >> 2))}</span><i class="d-dim"></i><span class="d-sq"><b></b></span><i class="d-back"></i><em class="d-tag cap"></em></div>`);
     box.append(t);
     const [plate, , dim, sq, back, tag] = t.children;
     return { el: t, plate, dim, sq, back, tag };

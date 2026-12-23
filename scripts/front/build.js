@@ -33,7 +33,7 @@ function build(name) {
   const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + read(name, "style.css"), { loader: "css", minify: true }).code;
   const parts = Object.fromEntries(fs.readdirSync(path.join(SRC, "kit")).filter((f) => f.endsWith(".html")).map((f) => [f.slice(0, -5), read("kit", f)]));
   const fill = (s) => s.replace(/\{\{([\w-]+)\}\}/g, (_, k) => fill(parts[k] ?? `(${k})`));
-  const page = fill(read(name, "page.html"));
+  const page = fill(read(name, "page.html")).replace("/*shows*/", () => JSON.stringify(JSON.parse(read("shows.json"))).replace(/</g, "\\u003c"));
   const html = page.replace("/*css*/", () => css).replace("/*js*/", () => js.replace(/<\/script/g, "<\\/script"));
   const files = new Set([...html.matchAll(/\b(a\/[\w./-]+\.(?:webp|svg|woff2|jpg|json))/g)].map((m) => m[1]));
   // The couch, whose faces are put together by name.
@@ -46,8 +46,10 @@ function build(name) {
   let bytes = 0;
   for (const f of files) {
     const src = from(f);
-    if (!src) {
-      console.log(`${name}: no ${f}`);
+    // (One written as the PC ran out of memory is there, and empty.)
+    if (!src || !fs.statSync(src).size) {
+      console.log(`${name}: ${src ? "nothing in" : "no"} ${f}`);
+      process.exitCode = 1;
       continue;
     }
     fs.mkdirSync(path.dirname(path.join(out, f)), { recursive: true });

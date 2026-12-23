@@ -1,0 +1,2798 @@
+{
+ "v": 1,
+ "made": "2026-12-23",
+ "shows": [
+  {
+   "key": "dragrace",
+   "name": "Drag Race",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 18,
+     "from": "2026-01-02",
+     "to": "2026-04-17"
+    },
+    {
+     "n": 19,
+     "from": "2027-01-08",
+     "dates": [
+      "2027-01-08"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/dragrace.small.webp",
+    "near": "a/dragrace.near.s.webp",
+    "nearWide": "a/dragrace.near.webp",
+    "far": "a/dragrace.far.webp",
+    "wide": "a/dragrace.wide.webp",
+    "size": [
+     1298,
+     1080
+    ],
+    "at": [
+     0.1695,
+     0.0361,
+     0.5254,
+     0.9639
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#e6249b",
+    "deep": "#1c0420",
+    "glow": "#c59bff"
+   },
+   "lines": [
+    "Drag",
+    "Race"
+   ],
+   "who": "queens",
+   "one": "queen",
+   "ask": "Who sashays away?",
+   "gone": "Sashayed away",
+   "score": [
+    [
+     "+5",
+     "Wins the challenge"
+    ],
+    [
+     "+4",
+     "Wins the lip sync"
+    ],
+    [
+     "+3",
+     "A reveal on the runway"
+    ],
+    [
+     "+1",
+     "A read that lands"
+    ],
+    [
+     "−2",
+     "In the bottom two"
+    ]
+   ],
+   "bingo": [
+    "A death drop",
+    "A wig comes off",
+    "Tears at the mirror",
+    "“Shantay, you stay”",
+    "A judge gasps",
+    "A read",
+    "Glue where it shouldn’t be",
+    "A reveal",
+    "“Amen!”"
+   ],
+   "say": [
+    "Rank the queens each week. Closest to the judges wins",
+    "Second panel",
+    "Rank them · closest to the judges"
+   ],
+   "chat": [
+    [
+     "riley",
+     9,
+     "that is a CURTAIN"
+    ],
+    [
+     "r",
+     13,
+     "she sewed that in two hours and it shows"
+    ],
+    [
+     "maya",
+     26,
+     "gagged. gagged!!"
+    ],
+    [
+     "dev",
+     38,
+     "lip sync for your LIFE"
+    ],
+    [
+     "r",
+     39,
+     "nobody is safe from this song"
+    ],
+    [
+     "riley",
+     43,
+     "she did NOT just take that off"
+    ]
+   ]
+  },
+  {
+   "key": "traitors",
+   "name": "The Traitors",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-01-08",
+     "to": "2026-02-26"
+    },
+    {
+     "n": 5,
+     "from": "2026-09-17",
+     "to": "2026-11-19"
+    },
+    {
+     "n": 6,
+     "from": "2027-01-14",
+     "dates": [
+      "2027-01-14",
+      "2027-01-21",
+      "2027-01-28",
+      "2027-02-04",
+      "2027-02-11",
+      "2027-02-18",
+      "2027-02-25",
+      "2027-03-04",
+      "2027-03-11",
+      "2027-03-18"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/traitors.small.webp",
+    "near": "a/traitors.near.s.webp",
+    "nearWide": "a/traitors.near.webp",
+    "far": "a/traitors.far.webp",
+    "wide": "a/traitors.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.4688,
+     0.087,
+     0.4927,
+     0.913
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#b3202c",
+    "deep": "#140607",
+    "glow": "#e39a4a"
+   },
+   "lines": [
+    "The",
+    "Traitors"
+   ],
+   "who": "players",
+   "one": "player",
+   "ask": "Who’s murdered tonight?",
+   "gone": "Murdered",
+   "score": [
+    [
+     "+5",
+     "Banishes a Traitor"
+    ],
+    [
+     "+4",
+     "Wins a shield"
+    ],
+    [
+     "+2",
+     "Is right at the round table"
+    ],
+    [
+     "+1",
+     "“I’m a Faithful”"
+    ],
+    [
+     "−6",
+     "Murdered in plain sight"
+    ]
+   ],
+   "bingo": [
+    "“I’m 100% Faithful”",
+    "The wrong one goes",
+    "A knowing look",
+    "A dramatic cape",
+    "Late to breakfast",
+    "A shield",
+    "“Turret”",
+    "Somebody whispers",
+    "A theory on a napkin"
+   ],
+   "say": [
+    "Two of us are secretly traitors and want the others’ picks to lose",
+    "Secret Traitors",
+    "Pick three · two of you are lying"
+   ],
+   "chat": [
+    [
+     "dev",
+     6,
+     "count the chairs at breakfast"
+    ],
+    [
+     "r",
+     10,
+     "that cape has its own agent"
+    ],
+    [
+     "maya",
+     24,
+     "he’s SO lying"
+    ],
+    [
+     "riley",
+     31,
+     "why would you say that out loud"
+    ],
+    [
+     "r",
+     32,
+     "faithfuls doing the traitors’ job again"
+    ],
+    [
+     "dev",
+     47,
+     "WRONG. ONE."
+    ]
+   ]
+  },
+  {
+   "key": "survivor",
+   "name": "Survivor",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 50,
+     "from": "2026-02-25",
+     "to": "2026-05-20"
+    },
+    {
+     "n": 51,
+     "from": "2026-09-23",
+     "to": "2026-12-16"
+    },
+    {
+     "n": 52,
+     "from": "2027-02-24",
+     "dates": [
+      "2027-02-24",
+      "2027-03-03"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/survivor.small.webp",
+    "near": "a/survivor.near.s.webp",
+    "nearWide": "a/survivor.near.webp",
+    "far": "a/survivor.far.webp",
+    "wide": "a/survivor.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.3568,
+     0.0537,
+     0.3151,
+     0.9463
+    ],
+    "over": 0.02
+   },
+   "look": {
+    "c": "#e0561f",
+    "deep": "#1a0c08",
+    "glow": "#ff8a3c"
+   },
+   "lines": [
+    "Survivor"
+   ],
+   "who": "castaways",
+   "one": "castaway",
+   "ask": "Who’s voted out?",
+   "gone": "Voted out",
+   "score": [
+    [
+     "+5",
+     "Finds an idol"
+    ],
+    [
+     "+4",
+     "Wins immunity"
+    ],
+    [
+     "+3",
+     "Makes a big move"
+    ],
+    [
+     "+1",
+     "Cries on camera"
+    ],
+    [
+     "−6",
+     "Voted out"
+    ]
+   ],
+   "bingo": [
+    "“Blindside”",
+    "A fake idol",
+    "Rain at camp",
+    "“Dig deep”",
+    "Rice runs low",
+    "Somebody cries",
+    "A secret trip",
+    "Whispers at the well",
+    "Torch snuffed"
+   ],
+   "say": [
+    "Pick three people each. Whoever’s team scores the least is out every week",
+    "Last one standing",
+    "Pick three · lowest is out each week"
+   ],
+   "chat": [
+    [
+     "maya",
+     12,
+     "that shelter is not surviving the night"
+    ],
+    [
+     "r",
+     14,
+     "he’s looking for an idol in front of everybody"
+    ],
+    [
+     "dev",
+     21,
+     "DIG DEEP. drink"
+    ],
+    [
+     "riley",
+     33,
+     "oh no. oh no no no"
+    ],
+    [
+     "r",
+     34,
+     "I have never been this stressed about rice"
+    ],
+    [
+     "maya",
+     41,
+     "I KNEW IT"
+    ]
+   ],
+   "cast": [
+    "a/cast/survivor-49/savannah-louie.webp",
+    "a/cast/survivor-49/jawan-pitts.webp",
+    "a/cast/survivor-49/sophi-balerdi.webp",
+    "a/cast/survivor-49/steven-ramm.webp",
+    "a/cast/survivor-49/mc-chukwujekwu.webp",
+    "a/cast/survivor-49/alex-moore.webp",
+    "a/cast/survivor-49/rizo-velovic.webp",
+    "a/cast/survivor-49/kristina-mills.webp",
+    "a/cast/survivor-49/nate-moore.webp",
+    "a/cast/survivor-49/sage-ahrens-nichols.webp",
+    "a/cast/survivor-49/jason-treul.webp",
+    "a/cast/survivor-49/shannon-fairweather.webp"
+   ]
+  },
+  {
+   "key": "bakeoff",
+   "name": "Bake Off",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 17,
+     "from": "2026-09-22",
+     "to": "2026-11-24"
+    }
+   ],
+   "art": {
+    "poster": "a/bakeoff.small.webp",
+    "near": "a/bakeoff.near.s.webp",
+    "nearWide": "a/bakeoff.near.webp",
+    "far": "a/bakeoff.far.webp",
+    "wide": "a/bakeoff.wide.webp",
+    "size": [
+     3200,
+     1080
+    ],
+    "at": [
+     0.0684,
+     0.0463,
+     0.8497,
+     0.9537
+    ],
+    "over": 0.1
+   },
+   "look": {
+    "c": "#3f9a4a",
+    "deep": "#0a1a10",
+    "glow": "#ffd27a"
+   },
+   "lines": [
+    "Bake",
+    "Off"
+   ],
+   "who": "bakers",
+   "one": "baker",
+   "ask": "Who leaves the tent?",
+   "gone": "Left the tent",
+   "score": [
+    [
+     "+5",
+     "Star Baker"
+    ],
+    [
+     "+4",
+     "Wins the technical"
+    ],
+    [
+     "+6",
+     "A Hollywood handshake"
+    ],
+    [
+     "+1",
+     "Bakes it again from scratch"
+    ],
+    [
+     "−2",
+     "Raw in the middle"
+    ]
+   ],
+   "bingo": [
+    "A soggy bottom",
+    "Something falls",
+    "“Claggy”",
+    "A handshake",
+    "Rain on the tent",
+    "Ice cream won’t set",
+    "“On your marks”",
+    "Tears by the oven",
+    "Too much lavender"
+   ],
+   "say": [
+    "Guess the technical’s order each week. Closest wins",
+    "The technical",
+    "Put them in order · closest wins"
+   ],
+   "chat": [
+    [
+     "maya",
+     7,
+     "that is not a biscuit"
+    ],
+    [
+     "r",
+     15,
+     "he’s gone near the freezer. never go near the freezer"
+    ],
+    [
+     "riley",
+     22,
+     "it’s leaning"
+    ],
+    [
+     "dev",
+     23,
+     "IT’S LEANING"
+    ],
+    [
+     "r",
+     24,
+     "I can’t watch and I am watching"
+    ],
+    [
+     "maya",
+     49,
+     "protect them all"
+    ]
+   ]
+  },
+  {
+   "key": "severance",
+   "name": "Severance",
+   "kind": "drama",
+   "seasons": [],
+   "art": {
+    "poster": "a/severance.small.webp",
+    "near": "a/severance.near.s.webp",
+    "nearWide": "a/severance.near.webp",
+    "far": "a/severance.far.webp",
+    "wide": "a/severance.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.2146,
+     0.15,
+     0.4974,
+     0.85
+    ],
+    "over": -0.17
+   },
+   "look": {
+    "c": "#1f7f73",
+    "deep": "#04161a",
+    "glow": "#a8e6d6"
+   },
+   "lines": [
+    "Severance"
+   ],
+   "who": "innies",
+   "one": "innie",
+   "ask": "Who breaks a rule first?",
+   "gone": "Sent to the break room",
+   "score": [
+    [
+     "+5",
+     "Breaks a company rule"
+    ],
+    [
+     "+3",
+     "A smile that isn’t one"
+    ],
+    [
+     "+3",
+     "Runs down a corridor"
+    ],
+    [
+     "+1",
+     "A perk is handed out"
+    ],
+    [
+     "−2",
+     "Sent to the break room"
+    ]
+   ],
+   "bingo": [
+    "A long white hall",
+    "An elevator ding",
+    "A strange painting",
+    "Someone says “work-life”",
+    "The numbers look scary",
+    "A party nobody wanted",
+    "A goat, somehow",
+    "Two people in one",
+    "Snow"
+   ],
+   "say": [
+    "Everyone writes one theory a week. Right ones pay double the earlier you called it",
+    "Called it",
+    "One theory a week · early pays double"
+   ],
+   "chat": [
+    [
+     "dev",
+     5,
+     "the hallway music is doing it again"
+    ],
+    [
+     "r",
+     17,
+     "pause at the painting. just pause"
+    ],
+    [
+     "maya",
+     28,
+     "never trust a man that cheerful"
+    ],
+    [
+     "riley",
+     36,
+     "WHAT"
+    ],
+    [
+     "r",
+     37,
+     "what"
+    ],
+    [
+     "dev",
+     45,
+     "I need a week to think about that"
+    ]
+   ]
+  },
+  {
+   "key": "nfl",
+   "name": "The Big Game",
+   "kind": "sport",
+   "lines": [
+    "The Big",
+    "Game"
+   ],
+   "seasons": [
+    {
+     "from": "2026-09-10",
+     "dates": [
+      "2026-12-20",
+      "2026-12-27",
+      "2027-01-03",
+      "2027-01-10",
+      "2027-01-17",
+      "2027-01-24",
+      "2027-01-31",
+      "2027-02-07",
+      "2027-02-14"
+     ]
+    }
+   ],
+   "art": {
+    "far": "a/night-football.webp",
+    "wide": "a/night-football.webp"
+   },
+   "look": {
+    "c": "#2f7d3a",
+    "deep": "#06120c",
+    "glow": "#d9f27a"
+   }
+  },
+  {
+   "key": "loveisland",
+   "name": "Love Island",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 8,
+     "from": "2026-06-02",
+     "to": "2026-08-31"
+    }
+   ],
+   "art": {
+    "poster": "a/loveisland.small.webp",
+    "near": "a/loveisland.near.s.webp",
+    "nearWide": "a/loveisland.near.webp",
+    "far": "a/loveisland.far.webp",
+    "wide": "a/loveisland.wide.webp",
+    "size": [
+     1012,
+     1080
+    ],
+    "at": [
+     0.0573,
+     0.0333,
+     0.8903,
+     0.9667
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#ff2f86",
+    "deep": "#2a0418",
+    "glow": "#ffb04a"
+   },
+   "lines": [
+    "Love",
+    "Island"
+   ],
+   "who": "islanders",
+   "one": "islander",
+   "ask": "Who’s dumped?",
+   "gone": "Dumped",
+   "score": [
+    [
+     "+5",
+     "Picked first at a recoupling"
+    ],
+    [
+     "+4",
+     "A kiss, not in a game"
+    ],
+    [
+     "+3",
+     "Pulled for a chat"
+    ],
+    [
+     "+1",
+     "“My type on paper”"
+    ],
+    [
+     "−6",
+     "Dumped from the island"
+    ]
+   ],
+   "bingo": [
+    "“I’ve got a text!”",
+    "A bombshell",
+    "“Pull you for a chat?”",
+    "Slow-mo walk-in",
+    "Tears by the pool",
+    "The Hideaway",
+    "“It is what it is”",
+    "A kissing game",
+    "Heads turn"
+   ],
+   "say": [
+    "Pick a couple. You’re out when they are",
+    "Till they part",
+    "Pick a couple · out when they’re out"
+   ],
+   "chat": [
+    [
+     "maya",
+     8,
+     "he said he’s ‘open’. he’s open"
+    ],
+    [
+     "r",
+     11,
+     "the walk-in music has never been this loud"
+    ],
+    [
+     "dev",
+     19,
+     "I’VE GOT A TEXT"
+    ],
+    [
+     "riley",
+     27,
+     "not at the fire pit. not tonight"
+    ],
+    [
+     "r",
+     28,
+     "my group chat is in ruins"
+    ],
+    [
+     "maya",
+     44,
+     "recouple her IMMEDIATELY"
+    ]
+   ]
+  },
+  {
+   "key": "hellskitchen",
+   "name": "Hell’s Kitchen",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 24,
+     "from": "2025-09-25",
+     "to": "2026-01-22"
+    },
+    {
+     "n": 25,
+     "from": "2026-09-24",
+     "dates": [
+      "2027-01-14",
+      "2027-01-21",
+      "2027-01-28",
+      "2027-02-04",
+      "2027-02-11"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/hellskitchen.small.webp",
+    "near": "a/hellskitchen.near.s.webp",
+    "nearWide": "a/hellskitchen.near.webp",
+    "far": "a/hellskitchen.far.webp",
+    "wide": "a/hellskitchen.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.4484,
+     0,
+     0.5516,
+     1
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#c0271c",
+    "deep": "#170503",
+    "glow": "#ffb14a"
+   },
+   "lines": [
+    "Hell’s",
+    "Kitchen"
+   ],
+   "who": "chefs",
+   "one": "chef",
+   "ask": "Who hands in the jacket?",
+   "gone": "Jacket off",
+   "score": [
+    [
+     "+5",
+     "Runs the pass and lives"
+    ],
+    [
+     "+4",
+     "Wins the challenge"
+    ],
+    [
+     "+3",
+     "“Yes, chef!” and means it"
+    ],
+    [
+     "+1",
+     "Saves a wellington"
+    ],
+    [
+     "−2",
+     "Raw. In the middle"
+    ]
+   ],
+   "bingo": [
+    "“It’s RAW!”",
+    "Out of the kitchen",
+    "A wellington",
+    "Scallops, again",
+    "Someone hides a pan",
+    "“Yes, chef!”",
+    "A punishment",
+    "Tables walk out",
+    "A long stare"
+   ],
+   "say": [
+    "Everyone gets one chef out of a hat. Yours goes home, you make dinner",
+    "Chef’s hat",
+    "One each, at random · loser cooks"
+   ],
+   "chat": [
+    [
+     "dev",
+     5,
+     "it’s raw. it’s always raw"
+    ],
+    [
+     "r",
+     12,
+     "he hid the pan. HE HID THE PAN"
+    ],
+    [
+     "maya",
+     21,
+     "all of you, get OUT"
+    ],
+    [
+     "riley",
+     30,
+     "I’d cry in the walk-in too"
+    ],
+    [
+     "r",
+     31,
+     "that scallop had a family"
+    ],
+    [
+     "dev",
+     43,
+     "jacket. now."
+    ]
+   ]
+  },
+  {
+   "key": "maskedsinger",
+   "name": "The Masked Singer",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 14,
+     "from": "2026-01-07",
+     "to": "2026-04-01"
+    },
+    {
+     "n": 15,
+     "from": "2027-01-06",
+     "dates": [
+      "2027-01-06",
+      "2027-01-13",
+      "2027-01-20",
+      "2027-01-27",
+      "2027-02-03",
+      "2027-02-10",
+      "2027-02-17",
+      "2027-02-24",
+      "2027-03-03",
+      "2027-03-10",
+      "2027-03-17",
+      "2027-03-24",
+      "2027-03-31"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/maskedsinger.small.webp",
+    "near": "a/maskedsinger.near.s.webp",
+    "nearWide": "a/maskedsinger.near.webp",
+    "far": "a/maskedsinger.far.webp",
+    "wide": "a/maskedsinger.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.3151,
+     0.112,
+     0.6849,
+     0.888
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#e0561c",
+    "deep": "#1b0816",
+    "glow": "#ffc58a"
+   },
+   "lines": [
+    "The Masked",
+    "Singer"
+   ],
+   "who": "masks",
+   "one": "mask",
+   "ask": "Who’s under there?",
+   "gone": "Unmasked",
+   "score": [
+    [
+     "+5",
+     "Named before the clues"
+    ],
+    [
+     "+4",
+     "Named by the second clue"
+    ],
+    [
+     "+3",
+     "Brings the house down"
+    ],
+    [
+     "+1",
+     "A prop nobody can explain"
+    ],
+    [
+     "−2",
+     "The judges say a movie star"
+    ]
+   ],
+   "bingo": [
+    "A wild guess",
+    "A clue in a clue",
+    "“Take it off!”",
+    "A key change",
+    "The head won’t come off",
+    "A judge is sure",
+    "A judge is wrong",
+    "Confetti",
+    "Somebody’s dad"
+   ],
+   "say": [
+    "Everybody names a face for every mask. The earlier you’re right, the more it’s worth",
+    "Under there",
+    "Name them all · early pays most"
+   ],
+   "chat": [
+    [
+     "maya",
+     6,
+     "that is a professional"
+    ],
+    [
+     "r",
+     11,
+     "it’s the same guess every season"
+    ],
+    [
+     "dev",
+     19,
+     "I know that laugh"
+    ],
+    [
+     "riley",
+     28,
+     "I KNOW THAT LAUGH"
+    ],
+    [
+     "r",
+     29,
+     "it is never the movie star"
+    ],
+    [
+     "maya",
+     44,
+     "no. NO. him??"
+    ]
+   ]
+  },
+  {
+   "key": "pitt",
+   "name": "The Pitt",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-01-08",
+     "to": "2026-04-16"
+    },
+    {
+     "n": 3,
+     "from": "2027-01-07",
+     "dates": [
+      "2027-01-07"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/pitt.small.webp",
+    "near": "a/pitt.near.s.webp",
+    "nearWide": "a/pitt.near.webp",
+    "far": "a/pitt.far.webp",
+    "wide": "a/pitt.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.3521,
+     0.0935,
+     0.6458,
+     0.9065
+    ],
+    "over": -0.1
+   },
+   "look": {
+    "c": "#2c7f8c",
+    "deep": "#06151a",
+    "glow": "#ffe05a"
+   },
+   "lines": [
+    "The",
+    "Pitt"
+   ],
+   "who": "doctors",
+   "one": "doctor",
+   "ask": "Who loses their cool first?",
+   "gone": "Sent home",
+   "score": [
+    [
+     "+5",
+     "Gets it before the scan does"
+    ],
+    [
+     "+3",
+     "Says the hard thing kindly"
+    ],
+    [
+     "+3",
+     "Eats an actual meal"
+    ],
+    [
+     "+1",
+     "Runs"
+    ],
+    [
+     "−2",
+     "Snaps at a student"
+    ]
+   ],
+   "bingo": [
+    "The waiting room’s full",
+    "A student goes pale",
+    "No beds",
+    "A family in the hall",
+    "Somebody runs",
+    "Coffee, cold",
+    "A bad pun",
+    "An hour’s gone",
+    "Hands, washed hard"
+   ],
+   "say": [
+    "Pick one doctor each. A point every time yours gets it right",
+    "On shift",
+    "One doctor each · a point when they’re right"
+   ],
+   "chat": [
+    [
+     "riley",
+     4,
+     "one hour. it’s been ONE hour"
+    ],
+    [
+     "r",
+     13,
+     "somebody give that man a chair"
+    ],
+    [
+     "maya",
+     22,
+     "she knew. she KNEW"
+    ],
+    [
+     "dev",
+     34,
+     "I’ve stopped breathing"
+    ],
+    [
+     "r",
+     35,
+     "same. all of us"
+    ],
+    [
+     "riley",
+     50,
+     "I need to lie down"
+    ]
+   ]
+  },
+  {
+   "key": "taskmaster",
+   "name": "Taskmaster",
+   "kind": "comedy",
+   "seasons": [
+    {
+     "n": 21,
+     "from": "2026-04-09",
+     "to": "2026-06-11"
+    },
+    {
+     "n": 22,
+     "from": "2026-09-03",
+     "to": "2026-11-05"
+    }
+   ],
+   "art": {
+    "poster": "a/taskmaster.small.webp",
+    "near": "a/taskmaster.near.s.webp",
+    "nearWide": "a/taskmaster.near.webp",
+    "far": "a/taskmaster.far.webp",
+    "wide": "a/taskmaster.wide.webp",
+    "size": [
+     2665,
+     1080
+    ],
+    "at": [
+     0.1006,
+     0.0407,
+     0.8158,
+     0.9593
+    ],
+    "over": -0.02
+   },
+   "look": {
+    "c": "#b0202a",
+    "deep": "#1a0507",
+    "glow": "#ffb870"
+   },
+   "lines": [
+    "Task",
+    "master"
+   ],
+   "who": "comedians",
+   "one": "comedian",
+   "ask": "Who comes last?",
+   "gone": "Last",
+   "score": [
+    [
+     "+5",
+     "Wins a task"
+    ],
+    [
+     "+3",
+     "Breaks a prop"
+    ],
+    [
+     "+3",
+     "Reads the rules again, too late"
+    ],
+    [
+     "+1",
+     "Argues with the scores"
+    ],
+    [
+     "−2",
+     "Disqualified"
+    ]
+   ],
+   "bingo": [
+    "Disqualified",
+    "“All the information’s on the task”",
+    "A potato",
+    "Somebody sprints",
+    "Wet, for no reason",
+    "A lie",
+    "An odd hat",
+    "Five points for nothing",
+    "The shed"
+   ],
+   "say": [
+    "Each week one of us sets the rest a task. The setter gives out the points",
+    "Your own tasks",
+    "Take turns setting it · the setter scores"
+   ],
+   "chat": [
+    [
+     "dev",
+     6,
+     "just read it AGAIN"
+    ],
+    [
+     "r",
+     13,
+     "the potato is right there"
+    ],
+    [
+     "maya",
+     20,
+     "five points. he should get five points"
+    ],
+    [
+     "riley",
+     34,
+     "why is everyone wet"
+    ],
+    [
+     "r",
+     35,
+     "an outrage. a stitch-up"
+    ],
+    [
+     "dev",
+     41,
+     "I’d have done it in ten seconds"
+    ]
+   ]
+  },
+  {
+   "key": "belowdeck",
+   "name": "Below Deck",
+   "kind": "reality",
+   "seasons": [
+    {
+     "n": 13,
+     "from": "2026-10-12",
+     "dates": [
+      "2026-12-14",
+      "2026-12-21",
+      "2026-12-28",
+      "2027-01-04",
+      "2027-01-11",
+      "2027-01-18",
+      "2027-01-25"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/belowdeck.small.webp",
+    "near": "a/belowdeck.near.s.webp",
+    "nearWide": "a/belowdeck.near.webp",
+    "far": "a/belowdeck.far.webp",
+    "wide": "a/belowdeck.wide.webp",
+    "size": [
+     1265,
+     1080
+    ],
+    "at": [
+     0,
+     0,
+     1,
+     1
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#1d86c9",
+    "deep": "#041524",
+    "glow": "#ffcf5c"
+   },
+   "lines": [
+    "Below",
+    "Deck"
+   ],
+   "who": "crew",
+   "one": "crew member",
+   "ask": "Who gets sent home?",
+   "gone": "Sent home",
+   "score": [
+    [
+     "+5",
+     "The guests cry when they leave"
+    ],
+    [
+     "+4",
+     "Saves the dinner"
+    ],
+    [
+     "+3",
+     "A crew romance"
+    ],
+    [
+     "+1",
+     "Drops something in the sea"
+    ],
+    [
+     "−6",
+     "Sent home"
+    ]
+   ],
+   "bingo": [
+    "An impossible order",
+    "The anchor slips",
+    "Late for the shift",
+    "A theme night",
+    "Laundry, everywhere",
+    "“Copy that”",
+    "A slide goes up",
+    "Tears in a cabin",
+    "The tip"
+   ],
+   "say": [
+    "Guess the tip every charter. Closest wins the pot",
+    "The tip",
+    "Guess it · closest takes the pot"
+   ],
+   "chat": [
+    [
+     "dev",
+     3,
+     "ten courses. TEN"
+    ],
+    [
+     "r",
+     16,
+     "the preference sheet should be a crime"
+    ],
+    [
+     "riley",
+     23,
+     "he’s asleep. he’s on watch and he’s asleep"
+    ],
+    [
+     "maya",
+     35,
+     "that tip is an insult"
+    ],
+    [
+     "r",
+     36,
+     "count it again"
+    ],
+    [
+     "dev",
+     42,
+     "captain’s face. the captain’s FACE"
+    ]
+   ]
+  },
+  {
+   "key": "bear",
+   "name": "The Bear",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 5,
+     "from": "2026-06-25",
+     "to": "2026-06-25"
+    }
+   ],
+   "art": {
+    "poster": "a/bear.small.webp",
+    "near": "a/bear.near.s.webp",
+    "nearWide": "a/bear.near.webp",
+    "far": "a/bear.far.webp",
+    "wide": "a/bear.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.0172,
+     0.0954,
+     0.7911,
+     0.9046
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#2d5bd0",
+    "deep": "#060d24",
+    "glow": "#8fb4ff"
+   },
+   "lines": [
+    "The",
+    "Bear"
+   ],
+   "who": "people in that kitchen",
+   "one": "cook",
+   "ask": "Who loses it first?",
+   "gone": "Walked out",
+   "score": [
+    [
+     "+5",
+     "A perfect plate"
+    ],
+    [
+     "+3",
+     "“Yes, chef!”"
+    ],
+    [
+     "+3",
+     "Says sorry and means it"
+    ],
+    [
+     "+1",
+     "“Corner!”"
+    ],
+    [
+     "−2",
+     "Walks into the fridge to scream"
+    ]
+   ],
+   "bingo": [
+    "“Corner!”",
+    "“Heard”",
+    "Something burns",
+    "Clock close-up",
+    "A guest star",
+    "A phone nobody answers",
+    "Somebody cries",
+    "A perfect fork",
+    "Tape, cut straight"
+   ],
+   "say": [
+    "Bingo, but the first one to shout ‘yes chef’ gets a free square",
+    "Yes, chef",
+    "Bingo · a free square for the quickest"
+   ],
+   "chat": [
+    [
+     "riley",
+     4,
+     "my heart rate. already"
+    ],
+    [
+     "r",
+     9,
+     "one shot. they did it in one shot"
+    ],
+    [
+     "dev",
+     18,
+     "HEARD"
+    ],
+    [
+     "maya",
+     29,
+     "somebody hug him"
+    ],
+    [
+     "r",
+     30,
+     "nobody hug him he’s holding a knife"
+    ],
+    [
+     "riley",
+     41,
+     "ok now I’m hungry"
+    ]
+   ]
+  },
+  {
+   "key": "whitelotus",
+   "name": "The White Lotus",
+   "kind": "drama",
+   "seasons": [],
+   "art": {
+    "poster": "a/whitelotus.small.webp",
+    "near": "a/whitelotus.near.s.webp",
+    "nearWide": "a/whitelotus.near.webp",
+    "far": "a/whitelotus.far.webp",
+    "wide": "a/whitelotus.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0,
+     0.0194,
+     0.9812,
+     0.9806
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#c9632c",
+    "deep": "#1d0f08",
+    "glow": "#ffd58a"
+   },
+   "lines": [
+    "The White",
+    "Lotus"
+   ],
+   "who": "guests",
+   "one": "guest",
+   "ask": "Who won’t check out?",
+   "gone": "Checked out",
+   "score": [
+    [
+     "+5",
+     "Ruins a dinner"
+    ],
+    [
+     "+4",
+     "Lies to their husband"
+    ],
+    [
+     "+3",
+     "Snaps at the staff"
+    ],
+    [
+     "+1",
+     "A long look at the sea"
+    ],
+    [
+     "−6",
+     "Doesn’t check out"
+    ]
+   ],
+   "bingo": [
+    "A long look at the sea",
+    "A drink before noon",
+    "An animal, staring",
+    "“We’re very private people”",
+    "Someone’s phone, read",
+    "A bad massage",
+    "Money, mentioned",
+    "A boat",
+    "That music"
+   ],
+   "say": [
+    "Everyone picks who doesn’t make it. Change it any week but it pays less",
+    "Checking out",
+    "Name one · the sooner, the more it pays"
+   ],
+   "chat": [
+    [
+     "maya",
+     6,
+     "everyone here is terrible. I love them"
+    ],
+    [
+     "r",
+     12,
+     "the monkey knows"
+    ],
+    [
+     "dev",
+     25,
+     "do NOT get on the boat"
+    ],
+    [
+     "riley",
+     40,
+     "she got on the boat"
+    ],
+    [
+     "r",
+     41,
+     "she got on the boat."
+    ],
+    [
+     "maya",
+     52,
+     "that music should be illegal"
+    ]
+   ]
+  },
+  {
+   "key": "dwts",
+   "name": "Dancing with the Stars",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 35,
+     "from": "2026-09-15",
+     "to": "2026-11-24"
+    }
+   ],
+   "art": {
+    "poster": "a/dwts.small.webp",
+    "near": "a/dwts.near.s.webp",
+    "nearWide": "a/dwts.near.webp",
+    "far": "a/dwts.far.webp",
+    "wide": "a/dwts.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.6057,
+     0.3509,
+     0.2755,
+     0.6491
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#8b33c9",
+    "deep": "#14061f",
+    "glow": "#ffc9f2"
+   },
+   "lines": [
+    "Dancing",
+    "with the Stars"
+   ],
+   "who": "couples",
+   "one": "couple",
+   "ask": "Who’s going home?",
+   "gone": "Eliminated",
+   "score": [
+    [
+     "+5",
+     "A perfect score"
+    ],
+    [
+     "+4",
+     "Top of the board"
+    ],
+    [
+     "+3",
+     "A lift"
+    ],
+    [
+     "+1",
+     "Cries before the music starts"
+    ],
+    [
+     "−6",
+     "Eliminated"
+    ]
+   ],
+   "bingo": [
+    "A perfect ten",
+    "A wardrobe slip",
+    "Tears",
+    "A lift",
+    "“This journey”",
+    "Boos for a judge",
+    "Glitter, everywhere",
+    "A shirt comes off",
+    "Theme night"
+   ],
+   "say": [
+    "Be the fourth judge. Closest to the real scores each dance wins",
+    "Fourth judge",
+    "Score every dance · closest wins"
+   ],
+   "chat": [
+    [
+     "maya",
+     9,
+     "a SEVEN?"
+    ],
+    [
+     "r",
+     18,
+     "robbed. in front of the whole country"
+    ],
+    [
+     "riley",
+     27,
+     "I’m crying at a foxtrot"
+    ],
+    [
+     "dev",
+     39,
+     "that lift!!!"
+    ],
+    [
+     "r",
+     40,
+     "ten. ten. where’s the other ten"
+    ],
+    [
+     "maya",
+     55,
+     "vote vote vote"
+    ]
+   ]
+  },
+  {
+   "key": "amazingrace",
+   "name": "The Amazing Race",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 39,
+     "from": "2026-09-30",
+     "to": "2026-12-09"
+    }
+   ],
+   "art": {
+    "poster": "a/amazingrace.small.webp",
+    "near": "a/amazingrace.near.s.webp",
+    "nearWide": "a/amazingrace.near.webp",
+    "far": "a/amazingrace.far.webp",
+    "wide": "a/amazingrace.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.4458,
+     0.0037,
+     0.3641,
+     0.9963
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#1f8fc4",
+    "deep": "#04141f",
+    "glow": "#ffd23e"
+   },
+   "lines": [
+    "The Amazing",
+    "Race"
+   ],
+   "who": "teams",
+   "one": "team",
+   "ask": "Who’s last to the mat?",
+   "gone": "Eliminated",
+   "score": [
+    [
+     "+5",
+     "First to the mat"
+    ],
+    [
+     "+4",
+     "Makes up three places"
+    ],
+    [
+     "+3",
+     "Aces a roadblock"
+    ],
+    [
+     "+1",
+     "Fights over a map"
+    ],
+    [
+     "−6",
+     "Last to the mat"
+    ]
+   ],
+   "bingo": [
+    "A wrong turn",
+    "“Go go go!”",
+    "A taxi won’t start",
+    "Eats something awful",
+    "Fights over a map",
+    "Heights",
+    "A missed clue",
+    "A dance, taught fast",
+    "To the mat"
+   ],
+   "say": [
+    "Draft a team each. Points for the place they land in every week",
+    "First to the mat",
+    "Draft a team · points for each place"
+   ],
+   "chat": [
+    [
+     "maya",
+     7,
+     "the clue is BEHIND YOU"
+    ],
+    [
+     "r",
+     19,
+     "read. the. clue."
+    ],
+    [
+     "dev",
+     26,
+     "that taxi is not going there"
+    ],
+    [
+     "riley",
+     33,
+     "run run run run"
+    ],
+    [
+     "r",
+     34,
+     "photo finish on foot. amazing"
+    ],
+    [
+     "maya",
+     42,
+     "I’d be out on day one"
+    ]
+   ]
+  },
+  {
+   "key": "bigbrother",
+   "name": "Big Brother",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 28,
+     "from": "2026-07-09",
+     "to": "2026-10-01"
+    }
+   ],
+   "art": {
+    "poster": "a/bigbrother.small.webp",
+    "near": "a/bigbrother.near.s.webp",
+    "nearWide": "a/bigbrother.near.webp",
+    "far": "a/bigbrother.far.webp",
+    "wide": "a/bigbrother.wide.webp",
+    "size": [
+     1920,
+     1080
+    ],
+    "at": [
+     0.5042,
+     0.0148,
+     0.3323,
+     0.9852
+    ],
+    "over": 0
+   },
+   "look": {
+    "c": "#e8482f",
+    "deep": "#200806",
+    "glow": "#ffd34a"
+   },
+   "lines": [
+    "Big",
+    "Brother"
+   ],
+   "who": "houseguests",
+   "one": "houseguest",
+   "ask": "Who’s evicted?",
+   "gone": "Evicted",
+   "score": [
+    [
+     "+5",
+     "Head of Household"
+    ],
+    [
+     "+4",
+     "Wins the veto"
+    ],
+    [
+     "+3",
+     "Pulls off a backdoor"
+    ],
+    [
+     "+1",
+     "Talks to a camera alone"
+    ],
+    [
+     "−3",
+     "On the block"
+    ]
+   ],
+   "bingo": [
+    "“Expect the unexpected”",
+    "A final two deal",
+    "Whispering in the pantry",
+    "Costumes",
+    "Slop",
+    "“Backdoor”",
+    "Crying in the bathroom",
+    "A blindside",
+    "“It’s just a game”"
+   ],
+   "say": [
+    "Pick who’s safe each week, never the same person twice",
+    "No repeats",
+    "Pick who’s safe · never the same twice"
+   ],
+   "chat": [
+    [
+     "riley",
+     5,
+     "that’s his third final two"
+    ],
+    [
+     "r",
+     14,
+     "the pantry has heard things"
+    ],
+    [
+     "maya",
+     22,
+     "USE THE VETO"
+    ],
+    [
+     "dev",
+     37,
+     "she did not use the veto"
+    ],
+    [
+     "r",
+     38,
+     "she did not use the veto"
+    ],
+    [
+     "riley",
+     43,
+     "unbelievable television"
+    ]
+   ]
+  },
+  {
+   "key": "abbott",
+   "name": "Abbott Elementary",
+   "kind": "comedy",
+   "seasons": [
+    {
+     "n": 5,
+     "from": "2025-10-01",
+     "to": "2026-04-22"
+    },
+    {
+     "n": 6,
+     "from": "2026-10-07",
+     "dates": [
+      "2027-01-13",
+      "2027-01-20",
+      "2027-01-27"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/abbott.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "challenge",
+   "name": "The Challenge",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 42,
+     "from": "2026-08-05",
+     "to": "2026-10-28"
+    }
+   ],
+   "art": {
+    "poster": "a/challenge.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "housewives",
+   "name": "The Real Housewives of Salt Lake City",
+   "kind": "reality",
+   "seasons": [
+    {
+     "n": 6,
+     "from": "2025-09-16",
+     "to": "2026-01-27"
+    },
+    {
+     "n": 7,
+     "from": "2026-09-16",
+     "dates": [
+      "2026-12-16",
+      "2026-12-23",
+      "2027-01-06"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/housewives.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "loveisblind",
+   "name": "Love Is Blind",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 10,
+     "from": "2026-02-11",
+     "to": "2026-03-11"
+    },
+    {
+     "n": 11,
+     "from": "2026-10-14",
+     "to": "2026-11-09"
+    }
+   ],
+   "art": {
+    "poster": "a/loveisblind.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "bachelor",
+   "name": "The Bachelor",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 30,
+     "from": "2027-03-21",
+     "dates": [
+      "2027-03-21"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/bachelor.small.webp"
+   },
+   "look": {
+    "c": "#c21f3a",
+    "deep": "#1c0509",
+    "glow": "#ffc2b0"
+   },
+   "lines": [
+    "The",
+    "Bachelor"
+   ],
+   "who": "women",
+   "one": "contestant",
+   "ask": "Who gets the rose?",
+   "gone": "No rose",
+   "score": [
+    [
+     "+5",
+     "First impression rose"
+    ],
+    [
+     "+4",
+     "The one-on-one"
+    ],
+    [
+     "+3",
+     "Steals him for a second"
+    ],
+    [
+     "+1",
+     "“Here for the right reasons”"
+    ],
+    [
+     "−6",
+     "No rose"
+    ]
+   ],
+   "bingo": [
+    "“The right reasons”",
+    "A limo entrance",
+    "“Can I steal you?”",
+    "Tears in a hallway",
+    "A helicopter",
+    "Rose petals",
+    "“Connection”",
+    "Wine, thrown",
+    "“Most dramatic ever”"
+   ],
+   "say": [
+    "Pick your final four on night one and never change it",
+    "Night one",
+    "Final four · picked on night one"
+   ],
+   "chat": [
+    [
+     "riley",
+     4,
+     "a HORSE. she came on a horse"
+    ],
+    [
+     "r",
+     12,
+     "right reasons counter: nine"
+    ],
+    [
+     "dev",
+     21,
+     "steal him. do it"
+    ],
+    [
+     "maya",
+     30,
+     "she’s going to cry in the hallway"
+    ],
+    [
+     "r",
+     31,
+     "hallway!"
+    ],
+    [
+     "riley",
+     58,
+     "give her the ROSE"
+    ]
+   ]
+  },
+  {
+   "key": "topchef",
+   "name": "Top Chef",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 23,
+     "from": "2026-03-09",
+     "to": "2026-06-08"
+    }
+   ],
+   "art": {
+    "poster": "a/topchef.small.webp"
+   },
+   "look": {
+    "c": "#d9771f",
+    "deep": "#1b0d04",
+    "glow": "#ffd9a0"
+   },
+   "lines": [
+    "Top",
+    "Chef"
+   ],
+   "who": "chefs",
+   "one": "chef",
+   "ask": "Who packs their knives?",
+   "gone": "Packed their knives",
+   "score": [
+    [
+     "+5",
+     "Wins the big one"
+    ],
+    [
+     "+3",
+     "Wins the quickfire"
+    ],
+    [
+     "+3",
+     "Makes a judge close their eyes"
+    ],
+    [
+     "+1",
+     "Risotto, against all advice"
+    ],
+    [
+     "−6",
+     "Packs their knives"
+    ]
+   ],
+   "bingo": [
+    "Risotto",
+    "Undercooked",
+    "“It needs acid”",
+    "A cut finger",
+    "“Hands up!”",
+    "A dish for grandma",
+    "Something’s missing",
+    "Dessert, bravely",
+    "A judge says nothing"
+   ],
+   "say": [
+    "Draft two chefs. Win a quickfire and you steal one of mine",
+    "Steal a chef",
+    "Draft two · a quickfire steals one"
+   ],
+   "chat": [
+    [
+     "dev",
+     8,
+     "don’t make risotto"
+    ],
+    [
+     "r",
+     9,
+     "he’s making risotto"
+    ],
+    [
+     "maya",
+     24,
+     "WHERE is the acid"
+    ],
+    [
+     "riley",
+     38,
+     "she closed her eyes. she closed her eyes!"
+    ],
+    [
+     "r",
+     39,
+     "that’s a win. that’s the eyes"
+    ],
+    [
+     "dev",
+     47,
+     "hungry again"
+    ]
+   ]
+  },
+  {
+   "key": "jeopardy",
+   "name": "Jeopardy!",
+   "kind": "quiz",
+   "seasons": [
+    {
+     "n": 42,
+     "from": "2025-09-08",
+     "to": "2026-07-24"
+    },
+    {
+     "n": 43,
+     "from": "2026-09-14",
+     "dates": [
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+      "2026-12-18",
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+      "2026-12-24",
+      "2026-12-25",
+      "2026-12-28",
+      "2026-12-29",
+      "2026-12-30",
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-04",
+      "2027-01-05",
+      "2027-01-06",
+      "2027-01-07",
+      "2027-01-08"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/jeopardy.small.webp"
+   },
+   "look": {
+    "c": "#1d1daf",
+    "deep": "#080817",
+    "glow": "#9a9af4"
+   }
+  },
+  {
+   "key": "thefloor",
+   "name": "The Floor",
+   "kind": "quiz",
+   "seasons": [
+    {
+     "n": 5,
+     "from": "2026-04-08",
+     "to": "2026-06-10"
+    },
+    {
+     "n": 6,
+     "from": "2026-09-13",
+     "to": "2026-12-16"
+    }
+   ],
+   "art": {
+    "poster": "a/thefloor.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "beastgames",
+   "name": "Beast Games",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-01-07",
+     "to": "2026-02-25"
+    },
+    {
+     "n": 3,
+     "from": "2026-12-16",
+     "dates": [
+      "2026-12-16",
+      "2026-12-23",
+      "2026-12-30",
+      "2027-01-06",
+      "2027-01-13"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/beastgames.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "voice",
+   "name": "The Voice",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 29,
+     "from": "2026-02-23",
+     "to": "2026-04-14"
+    },
+    {
+     "n": 30,
+     "from": "2026-09-21",
+     "to": "2026-12-14"
+    },
+    {
+     "n": 31,
+     "from": "2027-02-01",
+     "dates": [
+      "2027-02-01"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/voice.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "idol",
+   "name": "American Idol",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 24,
+     "from": "2026-01-26",
+     "to": "2026-05-11"
+    },
+    {
+     "n": 25,
+     "from": "2027-02-07",
+     "dates": [
+      "2027-02-07",
+      "2027-02-08",
+      "2027-02-15",
+      "2027-02-22"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/idol.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "runway",
+   "name": "Project Runway",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 22,
+     "from": "2026-07-09",
+     "to": "2026-09-10"
+    }
+   ],
+   "art": {
+    "poster": "a/runway.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "nextlevelchef",
+   "name": "Next Level Chef",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 5,
+     "from": "2026-01-29",
+     "to": "2026-05-21"
+    },
+    {
+     "n": 6,
+     "from": "2027-02-18",
+     "dates": [
+      "2027-02-18",
+      "2027-02-25",
+      "2027-03-04"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/nextlevelchef.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "masterchef",
+   "name": "MasterChef",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 16,
+     "from": "2026-04-15",
+     "to": "2026-09-16"
+    }
+   ],
+   "art": {
+    "poster": "a/masterchef.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "isitcake",
+   "name": "Is It Cake?",
+   "kind": "baking",
+   "seasons": [],
+   "art": {
+    "poster": "a/isitcake.small.webp"
+   },
+   "look": {
+    "c": "#7e1daf",
+    "deep": "#120817",
+    "glow": "#d69af4"
+   }
+  },
+  {
+   "key": "pottery",
+   "name": "The Great Pottery Throw Down",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 9,
+     "from": "2026-01-04",
+     "to": "2026-03-08"
+    },
+    {
+     "n": 10,
+     "from": "2027-01-03",
+     "dates": [
+      "2027-01-03"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/pottery.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "physical100",
+   "name": "Physical: 100",
+   "kind": "competition",
+   "seasons": [],
+   "art": {
+    "poster": "a/physical100.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "squidgame",
+   "name": "Squid Game",
+   "kind": "drama",
+   "seasons": [],
+   "art": {
+    "poster": "a/squidgame.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "bridgerton",
+   "name": "Bridgerton",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-01-29",
+     "to": "2026-02-26"
+    }
+   ],
+   "art": {
+    "poster": "a/bridgerton.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "dragon",
+   "name": "House of the Dragon",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 3,
+     "from": "2026-06-21",
+     "to": "2026-08-09"
+    }
+   ],
+   "art": {
+    "poster": "a/dragon.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "strangerthings",
+   "name": "Stranger Things",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 5,
+     "from": "2025-11-26",
+     "to": "2025-12-31"
+    }
+   ],
+   "art": {
+    "poster": "a/strangerthings.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "lastofus",
+   "name": "The Last of Us",
+   "kind": "drama",
+   "seasons": [],
+   "art": {
+    "poster": "a/lastofus.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "slowhorses",
+   "name": "Slow Horses",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 6,
+     "from": "2026-09-16",
+     "to": "2026-10-21"
+    }
+   ],
+   "art": {
+    "poster": "a/slowhorses.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "diplomat",
+   "name": "The Diplomat",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-10-15",
+     "to": "2026-10-15"
+    }
+   ],
+   "art": {
+    "poster": "a/diplomat.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "euphoria",
+   "name": "Euphoria",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 3,
+     "from": "2026-04-12",
+     "to": "2026-05-31"
+    }
+   ],
+   "art": {
+    "poster": "a/euphoria.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "industry",
+   "name": "Industry",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-01-11",
+     "to": "2026-03-01"
+    }
+   ],
+   "art": {
+    "poster": "a/industry.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "pluribus",
+   "name": "Pluribus",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2025-11-07",
+     "to": "2025-12-24"
+    }
+   ],
+   "art": {
+    "poster": "a/pluribus.small.webp"
+   },
+   "look": {
+    "c": "#afaf1d",
+    "deep": "#171708",
+    "glow": "#f4f49a"
+   }
+  },
+  {
+   "key": "shrinking",
+   "name": "Shrinking",
+   "kind": "comedy",
+   "seasons": [
+    {
+     "n": 3,
+     "from": "2026-01-28",
+     "to": "2026-04-08"
+    }
+   ],
+   "art": {
+    "poster": "a/shrinking.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "spectrum",
+   "name": "Love on the Spectrum U.S.",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-04-01",
+     "to": "2026-04-01"
+    }
+   ],
+   "art": {
+    "poster": "a/spectrum.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "office",
+   "name": "The Office",
+   "kind": "comedy",
+   "seasons": [],
+   "art": {
+    "poster": "a/office.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "friends",
+   "name": "Friends",
+   "kind": "comedy",
+   "seasons": [],
+   "art": {
+    "poster": "a/friends.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "scrubs",
+   "name": "Scrubs",
+   "kind": "comedy",
+   "seasons": [],
+   "art": {
+    "poster": "a/scrubs.small.webp"
+   },
+   "look": {
+    "c": "#1dafaf",
+    "deep": "#081717",
+    "glow": "#9af4f4"
+   }
+  }
+ ]
+}

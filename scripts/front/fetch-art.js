@@ -20,7 +20,8 @@ const json = async (u) => (await fetch(u)).json();
   const file = path.join(OUT, "art.json");
   const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
   for (const [name, words] of Object.entries(LIST)) {
-    const found = (await json(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(words)}`)).map((x) => x.show);
+    // (By its number there, where a namesake would be found first.)
+    const found = /^\d+$/.test(words) ? [await json(`https://api.tvmaze.com/shows/${words}`)] : (await json(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(words)}`)).map((x) => x.show);
     const us = found.filter((s) => s.name.toLowerCase() === words.toLowerCase());
     const show = us.find((s) => (s.network?.country?.code ?? "US") === "US") ?? us[0] ?? found[0];
     if (!show) {

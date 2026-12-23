@@ -4,7 +4,10 @@ body { background: var(--deep); }
 .worlds { position: fixed; inset: 0; z-index: 0; overflow: hidden; height: 100lvh; }
 .world { position: absolute; inset: 0; overflow: hidden; background: var(--deep); }
 /* The next show comes in over the last on the house's slant: the light, the name and the people as one. */
-.world.coming { animation: y-in .72s var(--both) both; }
+.world.coming { animation: y-in .56s var(--both) both; }
+.heroes { position: absolute; inset: 0; }
+/* When it's on: only ever of one that is, or is coming. */
+.w-name .when { position: absolute; left: 122px; top: 72px; font-size: 16px; line-height: 1; font-style: normal; padding: 7px 14px 6px 11px; background: #fff; color: #121018; white-space: nowrap; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 @keyframes y-in { from { clip-path: polygon(130% 0, 130% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -60% 100%); } }
 .w-far { position: absolute; left: 50%; top: 0; height: 100%; max-width: none; translate: -50% 0; }
 .w-beams { width: 160%; background: repeating-linear-gradient(105deg, transparent 0 7%, color-mix(in oklab, var(--glow) 26%, transparent) 9% 11%, transparent 14% 19%), radial-gradient(70% 60% at 50% 52%, var(--c), color-mix(in oklab, var(--c) 46%, var(--deep)) 60%, var(--deep)); }
@@ -12,7 +15,7 @@ body { background: var(--deep); }
 .w-name { position: absolute; inset: 0; transform-origin: 50% 20%; }
 .w-name span { position: absolute; left: 16px; white-space: nowrap; transform-origin: 0 0; color: #fff; }
 .w-name .turn { font-size: 40px; top: 66px; }
-.w-near { position: absolute; max-width: none; transform-origin: 50% 100%; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .4)); }
+.w-near { -webkit-mask: linear-gradient(#000 84%, transparent); mask: linear-gradient(#000 84%, transparent); position: absolute; max-width: none; transform-origin: 50% 100%; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .4)); }
 /* Whoever's in it: shapes, lit from behind by the show's own colour. */
 .w-pals { display: flex; align-items: flex-end; justify-content: center; filter: none; }
 .w-pals span { flex: none; width: 42%; height: 62%; margin: 0 -11.5%; filter: drop-shadow(0 -3px .5px var(--glow)); }
@@ -20,8 +23,8 @@ body { background: var(--deep); }
 .w-pals span:nth-child(3) { width: 62%; margin: 0 -14%; }
 .w-pals span:nth-child(even) { height: 78%; }
 .w-pals svg { width: 100%; height: 100%; overflow: visible; fill: color-mix(in oklab, var(--deep) 86%, #000); }
-.coming .w-near { animation: y-up .7s .1s var(--out) both; }
-.coming .w-name .big { animation: y-name .62s .08s var(--out) both; }
+.coming .w-near { animation: y-up .56s var(--out) both; }
+.coming .w-name .big { animation: y-name .5s var(--out) both; }
 @keyframes y-up { from { translate: 30% 5%; } }
 @keyframes y-name { from { translate: 44% 0; } }
 .w-foot { position: absolute; inset: auto 0 0; height: 46%; background: linear-gradient(0deg, var(--deep) 24%, color-mix(in oklab, var(--deep) 78%, transparent) 48%, transparent); }
@@ -45,12 +48,28 @@ body { background: var(--deep); }
 .pin { position: sticky; top: 0; height: 100svh; min-height: 600px; overflow: hidden; }
 .y-say h2 { font-size: 62px; text-wrap: balance; }
 .y-say h2.long { font-size: 47px; }
+.y-along .y-say h2 { font-size: 56px; }
 .y-say p, .y-kinds p { text-wrap: pretty; }
 .y-say p { margin-top: 12px; font-size: 18px; line-height: 1.38; font-weight: 500; max-width: 27em; color: #eef1f7; }
 .y-say p b { color: #fff; }
 
 /* What scores, as a broadcast says it */
-.y-made { height: 270svh; }
+/* How many there are */
+.y-wall { height: 230svh; }
+.y-wall .y-say { position: absolute; z-index: 3; inset: 74px 16px auto; }
+.y-wall .y-say h2 { font-size: 74px; }
+.y-wall .pin::before { content: ""; position: absolute; z-index: 2; inset: 0; background: linear-gradient(180deg, #07080d 14%, rgba(7, 8, 13, .72) 30%, transparent 46%, transparent 54%, rgba(7, 8, 13, .82) 70%, #07080d 84%); }
+.y-rows { position: absolute; inset: 0; display: grid; align-content: center; gap: 9px; transform: rotate(-7deg) scale(1.16); }
+.y-lane > div { display: flex; gap: 9px; width: max-content; margin-left: -40%; animation: y-flow 46s linear infinite; }
+.y-lane:nth-child(even) > div { animation-direction: reverse; }
+.y-lane img { width: 98px; height: 146px; object-fit: cover; border-radius: 4px; background: #1a2030; }
+@keyframes y-flow { from { transform: translate3d(-12%, 0, 0); } to { transform: translate3d(12%, 0, 0); } }
+.y-notin { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 100px; }
+.y-notin p { font-size: 41px; margin-bottom: 14px; text-wrap: balance; }
+.y-notin button { width: 100%; padding: 0 16px; font-weight: 700; font-size: 19px; text-align: left; }
+.y-notin button i { width: 2.5px; height: 24px; margin-left: 2px; background: #c0271c; }
+
+.y-made { height: 200svh; }
 .y-made .y-say { position: absolute; inset: 74px 16px auto; }
 .y-scores { position: absolute; left: 0; right: 0; bottom: 178px; display: grid; gap: 7px; justify-items: end; }
 .y-scores li { display: flex; align-items: center; min-width: 74%; height: 54px; background: rgba(255, 255, 255, .97); color: #121018; clip-path: polygon(16px 0, 100% 0, 100% 100%, 0 100%); padding-right: 16px; }
@@ -61,7 +80,7 @@ body { background: var(--deep); }
 .y-diy b { color: #fff; }
 
 /* Four friends, one picture */
-.y-pace { height: 420svh; }
+.y-pace { height: 310svh; }
 .y-pace .y-say { position: absolute; inset: 74px 16px auto; z-index: 3; }
 .y-pace .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 44%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 92%, transparent) 34%, transparent); z-index: 2; }
 .y-strips { position: absolute; inset: 0; }
@@ -78,7 +97,18 @@ body { background: var(--deep); }
 .y-whole { position: absolute; z-index: 3; left: 16px; right: 0; top: 82px; font-size: min(10.9vw, 62px); }
 
 /* The games */
-.y-games { height: 560svh; }
+/* One that hasn't started */
+.y-soon { height: 200svh; }
+.y-soon .y-say { position: absolute; z-index: 2; inset: 74px 16px auto; }
+.y-soon .pin::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 88%, transparent) 22%, transparent 44%, transparent 48%, color-mix(in oklab, var(--deep) 90%, transparent) 72%); }
+.y-days { position: absolute; left: 16px; bottom: 312px; display: flex; align-items: flex-end; gap: 14px; }
+.y-days b { font-size: 34vw; line-height: .74; color: var(--glow); }
+.y-days span { font-size: 33px; width: 2.4em; }
+.y-todo { position: absolute; left: 16px; right: 16px; bottom: 92px; display: grid; gap: 7px; }
+.y-todo li { padding: 11px 14px 12px; background: rgba(14, 17, 27, .9); border-radius: 3px; font-size: 16px; line-height: 1.3; }
+.y-todo b { display: block; font-size: 18px; }
+
+.y-games { height: 520svh; }
 .y-kinds > div { position: absolute; inset: 74px 16px auto; }
 .y-kinds h2 { font-size: 66px; }
 .y-kinds p { margin-top: 10px; font-size: 18px; font-weight: 500; line-height: 1.35; color: #eef1f7; }
@@ -94,7 +124,7 @@ body { background: var(--deep); }
 .y-more { display: flex; justify-content: center; margin-top: 8px; }
 
 /* Watch along */
-.y-along { height: 420svh; }
+.y-along { height: 300svh; }
 .y-along .y-say { position: absolute; inset: 74px 16px auto; z-index: 2; }
 .y-along .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 46%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 94%, transparent) 58%, transparent); z-index: 1; }
 .y-talk { position: absolute !important; left: 16px; right: 16px; bottom: 176px; top: 330px; }
@@ -105,8 +135,8 @@ body { background: var(--deep); }
 .y-clock u { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
 
 /* Your night */
-.y-night { padding: 14svh 0 16svh; }
-.n-box { position: relative; height: 62svh; min-height: 430px; margin: 0 16px; border-radius: 6px; overflow: hidden; background: linear-gradient(150deg, var(--c), color-mix(in oklab, var(--c) 42%, #000)); }
+.y-night { padding: 40svh 0 12svh; }
+.n-box { position: relative; height: 50svh; min-height: 390px; margin: 0 16px; border-radius: 6px; overflow: hidden; background: linear-gradient(150deg, var(--c), color-mix(in oklab, var(--c) 42%, #000)); }
 .n-ask, .n-slide { position: absolute; inset: 0; padding: 34px 20px 20px; display: flex; flex-direction: column; justify-content: flex-end; }
 .n-ask h2 { font-size: 56px; }
 .n-ask p { margin: 12px 0 20px; font-size: 18px; font-weight: 500; line-height: 1.35; }
@@ -128,7 +158,7 @@ body { background: var(--deep); }
 .n-table i { margin-left: auto; font-size: 28px; }
 
 /* Sports */
-.y-sport { height: 230svh; }
+.y-sport { height: 190svh; }
 .m-field { position: absolute; inset: 0; }
 .m-half { padding: 0 16px 47svh; display: flex; flex-direction: column; justify-content: flex-end; }
 .m-half b { font-size: 14.2vw; line-height: .84; }
@@ -144,6 +174,7 @@ body { background: var(--deep); }
 .y-couch { padding: 16svh 16px 14svh; overflow: hidden; }
 .y-shelf { margin-top: 30px; display: grid; gap: 14px; }
 .y-shelf li { display: flex; gap: 14px; align-items: center; padding-right: 14px; background: linear-gradient(100deg, color-mix(in oklab, var(--c) 58%, #0b0e15), color-mix(in oklab, var(--c) 16%, #0b0e15)); border-radius: 4px; overflow: hidden; }
+.y-other { width: 72px; height: 104px; background: #fff; color: #121018; font-weight: 800; font-size: 15px; line-height: 1.15; }
 .y-shelf li > img { width: 84px; height: 118px; object-fit: cover; }
 .y-shelf div { flex: 1; min-width: 0; }
 .y-shelf b { display: block; font-size: 27px; }
@@ -174,6 +205,19 @@ body { background: var(--deep); }
 .y-strip img { width: 72px; height: 108px; object-fit: cover; }
 
 @media (min-width: 900px) {
+  .w-name .when { left: 220px; top: 122px; font-size: 24px; padding: 11px 22px 10px 18px; }
+  .y-wall .y-say, .y-soon .y-say { inset: 120px auto auto 48px; width: 50vw; }
+  .y-wall .y-say h2 { font-size: 128px; }
+  .y-wall .pin::before { background: linear-gradient(90deg, #07080d 12%, rgba(7, 8, 13, .8) 40%, transparent 72%), linear-gradient(0deg, #07080d, transparent 30%); }
+  .y-lane img { width: 150px; height: 222px; }
+  .y-notin { left: 48px; right: auto; bottom: 90px; width: 560px; }
+  .y-notin p { font-size: 58px; }
+  .y-days { left: 48px; bottom: 330px; }
+  .y-days b { font-size: 15vw; }
+  .y-days span { font-size: 52px; }
+  .y-todo { left: 48px; right: auto; bottom: 70px; width: 560px; }
+  .y-soon .pin::before { background: linear-gradient(90deg, color-mix(in oklab, var(--deep) 92%, transparent) 20%, transparent 66%); }
+  .y-along .pin::before { height: 100% !important; background: linear-gradient(90deg, color-mix(in oklab, var(--deep) 92%, transparent) 24%, transparent 62%) !important; }
   .w-light { background: linear-gradient(90deg, var(--deep) 4%, color-mix(in oklab, var(--deep) 60%, transparent) 38%, transparent 66%); }
   .w-far { width: 100%; object-fit: cover; }
   .w-name span { left: 48px; }
@@ -227,6 +271,16 @@ body { background: var(--deep); }
 }
 @media (max-height: 739px) and (max-width: 899px) {
   .pin { min-height: 0; }
+  .y-wall .y-say, .y-soon .y-say { top: 60px; }
+  .y-wall .y-say h2 { font-size: 58px; }
+  .y-notin { bottom: 82px; }
+  .y-notin p { font-size: 33px; margin-bottom: 10px; }
+  .y-days { bottom: 250px; }
+  .y-along .y-say h2 { font-size: 46px; }
+  .y-days b { font-size: 25vw; }
+  .y-todo { bottom: 80px; gap: 5px; }
+  .y-todo li { padding: 7px 12px 8px; font-size: 14px; }
+  .y-todo b { font-size: 16px; }
   .y-say h2, .y-kinds h2 { font-size: 46px; }
   .y-say h2.long { font-size: 36px; }
   .y-say p, .y-kinds p { font-size: 15.5px; margin-top: 7px; line-height: 1.3; }
@@ -250,5 +304,6 @@ body { background: var(--deep); }
   .y-count .cap span { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .y-lane > div { animation: none; }
   .t-one, .s-card, .n-slide, .y-bar, .y-strip, .n-bars .now { transition-duration: .01s; }
 }

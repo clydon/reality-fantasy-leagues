@@ -25,9 +25,8 @@ const FFMPEG = process.env.FFMPEG || "ffmpeg";
 /** What somebody does on the way down, at a share of the page: only Yours asks for anything. */
 const DOES = {
   yours: async (page, at) => {
-    if (at === 24) await page.fill("#show", "Severance");
-    if (at === 62) await page.fill("#show", "Love Island");
-    if (at === 104) await page.fill("#show", "The Traitors");
+    void page;
+    void at;
   },
 };
 
@@ -47,14 +46,14 @@ const DOES = {
     page.on("console", (m) => m.type() === "error" && !/404/.test(m.text()) && said.add(m.text()));
     page.on("response", (r) => r.status() === 404 && !r.url().endsWith("favicon.ico") && said.add(`missing: ${r.url()}`));
     const cdp = await page.context().newCDPSession(page);
-    await page.goto(`http://localhost:${PORT}/${name}/#survivor`, { waitUntil: "load" });
+    await page.goto(`http://localhost:${PORT}/${name}/${name === "yours" ? arg("at", "") : "#survivor"}`, { waitUntil: "load" });
     await page.waitForTimeout(1500);
     const base = path.join(OUT, `${name}-${width}`);
     const shot = async (q = 80) => Buffer.from((await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: q, optimizeForSpeed: true })).data, "base64");
     fs.writeFileSync(`${base}.jpg`, await shot(84));
     // The film's own size: half again a phone's own, two thirds of a computer's.
     const [w, h] = width > 700 ? [960, 600] : [584, 1264];
-    const py = film ? spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-vf", `scale=${w}:${h}:flags=area,format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-threads", "4", "-crf", "27", "-movflags", "+faststart", `${base}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }) : null;
+    const py = film ? spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-vf", `scale=${w}:${h}:flags=area,format=yuv420p`, "-c:v", "libx264", "-preset", "medium", "-threads", "2", "-crf", "27", "-movflags", "+faststart", `${base}.mp4`], { stdio: ["pipe", "inherit", "inherit"] }) : null;
     const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
     const hold = name === "yours" ? 150 : 30;
     const frames = film ? total + hold : 40;

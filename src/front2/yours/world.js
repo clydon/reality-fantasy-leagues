@@ -1,10 +1,11 @@
-// The show's world, behind the whole page: its picture, its name and its people, each at its own depth.
-import where from "../../../.ui-atlas/front2/a/where.json";
-import { $, $$, fade, make, put, wideScreen } from "../kit/kit.js";
+// The shows' worlds, behind the whole page: each one's picture, its name and its people, each at its own depth. The page is a row of stops, each a show's, and
+// the next show's world comes in over the last on the house's slant, exactly as far as you've scrolled.
+import { $, $$, both, clamp, fade, make, mix, put, reduce, wideScreen } from "../kit/kit.js";
 import { pal } from "../kit/deal.js";
 
-export { where };
 export const worlds = $(".worlds");
+const root = document.documentElement;
+const wide = wideScreen();
 const H = () => worlds.clientHeight;
 
 /** A line of the name as wide as the page lets it be. */
@@ -14,59 +15,121 @@ function fit(el, width, most) {
   el.style.fontSize = `${size}px`;
   return size;
 }
-/** A show we've no picture of has people all the same: who they are is yours to say. */
-export function world(key, show) {
-  const w = where[key];
-  const el = make(`<div class="world${w ? "" : " plain"}" style="--c:${show.colour};--deep:${show.deep};--glow:${show.glow}">
-    ${w ? `<img class="w-far" src="a/${key}.${wideScreen() ? "wide" : "far"}.webp" alt="">` : `<div class="w-far w-beams"></div>`}
+/** `s`: a show as main.js dresses it. Its people are its cut-out; a show with none has shapes in its own light, and a game has the stadium. */
+export function world(s) {
+  const a = s.art ?? {};
+  const far = wide ? a.wide : a.far;
+  const near = wide ? (a.nearWide ?? a.near) : a.near;
+  const el = make(`<div class="world" style="--c:${s.c};--deep:${s.deep};--glow:${s.glow}">
+    ${far ? `<img class="w-far" src="${far}" alt="">` : `<div class="w-far w-beams"></div>`}
     <div class="w-light"></div>
-    <div class="w-name cap"><span class="turn">Turn</span>${show.lines.map(() => `<span class="big"></span>`).join("")}</div>
-    ${w ? `<img class="w-near" src="a/${key}.near.webp" alt="">` : `<div class="w-near w-pals">${[2, 0, 3, 1, 0].map((n) => `<span>${pal(n)}</span>`).join("")}</div>`}
+    <div class="w-name cap"><span class="turn">Turn</span><em class="when"></em>${s.lines.map(() => `<span class="big"></span>`).join("")}</div>
+    ${near ? `<img class="w-near" src="${near}" alt="">` : s.kind === "sport" ? "" : `<div class="w-near w-pals">${[2, 0, 3, 1, 0].map((n) => `<span>${pal(n)}</span>`).join("")}</div>`}
     <div class="w-foot"></div>
     <div class="w-veil"></div>
   </div>`);
-  $$(".big", el).forEach((s, i) => (s.textContent = show.lines[i]));
+  $$(".big", el).forEach((x, i) => (x.textContent = s.lines[i]));
+  $(".when", el).textContent = s.when ?? "";
+  $(".when", el).hidden = !s.when;
   return el;
 }
-/** Whose face isn't in the middle of them: moved over by this much of the screen. */
-const OVER = { severance: -0.17, survivor: 0.02, bakeoff: -0.04, dwts: -0.02 };
 /** Where they stand: their head just over the foot of the name, so it's read and they're in front of it. */
-export function set(el, key, show) {
-  const w = where[key];
-  const wide = wideScreen();
+export function set(el, s) {
   let y = wide ? 176 : 104;
-  $$(".big", el).forEach((s) => {
-    const size = fit(s, wide ? innerWidth * 0.5 : innerWidth - 32, wide ? 210 : show.lines.length > 1 ? 132 : 150);
-    s.style.top = `${y}px`;
+  $$(".big", el).forEach((x) => {
+    const size = fit(x, wide ? innerWidth * 0.5 : innerWidth - 32, wide ? 210 : s.lines.length > 1 ? 132 : 150);
+    x.style.top = `${y}px`;
     y += size * 0.83;
   });
   const near = $(".w-near", el);
-  const top = y - (show.lines.length > 1 ? 34 : 26);
-  if (!w) return Object.assign(near.style, wide ? { left: "46%", right: "-2%", height: "78%", bottom: "0" } : { left: "-7%", right: "-7%", top: `${Math.max(top, H() * 0.33)}px`, bottom: `${H() * 0.21}px` });
-  const [, , nw, nh] = w.near;
-  const shape = (w.w * nw) / (w.h * nh);
+  if (!near) return;
+  const top = y - (s.lines.length > 1 ? 34 : 26);
+  if (!s.art?.near) return Object.assign(near.style, wide ? { left: "46%", right: "-2%", height: "78%", bottom: "0" } : { left: "-7%", right: "-7%", top: `${Math.max(top, H() * 0.33)}px`, bottom: `${H() * 0.21}px` });
+  const [, , nw, nh] = s.art.at;
+  const shape = (s.art.size[0] * nw) / (s.art.size[1] * nh);
   if (wide) {
-    const h = H() * 0.9;
+    const h = Math.min(H() * 0.9, (innerWidth * 0.62) / shape);
     return Object.assign(near.style, { height: `${h}px`, bottom: "0", left: `${Math.min(innerWidth - h * shape - 10, innerWidth * 0.72 - (h * shape) / 2)}px` });
   }
-  // From the name's foot to the bottom of the screen; a crowd is as wide as it can be and a bit.
-  const h = Math.min(H() - top, (innerWidth * 1.5) / shape);
-  Object.assign(near.style, { height: `${h}px`, top: `${top}px`, left: `${innerWidth * (0.5 + (OVER[key] ?? 0)) - (h * shape) / 2}px` });
+  // From the name's foot to the bottom of the screen; a crowd is as wide as it can be and a bit, and stands on the line under them, never in the air.
+  const h = Math.min(H() - top, (innerWidth * (shape > 1.6 ? 1.95 : 1.5)) / shape);
+  const down = Math.max(0, H() * 0.7 - top - h);
+  Object.assign(near.style, { height: `${h}px`, top: `${top + down}px`, left: `${innerWidth * (0.5 + (s.art.over ?? 0)) - (h * shape) / 2}px` });
 }
 
-/** How the world's standing for whichever part you're at: kept, so the next show comes in standing the same way. */
-const pose = { near: { x: 0, y: 0, s: 1, o: 1 }, name: { y: 0, o: 1 }, veil: 0, far: 1, foot: 1 };
-export function stand(el = worlds.lastElementChild) {
-  if (!el) return;
-  put($(".w-near", el), pose.near);
-  put($(".w-name", el), pose.name);
-  put($(".w-far", el), { s: pose.far });
-  fade($(".w-veil", el), pose.veil);
-  fade($(".w-foot", el), pose.foot);
+const REST = { x: 0, y: 0, s: 1, o: 1, name: 0, nameY: 0, veil: 0, far: 1, foot: 1 };
+/** How a world stands: `x`, `y`, `s` and `o` are its people's; `in`: how much of it has come in yet. */
+export function pose(el, p, come = 1) {
+  const q = { ...REST, ...p };
+  const late = 1 - come;
+  put($(".w-near", el), { x: q.x + late * innerWidth * 0.34, y: q.y, s: q.s, o: q.o });
+  put($(".w-name", el), { x: late * innerWidth * 0.2, y: q.nameY, o: q.name });
+  put($(".w-far", el), { s: q.far });
+  fade($(".w-veil", el), q.veil);
+  fade($(".w-foot", el), q.foot);
 }
-export function at({ near, name, ...rest }) {
-  Object.assign(pose.near, near);
-  Object.assign(pose.name, name);
-  Object.assign(pose, rest);
-  stand();
+
+/** `stops`: [{ id, show, pose(p), at() }], where `at()` is the y it comes in at. `told(i)`: another one has the screen. */
+export function stage(stops, told) {
+  let marks = [];
+  const up = new Map();
+  let now = -1;
+  const measure = () => (marks = stops.map((s) => s.at()));
+  const mount = (i) => {
+    const s = stops[i];
+    if (!s) return null;
+    let el = up.get(i);
+    if (el && el.of === s.show) return el;
+    el?.remove();
+    el = s.world ? s.world() : world(s.show);
+    el.of = s.show;
+    el.style.zIndex = i + 1;
+    worlds.append(el);
+    if (!s.world) set(el, s.show);
+    up.set(i, el);
+    return el;
+  };
+  function draw(y) {
+    const vh = innerHeight;
+    let j = stops.length - 1;
+    while (j > 0 && y < marks[j] - vh * 0.72) j--;
+    const w = j ? both(clamp((y - marks[j] + vh * 0.72) / (vh * 0.6))) : 1;
+    const end = j + 1 < stops.length ? marks[j + 1] - vh * 0.72 : marks[j] + vh;
+    const p = clamp((y - marks[j]) / Math.max(1, end - marks[j]));
+    for (const [i, el] of up)
+      if (i < j - 2 || i > j + 2) {
+        el.remove();
+        up.delete(i);
+      } else el.style.display = i === j || (i === j - 1 && w < 1) ? "" : "none";
+    const on = mount(j);
+    on.style.display = "";
+    pose(stops[j].world ? on.lastElementChild : on, stops[j].pose(p, (y - marks[j]) / vh), w);
+    if (w < 1) {
+      const under = mount(j - 1);
+      under.style.display = "";
+      pose(stops[j - 1].world ? under.lastElementChild : under, stops[j - 1].pose(1, (y - marks[j - 1]) / vh));
+      const x = mix(130, 0, w);
+      on.style.clipPath = `polygon(${x}% 0, 130% 0, 130% 100%, ${x - 30}% 100%)`;
+    } else on.style.clipPath = "";
+    const seen = w > 0.5 ? j : j - 1;
+    if (seen !== now) {
+      now = seen;
+      const s = stops[seen].show;
+      for (const [k, v] of [["--c", s.c], ["--deep", s.deep], ["--glow", s.glow]]) root.style.setProperty(k, v);
+      told(seen);
+      // The next two are fetched, and drawn once, while this one's looked at.
+      for (const k of [seen + 1, seen + 2]) if (stops[k] && !up.has(k)) mount(k).style.display = "none";
+    }
+  }
+  /** Every world made again: somebody's named their own show. The one on the screen goes over what was there. */
+  function again() {
+    const old = [...worlds.children];
+    up.clear();
+    const s = stops[now];
+    const el = mount(now);
+    if (!s.world && !reduce) el.classList.add("coming");
+    setTimeout(() => old.forEach((o) => o.remove()), reduce ? 0 : 760);
+    now = -1;
+  }
+  return { draw, measure, again, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
 }

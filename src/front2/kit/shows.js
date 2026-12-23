@@ -111,6 +111,28 @@ export const SHOWS = {
   },
 };
 
+SHOWS.hellskitchen = {
+  name: "Hell’s Kitchen", lines: ["Hell’s", "Kitchen"], who: "chefs", one: "chef", ask: "Who hands in the jacket?", gone: "Jacket off", colour: "#c0271c", deep: "#170503", glow: "#ffb14a",
+  score: [["+5", "Runs the pass and lives"], ["+4", "Wins the challenge"], ["+3", "“Yes, chef!” and means it"], ["+1", "Saves a wellington"], ["−2", "Raw. In the middle"]],
+  bingo: ["“It’s RAW!”", "Out of the kitchen", "A wellington", "Scallops, again", "Someone hides a pan", "“Yes, chef!”", "A punishment", "Tables walk out", "A long stare"],
+  say: ["Everyone gets one chef out of a hat. Yours goes home, you make dinner", "Chef’s hat", "One each, at random · loser cooks"],
+  chat: [["dev", 5, "it’s raw. it’s always raw"], ["r", 12, "he hid the pan. HE HID THE PAN"], ["maya", 21, "all of you, get OUT"], ["riley", 30, "I’d cry in the walk-in too"], ["r", 31, "that scallop had a family"], ["dev", 43, "jacket. now."]],
+};
+SHOWS.maskedsinger = {
+  name: "The Masked Singer", lines: ["The Masked", "Singer"], who: "masks", one: "mask", ask: "Who’s under there?", gone: "Unmasked", colour: "#e0561c", deep: "#1b0816", glow: "#ffc58a",
+  score: [["+5", "Named before the clues"], ["+4", "Named by the second clue"], ["+3", "Brings the house down"], ["+1", "A prop nobody can explain"], ["−2", "The judges say a movie star"]],
+  bingo: ["A wild guess", "A clue in a clue", "“Take it off!”", "A key change", "The head won’t come off", "A judge is sure", "A judge is wrong", "Confetti", "Somebody’s dad"],
+  say: ["Everybody names a face for every mask. The earlier you’re right, the more it’s worth", "Under there", "Name them all · early pays most"],
+  chat: [["maya", 6, "that is a professional"], ["r", 11, "it’s the same guess every season"], ["dev", 19, "I know that laugh"], ["riley", 28, "I KNOW THAT LAUGH"], ["r", 29, "it is never the movie star"], ["maya", 44, "no. NO. him??"]],
+};
+SHOWS.pitt = {
+  name: "The Pitt", lines: ["The", "Pitt"], who: "doctors", one: "doctor", ask: "Who loses their cool first?", gone: "Sent home", colour: "#2c7f8c", deep: "#06151a", glow: "#ffe05a",
+  score: [["+5", "Gets it before the scan does"], ["+3", "Says the hard thing kindly"], ["+3", "Eats an actual meal"], ["+1", "Runs"], ["−2", "Snaps at a student"]],
+  bingo: ["The waiting room’s full", "A student goes pale", "No beds", "A family in the hall", "Somebody runs", "Coffee, cold", "A bad pun", "An hour’s gone", "Hands, washed hard"],
+  say: ["Pick one doctor each. A point every time yours gets it right", "On shift", "One doctor each · a point when they’re right"],
+  chat: [["riley", 4, "one hour. it’s been ONE hour"], ["r", 13, "somebody give that man a chair"], ["maya", 22, "she knew. she KNEW"], ["dev", 34, "I’ve stopped breathing"], ["r", 35, "same. all of us"], ["riley", 50, "I need to lie down"]],
+};
+
 /** Any show at all, by the kind it is: what's true of every one of them. */
 export const KINDS = {
   contest: {
@@ -135,18 +157,35 @@ export const KINDS = {
     chat: [["riley", 3, "here we go"], ["r", 8, "the look to camera. every time"], ["maya", 12, "THE PLAN"], ["dev", 16, "that’s a bingo"], ["r", 17, "rewound it twice"], ["riley", 21, "one more? one more"]],
   },
 };
+KINDS.competition = KINDS.contest;
+KINDS.dating = SHOWS.loveisland;
+KINDS.baking = {
+  ...KINDS.contest, who: "makers", one: "maker", ask: "Whose falls over?",
+  score: [["+5", "Best of the week"], ["+3", "Saves it at the last minute"], ["+3", "A judge says nothing, happily"], ["+1", "Starts again from scratch"], ["−2", "It cracks"]],
+  bingo: ["Something falls", "“Two minutes!”", "It cracks", "A judge leans in", "Tears", "It’s stuck", "Too much glaze", "A hug", "“It’s got character”"],
+  say: ["Guess whose falls over. Right, and you pick what we eat", "Whoops", "Pick one a week · right picks dinner"],
+  chat: [["maya", 7, "it’s leaning"], ["dev", 8, "it’s fine"], ["r", 14, "it is not fine"], ["riley", 23, "NOT THE KILN"], ["r", 24, "I heard it from here"], ["maya", 41, "protect that person at all costs"]],
+};
+KINDS.reality = { ...KINDS.contest, ask: "Who starts it?", gone: "Walked out", score: [["+5", "Apologises, properly"], ["+4", "Starts the whole thing"], ["+3", "Walks out of dinner"], ["+1", "“I’m not even mad”"], ["−2", "Leaves the group chat"]] };
+KINDS.quiz = { ...KINDS.contest, ask: "Who takes it home?", gone: "Out", score: [["+5", "Wins the lot"], ["+3", "Knows the one you didn’t"], ["+3", "Bets everything"], ["+1", "Says it out loud first"], ["−2", "Sure, and wrong"]] };
+KINDS.sport = KINDS.contest;
 /** What people type, and what it is. Anything else is a contest till they say otherwise. */
 const MORE = {
+  baking: "the great pottery throw down|great british sewing bee|is it cake|blown away|cake wars|cupcake wars|nailed it|the big flower fight|glow up|making it|halloween wars|chopped|masterchef|junior bake off",
+  dating: "love is blind|too hot to handle|the ultimatum|perfect match|married at first sight|90 day fiance|the bachelorette|bachelor in paradise|temptation island|farmer wants a wife|the golden bachelor",
+  reality: "vanderpump rules|summer house|southern charm|the real housewives of atlanta|the real housewives of beverly hills|the kardashians|selling sunset|jersey shore|keeping up with the kardashians|the secret lives of mormon wives",
+  quiz: "jeopardy|wheel of fortune|the price is right|family feud|the chase|who wants to be a millionaire|deal or no deal|the 1% club|university challenge|pointless|only connect",
   drama: "severance|succession|the last of us|house of the dragon|bridgerton|stranger things|grey's anatomy|the pitt|yellowstone|landman|wednesday|industry|slow horses|andor|the diplomat|outlander|the crown|euphoria|pluribus|shrinking|you|lost|game of thrones|the sopranos|mad men|breaking bad|better call saul|doctor who|law & order",
   comedy: "abbott elementary|ted lasso|the office|parks and recreation|friends|seinfeld|scrubs|only murders in the building|hacks|what we do in the shadows|the simpsons|bob's burgers|brooklyn nine-nine|new girl|schitt's creek|the studio|curb your enthusiasm|south park|bluey|always sunny",
 };
 const clean = (s) => s.toLowerCase().replace(/[’']/g, "'").replace(/^(the|rupaul's)\s+/, "").replace(/\s+(us|usa|uk|au|australia)$/, "").replace(/[^a-z0-9' ]/g, "").trim();
 const OTHER = { "great british bake off": "bakeoff", "great british baking show": "bakeoff", gbbo: "bakeoff", dwts: "dwts", rupaul: "dragrace", "rupaul's drag race": "dragrace", bachelorette: "bachelor", bb: "bigbrother", "below deck med": "belowdeck", "below deck mediterranean": "belowdeck" };
-/** One of ours by what's been typed, if it's surely that. */
-export const ours = (typed) => {
+/** One of the list's by what's been typed, if it's surely that. */
+export const ours = (typed, list) => {
   const t = clean(typed);
   if (!t) return null;
-  return OTHER[t] ?? Object.keys(SHOWS).find((k) => clean(SHOWS[k].name) === t || k === t.replace(/ /g, "")) ?? null;
+  const key = OTHER[t] ?? null;
+  return list.find((s) => s.key === key || clean(s.name) === t || s.key === t.replace(/ /g, "")) ?? null;
 };
 const HUES = [["#6d3df0", "#0d0726", "#b9a2ff"], ["#0f9d8a", "#03191a", "#8ff0de"], ["#d8431f", "#1d0a05", "#ffb48a"], ["#2263e0", "#050f28", "#9cc2ff"], ["#c42a78", "#1f0515", "#ffb0d6"], ["#8a6a12", "#191203", "#ffe08a"]];
 /** A show nobody's told us about: its name as typed, its kind's words, and a light of its own that's always the same one. */
