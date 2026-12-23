@@ -5188,3 +5188,6 @@ One line each: the number, done or dropped, and the commit or the reason.
   (a first week's place alone, athletes by surname on the strip and the reveal, the reveal's last button the app's yellow, one name a game).
 - **676** done (2026-12-22, lane 6 part 64; numbered 653 on redesign-sports, where every stat's build had it on the live line, and 673 for an afternoon on release-5): someone behind live on their own clock is never told more than they've reached, on any
   read of their games. Release 2.2 had the half for picks games (`behindSeasons`, `waitsBefore`); release 5 keeps the lane's whole one (places.ts `momentsIn`, season-games.ts `behindMark`) everywhere 2.2 guarded.
+- **820** done (2026-12-23, found on a friend's sheet): on a phone slow with its history, a sheet opened from another shut again, or went back to the first: the first one's own
+  `history.back()` landed after the next was up, and took down with it a sheet that was only waiting for that to put its entry on. It stays now
+  (src/new/ui/sheet-history.ts onPop; tests/sheet-history.test.js, check-sheet-back.js --only=friend).

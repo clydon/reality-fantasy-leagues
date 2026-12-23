@@ -1,6 +1,9 @@
 // Dev-only check that the phone's back closes a bottom sheet (src/new/ui/sheet-history.ts, every src/new/ui/sheet.tsx sheet), in a
 // real browser against the dev server, as new-fixture.js's alex, at --width (390 by default). The browser's back stands in
 // for the phone's (page.goBack()):
+//   - a friend's sheet, opened from the couch's on Home: it stays up, however late the first one's own step back lands (0, 80 and 400 ms:
+//     a phone that's slow with its history), then back is its own arrow, to the couch's, and back again shuts that (tests/sheet-history.test.js
+//     has the same on a made-up history);
 //   - Settings' How each game works: back closes it and the page stays; back again leaves Settings (for the hub, where it
 //     came from); no back reloads the page;
 //   - closed by its button, by Escape, by a tap outside: back then leaves the page (no dead back press);
@@ -16,7 +19,7 @@
 // one-for-another case; sheet-history.ts keeps a stack all the same.
 //
 //   node scripts/lane.js dev                       (in another terminal; BASE from .env.local)
-//   node scripts/dev-test/check-sheet-back.js [--width=390] [--shots=<dir>] [--keep]
+//   node scripts/dev-test/check-sheet-back.js [--width=390] [--shots=<dir>] [--only=friend] [--keep]
 //
 // Brings new-fixture.js up and takes it down (--keep leaves it: sign in as zt_nd_alex / zt-pass-12345); touches zt-nd rows
 // only; refuses a non-local database. Prints PASS/FAIL per case, exits non-zero on a FAIL.
@@ -33,6 +36,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-sh
 const args = process.argv.slice(2);
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const keep = args.includes("--keep");
+const friendOnly = args.includes("--only=friend");
 const shots = (args.find((a) => a.startsWith("--shots=")) || "").slice(8) || null;
 if (shots) fs.mkdirSync(shots, { recursive: true });
 
@@ -67,13 +71,21 @@ const SHEET = "[role=dialog][data-open]";
     };
     const shot = async (page, name) => shots && page.screenshot({ path: path_.join(shots, `${name}.png`) });
 
-    async function tab({ standalone = false } = {}) {
+    async function tab({ standalone = false, late = 0 } = {}) {
       const page = await context.newPage();
       page.on("pageerror", (e) => errors.push(String(e)));
       // A failed load says which (the console's own line doesn't).
       page.on("console", (m) => m.type() === "error" && !/^Failed to load resource/.test(m.text()) && errors.push(m.text()));
       page.on("response", (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url().replace(BASE, "")}`));
       if (standalone) await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { get: () => true }));
+      // The app's own steps back land this late (the browser's, page.goBack(), as ever).
+      if (late)
+        await page.addInitScript((ms) => {
+          const back = History.prototype.back;
+          History.prototype.back = function () {
+            setTimeout(() => back.call(this), ms);
+          };
+        }, late);
       return page;
     }
     // A page reached from the hub by the app's own nav, so its back goes to the hub within the page (no load).
@@ -85,6 +97,32 @@ const SHEET = "[role=dialog][data-open]";
       await page.waitForURL((u) => u.pathname === path, { timeout: 15000 });
     }
     const gamesRow = (page) => page.getByRole("button", { name: /How each game works/ });
+
+    // ---------- a sheet opened from another, on a phone slow with its history ----------
+    await pool.query("INSERT INTO user_settings (user_id, ui, hub) VALUES ($1, 'new', 'channels') ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'", [f.users.alex]);
+    for (const late of [0, 80, 400]) {
+      const page = await tab({ late });
+      await page.goto(BASE + "/home", { waitUntil: "load" });
+      const next = async (sel) => {
+        await page.locator(sel).first().waitFor({ timeout: 30000 });
+        await page.waitForTimeout(1500);
+        await page.locator(sel).first().click();
+      };
+      // (alex is on two couches: its name opens the switcher, whose first card is this one.)
+      for (const sel of ["[data-hub-couch]", "[data-couch-settings]", `[data-couch-details] [data-member="${fixture.username("riley")}"]`]) await next(sel);
+      await page.waitForTimeout(1500 + late);
+      const on = async (sel) => (await page.locator(sel).count()) === 1 && (await sheets(page)) === 1;
+      check(await on("[data-person-sheet]"), `a friend's sheet from the couch's, ${late} ms late: it's up and stays up`);
+      await shot(page, `friend-${late}`);
+      await back(page);
+      await page.waitForTimeout(1200 + late);
+      check(await on("[data-couch-details]"), "back is its own arrow: the couch's sheet again");
+      await back(page);
+      check((await down(page)) && here(page) === "/home", "back again shuts that, and Home stays", here(page));
+      await page.close();
+    }
+    if (friendOnly) return;
+    await pool.query("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [f.users.alex]);
 
     // ---------- back closes it, then leaves ----------
     {

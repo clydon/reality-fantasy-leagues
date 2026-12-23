@@ -109,7 +109,10 @@ function onPop(e: PopStateEvent) {
     if (pendingPops === 0) flush();
     return;
   }
-  const above = forward ? [] : stack.splice(at + 1);
+  // Those with an entry above this one. A sheet with none yet is only waiting for this pop to land (put), and stays: on a phone that's slow with it
+  // the next sheet is already up by then, and a friend's, opened from the couch's, went straight back.
+  const above = forward ? [] : stack.filter((s, i) => i > at && s.put);
+  for (const s of above) stack.splice(stack.indexOf(s), 1);
   // The same page under a sheet: the sheets' own business. Another page (Chrome's back passed over a sheet's entry put
   // up with no tap) is Next's.
   const samePage = new URL(left || window.location.href).pathname === window.location.pathname;
