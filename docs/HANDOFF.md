@@ -370,6 +370,10 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Games, and Start a game's first card** (2026-12-23, branch `games-page` over release-5, folder rfl-sports-l6; not merged, the user looks at the story first): Start a game opens on one game already made, whose first
+  move starts it from your own next episode; Send it to someone (a link to the game, on the made moment, the game's page and Manage this game); `/games`, your games in a row and the wall; every moment's points where Scoring
+  first says them. PLAN-play.md "Games, as built", design-round/first-card-shape.md, BACKLOG 710 to 719. **The release needs migration 0498** (`what_ifs`, one new table); `WHAT_IFS=off` stops the replays being made.
+  Kept read: start at 2. Walk it: `games-page-story.js`. Cost of a replay: `what-if-cost.js`. **Next:** the merge with release 4.3 and the persona pass, then the three things in its hand-off prompt.
 - **Release 5, joined with everything since** (2026-12-23, branch `release-5`, folder rfl-nba): the redesign's part 21, a sport's auction (291759dd8); the sports redesign's live test of two real games (8bf54aa04); and
   release-4.1, with GitHub's master, Channels, catching up, results looked up by themselves, the calls' odds and Play alone (24bafe3bd). The reveal is one story of several episodes with every kind of game's slide in it
   (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 36; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and

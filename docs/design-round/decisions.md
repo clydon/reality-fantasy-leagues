@@ -6857,3 +6857,31 @@ one check on the renders, one batch).
 - **A computer is its own animal with a robot at its corner,** and "computer" beside its name in a list.
 - **"No points in the 1st quarter",** never "They got to 0 together, 13 short".
 - **40 seconds for a question in a game that's over,** and the mouse or the focus on it stops its time.
+
+## 2026-12-23 · Games is a place to find something to play, never a second home
+- Decided by: Claude, on the user's words (2026-12-22/23: "almost a second hub", "your opinion on if a games launcher is the correct choice"); the user hasn't seen it yet
+- Why: Home keeps what's due; nothing on it answers "what could we play?". The wall is Start a game's own front with the picture first, so the page is one more door to something that's kept either way.
+- How: `/games`: your games in one row (one that needs you first, saying what it needs), one kind of game at a time played back on a show you watch, Surprise me, moods, one row for everything else.
+- Kept or folded: a game remembers its door (`made.door`). No new game from it in a month and it's folded into Start a game (PLAN-play.md has the query).
+- Rejected: a second hub with its own list of what's due; a grid of tiles (it's what Start a game's gallery is, and it asks somebody to know the names).
+
+## 2026-12-23 · Start a game opens on one game already made, and its first move starts it
+- Decided by: Claude (the create-a-game verdict, 2026-12-23)
+- Why: eleven to eighteen taps and a wrong starting episode before the first pick; a first pick is the only thing a person came to do.
+- How: `ready/ready.ts` reads the first move from the game's own spec, never its name. Ten seconds' Undo before anybody hears, and who'll hear is said before the tap.
+- Rejected: a wizard with fewer steps (still settings before play); a Start button under a finished setup (the pick and the start would be two things that mean one).
+
+## 2026-12-23 · A game made on a show starts from the maker's own next episode, at your own pace
+- Decided by: Claude, waiting on the user's yes in the story
+- Why: somebody seven episodes in was offered a game from Episode 12. No existing game's points change: own pace has started everyone at their own next episode since November; only what Start a game proposes is new.
+- And: joining such a game from further back than its start keeps your own mark. It used to move you, and the show, on to the game's start and name everyone who'd left in between (`GhostLogic.paceJoin`, couch-joins.ts).
+
+## 2026-12-23 · Replays are made on the server when somebody first looks, and kept for everyone
+- Decided by: Claude, by measuring (PLAN-play.md, "Where the replays come from"); the main session agreed
+- Rejected: a finished season shipped with the release (tells whoever hasn't watched it how it ended, and isn't their show); the phone (455 KB and 8 to 20 seconds on a slow one); a nightly job (shows nobody opens).
+- One that stops partway is kept as that until a new episode or a new engine, so it's never tried on every look.
+
+## 2026-12-23 · What's made up says so over the picture
+- Decided by: the cold read (somebody who'd never seen it, read as Grandma and as the data lover)
+- Why: she thought she was in a game with strangers and coming second; he took the place for his own. "If you three had played · made up" is over every replay on the wall.
+- With it: pretend money is called that; nothing that wants a season is dealt with two episodes to go; a game just made reads as it stands, and asks "Have you started watching?" only once you go to change your pick.

@@ -3099,6 +3099,21 @@ desk's button. Then a sport's season. Done when a newly set-up season has a libr
 client (ai-jobs.ts runJob makes one), openAsk keeping the ask under it, and a GET by that id (game-words.ts askState), so a phone
 that slept through the wait still gets its game; check with scripts/dev-test/check-describe-wait.js's steps. [S · wizard]
 
+### Games and Start a game's first card: what's left (2026-12-23, branch `games-page`; 710 to 719)
+
+- **710** Older checks of Start a game walk the gallery by a note on the phone (`gys_start=gallery`, set by `scripts/dev-test/browser.js` unless `front: true` or START_FRONT=1). Port the ones worth
+  keeping to the first card, then drop the note and flags.ts `plainStart`.
+- **711** A sport's Start a game opens as it did: no first card, no replays on the wall (a week of games would need its own what-if). Its made moment is the toast; Send it is on its game's page.
+- **712** Four words on a sport's older setup screens: "Before each of their games", "Your season" beside "Game 1", "Who wins" said twice on a matchup's, and a saved game's name cut.
+- **713** "The show's calls" (two calls an episode) never says on the card what the calls are about: its questions are made when the episode airs. Say who writes them.
+- **714** A friend's animal differs between two phones for a day: each phone deals one animal each among its own couches' people (faces.ts distinctFaces), so somebody in one couch sees another set. Seen on the arrivals
+  line; the way out is to keep the animal on the account once it's been dealt.
+- **715** The points under each face are the show's scoring's, and stay so after somebody changes what a moment's worth (the card says whose they are). A data lover would want them to follow.
+- **716** The show's Games tab for a couch with nothing on it still offers "Weekly Lineup" in a white button (tonight's older empty card): use the first card there.
+- **717** The moods are the last thing on Games. A cold reader wanted them first; they're below so the page opens on a game playing. Look at how often they're tapped before moving them.
+- **718** The wall opened cold on a machine as slow as the server hasn't been measured (memory and answers while the first kinds are made). Do it before the release, and again the first evening.
+- **719** Somebody who joins from further back can't pick until they've caught up. If it happens much: let the seat start where they are and play the earlier episodes against the results in.
+
 ### Sports
 
 **547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,
