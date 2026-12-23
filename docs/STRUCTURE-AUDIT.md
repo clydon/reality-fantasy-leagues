@@ -1,6 +1,9 @@
 # Should each of these screens exist, and where? (2026-12-23)
 
-> **Status (2026-12-23): a review with a drawn answer. Nothing is built.** Eight choices wait on the user (BACKLOG 840 to 847), drawn here: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj. The rest is a list below.
+> **Status (2026-12-23, evening): answered.** The eight were drawn here: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj. The user: "I'm not sold on more drastic changes but I generally agree with #4 #7. Especially 4 for consistency and predictability.
+> 2 I get, end goal for games is forgetful people like Joanna who often says 'idk what to do, what's due, and where to go'".
+> **4: yes** (being drawn on branch `one-face`). **7: yes** (built with the new Home, branch `home-below`, way 1). **2: yes to the aim**, seen as Joanna: what do I do, what's due, where do I go (branch `games-due`).
+> **1, 3, 5, 6 and 8: not now.** Don't draw, build or offer them again unless the user brings them up. A league's four tabs of December 6 (Schedule, Games, Players, Chat) stay.
 > It covers what [PERSONA-PASS.md](PERSONA-PASS.md) left undone and the screens that pass missed. Talk (chat, GIFs, polls, notes) and Scoring (every page that says
 > what's worth what) are rounds of their own; where one of these screens touches them, it says so.
 
@@ -45,6 +48,8 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 1. Tonight stops at last time
 
+**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+
 - **Here for:** what do I do now, where is everyone, what happened last time. The tab opened most after Home (below).
 - **Today:** up to 18 blocks. After the recap card come calls, the couch's talk, trivia, everyone still in, everyone gone, best on the night, the season's stats. All but trivia are on Episodes or Castaways, whole.
   On a couch of five mid-season it's 3,436 px, four phones tall, and 3,300 for somebody who only watches.
@@ -54,6 +59,8 @@ show opens on Tonight, which is part of why Tonight leads.
 - **Somebody who only watches:** the same page without the games' lines. They lose nothing; the faces are one tab away.
 
 ### 2. A show's Games tab is a line a game
+
+**Yes to the aim** (the user: "2 I get, end goal for games is forgetful people like Joanna who often says 'idk what to do, what's due, and where to go'"). Another session's, `games-due`.
 
 - **Here for:** how am I doing, and is anything mine to do.
 - **Today:** a tall card for each of five games, five more folded away with no numbers, then small games in a closed fold whose own heading has to list what's in it.
@@ -65,6 +72,8 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 3. An episode is told in one place
 
+**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+
 - **Here for:** what happened, and which one am I on.
 - **Today:** told on Tonight's card, on Episodes, in Previously on, in an older sheet that Previously on and a castaway's story still open, and in the story itself. Where you are is a sheet; where everyone is is another, behind words with no label.
 - **Proposed:** the Episodes tab is the place. What happened comes under the title. Every other door opens that tab on that episode. **Who's where** is one sheet: the season's episodes with everybody's face on the one they're up to; tap the one you've
@@ -73,6 +82,8 @@ show opens on Tonight, which is part of why Tonight leads.
 - **Get the results** stays, one sheet, wherever a result is missing.
 
 ### 4. A face opens the same card everywhere
+
+**Yes** (the user: "Especially 4 for consistency and predictability"). Drawn on `one-face`: [design-round/one-face-intent.md](design-round/one-face-intent.md).
 
 - **Here for:** who's that, how are they doing, are they any good to me.
 - **Today, on the same face:** Tonight opens a tall sheet (their story, their numbers, who has them). Castaways opens a page (their votes, every stat). Episodes opens a sheet of that night. A stat opens a fourth. Two of them can compare two people, each its own way. A
@@ -84,6 +95,8 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 5. A sport's week holds your games
 
+**Not now, and the four tabs stay** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+
 - **Here for:** what's on, who did I pick, how did I do.
 - **Today:** Schedule lists the matchups, with a band on the ones you play. Games lists your matchups again, then results, then twelve kinds of thing to start. Standings and Playoffs hide behind pills on Schedule.
 - **Proposed tabs:** **Week · Standings · Players · Chat.** Week: your season-long games as lines on top, then the matchups by day, your pick and the couch's faces on each, a tap on a team to pick where you haven't (it counts in every game of yours on that matchup, the week's picks too). An earlier week is how you did: "4 of 6
@@ -93,6 +106,8 @@ show opens on Tonight, which is part of why Tonight leads.
 - This changes the tabs the user approved on December 6 (Schedule · Games · Players · Chat). What's new since: a game on one matchup now has one page (`matchup-page`), so the matchup is where you play.
 
 ### 6. Who's the best of us is one page
+
+**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
 
 - **Here for:** bragging, and settling it.
 - **Today:** Power rankings (who joins in most, with a price list) · Trophy shelf (yours) · By the numbers (the cast's stats again, then five lines about us) · Your record, behind your picture · Head to head, a third tab · bars on a show's Finished games · Against the couch, on a
@@ -104,6 +119,8 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 7. The TV guide is Home's week
 
+**Yes.** Built with the new Home (`home-below`, way 1).
+
 - **Here for:** what's on tonight, and is any of it ours.
 - **Today:** a page with four filters and seven day cells of smudges, one day at a time, mostly empty for somebody with three shows; it repeats Home's posters.
 - **Proposed:** the week drawn for the new Home (rfl-r4, `home-below`, two ways, waiting on the user) is the guide. A day's row ends in "The rest of Wednesday", one plain list: time, name, channel, friends' faces, a + on what you haven't got. No page, no
@@ -113,6 +130,8 @@ show opens on Tonight, which is part of why Tonight leads.
 - Needs the new Home to be everybody's.
 
 ### 8. Running a game is one page
+
+**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
 
 - **Here for:** something's stuck, or somebody asked.
 - **Today:** Manage this game · Games you run (a list of doors to it) · Results · This season's rules · Recent changes · the maker's Scoring. Four addresses that used to be Backstage all open Games you run.
