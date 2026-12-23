@@ -188,9 +188,11 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
   (docs/design-round/spoiler-shield-journey.md), so theirs to say: one line for both ("Skip ahead · shows the score") would hide it. [XS · a question]
 - **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
 
-**742. The first Home of a morning still makes its cards** (2026-12-23): release 5.1 makes everybody's first calls ahead after a release (server/ask-ahead.ts), and only then. A night's finals or an episode's results
-move a season just the same, so the next person to open Home waits for theirs: `[timing] hub states(41 cards, 25 made)` in the log says when. The same pass, run again once results have settled and nobody's been here for
-five minutes, would end it. Look at a week's log first: how often, and how long. [S]
+**742. The first Home of a visit still makes some cards** (2026-12-23). In the week to December 23, 33 people came back to Home after half an hour or more away and nearly every one waited 6 to 21 seconds, release or no
+release, while about 19 cards were made. **The main cause is mended** (server/cards.ts `atRest`): a sport's game never knew it was over, so a week's game long final was made again every six hours for good; it's kept a week now.
+On the copy, the user's Home seven hours on makes 3 of its 35 cards where it made most of them. Left:
+- **A betting line that moves on a season's next game makes every card on that season stale,** its finished weeks' too (0480's trigger on `sports_events.odds`; a card reads only its over/under). Look at a day's log after the
+  release first (`[timing] home ... (35 cards, N made)`): if it's still more than a few, narrow the trigger to the over/under, a migration. [S]
 
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
