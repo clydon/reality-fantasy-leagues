@@ -12,6 +12,7 @@ import { Doors } from "./doors";
 import type { Kept } from "./drive";
 import { Football } from "./football";
 import { Pace } from "./pace";
+import { Ready } from "./pic";
 import { Show } from "./show";
 
 export function Page({ kept }: { kept: Kept }) {
@@ -23,7 +24,7 @@ export function Page({ kept }: { kept: Kept }) {
   }, []);
   return (
     <MeContext value={me}>
-      <div data-front className="dark min-h-[100svh] overflow-x-clip bg-[#06080c] text-white">
+      <div data-front data-ready={me ? "" : undefined} className="dark min-h-[100svh] overflow-x-clip bg-[#06080c] text-white">
         <main>
           <section className="fd-first relative isolate overflow-hidden pb-6">
             <div className="absolute inset-0 -z-10">
@@ -49,14 +50,17 @@ export function Page({ kept }: { kept: Kept }) {
               </div>
             </div>
           </section>
+          <Ready value={!!me}>
           <Show me={me} />
+          {/* The season, and every way to play it, goes here: the real card (docs/PLAN-front-door.md, "What's left"). */}
           <Pace />
           <Doors />
+          </Ready>
         </main>
         <footer className="px-4 pb-[calc(32px+env(safe-area-inset-bottom,0px))]">
           <p className="fd-foot border-t border-white/15 pt-5 type-small text-white/70">
             Game Your Show is made by fans. It isn’t affiliated with, endorsed or sponsored by any network, studio, show, league or team. Names and likenesses belong to their owners. The football is
-            real, play by play, and so are the votes. Riley and Sam are made up.
+            real, play by play, and so are the votes. Photos from TMDB, which doesn’t endorse this. Riley and Sam are made up.
           </p>
         </footer>
       </div>

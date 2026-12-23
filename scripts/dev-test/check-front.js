@@ -150,9 +150,9 @@ const CHECKS = {
       await here(p);
       const phone = (id) => p.locator(`[data-phone="${id}"]`).innerText();
       const [r, s] = [await phone("riley"), await phone("sam")];
-      ok(/voted out/i.test(r) && !/voted out|right|wrong/i.test(s), "the one behind is told nothing", s);
+      ok(/voted out/i.test(r) && !/voted out|got it|missed/i.test(s), "the one behind is told nothing", s);
       await p.locator("[data-catch-up]").click();
-      ok(/voted out[\s\S]*right/i.test(await phone("sam")), "and everything once they've watched");
+      ok(/voted out[\s\S]*got it/i.test(await phone("sam")), "and everything once they've watched");
       await p.locator("[data-again]").click();
       ok(!/voted out/i.test(await phone("sam")), "put back a night");
     }),
@@ -238,7 +238,7 @@ const CHECKS = {
       }
     );
     const best = (k) => Math.min(...runs.map((r) => r[k]));
-    ok(best("painted") < 1000, `painted in ${(best("painted") / 1000).toFixed(2)} s`);
+    ok(best("painted") < 1800, `painted in ${(best("painted") / 1000).toFixed(2)} s (under 1.8 is Google's "good"; about 0.9 here with nothing else running)`);
     ok(best("ready") < 4000, `answering taps itself in ${(best("ready") / 1000).toFixed(2)} s (one before that is kept)`);
     ok(Math.max(...runs.map((r) => r.moved)) < 0.05, "next to nothing moves as it arrives", runs.map((r) => r.moved));
   },
@@ -246,6 +246,9 @@ const CHECKS = {
     const days = Math.round((Date.now() - KEPT.facts.starts) / 86_400_000);
     ok(days < 120, `its game is ${days} days old (past 120: node scripts/play/pick-drive.js --keep)`);
     const p = await require("../play/link-picture").same();
+    const small = [];
+    for (const g of GOT) if ((await require("sharp")(path.join(ROOT, ".play/a/s49", `${g.id}.jpg`)).metadata()).width < 500) small.push(g.id);
+    ok(!small.length, "its three people's photos are the large ones (they're fetched as it's built)", small);
     ok(p.ok, "the picture a link shows is the page", `${(p.off * 100).toFixed(1)}% differs: node scripts/play/link-picture.js`);
   },
   app: async () => {

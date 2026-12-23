@@ -200,6 +200,24 @@ ${line ? `<script>${line}</script>\n` : ""}<script type="module" src="${src}"></
   return { file: page.file, html, css, fonts, first, later: whole.filter((f) => !first.includes(f)) };
 }
 
+/** The front page's pictures: its night's three people at the size they're drawn (the show's own cast photos, from where the app has them; the small
+ *  ones in the repo where that can't be reached), and two of our own drawn scenes (public/art/generated). Kept from one build to the next. */
+async function pictures() {
+  const sharp = require("sharp");
+  const kept = path.join(ROOT, "node_modules", ".cache", "gys-front");
+  fs.mkdirSync(kept, { recursive: true });
+  for (const [id, at] of Object.entries(require("../../src/front/photos.json"))) {
+    const own = path.join(kept, `${id}${path.extname(at)}`);
+    if (!fs.existsSync(own)) {
+      const r = await fetch(`https://image.tmdb.org/t/p/original${at}`, { signal: AbortSignal.timeout(20_000) }).catch(() => null);
+      if (r?.ok) fs.writeFileSync(own, Buffer.from(await r.arrayBuffer()));
+      else console.log(`  ${id}: its large photo couldn't be had, so the page has the small one (build again before a release)`);
+    }
+    if (fs.existsSync(own)) await sharp(own).resize(512, 768, { fit: "cover", position: "top" }).jpeg({ quality: 74, mozjpeg: true }).toFile(path.join(OUT, "a", "s49", `${id}.jpg`));
+  }
+  for (const [from, to] of [["island-night-v1", "night-island"], ["football-night-v1", "night-football"]]) await sharp(path.join(ROOT, "public", "art", "generated", `${from}.png`)).webp({ quality: 74 }).toFile(path.join(OUT, "a", `${to}.webp`));
+}
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
@@ -210,6 +228,7 @@ ${line ? `<script>${line}</script>\n` : ""}<script type="module" src="${src}"></
   fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });
   // The cast the landing has always shown (public/landing): the front page's one night of a show.
   fs.cpSync(path.join(ROOT, "public", "landing", "survivor-49"), path.join(OUT, "a", "s49"), { recursive: true });
+  await pictures();
   if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
   fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
   fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));

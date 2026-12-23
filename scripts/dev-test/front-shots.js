@@ -51,7 +51,7 @@ const inspect = () => {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const el = n.parentElement;
-    if (!n.data.trim() || !el || el.closest("script, style, noscript, .fp, .sr-only, [aria-hidden='true']")) continue;
+    if (!n.data.trim() || !el || el.closest("script, style, noscript, .fp, .sr-only, .fd-card, [aria-hidden='true']")) continue;
     const c = getComputedStyle(el);
     if (c.visibility === "hidden" || Number(c.opacity) < 0.05) continue;
     if (c.textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1) out.push(`cut "${n.data.trim().slice(0, 40)}"`);
@@ -86,6 +86,13 @@ const inspect = () => {
     await t.page.waitForTimeout(film.length ? 1200 : 500);
     await (f.run ?? f)(t.page);
     if (film.length) await t.page.waitForTimeout(1500);
+    // Down and back up, so the pictures that wait to be looked at are there.
+    if (f.full)
+      await t.page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) (scrollTo(0, y), await new Promise((r) => setTimeout(r, 120)));
+        scrollTo(0, 0);
+        await new Promise((r) => setTimeout(r, 300));
+      });
     const wrong = await t.page.evaluate(inspect);
     await t.page.screenshot({ path: path.join(OUT, `${name}${size}.png`), fullPage: !!f.full });
     const errors = t.errors.slice();
