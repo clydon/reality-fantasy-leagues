@@ -540,6 +540,11 @@
     @apply font-sans;
   }
 }
+/* Next's own "This page could not be found" brings a ground of its own, white on a light phone, which beats anything in a layer. */
+html body {
+  background: var(--background);
+  color: var(--foreground);
+}
 
 /* The show's key art behind a league page's mobile header (mobile-nav.tsx): greyscale at low strength by
    default, dimmed toward the league name, faded into the ground before the first section. At the
