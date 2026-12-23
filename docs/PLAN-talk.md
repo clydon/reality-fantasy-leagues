@@ -1,0 +1,151 @@
+# Plan: talk as one conversation
+
+> **Status (2026-12-23, evening): picked, nothing built.** Branch `talk-round` (folder rfl-release), joined with what's live (5.3, fc65a2379). BACKLOG 850 to 859, migration **0510**.
+> The order below; slice 1 is next.
+
+**The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
+
+**What they said yes to, in the words they read:**
+
+1. **C. One Chat for the whole couch,** every show in it. Tapping a night opens the episode, with what you all said under the moment it was about. Each show keeps its Chat tab: the same Chat, on that show.
+2. **A message to one friend is seen by the whole couch** once they've got to that point. Notes already sent stay private.
+3. **"Casey watched Episode 12 and heard what you said",** once a night.
+4. **"Riley revealed Episode 5" leaves the chat.**
+
+**Where the design is:** the story https://claude.ai/artifact/GsW4rsVq15DZjX7eg3x97T, to tap through https://claude.ai/artifact/62eARju3tNoSvWzYBefJgb. [intent.md](design-round/talk/intent.md) (what's true, the rules, trying to spoil it),
+[pfd.md](design-round/talk/pfd.md), [shape.md](design-round/talk/shape.md) (the parts, what cold readers changed). The lab, with no server: `node scripts/dev-test/talk-lab-shots.js stills --build`; the frames to
+build to are its `c-*`, `live*`, `later*`, `push`, `answered`, `notes`, `tonight`, `behind-reads`. Compare each slice with them before showing it.
+
+## The one guard
+
+**Every word anybody typed leaves the server through one file, `src/lib/server/said.ts`, by one rule.** The rule is pure, `src/lib/game/said.ts` `mayRead(line, reader)`, and everything else (Chat, the episode's page, Home, the push, the bell,
+the watch along, an emoji, an answer) asks it. (`src/lib/talk.ts` is the watch along's folding: a different thing, left alone.)
+
+| The line | You may read it when |
+| --- | --- |
+| Yours | always |
+| Said on an episode (`episode` ≥ 1) | you've seen that episode; **or** you're watching it along now and your clock is 30 seconds past its `at_ms` (no wait in a together session, as now) |
+| Said to everybody, "Show it now" (`episode` = 0) | always |
+| From before all this (`said_in` null) | today's rule says so (`chat-fold.ts` `isFolded`), **and** you've seen the episode worked out for it. The stricter of the two, for good |
+| On a sport's game | you follow its team or league; and you aren't holding its score or behind it on your own clock (`push-events.ts` `notifyLeagueChat` has the whole rule today; Chat's page has only the phone's half) |
+| Said in a watch along by somebody who doesn't share My watch along reactions | never, but in a together session with them, as now |
+| By nobody on this couch, or you're a ghost there (`late-join.ts` `hiddenFromGroup`) | never |
+| With no couch (watching alone) | only its writer |
+
+- **An answer has the place of the line it answers,** copied as it's written, whoever wrote it and however far on they are. The box told them first.
+- **What a line you may not read tells you: who said something on that episode, and nothing else.** Two names at most, "The couch" where there are more than five of you. Not how many, when, what kind, or that more has come. Its place in Chat is
+  the episode's airing.
+- **Today's leaks to close, by the same rule:** the watch along's `count` and "N more messages wait further on"; its `next`, and `callsRead`'s, which give the phone the minute of the next thing said (say it only when it's within 75 seconds: the phone looks by itself every 60, and one at the seam would come a tick late); Home's
+  `waiting[].n` (`couch-talk.ts`); the unread badge, which counts folded lines.
+- **`author_seen` is written on every line from now on,** at least the line's own episode. If a release is ever rolled back, the old readers fold by it, so nothing gets out.
+
+**Who may name the table.** 16 files do once the old design is out (39 places before it). `tests/said-one-reader.test.js`, as `episode-notes.test.js` does it: the list of files allowed to say `chat_messages`, each with why, and only `said.ts` may select
+`text` or `gif`. The rest count, move or delete:
+
+| File | What it does | After |
+| --- | --- | --- |
+| couch-chat.ts, league-chat.ts, couch-hub.ts `feedFor`, push-events.ts `notifyCouchChat` | reads words | asks said.ts |
+| `/api/leagues/[id]/chat` and its three | **sends every word to any member, folded only on the old design's phone page** | goes with `old-design-out`. **Join that first.** If it hasn't landed, this door is closed in slice 1 |
+| couch-hub.ts accolades, couch-points.ts, profile.ts, desk-visits.ts | counts, from both tables | counts by `said_in`, so a line moved over isn't counted twice nor its kind changed |
+| end-game.ts | moves a game's lines as it ends | still needed for the old ones; new ones have no `league_id` |
+| sports/calls.ts, laps.ts, couch-joins.ts, reveal.ts, profile.ts (a new name) | by id | left, on the list |
+
+## The columns (0510, additive, safe to run twice)
+
+```sql
+ALTER TABLE chat_messages
+  ADD COLUMN IF NOT EXISTS episode int CHECK (episode >= 0),              -- 0: said to everybody, waits for nobody
+  ADD COLUMN IF NOT EXISTS at_ms int CHECK (at_ms BETWEEN 0 AND 21600000),
+  ADD COLUMN IF NOT EXISTS answers uuid REFERENCES chat_messages(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS to_user text REFERENCES "user"(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS said_in text CHECK (said_in IN ('watch','note','episode','show','couch'));  -- where it was typed; null: before this
+```
+
+- **A fifth column the drawing didn't have, `said_in`.** Without it nothing can tell an old line (which keeps its old lock) from a new one, a "Note it" from a message, or a line typed on an episode from one typed to everybody whose episode is
+  the app's guess. A guess is held to but never shown: no "on Survivor, Ep 12" over "dinner at seven?".
+- **`chat_messages_scope_check` is widened** for two that don't fit it: a line said watching alone (a season, no couch) and one said to everybody on a couch following nothing (a couch, no season).
+- **New lines say their couch and season and never a game** (`league_id` null). Today's say only the game, so a couch's lines can't be found in one look, and `room_bump` never fires for them. The old ones get theirs filled in from their
+  game; their `league_id` stays, since end-game.ts and a rollback read it.
+- **Indexes:** `(couch_id, created_at DESC) WHERE sports_league IS NULL` for Chat; `(couch_id, season_id, episode, at_ms) WHERE episode > 0` for a night.
+- **Brought in from `watch_reactions`:** `text`, `note` and `gif`, with the same id, minute, episode, couch and time, `author_seen` = the episode. **13 lines on the December 22 copy.** The other 4 of its 17 are quick reactions nobody's been shown
+  since the split; they stay. `ON CONFLICT (id) DO NOTHING`, and run again by the next release, for anything written between. The table's left alone for two releases.
+- **Old Chat lines** (42): the last episode that had aired when each was typed, `said_in` null, no minute.
+- **An account deleted:** Chat keeps a line with its writer's name, the watch along dropped it. A line with no couch goes with its writer; the rest keep Chat's way.
+- The backup's lists name the columns (`scripts/backup-common.js`), and HOSTING.md gets the counts.
+
+## The slices
+
+Each is a release that could go out alone, shown to the main session (and by them to the user) before it goes up, with its frames at 390 beside the drawing's.
+
+**1. One reader.** The rule is written (`src/lib/game/said.ts`, `tests/said.test.js`, 16 cases) and nothing asks it yet. Left: `src/lib/server/said.ts`, every reader of words asking it, the list and its test. The leaks above closed: the one thing anybody could notice is that a number's gone. No migration.
+*Whole when* `check-said-doors.js` (below) passes and Chat, Home and a watch along are the same to the pixel for somebody who's caught up.
+
+**2. Every line knows its place.** 0510; `writeLine(db, line)` in `src/lib/server/said-write.ts`, the only insert, used by `sayAt`, `postCouchChat` and `postRoom`; the watch along reading and writing `chat_messages`; the 13 and the 42 filled in.
+**Chat leaves out `said_in` watch and note until slice 4,** or they'd turn up there by date with nothing said about what they're on. Nothing on a screen changes.
+*Whole when* `check-watch-along`, `check-late-line.js`, `check-talk.js` and `check-here.js` pass on the new table and a copy of production has every count it had (points, accolades, badges, visits).
+
+**3. The episode, with what you said.** The first thing anybody sees. The episode's page tells the night with the talk in it, "How was it?" at its end holding the GIFs, and one box. "Talk about Episode N" goes. Tonight's "on the couch" becomes the one card (the structure audit
+leaves that slot for it).
+- The drawing had five moments; a real page has fifteen or more, in groups (Immunity, Tribal Council, Along the way). **Keep the page's groups and order.** A moment with talk becomes a plate where it stands. Talk away from any moment we know the
+  minute of comes first, by its minute, as `plain` draws it.
+- Minutes are known from `live_result_taps`, a call, and nothing else. Never guessed from a name in the words.
+- `src/new/dev/talk-lab/rules.ts` (`tell`, `twoOf`, `threeOf`) is the start of the real thing; it moves to `src/lib/game/` with a test.
+
+**4. One Chat.** `/chat`, the posters, a night as a card, a held night as a row; each show's Chat tab the same page on that show; a league's Chat still its own page, its games a card here for those who follow it. The box asks one thing, only when
+somebody who shares where they are is behind you: wait until they have, or show it now. *Somebody who hides where they are is never named there, and the line's held for them all the same.* Home's fifth line and On the couch from the same read. "Revealed" lines aren't drawn.
+"Show them anyway" goes: a held night opens its episode, where Watch and "I've seen it" are.
+
+**5. Answering, and being heard.** A tap on a line, everywhere; the emoji in the watch along; the answer's push and its row in the bell with the box; "Casey watched Episode 12 and heard what you said" (once a night, only if Casey shares where they are and there was something of yours they could
+hear). An answer to a line that hasn't been sent yet: the lost signal's key stands for it.
+
+**6. Notes, Ask and polls folded in.** "Leave a note" and "Ask riley" become a line with a name on it, seen by the couch as any other. **Notes already in `episode_notes` are never copied and stay between the two people;** the table's read until none waits. A poll becomes a line with answers to tap.
+
+## Agreed with the lost signal (branch `watch-along-build`, docs/PLAN-lost-signal.md)
+
+Their yes, 2026-12-23, to who writes what for a line:
+
+| | Whose |
+| --- | --- |
+| The queue on the phone, `sent_lines` (0508: user, key, line, at), the transaction round a send, "Waiting to send" | theirs |
+| `writeLine(db, line)`, which takes the Pool or their client and **only inserts**. The push, the reads after and anything slow stay in `sayAt` and `postRoom`, after the transaction commits, so a second try pushes nothing | this plan's |
+
+- **Whoever lands first:** if they do, their wrapper is round `sayAt`'s insert as it stands and slice 2 moves that one insert inside it. Nobody waits. They start on the queue on December 24, calls first and words last.
+- **Ids stay** as lines are copied, so `sent_lines.line` is still right.
+- **0510 copies `created_at` as it was, never now().** Their late-line fix asks for what's been written since the last read, whatever its minute: a fresh time would put a whole night's lines on every open phone at once. A watch along may be open as
+  it runs, so the reads and writes switch in the same release as the copy.
+- **Start slice 2 from a tree that has 2d7bbeb20** (the late-line fix, on `watch-along-build`; not in fc65a2379). It changes `watchRead`'s SQL, takes `heard` in and gives `asOf` back. The minute's test and the written-since test stay one OR inside the
+  same scope, so nothing past somebody's moment comes in by it. `check-late-line.js` calls only the routes and should pass unchanged.
+- **An answer to a line not sent yet** (slice 5, after their slice 3): the phone sends the key, the server finds it in `sent_lines` for that same person. If the line was taken back meanwhile, the answer goes in as a line of its own at its own
+  minute, never lost.
+- Nobody uses the "N messages wait further on" count but the words themselves.
+- Also reading `watch_reactions`: `sayAt`'s own limits, `couchCount` and `saidNext` (watch-along.ts), couch-hub.ts, couch-points.ts, desk-visits.ts, profile.ts. The night's ask needs nothing: 0479's trigger already fires for a chat row with a season and a couch.
+
+## The check that tries to get past it
+
+`scripts/dev-test/check-said-doors.js`: a zt couch of four on a season (one caught up, one an episode behind, one watching that episode now at 20:00, one who hides where they are), a line of every kind on the next episode, each with a word that appears nowhere else. As the one behind, **every
+door is asked and the whole answer searched for any of those words, for a count, and for a minute:**
+
+- Chat: plain, `v=`, `since=` (and a made-up one), `before=`, `unfold=`; its unread count; its page
+- a message by its id: edit, delete, an emoji on it, answering it (the refusal mustn't quote it, or say it exists: 404, as for one that isn't there)
+- Home's read and its night; the couch's page; By the numbers; a profile
+- the watch along at 0:00, on an episode further on than your next (refused whatever minute you say), with `open=1`, `since=-1`, `together=` a session that isn't yours, its night poll and its `next`
+- the episode's page and every read under it; the GIFs; the polls
+- the push, for "Skip possible spoilers" and for "Every message"; the bell
+- a league's chat holding the scores, and behind on your own clock
+- asked again after the one behind marks it seen, then **unmarks** it: gone again
+- the row for a held night the same to the letter with one line in it and with fifty, a GIF among them
+
+It must fail when `mayRead` is made to say yes, or it isn't looking. `talk-lab-shots.js held` is the same for the drawing.
+
+## What must not break
+
+- The rules in PLAN-watch-along-talk.md, "The rules": people always win, no ready-made lines.
+- A push for what's said in a watch along: none, then only to whoever's answered.
+- The live server: Chat opens in two trips; a night is one query beside the page's own. Say the measured numbers in HOSTING.md.
+- "Waiting to send" is the lost signal's word, and the only one for it. The drawing's "Sending" is retired.
+
+## Noticed on the way, and whose it is
+
+- **The story counted 17 watch along lines; 13 were typed.** The other four are quick reactions. Told to the main session.
+- `next` can't be exact and also say nothing. Seventy-five seconds is what's left of it: somebody reading their own phone's traffic can learn that a friend spoke in the next minute.
+- Whoever has an episode as their next may open its watch along at any minute they like and read what's there. That's saying "I'm there", as "I've seen it" is, and it's theirs to say.

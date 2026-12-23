@@ -1,6 +1,7 @@
 # Talk as one conversation: what's true, the hard questions, the structure
 
-> **Status (2026-12-23): a design round, nothing built.** Branch `talk-round`, BACKLOG 850 to 859. The brief is the main session's
+> **Status (2026-12-23): picked, way C and yes to the three smaller ones ("Chat Ill take your rec"). The build is [PLAN-talk.md](../../PLAN-talk.md),** which wins where it differs (the columns are five, not four; migration 0510).
+> Branch `talk-round`, BACKLOG 850 to 859. The brief is the main session's
 > (seed-talk-round.md). Read this, then [pfd.md](pfd.md) and [shape.md](shape.md). The lab: `/welcome/talk-lab` on a dev server.
 
 The user, 2026-12-23: *"Some areas need some structural design decision rethinking. For example chat; it feels disjointed. Discussions in
@@ -48,7 +49,7 @@ Eleven doors, seven tables. Nothing can be answered where it was said. The bell 
 
 - **Shows' Chat: 42 lines, ever.** 39 of them in October, one in December. **"… revealed Episode 5" is 79 more: two thirds of what's in Chat was
   written by the app.**
-- **Watch alongs: 17 lines, ever, all by one person, on four nights.** Whether anybody else heard one can't be told: who opened a watch along isn't in the backup.
+- **Watch alongs: 17 in all, 13 typed and 4 quick reactions, all by one person, on four nights.** Whether anybody else heard one can't be told: who opened a watch along isn't in the backup.
 - Of the 42, 26 had somebody else say something within a day, and 12 were an answer inside ten minutes. When someone's there, they do talk.
 - The most the couch has typed on one episode is seven lines.
 - **Six days of the server's log, one person signed in (a hint, no more; the structure audit's count): a show's Chat tab was never opened. Tonight was, 133 times, and Episodes 13.**
@@ -133,7 +134,7 @@ They share the rules and the parts. They differ in one thing: **where the conver
 
 ## What it takes
 
-**One table.** `chat_messages` has the emoji, edits, pushes and the games' moments already. Migration 0508 adds, all nullable:
+**One table.** `chat_messages` has the emoji, edits, pushes and the games' moments already. Migration 0510 adds, all nullable (and a fifth, `said_in`: PLAN-talk.md):
 
 | Column | What for |
 | --- | --- |
@@ -145,7 +146,7 @@ They share the rules and the parts. They differ in one thing: **where the conver
 - `couch_id` and `season_id` are filled on **every** line from now on (today a line in a couch with a game keeps only its game's id, so a couch's lines can't be
   found in one look). One update fills the old ones in.
 - The index: `(couch_id, created_at desc)` for the couch's chat, `(couch_id, season_id, episode, at_ms)` for a night.
-- The watch along's 17 lines are copied in with their minute; it writes there from then on. `watch_reactions` is left alone for two releases, then goes.
+- The watch along's 13 typed lines are copied in with their minute; it writes there from then on. `watch_reactions` is left alone for two releases, then goes.
 - **The danger is the 39 places, in 15 files, that read `chat_messages`** (unread counts, pushes, Home's feed, points, a game's end). A line with a minute mustn't come out of one that
   only knows the old lock. So the change starts with one reader (`src/lib/server/talk.ts`), the only file allowed to select its words, and a test that
   looks for any other, as `episode-notes.test.js` does.

@@ -3288,16 +3288,16 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### Talk as one conversation (2026-12-23, branch `talk-round`; 850 to 859)
 
-A design round, nothing built: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
-server `scripts/dev-test/talk-lab-static.js`. **Waits on the user's pick of three ways.**
+The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
+server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build of the way picked: one reader for what's said (`src/lib/server/talk.ts`), migration 0508's four columns on `chat_messages`, the watch along writing there. [L, after the pick]
-- **851** What's said in a show's watch along is shown nowhere else (`watch_reactions`): not in Chat, on the episode's page, on Home or in the bell. True today whichever way is picked. If the build is far off, one row on the
+- **850** The build, in six slices, 1 next: one reader for what's said (`src/lib/server/said.ts`), then 0510 and every line knowing its place, the episode's page, the one Chat, answering, the notes. [L]
+- **851** (slice 3) What's said in a show's watch along is shown nowhere else (`watch_reactions`): not in Chat, on the episode's page, on Home or in the bell. True today whichever way is picked. If the build is far off, one row on the
   episode's page ("What you said") would let it out. [S]
-- **852** The watch along counts what's ahead ("4 more messages wait further on in the episode": watch-along.tsx). A number late in an episode says something's coming. Say nothing, or who. [S]
-- **853** A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
+- **852** (slice 1) The watch along counts what's ahead ("4 more messages wait further on in the episode": watch-along.tsx). A number late in an episode says something's coming. Say nothing, or who. [S]
+- **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
 - **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
-- **855** "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
+- **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
 - **856** A line typed with no signal: kept on the phone, sent at the minute it was said (the user, 2026-12-23). Drawn in the lab as "Sending" and "Sends when you're back"; it belongs with the watch along's own (723 to 725). [M]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)

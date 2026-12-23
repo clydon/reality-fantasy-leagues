@@ -1,6 +1,6 @@
 # Talk: the shape (Impeccable, shape; once)
 
-> **Status (2026-12-23): drawn for the user's pick, nothing built.** [intent.md](intent.md) has the rules, [pfd.md](pfd.md) what each first view must do.
+> **Status (2026-12-23): way C picked, with yes to all three smaller ones. The build: [PLAN-talk.md](../../PLAN-talk.md).** [intent.md](intent.md) has the rules, [pfd.md](pfd.md) what each first view must do.
 > **The story:** https://claude.ai/artifact/GsW4rsVq15DZjX7eg3x97T, and to tap through: https://claude.ai/artifact/62eARju3tNoSvWzYBefJgb.
 > With no server: `scripts/dev-test/talk-lab-static.js` (`--try` for the page to publish), photographed by `talk-lab-shots.js` (stills, flows, held, try).
 > The lab: `/welcome/talk-lab` on a dev server (`?way=a|b|c&view=…&who=…&case=…`). Assumed, not asked (nobody was there to ask): everything marked *assumed*.
@@ -85,7 +85,7 @@ C as drawn. What lost C her points was the show to choose, which is gone.
 
 Read marks on each line; "typing…"; a count of how much anyone says; a summary written by the AI (the best thing here is their own words); search (42 lines); threads with their own pages.
 
-## Open, for the user
+## What was asked, all answered yes to the recommendation (2026-12-23)
 
 1. **The way.** A, B or C.
 2. **A note only the two of you can see.** Today "Leave a note" is private. In all three ways a line with a name on it is seen by the couch once they get there, and your texts are for the rest. *Assumed:* that's fine, and notes already
