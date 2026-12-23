@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AtSign, Download, KeyRound, LogOut, Monitor, MonitorSmartphone, Smartphone, User } from "lucide-react";
+import { AtSign, Download, KeyRound, LogOut, Monitor, Smartphone, User } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { useInstallPrompt } from "@/lib/use-install-prompt";
-import { switchDesign, type Profile } from "../data";
+import type { Profile } from "../data";
 import { paths } from "../routes";
 import { useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
@@ -26,7 +26,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
   const { standalone } = useInstallPrompt();
   const phones = usePhones(page.open);
   const [sheet, setSheet] = useState<"password" | "install" | null>(null);
-  const [asking, setAsking] = useState<"others" | "classic" | null>(null);
+  const [asking, setAsking] = useState<"others" | null>(null);
   // A phone's words until the page has hydrated: the server can't tell a phone from a computer.
   const computer = useHydrated() && kindHere() === "computer";
   const google = p?.account.google;
@@ -84,24 +84,11 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
         </Rows>
       </section>
 
-      <Rows data="the-app">
-        {!standalone && <ValueRow data="install" icon={Download} title={computer ? "Install the app" : "Add to your Home Screen"} onClick={() => setSheet("install")} />}
-        {/* The whole app changes on it: it asks first (a thumb slip did it once). */}
-        <ValueRow data="classic" icon={MonitorSmartphone} title="Switch to the older design" onClick={() => setAsking("classic")} />
-        {asking === "classic" && (
-          <Under data="classic">
-            <Ask
-              data="classic"
-              title="Switch to the older design?"
-              line="Bingo and Weekly Calls aren't in it."
-              keep="Stay here"
-              go="Switch"
-              onKeep={() => setAsking(null)}
-              action={() => switchDesign("classic")}
-            />
-          </Under>
-        )}
-      </Rows>
+      {!standalone && (
+        <Rows data="the-app">
+          <ValueRow data="install" icon={Download} title={computer ? "Install the app" : "Add to your Home Screen"} onClick={() => setSheet("install")} />
+        </Rows>
+      )}
 
       <PasswordSheet open={sheet === "password"} onOpenChange={(o) => !o && setSheet(null)} />
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />

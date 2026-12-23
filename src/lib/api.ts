@@ -165,7 +165,7 @@ export const api = {
     localFetch<LeagueState>(`/api/leagues/${leagueId}/players/${id}/convert`, { method: "POST" }),
   getMySettings: () => localFetch<MySettings>("/api/me/settings"),
   // Only the fields sent change.
-  setMySettings: (changes: { showResultsImmediately?: boolean; whatsNewSeen?: string; ui?: "classic" | "new" }) =>
+  setMySettings: (changes: { showResultsImmediately?: boolean; whatsNewSeen?: string; ui?: "new" }) =>
     localFetch<MySettings>("/api/me/settings", { method: "PUT", body: JSON.stringify(changes) }),
   createLeague: (name: string) =>
     localFetch<{ league: { id: string; name: string; join_code: string }; state: LeagueState }>("/api/leagues", {

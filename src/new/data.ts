@@ -1609,11 +1609,11 @@ export function useCouchForSeason(home: Home | undefined, seasonId: string): Cou
   return busiest(playing) ?? current;
 }
 
-/** Which design this account opens on; switching designs is a full page load, so each shell starts clean. */
-export async function switchDesign(ui: "classic" | "new") {
+/** The older design's way out (its own menus still have it, till its pages go): a full load, so this one's shell starts clean. There's no way
+ *  back in (the user, 2026-12-23: "definitely retire that!"). */
+export async function switchDesign(ui: "new") {
   await api.setMySettings({ ui });
-  // A full load, on purpose: each design has its own shell.
-  window.location.assign(ui === "new" ? "/home" : "/");
+  window.location.assign("/home");
 }
 
 // ---- couches and joining their games (step 9; couch-joins.ts). Read when a sheet or page opens; nothing polls. ----

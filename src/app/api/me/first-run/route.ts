@@ -16,5 +16,5 @@ export const POST = apiRoute(async (req) => {
   // Teams and leagues first run picked (docs/PLAN-sports-couch.md B3), followed as Follow does; a check's stand-in ESPN by its header.
   const sports = sportsFor(req);
   const res = NextResponse.json(await saveFirstRun(user, body, listingsFor(req), sports ? { providers: sportsProviders({ base: sports }) } : {}));
-  return body.ui === "new" ? withUiCookie(res, "new") : res;
+  return body.ui === "new" ? withUiCookie(res) : res;
 });
