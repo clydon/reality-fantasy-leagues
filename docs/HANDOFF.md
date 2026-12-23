@@ -390,7 +390,8 @@ Newest first. The plan or archive section named holds the detail.
   Then release-4.2: swiping between episodes, light mode gone, /play's two faults, a lighter package, and the last doors a live game's score reached somebody behind on it by. Both sides had mended those; this
   branch's reading at your moment (places.ts `momentsIn`) stays, with 4.2's rules on it: going behind takes back a score you'd asked for on every phone, nothing live had closed opens again (`seenTo`), and what's said of a
   game waits too (push-events.ts `waitingOn`). Its proofs, all passing with the kept cards on: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
-  Found on the way: a week's Pick'em lost a pick tapped soon after another (d919801f4, live too: `check-week-picks.js`), and one final buzzed somebody holding scores twice (946714ed8).
+  Found on the way: a week's Pick'em lost a pick tapped soon after another (d919801f4, live too: `check-week-picks.js`), and one final buzzed somebody holding scores twice (946714ed8). And with the last joins: "Your night"
+  at the end of several episodes lost games under the reveal's buttons (b1dd6711e), and asking whether a draft's done wrote on what a page's reads share (dfcf1937c).
   Then the persona pass (036816c3b), whose own-pace reveal plays this branch's slides, with Watch as the yellow and "Your night" after the recap (a slide too long for its phone says less over the ladder first, then
   the ladder shows the rows that fit: reveal.tsx `Fitted`, reveal-slides.tsx `Tight` and `useRoom`); and release-4.3 (3f93a4657): the front page, a new person's first evening, and one door to your settings, so no gear on any bar
   here either (a game's ⋯ opens with Manage this game); and games-page (7daa6a249), whose engine changes (`GhostLogic.paceJoin`, where a joiner's seat starts; game-view.ts, no move before your own start) the long
