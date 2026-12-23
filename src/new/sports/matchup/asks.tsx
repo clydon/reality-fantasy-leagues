@@ -8,6 +8,7 @@ import { toast } from "../../ui/toast";
 import { Face } from "../../show/parts";
 import { askResult, leaderOfAsk, partPoints } from "@/lib/sports/game-asks";
 import { StartRow } from "./games";
+import { startPassed } from "./hero";
 import { useAnswerAsk, type MatchupAsk, type Moment } from "./model";
 import { teamField } from "../team-field";
 import { onPace, partShare, playedFromDetail, totalWords, type GameProjection } from "@/lib/sports/game-line";
@@ -372,9 +373,6 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     </div>
   );
 }
-
-/** Its stored start has passed (the lock's time, the server's), whatever the provider's state says yet. */
-const startPassed = (g: MatchupGame) => !!g.at && Date.parse(g.at) <= Date.now();
 
 /**
  * The panel: before kickoff the open questions (the total, the 1st half), then the fold with the rest and Start a game on this one;

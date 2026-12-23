@@ -46,6 +46,8 @@ export function statWords(stats: { key: string; value: number }[], league: strin
       const def = sport?.stat(x.key);
       const n = Math.round(x.value * 10) / 10;
       if (def?.place && Number.isInteger(n) && n > 0) return n === 1 ? "Won" : ordinal(n);
+      // A team defense that has allowed nothing (the cold read: "1 PA 0-0").
+      if (def?.noun === "shutout" && n === 1) return "0 allowed";
       // A game's bracket (a team defense's "game allowing 14 to 20"): what it is, never "1 game".
       const bracket = def && n === 1 ? /^game (.+)$/.exec(def.noun) : null;
       return bracket ? bracket[1] : `${n} ${def ? box(def, n) : x.key}`;

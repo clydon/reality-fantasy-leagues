@@ -3,6 +3,7 @@
 // the Waivers page (check-waivers-ui.js).
 //
 //   node scripts/dev-test/waivers-fixture.js up [--phase=open|claimed|processed|idle] [--airs-in=HOURS] [--scenarios] [--ui=new]
+//   node scripts/dev-test/waivers-fixture.js dress    (up already: the cast's photos and some points, for a picture)
 //   node scripts/dev-test/waivers-fixture.js down
 //
 // The design canvas's Couch Crew, after Episode 3 (Jelly is out, so Sam can replace her; Episode 3 opens
@@ -254,12 +255,31 @@ async function up(pool, args = []) {
   return made;
 }
 
+/** For a picture: the cast's saved photos (public/photos/s51) and a season's worth of moments, so whoever's free has something to choose on. */
+async function dress(pool) {
+  const did = {
+    1: { Ori: ["tribeImmunity"], Maggie: ["rewardWin", "tribeImmunity"], Linnea: ["idolFound"], Patt: ["tribeImmunity"], Aaliyah: ["chosenForReward"], Kilby: ["tribeImmunity"], "Thien An": ["rewardWin"] },
+    2: { Ori: ["individualImmunity"], Patt: ["wentOnJourney"], Rob: ["challengeRunnerUp"], Linnea: ["survivedVotes"], "Thien An": ["tribeImmunity"] },
+    3: { Rob: ["individualImmunity", "idolPlayed"], Ori: ["rewardWin"], Aaliyah: ["survivedVotes"], Kilby: ["idolFound"] },
+  };
+  const { rows } = await pool.query("SELECT id, state FROM leagues WHERE slug LIKE 'zt-wv-%'");
+  for (const { id, state } of rows) {
+    for (const c of state.castaways) c.photoUrl = `/photos/s51/${c.name.toLowerCase().replace(/ /g, "_")}.jpg`;
+    for (const e of state.episodes)
+      for (const [name, types] of Object.entries(did[e.number] ?? {})) {
+        const c = state.castaways.find((x) => x.name === name);
+        if (c) for (const type of types) e.scoringEvents.push({ id: `sev_zt_${e.number}_${c.id}_${type}`, type, castawayId: c.id });
+      }
+    await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [id, JSON.stringify(state)]);
+  }
+}
+
 if (require.main === module) {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const [cmd, ...args] = process.argv.slice(2);
-  (cmd === "up" ? up(pool, args) : cmd === "down" ? down(pool).then(() => console.log("[zt] down")) : Promise.reject(new Error("usage: up [--phase=…] [--airs-in=H] [--scenarios] | down")))
+  (cmd === "up" ? up(pool, args) : cmd === "down" ? down(pool).then(() => console.log("[zt] down")) : cmd === "dress" ? dress(pool).then(() => console.log("[zt] dressed")) : Promise.reject(new Error("usage: up [--phase=…] [--airs-in=H] [--scenarios] | dress | down")))
     .catch((e) => { console.error(e); process.exitCode = 1; })
     .finally(() => pool.end());
 }
 
-module.exports = { up, down, slugId, PASSWORD };
+module.exports = { up, down, dress, slugId, PASSWORD };

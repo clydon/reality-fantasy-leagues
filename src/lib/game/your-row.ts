@@ -9,7 +9,7 @@
 
 const HOUR = 3_600_000;
 /** A game's on this long from its start, for the row's order: whether it's over is never said by it (a held one's place would tell). */
-const ON_FOR = 4.5 * HOUR;
+export const ON_FOR = 4.5 * HOUR;
 /** A matchup stays by tonight's games this long past its start: its end, and the morning after a late one. */
 const AFTER = 16 * HOUR;
 /** Before, or after, any time a card has. */

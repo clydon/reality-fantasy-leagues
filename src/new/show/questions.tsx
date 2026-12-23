@@ -16,6 +16,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 import { Answer, ANSWERED_HERE } from "./answer-controls";
+import { BetFlow } from "./bet-flow";
 import { RunBar, runClosed, runSaved } from "./moves-run-store";
 import { someNamed } from "@/lib/game/people-named";
 
@@ -83,11 +84,11 @@ export function QuestionSheets() {
 const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
 /** An episode as people name it: a team's game by its opponent ("Week 11 at Bengals"), else the season's word ("Episode 4", a slate's
  *  "Week 9": show-words.ts epName). */
-const epOf = (d: Pick<GameQuestions, "names" | "word">, n: number) => d.names?.[n]?.long ?? `${d.word ?? "Episode"} ${n}`;
+export const epOf = (d: Pick<GameQuestions, "names" | "word">, n: number) => d.names?.[n]?.long ?? `${d.word ?? "Episode"} ${n}`;
 const isIn = (v: unknown) => v !== null && v !== undefined && v !== "" && !(Array.isArray(v) && v.length === 0);
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 /** A stake in an answer ({ answer, stake } or a ticket's { legs, stake }), 0 for none. */
-const stakeIn = (v: unknown) => {
+export const stakeIn = (v: unknown) => {
   const n = v && typeof v === "object" ? (v as { stake?: unknown }).stake : 0;
   return typeof n === "number" && n > 0 ? n : 0;
 };
@@ -95,7 +96,7 @@ const stakeIn = (v: unknown) => {
  *  the server's room (what's left of the bank, its other saved stakes off) less what the sheet's other questions stake beyond what
  *  they'd saved, then the wager's own cap. With bonus bets (the user, 2026-12-11): tonight's budget, the bonus bets and, only once
  *  `bankOn` (Add from your bank), the bank's room tonight, less what the sheet's other bets stake. */
-function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, unknown>, d: GameQuestions, bankOn: boolean): QuestionView {
+export function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, unknown>, d: GameQuestions, bankOn: boolean): QuestionView {
   if (q.stakeRoom == null) return q;
   const cap = typeof q.wager === "number" ? q.wager : Infinity;
   const b = d.bank;
@@ -115,123 +116,15 @@ function withRoom(q: QuestionView, all: QuestionView[], picked: Record<string, u
   return { ...q, stakeMost: Math.max(0, Math.min(q.stakeRoom - more, cap)) };
 }
 /** Tonight's stakes as the sheet has them (typed or saved), on the bets that draw on the bank. */
-const stakesNow = (d: GameQuestions, picked: Record<string, unknown>) => d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.asked !== "once").map((q) => stakeIn(picked[q.id]));
+export const stakesNow = (d: GameQuestions, picked: Record<string, unknown>) => d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.asked !== "once").map((q) => stakeIn(picked[q.id]));
 const stakedNow = (d: GameQuestions, picked: Record<string, unknown>) => stakesNow(d, picked).reduce((n, x) => n + x, 0);
 /** The bonus bets some stakes can use, each held to the most on one bet (`one`; null: any): the wallet's share. */
-const shareOf = (stakes: number[], one: number | null | undefined) => stakes.reduce((n, x) => n + (one == null ? x : Math.min(x, one)), 0);
-/** Round e3b: a bank's three figures at the head of its bets (R2, R3: "bank" names one number; what's on these bets and what's left are
- *  their own), `left` moving as a stake is typed: the bank less what's on the line, less what's typed here and not saved yet. (A bank
- *  with no bonus bets; one with them has BudgetHead.) */
-function BankBar({ d, picked }: { d: GameQuestions; picked: Record<string, unknown> }) {
-  const b = d.bank;
-  if (!b) return null;
-  const open = d.questions.filter((q) => q.status === "open" && q.stakeRoom != null);
-  const typed = open.reduce((n, q) => n + stakeIn(picked[q.id]), 0);
-  const saved = open.reduce((n, q) => n + stakeIn(q.mine), 0);
-  const left = Math.max(0, Math.round((b.left - typed + saved) * 10) / 10);
-  const cell = (label: string, v: number, strong = false) => (
-    <span className="min-w-0 flex-1 px-3 py-2">
-      <small className="type-label block text-muted-foreground">{label}</small>
-      <b className={`type-num block text-num leading-none ${strong ? "text-foreground" : "text-muted-foreground"}`}>{v}</b>
-    </span>
-  );
-  return (
-    <div data-bank-bar data-bank-left={left} className="mb-1 mt-1 flex divide-x divide-border rounded-[10px] bg-secondary">
-      {cell("Bank", b.balance)}
-      {cell("On these", Math.round((typed + (b.onLine - saved)) * 10) / 10)}
-      {cell("Left", left, true)}
-    </div>
-  );
-}
-/** A bank's number, whole with a thousands comma (lane 5, C25: "1,047", never "1046.7"; a bet's why keeps the exact value). */
-const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+export const shareOf = (stakes: number[], one: number | null | undefined) => stakes.reduce((n, x) => n + (one == null ? x : Math.min(x, one)), 0);
+export const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 /** A payout times as it reads: 2, 1½, 0.4. */
 const timesWord = (x: number) =>
   Number.isInteger(x) ? String(x) : Number.isInteger(x * 4) ? `${Math.floor(x) || ""}${["", "¼", "½", "¾"][(x * 4) % 4]}` : String(Math.round(x * 100) / 100);
-/**
- * Tonight's budget, the head of a betting pool's sheet (the user, 2026-12-11: a bank plus bonus bets each episode; airy). One figure,
- * the bonus bets still to place; one track in two parts, the bonus bets filling first, then (after the mark) what's drawn from the
- * bank up to its limit; one sentence for the whole night's risk (the bonus bets cover a night's losing stakes first, so the risk is the
- * night's, never a bet's); and Add from your bank, off until asked for, so a slider dragged too far can't spend the bank
- * (docs/design-round/e3b-shape.md, "The new rules' shape"). "Bank" names one number here: the balance, quiet at the edge.
- */
-function BudgetHead({ d, picked, bankOn, onBank, until }: { d: GameQuestions; picked: Record<string, unknown>; bankOn: boolean; onBank: (on: boolean) => void; until: string }) {
-  const b = d.bank!;
-  const each = b.bonus!.each;
-  const staked = stakedNow(d, picked);
-  // A bet's bonus bets are held to the most on one bet; the rest of it is the bank's.
-  const used = Math.min(each, shareOf(stakesNow(d, picked), b.bonus!.one));
-  const left = Math.max(0, each - used);
-  const fromBank = Math.max(0, staked - used);
-  // The bank's part of the track, held to twice the bonus bets' so a bank with no limit doesn't shrink them to a sliver.
-  const bankSpan = Math.min(b.room, each * 2);
-  const waits = d.questions.filter((q) => q.status === "behind" && q.stakeRoom != null && q.catchUp != null);
-  const risk = !staked ? `Use them before ${until} or they're gone.` : fromBank ? `${n0(fromBank)} of your bank at risk.` : "Nothing at risk: your bonus bets cover these.";
-  return (
-    <div data-bank-bar data-bonus-left={left} data-from-bank={fromBank} data-bank-balance={b.balance} className="mb-6 mt-2">
-      <div className="flex items-end justify-between gap-3">
-        {left > 0 ? (
-          <p className="min-w-0">
-            <b className="type-num text-[44px] leading-[.9]">{n0(left)}</b>
-            <span className="ml-2 text-body text-muted-foreground">bonus {left === 1 ? "bet" : "bets"} left</span>
-          </p>
-        ) : (
-          <b className="min-w-0 text-[20px] leading-tight">All {n0(each)} bonus bets placed</b>
-        )}
-        <span className="type-num flex-none pb-0.5 text-num-row text-muted-foreground">Bank {n0(b.balance)}</span>
-      </div>
-      <div aria-hidden className="mt-3 flex gap-0.5">
-        <span className="h-1.5 overflow-hidden rounded-[2px] bg-border" style={{ flexGrow: each, flexBasis: 0 }}>
-          <i className="block h-full bg-foreground transition-[width] duration-200 ease-out" style={{ width: `${Math.min(100, (used / each) * 100)}%` }} />
-        </span>
-        {b.room > 0 && (
-          <span className={`h-1.5 overflow-hidden rounded-[2px] ${bankOn ? "bg-border" : "outline-1 -outline-offset-1 outline-border"}`} style={{ flexGrow: bankSpan, flexBasis: 0 }}>
-            <i className="block h-full bg-muted-foreground transition-[width] duration-200 ease-out" style={{ width: `${Math.min(100, (fromBank / b.room) * 100)}%` }} />
-          </span>
-        )}
-      </div>
-      <p data-bank-risk className={`mt-2.5 text-body-small leading-snug ${fromBank ? "text-foreground" : "text-muted-foreground"}`}>
-        {risk}
-      </p>
-      {/* Playing together and behind: which bets are yours now and which wait, said once at the head (the review of 2026-12-12: three
-          surfaces gave three answers). */}
-      {waits.length > 0 && (
-        <p data-bank-waits className="mt-1 text-detail leading-snug text-muted-foreground">
-          {waits.length === 1 ? "One bet opens" : `${waits.length} bets open`} once you&rsquo;ve seen {epOf(d, waits[0].catchUp!)}. The rest {d.questions.filter((q) => q.status === "open" && q.stakeRoom != null && q.answer !== "ticket").length === 1 ? "is" : "are"} open now.
-        </p>
-      )}
-      {b.room > 0 ? (
-        <button
-          type="button"
-          role="switch"
-          aria-checked={bankOn}
-          data-bank-add={bankOn ? "on" : "off"}
-          disabled={fromBank > 0}
-          onClick={() => onBank(!bankOn)}
-          className="nd-press mt-3 flex min-h-12 w-full items-center gap-3 border-t border-border pt-1 text-left"
-        >
-          <span className="min-w-0 flex-1 text-row">
-            {bankOn ? (
-              <>
-                From your bank · <b className="type-num">{n0(fromBank)}</b> of {n0(b.room)}
-              </>
-            ) : (
-              <>Add from your bank · up to {n0(b.room)}</>
-            )}
-          </span>
-          <span aria-hidden className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${bankOn ? "bg-foreground" : "bg-secondary shadow-[inset_0_0_0_1px_var(--edge)]"}`}>
-            <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${bankOn ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
-          </span>
-        </button>
-      ) : b.balance <= 0 ? (
-        <p data-bank-empty className="mt-3 border-t border-border pt-3 text-detail leading-snug text-muted-foreground">
-          Bank empty: your bonus bets still play.
-        </p>
-      ) : null}
-    </div>
-  );
-}
-const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === "string" && v ? [v] : []);
+export const idsOf = (v: unknown): string[] => (Array.isArray(v) ? (v as string[]) : typeof v === "string" && v ? [v] : []);
 
 
 /** "Kristin", "Kristin, Sue and Ozzy", "Yes", "4", "Over 3.5". */
@@ -463,25 +356,39 @@ function QuestionSheet({ target, onOpenChange }: { target: SheetTarget | null; o
       ) : !d.questions.length ? (
         <p className="py-4 text-sm text-muted-foreground">Nothing to answer here yet.</p>
       ) : (
-        <QuestionsBody key={JSON.stringify(d.questions.map((q) => [q.id, q.mine, q.status]))} target={target} d={d} onDone={() => onOpenChange(false)} />
+        <QuestionsBody key={bodyKey(d)} target={target} d={d} onDone={() => onOpenChange(false)} />
       )}
     </Sheet>
   );
 }
 
+/** A sheet's body. A betting pool's open bets are placed one at a time (bet-flow.tsx); every other game's questions, and a pool's once they've
+ *  closed, are the form below. */
+export function QuestionsBody(p: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
+  if (!p.d.bank || !p.d.questions.some((q) => q.status === "open" && q.wager !== null)) return <QuestionsForm {...p} />;
+  const finish = () => {
+    // In a run (moves-run.tsx) the run says "Saved" and what's next.
+    if ((p.place ?? "sheet") === "sheet") runSaved();
+    p.onDone();
+  };
+  return <BetFlow target={p.target} d={p.d} onDone={finish} place={p.place ?? "sheet"} onPlayer={p.onPlayer} />;
+}
+/** What a sheet's body is keyed by: its questions as they stand, so a form starts from what's saved; a pool's bets keep their place as each
+ *  one's placed. */
+export const bodyKey = (d: GameQuestions, form = (q: QuestionView): unknown => q.mine) => JSON.stringify(d.questions.map((q) => [q.id, d.bank ? null : form(q), q.status]));
+
 /** Each group of questions (this episode's, then the season's), what you can still answer, and Save. In the sheet (Your moves) Save is
  *  the yellow; on a game's own page (`place` "page", the move made in place: game-page.tsx) the strip has the screen's one yellow, so
  *  Save is a white confirm that names what it saves, and the score is the page's big graphic, not a plate here. */
 /** `onPlayer`: open a named player's season (a sport's pick table: the game page's drill, BACKLOG 263). */
-export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, titled = false }: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
+function QuestionsForm({ target, d, onDone, place = "sheet", onPlayer, titled = false }: { target: SheetTarget; d: GameQuestions; onDone: () => void; place?: "sheet" | "page"; onPlayer?: (id: string, name: string) => void; titled?: boolean }) {
   const after = useAfterAnswers();
   // The groups (tribes) too, for a group answer (A6): their ids never meet a castaway's.
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
   const [picked, setPicked] = useState<Record<string, unknown>>(() => Object.fromEntries(d.questions.map((q) => [q.id, q.mine])));
   const [saving, setSaving] = useState(false);
   const open = d.questions.filter((q) => q.status === "open");
-  // Add from your bank (a betting pool with bonus bets): off until asked for, on already when the saved stakes pass the bonus bets.
-  const [bankOn, setBankOn] = useState(() => !!d.bank?.bonus && d.bank.fromBank > 0);
+  const bankOn = !!d.bank?.bonus && d.bank.fromBank > 0;
   // A week's picks (a question about each game) save on the tap, as a card's do: tapped and not saved, they were gone after Back
   // (walkthrough round 21; docs/design-round/week-pickem-journey.md). Every other question waits for Save.
   const changed = open.filter((q) => !savesOnTap(q) && !same(isIn(picked[q.id]) ? picked[q.id] : null, isIn(q.mine) ? q.mine : null));
@@ -560,7 +467,6 @@ export function QuestionsBody({ target, d, onDone, place = "sheet", onPlayer, ti
 
   return (
     <div data-sheet={target.leagueId} data-sheet-episode={d.episode ?? ""} data-sheet-status={open.length ? "open" : "closed"}>
-      {d.bank && open.some((q) => q.stakeRoom != null) && (d.bank.bonus ? <BudgetHead d={d} picked={picked} bankOn={bankOn} onBank={setBankOn} until={until} /> : <BankBar d={d} picked={picked} />)}
       {settled.length > 0 && place === "sheet" && (
         <div data-sheet-score className="nd-beat mt-1 rounded-[4px] bg-plate p-4 text-plate-foreground shadow-plate">
           <span className="type-caption inline-block bg-chyron py-1 pl-2 pr-4 text-xs tracking-[0.06em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
@@ -1381,19 +1287,19 @@ export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTa
 
 /** What a right bet wins, in words before the tap (C26's offers): "wins what you bet", "wins twice what you bet". (A bonus bet's stake
  *  isn't won back, so the figure is the win, never the return: the review of 2026-12-12.) */
-function winsWords(q: QuestionView): string {
+export function winsWords(q: QuestionView): string {
   const t = (typeof q.odds === "number" ? q.odds : 2) - 1;
   return t === 1 ? "wins what you bet" : t === 2 ? "wins twice what you bet" : `wins ${timesWord(t)}× what you bet`;
 }
 /** A bet's win for a stake: its points, plus the stake times the payout less the stake (a split's on its share). */
-function betWin(q: QuestionView, v: unknown): number {
+export function betWin(q: QuestionView, v: unknown): number {
   const stake = stakeIn(v);
   const ids = idsOf((v as { answer?: unknown } | null)?.answer);
   const sp = q.split && ids.length > 1 ? q.split : null;
   return (q.points ?? 0) + (sp ? (stake / ids.length) * (sp.odds - 1) : stake * ((typeof q.odds === "number" ? q.odds : 2) - 1));
 }
 /** A bet as a sentence: "Carter goes home", "Sharonda or Ori wins immunity", "Is an idol found? No". */
-function betWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
+export function betWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
   const a = (v as { answer?: unknown } | null)?.answer;
   const ids = idsOf(a);
   if ((q.answer === "person" || q.answer === "group") && /^Who /.test(q.ask)) {
@@ -1402,269 +1308,6 @@ function betWords(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>):
   }
   return `${q.ask} ${answerWords(q, a, cast)}`;
 }
-/** Stakes as chips (C27): 25, 50 and all the bonus bets this bet can take, one connected choice, the chosen the `chosen` lift. */
-function StakeChips({ options, stake, onStake }: { options: number[]; stake: number; onStake: (n: number) => void }) {
-  return (
-    <span role="radiogroup" aria-label="Stake" className="mt-4 flex overflow-hidden rounded-[3px] bg-secondary">
-      {options.map((n, i) => (
-        <button key={n} type="button" role="radio" aria-checked={stake === n} data-stake={n} onClick={() => onStake(n)} className={`nd-press type-row h-11 flex-1 ${stake === n ? "chosen" : "text-muted-foreground"}`}>
-          {i === options.length - 1 && options.length > 1 ? `All ${n0(n)}` : n0(n)}
-        </button>
-      ))}
-    </span>
-  );
-}
-
-/**
- * My bets (C26): one line for the bank ("Your bank 1,047") and the bonus bets with when they go; then Your slip (each bet placed, what
- * it wins, Remove), the pot (C28), and On offer (each bet, what it wins, opening its sheet). Someone behind bets from bonus bets only
- * until they've caught up, said where they bet (the main session's choice 5). `last` follows (the last episode).
- */
-export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTarget; d: GameQuestions; lock: string; onPlayer?: (id: string, name: string) => void; last?: ReactNode }) {
-  const after = useAfterAnswers();
-  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
-  const b = d.bank!;
-  const [over, setOver] = useState<Record<string, unknown>>({});
-  const [betting, setBetting] = useState<string | null>(null);
-  const [picking, setPicking] = useState<string | null>(null);
-  const [ticketing, setTicketing] = useState(false);
-  const valueOf = (q: QuestionView) => (q.id in over ? over[q.id] : q.mine);
-  const picked: Record<string, unknown> = Object.fromEntries(d.questions.map((q) => [q.id, valueOf(q)]));
-  const open = d.questions.filter((q) => q.status === "open");
-  const bets = open.filter((q) => q.stakeRoom != null && q.answer !== "ticket" && q.asked !== "once");
-  const ticketQ = open.find((q) => q.answer === "ticket" && q.ticket) ?? null;
-  const plain = open.filter((q) => q.stakeRoom == null && q.answer !== "ticket" && q.wager === null);
-  const behind = d.questions.find((q) => q.status === "behind" && q.catchUp != null) ?? null;
-  const slip = bets.filter((q) => stakeIn(valueOf(q)) > 0);
-  const ticketV = ticketQ ? valueOf(ticketQ) : null;
-  const ticketOn = ticketQ && stakeIn(ticketV) > 0 ? (ticketV as { legs: string[]; stake: number }) : null;
-  const used = b.bonus ? Math.min(b.bonus.each, shareOf(stakesNow(d, picked), b.bonus.one)) : 0;
-  const bonusLeft = b.bonus ? Math.max(0, b.bonus.each - used) : 0;
-  const ep = d.episode ? `Ep ${d.episode}` : "this episode";
-  /** True once it's saved; a failure is said (and the bet put back) here, so a sheet's Place it stays open on false. */
-  const save = async (q: QuestionView, v: unknown, words: string, undo = true): Promise<boolean> => {
-    const prev = valueOf(q);
-    setOver((x) => ({ ...x, [q.id]: v }));
-    try {
-      after(await answersApi.answer(target.seasonId, target.leagueId, d.episode, { [q.id]: isIn(v) ? v : null }), target.seasonId, null);
-      setOver((x) => {
-        const y = { ...x };
-        delete y[q.id];
-        return y;
-      });
-      if (!undo) toast("Undone");
-      else toast(words, { undo: () => void save(q, prev, "", false) });
-      return true;
-    } catch (e) {
-      setOver((x) => ({ ...x, [q.id]: prev }));
-      const why = (e as Error).message || "";
-      toast.quiet(/locked|started|more than|bank/i.test(why) ? why : "Not saved · Try again");
-      return false;
-    }
-  };
-  const bet = betting ? (bets.find((q) => q.id === betting) ?? null) : null;
-  const pickQ = picking ? (plain.find((q) => q.id === picking) ?? null) : null;
-  // When the bonus bets go: the open bets' own lock (the page's lock line can be a reveal's words for someone behind).
-  const closes = bets.find((q) => q.closesAt)?.closesAt ?? null;
-  const until = closes ? lockTime(Date.parse(closes)) : /\d/.test(lock) ? lock.replace(/^locks /i, "") : "";
-  return (
-    <div data-bank-rows={target.leagueId} data-bank-bar data-bonus-left={bonusLeft} data-from-bank={Math.max(0, stakedNow(d, picked) - used)} data-bank-balance={b.balance}>
-      <b className="type-head block">
-        {bonusLeft > 0 && bets.length > 0 && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
-        Your bank <span className="type-num">{n0(b.balance)}</span>
-      </b>
-      <small className="type-sub block text-muted-foreground">
-        {b.bonus ? (bonusLeft > 0 ? `${n0(bonusLeft)} bonus bets for ${ep}${until ? ` · use by ${until}` : ""}` : `All ${n0(b.bonus.each)} bonus bets placed`) : `${n0(b.left)} left to bet${until ? ` · locks ${until}` : ""}`}
-      </small>
-      {behind && <small data-bank-behind className="type-small mt-1 block text-muted-foreground">Bonus bets only until you&apos;ve seen Ep {behind.catchUp} · your bank waits</small>}
-      <p className="type-label mt-4 text-muted-foreground">Your slip</p>
-      <ul data-bank-slip={slip.length}>
-        {slip.map((q) => {
-          const v = valueOf(q);
-          return (
-            <li key={q.id} data-slip-bet={q.id} className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
-              <button type="button" onClick={() => setBetting(q.id)} className="nd-press min-w-0 flex-1 text-left">
-                <b className="type-row block">{betWords(q, v, cast)}</b>
-                <small className="type-small block text-muted-foreground">
-                  <span className="type-num">{n0(stakeIn(v))}</span> · wins <span className="type-num">{n0(betWin(q, v))}</span>
-                </small>
-              </button>
-              <button type="button" data-slip-remove={q.id} onClick={() => void save(q, null, "Bet removed")} className="nd-press min-h-11 flex-none px-1 text-detail font-semibold text-muted-foreground">
-                Remove
-              </button>
-            </li>
-          );
-        })}
-        {ticketQ && ticketOn && (
-          <li data-slip-ticket className="flex min-h-14 items-center gap-3 border-t border-border py-2 first:border-t-0">
-            <span className="min-w-0 flex-1">
-              <b className="type-row block">Ticket: {ticketOn.legs.map((id) => { const q = d.questions.find((x) => x.id === id); return q ? betWords(q, valueOf(q), cast) : id; }).join(" and ")}</b>
-              <small className="type-small block text-muted-foreground">
-                <span className="type-num">{n0(ticketOn.stake)}</span> · all must hit · wins <span className="type-num">{n0(ticketOn.stake * (ticketQ.ticket!.pays[ticketOn.legs.length - ticketQ.ticket!.min] ?? 0))}</span>
-              </small>
-            </span>
-            <button type="button" data-slip-remove="ticket" onClick={() => void save(ticketQ, null, "Ticket removed")} className="nd-press min-h-11 flex-none px-1 text-detail font-semibold text-muted-foreground">
-              Remove
-            </button>
-          </li>
-        )}
-        {!slip.length && !ticketOn && <li className="type-small py-2 text-muted-foreground">No bets yet</li>}
-      </ul>
-      {ticketQ && !ticketOn && slip.filter((q) => ticketQ.ticket!.of.includes(q.id)).length >= ticketQ.ticket!.min && (
-        <button type="button" data-ticket-make onClick={() => setTicketing(true)} className="nd-press mt-1 min-h-11 text-detail font-semibold underline underline-offset-[3px]">
-          Put {slip.filter((q) => ticketQ.ticket!.of.includes(q.id)).length > ticketQ.ticket!.min ? "them" : ticketQ.ticket!.min} on a ticket
-        </button>
-      )}
-      {plain.length > 0 && (
-        <ul className="mt-3">
-          {plain.map((q) => {
-            const v = valueOf(q);
-            const pot = /^Pot /.test(payoffWords(q));
-            const face = typeof v === "string" && (q.answer === "person" || q.answer === "group") ? (cast.get(v) ?? null) : null;
-            return (
-              <li key={q.id} data-bank-plain={q.id} className="border-t border-border">
-                <button type="button" onClick={() => setPicking(q.id)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
-                  <span className="min-w-0 flex-1">
-                    <b className="type-row block">{pot ? "The pot" : q.ask}</b>
-                    <small className="type-small block text-muted-foreground">{pot ? `${q.ask} · ${payoffWords(q).replace(/^Pot /, "")}` : payoffWords(q)}</small>
-                  </span>
-                  {face ? (
-                    <span className="grid flex-none justify-items-center gap-0.5">
-                      <Face src={face.photo} name={face.name} className="size-10 rounded-[2px] text-body" />
-                      <small className="max-w-14 text-center text-detail font-semibold">
-                        <FitName px={13}>{first(face.name)}</FitName>
-                      </small>
-                    </span>
-                  ) : isIn(v) ? (
-                    <b className="type-row flex-none">{answerWords(q, v, cast)}</b>
-                  ) : (
-                    <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
-                      Answer
-                      <ChevronRight className="size-4" aria-hidden />
-                    </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {bets.length > 0 && (
-        <>
-          <p className="type-label mt-4 text-muted-foreground">On offer</p>
-          <ul data-bank-offers={bets.length}>
-            {bets.map((q) => (
-              <li key={q.id} className="border-t border-border first:border-t-0">
-                <button type="button" data-offer={q.id} onClick={() => setBetting(q.id)} className="nd-press flex min-h-14 w-full items-center gap-3 py-2 text-left">
-                  <span className="min-w-0 flex-1">
-                    <b className="type-row block">{q.ask}</b>
-                    <small className="type-small block text-muted-foreground">{winsWords(q)}</small>
-                  </span>
-                  <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">
-                    {stakeIn(valueOf(q)) > 0 ? "Change" : "Bet"}
-                    <ChevronRight className="size-4" aria-hidden />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      {last}
-      <BetSheet
-        q={bet}
-        d={d}
-        picked={picked}
-        bankOn={!behind}
-        bonusLeft={bonusLeft}
-        cast={cast}
-        onPlayer={onPlayer}
-        onClose={() => setBetting(null)}
-        onSave={(q, v) => save(q, v, "Bet placed")}
-      />
-      <PickerSheet q={pickQ} value={pickQ ? valueOf(pickQ) : null} others={d.questions} onPlayer={onPlayer} onClose={() => setPicking(null)} onSave={(v) => pickQ && void save(pickQ, v, isIn(v) ? `${answerWords(pickQ, v, cast)} · your answer` : "Answer taken back")} />
-      {ticketQ && (
-        <Sheet open={ticketing} onOpenChange={(o) => !o && setTicketing(false)} title="A ticket" subtitle="All must hit">
-          {ticketing && <TicketSheet q={ticketQ} legs={slip.filter((x) => ticketQ.ticket!.of.includes(x.id)).slice(0, ticketQ.ticket!.max)} d={d} picked={picked} cast={cast} onSave={async (v) => (await save(ticketQ, v, "Ticket placed")) && setTicketing(false)} />}
-        </Sheet>
-      )}
-    </div>
-  );
-}
-
-/** A bet's sheet (C27): the question and what it wins, the faces (or Yes and No), then the stake as chips preset to the bonus bets
- *  this bet can take, the outcome in words above the button, "Place it" (the sheet's one yellow). Over what you have: said, the button
- *  off. */
-function BetSheet({ q, d, picked, bankOn, bonusLeft, cast, onPlayer, onClose, onSave }: { q: QuestionView | null; d: GameQuestions; picked: Record<string, unknown>; bankOn: boolean; bonusLeft: number; cast: Map<string, QuestionFace>; onPlayer?: (id: string, name: string) => void; onClose: () => void; onSave: (q: QuestionView, v: unknown) => Promise<boolean> }) {
-  const [draft, setDraft] = useState<{ id: string; answer: unknown; stake: number | null; two: boolean } | null>(null);
-  const roomy = q ? withRoom(q, d.questions, { ...picked, [q.id]: null }, d, bankOn) : null;
-  const most = Math.floor((roomy?.stakeMost ?? 0) / 5) * 5;
-  const mine = q ? (picked[q.id] as { answer?: unknown; stake?: number } | null) : null;
-  const one = d.bank?.bonus?.one ?? Infinity;
-  // Preset to the bonus bets this bet can take (held to the most on one bet), never past what it can take at all.
-  const preset = Math.max(0, Math.min(most, Math.floor(Math.min(bonusLeft + stakeIn(mine), one) / 5) * 5));
-  const cur = q && draft?.id === q.id ? draft : { id: q?.id ?? "", answer: mine?.answer ?? null, stake: null, two: idsOf(mine?.answer).length > 1 };
-  const stake = cur.stake ?? (stakeIn(mine) || preset);
-  const sp = q?.split ?? null;
-  const picks = idsOf(cur.answer).length;
-  const options = [...new Set([25, 50, preset || most].filter((n) => n > 0))].sort((a, b) => a - b);
-  const overBy = stake - most;
-  const value = q && isIn(cur.answer) && stake > 0 ? { answer: cur.answer, stake } : null;
-  const close = () => {
-    setDraft(null);
-    onClose();
-  };
-  return (
-    <Sheet open={!!q} onOpenChange={(o) => !o && close()} title={q?.ask ?? ""} subtitle={q ? winsWords(q) : undefined}>
-      {q && (
-        <div data-bet-sheet={q.id}>
-          <Answer q={{ ...q, wager: null, pick: sp && cur.two ? sp.most : q.pick, bonusBets: false }} value={cur.answer} plain others={d.questions} onPlayer={onPlayer} onValue={(a) => setDraft({ ...cur, answer: a, stake: cur.stake })} />
-          {sp && !cur.two && (
-            <button type="button" data-bet-two onClick={() => setDraft({ ...cur, two: true })} className="nd-press mt-1 min-h-11 text-left text-detail text-muted-foreground">
-              Can&rsquo;t decide? <span className="font-semibold text-foreground underline underline-offset-[3px]">Pick two</span>
-            </button>
-          )}
-          <StakeChips options={options} stake={stake} onStake={(n) => setDraft({ ...cur, stake: n })} />
-          <p data-bet-outcome className="type-row mt-3">
-            {value ? `${betWords(q, value, cast)} · ${n0(stake)} · wins ${n0(betWin(q, value))} if right${sp && picks > 1 ? " (either)" : ""}` : "Pick first"}
-          </p>
-          {overBy > 0 && <small className="type-small block text-muted-foreground">{n0(overBy)} more than you have</small>}
-          {!bankOn && <small className="type-small block text-muted-foreground">Bonus bets only until you&apos;ve caught up</small>}
-          <Btn tone="must" wide className="mt-3" disabled={!value || overBy > 0 || same(value, mine)} data-bet-place action={async () => value && (await onSave(q, value)) && close()} busyLabel="Placing…">
-            Place it
-          </Btn>
-        </div>
-      )}
-    </Sheet>
-  );
-}
-
-/** A ticket from the slip (C29): its legs as they're on the slip, "All must hit · wins …" with its stake's chips, Place it. */
-function TicketSheet({ q, legs, d, picked, cast, onSave }: { q: QuestionView; legs: QuestionView[]; d: GameQuestions; picked: Record<string, unknown>; cast: Map<string, QuestionFace>; onSave: (v: unknown) => Promise<unknown> }) {
-  const t = q.ticket!;
-  const most = Math.floor((withRoom(q, d.questions, { ...picked, [q.id]: null }, d, true).stakeMost ?? 0) / 5) * 5;
-  const [stake, setStake] = useState(Math.min(20, most));
-  const pays = t.pays[legs.length - t.min] ?? 0;
-  return (
-    <div data-ticket-sheet>
-      <ul>
-        {legs.map((x) => (
-          <li key={x.id} className="type-row flex min-h-12 items-center border-t border-border first:border-t-0">
-            {betWords(x, picked[x.id], cast)}
-          </li>
-        ))}
-      </ul>
-      <StakeChips options={[...new Set([10, 20, most].filter((n) => n > 0))].sort((a, b) => a - b)} stake={stake} onStake={setStake} />
-      <p data-ticket-outcome className="type-row mt-3">
-        {n0(stake)} · wins {n0(stake * pays)} if all {legs.length} hit
-      </p>
-      <Btn tone="must" wide className="mt-3" disabled={!stake || stake > most} data-ticket-place action={() => onSave({ legs: legs.map((x) => x.id), stake })} busyLabel="Placing…">
-        Place it
-      </Btn>
-    </div>
-  );
-}
-
 // ---------- lane 5, part 6: a ranking (l5-shape.md C31) ----------
 
 /** A game whose one open question is a ranking by confidence (Sure Thing): that question, else null. */

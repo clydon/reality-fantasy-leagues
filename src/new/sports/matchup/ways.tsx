@@ -1,0 +1,72 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronRight, Play, type LucideIcon } from "lucide-react";
+import { useSetRecording } from "../../data";
+import { Faces } from "../../ui/bars";
+import { Btn } from "../../ui/parts";
+import { showScore } from "../scores";
+
+// A matchup's ways on (docs/design-round/matchup-spec.md): Watch along, Show the score, a quiet row to somewhere else. Shared by the matchup's
+// screen (screen.tsx) and by the page of any game made on one matchup (../one-matchup.tsx), so both hold and show a score the one way.
+
+/** The one yellow while it's on (or, held, its way in at your own moment): Watch along, with who on the couch is watching. */
+export function WatchPlate({ watching, onWatch, held, behind }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean; behind: string | null }) {
+  const who = watching.map((w) => w.name);
+  // What it is before who's in it (the cold read: the play triangle said video; it's the plays as they happen and the couch's chat).
+  const line = held ? (behind ?? "At your own pace, score hidden") : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
+  // One line high (the check: live, the yellow outweighed the score), who's watching beside the words; cut on the seam's slant.
+  return (
+    <button type="button" data-matchup-watch onClick={onWatch} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 bg-chyron py-2 pl-3.5 pr-6 text-left text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]">
+      <Play className="size-5 flex-none fill-current" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="type-bar-title block leading-tight">Watch along</span>
+        <span className="block truncate text-detail font-semibold opacity-80">{line}</span>
+      </span>
+      {watching.length > 0 && <Faces marks={watching.map((w) => ({ userId: w.userId, name: w.name }))} ground="var(--chyron)" size={24} max={3} />}
+    </button>
+  );
+}
+
+/** A quiet way into the live view: before kickoff (it opens at kickoff) and after (every play, the couch's chat). */
+export function QuietRow({ title, line, onClick, data, icon: Icon = Play }: { title: string; line: string; onClick: () => void; data: string; icon?: LucideIcon }) {
+  return (
+    <button type="button" data-matchup-quiet={data} onClick={onClick} className="nd-press flex min-h-[56px] w-full items-center gap-3 border-b border-border px-4 py-2 text-left">
+      <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <b className="block text-row font-semibold">{title}</b>
+        <span className="block truncate text-body-small text-muted-foreground">{line}</span>
+      </span>
+      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+/** Held: Show the score, which asks first, in place (the check: one stray tap under Watch along spoiled the game), and says its reach. */
+export function ShowAsk({ league, event }: { league: string; event: string }) {
+  const setRecording = useSetRecording();
+  const [asking, setAsking] = useState(false);
+  const show = async () => {
+    await showScore(event, league);
+    void setRecording(event, league, false).catch(() => {});
+  };
+  return (
+    <div className="mt-3 px-4" data-matchup-show-ask={asking ? "asking" : undefined}>
+      {asking ? (
+        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="text-body-small font-semibold">Show the score? Just for you</span>
+          <Btn data-matchup-show action={show} busyLabel="Showing…" className="h-11 px-3">
+            Show it
+          </Btn>
+          <button type="button" data-matchup-show-no onClick={() => setAsking(false)} className="nd-press inline-flex h-11 items-center px-2 text-body-small font-semibold text-muted-foreground">
+            Not yet
+          </button>
+        </div>
+      ) : (
+        <button type="button" data-matchup-show-open onClick={() => setAsking(true)} className="nd-press inline-flex h-11 items-center text-body-small font-semibold underline underline-offset-[3px]">
+          Show the score
+        </button>
+      )}
+    </div>
+  );
+}

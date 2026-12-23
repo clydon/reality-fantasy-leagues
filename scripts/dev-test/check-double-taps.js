@@ -14,7 +14,7 @@
 //   game-types-world.js up --state=mid --predict (no Best Ball), ZT Survivor 51 at mid-season, Ep 6 in three days:
 //     reveal     sam (two behind): Tonight's "Seen Ep 4" opens the one-at-a-time guard; its Yes ([data-step-guard-yes]) double-tapped.
 //                Counts POST /api/seasons/<id>/reveal. Effect: sam's show mark moves one episode, not two.
-//     bet        alex: Bank Night's game page, the idol offer ([data-offer]), Yes, Place it ([data-bet-place]). Counts POST
+//     bet        alex: Bank Night's game page, on to the idol question ([data-bet-skip]), Yes, Place this bet ([data-bet-place]). Counts POST
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's in Bank Night.
 //     surething  alex: Sure Thing's game page, the ranking's Save ([data-ranking-rows] [data-ranking-save], prefilled). Counts POST
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's in Sure Thing.
@@ -332,11 +332,14 @@ const showFlows = {
     const uid = w.users.alex;
     const before = await answersBy(pool, w.leagues.W12, uid);
     await p.goto(`${BASE}/show/${w.seasonId}/game/${w.leagues.W12}`, { waitUntil: "load" });
-    await p.locator("[data-offer]").first().waitFor({ timeout: 25000 });
-    // The yes/no offer ("Is an idol found?"): its answer is one tap, Yes (check-busy-buttons.js's bet).
-    await p.locator("[data-offer]").filter({ hasText: /idol/i }).first().click();
-    await p.locator('[role="dialog"]:visible [data-bet-sheet]').waitFor({ timeout: 8000 });
-    await p.locator('[data-bet-sheet] [data-answer-option="yes"]').first().click();
+    // Bets go one at a time (bet-flow.tsx): on to the yes or no ("Is an idol found?"), its answer one tap (check-busy-buttons.js's bet).
+    await p.locator("[data-bet-ask]").first().waitFor({ timeout: 25000 });
+    const idol = p.locator("[data-bet-ask]").filter({ hasText: /idol/i });
+    for (let n = 0; n < 6 && !(await idol.count()); n++) {
+      await p.locator("[data-bet-skip]").first().click();
+      await p.waitForTimeout(200);
+    }
+    await idol.locator('[data-answer-option="yes"]').first().click();
     await p.waitForTimeout(400);
     await tapAndCount(p, "bet", p.locator("[data-bet-place]").first(), /^POST \/api\/seasons\/[^/]+\/answers\b/, "Place it");
     const after = await answersBy(pool, w.leagues.W12, uid);

@@ -39,4 +39,10 @@ export async function warmWhenQuiet(): Promise<void> {
   } catch (e) {
     console.error("[cards] warming after the start:", e);
   }
+  // Then the wall's replays, which a release's new engine makes again (what-ifs.ts): once the cards are done, and nobody's here.
+  try {
+    await (await import("./what-ifs")).warmWalls();
+  } catch (e) {
+    console.error("[what-ifs] making them ahead:", e);
+  }
 }
