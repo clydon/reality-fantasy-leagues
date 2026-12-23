@@ -2,10 +2,10 @@
 // server, on new-fixture.js's couch with Episode 6 started three hours ago (an exact start, season_episodes):
 //   - who went home goes in (alex's quick check): the early push says when the final results come ("Final results by 12:00 PM
 //     tomorrow", or today), and riley (sees results straight away) hears who went home with it;
-//   - jordan (seen through 5), in a real browser at --width (390): the hub's status line, Tonight's results card and its stages,
-//     and Episode 6's page on Episodes say "Early results are in" and when the final results come;
+//   - jordan (seen through 5), in a real browser at --width (390): the hub says Watch Episode 6, its early results waiting; Tonight's results
+//     card and its stages, and Episode 6's page on Episodes, say when the final results come;
 //   - the full results go in before that time: nobody is pushed "Final results are in" yet (the bell has no final:<season>:6);
-//     jordan's hub says "Final results are in";
+//     jordan's hub says its results wait, early no more;
 //   - at that time the hourly job (db/reminders.js finalResults, run on this season alone with that time as now) tells
 //     everyone on the games, once (a second run sends nothing), and not a minute before; jordan's words don't spoil, riley's
 //     offer the reveal again (?page=reveal&ep=6);
@@ -108,7 +108,7 @@ function fullAnswer(prompt) {
     await page.goto(`${BASE}/home`, { waitUntil: "load" });
     await page.locator("[data-upnext=reveal]").waitFor({ timeout: 30000 });
     const status = await page.locator("[data-upnext=reveal]").innerText();
-    check(/Early results are in\. Seen it\?/i.test(status) && BY.test(status), "jordan's hub: the early results are in, seen it?, and when the final results come", status.slice(0, 300));
+    check(/Watch Ep(isode)? 6/i.test(status) && /Early results wait until you've seen it/i.test(status), "jordan's hub: Watch Episode 6, its early results waiting", status.slice(0, 300));
     await shot("hub-early");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await page.locator("[data-seen-it='6']").waitFor({ timeout: 30000 });
@@ -136,10 +136,10 @@ function fullAnswer(prompt) {
     // Home keeps its last answer for a minute (data.ts useHome): opened again until that's passed.
     for (let i = 0; i < 9; i++) {
       await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      if (await page.waitForFunction(() => /^(?!.*early).*Results are in\. Seen it\?/i.test(document.querySelector("[data-upnext=reveal]")?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false)) break;
+      if (await page.waitForFunction(() => /^(?!.*early).*Results wait until you've seen it/i.test(document.querySelector("[data-upnext=reveal]")?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false)) break;
     }
     const now6 = await page.locator("[data-upnext]").first().innerText();
-    check(/Results are in\. Seen it\?/i.test(now6) && !/early|final results by/i.test(now6), "jordan's hub now: the results, all of them", now6);
+    check(/Results wait until you've seen it/i.test(now6) && !/early|final results by/i.test(now6), "jordan's hub now: its results, early no more", now6);
 
     // ---------- at their time: the hourly job ----------
     const [season] = await loadSeasons(pool, "ss.id = $1", [sid]);

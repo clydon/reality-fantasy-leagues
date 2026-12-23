@@ -18,7 +18,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const fs = require("fs");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { open, BASE, tapStage } = require("./browser");
 
 const moment = process.argv[2];
 const arg = (k, d = null) => {
@@ -66,15 +66,15 @@ const textOf = (p, sel) => p.locator(sel).first().innerText({ timeout: 1500 }).c
         await p.goto(`${BASE}/show/${season}/tonight?page=reveal&ep=${ep}`, { waitUntil: "domcontentloaded" });
         await p.locator("[data-beat]").first().waitFor({ timeout: 20000 }).catch(() => {});
         let prev = null;
-        for (let i = 0; i < 12; i++) {
+        for (let i = 0; i < 24; i++) {
           await p.waitForFunction((pv) => document.querySelector("[data-beat]")?.getAttribute("data-beat") !== pv, prev, { timeout: 12000 }).catch(() => {});
           await p.waitForTimeout(900);
           const beat = await p.locator("[data-beat]").first().getAttribute("data-beat", { timeout: 1500 }).catch(() => null);
           if (!beat || beat === prev) break;
           await shot(p, `${tag}-reveal-${i + 1}-${beat.replace(/[^a-z0-9-]/gi, "").slice(0, 40)}`);
-          if ((await p.locator('[aria-label="The reveal"] [data-stage]').first().getAttribute("aria-label").catch(() => null)) === "The last beat") break;
+          if (/(: the last one|^Show every game)$/.test((await p.locator('[aria-label="The reveal"] [data-stage]').first().getAttribute("aria-label").catch(() => null)) ?? "")) break;
           prev = beat;
-          await p.locator('[aria-label="The reveal"] [data-stage]').first().click().catch(() => {});
+          await tapStage(p.locator('[aria-label="The reveal"] [data-stage]').first()).catch(() => {});
         }
       }
       await p.goto(`${BASE}/show/${season}/tonight`, { waitUntil: "domcontentloaded" });

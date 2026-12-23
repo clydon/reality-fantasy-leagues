@@ -38,7 +38,7 @@ const fmt = (n) => String(Math.round(n * 10) / 10);
 const COLOURS = { alex: "#8db85e", riley: "#e86f9a", jordan: "#5089c9", sam: "#a76bb0" };
 
 async function capture({ doc, seed, tag, log = console.log }) {
-  const { open } = require("./browser");
+  const { open, tapStage } = require("./browser");
   fs.mkdirSync(SHOTS, { recursive: true });
   // No seeded couch talk: a made-up season has none (and its GIFs don't load locally).
   const c = await P.openCase({ doc, social: false }), s = c.s;
@@ -219,7 +219,7 @@ async function capture({ doc, seed, tag, log = console.log }) {
           });
           break;
         }
-        await beat.click(); await p.waitForTimeout(1600);
+        await tapStage(top().locator("[data-stage]").last()); await p.waitForTimeout(1600);
       } else {
         const yes = top().locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
         if (!(await yes.isVisible().catch(() => false))) break;

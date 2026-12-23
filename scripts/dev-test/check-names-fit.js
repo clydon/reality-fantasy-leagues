@@ -227,7 +227,7 @@ const PAGES = {
     for (let k = 1; k <= 5; k++) {
       await p.waitForTimeout(2600);
       await frame(`reveal-before-${k}`);
-      await p.mouse.click(Math.round(W / 2), 460);
+      await require("./browser").tapStage(p.locator('[aria-label="The reveal"] [data-stage]').first());
     }
   },
   // The desk's Cast page of the season, whoever's looking a site admin for the visit.

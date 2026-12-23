@@ -19,7 +19,7 @@
 //   - /api/me/home: a show's results ask you to reveal (sam) or nothing (alex).
 //   In a real browser as alex, at --width (390 by default):
 //   - the hub in each shape (?hub=focus, grow, new); the status line and Up next lead with results to reveal once alex
-//     is a week behind (and Up next's plate, "Results are in. Seen it?", asks on the show); posters carry your best place and flip to
+//     is a week behind (and Up next's plate, Watch Episode 5, opens the show's Tonight, which asks); posters carry your best place and flip to
 //     your games; the feed; More on the couch's rows say your place and titles, and each page opens over the hub (?page=)
 //     with real data (rankings: All time and Head to head, no This year, the one-line explainer, How you earn them;
 //     Commercial break; By the numbers: a headline card only for a stat with one leader, rows only for leads worth naming
@@ -608,14 +608,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     // ---- a week behind: results lead ----
     await markTo("alex", 4);
     await hubReady();
-    check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "reveal" && /Results are in\. Seen it\?/.test(await text("[data-hub] [data-status]")), "a week behind: what's first is the results, asked", await text("[data-hub] [data-status]"));
-    check((await page.locator("[data-upnext]").getAttribute("data-upnext")) === "reveal" && /Ep(isode)? 5/i.test(await text("[data-upnext-plate]")), "on Up next's plate, Episode 5's", await text("[data-upnext]"));
+    check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "reveal" && /Watch Ep(isode)? 5/.test(await text("[data-hub] [data-status]")), "a week behind: what's first is the one to watch", await text("[data-hub] [data-status]"));
+    check((await page.locator("[data-upnext]").getAttribute("data-upnext")) === "reveal" && /Results wait until you've seen it/.test(await text("[data-upnext-plate]")), "on Up next's plate, its results waiting", await text("[data-upnext]"));
     await page.screenshot({ path: path.join(out, "hub-results-in.png") });
     await page.locator('[data-upnext-plate="reveal"]').click();
-    await page.waitForURL(/\/tonight\?page=reveal&ep=5/);
-    await page.locator("[data-watched-sheet='5']").waitFor({ timeout: 20_000 });
-    check(true, "its plate opens the show, which asks: Watched all of Episode 5?");
-    await page.locator("[data-watched-no]").first().click();
+    await page.waitForURL(`**/show/${sid}/tonight`);
+    await page.locator("[data-seen-it='5']").waitFor({ timeout: 20_000 });
+    check(!/page=reveal/.test(page.url()), "its plate opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
     await markTo("alex", 5);
 
     // ---- every hub entry showed somewhere ----

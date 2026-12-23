@@ -27,7 +27,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 const shortGames = require("./short-games-fixture");
 const fixture = require("./new-fixture");
@@ -129,7 +129,7 @@ async function main() {
       for (let k = 2; k <= (x.beats ?? 0); k++) {
         const stage = await b.page.$('[role="dialog"]:not([aria-hidden="true"]) [data-reveal-stage], [role="dialog"]:not([aria-hidden="true"]) [data-stage]');
         if (!stage) break;
-        await stage.click().catch(() => {});
+        await tapStage(stage).catch(() => {});
         await sleep(1400);
         await frame(b.page, `${x.id}.reveal-${k}`, { full: false });
       }

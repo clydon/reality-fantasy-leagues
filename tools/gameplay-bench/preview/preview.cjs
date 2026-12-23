@@ -344,7 +344,8 @@ async function make(o) {
             await shoot('reveal', 'Reveal', 'The finale’s reveal: where everyone finished', { bugs: [async () => (!differs || !w ? null : { kind: 'reveal', text: rows[0]?.name !== w.name ? `App bug: the reveal puts ${rows[0].name} 1st, but ${w.name} wins the game` : here && there && here !== there ? `App bug: the reveal shows one stage, where you’re ${ord(here)}; in the game you finished ${ord(there)}` : 'App bug: the reveal shows one stage’s points, not the game’s', boxes: await boxesOf('[data-table-move]', { max: 1 }) })] });
             break;
           }
-          await beat.click(); await p.waitForTimeout(1400);
+          // (At the stage's top: Your night's lines, in its middle, are buttons of their own.)
+          await dialog().locator('[data-stage]').last().click({ position: { x: 270, y: 8 } }); await p.waitForTimeout(1400);
         } else {
           const yes = dialog().locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
           if (!(await yes.isVisible().catch(() => false))) break;

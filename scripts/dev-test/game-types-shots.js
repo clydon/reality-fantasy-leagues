@@ -39,7 +39,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { open, api, BASE } = require("./browser");
+const { open, api, BASE, tapStage } = require("./browser");
 const { cutIn, offLine, overlapsDown, overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
@@ -609,7 +609,7 @@ const STEPS = {
         if (words === last) break;
         last = words;
         await p.screenshot({ path: path.join(dir, `beats-${k}.png`) });
-        await p.mouse.click(Math.round(W / 2), Math.round(H * 0.55));
+        await tapStage(p.locator('[aria-label="The reveal"] [data-stage]').first());
       }
     },
   },

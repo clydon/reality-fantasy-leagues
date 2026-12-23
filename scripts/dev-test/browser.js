@@ -257,4 +257,12 @@ async function openFold(page, id) {
   await page.waitForFunction((i) => document.querySelector(`[data-fold="${i}"]`)?.getAttribute("data-open") === "open", id, { timeout: 5000 });
 }
 
-module.exports = { open, api, launch, BASE, openFold };
+/** On through a reveal: a tap at the top edge of its stage ([data-stage]), never its middle, where "Your night" has a line a game, each a
+ *  button that opens that game's slide (src/new/show/your-night.tsx). `x`: how far across; the left (0.1) goes back one. */
+async function tapStage(stage, x = 0.7) {
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("no reveal stage to tap");
+  await stage.click({ position: { x: Math.round(box.width * x), y: 8 } });
+}
+
+module.exports = { open, api, launch, BASE, openFold, tapStage };

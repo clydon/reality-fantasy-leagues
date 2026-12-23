@@ -26,7 +26,7 @@
 // Nothing here touches a real account: the bench's zt-gb people only, closed after.
 const fs = require("fs");
 const path = require("path");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
@@ -225,7 +225,7 @@ async function measure(p) {
                   await yes.click();
                   await q.waitForTimeout(1500);
                 } else {
-                  await stage.click();
+                  await tapStage(stage);
                   await q.waitForTimeout(1200);
                 }
                 await shoot(q, `${base}.${f.id}-${b}`, false);

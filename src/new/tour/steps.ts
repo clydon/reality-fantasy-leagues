@@ -107,10 +107,10 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
       title: "Results wait for you",
       // Real results waiting: say they stay sealed, since the plate shows the replay's episode (the critique, 2026-11-01).
       line: !replay
-        ? "Nothing shows until you tap Reveal. Try a made-up one."
+        ? "Nothing shows until you say you've seen it. Try a made-up one."
         : sealed
-          ? `Nothing shows until you tap Reveal. Episode ${sealed.now} stays sealed: this replays Episode ${sealed.replays}.`
-          : "Nothing shows until you tap Reveal. This replays your last one.",
+          ? `Nothing shows until you say you've seen it. Episode ${sealed.now} stays sealed: this replays Episode ${sealed.replays}.`
+          : "Nothing shows until you say you've seen it. This replays your last one.",
       targets: ['[data-upnext-plate="reveal"]', '[data-status="reveal"]', "[data-upnext]"],
       act: { kind: "reveal", label: "Tap it", skip: "Skip the reveal" },
     },

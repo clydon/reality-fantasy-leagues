@@ -1,6 +1,6 @@
 # Somebody partway through a season: the yellow button (2026-12-23)
 
-BACKLOG 700. Intent, Perception-First Design and Impeccable (shape), once each, decided while the user slept. Part 2, "Your night", is
+BACKLOG 700. Intent, Perception-First Design and Impeccable (shape), once each, decided while the user slept. The story: https://claude.ai/artifact/Ben6GXnpjVvfy5vnc9BjDz. Part 2, "Your night", is
 [your-night-spec.md](your-night-spec.md).
 
 **The job.** Somebody opens the app with episodes still to watch. They want to know which one is theirs next, and to not have it given away.

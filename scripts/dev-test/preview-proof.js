@@ -276,7 +276,7 @@ async function hold(stop) {
 // ---- The story: frames on the real screens as Alex ----
 const sameSet = (a, b) => JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort());
 async function story() {
-  const { open } = require("./browser");
+  const { open, tapStage } = require("./browser");
   fs.mkdirSync(OUT, { recursive: true });
   const c = await openCase(), s = c.s, index = { base: BASE, width: W, height: H, case: c.ids.key, frames: [], comparisons: c.comparisons, errors: [] };
   const who = nameOf(s);
@@ -392,7 +392,7 @@ async function story() {
         const yes = top(p).locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
         if (!(await yes.isVisible().catch(() => false))) break;
         await yes.click(); await p.waitForTimeout(2500);
-      } else { await shoot(p, "06b-reveal-" + k, "The finale's reveal, beat " + k, false); await stage.click(); await p.waitForTimeout(1500); }
+      } else { await shoot(p, "06b-reveal-" + k, "The finale's reveal, beat " + k, false); await tapStage(stage); await p.waitForTimeout(1500); }
     }
     {
       const real = (await c.Live.read(c.ids)).members.find((m) => m.league_id === c.league() && m.player_id === "alex");

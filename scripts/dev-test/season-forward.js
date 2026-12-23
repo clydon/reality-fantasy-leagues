@@ -973,7 +973,7 @@ const LOOK_PAGES = (sid, n) => [
  * page errors and anything too wide. Needs the dev server on the run's clock (above).
  */
 async function lookAt(n, r, o) {
-  const { open, BASE } = require("./browser");
+  const { open, BASE, tapStage } = require("./browser");
   const width = Number(o.width || 390);
   const dir = path.join(o.shots, `ep${n}`);
   fs.mkdirSync(dir, { recursive: true });
@@ -1004,27 +1004,28 @@ async function lookAt(n, r, o) {
     for (const [name, url, sel] of LOOK_PAGES(r.seasonId, n).filter(([x]) => !o.only || o.only.includes(x))) {
       try {
         if (name === "reveal") {
-          // Up next's plate (docs/PLAN-up-next.md): I watched it, then Yes, show me.
-          const btn = page.locator(`[data-results-in='${n}'] [data-up-next-watched]`);
+          // Tonight's I've seen it, then its ask's Yes (the newest one's "Seen it, show me" is its own ask).
+          const btn = page.locator(`[data-start-seen='${n}'], [data-seen-it='${n}'] [data-seen-it-yes], [data-progress-reveal='${n}']`);
           if (!(await btn.first().waitFor({ timeout: 20000 }).then(() => true, () => false))) {
             found.push({ name, missing: "no Reveal button" });
             continue;
           }
           await btn.first().click();
-          await page.locator("[data-watched-yes]").click();
+          const yes = page.locator("[data-step-guard-yes]:visible, [data-watched-yes]:visible").first();
+          if (await yes.waitFor({ timeout: 5000 }).then(() => true, () => false)) await yes.click();
           await page.waitForURL(/\?page=reveal/, { timeout: 15000 });
-          // Its beats, tapped through as check-new-reveal.js plays them, each shot; the last is the table.
+          // Its beats, tapped through as check-new-reveal.js plays them, each shot.
           const reveal = page.locator("[role=dialog][aria-label='The reveal']");
           await reveal.locator("[data-beat]").first().waitFor({ timeout: 20000 });
           const beats = [];
-          for (let k = 0; k < 12; k++) {
+          for (let k = 0; k < 24; k++) {
             await page.waitForTimeout(1100);
             const beat = await reveal.locator("[data-beat]").getAttribute("data-beat").catch(() => null);
             beats.push(beat);
             await save(`reveal-${k}-${beat}`, false);
             const back = reveal.getByRole("button", { name: /^Back to / });
             if ((await back.count()) && (await back.isVisible())) break;
-            await reveal.locator("[data-stage]").click();
+            await tapStage(reveal.locator("[data-stage]"));
           }
           found.push({ name, beats: beats.join(" > ") });
           continue;
