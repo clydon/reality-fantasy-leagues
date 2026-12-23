@@ -160,7 +160,10 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
     : show.upNext?.airAt
       ? `${ep(show.upNext.number)} · ${comingTime(Date.parse(show.upNext.airAt))}`
       : show.status === "completed"
-        ? `All ${total} out`
+        ? // About you, never "All 14 out": out is somebody who's gone home, everywhere else here.
+          show.seenThrough != null && show.seenThrough < total
+          ? `${total - show.seenThrough} to watch`
+          : `All ${total} ${showWords(show.show.terms).episodes.toLowerCase()}`
         : null;
   return (
     <NavLink

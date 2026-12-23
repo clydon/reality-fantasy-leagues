@@ -885,7 +885,8 @@ function ago(iso: string, now = Date.now()) {
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-function FeedRow({ e }: { e: FeedItem }) {
+/** `mine`: your games on the couch, by id: one you're already in (your own, or a friend's you joined) is no invitation. */
+function FeedRow({ e, mine }: { e: FeedItem; mine: Set<string> }) {
   const did =
     e.kind === "revealed"
       ? `revealed Episode ${e.episode}`
@@ -895,7 +896,7 @@ function FeedRow({ e }: { e: FeedItem }) {
           ? // "added", not "started watching": "is watching" is someone watching now (the critique: three meanings of watching).
             `added ${e.label}`
           : e.kind === "started"
-            ? `started ${/^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text} · tap to join`
+            ? `started ${/^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text}${mine.has(e.id.replace(/^start-/, "")) ? "" : " · tap to join"}`
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"
@@ -1034,6 +1035,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
   // "Revealed Ep 5" lines are where everyone is, which the hub shows already (the people row, a band's faces): left out.
   const feed = (hub?.feed ?? []).filter((e) => e.kind !== "revealed");
   const shown = all ? feed : feed.slice(0, FEED_FEW);
+  const mine = new Set((hub?.games ?? []).map((g) => g.leagueId));
   const now = hub?.watching ?? [];
   const nowShown = allWatching ? now : now.slice(0, WATCHING_FEW);
   return (
@@ -1075,7 +1077,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
             )}
             <div className={`flex flex-col ${now.length && feed.length ? "border-t border-border" : ""}`}>
               {shown.map((e) => (
-                <FeedRow key={e.id} e={e} />
+                <FeedRow key={e.id} e={e} mine={mine} />
               ))}
             </div>
             {feed.length > FEED_FEW && (
