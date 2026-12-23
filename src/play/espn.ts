@@ -18,6 +18,8 @@ const AGAIN_MS = 60_000;
 
 const held = new Map<string, { until: number; ms: number }>();
 
+/** Out of a tunnel: it was the signal that wasn't answering, and neither address has to wait for it. */
+export const forgive = () => held.clear();
 /** One of ESPN's pages as it answers, from whichever address does. */
 export async function ask<T>(path: string, hosts = HOSTS): Promise<T> {
   let why = "ESPN isn't answering";

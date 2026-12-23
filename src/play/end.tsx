@@ -152,7 +152,7 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
       <h2 className="type-title gl-44">Your game</h2>
       <p className="gl-20 mt-2 font-semibold" data-right={`${right}/${of}`}>
         {right} of {of} right
-        {top && place != null && top.place! < place && <span data-top={top.place}>. You were {ordinal(top.place!)} for a while, with {top.bank}</span>}
+        {top && place != null && top.place! < place && top.place! <= 3 && <span data-top={top.place}>. You were {ordinal(top.place!)} for a while, with {top.bank}</span>}
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points as each of ${calls.length} questions was settled, from 200 to ${end.bank}. The middle one of ${g.room ? "the room" : "the bots"} ended on ${end.mid}`}>
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
-import { averages, linesOf, liveFetch, seasonOf, summary, teamPages } from "../espn";
+import { averages, forgive, linesOf, liveFetch, seasonOf, summary, teamPages } from "../espn";
 import { factsNow, factsOf, sidesOf, type Facts } from "../facts";
 import { kept, KEPT } from "../kept";
 import { readRoom, writeRoom, type Me } from "../keep";
@@ -57,6 +57,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [away, setAway] = useState(false);
   const [pool, setPool] = useState<Pool | null>(null);
   const ref = useRef<Together | null>(null);
+  const again = useRef<(() => void) | null>(null);
   const read = useRef<{ facts: Facts | null; averages: ProjectedPlayer[] }>({ facts: null, averages: [] });
 
   // The line, and the clock everything's drawn by.
@@ -178,6 +179,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         },
       });
       poller.start();
+      const p = poller;
+      again.current = () => (p.stop(), p.start());
     };
     const go = () =>
       run().catch(() => {
@@ -194,6 +197,18 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       document.removeEventListener("visibilitychange", seen);
     };
   }, [event, mode, link]);
+
+  // The line's back: so are the plays, at once and not when the next look at them was due.
+  const lost = link.way === "lost";
+  const dark = useRef(false);
+  useEffect(() => {
+    if (lost) dark.current = true;
+    else if (dark.current) {
+      dark.current = false;
+      forgive();
+      again.current?.();
+    }
+  }, [lost]);
 
   // The host's phone deals the lobby's trivia, by what each is about: every phone writes it out from its own numbers.
   const [quizless, joined] = [!!link.s.meta && !link.s.quiz && link.s.meta.started == null, link.way === "in"];
