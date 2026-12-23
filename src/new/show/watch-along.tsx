@@ -46,6 +46,7 @@ import {
   type Clock,
   type Lag,
   type TogetherChange,
+  type Dropped,
   type Watcher,
 } from "@/lib/game/watch-along";
 import { airTime } from "../clock";
@@ -92,7 +93,7 @@ import { ChatCallLine, ChatNote, Seam, useStopLayout, useStops, type CallLineSta
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
-import { Here, type InIt } from "../ui/here";
+import { Here, lastHeard, type InIt } from "../ui/here";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { NightNext, NightStart } from "@/lib/server/night";
@@ -440,7 +441,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [landing, setLanding] = useState<Landing | null>(null);
   const landedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Who else on the couch is watching this episode along now, as last read (`at`: when, on this phone's clock).
-  const [watchers, setWatchers] = useState<{ list: Watcher[]; at: number }>({ list: [], at: 0 });
+  // `gone`: whoever's dropped off it without closing it, for a few minutes.
+  const [watchers, setWatchers] = useState<{ list: Watcher[]; gone: Dropped[]; at: number }>({ list: [], gone: [], at: 0 });
   const running = phase === "on" && clock.since !== null;
   // The clock's face moves on every quarter second while it runs (the interval below); paused, it stands still.
   const [now, setNow] = useState(() => Date.now());
@@ -554,8 +556,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const refreshBadge = useRefreshChatBadge();
 
   const seeWatchers = useCallback(
-    (list: Watcher[] | undefined) => {
-      if (list) setWatchers({ list: list.filter((w) => w.episode === n), at: Date.now() });
+    (r: { now?: Watcher[] | null; gone?: Dropped[] } | null) => {
+      if (r?.now) setWatchers({ list: r.now.filter((w) => w.episode === n), gone: r.gone ?? [], at: Date.now() });
     },
     [n]
   );
@@ -626,7 +628,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           if (r.games) setGames(r.games);
           rvRef.current = r.rv ?? "";
         }
-        seeWatchers(r.now);
+        seeWatchers(r);
         if (r.together?.state) adopt(r.together.state, false);
         setInfo((was) => (open || !was ? r : { ...was, through: r.through, at: r.at }));
         if (open) {
@@ -712,7 +714,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const c = clockRef.current;
       watchApi
         .session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad })
-        .then((r) => seeWatchers(r.now))
+        .then(seeWatchers)
         .catch(() => {});
     }, 300);
     return () => clearTimeout(t);
@@ -722,7 +724,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Coming back to the tab (or the page back from the browser's cache, after closing it sent you off) says so at once.
   useEffect(() => {
     if (!couchId || phase !== "on" || together || nightMode) return;
-    const beat = () => watchApi.session(seasonId, couchId, n, { beat: true }).then((r) => seeWatchers(r.now), () => {});
+    const beat = () => watchApi.session(seasonId, couchId, n, { beat: true }).then(seeWatchers, () => {});
     const onVisible = () => {
       if (document.visibilityState === "visible") void beat();
     };
@@ -767,7 +769,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     try {
       const r = await togetherApi.join(seasonId, couchId, n, planId);
       setNight(r.night);
-      if (r.now) seeWatchers(r.now);
+      seeWatchers(r);
       adopt(r.together, true);
       return r.together;
     } catch (e) {
@@ -784,7 +786,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       (r) => {
         if (gone) return;
         setNight(r.night);
-        if (r.now) seeWatchers(r.now);
+        seeWatchers(r);
         adopt(r.together, true);
         if (r.night && nightDue(r.night, Date.now())) void join();
       },
@@ -822,7 +824,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (phaseRef.current === "on" && c.since !== null && c.since <= Date.now()) await loadRef.current(clockAt(c, Date.now()), false);
       else {
         const r = await togetherApi.read(seasonId, couchId, n, planId, s.version, true).catch(() => null);
-        if (r?.now) seeWatchers(r.now);
+        seeWatchers(r);
         if (r?.night) setNight(r.night);
         if (r?.together) adopt(r.together, false);
       }
@@ -1215,7 +1217,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const a = await nightApi.ask(seasonId, n, { t: nt.ticket, beat, on, together: session });
       if (beat) lastBeat.current = wall;
       if (on) lastOn.current = wall;
-      if (a.now) seeWatchers(a.now);
+      seeWatchers(a);
       moved = a.v !== knownV.current;
     } catch (e) {
       if ((e as { status?: number }).status === 404) {
@@ -1490,6 +1492,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const state = o.ad ? "ad" : !o.running ? "paused" : Math.abs(apart) > 3000 ? "apart" : "with";
       return { id: o.userId, name: o.name, state, where: o.ad ? "in an ad break" : state === "paused" ? `paused at ${runtimeText(o.pos)}` : offsetText(apart), ahead: together ? 0 : apart };
     }),
+    ...(phase === "start" ? [] : watchers.gone).map((g): InIt => ({ id: g.userId, name: g.name, ...(g.pausedAt != null ? { state: "paused" as const, where: `paused at ${runtimeText(g.pausedAt)}` } : { state: "lost" as const, where: lastHeard(g.agoMs + Math.max(0, now - watchers.at)) }) })),
   ];
   const withLine = here.length ? namesLine(here) : nightIn.length ? namesLine(nightIn) : "";
   const hold = tg?.change && (paused || ad) && (tg.change.what === "pause" || tg.change.what === "ad") ? tg.change : null;
@@ -1980,6 +1983,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             cover={nameCover}
             here={pos}
             still={paused && !(ad && redditLive)}
+            attrs={{ "data-watch-chat": true }}
             lines={talk.map(asLine)}
             reddit={{
               said: reached.said,

@@ -86,7 +86,7 @@ function PersonLine({ k, p, when, fresh, tight }: { k: string; p: NonNullable<Ta
   const rise = fresh ? RISE : "";
   if (p.mine)
     return (
-      <li data-k={k} data-talk-person={p.name} data-talk-mine className={`flex flex-col items-end gap-0.5 ${rise}`}>
+      <li data-k={k} data-talk-person={p.name} data-chat-mine className={`flex flex-col items-end gap-0.5 ${rise}`}>
         <span className="flex max-w-[86%] items-start gap-1">
           {p.onTakeBack && (
             <button type="button" data-take-back onClick={p.onTakeBack} aria-label="Take it back" className="relative -my-1 grid size-9 flex-none place-items-center text-muted-foreground before:absolute before:-inset-1 before:content-['']">
@@ -328,6 +328,7 @@ export function Talk({
   over,
   hidden = false,
   still = false,
+  attrs,
   finder,
   onPanel,
 }: {
@@ -347,6 +348,8 @@ export function Talk({
   over?: React.ReactNode;
   /** Out of sight, while you set where you are: it could be ahead of your screen. */
   hidden?: boolean;
+  /** Whose list it is, on the list (the checks' handles). */
+  attrs?: Record<`data-${string}`, boolean>;
   /** Paused: what Reddit's saying now stands still too. */
   still?: boolean;
   /** Finding another thread, in Reddit's panel. */
@@ -553,6 +556,7 @@ export function Talk({
           <ol
             ref={list}
             data-talk
+            {...attrs}
             onScroll={look}
             onTouchStart={press}
             onTouchEnd={lift}

@@ -74,7 +74,7 @@ const check = (ok, what, detail = "") => {
     const p = b.page;
     const url = `${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`;
     const shot = (name) => p.screenshot({ path: path.join(OUT, `${name}.png`) });
-    const lines = p.locator("[data-watch-chat] [data-chat-reddit]");
+    const lines = p.locator("[data-watch-chat] [data-reddit-id]");
     const aired = async () => (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).map((t) => Math.floor((t - airAt) / MIN));
     const last = async () => Math.max(-1, ...(await aired()));
     const until = async (want, ms = 15000) => {
@@ -125,10 +125,16 @@ const check = (ok, what, detail = "") => {
     await p.locator("[data-watch-time]").fill("40:00");
     await p.locator("[data-watch-time]").press("Enter");
     const t0 = Date.now();
-    const some = await until(async () => (await lines.count()) >= 40);
+    // Nobody's spoken yet, so Reddit has the whole talk: its last fourteen, and (once alex has said something) one row of all that's passed.
+    const some = await until(async () => (await lines.count()) >= 12);
     check(some, `back: the thread up to your mark is there in ${((Date.now() - t0) / 1000).toFixed(1)} s (${await lines.count()})`);
     const back = await aired();
-    check(back[0] === 0 && back.every((x, i) => !i || x === back[i - 1] + 1), `back: from the thread's first comment, in order, none missing (${back.slice(0, 4).join(", ")} … ${back.slice(-3).join(", ")})`);
+    check(back.every((x, i) => !i || x === back[i - 1] + 1), `back: in order, none missing (${back.join(", ")})`);
+    await p.locator("[data-watch-say]").fill("zt: here now");
+    await p.locator("[data-watch-say]").press("Enter");
+    const row = p.locator("[data-talk-stretch]");
+    await row.waitFor({ timeout: 10000 });
+    check(Math.abs(Number(await row.getAttribute("data-talk-stretch")) - 44) <= 2, `back: everything since the thread's first is counted (${await row.getAttribute("data-talk-stretch")})`);
     const top = await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight);
     check(top < 60, `back: the newest at the bottom, in view (${Math.round(top)} px from it)`);
     // Scrolled back to the thread's start (a picture), then down again.
@@ -136,12 +142,15 @@ const check = (ok, what, detail = "") => {
     await p.waitForTimeout(400);
     await shot("4a-scrolled-to-start");
     await p.locator("ol[data-watch-chat]").first().evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
+    // What stands for the stretch is one of it; opened whole, its last is where the copy's got to.
+    await row.click();
+    while (await p.locator("[data-talk-all]").count()) {
+      await p.locator("[data-talk-all]").click();
+      await p.waitForTimeout(1200);
+    }
     await until(async () => (await last()) >= 43);
     const m = await aired();
     check(Math.max(...m) >= 43 && Math.max(...m) <= 45, `place: at 40:00 of 1:10:00, up to minute 44 or so of the airing (${m.join(", ")})`);
-    const secs = (await lines.locator("[data-reddit-stamp]").allTextContents()).map((t) => t.split(":").reduce((a, x) => a * 60 + Number(x), 0));
-    const clock = Number(await p.locator("[data-watch-clock]").getAttribute("data-watch-clock"));
-    check(secs.length > 0 && secs.every((x) => x <= clock + 1) && secs.every((x, i) => !i || x >= secs[i - 1]), `place: stamped in your copy's time, in order, none past your ${clock} s (${secs.join(", ")})`);
     await p.waitForTimeout(500);
     await shot("4-chat-opened");
 

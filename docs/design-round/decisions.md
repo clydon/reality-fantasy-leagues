@@ -6884,4 +6884,4 @@ check-watched-results.
   (live, the newest with something to say; later, the most upvoted; never called best); a switch is by subreddit and lasts; who gets an added thread, with one row the user didn't ask for:
   where there's already a thread from that subreddit, another one is for you and your couch, never everyone.
 - **Numbers it rests on:** the Survivor 51 finale's thread ran 392 comments a minute at the reveal; the most a couch has written in one episode is seven lines.
-- The plan: [PLAN-watch-along-talk.md](../PLAN-watch-along-talk.md). The story: https://claude.ai/artifact/DNhoUsp5U41Yg548u7SYB9. Nothing in the app has changed: waiting on the user's look.
+- The plan: [PLAN-watch-along-talk.md](../PLAN-watch-along-talk.md). The story: https://claude.ai/artifact/DNhoUsp5U41Yg548u7SYB9. Built on `watch-along-build` on 2026-12-23, nothing live: waiting on the user's look (what was settled while building: the plan's "As built").

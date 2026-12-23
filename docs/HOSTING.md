@@ -1209,6 +1209,12 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **Branch `watch-along-build`, 2026-12-23, not released: the watch along's talk** ([PLAN-watch-along-talk.md](PLAN-watch-along-talk.md)). No migration, no new service, nothing on a
+  schedule. **Reads:** `/api/reddit/pick` when a watch along opens and once a minute (one small indexed query: a friend may add a thread); `/api/reddit/find` only while somebody's finding
+  one, Reddit's answers kept a minute for everyone; an opened stretch reads its few minutes once (edge-cached 20 s). An episode's history does one query more, a count by ten
+  seconds, beside the one it did. **Reddit:** a thread a couch adds is one more read every 10 s while it's live, four a watch along at most; none while under 200 of the
+  allowance are left. **Who's on a game** rides the room's 5-second poll and is kept in the app's memory (`src/lib/server/sports/here.ts`): no write, and about a hundred bytes a
+  person; it counts on production being one process.
 - **2026-12-23 1:13 AM ET, released on the user's word (43f750d68, gys-43f750d68-x64, migration 0497): release 4.1, the new hub behind each person's switch, catching up as one story, honest odds on football's questions, results for every show somebody watches, Reddit's threads whole for somebody watching later, three sports spoilers gone** ([RELEASE-4.1.md](RELEASE-4.1.md)). Live 59 s after the upload began; no errors in the log; 58 cards made again in 20.1 s; the app holds 275 MB.
   - **gameyourshow.com/play is live since 1:17 AM** (`caddy.sh --go`; [RELEASE-PLAY.md](RELEASE-PLAY.md)): Caddy hands the files out, the app never hears of it. Nothing links to it. Looked at from outside as a stranger: a question four seconds after opening, asking only its own files and ESPN's.
   - **The build is 130 MB, 35 more than the last,** because the whole repo is traced into it: a development-only lab (`welcome/guests-lab/night`) reads a file by a path worked out at run time. Harmless (the repo is public, no settings are in it, the disk is 12% full); mended in the next one.

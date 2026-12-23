@@ -1,8 +1,8 @@
 // Dev-only check of adding a Reddit thread to a watch along by hand (docs/PLAN-watch-along-talk.md, "Who gets an added thread"; the user,
 // 2026-12-09 and 12-22): /api/reddit/pick and /find, the two reads that serve what's added, and the panel at --width. On new-fixture.js's
 // ZT Survivor 51 with Episode --ep on air (--ago minutes in), as alex and riley (one couch) and casey on a second couch of their own, with a
-// stand-in Reddit (fake-reddit.js, by the x-gys-reddit header: never the real one). The show reads r/zt_survivor (its thread found) and
-// r/zt_second (none found). The table as a pure function: tests/reddit-added.test.js.
+// stand-in Reddit (fake-reddit.js, by the x-gys-reddit header: never the real one). The show reads r/zt_second (none found there), then
+// r/zt_survivor (its thread found). The table as a pure function: tests/reddit-added.test.js.
 //   table     where the finder found nothing, everyone has it; where there's a thread, only the adder's couch does, and everyone else still
 //             has the real one; any other subreddit, the couch; on no couch, the adder alone; two adding at once, one is everyone's
 //   edge      the shared read takes an id only if somebody added it for this very episode
@@ -56,7 +56,8 @@ const check = (ok, what, detail = "") => {
   try {
     await ensureSeasonRulebook(pool, sid);
     await clear();
-    await pool.query("UPDATE shows SET subreddit = 'zt_survivor, zt_second' WHERE id = $1", [showId]);
+    const reads = (sub) => pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [showId, sub]);
+    await reads("zt_second");
     const { rows: at } = await pool.query(
       `UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - make_interval(mins => $2))::date - 7 * ($3 - 1),
          air_time = date_trunc('minute', (now() AT TIME ZONE air_tz) - make_interval(mins => $2))::time WHERE id = $1
@@ -73,7 +74,7 @@ const check = (ok, what, detail = "") => {
         // Worded their own way (the finder takes neither).
         thread("zt_second", "zthang1", "ZT hangout for tonight's one", -10),
         thread("zt_second", "zthang2", "ZT the other hangout", -9),
-        thread("zt_second", "ztlate1", "ZT CARTER WINS IT ALL", AGO - 5),
+        thread("zt_survivor", "ztlate1", "ZT CARTER WINS IT ALL", AGO - 5),
         thread("zt_fans", "ztfans1", "ZT the fans' own room", -5),
         thread("zt_fans", "ztnext1", "ZT next week's thread", 15 * 60),
         thread("zt_nfl", "ztnfl01", "ZT Sunday night chat", -5),
@@ -99,48 +100,52 @@ const check = (ok, what, detail = "") => {
     };
 
     // ---- the table ----
-    check((await seen()) === "ztreal1", "table: before anything's added, the finder's thread alone");
+    check((await seen()) === "", "table: before anything's added, there's none");
     let r = await add("alex", "zthang1");
-    check(r.body.whose === "everyone" && (await seen()) === "ztreal1,zthang1", `table: a subreddit the app reads, none found there: everyone watching has it (${r.body.whose ?? r.body.error})`);
+    check(r.body.whose === "everyone" && (await seen()) === "zthang1", `table: a subreddit the app reads, none found there: everyone watching has it (${r.body.whose ?? r.body.error})`);
     r = await add("riley", "zthang2");
-    check(r.body.whose === "couch" && (await seen()) === "ztreal1,zthang1" && (await seen("zthang2")) === "ztreal1,zthang2", `table: another there now is for riley's couch, in its place; everyone else's stays (${r.body.whose ?? r.body.error})`);
+    check(r.body.whose === "couch" && (await seen()) === "zthang1" && (await seen("zthang2")) === "zthang2", `table: another there now is for riley's couch, in its place; everyone else's stays (${r.body.whose ?? r.body.error})`);
+    const out = (who, sub, whose, on = couch) => as[who].call("DELETE", "/api/reddit/pick", { ...ep, couch: on, sub, whose });
+    await out("riley", "zt_second", "everyone");
+    check((await seen()) === "zthang1", "out: everyone's isn't riley's to take out");
+    await out("alex", "zt_second", "everyone");
+    check((await seen()) === "", "out: everyone's comes out by whoever added it");
+    await clear();
+    const both = await Promise.all([add("alex", "zthang1"), add("riley", "zthang2")]);
+    const got = both.map((x) => x.body.whose).sort().join(",");
+    check(got === "couch,everyone" && /^zthang[12]$/.test(await seen()), `table: two adding at once: one is everyone's, the other the couch's (${got})`);
+    await clear();
+    await reads("zt_survivor");
+    check((await seen()) === "ztreal1", "table: the finder's own thread");
     r = await add("alex", "ztswap1");
-    check(r.body.whose === "couch" && (await seen()) === "ztreal1,zthang1" && (await seen("ztswap1")) === "ztswap1,zthang1", `table: nobody swaps the real thread for everyone: alex's is for the couch (${r.body.whose ?? r.body.error})`);
+    check(r.body.whose === "couch" && (await seen()) === "ztreal1" && (await seen("ztswap1")) === "ztswap1", `table: nobody swaps the real thread for everyone: alex's is for the couch (${r.body.whose ?? r.body.error})`);
+    await pool.query("INSERT INTO reddit_picks (key, sub, thread_id, title, url) VALUES ($1, 'zt_survivor', 'ztswap1', 'ZT early', 'x')", [`ep:${sid}:${EP}`]);
+    check((await seen()) === "ztreal1", "table: one added for everyone before the real one was posted gives way to it");
+    await pool.query("DELETE FROM reddit_picks WHERE key = $1", [`ep:${sid}:${EP}`]);
     r = await add("alex", "ztfans1");
-    check(r.body.whose === "couch" && (await seen()) === "ztreal1,zthang1", `table: any other subreddit is for the couch (${r.body.whose ?? r.body.error})`);
+    check(r.body.whose === "couch" && (await seen()) === "ztreal1" && (await seen("ztfans1")) === "ztreal1,ztfans1", `table: any other subreddit is for the couch, beside it (${r.body.whose ?? r.body.error})`);
     r = await add("casey", "ztswap1", null);
     check(r.body.whose === "you" && !/ztswap1:you/.test(await list("alex")), `table: on no couch, casey's alone (${r.body.whose ?? r.body.error})`);
     check(/ztswap1:couch/.test(await list("riley")) && !/ztswap1:couch|ztfans1/.test(await list("casey", other)), `table: riley, on the couch, has alex's; casey's second couch hasn't (${await list("casey", other)})`);
 
     // ---- the shared read ----
-    check((await seen("ztnfl01")) === "ztreal1,zthang1", "edge: an id nobody added here isn't read");
+    check((await seen("ztnfl01")) === "ztreal1", "edge: an id nobody added here isn't read");
     r = await add("alex", "ztfans1", couch, { season: sid, n: EP + 1 });
     await pool.query("DELETE FROM reddit_picks WHERE key LIKE $1 AND thread_id = 'ztfans1'", [`ep:${sid}:${EP}|%`]);
-    check((await seen("ztfans1")) === "ztreal1,zthang1", "edge: nor one added for another episode");
+    check((await seen("ztfans1")) === "ztreal1", "edge: nor one added for another episode");
 
     // ---- out ----
-    const out = (who, sub, whose, on = couch) => as[who].call("DELETE", "/api/reddit/pick", { ...ep, couch: on, sub, whose });
-    await out("riley", "zt_second", "everyone");
-    check((await seen()) === "ztreal1,zthang1", "out: everyone's isn't riley's to take out");
     const theirs = await out("casey", "zt_survivor", "couch", other);
     check(theirs.status === 200 && /ztswap1:couch/.test(await list("riley")), "out: casey's second couch can't take out this one's");
-    check((await as.riley.call("DELETE", "/api/reddit/pick", { ...ep, couch: other, sub: "zt_survivor", whose: "couch" })).status >= 400, "out: nor can riley reach into a couch that isn't theirs");
+    check((await out("riley", "zt_survivor", "couch", other)).status >= 400, "out: nor can riley reach into a couch that isn't theirs");
     await out("riley", "zt_survivor", "couch");
     check(!/ztswap1:couch/.test(await list("alex")), "out: a couch's comes out by anyone on it");
-    await out("alex", "zt_second", "everyone");
-    check((await seen()) === "ztreal1", "out: everyone's comes out by whoever added it");
-
-    // ---- two at once ----
-    await clear();
-    const both = await Promise.all([add("alex", "zthang1"), add("riley", "zthang2")]);
-    const got = both.map((x) => x.body.whose).sort().join(",");
-    check(/^(couch,everyone)$/.test(got) && (await seen()).split(",").length === 2, `table: two adding at once: one is everyone's, the other the couch's (${got})`);
     await clear();
 
     // ---- find ----
     const find = async (q) => (await as.alex.call("GET", `/api/reddit/find?season=${sid}&n=${EP}${q}`)).body;
     let f = await find("");
-    check(f.threads[0]?.id === "ztreal1" && f.threads.some((t) => t.id === "zthang1"), `find: the likely live one first (${f.threads.map((t) => t.id)})`);
+    check(f.threads[0]?.id === "ztreal1" && f.threads.some((t) => t.id === "ztswap1"), `find: the likely live one first (${f.threads.map((t) => t.id)})`);
     f = await find(`&upto=${airAt + 10 * MIN}`);
     check(f.threads.length > 0 && !f.threads.some((t) => t.id === "ztlate1") && !/WINS/.test(JSON.stringify(f)), `find: behind live, nothing posted after your moment (${f.threads.map((t) => t.id)})`);
     f = await find(`&upto=${airAt + 10 * MIN}&link=${encodeURIComponent(link("ztlate1"))}`);
@@ -148,9 +153,9 @@ const check = (ok, what, detail = "") => {
     f = await find(`&link=${encodeURIComponent(link("ztfans1"))}`);
     check(f.threads[0]?.id === "ztfans1" && f.threads[0].count > 0, "find: a link, in any subreddit");
     const asked = reddit.asked.filter((x) => /\/(hot|search)$/.test(x)).length;
-    await find("&q=hangout");
-    await find("&q=hangout");
-    check(reddit.asked.filter((x) => /\/(hot|search)$/.test(x)).length - asked <= 2, "find: the same words twice ask Reddit once a subreddit");
+    await find("&q=instead");
+    await find("&q=instead");
+    check(reddit.asked.filter((x) => /\/(hot|search)$/.test(x)).length - asked === 1, "find: the same words twice ask Reddit once a subreddit");
 
     // ---- refused ----
     r = await as.alex.call("POST", "/api/reddit/pick", { ...ep, couch, link: "https://example.com/not/a/thread" });
@@ -166,7 +171,7 @@ const check = (ok, what, detail = "") => {
 
     // ---- the panel ----
     await clear();
-    await pool.query("UPDATE shows SET subreddit = 'zt_second' WHERE id = $1", [showId]);
+    await reads("zt_second");
     b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: W, headers });
     const p = b.page;
     await p.goto(`${BASE}/show/${sid}/tonight?page=watch&ep=${EP}`, { waitUntil: "load" });

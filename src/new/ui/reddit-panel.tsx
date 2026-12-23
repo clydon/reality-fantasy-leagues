@@ -114,7 +114,7 @@ export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start =
             finder={finder}
             have={threads.map((t) => ({ id: t.id, sub: t.sub, title: t.told ? t.title : null, real: t.real }))}
             dotOf={dotOf}
-            onBack={() => (start === "find" ? onClose() : setStep("main"))}
+            onBack={() => (start === "find" && !threads.length ? onClose() : setStep("main"))}
             onAdded={() => {
               if (amount === "off") setAmount("few");
               setStep("main");

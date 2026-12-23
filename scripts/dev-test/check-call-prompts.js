@@ -258,14 +258,21 @@ async function main() {
       await p.locator("[data-mid-off]").click();
       await p.waitForTimeout(300);
       ok(/Off/.test(await said(p, "[data-mid-put]")), "...and turns them off", await said(p, "[data-mid-put]"));
-      await p.locator("[data-chat-filter]").click();
+      // Whether they come up is with your calls: the Plays door, your calls' card (its own, with none yet).
+      const toCalls = async () => {
+        if (!(await p.locator('[data-chat-switch="prompts"]').count())) await p.locator('[data-sport-door="plays"]').click();
+        await p.waitForTimeout(700);
+        if (!(await p.locator('[data-chat-switch="prompts"]').count())) await p.locator("[data-sport-yours-calls] button").first().click();
+        await p.waitForTimeout(500);
+      };
+      await toCalls();
       const sw = p.locator('[data-chat-switch="prompts"]');
-      ok((await sw.getAttribute("aria-checked")) === "false", "the same switch, first in the sliders' panel");
+      ok((await sw.getAttribute("aria-checked")) === "false", "the same switch, with your calls");
       await sw.click();
       ok((await sw.getAttribute("aria-checked")) === "true", "...back on");
       await p.waitForTimeout(300);
       await shot(p, "11-switch");
-      await p.locator("[data-chat-filter]").click();
+      await p.locator('[data-sport-door="plays"]').click();
       // To the end: the night's count.
       w.replay.set(w.last + 60_000);
       await there(p, "[data-mid-tally], [data-sport-recap]", 40000);

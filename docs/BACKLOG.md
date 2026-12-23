@@ -1823,14 +1823,15 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   the matcher unit tested), but check-reddit-covers.js is a show's; a sports game with a stand-in thread would prove it. The sports
   chat also has no "thread up to your mark" (the ask was the show's watch along; a game thread follows the game clock): offer it if
   the user wants it. [S · check; M · build]
-- **690. The watch along's talk** (2026-12-22, branch watch-along: [PLAN-watch-along-talk.md](PLAN-watch-along-talk.md)): drawn, waiting on the user's look. Five slices: the talk, each
-  thread's switch, finding a thread (a migration), the tidy, who's here (a game's needs a new beat). Its slice 1 takes in 602 (the switch leaves the chat) and 606. [L · build]
-- **691. Reddit's stars show in a comment** ("**GIVE IT UP**" with its stars, seen on the finale's thread): RedditBody draws GIFs and spoiler tags and leaves the rest as typed. The lab strips
-  them (`plain`, src/new/dev/watch-lab/chat.tsx); the app's own line should. [XS]
+- **720. Reddit's amount and its switched-off threads on the account** (the talk's slice 2, 2026-12-23): both are kept on the phone (`gys-reddit-amount`,
+  `gys-reddit-silenced`: src/new/ui/reddit-panel.tsx), so a new phone starts at A few with every thread on. Settings' other watch along choices are the
+  account's (`redditSwearing`, `redditNamesHidden`): one column, then the phone's copy as the first paint's. [S · build, a migration]
+- **721. A game's clock button** (the talk's design check: neither reader could say what it does): a show's clock is its own button, a game's is an icon
+  beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
+- **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
+  on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
 - **605. A show with only post-episode threads** (a streaming drop: The Traitors USA's double episodes) finds none, on purpose (its
   comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
-- **606. At "All", a huge thread's history keeps its newest 1,500;** nothing loads earlier ones yet (Top N a minute covers the whole
-  thread). [S]
 - **Noticed, not lane R's (for the main session):** the unit-test failures on the redesign branches (21 on `redesign` at
   f651d90e). Done on `release-prep` (2026-12-20): each intended, none a product regression; the table, what each commit moved and
   what the lanes keep breaking are in docs/design-round/release1-tests.md. Left: the local database's round trip (game-spec), which
@@ -5008,3 +5009,5 @@ One line each: the number, done or dropped, and the commit or the reason.
   (a first week's place alone, athletes by surname on the strip and the reveal, the reveal's last button the app's yellow, one name a game).
 - **676** done (2026-12-22, lane 6 part 64; numbered 653 on redesign-sports, where every stat's build had it on the live line, and 673 for an afternoon on release-5): someone behind live on their own clock is never told more than they've reached, on any
   read of their games. Release 2.2 had the half for picks games (`behindSeasons`, `waitsBefore`); release 5 keeps the lane's whole one (places.ts `momentsIn`, season-games.ts `behindMark`) everywhere 2.2 guarded.
+- **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
+  and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.

@@ -1,21 +1,20 @@
 # Plan: the watch along's talk, and the screen around it
 
-> **Status (2026-12-22): drawn, not built.** The user picked A ("one conversation, and people always win") the same evening, and asked for
-> a way to add a thread, to silence one of two, and to turn Reddit off altogether; all three are drawn. Waiting on the user's look at
-> the whole story before anything in the app changes. Branch `watch-along`.
+> **Status (2026-12-23): built on branch `watch-along-build` (over release-5), all six slices, each its own commits; nothing is live.** The
+> user picked A ("one conversation, and people always win") on 12-22 and hasn't said yes or no to the whole story yet: it waits on their
+> look at the film. The order built was 1, 4, 2, 3, 5, 6 (the show night on Monday the 28th sits in this screen). What was decided while
+> building is under "As built".
 
 ## Where the design is
 
 - **The story:** https://claude.ai/artifact/DNhoUsp5U41Yg548u7SYB9 (the first sheet, A beside B: https://claude.ai/artifact/BLrxZzeCPa5j5jyam4NkuM).
-- **The lab, on the real screen and the real reads:** `?wa=new` on any watch along, on a dev server only (`src/new/dev/watch-lab/`).
-  `chat.tsx` is the talk, `reddit-panel.tsx` Reddit's panel. The app's two views carry a few hooks marked `lab` and `tidy`; the
-  build replaces them. (The two rooms, B, weren't picked and are gone from the lab.)
+- **The lab** (`?wa=new`) went as slice 1 was built; it's in the history at a4df16a78.
 - **Why:** [intent.md](design-round/watch-along-2/intent.md) (what's there today, the flood's numbers),
   [pfd.md](design-round/watch-along-2/pfd.md) (R1 to R5), [check.md](design-round/watch-along-2/check.md) (the cold read, the critique
   and what was fixed).
 - **To see it at its loudest:** `watch-along-world.js` (a show: Episode 12's boot, the finale's reveal, a couch of 4 or 12),
   `watch-along-game.js` (Lions at Vikings around the pick-six, both teams' threads), `watch-along-look.js` (counts, a film),
-  `watch-lab-shots.js` (what's under each tap). `thread-flood.js` reads and measures threads.
+  `talk-shots.js` (what's under each tap). `thread-flood.js` reads and measures threads.
 
 ## The rules (what the build must keep)
 
@@ -45,8 +44,17 @@
 | A room's host | any | the room |
 | Anyone else in a public room | any | them alone |
 
-Today a pasted thread stands for everyone in the whole app, whoever pastes it (`reddit_picks`, keyed on the episode or game alone). The second row
-is new here: without it, one person could swap the real thread for another of the same subreddit's for everyone.
+The second row is new here: without it, one person could swap the real thread for another of the same subreddit's for everyone. The table is
+`whoGets` (`src/lib/reddit-added.ts`), its test `tests/reddit-added.test.js`, and the same over the real routes `check-added-thread.js`. Four
+things it didn't say, settled while building:
+
+- **On no couch,** it's yours alone.
+- **One posted days before** (a week's open thread) can be added, but only for you and your couch.
+- **One added for everyone gives way to the finder's own** once that's posted: somebody quick, or wrong, at 7:45 doesn't keep the real thread
+  from everyone at 8:00.
+- **Taking one out:** everyone's by whoever added it, a couch's by anyone on it.
+
+The two rows about a public room are in the function and its tests; the rooms are on branch `party`, and pass `room` when they merge.
 
 ## The slices (each can go out alone, in this order)
 
@@ -92,13 +100,39 @@ four or so, the one who's paused or lost is said beside the faces.
 
 - **They walk what's going:** check-show-reddit, check-reddit-pick, check-reddit-covers, check-live-split, check-sport-live, check-new-watch-along, check-watch-ads,
   check-strip-calls, check-call-prompts, check-midgame-people, story-live-view, walkthrough, watch-live.
-- **To write:** the rules above as a pure function first (rows from lines: stretches, bursts, which comment), with its unit tests; then one browser check at
-  844 and 667 on `watch-along-world.js`: after a loud minute every friend's last message is still on the screen; scrolled back, nothing moves in 20
-  seconds (measured in the lab: 0 px); the foot never grows under a finger; Off is still off after a reload.
+- **Written:** `tests/talk.test.js` (the rules as a pure function), `tests/reddit-added.test.js` (who gets a thread; the switches),
+  `check-talk.js` (a real loud minute at 844 and 667, live and behind, and `--game`), `check-added-thread.js`, `check-here.js` (`--game` too).
+  The checks above walk the new marks.
+- **Every spoiler rule, before and after:** [spoiler-rules.md](design-round/watch-along-2/spoiler-rules.md).
+
+## As built
+
+| Part | Where |
+| --- | --- |
+| The rules | `src/lib/talk.ts`: stretches, bursts, which comment, what Reddit says next, its room, the counts |
+| The talk | `src/new/ui/talk.tsx`, both views' |
+| Reddit coming in | `src/new/ui/reddit-pacer.ts`: every comment, counted; the words kept are the newest 750 or so and the best five of each minute before |
+| Reddit's word, its panel, finding a thread | `src/new/ui/reddit-panel.tsx`, `reddit-find.tsx` |
+| Who's here | `src/new/ui/here.tsx`; a show's on `watch-sessions.ts` `whoIsOn`, a game's on `sports/here.ts` |
+| Whose threads | `src/lib/reddit-added.ts`, `src/lib/server/reddit-place.ts`, `/api/reddit/pick`, `/api/reddit/find` |
+
+- **No migration.** A couch's thread is kept in `reddit_picks` under the couch's own key, and a game's people are kept in the app's memory (below), so
+  0500 is free.
+- **A stretch opened whole asks the server** for what the phone hasn't kept (`&whole=1`), a read's worth at a time; most are on the phone already.
+- **"Dropped off", not "lost connection".** A phone that stops answering may have lost its signal, or its owner may have opened another app: we can't tell, so
+  we don't say. "Riley dropped off"; the list says "last here 2 min ago". Somebody paused who goes quiet is still paused.
+- **A game's people cost no write.** The plan expected one a person every 15 seconds. They ride the room's poll and are kept in memory: production is
+  one process, and the next poll fills them in again after a restart. If the app ever runs as two, this needs a table.
+- **Held a minute short of a moment you went back to:** a comment that had come while you were further on was shown up to your moment itself.
+- **Behind live, a thread a friend added isn't named** ("Its title waits until you're live"): a title can tell what happens.
+- **A cast member's strip is as tall as what's in it,** so the show night's row of glasses, 30 px taller, needs nothing changed here: 48% of the phone is
+  the talk's at 844 and 35% at 667 with it (`check-talk.js --only=room`).
 
 ## Open
 
 - **The game's clock button:** nobody reading cold could say what it does. A show's clock is its own button; a game's could be.
+- **How much of Reddit, and the threads you've switched off, are kept on the phone,** not the account: a new phone starts at A few. The account's needs one column
+  (BACKLOG 720).
 - **Votes live.** Reddit gives a comment's score only as it is; the newest-worth-reading rule is a stand-in for judgment. If it reads badly on a real
   night, the next thing to try is what many are saying at once.
 - **The row's words "Still in"** under a face in colour say what the face does (PFD, R4). Your game's row belongs to the lanes that drew it: left alone here.

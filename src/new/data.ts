@@ -2,7 +2,7 @@
 
 import { noteCalled } from "@/lib/game/cast-name.js";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
@@ -74,7 +74,7 @@ import type { FixChange, FixVerb } from "@/lib/game/result-fix";
 export type { FixesRead, FixView, OpinionView, Outcome } from "@/lib/server/result-fixes";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
-import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
+import type { Gif, TogetherChange, Dropped, Watcher, WatchMode } from "@/lib/game/watch-along";
 import type { Profile } from "@/lib/server/profile";
 import type { SharePreset, Sharing } from "@/lib/sharing";
 import type { Note, ShowNotify } from "@/lib/server/notify-prefs";
@@ -713,6 +713,30 @@ export type ChatRead = CouchChat | { out: true };
 const roomUrl = (league: string, couchId: string, rest = "", query: Record<string, string> = {}) =>
   `/api/sports/league/chat${rest}?${new URLSearchParams({ league, couch: couchId, ...query })}`;
 
+/** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
+ *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
+type OnGame = { event: string; clock: number | null; running: boolean };
+const onGame = new Map<string, () => OnGame>();
+/** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
+export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
+  const ref = useRef(place);
+  useEffect(() => {
+    ref.current = place;
+  });
+  useEffect(() => {
+    if (!couchId) return;
+    const key = `${league}|${couchId}`;
+    onGame.set(key, () => ({ event, ...ref.current() }));
+    const bye = () => void fetch(roomUrl(league, couchId, "/left", { on: event }), { method: "POST", keepalive: true }).catch(() => {});
+    window.addEventListener("pagehide", bye);
+    return () => {
+      window.removeEventListener("pagehide", bye);
+      onGame.delete(key);
+      bye();
+    };
+  }, [league, couchId, event]);
+}
+
 /** A league's room, polled every 5 s while it's on screen (a `v` each time: an unchanged room keeps what's here). `since`: once
  *  you've read back, everything from the message the first window started at. */
 export function useLeagueRoom(league: string, couchId: string | null, since: Pick<RoomLine, "id" | "at"> | null = null) {
@@ -725,8 +749,10 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       const query: Record<string, string> = {};
       if (since) Object.assign(query, { since: since.id, at: since.at });
       if (have?.v) query.v = have.v;
-      const body = await get<RoomChat | { unchanged: true; v: string }>(roomUrl(league, couchId as string, "", query));
-      return "unchanged" in body && have ? have : (body as RoomChat);
+      const on = onGame.get(`${league}|${couchId}`)?.();
+      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" });
+      const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
+      return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
     },
     enabled: !!couchId,
     refetchInterval: 5_000,
@@ -858,7 +884,7 @@ export const nightWatching = new Set<string>();
  *  renew (read the night again), 404 while the ask is off (back to the polls). */
 export const nightApi = {
   ask: (seasonId: string, n: number, q: { t: string; beat: boolean; on: boolean; together: string | null }) =>
-    get<{ v: string; now?: Watcher[] }>(
+    get<{ v: string; now?: Watcher[]; gone?: Dropped[] }>(
       `/api/night/${seasonId}/${n}?${new URLSearchParams({ t: q.t, ...(q.beat ? { beat: "1" } : {}), ...(q.on ? { on: "1" } : {}), ...(q.together ? { together: q.together } : {}) })}`
     ),
 };
@@ -3510,6 +3536,7 @@ export function useRedditAdded(place: RedditPlace, couchId: string | null, on: b
   const again = async () => {
     pickedAt.set(placeKey(place), Date.now());
     await client.invalidateQueries({ queryKey: ["new-design", "reddit-added"] });
+    if ("season" in place) void client.invalidateQueries({ queryKey: ["new-design", "reddit-history"] });
     await client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
   };
   return {

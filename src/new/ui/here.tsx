@@ -5,13 +5,16 @@ import { Avatar } from "./bars";
 import { useSheetHistory } from "./sheet-history";
 
 // Who's here, on the talk's edge across from Reddit's word (docs/PLAN-watch-along-talk.md): faces, in place of a line of names that took a
-// row. A tap says where everyone is: with you, behind or ahead by how much, paused, or in an ad break.
+// row. A tap says where everyone is: with you, behind or ahead by how much, paused, in an ad break, or dropped off (their phone's stopped
+// answering and they never closed it: the user, 2026-12-22, "a way for the host and other players to view people in the watch along … or see if
+// they disconnected").
 
 /** Someone else on it. `where`: in words ("40s ahead", "Paused at 31:10"). `ahead`: how far (ms), when you can catch up with them. */
-export type InIt = { id: string; name: string; where: string; state: "with" | "apart" | "paused" | "ad"; ahead?: number };
+export type InIt = { id: string; name: string; where: string; state: "with" | "apart" | "paused" | "ad" | "lost"; ahead?: number };
 
-const STOPPED: InIt["state"][] = ["paused", "ad"];
-const byGoing = (a: InIt, b: InIt) => Number(STOPPED.includes(a.state)) - Number(STOPPED.includes(b.state));
+const STOPPED: InIt["state"][] = ["paused", "ad", "lost"];
+const byGoing = (a: InIt, b: InIt) => STOPPED.indexOf(a.state) - STOPPED.indexOf(b.state);
+const SAID = { paused: "paused", ad: "in an ad break", lost: "dropped off" } as Record<InIt["state"], string>;
 /** The faces that fit beside Reddit's word. */
 const FACES = 4;
 
@@ -20,8 +23,10 @@ export function Here({ here, alone, note, onCatchUp }: { here: InIt[]; alone: st
   const [open, setOpen] = useState(false);
   const few = here.length <= FACES;
   // In a small couch, whoever's stopped is said, alone: it's why they've gone quiet.
-  const odd = few ? here.find((h) => STOPPED.includes(h.state)) : undefined;
-  const words = !here.length ? alone : odd ? `${odd.name} ${odd.state === "ad" ? "in an ad break" : "paused"}` : few ? `${here.length} ${here.length === 1 ? "friend" : "friends"} here` : null;
+  const odd = few ? (here.find((h) => h.state === "lost") ?? here.find((h) => STOPPED.includes(h.state))) : undefined;
+  // In a crowd, how many have dropped off; the list says who.
+  const lost = here.filter((h) => h.state === "lost").length;
+  const words = odd ? `${odd.name} ${SAID[odd.state]}` : few ? `${here.length} ${here.length === 1 ? "friend" : "friends"} here` : lost ? `${lost} dropped off` : null;
   const faces = odd ? [odd] : [...here].sort(byGoing).slice(0, FACES);
   if (!here.length)
     return (
@@ -42,7 +47,7 @@ export function Here({ here, alone, note, onCatchUp }: { here: InIt[]; alone: st
       >
         <span className="flex flex-none">
           {faces.map((h, i) => (
-            <span key={h.id} className={`relative rounded-[3px] outline-2 outline-background ${i ? "-ml-1.5" : ""}`} style={{ zIndex: 9 - i }}>
+            <span key={h.id} className={`relative rounded-[3px] outline-2 outline-background ${i ? "-ml-1.5" : ""} ${h.state === "lost" ? "opacity-45 grayscale" : ""}`} style={{ zIndex: 9 - i }}>
               <Avatar id={h.id} name={h.name} size={24} />
             </span>
           ))}
@@ -78,7 +83,9 @@ function HereList({ here, note, onCatchUp, onClose }: { here: InIt[]; note?: str
         {note && <p className="border-b border-border py-2.5 text-detail leading-snug text-muted-foreground">{note}</p>}
         {[...here].sort(byGoing).map((h) => (
           <div key={h.id} data-talk-friend={h.state} className="flex min-h-12 items-center gap-3 border-b border-border last:border-b-0">
-            <Avatar id={h.id} name={h.name} size={30} />
+            <span className={h.state === "lost" ? "opacity-45 grayscale" : ""}>
+              <Avatar id={h.id} name={h.name} size={30} />
+            </span>
             <b className="min-w-0 flex-1 truncate text-row font-semibold">{h.name}</b>
             <span className={`flex-none text-detail ${h.state === "with" ? "text-foreground" : "text-muted-foreground"}`}>{h.where}</span>
             {onCatchUp && (h.ahead ?? 0) > CATCH_UP_MS && (
@@ -92,5 +99,7 @@ function HereList({ here, note, onCatchUp, onClose }: { here: InIt[]; note?: str
     </>
   );
 }
+/** Someone who's dropped off, in words: when their phone was last heard from. */
+export const lastHeard = (agoMs: number) => `last here ${agoMs < 90_000 ? "a minute" : `${Math.round(agoMs / 60_000)} min`} ago`;
 /** Catch up is offered once someone's this far ahead of you. */
 const CATCH_UP_MS = 5000;

@@ -157,6 +157,8 @@ export const moveLag = (l: Lag, now: number, byMs: number): Lag => ({ ms: Math.m
 
 /** Someone is watching now while their open watch along's heartbeat is this recent (it sends one at least every BEAT_MS). */
 export const PRESENT_MS = 45_000;
+/** Not heard from for longer than that and never closed it: they've dropped off, and the couch is told so for this long. */
+export const GONE_MS = 5 * 60_000;
 /** A running watch along's poll is its heartbeat; a paused one (or in an ad break) says it's still open this often... */
 export const BEAT_MS = 20_000;
 /** ...for this long after it stopped, then it drops out of who's on now until its clock runs again. */
@@ -223,6 +225,15 @@ export interface Watcher {
   at: number;
   running: boolean;
   ad: boolean;
+}
+
+/** Someone who was on it a moment ago and never closed it: heard from `agoMs` ago. `pausedAt`: their clock stood there (a paused watch
+ *  along stops saying it's open after ten minutes, so they may only be out of the room); null, it was running and the phone went. */
+export interface Dropped {
+  userId: string;
+  name: string;
+  agoMs: number;
+  pausedAt: number | null;
 }
 
 /** Where a watcher's clock is `sinceMs` after it was read. */

@@ -846,12 +846,17 @@ const MIN = 60_000;
       await pg.locator('[data-start="stream"], [data-start="from-start"]').first().click();
       await pg.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
       await setTime(S, "1:40");
-      const near = pg.locator("[data-watch-near]");
+      // Who's on it, on the talk's edge: its words for a screen reader have everyone and where they are.
+      const on = (page) => ({
+        waitFor: (o) => page.locator("button[data-talk-here]").waitFor(o),
+        innerText: async () => (await page.locator("button[data-talk-here]").count()) ? ((await page.locator("button[data-talk-here]").getAttribute("aria-label")) ?? "") : "",
+      });
+      const near = on(pg);
       await near.waitFor({ timeout: 10_000 });
       await pg.waitForTimeout(600);
       const nearText = await near.innerText();
-      const ahead = Number((/zt_nd_riley is watching now · (\d+)s ahead/.exec(nearText) || [])[1]);
-      check(ahead >= 35 && ahead <= 90, "sam at 1:40: riley is watching now · 40-odd seconds ahead", nearText);
+      const ahead = Number((/zt_nd_riley, (\d+)s ahead/.exec(nearText) || [])[1]);
+      check(ahead >= 35 && ahead <= 90, "sam at 1:40: riley, 40-odd seconds ahead", nearText);
       const marks = await pg.evaluate(() => {
         const left = (el) => parseFloat(el?.style.left ?? "NaN");
         return { riley: left(document.querySelector('[data-who="zt_nd_riley"]')), count: document.querySelectorAll("[data-who]").length };
@@ -859,7 +864,8 @@ const MIN = 60_000;
       check(marks.count === 1 && marks.riley > (100 / (90 * 60)) * 100, "her mark on his bar, ahead of his", JSON.stringify(marks));
       await S.shot("riley-on-the-bar");
       await S.wide("the watch along with riley on");
-      await pg.locator('[data-watch-catch-up="zt_nd_riley"]').click();
+      await pg.locator("button[data-talk-here]").click();
+      await pg.locator('[data-talk-catch-up="zt_nd_riley"]').click();
       await pg.waitForTimeout(400);
       const caught = Math.abs((await clockOf(pg)) - (await serverClock("riley", 4)));
       check(caught <= 3 && /with you/.test(await near.innerText()), "Catch up: his clock to hers, with you", `${caught}s apart · ${await near.innerText()}`);
@@ -949,8 +955,8 @@ const MIN = 60_000;
       await rp.waitForTimeout(600);
       const apart = Math.abs((await clockOf(rp)) - (await serverClock("alex", 6)));
       check(apart <= 4 && (await rp.locator("[data-watch-ad]").count()) === 1, "joined: live TV, her clock where alex's is", `${apart}s apart`);
-      await rp.locator("[data-watch-near]").waitFor({ timeout: 10_000 });
-      check(/zt_nd_alex is watching now · with you/.test(await rp.locator("[data-watch-near]").innerText()), "riley: alex is watching now · with you", await rp.locator("[data-watch-near]").innerText());
+      await rp.locator("button[data-talk-here]").waitFor({ timeout: 10_000 });
+      check(/zt_nd_alex, with you/.test((await rp.locator("button[data-talk-here]").getAttribute("aria-label")) ?? ""), "riley: alex, with you");
       await R.shot("joined-live");
       // The hub: Up next's Watch along.
       await xp.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
@@ -1087,9 +1093,9 @@ const MIN = 60_000;
       };
       check((await spread()) <= 2, "all three together, within a couple of seconds", String(await spread()));
       check(/Watch along · zt_nd_riley and zt_nd_jordan/.test(await pg.locator("[data-watch-top]").innerText()) || /Watch along · zt_nd_jordan and zt_nd_riley/.test(await pg.locator("[data-watch-top]").innerText()), "sam's top line: Watch along · riley and jordan", await pg.locator("[data-watch-top]").innerText());
-      check(/Pause\s+for everyone/.test(await pg.locator("[data-watch-pause]").innerText()), "Pause for everyone");
-      await pg.waitForFunction(() => /are here/.test(document.querySelector("[data-watch-together]")?.textContent ?? ""), null, { timeout: 10_000 }).catch(() => {});
-      check(/Watching together · zt_nd_\w+ and zt_nd_\w+ are here/.test(await pg.locator("[data-watch-together]").innerText()), "the line: Watching together · riley and jordan are here", await pg.locator("[data-watch-together]").innerText());
+      check(/Pause\s+for everyone/.test((await pg.locator("[data-watch-pause]").getAttribute("aria-label")) ?? ""), "Pause for everyone");
+      await pg.waitForFunction(() => document.querySelector("[data-talk-here='2']"), null, { timeout: 10_000 }).catch(() => {});
+      check((await pg.locator("[data-talk-here='2']").count()) === 1, "the talk's edge: riley and jordan, with you");
       await S.shot("together-on");
       await S.wide("watching together");
 
@@ -1128,7 +1134,7 @@ const MIN = 60_000;
 
       // riley closes it: sam's line says so.
       await rp3.locator(`${layer} button[aria-label="Close"]`).first().click();
-      check(await until(async () => /Watching together · zt_nd_jordan is here/.test(await pg.locator("[data-watch-together]").innerText()), 12_000), "riley closes it: sam's line, jordan is here", await pg.locator("[data-watch-together]").innerText());
+      check(await until(async () => (await pg.locator("[data-talk-here='1']").count()) === 1, 12_000), "riley closes it: jordan alone is here");
       const people = (await pool.query("SELECT user_id, left_at FROM watch_session_people WHERE session_id = $1", [(await sessionNow()).id])).rows;
       check(people.length === 3 && !!people.find((x) => x.user_id === U.riley)?.left_at && (await sessionNow()).running_since, "on the server: riley left, the clock runs on", JSON.stringify(people));
 
@@ -1170,7 +1176,7 @@ const MIN = 60_000;
       check(sp.url().includes(`/show/${soloSeason}/tonight`) && /your way/i.test(await sp.locator("[data-watch-start]").innerText()), "it opens the show's watch along, your way (no couch)");
       await sp.locator('[data-start="stream"]').click();
       await sp.locator("[data-watch-start]").waitFor({ state: "detached", timeout: 5000 });
-      await sp.locator("[data-watch-scope]").waitFor({ timeout: 10_000 }).catch(() => {});
+      await sp.locator("[data-talk-here='0']").waitFor({ timeout: 10_000 }).catch(() => {});
       check(/Just you/.test(await sp.locator(layer).innerText()), "alone: what you say stays yours");
       await SO.shot("solo-watch");
       check(SO.errors().length === 0, "zt_so_sam: no page errors", SO.errors().join(" | "));

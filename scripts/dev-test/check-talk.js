@@ -217,15 +217,18 @@ const drawn = (p) =>
           check(!early.length, `spoilers, ${at}: live, nothing nearer than a minute (the nearest ${Math.round(worst / 1000)} s)`, `early at ${early.join(", ")}`);
           check(!/ZTBOOT/.test(d.folded) && d.covers > 0, `spoilers, ${at}: a spoiler tag's words are in no folded row (${d.covers} covered)`);
           // Paused: the airing goes on, nothing comes.
-          const pause = p.locator("[data-watch-pause]");
-          if (await pause.count()) {
-            await pause.click();
+          // (On live TV the head's one button is an ad break: pausing is in the clock's sheet, and that button is then the way back.)
+          {
+            await p.locator("[data-watch-nudge=time]").click();
+            await p.locator("[role=dialog] [data-watch-pause]").click();
+            await wait(600);
+            if (await p.locator("[data-watch-time]").count()) await p.keyboard.press("Escape");
             await wait(1500);
             const was = (await drawn(p)).counts.join() + (await p.locator("[data-talk]").innerText());
             await wait(9000);
             const is = (await drawn(p)).counts.join() + (await p.locator("[data-talk]").innerText());
             check(was === is, `spoilers, ${at}: paused, nothing new comes`);
-            await pause.click();
+            await p.locator("[data-watch-head] [data-watch-pause]").click();
           }
         }
         if (on("stretch")) {

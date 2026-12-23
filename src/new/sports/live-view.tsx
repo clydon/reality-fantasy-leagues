@@ -13,7 +13,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -24,6 +24,8 @@ import { FilterSwitch, Seam, useStopLayout, useStops } from "../ui/live-chat";
 import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
+import { Here, lastHeard, type InIt } from "../ui/here";
+import { offsetText, PRESENT_MS } from "@/lib/game/watch-along";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { subredditOf } from "@/lib/sports/subreddits";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
@@ -1050,6 +1052,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           place={redditPlace}
           added={redditAdded}
           live={clock.mode === "live"}
+          running={clock.mode === "live" || (clock.mode === "synced" && clock.running)}
           moment={m}
           momentAt={(pool, wall) => {
             if (clock.mode !== "live") return momentOf(clock, wall);
@@ -2033,6 +2036,8 @@ const fmt = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).t
 /** Where in the game you were when you said something (your own clock's moment), kept for the visit: yours show at it. */
 const saidAtMoment = new Map<string, number>();
 
+/** Clocks this close are together. */
+const SAME_MS = 15_000;
 /** How far back a game's Reddit starts as you open it: its last few minutes, so the talk isn't empty until the next. */
 const REDDIT_BACK = 3 * 60_000;
 const NO_COMMENTS: RedditComment[] = [];
@@ -2054,6 +2059,8 @@ function LiveChat(p: {
   place: RedditPlace;
   added: ReturnType<typeof useRedditAdded>;
   live: boolean;
+  /** Your clock's running (live, always). */
+  running: boolean;
   /** Your moment now (Infinity live). */
   moment: number;
   momentAt: (pool: RedditComment[], wall: number) => number;
@@ -2078,7 +2085,8 @@ function LiveChat(p: {
    *  never cuts a row), the seam's words for where it is, and a drag (which ends a door's look). */
   overview: { stops: ReturnType<typeof useStops>; top: React.RefObject<HTMLDivElement | null>; over: React.RefObject<HTMLDivElement | null>; row: React.RefObject<HTMLDivElement | null>; text: string; onDrag: () => void };
 }) {
-  const room = useLeagueRoom(p.league, p.couchId).data;
+  const roomRead = useLeagueRoom(p.league, p.couchId);
+  const room = roomRead.data;
   // The calls on this game (step 5): each a card in the line.
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
   const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
@@ -2096,6 +2104,18 @@ function LiveChat(p: {
   }, []);
   const hereT = p.live || !Number.isFinite(p.moment) ? nowT : p.moment;
   const stripCalls = new Set(couchGames.filter((g) => g.call && callIds.has(g.leagueId) && g.call.at <= hereT && (g.you?.playing || hereT - g.call.at < 3 * 60_000)).map((g) => g.leagueId));
+  // Who else has the game open, on the room's own poll (sports/here.ts): each by how far their clock is from yours, never by what's happened.
+  useOnGame(p.league, p.couchId, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running }));
+  // As of the poll's last answer, every 5 s.
+  const wall = roomRead.dataUpdatedAt;
+  const inHere = (room?.here ?? []).map((h): InIt => {
+    if (h.agoMs >= PRESENT_MS) return { id: h.userId, name: h.name, ...(h.live || h.running ? { state: "lost", where: lastHeard(h.agoMs) } : { state: "paused", where: "paused" }) };
+    if (!h.live && !h.running) return { id: h.userId, name: h.name, state: "paused", where: "paused" };
+    const theirs = h.live ? wall : (h.at ?? 0) + h.agoMs;
+    const apart = theirs - (p.live || !Number.isFinite(p.moment) ? wall : p.moment);
+    // Two phones on the one airing are read a few seconds apart.
+    return Math.abs(apart) < SAME_MS ? { id: h.userId, name: h.name, state: "with", where: "with you" } : { id: h.userId, name: h.name, state: "apart", where: offsetText(apart) };
+  });
   const act = useRoomActions(p.league, p.couchId);
   const text = useRedditText();
   const cover = useNameCover(p.names);
@@ -2189,6 +2209,7 @@ function LiveChat(p: {
         here={hereT}
         lines={lines}
         hidden={p.paused}
+        attrs={{ "data-sport-chat": true }}
         reddit={{
           said: reached.said,
           count: reached.count,
@@ -2202,6 +2223,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
+        left={<Here here={inHere} alone={!p.couchId || !room ? null : "Just you so far"} />}
         finder={{
           subs: p.reddit?.subs ?? [],
           at: p.eventAt ? Date.parse(p.eventAt) : null,

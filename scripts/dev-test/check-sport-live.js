@@ -220,7 +220,7 @@ const check = (ok, what, detail = "") => {
     // Behind, the chat's comments are from your moment, not live's: those said while live go out of sight, and new ones arrive
     // when your clock reaches them.
     await p.waitForTimeout(11000);
-    const ats = (await p.locator("[data-sport-chat] [data-chat-reddit]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).filter(Number.isFinite);
+    const ats = (await p.locator("[data-sport-chat] [data-reddit-id]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).filter(Number.isFinite);
     const newest = ats.length ? Math.max(...ats) : NaN;
     check(Number.isFinite(newest) && newest < world.replay.at() - 5 * 60_000, `sync: the chat's comments are from your moment, not live's (the newest ${Math.round((world.replay.at() - newest) / 60_000)} min before live)`);
     // From the kept copy (migrations 0461-0462; reddit.ts readFor), only the comments around your moment and what fills the last hundred
@@ -231,52 +231,35 @@ const check = (ok, what, detail = "") => {
     check(early.unread != null && (SPORT === "mlb" || early.unread > 0), `sync: the thread read only around where you've got (${early.kept} kept, ${early.unread} still unread)`);
     // On your own clock (a replay's comments are hours older than now, and live, a comment shows as it's posted: reddit-delay.ts, so the
     // stand-in's thread can only be read behind live). The chat (the user, 2026-11-29): Reddit's game threads come into it a comment at a time, none buried, deleted or unmasked.
-    const reddit = p.locator("[data-sport-chat] [data-chat-reddit]");
+    const reddit = p.locator("[data-sport-chat] [data-reddit-id]");
     const came = await reddit.first().waitFor({ timeout: 20000 }).then(() => true, () => false);
     check(came, "chat: Reddit's game thread comes into the chat");
     await p.waitForTimeout(16000);
     const redditSaid = await reddit.allTextContents();
     check(redditSaid.length >= 2 && !redditSaid.some((t) => /buried|\[deleted\]|fuck/i.test(t)), `chat: Reddit's comments, none buried, deleted or unmasked (${redditSaid.length}: ${redditSaid.slice(0, 3).join(" | ").slice(0, 160)})`);
-    // Each stamped by the game (the user, 2026-11-29): "Q2 3:12", "Top 5", "Pre" before the first play.
-    const stamps = await p.locator("[data-sport-chat] [data-reddit-stamp]").allTextContents();
-    check(stamps.length > 0 && stamps.every((t) => /^(Q\d|OT|Top|Bot|Pre|1st|2nd|3rd|\d)/.test(t.trim())), `chat: each comment says the game's time (${stamps.slice(0, 3).join(", ")})`);
 
-    // The filter: whose threads (both teams', a chip each), Reddit on or off, swearing; a dot while something's left out.
-    await p.locator("[data-chat-filter]").click();
-    await p.locator("[data-chat-filter-panel]").waitFor({ timeout: 5000 });
-    const sides = await p.locator("[data-reddit-side]").evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-side")));
-    check(sides.length === 2, `filter: both teams' threads, a chip each (${sides.join(", ")})`);
+    // Reddit's word: each team's thread with a switch of its own, Off, and back.
+    await p.locator("[data-talk-reddit]").click();
+    await p.locator("[data-reddit-panel]").waitFor({ timeout: 5000 });
+    const sides = await p.locator("[data-reddit-switch]").evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-switch")));
+    check(sides.length === 2, `reddit: both teams' threads, a switch each (${sides.join(", ")})`);
     await p.waitForTimeout(400);
-    await shot("chat-filter");
+    await shot("chat-reddit");
+    const of = (sub) => p.locator(`[data-sport-chat] [data-reddit-sub="${sub}"]`).count();
     if (sides.length === 2) {
-      await p.locator(`[data-reddit-side="${sides[1]}"]`).click();
+      await p.locator(`[data-reddit-switch="${sides[1]}"]`).click();
       await p.waitForTimeout(600);
-      check((await p.locator(`[data-sport-chat] [data-chat-reddit="${sides[1]}"]`).count()) === 0, `filter: hiding r/${sides[1]} takes its comments out of the chat`);
-      check((await p.locator("[data-chat-filtered]").count()) === 1, "filter: the button's dot says something's left out");
-      await p.locator("[data-chat-filter]").click();
-      const before = await p.locator(`[data-sport-chat] [data-chat-reddit="${sides[0]}"]`).count();
-      const more = await p.waitForFunction(([sub, n]) => document.querySelectorAll(`[data-sport-chat] [data-chat-reddit="${sub}"]`).length > n, [sides[0], before], { timeout: 60000 }).then(() => true, () => false);
-      check(more && (await p.locator(`[data-sport-chat] [data-chat-reddit="${sides[1]}"]`).count()) === 0, `filter: the chat then brings r/${sides[0]}'s, none of r/${sides[1]}'s`);
-      await p.locator("[data-chat-filter]").click();
-      await p.locator(`[data-reddit-side="${sides[1]}"]`).click();
-      await p.waitForTimeout(300);
-      check((await p.locator("[data-chat-filtered]").count()) === 0, `filter: showing r/${sides[1]} again takes the dot off`);
+      check((await of(sides[1])) === 0, `reddit: r/${sides[1]} off, and its comments are out of the talk`);
+      const more = await p.waitForFunction((sub) => document.querySelectorAll(`[data-sport-chat] [data-reddit-sub="${sub}"]`).length > 0, sides[0], { timeout: 60000 }).then(() => true, () => false);
+      check(more && (await of(sides[1])) === 0, `reddit: r/${sides[0]}'s still come, none of r/${sides[1]}'s`);
+      await p.locator(`[data-reddit-switch="${sides[1]}"]`).click();
     }
-    await p.locator('[data-chat-switch="reddit"]').click();
+    await p.locator("[data-reddit-amount=off]").click();
     await p.waitForTimeout(400);
-    check((await p.locator("[data-sport-chat] [data-chat-reddit]").count()) === 0 && (await p.locator("[data-chat-filtered]").count()) === 1, "filter: Reddit off takes its comments out, the dot on");
-    await p.locator('[data-chat-switch="reddit"]').click();
-    await p.waitForTimeout(400);
-    check((await p.locator("[data-sport-chat] [data-chat-reddit]").count()) > 0 && (await p.locator("[data-chat-filtered]").count()) === 0, "filter: Reddit on brings them back, the dot off");
-    // Swearing (migration 0463): shown as written, then masked again (alex left as before).
-    if (redditSaid.some((t) => /f•••/.test(t))) {
-      await p.locator('[data-chat-switch="swearing"]').click();
-      const shownAs = await p.locator("[data-sport-chat]").getByText(/what the fuck/).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-      await p.locator('[data-chat-switch="swearing"]').click();
-      const hiddenAgain = await p.locator("[data-sport-chat]").getByText(/what the f•••/).first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-      check(shownAs && hiddenAgain, "filter: swearing shown as written, then masked again");
-    }
-    await p.locator("[data-chat-filter]").click();
+    check((await reddit.count()) === 0 && (await p.locator("[data-talk-reddit=off]").count()) === 1, "reddit: Off takes its comments out, and the word says so");
+    await p.locator("[data-reddit-amount=few]").click();
+    await p.locator("[data-reddit-panel] button[aria-label=Close]").click();
+    check(await reddit.first().waitFor({ timeout: 20000 }).then(() => true, () => false), "reddit: A few brings them back");
     check((await p.locator("[data-sport-waiting]").count()) === 0, "sync: no count of the plays still to come (the user, 2026-11-29: the clock button goes live)");
     await p.locator('[data-sport-door="plays"]').click();
     await p.waitForTimeout(900);

@@ -158,35 +158,15 @@ async function gameNow() {
   check(s5.value === 60 && Math.abs(s5.share - 60) <= 3, "a double tap puts it back to 60/40", s5);
 
   if (SHOW) {
-    // The chat's filter chip on the seam: a tap opens the filter, a tap outside closes it, and the split doesn't move.
-    const chip = p.locator("[data-live-split] [data-chat-filter]");
-    check((await chip.count()) === 1 && /Couch/.test((await chip.textContent()) ?? ""), "the seam carries the chat's filter chip, Couch first", await chip.textContent().catch(() => null));
-    // The chip has its own room in the seam (the W1 review): no chat line ever sits under it, at 60/40 and dragged either way.
-    const clear = () =>
-      p.evaluate(() => {
-        const c = document.querySelector("[data-live-split] [data-chat-filter]").getBoundingClientRect();
-        const pane = document.querySelector("[data-watch-chat]").getBoundingClientRect();
-        return { chip: Math.round(c.bottom), chat: Math.round(pane.top) };
-      });
-    const room = [];
-    for (const key of [null, "ArrowUp", "ArrowDown"]) {
-      if (key) {
-        await seam.focus();
-        for (let i = 0; i < (key === "ArrowUp" ? 4 : 8); i++) await p.keyboard.press(key);
-        await p.waitForTimeout(300);
-      }
-      room.push(await clear());
-    }
-    check(room.every((r) => r.chip <= r.chat + 1), "the chip sits in the seam's own room: the chat starts under it, at 60/40 and dragged both ways", room);
-    await seam.dblclick();
-    await p.waitForTimeout(300);
-    await chip.click();
-    const panel = await p.locator("[data-chat-filter-panel]").waitFor({ timeout: 3000 }).then(() => true, () => false);
-    await shot("5-filter");
+    // Reddit's word sits on the talk's edge, under the seam: a tap opens its panel, a tap outside closes it, and the split doesn't move.
+    const word = p.locator("[data-talk-reddit]");
+    await word.click();
+    const panel = await p.locator("[data-reddit-panel]").waitFor({ timeout: 3000 }).then(() => true, () => false);
+    await shot("5-reddit");
     const s6 = await share();
-    check(panel && s6.value === 60, "a tap on the chip opens the filter and moves nothing", s6);
+    check(panel && s6.value === s5.value, "a tap on Reddit's word opens its panel and moves nothing", s6);
     await p.mouse.click(W / 2, 200);
-    check(await p.locator("[data-chat-filter-panel]").waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false), "a tap outside closes it");
+    check(await p.locator("[data-reddit-panel]").waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false), "a tap outside closes it");
   }
 
   await b.close();

@@ -299,7 +299,8 @@ async function main() {
       await a.shot("a8-solo");
     }
     if (wants("off")) {
-      await a.p.locator("[data-chat-filter]").click();
+      await a.p.locator('[data-sport-door="plays"]').click();
+      await a.p.waitForTimeout(700);
       await a.shot("a0-off");
     }
     if (wants("short")) {

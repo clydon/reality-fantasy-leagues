@@ -3,7 +3,7 @@
 //
 //   node scripts/dev-test/watch-along-look.js --url="/?page=live&league=basketball%2Fnba&event=401910169&go=live" --name=nba
 //        [--user=zt_nd_alex] [--heights=844,667] [--width=390] [--watch=60] [--film] [--headers='{"x-gys-reddit":"http://…"}'] [--click="Jump to live>Show it"]
-//        [--pace=5|all|2|10] [--out=.ui-atlas/stories/watch-along-2/now]
+//        [--amount=off|few|all] [--out=.ui-atlas/stories/watch-along-2/now]
 //
 // Frames: <out>/<name>-<height>.png, and -end.png after --watch seconds; <out>/<name>.webm with --film; the counts in <out>/<name>.json.
 // Also a module: `look(page, seconds)` gives the counts of the page it's handed. Needs the dev server (BASE) and someone who can sign in.
@@ -48,7 +48,7 @@ const count = (page) =>
       controlNames: controls.map((c) => (c.getAttribute("aria-label") || c.getAttribute("placeholder") || c.textContent || "").trim().slice(0, 50)),
       texts: words.size,
       texted: [...words].map((w) => w.split(":").slice(2).join(":")).join(" | ").slice(0, 1500),
-      chat: { px: Math.round(pane?.height ?? 0), share: pane ? Math.round((100 * pane.height) / innerHeight) : 0, lines: lines.length, reddit: [...layer.querySelectorAll("[data-chat-reddit], [data-reddit-id], [data-talk-stretch], [data-talk-now]")].filter(seen).length, people: [...layer.querySelectorAll("[data-chat-couch], [data-talk-person]")].filter(seen).length },
+      chat: { px: Math.round(pane?.height ?? 0), share: pane ? Math.round((100 * pane.height) / innerHeight) : 0, lines: lines.length, reddit: [...layer.querySelectorAll("[data-reddit-id], [data-talk-stretch], [data-talk-now]")].filter(seen).length, people: [...layer.querySelectorAll("[data-talk-person]")].filter(seen).length },
       top: Math.round(h("[data-live-top]")),
       wide: document.documentElement.scrollWidth - innerWidth,
     };
@@ -81,8 +81,8 @@ async function moves(page, seconds) {
         const id = l.getAttribute("data-reddit-id") ?? l.textContent.slice(0, 60);
         if (known.has(id)) continue;
         known.add(id);
-        if (l.matches("[data-chat-reddit]")) out.reddit++;
-        else if (l.matches("[data-chat-couch]")) out.people++;
+        if (l.querySelector("[data-reddit-id], [data-talk-stretch]")) out.reddit++;
+        else if (l.matches("[data-talk-person]")) out.people++;
       }
       if (last?.isConnected) {
         const t = last.getBoundingClientRect().top;
@@ -109,7 +109,7 @@ async function main() {
     const b = await open({ user: opt("user", "zt_nd_alex"), pass: "zt-pass-12345", width, height, headers: opt("headers") ? JSON.parse(opt("headers")) : undefined, video: film ? OUT : null });
     const p = b.page;
     try {
-      if (opt("pace")) await p.context().addInitScript((v) => localStorage.setItem("gys-reddit-pace", v), opt("pace"));
+      if (opt("amount")) await p.context().addInitScript((v) => localStorage.setItem("gys-reddit-amount", v), opt("amount"));
       await p.goto(BASE + opt("url", "/"), { waitUntil: "load", timeout: 120000 });
       for (const c of (opt("click") ?? "").split(">").filter(Boolean)) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
       await p.locator(":is([data-sport-chat],[data-watch-chat],[data-talk])").waitFor({ timeout: 90000 });
