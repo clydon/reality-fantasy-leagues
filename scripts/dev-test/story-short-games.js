@@ -89,9 +89,9 @@ async function main() {
     { id: "again-game", who: "alex", go: has("no-next") && newest ? `/show/${S1}/game/${newest.leagueId}${q}` : null, ready: "[data-game-page]", scroll: "[data-again]" },
     // The archive's kind chips: one kind's record and list.
     { id: "archive-kind", who: "alex", go: `/show/${S1}/games${q}`, ready: '[data-tab="games"]', tap: "[data-archive-open]", wait: "[data-archive-kinds]", then: "[data-archive-kinds] button:nth-child(2)" },
-    // Behind on an airing show, Tonight asks "Seen Ep 18?": Yes, then the guard's "Yes, Ep 18" plays every game's results (it writes
+    // Behind on an airing show, Tonight's "I've seen it", then the guard's "Yes, Ep 18" plays every game's results (it writes
     // sam's mark: shoot it last).
-    { id: "reveal-sam", who: "sam", go: `/show/${S1}${q}`, ready: "[data-progress], [data-strip], main section", tap: "[data-ask-yes], [data-progress-reveal]", then: "[data-step-guard-yes]", wait: '[role="dialog"]:not([aria-hidden="true"]) [data-stage]', beats: 8 },
+    { id: "reveal-sam", who: "sam", go: `/show/${S1}${q}`, ready: "[data-progress], [data-strip], main section", tap: "[data-start-seen], [data-seen-it-yes]", then: "[data-step-guard-yes]", wait: '[role="dialog"]:not([aria-hidden="true"]) [data-stage]', beats: 8 },
   ].filter((x) => x.go && (!ONLY || new RegExp(ONLY).test(x.id)));
 
   let failed = 0;

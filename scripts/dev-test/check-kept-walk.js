@@ -412,7 +412,7 @@ async function taps() {
   await tap(alex, lineup, "lineup", ["button:visible:has-text(', bench')"], /PUT|POST|PATCH/, {});
   const sam = await phone("sam");
   await sam.warm([`/show/${S}/tonight`]);
-  await tap(sam, `/show/${S}/tonight`, "reveal", ["[data-seen-it-yes]:visible, [data-ask-yes]:visible, [data-step-seen]:visible, [data-reveal-first]:visible", "[role=dialog] [data-step-guard-yes]:visible"], /reveal|follows/, {});
+  await tap(sam, `/show/${S}/tonight`, "reveal", ["[data-start-seen]:visible, [data-seen-it-yes]:visible, [data-reveal-first]:visible", "[role=dialog] [data-step-guard-yes]:visible"], /reveal|follows/, {});
   await alex.warm([pool]);
   const jordan = await phone("jordan");
   await jordan.warm([pool]);

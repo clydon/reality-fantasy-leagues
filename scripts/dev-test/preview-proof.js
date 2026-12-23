@@ -383,13 +383,13 @@ async function story() {
     // 06 The finale: Episodes 12 and 13 played, the couch has watched; Alex reveals it on the real reveal. 07 The season over.
     await advance(c, "finale", "merge");
     p = await phone();
-    await go(p, tonight, "[data-ask-line], [data-progress-reveal]"); await p.locator("[data-game-mini], [data-last-time]").first().waitFor({ timeout: 30000 }).catch(() => {}); await p.waitForTimeout(1500); await shoot(p, "06a-tonight", "Tonight: the finale is in, Alex hasn't watched");
-    await p.locator("[data-ask-yes], [data-progress-reveal], [data-progress-watched]").first().click();
+    await go(p, tonight, "[data-seen-it-yes], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-yes]"); await p.locator("[data-game-mini], [data-last-time]").first().waitFor({ timeout: 30000 }).catch(() => {}); await p.waitForTimeout(1500); await shoot(p, "06a-tonight", "Tonight: the finale is in, Alex hasn't watched");
+    await p.locator("[data-seen-it-yes], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-yes]").first().click();
     await top(p).waitFor({ timeout: 20000 }); await p.waitForTimeout(1500);
     for (let k = 1; k <= 7; k++) {
       const stage = top(p).locator("[data-stage]").last();
       if (!(await stage.isVisible().catch(() => false))) {
-        const yes = top(p).locator(':is([data-watched-yes], [data-step-guard-yes], button:has-text("Reveal"))').last();
+        const yes = top(p).locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
         if (!(await yes.isVisible().catch(() => false))) break;
         await yes.click(); await p.waitForTimeout(2500);
       } else { await shoot(p, "06b-reveal-" + k, "The finale's reveal, beat " + k, false); await stage.click(); await p.waitForTimeout(1500); }

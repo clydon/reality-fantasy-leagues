@@ -26,8 +26,10 @@ const HOMES = [
   ["a box opens its episode", "[data-season-strip] button[aria-label$='Show its recap below']", "tonight", "after:alex after:sam pre:alex complete:alex traitors:alex below-deck:alex"],
   ["what's yours to do", "[data-strip], [data-night-plate], [data-plate-row]", "tonight", "after:alex pre:alex"],
   ["a runner's job", "[data-runner-line]", "tonight", "pre:alex"],
-  ["Seen it? with its stakes", "[data-seen-it]", "tonight", "after:sam"],
-  ["the replacements that wait on it", "[data-seen-it-waivers]", "tonight", "after:sam"],
+  // (Sam's two behind: the Seen it? card is for the newest one alone, docs/design-round/partway-spec.md; its stakes are over his games.)
+  ["Seen it? on the newest one", "[data-seen-it]", "tonight", ""],
+  ["I've seen it, and up to…", "[data-start-seen] + [data-start-upto]", "tonight", "after:sam"],
+  ["the replacements that wait on it", "[data-games-stakes]", "games", "after:sam"],
   ["the Start card's actions, behind", "[data-start-go]", "tonight", "after:sam"],
   ["Make a game on the episode", "[data-start-make]", "tonight", "after:sam"],
   ["Watch along", "[data-watch-row]", "tonight", "after:alex after:casey pre:alex traitors:alex below-deck:alex premiere:alex"],

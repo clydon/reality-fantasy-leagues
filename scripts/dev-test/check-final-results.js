@@ -108,7 +108,7 @@ function fullAnswer(prompt) {
     await page.goto(`${BASE}/home`, { waitUntil: "load" });
     await page.locator("[data-upnext=reveal]").waitFor({ timeout: 30000 });
     const status = await page.locator("[data-upnext=reveal]").innerText();
-    check(/Reveal the early results/i.test(status) && BY.test(status), "jordan's hub: the early results are in to reveal, and when the final results come", status.slice(0, 300));
+    check(/Early results are in\. Seen it\?/i.test(status) && BY.test(status), "jordan's hub: the early results are in, seen it?, and when the final results come", status.slice(0, 300));
     await shot("hub-early");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
     await page.locator("[data-seen-it='6']").waitFor({ timeout: 30000 });
@@ -119,11 +119,11 @@ function fullAnswer(prompt) {
     check(/Final results/i.test(stages) && /By \d{1,2}:\d{2} [AP]M (today|tomorrow)/i.test(stages), "and its stages: Final results, by when", stages);
     await shot("tonight-early");
     await page.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "load" });
-    // Its own page there, a box on the strip (docs/PLAN-episodes-tab.md): that they're in, when the rest is, and Reveal.
+    // Its own page there, a box on the strip (docs/PLAN-episodes-tab.md): not seen yet, when the rest is in, Watch and I've seen it.
     await page.locator('[data-strip-ep="6"]').click({ timeout: 30000 });
     await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 30000 });
     const page6 = await page.locator("[data-not-seen]").innerText();
-    check(/Early results are in/i.test(page6) && BY.test(page6) && /Reveal Episode 6/.test(page6), "Episodes: Episode 6's page says early, and when too", page6);
+    check(/You haven.t seen this one/i.test(page6) && BY.test(page6) && /Watch Episode 6/i.test(page6) && /I.ve seen it/i.test(page6), "Episodes: Episode 6's page says it's not seen yet and when the final results come, Watch it or I've seen it", page6);
     await shot("episodes-early");
 
     // ---------- the full results, before their time ----------
@@ -136,10 +136,10 @@ function fullAnswer(prompt) {
     // Home keeps its last answer for a minute (data.ts useHome): opened again until that's passed.
     for (let i = 0; i < 9; i++) {
       await page.goto(`${BASE}/home`, { waitUntil: "load" });
-      if (await page.waitForFunction(() => /Reveal the results/i.test(document.querySelector("[data-upnext=reveal]")?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false)) break;
+      if (await page.waitForFunction(() => /^(?!.*early).*Results are in\. Seen it\?/i.test(document.querySelector("[data-upnext=reveal]")?.textContent || ""), null, { timeout: 10000 }).then(() => true, () => false)) break;
     }
     const now6 = await page.locator("[data-upnext]").first().innerText();
-    check(/Reveal the results/i.test(now6) && !/early|final results by/i.test(now6), "jordan's hub now: the results, all of them", now6);
+    check(/Results are in\. Seen it\?/i.test(now6) && !/early|final results by/i.test(now6), "jordan's hub now: the results, all of them", now6);
 
     // ---------- at their time: the hourly job ----------
     const [season] = await loadSeasons(pool, "ss.id = $1", [sid]);

@@ -67,7 +67,7 @@ const TAB_FLOWS = [
   { id: "ledger", tap: "[data-mini-ledger]", wait: "[data-ledger]", inPlace: true },
   // The reveal (a full-screen dialog that stays in the page hidden: wait on one that's showing), then `beats` more of it, each shot
   // (<id>.reveal-2.jpg and on), tapping its stage between.
-  { id: "reveal", tap: "[data-progress-reveal], [data-progress-watched], [data-progress-pace]", wait: '[role="dialog"]:not([aria-hidden="true"])', beats: 5 },
+  { id: "reveal", tap: "[data-progress-reveal], [data-progress-watched], [data-progress-pace], [data-start-seen], [data-seen-it-yes]", wait: '[role="dialog"]:not([aria-hidden="true"])', beats: 5 },
   // Players / Cast (step 5): the numbers table, a game chosen as the lens, and a person's (or an athlete's) sheet.
   { id: "numbers", tap: "[data-numbers-table] [data-sort]", wait: "[data-numbers-table]", scroll: "[data-numbers]" },
   { id: "lens", tap: '[data-lens-option][aria-checked="false"]', wait: "[data-lens-game]", scroll: "[data-numbers], [data-lens]" },

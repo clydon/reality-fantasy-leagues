@@ -1,6 +1,6 @@
 // The strip settling (src/new/show/strip.tsx; the design round's step 3, the user's B3): a move made through the strip turns it
-// from due (yellow) to "All set for Ep N" with its one-off settle moment; on a show you're behind on, Tonight leads with Round 2k's
-// Start card instead (Catch up; Watched some already? Show results). On the zt_nd couch: riley has one Survival Pool pick due (alex's and jordan's lead with a
+// from due (yellow) to "All set for Ep N" with its one-off settle moment; on a show you're behind on, Tonight leads with the
+// Start card instead (Watch Episode 4; I've seen it, I've seen up to…). On the zt_nd couch: riley has one Survival Pool pick due (alex's and jordan's lead with a
 // replacement, which opens the waivers screen); sam is two behind with results in.
 // Needs: the app on :3000 (npm run dev). Brings the couch up and takes it down (new-fixture.js); zt_nd rows only, never a real
 // account. Run: node scripts/dev-test/check-strip-settle.js [--out=.ui-atlas/stories/step3-tonight/settle] [--keep]
@@ -67,8 +67,8 @@ const check = (ok, what, extra = "") => {
   } finally {
     await a.close();
   }
-  // Sam: two behind, results in, so Seen it? asks first (seen-it.tsx) and holds the yellow: the Start card under it is Watch Episode 4 in
-  // white, its own I've seen it stepping aside till Not yet (check-step-through.js walks both).
+  // Sam: two behind, results in: no Seen it? card over it (docs/design-round/partway-spec.md); the Start card's Watch Episode 4 holds the
+  // yellow, or what's still to set before it does, never I've seen it (check-step-through.js walks it).
   const s = await open({ user: "zt_nd_sam", pass: PASS, motion: "reduce" });
   try {
     await tonightOf(s.page);
@@ -76,8 +76,9 @@ const check = (ok, what, extra = "") => {
     const card = (await p.locator('[data-start-card="several"]').innerText().catch(() => "")).replace(/\s+/g, " ");
     check(/2 to watch/i.test(await p.locator("[data-a2-answer]").first().innerText().catch(() => "")) && /Watch Episode 4/i.test(card), "sam's header says 2 to watch, the card under it Watch Episode 4", card);
     const yellow = (sel) => p.locator(sel).first().evaluate((e) => e.classList.contains("bg-chyron") || getComputedStyle(e).backgroundColor === getComputedStyle(Object.assign(document.body.appendChild(document.createElement("i")), { className: "bg-chyron" })).backgroundColor);
-    check((await yellow("[data-seen-it-yes]")) && !(await yellow("[data-start-go]")), "Seen Ep 4 holds the one yellow, Watch Episode 4 white under it");
-    check((await p.locator("[data-start-seen], [data-start-upto]").count()) === 0, "and the card doesn't ask it again");
+    const toSet = (await p.locator("[data-night-plate]").first().getAttribute("data-strip")) === "due";
+    check((await yellow("[data-start-go]")) === !toSet && !(await yellow("[data-start-seen]")), `Watch Episode 4 is ${toSet ? "white, what's to set before it the yellow" : "the one yellow"}, I've seen it plain`);
+    check((await p.locator("[data-seen-it]").count()) === 0 && (await p.locator("[data-start-seen], [data-start-upto]").count()) === 2, "having seen it is asked once, under it: I've seen it, I've seen up to…");
     check((await p.locator("[data-ask-line]").count()) === 0 && (await p.locator("[data-night-plate]").count()) === 1, "no question line; Before you watch under the card, for Episode 4");
     await p.screenshot({ path: path.join(OUT, "sam-card.jpg"), type: "jpeg", quality: 82 });
   } finally {

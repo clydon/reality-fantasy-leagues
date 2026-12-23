@@ -24,7 +24,7 @@
 //             nothing asked again. Ep 4 alone: Back is the loud one at its end, and a double tap on Reveal Episode 5 never answers its question
 //   play-due  the same with a Survival Pool too, sam's pick for Ep 5 not made: revealing Ep 5 would lock it, so the run stops at Ep 4's end,
 //             the pick first, nothing past it on a tap, Reveal Episode 5 asking first; with the pick in, it goes on
-//   live      riley keeps up live (keep_up 'ask'): Live's card says "Seen Ep 9" and opens the same guard
+//   live      riley keeps up live (keep_up 'ask'): two out, no card, and I've seen it opens the guard; one out, Live's card asks about it
 // Needs: the app on :3000 (npm run dev; BASE= for another). Brings the fixture up as each situation needs and takes it down (zt-st-
 // rows only; it runs beside the zt_nd couch). Run: node scripts/dev-test/check-step-through.js [--only=<regex on the situation>] [--keep]
 //   [--width=390 --height=844] [--motion=reduce|on]
@@ -89,7 +89,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
     await up(p);
   };
 
-  /** On a show you play, everything through `n` revealed in turn: from Seen it? (or the Start card) by its picker; its button's words. */
+  /** On a show you play, everything through `n` revealed in turn: from the Start card (or Seen it?) by its picker; its button's words. */
   const inTurn = async (p, n) => {
     if (await count(p, "[data-start-upto]")) await pickUpTo(p, n);
     else {
@@ -613,12 +613,16 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
 
     if (want("live")) {
       await fixture({ aired: 10, seen: 8, count: 11, live: true });
-      const s = await tonight("riley", ids.traitorsSeasonId);
-      const words = await said(s.page, "[data-seen-it]");
-      check(/Seen Ep 9/.test(words) && /Ep 9 aired/.test(words), "live: the card asks about Ep 9, with when it aired", words);
-      await s.page.locator("[data-seen-it-yes]").click();
+      let s = await tonight("riley", ids.traitorsSeasonId);
+      check((await count(s.page, "[data-seen-it]")) === 0 && (await count(s.page, '[data-start-seen="9"]')) === 1, "live: two out, no card over the way in: I've seen it is Ep 9's", await said(s.page, "[data-tonight-action]"));
+      await s.page.locator("[data-start-seen]").click();
       await s.page.locator("[data-step-guard]").waitFor({ timeout: 8000 });
       check((await count(s.page, "[data-step-guard-pick]")) === 1, "live: and opens the same guard, Up to… beside Yes");
+      await s.close();
+      await fixture({ aired: 10, seen: 9, count: 11, live: true });
+      s = await tonight("riley", ids.traitorsSeasonId);
+      const words = await said(s.page, '[data-seen-it="10"]');
+      check(/Episode 10 just aired/.test(words) && /Seen it, show me/.test(words), "live: one out, the card asks about Ep 10", words);
       await s.close();
     }
   } finally {

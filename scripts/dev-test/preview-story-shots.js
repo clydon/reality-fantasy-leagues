@@ -199,10 +199,10 @@ async function capture({ doc, seed, tag, log = console.log }) {
     lineups(s, 12); night(s, 12); lineups(s, 13); night(s, 13, ["riley", "jordan", "sam"]);
     await c.sync();
     await phone();
-    await go(tonight, "[data-ask-line], [data-progress-reveal]");
+    await go(tonight, "[data-seen-it-yes], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-yes]");
     await p.locator("[data-game-mini], [data-last-time]").first().waitFor({ timeout: 30000 }).catch(() => {});
     await p.waitForTimeout(1500);
-    await p.locator("[data-ask-yes], [data-progress-reveal], [data-progress-watched]").first().click();
+    await p.locator("[data-seen-it-yes], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-yes]").first().click();
     await top().waitFor({ timeout: 20000 }); await p.waitForTimeout(1500);
     for (let k = 0; k < 14; k++) {
       const beat = top().locator("[data-beat]").last();
@@ -221,7 +221,7 @@ async function capture({ doc, seed, tag, log = console.log }) {
         }
         await beat.click(); await p.waitForTimeout(1600);
       } else {
-        const yes = top().locator(':is([data-watched-yes], [data-step-guard-yes], button:has-text("Reveal"))').last();
+        const yes = top().locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
         if (!(await yes.isVisible().catch(() => false))) break;
         await yes.click(); await p.waitForTimeout(2500);
       }

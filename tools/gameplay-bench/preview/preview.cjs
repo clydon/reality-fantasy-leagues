@@ -321,10 +321,10 @@ async function make(o) {
     await sync();
     begin('finale', 'finale', last);
     const winner = () => { const t = s.project(top.id, people.find((x) => x !== viewer) || viewer).game.table.slice().sort((a, c) => c.total - a.total); return t[0]; };
-    await go(tonight, '[data-ask-line], [data-progress-reveal], [data-strip]');
+    await go(tonight, '[data-seen-it], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-line], [data-strip]');
     // Where you meet the finale: Tonight, its results waiting for you.
-    await shoot('tonight', 'Tonight', 'Tonight at the finale: its results waiting for you', { proof: () => boxesOf('[data-ask-line], [data-progress-reveal], [data-progress-watched]', { max: 1 }) });
-    const ask = p.locator('[data-ask-yes], [data-progress-reveal], [data-progress-watched]').first();
+    await shoot('tonight', 'Tonight', 'Tonight at the finale: its results waiting for you', { proof: () => boxesOf('[data-seen-it], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-line]', { max: 1 }) });
+    const ask = p.locator('[data-seen-it-yes], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-yes]').first();
     if (await ask.count()) {
       await ask.click();
       await dialog().waitFor({ timeout: 20000 }).catch(() => {});
@@ -346,7 +346,7 @@ async function make(o) {
           }
           await beat.click(); await p.waitForTimeout(1400);
         } else {
-          const yes = dialog().locator(':is([data-watched-yes], [data-step-guard-yes], button:has-text("Reveal"))').last();
+          const yes = dialog().locator(':is([data-reveal-yes], [data-pace-reveal-anyway], [data-step-guard-yes], button:has-text("Reveal"))').last();
           if (!(await yes.isVisible().catch(() => false))) break;
           await yes.click(); await p.waitForTimeout(2000);
         }

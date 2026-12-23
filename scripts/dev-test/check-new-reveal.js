@@ -3,9 +3,9 @@
 // through Episode 5, Episode 6 in three days):
 //   1. Results in: alex is set back to Episode 4. Tonight says Episode 5's results are in (Seen it?), with the
 //      replacements that wait on them; the Episodes tab opens on Episode 4 (who went home, your games that night), and
-//      Episode 5's box on its strip has a page that says "Results are in" and Reveal, and nothing that happened; Games
-//      stands at Episode 4, its bar with Reveal.
-//   2. The reveal, from Episode 5's page: Reveal plays the beats (opener, who went home, then a slide a game with its own table moving),
+//      Episode 5's box on its strip has a page that says it isn't seen yet, Watch Episode 5 and I've seen it, and nothing
+//      that happened; Games stands at Episode 4, its bar with Watch Ep 5.
+//   2. The reveal, from Episode 5's page: I've seen it asks, then plays the beats (opener, who went home, then a slide a game with its own table moving),
 //      and moves alex to Episode 5 in every league of theirs on the season (the other couch's too) and in
 //      show_follows, with one chat line per chat; Share your night leaves out who went home until switched on, posts
 //      to the couch, and saves the card as an image; back, the tab is on Episode 5, and Tonight has its recap.
@@ -162,18 +162,18 @@ function check(ok, what, detail = "") {
     await page.locator('[data-strip-ep="5"]').click();
     await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 10_000 });
     const page5 = await text("[data-tab=episodes]");
-    check(/Results are in/i.test(page5) && /Reveal Episode 5/.test(await text("[data-not-seen-act][data-reveal-plate]")), "Episode 5's page: results are in, and Reveal", page5.slice(0, 160));
+    check(/You haven.t seen this one/i.test(page5) && /Watch Episode 5/.test(await text("[data-not-seen] [data-watch-next='5']")) && /I.ve seen it/.test(await text("[data-not-seen-act][data-reveal-plate]")), "Episode 5's page: not seen yet, Watch Episode 5 and I've seen it", page5.slice(0, 160));
     check(!/\bout\b|voted out/i.test(page5) && /Carter/.test(await text("[data-still-in]")), "nothing on it says who left: Carter's still among who's in it");
     await fits("Episodes, results in");
     await shot("1-episodes-results-in");
 
     await go("games");
-    check(/at Ep 4/.test(await text("[data-tab=games]")) && (await page.locator("[data-progress-reveal='5']").isVisible()), "Games: at Ep 4, Reveal Ep 5 in its bar", (await text("[data-tab=games]")).slice(0, 80));
+    check(/at Ep 4/.test(await text("[data-tab=games]")) && (await page.locator("[data-progress-next-watch='5']").isVisible()) && (await page.locator("[data-progress-reveal]").count()) === 0, "Games: at Ep 4, Watch Ep 5 in its bar", (await text("[data-tab=games]")).slice(0, 80));
     await shot("1-games-as-of");
 
     // ---- 2. the reveal ----
     await go("episodes");
-    // Episode 5's own page: Reveal, then Yes, show me.
+    // Episode 5's own page: I've seen it, then Yes, show me.
     await page.locator('[data-strip-ep="5"]').click();
     await page.locator("[data-not-seen-act][data-reveal-plate]").click();
     await page.locator("[data-watched-yes]").click();
@@ -226,7 +226,7 @@ function check(ok, what, detail = "") {
     await shot("3-tonight-early");
     await page.goto(`${BASE}/show/${sid}/episodes?page=ep5`, { waitUntil: "networkidle" });
     await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 20_000 });
-    check(/Early results are in/i.test(await text("[data-not-seen]")), "and Episode 5's page: Early results are in", await text("[data-not-seen]"));
+    check(/You haven.t seen this one/i.test(await text("[data-not-seen]")), "and Episode 5's page: not seen yet", await text("[data-not-seen]"));
     await shot("3-episodes-early");
     await go("tonight");
     await page.locator("[data-seen-it='5'] [data-seen-it-yes]").click();

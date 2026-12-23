@@ -3303,8 +3303,8 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
       saw.card = await textOf(p, "[data-waiver-block]");
       if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-2-game.jpg`), { pause: 0 });
       await p.goto(`${BASE}/show/${r.season.seasonId}/waivers?game=${r.leagueId}`, { waitUntil: "domcontentloaded" });
-      // Waivers' own rows (its How waivers work row, a week's row, the plate), or a seat behind's wall ("Reveal Episode 6 first").
-      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+      // Waivers' own rows (its How waivers work row, a week's row, the plate), or a seat behind's wall ("Episode 6 comes first").
+      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/comes first$/i)), { timeout: 20000 });
       saw.waivers = await text(p);
       if (shots) await E2E.shot(p, path.join(dir, `${tag}-${seat.arch}-3-waivers.jpg`), { pause: 0 });
     };
@@ -3333,7 +3333,7 @@ async function midseasonLook(r, n, { tag = `ep${n}` } = {}) {
         const epOf = (id) => (st.episodes.find((e) => e.id === id) || {}).number;
         const later = st.castaways.filter((c) => c.status === "eliminated" && epOf(c.exitEpisodeId) > mark).map((c) => c.name);
         const named = later.filter((nm) => saw.waivers.includes(nm) || saw.waivers.includes(nm.split(" ")[0] + "'s"));
-        add("Waivers: nothing past the mark (behind)", `Reveal Episode ${want.episode} first, none of ${later.length} later exits named`, named.length ? `names ${named.join(", ")}` : saw.waivers, saw.waivers.toLowerCase().includes(`reveal episode ${want.episode} first`) && !named.length);
+        add("Waivers: nothing past the mark (behind)", `Episode ${want.episode} comes first, none of ${later.length} later exits named`, named.length ? `names ${named.join(", ")}` : saw.waivers, saw.waivers.toLowerCase().includes(`episode ${want.episode} comes first`) && !named.length);
       }
     }
     // A swap window (the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they could swap?").
@@ -3791,9 +3791,9 @@ const clockOf = (d) => (d ? new Date(d).toLocaleTimeString("en-US", { hour: "num
 /** Plays an episode's reveal on Tonight as the seat (each beat shot), as playtest-looks.js does. */
 async function revealIn(p, r, k, dir, tag) {
   await tabOf(p, r, "tonight");
-  // Tonight's reveal: "Reveal Ep 7", or at own pace "I've watched Ep 7 · Reveal"; playing together, "Seen it?" once the episode has
-  // ended and its results are in (BACKLOG 451: the seat answers Seen it, show me).
-  const go = p.getByRole("button", { name: new RegExp(`(^Reveal (Episode|Ep) ${k}\\b|watched (Episode|Ep) ${k} · Reveal)`) }).first();
+  // Tonight's reveal: "I've seen it" under Watch Episode 7 (a sport's "Show Wk 7"), which asks once; playing together with the newest
+  // one's results in, "Seen it?" (BACKLOG 451: the seat answers Seen it, show me).
+  const go = p.locator(`[data-progress-pace="${k}"], [data-start-seen="${k}"], [data-progress-reveal="${k}"], [data-ask-yes]`).first();
   const seenIt = p.locator(`[data-seen-it="${k}"] [data-seen-it-yes]`).first();
   await Promise.race([go.waitFor({ timeout: 15000 }), seenIt.waitFor({ timeout: 15000 })]).catch(() => {});
   let via = "reveal";
@@ -3801,10 +3801,18 @@ async function revealIn(p, r, k, dir, tag) {
     via = "seen it";
     await E2E.shot(p, path.join(dir, `${tag}-reveal-0-seen-it.jpg`));
     await seenIt.click();
-  } else if (await go.count()) await go.click();
-  else {
+  } else if (await go.count()) {
+    await go.click();
+    // Its ask ("Watched all of Episode 7?", with what isn't in): the seat has.
+    const yes = p.locator("[data-reveal-yes]:visible, [data-pace-reveal-anyway]:visible, [data-step-guard-yes]:visible").first();
+    if (await yes.waitFor({ timeout: 8000 }).then(() => true, () => false)) {
+      await p.waitForTimeout(600);
+      await E2E.shot(p, path.join(dir, `${tag}-reveal-0-ask.jpg`));
+      await yes.click();
+    }
+  } else {
     await E2E.shot(p, path.join(dir, `${tag}-reveal-none.jpg`));
-    return { ok: false, why: `Tonight offers no "Reveal Ep ${k}"${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
+    return { ok: false, why: `Tonight offers no "I've seen it" for Ep ${k}${PACE === "strict" ? ' and no "Seen it?"' : ""}` };
   }
   const words = {};
   const beats = await stepBeats(p, dir, `${tag}-reveal`, words);
@@ -4789,7 +4797,7 @@ async function openExtras(r, dir) {
     waivers: async (p) => {
       // (Waivers has no show tab marker: tabOf would wait its 60 s for one. Its own markers, or the reveal-first wall.)
       await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
-      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+      await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/comes first$/i)), { timeout: 20000 });
     },
     home: async (p) => {
       await p.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
@@ -4842,7 +4850,7 @@ async function openExtras(r, dir) {
 const FLOWS = [
   {
     key: "pace-ask",
-    what: "a seat behind at its own pace with its next move undone: the behind card leads with the move; Reveal asks whether it has started the episode (Not yet: the move; Yes: the reveal); the same ask from Tonight (round e3b, the reveal)",
+    what: "a seat behind at its own pace with its next move undone: the behind card leads with the move; I've seen it asks whether it watched all of the episode and says the move isn't in (Not yet: the move; Yes: the reveal); the same ask from Tonight (round e3b, the reveal)",
     play: async (r, dir, seats) => {
       const rows = [];
       for (const seat of seats) {
@@ -4850,7 +4858,7 @@ const FLOWS = [
         await asSeat(seat, r.couchId, async (p) => {
           await p.goto(`${BASE}/show/${r.season.seasonId}/game/${r.leagueId}`, { waitUntil: "domcontentloaded" });
           await settle(p, "[data-game-page]", { timeout: 20000 });
-          if (!(await p.locator("[data-week-move]").count())) return void (row.why = (await p.locator("[data-week-made]").count()) ? "its move is in: the reveal leads, with the move's line" : "no own-pace move undone at this moment");
+          if (!(await p.locator("[data-week-move]").count())) return void (row.why = (await p.locator("[data-week-made]").count()) ? "its move is in: watching it leads, with the move's line" : "no own-pace move undone at this moment");
           row.move = ((await textOf(p, "[data-week-move]")) || "").trim();
           row.file = path.join(dir, `${seat.arch}-f-pace-card.jpg`);
           await E2E.shot(p, row.file, { pause: 0 });
@@ -4862,8 +4870,8 @@ const FLOWS = [
           await p.locator("[data-pace-move]").first().click({ timeout: 5000 }).catch(() => null);
           await settle(p, null, { quiet: 600, max: 3000 });
           await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-notyet.jpg`), { pause: 0 });
-          row.ok = /have you started/i.test(row.asked) && /Not yet/.test(row.asked) && /Yes · Reveal/.test(row.asked) && (await p.locator("[data-week-move]").count()) > 0;
-          // The move made (its habit's stakes, through the API; the look puts every row back): the reveal leads again, the move's line
+          row.ok = /watched all of/i.test(row.asked) && /Not yet/.test(row.asked) && /Yes, show me/.test(row.asked) && (await p.locator("[data-week-move]").count()) > 0;
+          // The move made (its habit's stakes, through the API; the look puts every row back): watching it leads, the move's line
           // beside it with Change.
           const k = (await seenOf(r, seat, await stateOf(r.leagueId))) + 1;
           row.staked = await apiStakes(r, seat, k).catch((e) => `not staked: ${e.message}`);
@@ -4871,9 +4879,9 @@ const FLOWS = [
           await settle(p, "[data-game-page]", { timeout: 20000 });
           row.made = ((await textOf(p, "[data-week-made]")) || "").trim() || null;
           await E2E.shot(p, path.join(dir, `${seat.arch}-f-pace-made.jpg`), { pause: 0 });
-          // Tonight's reveal control asks the same.
+          // Tonight's I've seen it asks the same.
           await tabOf(p, r, "tonight");
-          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|I've watched)/i }).locator("visible=true").first();
+          const go = p.locator("[data-progress-pace]:visible, [data-start-seen]:visible").first();
           if (await go.count()) {
             await go.click({ timeout: 5000 }).catch(() => null);
             await p.locator("[data-pace-ask]").first().waitFor({ timeout: 8000 }).catch(() => null);
@@ -4966,7 +4974,7 @@ const FLOWS = [
         rows.push(row);
         await asSeat(seat, r.couchId, async (p) => {
           await p.goto(`${BASE}/show/${r.season.seasonId}/waivers`, { waitUntil: "domcontentloaded" });
-          await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/^Reveal Episode \d+ first$/i)), { timeout: 20000 });
+          await settle(p, p.locator("[data-wv-how], [data-wv-ep], [data-wv-plate]").or(p.getByText(/comes first$/i)), { timeout: 20000 });
           if (!(await tapSel(p, "[data-wv-fa]"))) return void (row.why = "free agency isn't open at this moment (after a week's claims run, until airtime)");
           await E2E.shot(p, path.join(dir, `${seat.arch}-f-fa-1-list.jpg`), { pause: 0 });
           if (!(await tapSel(p, "[role=dialog] [data-fa-add]"))) return void (row.why = "nobody free to pick up, or nothing left to move this week");

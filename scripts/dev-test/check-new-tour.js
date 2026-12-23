@@ -540,8 +540,8 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         check(!shelfAfter.some((x) => x.startsWith("tour-")), "A: past the guide, the demo's shows are off Home", shelfAfter.join(", "));
         // Home as it is with results waiting, on the episode the replay plays (the user: "simulate that top card as results waiting").
         const waiting = (await page.textContent('[data-upnext-plate="reveal"]').catch(() => "")) ?? "";
-        // The plate (step 7): its tag the episode, "Reveal the results".
-        const waitingOn = (t) => new RegExp(`^(Ep|Episode)${replay.n}Revealthe(early)?results`).test(t.replace(/\s+/g, ""));
+        // The plate (step 7): its tag the episode, "Results are in. Seen it?".
+        const waitingOn = (t) => new RegExp(`^(Ep|Episode)${replay.n}(Earlyresults|Results)arein\\.Seenit`).test(t.replace(/\s+/g, ""));
         check(waitingOn(waiting.replace(/\s+/g, "")), `A: the reveal step: Up next shows results waiting, Episode ${replay.n} (the one the replay plays)`, waiting);
         await shot(page, "sam-8-reveal");
         await page.click('[data-tour-act="reveal"]');
