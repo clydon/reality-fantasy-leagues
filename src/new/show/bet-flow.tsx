@@ -132,7 +132,7 @@ export function BetFlow({ target, d, onDone, place, onPlayer }: { target: SheetT
         </p>
         {b.bonus && <span className="type-num flex-none pb-0.5 text-num-row text-muted-foreground">Bank {n0(b.balance)}</span>}
       </div>
-      <p className="mt-1.5 text-body-small text-muted-foreground">{b.bonus ? [bonusLeft ? `Use them before ${until}, or they're gone` : `All placed · change them until ${until}`, stakesNow(d, picked).some((x) => x > 0) ? (fromBank ? `${n0(fromBank)} of your bank at risk` : "nothing of your bank at risk") : null].filter(Boolean).join(" · ") : `Bets close ${/^you|^they/.test(until) ? `when ${until}` : until}`}</p>
+      <p data-bank-risk className="mt-1.5 text-body-small text-muted-foreground">{b.bonus ? [bonusLeft ? `Use them before ${until}, or they're gone` : `All placed · change them until ${until}`, stakesNow(d, picked).some((x) => x > 0) ? (fromBank ? `${n0(fromBank)} of your bank at risk` : "nothing of your bank at risk") : null].filter(Boolean).join(" · ") : `Bets close ${/^you|^they/.test(until) ? `when ${until}` : until}`}</p>
       {waits.length > 0 && (
         <p data-bank-waits className="mt-1 text-detail text-muted-foreground">
           {waits.length === 1 ? "One more bet opens" : `${waits.length} more bets open`} once you&rsquo;ve seen {epOf(d, waits[0].catchUp!)}

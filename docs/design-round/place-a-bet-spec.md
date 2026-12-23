@@ -1,6 +1,6 @@
 # Placing a bet, and replacing somebody (Intent, then what's seen first, then the shape)
 
-> **Status (2026-12-23): being built** on branch `matchup-page`. BACKLOG 705, [PERSONA-PASS.md](../PERSONA-PASS.md) areas 11 and 12.
+> **Status (2026-12-23): built** on branch `matchup-page`, not released; the user looks at the story (https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR). BACKLOG 705, [PERSONA-PASS.md](../PERSONA-PASS.md) areas 11 and 12.
 
 **What's wrong.** The bet sheet asks every question at once, two and a half screens, each amount a screen under its faces, a switch and a track at the top, a ticket box already ticked with no pick made. Waivers says "1 to replace · You may swap 1 player · 2nd in line of 5 · one team each" and a timeline before "Jelly went home", its button says "Claim", and the people to choose from are a sheet away with no word on why anyone's worth it.
 

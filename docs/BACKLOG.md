@@ -86,15 +86,26 @@ Thien An Nguyen on the desk. [M · redesign]
 - **701. The reveal's "Your night": built** (same branch; [design-round/your-night-spec.md](design-round/your-night-spec.md)). After the recap, a line a game led by one sentence, places turning over, a tap to that game's slide; the last of several in a row ends on the run's. With it: an empty bingo board isn't a tap in the way, a slide
   longer than the phone says less so your row stays, "+33 for calling AJ and Alex" for "Your 1st went home", and a finale's game is told by its winner slide alone unless its own has something to say. **Left:** a sport's week keeps its own order. [S]
 - **702. The watch along's field, show and sport:** one line on how you're doing where the dashes are; what each pick is, in words; the controller opening Make a game where people look for their games; "On nobody's square · 7–7" without its quarter. After the talk's redraw. [L · design]
-- **703. A sport's game on one matchup, its page:** two team buttons on top, everyone's picks, no "Your season", "Game 1" or "Before each of their games"; the matchup's own team names as buttons before kickoff. [M · design]
+- **703. A sport's game on one matchup, its page: built** (2026-12-23, branch `matchup-page`, not released; [design-round/one-matchup-spec.md](design-round/one-matchup-spec.md), story https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR). One page
+  for every kind (`src/new/sports/one-matchup.tsx`): the two teams on top, and the buttons where it asks who wins; answers saved on their tap; everyone's picks, how each bet stands while it's on, what settled it after; Help me choose
+  with how your couch has done. **Left:** 755 to 757, and "Pick a few"'s own rule (680, 1).
 - **704. A show's Chat fills itself:** what happened each episode, and one thing to answer, where there are only "revealed" lines. [M · design]
-- **705. Placing bets, and replacing somebody:** one question at a time with the amount beside the faces, and Place this bet; "Jelly went home. Pick someone new" with the free people under it, each with a number. The ticket's first box comes ticked with no pick made. [M · design]
+- **705. Placing bets, and replacing somebody: built** (same branch; [design-round/place-a-bet-spec.md](design-round/place-a-bet-spec.md)). One question at a time, the amount beside the choice, "Place this bet"; "Jelly went home. Pick someone
+  new" and the free people under it, each with a number and why. **Left:** 758 and 759.
 - **706. Home's first line,** if today's Home stays: what you owe or "Nothing to do", and each place with how it moved; "and 7 more games" opening those; "771 back" said to be Couch points. [M]
 - **707. The numbers beside the choice:** votes against and who's left for each rival in a survival pool; your record on a question beside it; points or episodes on a draft's faces; "could reach 46" on Outlast's first tab; Season predictions saying who has the best chance. [M]
 - **708. An hour or two each:** the TV guide's week as a list; Join on the bell's item; seeds and the cut line in Standings, "Scores hidden" only when some are; "What happened" under an episode's title and who voted for whom; a person's two sentences first; a running back's whole line. [S each]
 - **709. Small, seen and left:** a bingo square cut at its quote ("Someone says “this is a game"); "1 team is short" without whose; "NFL Week 16 · 21 games" (a week has 16); the cast's filters adding to 24 of 22, under an empty bar; Trophy shelf's "3 seasons played" for three games of one season
   (`seasonsOf`); the write-up can tell a secret role that the points hold back; the couch's first screen for somebody alone in an older hand. `check-reveal-asks.js` still fails (681). From the cold readers of 700 and 701: on Tonight's season strip the tag of somebody further on ("Ep 13", their face) stands over a box and reads as its name; "Max: 1 still in" reads as
   "maximum"; a pool's rows count a night with no pick as wrong ("10 wrong"); a used face and somebody who's gone look the same grey; a table's tiebreak "on points" shows no points. [S]
+
+**755 to 759. What 703 and 705 left** (2026-12-23):
+- **755. A person's side on the matchup's screen can come from any of their games there:** somebody with the Eagles in one and the Texans in another shows under one of them, with no word of which game. [S · design]
+- **756. A draft's and squares' rows on the matchup's list say "You're in" when it's your turn** (`matchup/games.tsx` `toDo`: the couch's read has no turn in it; a Pick'em, a sheet, Pick a few and a betting pool say what's left to do). [S]
+- **757. One matchup, the small ones:** an over/under and the top passer out of fifteen both pay even money in a betting pool (the game's rule); who's hurt lists players out for the season before anybody doubtful for this game; the matchup's
+  reads load one after another on a slow line; "Play it again" is still dashed. [S]
+- **758. The playthrough driver's betting** (`e2e-play.js` `browserStakes`) is rewritten for one question at a time and only checked for syntax: the next playthrough with a betting pool runs it for the first time. [S]
+- **759. A claim from the league's own page is still its own sheet** (league-page.tsx ClaimSheet), beside the page's Pick someone new. [S]
 
 **681. Release 4.1's checks: what they noticed and left** (2026-12-23; docs/RELEASE-4.1.md). None held it:
 - **A finished season you only watch** still asks "Seen Ep 3? Yes / Not yet" on Tonight, with no "Watch Episode 3" or "I've seen up to…" (Yes offers it). [S]
@@ -179,7 +190,7 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
 - **A week's picks read which games had begun by themselves** (answer-points.ts `missedGames`): one more trip in a row on each. [S · speed]
 - **Channels says one line of how you stand,** so the rest of a long one is left out ("Riley needs 29", after "40 points to the finish"). [XS]
 - **A Betting pool's page counts its bets as one question:** "Your answer · 1 question for Cowboys at Giants" under "Everyone answers three questions" (game-page/model.ts reads `sheet.of`, which a bank has at 1 for
-  "place your bets"); the Games sheet says "Place your bets · bank 500". With 705. [XS]
+  "place your bets"); the Games sheet says "Place your bets · bank 500". Gone from its own page with 703; Tonight's row and the strip still read it. [XS]
 - **A one-week game's Standings cut a first name past about nine letters** with half the row empty beside it (game-page-parts.tsx SeasonGrid, the names' column at most 108 px). [XS]
 - **A week's picks made from the games' cards** (week-picks.ts) still take one at a time: a second card tapped while the first saves is refused, with a word. On the week's own page each is kept (d919801f4). [S]
 - **A sport's one-game game says its kind twice over its options:** "Squares · Cowboys at Giants, Week 12" over "Squares · Cowboys, 2026 season" (game-page.tsx OptionsSheet), and "Your weeks" where there's one game. [XS]

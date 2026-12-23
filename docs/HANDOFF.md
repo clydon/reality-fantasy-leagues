@@ -370,6 +370,11 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **A sport's game on one matchup, and placing a bet** (2026-12-23, branch `matchup-page`, folder rfl-redesign, cut from release-5 at 643ae5249; the user looks at the story, https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR): every kind of game on one real game has one page
+  (`src/new/sports/one-matchup.tsx`; a Pick'em somebody made keeps its own page again, the couch's quiet "Who wins" still opens the matchup's screen), bets are placed one question at a time (`src/new/show/bet-flow.tsx`, a show's and a sport's), and
+  Waivers opens on who went home and the best people free (`src/lib/game/waiver-worth.ts`). BACKLOG 703, 705, 755 to 759. **No migration; CARDS_FORMAT and the kept reads' numbers unmoved;** one new read, `GET /api/sports/matchup/record`,
+  asked only when Help me choose is opened. It joins release-5 (3a4b7ea67) with no conflicts; onto the live 4.3 alone it needs nine small joins by hand in five files (game-page, game-week, matchup/games, hero, screen). Checks: tsc clean, no new lint, 4,359 unit tests pass, `check-one-matchup.js` (new) passes; no long checks, nothing here scores a game.
+  **Next:** the user's look, and its two questions (a Pick'em's own page; "Pick a few"'s rule).
 - **Games, and Start a game's first card** (2026-12-23, branch `games-page`, folder rfl-sports-l6; in release-5, and the user looks at the story): Start a game opens on one game already made, whose first
   move starts it from your own next episode; Send it to someone (a link to the game, on the made moment, the game's page and Manage this game); `/games`, your games in a row and the wall; every moment's points where Scoring
   first says them. PLAN-play.md "Games, as built", design-round/first-card-shape.md, BACKLOG 710 to 719. **The release needs migration 0498** (`what_ifs`, one new table); `WHAT_IFS=off` stops the replays being made.

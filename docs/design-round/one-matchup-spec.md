@@ -1,6 +1,6 @@
 # A sport's game on one matchup: its page, and picking a side (Intent, then what's seen first, then the shape)
 
-> **Status (2026-12-23): being built** on branch `matchup-page`. BACKLOG 703, [PERSONA-PASS.md](../PERSONA-PASS.md) areas 6 and 14. Before it: [matchup-spec.md](matchup-spec.md), [matchup-r2-spec.md](matchup-r2-spec.md), [stats-panel-intent.md](stats-panel-intent.md).
+> **Status (2026-12-23): built** on branch `matchup-page`, not released; the user looks at the story (https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR). BACKLOG 703, [PERSONA-PASS.md](../PERSONA-PASS.md) areas 6 and 14. Before it: [matchup-spec.md](matchup-spec.md), [matchup-r2-spec.md](matchup-r2-spec.md), [stats-panel-intent.md](stats-panel-intent.md).
 
 ## 1. What's wrong (seen on a made-up couch with every kind made)
 

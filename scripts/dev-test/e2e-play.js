@@ -3682,8 +3682,9 @@ async function pageFor(p, r) {
     out.yourLine = (await textOf(p, "[data-your-line]")) || null;
     const se = await attrOf(p, "[data-sheet-episode]", "data-sheet-episode");
     out.sheetEp = se ? Number(se) : null;
-    // The sheet's bank bar (round e3b): its three figures, Bank, On these, Left.
-    out.bankBar = await p.locator("[data-bank-bar]").first().evaluate((e) => [...e.querySelectorAll("b")].map((b) => Number((b.textContent || "").replace(/[^0-9.\-]/g, "")))).catch(() => null);
+    // The bets' head: your bank, and what's left to bet.
+    const bal = await attrOf(p, "[data-bank-bar]", "data-bank-balance");
+    out.bankBar = bal == null ? null : { balance: Number(bal), left: Number(((await textOf(p, "[data-bets-left] b")) || "").replace(/[^0-9.]/g, "")) };
     // With bonus bets (the user's rules, 2026-12-11) the sheet's head is tonight's budget: the bonus bets left, what's from the bank.
     const hl = await attrOf(p, "[data-bank-bar]", "data-bonus-left");
     out.bankHead = hl != null && hl !== "" ? { left: Number(hl), fromBank: Number(await attrOf(p, "[data-bank-bar]", "data-from-bank")), balance: Number(await attrOf(p, "[data-bank-bar]", "data-bank-balance")), risk: (await textOf(p, "[data-bank-risk]")) || "" } : null;
@@ -3975,7 +3976,7 @@ function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
       const T = stakeSum(B.next || {});
       // Strict stays strict (the user, 2026-12-11): a bet that names who's still in waits until the seat has seen the episode before,
       // and says so with when it locks; a yes or no names nobody, so it stays open and takes the bonus bets.
-      if (B.behind) add("playing together and behind: a bet that waits says what to watch first, and when it locks", /opens once you've seen [^.]+\. It locks/i.test(pg.text) || /Watch .+ to bet on .+locks/i.test(line), (/[^.]*opens once you've seen[^.]*\.[^.]*\./i.exec(pg.text) || [line || "(nothing says so)"])[0].slice(0, 160), `opens once you've seen Ep ${eng.next - 1}; locks at Ep ${eng.next}'s air time`);
+      if (B.behind) add("playing together and behind: a bet that waits says what to watch first, and when it locks", /opens? once you['’]ve seen Ep/i.test(pg.text) || /Watch .+ to bet on .+locks/i.test(line), (/[^.]*opens once you've seen[^.]*\.[^.]*\./i.exec(pg.text) || [line || "(nothing says so)"])[0].slice(0, 160), `opens once you've seen Ep ${eng.next - 1}; locks at Ep ${eng.next}'s air time`);
       if (B.behind && !pg.bankHead) {
         add("playing together and behind: no bet asked that can't be placed", !/place your bets/i.test(strip || ""), strip || "(no strip)", "no \"Place your bets\"");
       } else if (pg.sheetEp === eng.next) {
@@ -3990,7 +3991,7 @@ function betChecks(r, add, eng, pg, rows, strip, sheet, seat, rv) {
   // The rules restated against the grade (bonus bets: the cover, the payouts, the limit, no bank below zero; the season's at its end).
   for (const x of B.rules || []) add(x.what, x.ok, x.saw, x.expect);
   // R2: "bank" names one number on the sheet: its bank bar (Bank, On these, Left) against the engine; no stake control calls itself a bank.
-  if (pg.bankBar) add("the sheet's bank bar: your bank and what's left", pg.bankBar[0] === B.balance && pg.bankBar[2] === B.left, `Bank ${pg.bankBar[0]} · on these ${pg.bankBar[1]} · left ${pg.bankBar[2]}`, `Bank ${B.balance} · left ${B.left}`);
+  if (pg.bankBar) add("the bets' head: what's left to bet", pg.bankBar.balance === B.balance && pg.bankBar.left === B.left, `Bank ${pg.bankBar.balance} · ${pg.bankBar.left} left to bet`, `Bank ${B.balance} · ${B.left} left to bet`);
   if (pg.stakeBanks && pg.stakeBanks.length) add("no stake control says \"bank\"", false, pg.stakeBanks.map((n) => `bank ${n}`).join(", "), "Stake · up to N");
   if (!eng.over && !B.broke && eng.next != null) add("the bets due: which episode", pg.sheetEp === eng.next, pg.sheetEp != null ? `the sheet is for Ep ${pg.sheetEp}` : "(no sheet on the page)", `Ep ${eng.next}`);
   // Moves you can't miss: a week the seat never bet on, once it has seen it, is said (the Drive-by never bets; the Forgetter forgot Ep 4).
