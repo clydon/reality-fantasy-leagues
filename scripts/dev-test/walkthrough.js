@@ -2771,7 +2771,7 @@ async function diyWorld(pool, fx) {
         { you: "Tap through the reveal to its end (taps 2 and up)", expect: "Back on Tonight, Episode 6 seen, my points so far", do: async (p) => {
           let taps = 0;
           for (let i = 0; i < 16 && /page=reveal/.test(p.url()) && (await p.locator("button", { hasText: /^\s*Skip\s*$/ }).count()); i++) {
-            await p.mouse.click(W / 2, 520);
+            await p.mouse.click(W * 0.7, 66); // the slide's top, clear of Your night's lines
             taps++;
             await p.waitForTimeout(1500);
           }

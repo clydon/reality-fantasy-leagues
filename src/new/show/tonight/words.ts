@@ -77,7 +77,7 @@ export interface AnswerIn {
 
 /** The answer, in two lines: what's next and when (caps, the title's size), then where you are and how long until. `door` is your
  *  mark, the door to Where you are. With some out that you haven't seen it's about you, never the show's news ("Ep 8 is out": the user,
- *  2026-12-22, "I'm watching at my own pace. I know that episode 8 is out"): how many there are to watch, or once a season is over to go;
+ *  2026-12-22, "I'm watching at my own pace. I know that episode 8 is out"): how many there are to watch;
  *  which one is next is on the button under it, once. */
 export function answerOf(a: AnswerIn, now: number): { big: string; door: string; after: string | null } {
   const { total, mark } = a;
@@ -90,7 +90,7 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   const out = n ? n.n - 1 : a.allOut ? total : (a.aired ?? 0);
   const left = out - mark;
   if (left > 0) {
-    const big = `${left === 1 ? "One" : left} to ${!n && (a.allOut || out >= total) ? "go" : "watch"}`;
+    const big = `${left === 1 ? "One" : left} to watch`;
     if (left > 1) return { big, door, after: null };
     // One away, tonight's is news; else when this one aired.
     if (n?.live) return { big, door, after: `Ep ${n.n} is on now` };

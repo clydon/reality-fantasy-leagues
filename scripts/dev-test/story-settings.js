@@ -714,8 +714,8 @@ async function main() {
       { id: "show-menu-jordan", home: "show", who: "jordan", go: `/show/${S}/tonight`, ready: menu, tap: menu, wait: sheet, full: false, lens: "the show's ⋯ as a player" },
       { id: "show-else-jordan", home: "show", who: "jordan", go: `/show/${S}/tonight`, ready: menu, tap: [menu, { text: "Everything else" }], wait: sheet, full: false, lens: "Everything else, a sheet inside the menu" },
       { id: "show-notify-jordan", home: "show", who: "jordan", go: `/show/${S}/tonight`, ready: menu, tap: [menu, { text: "Notifications" }], wait: sheet, full: false, lens: "Notifications for this show" },
-      { id: "show-where-riley", home: "show", who: "riley", go: `/show/${T}/episodes`, ready: "[data-progress-compact]", tap: "[data-progress-compact]", wait: sheet, full: false, lens: "Where you are, on a show riley only follows" },
-      { id: "show-where-sam", home: "show", who: "sam", go: `/show/${S}/episodes`, ready: "[data-progress-compact]", tap: "[data-progress-compact]", wait: sheet, full: false, lens: "Where you are, on a show sam plays, two behind" },
+      { id: "show-where-riley", home: "show", who: "riley", go: `/show/${T}/episodes`, ready: "[data-progress-compact]", tap: "[data-progress-compact] [data-progress-mark]", wait: sheet, full: false, lens: "Where you are, on a show riley only follows" },
+      { id: "show-where-sam", home: "show", who: "sam", go: `/show/${S}/episodes`, ready: "[data-progress-compact]", tap: "[data-progress-compact] [data-progress-mark]", wait: sheet, full: false, lens: "Where you are, on a show sam plays, two behind" },
       // A couch
       { id: "couch-switch-alex", home: "couch", who: "alex", go: "/home", ready: "[data-hub]", tap: ['[data-tour="you"]', "[data-couch-line]"], wait: "[data-couch-switcher]", full: false, lens: "Your couches (two)" },
       // A couch row in the switcher switches the hub to it; its details open from the "<couch> details" row just under the list.

@@ -11,7 +11,7 @@
 //     5, the others line says riley · Ep 4; riley's strip says alex · Ep 5. alex reveals 5: the words warn "you'll be 2 ahead of
 //     riley" on the way (the GET before), nothing blocks.
 //   - Screens: Start a game's sheet (the strip, the two starts), the Games tab's row, the join sheet as riley, and Tonight as
-//     alex: the pick in the show's strip, the reveal in the progress control with the gap on it (the plate folded in, step 3).
+//     alex: the pick in the show's strip, Watch Episode 5 in the progress control with the gap on it, I've seen it (the reveal) under it.
 //
 //   node scripts/lane.js dev   (or npm run dev; in another terminal)
 //   node scripts/dev-test/check-own-pace.js [outDir] [--season=<showSeasonId>] [--keep] [--no-shots]
@@ -242,10 +242,11 @@ async function main() {
         check((await a.page.locator("[data-pace-plate]").count()) === 0, "no own-pace plate: it's folded into the control");
         check((await a.page.locator("[data-phase]").count()) === 0, "no episode heading saying it again");
         check(/Pick who (stays|survives)/.test((await a.page.locator('[data-strip="due"] [data-strip-title]').textContent()) || ""), "the strip asks for the pick first");
+        check((await a.page.locator("[data-watch-next='5']").count()) === 1 && (await a.page.locator("[data-watch-next][data-start-yellow]").count()) === 0 && /I.ve seen it/.test((await reveal.textContent()) || ""), "Watch Episode 5 under it, not yellow while the pick's due, and I've seen it");
         await shot(a.page, "tonight-plate-pick");
         await reveal.click();
         await a.page.locator("[data-pace-ask]").waitFor();
-        check(/Have you started/.test((await a.page.locator("[role=dialog]").last().textContent()) || ""), "the ask: have you started Ep 5? (round e3b, the reveal)");
+        check(/Watched all of Episode 5\?/.test((await a.page.locator("[role=dialog]").last().textContent()) || "") && /Your pick for it isn't in/.test((await a.page.locator("[data-pace-ask]").textContent()) || ""), "the ask: watched all of Episode 5? Your pick for it isn't in", await a.page.locator("[data-pace-ask]").textContent());
         await shot(a.page, "tonight-plate-ask");
         // The pick, through the API (the moves sheet is its own check's), then the plate's next step.
         const g5 = ((await alex.call("GET", `/api/seasons/${season}/games?couch=${couch}`)).body.games || []).find((g) => g.leagueId === leagueId);
@@ -255,10 +256,11 @@ async function main() {
         await a.page.reload();
         await a.page.locator("[data-progress-pace='5']").waitFor();
         check(/All set for Ep 5/.test((await a.page.locator('[data-strip="set"]').textContent()) || ""), "the strip: all set for Ep 5");
+        check((await a.page.locator("[data-watch-next='5'][data-start-yellow]").count()) === 1, "then Watch Episode 5 is the yellow, never I've seen it");
         await shot(a.page, "tonight-plate-watch");
         const ahead = await a.page.locator("[data-progress-ahead]").textContent();
         // Names are as the couch shows them everywhere (couchMembers: the username).
-        check(ahead === `2 ahead of ${RILEY}`, "the reveal button says 2 ahead of riley", ahead);
+        check(ahead === `2 ahead of ${RILEY}`, "the way in says 2 ahead of riley", ahead);
         await reveal.click();
         // It asks first ("Watched all of Episode 5?": the user, 2026-12-18).
         await a.page.locator("[data-reveal-yes]").click();
@@ -281,7 +283,7 @@ async function main() {
       try {
         await b.page.goto(`${b.BASE}/show/${season}/tonight`);
         await b.page.locator("[data-progress-pace]").waitFor();
-        check((await b.page.locator("[data-progress-pace]").getAttribute("data-progress-pace")) === "4", "riley's reveal is Episode 4");
+        check((await b.page.locator("[data-progress-pace]").getAttribute("data-progress-pace")) === "4", "riley's I've seen it is Episode 4's");
         check((await b.page.locator("[data-progress-ahead]").count()) === 0, "nobody's behind riley: no gap on the button");
         await shot(b.page, "riley-plate");
       } finally {

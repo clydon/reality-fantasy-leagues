@@ -321,7 +321,7 @@ function check(ok, what, detail = "") {
       await A.shot("severed-episodes");
       await pg.locator('[data-strip-ep="4"]').click();
       await pg.locator('[data-not-seen="aired"]').waitFor({ timeout: 10_000 });
-      check(/You haven.t seen this one/i.test(await A.text("[data-not-seen]")) && /I.ve watched Episode 4/.test(await A.text("[data-not-seen-act]")) && !/Aired /.test(await pg.locator("main").textContent()), "Episode 4's page: not seen yet, and the way to say he has, no airing told of a drop", await A.text("[data-not-seen]"));
+      check(/You haven.t seen this one/i.test(await A.text("[data-not-seen]")) && /Watch Episode 4/.test(await A.text("[data-not-seen] [data-watch-next='4']")) && /I.ve seen it/.test(await A.text("[data-not-seen-act]")) && !/Aired /.test(await pg.locator("main").textContent()), "Episode 4's page: not seen yet, Watch it and the way to say he has, no airing told of a drop", await A.text("[data-not-seen]"));
       await A.shot("severed-episode-4");
       await pg.goto(`${BASE}/show/${S.soon}/episodes`, { waitUntil: "load" });
       await pg.locator('[data-not-seen="next"]').waitFor({ timeout: 30_000 });

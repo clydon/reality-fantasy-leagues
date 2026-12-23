@@ -94,7 +94,7 @@ async function shots() {
       const [, on, of] = /(\d+) of (\d+)/.exec(await p.locator(`${sheet} [data-reveal-run]`).innerText({ timeout: 500 }).catch(() => "")) ?? [];
       if ((await p.locator(`${sheet} button`).filter({ hasText: /^Back to / }).count()) && on === of) break;
       const box = await p.locator(reveal).first().boundingBox();
-      await p.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.6);
+      await p.mouse.click(box.x + box.width * 0.7, box.y + 8); // clear of Your night's lines
     }
     // (Its last slide by name too: a run you play waits a moment between two, so their count isn't always the same.)
     if (frames) await shot(s, `${name}-end`);

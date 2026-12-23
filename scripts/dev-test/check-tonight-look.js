@@ -58,9 +58,9 @@ const movingUnder = (r) => r.some((x, i) => i && x.over && r[i - 1].y != null &&
     await s.page.goto(TONIGHT, { waitUntil: "domcontentloaded" });
     await ready(s.page);
     await forget(s.page);
-    await s.page.locator("[data-seen-it-yes]").first().click();
+    await s.page.locator("[data-start-seen], [data-seen-it-yes]").first().click();
     // Behind by two: the guard asks which (Yes, Ep 7).
-    const yes = s.page.locator("[data-reveal-yes], [data-guard-yes], [data-step-yes]").filter({ visible: true });
+    const yes = s.page.locator("[data-reveal-yes], [data-step-guard-yes]").filter({ visible: true });
     await s.page.waitForTimeout(900);
     if (!(await s.page.locator("[role=dialog][aria-label='The reveal'][aria-hidden=false]").count())) await yes.last().click();
     await s.page.locator("[role=dialog][aria-label='The reveal'][aria-hidden=false]").waitFor({ timeout: 30000 });

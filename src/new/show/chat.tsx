@@ -472,7 +472,7 @@ function Fold({
       {/* The safe way first, full width; reading them anyway is a quiet link that says what it risks (the critique's P1). */}
       {reveal && (
         <Btn wide data-fold-reveal className="mt-2.5 h-11 text-foreground" onClick={() => onReveal(reveal)}>
-          Reveal {epName(W, reveal, "tag")}
+          I&rsquo;ve seen {epName(W, reveal, "tag")}
         </Btn>
       )}
       <button type="button" data-fold-show onClick={onShow} className="mt-2 w-full py-1.5 text-center text-detail font-semibold text-muted-foreground underline underline-offset-4">

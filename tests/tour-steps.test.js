@@ -37,7 +37,7 @@ test("a couch member: up top, down Home a section a beat, then hands on, each re
 
 test("real results waiting past the replay's episode: the reveal step says they stay sealed", () => {
   const s = byId(tourSteps(at({ sealed: { now: 4, replays: 3 } })));
-  assert.equal(s.reveal.line, "Nothing shows until you tap Reveal. Episode 4 stays sealed: this replays Episode 3.");
+  assert.equal(s.reveal.line, "Nothing shows until you say you've seen it. Episode 4 stays sealed: this replays Episode 3.");
 });
 
 test("the count: down Home's beats share one number, ten in all", () => {

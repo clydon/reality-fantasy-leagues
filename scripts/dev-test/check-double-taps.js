@@ -313,8 +313,8 @@ const showFlows = {
     const mark = async () => (await one(pool, "SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [w.users.sam, w.seasonId]))?.seen_through ?? null;
     const before = await mark();
     await p.goto(`${BASE}/show/${w.seasonId}`, { waitUntil: "load" });
-    // Two behind: "Seen Ep 4" (the card's, or the control's) opens the guard, whose "Yes, Ep 4" is the reveal's (check-reveal-wait.js --path=steps).
-    const seen = p.locator("[data-seen-it-yes]:visible, [data-ask-yes]:visible, [data-step-seen]:visible").first();
+    // Two behind: the way in's "I've seen it" opens the guard, whose "Yes, Ep 4" is the reveal's (check-reveal-wait.js --path=steps).
+    const seen = p.locator("[data-start-seen]:visible, [data-seen-it-yes]:visible").first();
     await seen.waitFor({ timeout: 25000 });
     await p.waitForTimeout(1200);
     await seen.click();

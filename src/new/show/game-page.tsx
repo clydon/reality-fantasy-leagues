@@ -3,7 +3,7 @@
 import { SendGame } from "../couch/ready/send-it";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
-import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
+import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
@@ -46,7 +46,7 @@ import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "../games";
 import { toast } from "../ui/toast";
 import { has } from "@/lib/game/game-page/compile";
-import { pageModel, quietStrip } from "@/lib/game/game-page/model";
+import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
@@ -366,7 +366,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   );
   // `quiet`: the held week's Show is the page's yellow (lane 6 part 55, One yellow a screen): a due call under it keeps its plate, its
   // tag gone quiet, and says its own week where the plate above is another's ("Wk 13 · Who wins?" under Wk 12's matchup).
-  const movePartOf = (quiet: boolean) =>
+  const movePart =
     week && lineupMove && !strip.due ? (
       over || !wmove || !("tab" in wmove.go) || (!!wg.lineup && !lineupChangeable(wg.lineup)) ? (
         // The held week's locked, and a later one's open (rule 2, lane 6 part 57): its lineup, one line, always a way to it.
@@ -399,7 +399,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <OptionalLine strip={strip} g={wg} show={show} />
       </>
     ) : (
-      <Strip strip={quiet ? quietStrip(strip, wg.sheet?.games ? (wg.sheet.episode ?? null) : null, week?.episode ?? null, show.words) : strip} g={wg} show={show} className="mt-3" />
+      <Strip strip={strip} g={wg} show={show} className="mt-3" />
     );
   const paced = !!wg.catchUp && wg.catchUp.latest >= wg.catchUp.week && wg.revealFirst === null;
   const revealEp = wg.revealFirst ?? (paced ? wg.catchUp!.week : (show.episodes?.reveal?.episode ?? null));
@@ -455,6 +455,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
   // Not at your own pace: the airing reveal's ask, then the reveal on Tonight (the second review: it opened at once).
   const airAsk = useRevealAsk(show);
+  // A show's, at your own pace: the reveal itself, as Tonight's I've seen it plays it (a note said "revealed" and the page changed under it).
+  const pacedReveal = usePaceReveal(show, paced && !sportLeague ? paceRevealOf(show, wg) : null);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
   const toMove = () => goToMove(wg, seasonId);
   const inFlight = useRef(false);
@@ -490,7 +492,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
   // The held week's one Show (lane 6 part 48): this reveal, and the card's own Show only where there's none.
   const weekRevealHere = !!week && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
-  const revealTone = moveDue || (sportOne && begunOne) ? "optional" : sportLeague ? "must" : "ink";
+  // Never the yellow (partway-spec.md: somebody who hasn't seen the week isn't offered its results as the thing to do).
+  const revealTone = moveDue || (sportOne && begunOne) ? "optional" : "ink";
   const reveal =
     week && weekRevealHere && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
@@ -501,7 +504,6 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : sportLeague ? `It shows for every game you play on ${show.header?.show.name ?? "this league"}.` : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
-  const movePart = movePartOf(!!reveal && revealTone === "must" && strip.due);
   // Manage this game (settings Round 3a): the first row of its ⋯, for whoever runs it.
   // An archived game's page is a look-in (lane 1 part 5): its menu down to the rules and your sheet, no gear.
   const manage = show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
@@ -513,11 +515,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
-          // (Nothing to reveal in the episodes before your first here.)
-          label: paced ? `I've watched ${epName(show.words, revealEp, "short")}${wg.catchUp && typeof wg.from === "number" && wg.from > revealEp ? "" : " · Reveal"}` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
-          note: paced ? "this game only" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
-          busy: revealing,
-          go: () => (paced ? setAsking(moveDue ? "move" : "watched") : airAsk.ask(revealEp)),
+          early: week.tone === "early",
+          busy: pacedReveal.busy,
+          go: () => (paced ? pacedReveal.start() : airAsk.ask(revealEp)),
           move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
           made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
         }
@@ -532,6 +532,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const barShow = sportTitle || slateQ || slatePending ? titleKicker : (show.header?.show.name ?? "");
   const ask = !paced ? (
     airAsk.node
+  ) : !sportLeague ? (
+    pacedReveal.node
   ) : (
     <>
       <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => (setAsking(o ? "move" : null), setRevealError(null))} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine({ ...wg, name: "this game" }, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} error={revealError} onReveal={() => void revealHere()} />

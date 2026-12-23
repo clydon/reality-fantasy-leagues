@@ -21,10 +21,10 @@
 //   bar       a watch along started and left goes by itself when its episode is said to be seen, here or on another phone, its clock
 //             running; one put on again, having seen it, stays
 //   play-2    sam plays ZT Survivor, through 3 with results in for 4 and 5: Reveal Ep 4 to 5 in turn, one tap at a time, each written once,
-//             nothing asked again. Ep 4 alone: Back is the loud one at its end, and a double tap on Reveal Episode 5 never answers its question
+//             nothing asked again. Ep 4 alone: Back is the loud one at its end, beside Watch Episode 5, and a double tap on that reveals nothing
 //   play-due  the same with a Survival Pool too, sam's pick for Ep 5 not made: revealing Ep 5 would lock it, so the run stops at Ep 4's end,
-//             the pick first, nothing past it on a tap, Reveal Episode 5 asking first; with the pick in, it goes on
-//   live      riley keeps up live (keep_up 'ask'): Live's card says "Seen Ep 9" and opens the same guard
+//             the pick first, nothing past it on a tap, Watch Episode 5 under it, revealing nothing; with the pick in, it goes on
+//   live      riley keeps up live (keep_up 'ask'): two out, no card, and I've seen it opens the guard; one out, Live's card asks about it
 // Needs: the app on :3000 (npm run dev; BASE= for another). Brings the fixture up as each situation needs and takes it down (zt-st-
 // rows only; it runs beside the zt_nd couch). Run: node scripts/dev-test/check-step-through.js [--only=<regex on the situation>] [--keep]
 //   [--width=390 --height=844] [--motion=reduce|on]
@@ -89,7 +89,7 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
     await up(p);
   };
 
-  /** On a show you play, everything through `n` revealed in turn: from Seen it? (or the Start card) by its picker; its button's words. */
+  /** On a show you play, everything through `n` revealed in turn: from the Start card (or Seen it?) by its picker; its button's words. */
   const inTurn = async (p, n) => {
     if (await count(p, "[data-start-upto]")) await pickUpTo(p, n);
     else {
@@ -115,16 +115,16 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         beat: d.querySelector("[data-beat]")?.dataset.beat,
         busy: !!d.querySelector("[data-beat][aria-busy]"),
         text: words(d.querySelector("[data-stage]")),
-        buttons: [...d.querySelectorAll("button:not([data-stage])")].map(words).filter(Boolean),
+        buttons: [...d.querySelectorAll("button:not([data-stage]):not([data-night-line])")].map(words).filter(Boolean),
       };
     });
   /** The buttons that lead somewhere: without the bar's own and your GIF. */
   const ways = (x) => x.buttons.filter((b) => !/^(Skip|Skip all|Close)$|GIF|^Episode \d+$/.test(b));
   const epOf = (x) => Number(/EPISODE (\d+)/i.exec(x.head)?.[1]);
-  /** A tap at `x` of the slide's width, as a thumb's. */
+  /** A tap at `x` of the slide's width, as a thumb's: at its top, clear of Your night's lines (each opens its own game's slide). */
   const tap = async (p, x = 0.7) => {
     const b = await p.locator(stage).first().boundingBox();
-    await p.mouse.click(b.x + b.width * x, b.y + b.height * 0.5);
+    await p.mouse.click(b.x + b.width * x, b.y + 8);
     await p.waitForTimeout(550);
   };
   /** On through every slide to the end: what each was. */
@@ -191,9 +191,9 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
       check(/^Watch Episode 5/i.test(c) && (await said(s.page, "[data-start-seen]")) === "I’ve seen it" && (await said(s.page, "[data-start-upto]")) === "I’ve seen up to…", "words: Watch Episode 5, I've seen it, I've seen up to…", c);
       check(!/catch up|watched some|already watched|start watching/i.test(c) && (await count(s.page, "[data-start-go] svg.lucide-tv")) === 1, "words: none of the old ones, and nothing that looks as if it plays here", c);
       await s.page.goto(`${BASE}/show/${Y}/games`);
-      await s.page.locator("[data-progress-compact] [data-progress-next]").waitFor({ timeout: 20000 });
+      await s.page.locator('[data-progress-compact] [data-progress-next-watch="5"]').waitFor({ timeout: 20000 });
       const bar = await said(s.page, "[data-progress-compact]");
-      check(/Watched Ep 4 · 7 to watch/.test(bar) && /Up next: Ep 5/.test(bar) && !/behind|are out/.test(bar), "words: the bar on another tab says the same", bar);
+      check(/Watched Ep 4 7 to watch/.test(bar) && /Watch Ep 5 Seen it/.test(bar) && !/Up next|behind|are out/.test(bar), "words: the bar on another tab says the same, with Watch Ep 5 and Seen it", bar);
       await s.close();
 
       await setMark("riley", Y, 10);
@@ -561,22 +561,28 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
         await p.locator("[data-seen-it-yes], [data-start-seen]").first().click();
         await p.locator("[data-step-guard-yes]").click();
         await up(p);
-        for (let i = 0; i < 20 && !(await count(p, "[data-reveal-next]")); i++) await tap(p);
+        const watch5 = `${sheet} [data-watch-next="5"]`;
+        for (let i = 0; i < 20 && !(await count(p, watch5)); i++) await tap(p);
         await p.waitForTimeout(700);
         const paint = (sel) => p.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
-        const [loud, quiet] = [await paint("[data-reveal-back]"), await paint("[data-reveal-next]")];
+        const [loud, quiet] = [await paint("[data-reveal-back]"), await paint(watch5)];
         if (gap === 90) check(!/, 0\)$/.test(loud) && loud !== quiet, "play-2: with Ep 5 not said to be seen, Back is the loud one", { loud, quiet });
-        const at = await p.locator("[data-reveal-next]").boundingBox();
+        const at = await p.locator(watch5).boundingBox();
         const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
         await p.touchscreen.tap(x, y);
         await p.waitForTimeout(gap);
         await p.touchscreen.tap(x, y);
         await p.waitForTimeout(2500);
-        check((await follow("sam", S)).seen_through === 4 && (await count(p, '[data-watched-sheet="5"]')) === 1, `play-2: a double tap (${gap} ms) on Reveal Episode 5 asks, and answers nothing`, await follow("sam", S));
-        await p.locator("[data-watched-yes]").click();
+        check((await follow("sam", S)).seen_through === 4 && /page=watch&ep=5/.test(p.url()) && (await count(p, "[data-watch-start]")) > 0, `play-2: a double tap (${gap} ms) on Watch Episode 5 opens its start screen, reveals nothing and starts nothing`, { ...(await follow("sam", S)), url: p.url() });
+        // Said to be seen on Tonight, it reveals.
+        await p.goto(`${BASE}/show/${S}/tonight`);
+        await whole(s);
+        await p.locator('[data-start-seen="5"], [data-seen-it-yes]').first().click();
+        const yes = p.locator("[data-step-guard-yes]");
+        if (await yes.waitFor({ timeout: 4000 }).then(() => true, () => false)) await yes.click();
         await p.waitForTimeout(2500);
         await up(p);
-        check((await follow("sam", S)).seen_through === 5, "play-2: its Yes, tapped, still reveals", await follow("sam", S));
+        check((await follow("sam", S)).seen_through === 5, "play-2: I've seen it, on Tonight, still reveals", await follow("sam", S));
         await s.close();
       }
     }
@@ -598,9 +604,10 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
           await tap(p);
           await p.waitForTimeout(1500);
           check(epOf(await slide(p)) === 4 && s.reads.join() === "4" && (await follow("sam", S)).seen_through === 4, "play-due: and a tap goes nowhere: revealing Ep 5 would lock it", { at: (await slide(p)).head, reads: s.reads });
-          await p.locator('[data-reveal-next="5"]').click();
-          await p.locator('[data-watched-sheet="5"]').waitFor({ timeout: 8000 });
-          check((await follow("sam", S)).seen_through === 4, "play-due: Reveal Episode 5 is still there, and asks first");
+          await p.locator(`${sheet} [data-watch-next="5"]`).click();
+          await p.waitForURL(/page=watch&ep=5/, { timeout: 8000 }).catch(() => {});
+          await p.waitForTimeout(1000);
+          check(/page=watch&ep=5/.test(p.url()) && (await follow("sam", S)).seen_through === 4, "play-due: Watch Episode 5 is still there, and reveals nothing", p.url());
         } else {
           await tap(p);
           await p.waitForTimeout(2500);
@@ -613,12 +620,16 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
 
     if (want("live")) {
       await fixture({ aired: 10, seen: 8, count: 11, live: true });
-      const s = await tonight("riley", ids.traitorsSeasonId);
-      const words = await said(s.page, "[data-seen-it]");
-      check(/Seen Ep 9/.test(words) && /Ep 9 aired/.test(words), "live: the card asks about Ep 9, with when it aired", words);
-      await s.page.locator("[data-seen-it-yes]").click();
+      let s = await tonight("riley", ids.traitorsSeasonId);
+      check((await count(s.page, "[data-seen-it]")) === 0 && (await count(s.page, '[data-start-seen="9"]')) === 1, "live: two out, no card over the way in: I've seen it is Ep 9's", await said(s.page, "[data-tonight-action]"));
+      await s.page.locator("[data-start-seen]").click();
       await s.page.locator("[data-step-guard]").waitFor({ timeout: 8000 });
       check((await count(s.page, "[data-step-guard-pick]")) === 1, "live: and opens the same guard, Up to… beside Yes");
+      await s.close();
+      await fixture({ aired: 10, seen: 9, count: 11, live: true });
+      s = await tonight("riley", ids.traitorsSeasonId);
+      const words = await said(s.page, '[data-seen-it="10"]');
+      check(/Episode 10 just aired/.test(words) && /Seen it, show me/.test(words), "live: one out, the card asks about Ep 10", words);
       await s.close();
     }
   } finally {

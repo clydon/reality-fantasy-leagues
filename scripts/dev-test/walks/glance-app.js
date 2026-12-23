@@ -458,9 +458,9 @@ module.exports = (ctx) => {
       steps: [
         {
           you: "Look at the first screen",
-          expect: "Ep 7 and 8 are out, the game held at Ep 6, today's reveal as the button; my move is Ep 7's",
+          expect: "2 to watch, the game held at Ep 6, Watch Episode 7 with I've seen it beside it; my move is Ep 7's",
           do: async () => {},
-          check: async (p) => /Ep 7 and 8 are out/.test(await says(p)) && /holds at Ep 6/.test(await says(p)) && (await p.locator("[data-week-reveal]").count()) === 1 && /Ep 7 · your lineup/.test(await says(p)),
+          check: async (p) => /2 to watch/i.test(await says(p)) && !/Ep [78]: /.test(await says(p)) && (await p.locator('[data-watch-next="7"]').count()) === 1 && (await p.locator("[data-week-reveal]").count()) === 1 && /Ep 7 · your lineup/.test(await says(p)),
         },
       ],
     },

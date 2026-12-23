@@ -5,7 +5,8 @@
 // through them in turn from Tonight's own control. For each slide it reads the head, the words and the room:
 //   head     the episode it's for and which of how many, on every one of them
 //   once     each reveal written once, in order; back over the join of two episodes writes nothing and lands on the slide before
-//   kinds    every game of the world that's on has its slide in each episode, none twice
+//   kinds    every game of the world that's on has its slide in each episode, none twice (one with nothing of its own to say is only a line of
+//            "Your night": src/lib/game/your-night.ts `quiet`)
 //   room     nothing under the marks at the foot, nothing past the phone's side, no name cut short
 //   ahead    no slide speaks of a later episode but as one to come ("cut after Ep 6")
 //   stop     a move of alex's that the next reveal would lock stops the run (said here as a note, then asked past, as a person would)
@@ -21,7 +22,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { open, BASE, tapStage } = require("./browser");
 const world = require("./game-types-world");
 
 const args = process.argv.slice(2);
@@ -110,8 +111,8 @@ const epOf = (x) => Number(/(\d+)(?: \d+ of \d+)?$/.exec(x.head)?.[1]);
     }
     const up = () => p.locator(`${dialog} [data-beat]:not([aria-busy])`).first().waitFor({ timeout: 90_000 });
     const tap = async (x = 0.7) => {
-      const b = await p.locator(`${dialog} [data-stage]`).first().boundingBox();
-      await p.mouse.click(b.x + b.width * x, b.y + b.height * 0.5);
+      // (Its top edge: in the middle, "Your night" has a line a game, each a button to that game's slide.)
+      await tapStage(p.locator(`${dialog} [data-stage]`).first(), x);
       await p.waitForTimeout(550);
     };
     const all = [];

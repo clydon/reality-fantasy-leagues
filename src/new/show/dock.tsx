@@ -14,6 +14,7 @@ import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
 import { ordinal } from "../games";
+import { WatchOrSeen } from "./next-watch";
 import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { catchingUpIn, movedIn } from "./pace-plate";
 import { called } from "@/lib/game/cast-name.js";
@@ -567,7 +568,7 @@ function MovesBody({
   const onAir = !!show.upNext?.live && show.upNext.number === lateEp;
   const resultsIn = lateEp != null && show.episodes?.reveal?.episode === lateEp;
   return (
-    <RevealFirstAsk.Provider value={revealAsk.ask}>
+    <RevealFirstAsk.Provider value={{ show, ask: revealAsk.ask }}>
       {lockedIn ? (
         <Note>Locked in for Episode {inEp}. You said you&rsquo;re watching it.</Note>
       ) : gated ? (
@@ -762,22 +763,21 @@ function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { 
   );
 }
 
-/** The moves body's Reveal: the airing reveal's ask, then the reveal on Tonight (useRevealAsk). */
-const RevealFirstAsk = createContext<(n: number) => void>(() => {});
+/** The moves body's I've seen it: the airing reveal's ask, then the reveal on Tonight (useRevealAsk). */
+const RevealFirstAsk = createContext<{ show: ShowData | null; ask: (n: number) => void }>({ show: null, ask: () => {} });
 
 /**
  * Results you haven't revealed stand in the way: who went home decides what you can choose. Its Reveal asks first (BACKLOG 524), then
  * goes to Tonight's reveal (BACKLOG 66: on a game's own page, which doesn't mount the show's reveal, opening it in place showed nothing).
  */
 function RevealFirst({ episode, what }: { episode: number; what: string }) {
-  const ask = useContext(RevealFirstAsk);
+  const { show, ask } = useContext(RevealFirstAsk);
+  if (!show) return null;
   return (
     <div className="rounded-[4px] bg-background p-4 outline-1 -outline-offset-1 outline-border">
-      <b className="type-caption block text-[22px] leading-none">Reveal Episode {episode} first</b>
+      <b className="type-caption block text-[22px] leading-none">{epName(show.words, episode)} comes first</b>
       <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who went home decides {what}.</small>
-      <Btn data-reveal-first={episode} wide className="mt-3" onClick={() => ask(episode)}>
-        Reveal Episode {episode}
-      </Btn>
+      <WatchOrSeen show={show} n={episode} yellow={false} className="mt-3" before={closeMoves} seen={{ "data-reveal-first": episode }} onSeen={() => ask(episode)} />
     </div>
   );
 }

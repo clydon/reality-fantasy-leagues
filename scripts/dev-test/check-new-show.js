@@ -420,10 +420,16 @@ function check(ok, what, detail = "") {
       await s.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
       await s.page.locator("[data-tab=tonight]").waitFor({ timeout: 30_000 });
       await s.page.waitForTimeout(800);
-      // Step 2: a move that waits on results sam hasn't revealed says so, and its button is the reveal.
-      const samCard = s.page.locator("[data-seen-it]");
-      check(/Choose any replacements by/.test((await samCard.innerText()) || "") && /Ep 4/.test(await samCard.locator("[data-seen-it-yes]").innerText()), "sam's moves wait on revealing Episode 4, said beside the button that reveals it", await samCard.innerText());
+      // Two behind (docs/design-round/partway-spec.md): Watch Episode 4, I've seen it under it, and no Seen it? card over them.
+      const samWay = ((await s.page.locator("[data-start-card]").textContent({ timeout: 10_000 }).catch(() => "")) || "").replace(/\s+/g, " ");
+      check(/Watch Episode 4/.test(samWay) && (await s.page.locator("[data-start-seen='4']").count()) === 1 && (await s.page.locator("[data-seen-it]").count()) === 0, "sam's Tonight: Watch Episode 4, and I've seen it", samWay);
       await s.page.screenshot({ path: path.join(out, "moves-reveal-first.png") });
+      // The moves that wait on it are said over his games, with when they're due.
+      await s.page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "networkidle" });
+      await s.page.locator("[data-games-stakes]").waitFor({ timeout: 30_000 }).catch(() => {});
+      const samWait = ((await s.page.locator("[data-whats-on]").textContent().catch(() => "")) || "").replace(/\s+/g, " ");
+      check(/Your next moves open once you've seen Ep 4/.test(samWait) && /Choose any replacements by/.test(samWait), "sam's moves wait on seeing Episode 4, said over his games", samWait.slice(0, 300));
+      await s.page.screenshot({ path: path.join(out, "moves-reveal-first-games.png") });
       await s.close();
       closers.pop();
     });

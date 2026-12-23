@@ -162,7 +162,7 @@ async function make(o) {
   // 5. The finale: the couch has watched; Tonight and the reveal before the viewer has, the game page after.
   begin('finale', last);
   const pre = stateOf(s.snapshot());
-  screen('tonight', 'Tonight', pre, (made) => where.tonight(made), null, { selector: '[data-ask-line], [data-progress-reveal], [data-progress-watched]' });
+  screen('tonight', 'Tonight', pre, (made) => where.tonight(made), null, { selector: '[data-seen-it], [data-start-seen], [data-progress-pace], [data-progress-reveal], [data-progress-watched], [data-ask-line]' });
   // `watched`: the reveal itself, its ask answered (a bare link asks first: every Reveal asks, BACKLOG 524).
   screen('reveal', 'Reveal', pre, (made) => where.tonight(made, `?page=reveal&ep=${last}&watched=1`));
   s.apply({ type: 'reveal', contextId: ctxId, personId: viewer }, 'preview');

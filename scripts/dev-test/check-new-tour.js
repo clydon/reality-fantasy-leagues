@@ -58,7 +58,7 @@ const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { numbered, tourSteps } = jiti("../../src/new/tour/steps.ts");
 const { demoOf, practiceShowOf, replayOf } = jiti("../../src/new/tour/plan.ts");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
 const listings = require("./fake-listings");
 
@@ -540,8 +540,8 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         check(!shelfAfter.some((x) => x.startsWith("tour-")), "A: past the guide, the demo's shows are off Home", shelfAfter.join(", "));
         // Home as it is with results waiting, on the episode the replay plays (the user: "simulate that top card as results waiting").
         const waiting = (await page.textContent('[data-upnext-plate="reveal"]').catch(() => "")) ?? "";
-        // The plate (step 7): its tag the episode, "Reveal the results".
-        const waitingOn = (t) => new RegExp(`^(Ep|Episode)${replay.n}Revealthe(early)?results`).test(t.replace(/\s+/g, ""));
+        // The plate (step 7): its tag the episode, "Watch Episode N", its results waiting.
+        const waitingOn = (t) => new RegExp(`^(Ep|Episode)${replay.n}WatchEp(isode)?${replay.n}(Earlyr|R)esultswait`).test(t.replace(/\s+/g, ""));
         check(waitingOn(waiting.replace(/\s+/g, "")), `A: the reveal step: Up next shows results waiting, Episode ${replay.n} (the one the replay plays)`, waiting);
         await shot(page, "sam-8-reveal");
         await page.click('[data-tour-act="reveal"]');
@@ -551,12 +551,12 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         await tapLit(page);
         await page.waitForSelector('[data-tour-reveal="replay"] [data-beat]', { timeout: 20000 });
         await shot(page, "sam-8a-replay");
-        for (let j = 0; j < 8 && !(await page.$("[data-tour-reveal-done]")); j++) {
-          await page.click("[data-tour-reveal] [data-stage]");
+        for (let j = 0; j < 16 && !(await page.$("[data-tour-reveal-done]")); j++) {
+          await tapStage(page.locator("[data-tour-reveal] [data-stage]"));
           await page.waitForTimeout(350);
         }
         const end = await page.textContent("[data-tour-reveal]");
-        check(!!(await page.$("[data-tour-reveal-done]")) && !/Share your night/.test(end) && !/Reveal Episode/.test(end), "A: the replay ends on Back to the tour: no Share your night, no next episode");
+        check(!!(await page.$("[data-tour-reveal-done]")) && !/Share your night/.test(end) && !/(Reveal|Watch) Episode/.test(end), "A: the replay ends on Back to the tour: no Share your night, no next episode");
         await page.click("[data-tour-reveal-done]");
         await ticked(page);
 
@@ -747,7 +747,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
             check(/Golden Crust/.test(await page.textContent("[data-tour-reveal]")), "E: nothing to replay: a made-up reveal (Golden Crust)");
             await shot(page, "solo-reveal-made");
             for (let j = 0; j < 8 && !(await page.$("[data-tour-reveal-done]")); j++) {
-              await page.click("[data-tour-reveal] [data-stage]");
+              await tapStage(page.locator("[data-tour-reveal] [data-stage]"));
               await page.waitForTimeout(250);
             }
             await page.click("[data-tour-reveal-done]");

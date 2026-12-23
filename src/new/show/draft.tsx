@@ -219,12 +219,12 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
       ) : game.revealFirst ? (
         <EmptyState
           icon={Eye}
-          title={`Reveal Episode ${game.revealFirst} first`}
+          title={`Episode ${game.revealFirst} comes first`}
           line="Who's left to draft would give away who went home."
           action={
             // Ways out of the draft replace it (back to the show's tab when it's right behind): back from the show never returns here.
             <BtnLink tone="must" wide href={paths.show(seasonId)} replace>
-              To Episode {game.revealFirst}&apos;s results
+              Go to Episode {game.revealFirst}
             </BtnLink>
           }
         />

@@ -34,7 +34,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 const night = require("./night-fixture");
 const NF = require("./new-fixture");
@@ -245,7 +245,7 @@ async function reveal(state, { id, who, season, n }) {
         }
       }
       if (b === "gifs") break;
-      await dlg.locator("[data-stage]").click();
+      await tapStage(dlg.locator("[data-stage]"));
     }
     index.push({ id: `${id}.beats`, beats });
     console.log(`[writeup] ${id} beats: ${beats.join(" > ")}`);
