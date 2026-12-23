@@ -81,14 +81,45 @@ const apart = (a, b) => {
   while (i < a.length && a[i] === b[i]) i++;
   return { before: a.slice(Math.max(0, i - 60), i + 160), after: b.slice(Math.max(0, i - 60), i + 160) };
 };
-/** How many pixels two pictures differ in, by more than an edge's softness (a dot mid-pulse, a photo decoded again); all of them, of two sizes. */
+/** How many pixels two pictures differ in, by more than an edge's softness (a dot mid-pulse, a photo decoded again); all of them, of two sizes. One
+ *  that's the other's a pixel away (two of the phone's own) isn't different: a label on a blurred plate is drawn a pixel lower on a page that's
+ *  shorter further down (Home's Start a game, 2026-12-23), and nobody sees that. */
 async function differs(a, b) {
   const [x, y] = await Promise.all([a, b].map((f) => sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true })));
   if (x.info.width !== y.info.width || x.info.height !== y.info.height) return Infinity;
+  const [w, h] = [x.info.width, x.info.height];
+  const far = (p, i, q, j) => Math.max(Math.abs(p[i] - q[j]), Math.abs(p[i + 1] - q[j + 1]), Math.abs(p[i + 2] - q[j + 2])) > 60;
+  const near = (p, q, px, py) => {
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const [u, v] = [px + dx, py + dy];
+        if (u >= 0 && v >= 0 && u < w && v < h && !far(p, (py * w + px) * 3, q, (v * w + u) * 3)) return true;
+      }
+    return false;
+  };
   let n = 0;
-  for (let i = 0; i < x.data.length; i += 3) if (Math.max(Math.abs(x.data[i] - y.data[i]), Math.abs(x.data[i + 1] - y.data[i + 1]), Math.abs(x.data[i + 2] - y.data[i + 2])) > 60) n++;
+  for (let i = 0; i < x.data.length; i += 3) {
+    if (!far(x.data, i, y.data, i)) continue;
+    const [px, py] = [(i / 3) % w, Math.floor(i / 3 / w)];
+    if (!near(x.data, y.data, px, py) || !near(y.data, x.data, px, py)) n++;
+  }
   return n;
 }
+/** Where everything on a page is, to a hundredth of a pixel: what a picture that differs is asked about. */
+const laid = (p) =>
+  p.evaluate(() =>
+    [...document.querySelectorAll("body *")].map((e) => {
+      const r = e.getBoundingClientRect();
+      const said = [...e.attributes].find((a) => a.name.startsWith("data-"));
+      return [`${e.tagName.toLowerCase()}${said ? `[${said.name}${said.value ? `="${said.value.slice(0, 24)}"` : ""}]` : ""} ${e.childElementCount ? "" : (e.textContent ?? "").slice(0, 24)}`, Math.round((r.top + window.scrollY) * 100) / 100, Math.round(r.height * 100) / 100];
+    })
+  );
+/** What moved or grew between two of those, in the page's order, as far as they hold the same things; then the first that isn't in both. */
+const moved = (a, b) => {
+  const at = a.findIndex((x, i) => !b[i] || x[0] !== b[i][0]);
+  const same = at < 0 ? a : a.slice(0, at);
+  return [...same.flatMap((x, i) => (x[1] !== b[i][1] || x[2] !== b[i][2] ? [`${x[0]}: top ${x[1]} to ${b[i][1]}, height ${x[2]} to ${b[i][2]}`] : [])).slice(0, 8), ...(at < 0 ? [] : [`from ${at} of ${a.length} on they differ: ${a[at][0]} / ${b[at]?.[0] ?? "nothing"}`])];
+};
 const until = async (f, ms = 20_000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 250))) if (await f()) return true;
   return false;
@@ -668,7 +699,7 @@ async function drafted(pool, w, d, jordan) {
           await b.quiet(900, 20_000);
           await b.page.waitForTimeout(600);
           const text = async (sel) => (await b.page.locator(sel).last().innerText().catch(() => "")).replace(/\s*\n+\s*/g, " · ");
-          out[`${who}, home`] = { words: await text("body"), frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-home.png`) }) };
+          out[`${who}, home`] = { laid: await laid(b.page), words: await text("body"), frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-home.png`) }) };
           const games = await gamesOf(b, async () => {
             await b.quiet(900, 20_000);
             await b.page.waitForTimeout(600);
@@ -712,7 +743,8 @@ async function drafted(pool, w, d, jordan) {
         check(still(on[k].words) === still(over[k].words), `held: ${k}: the same words before the final and after`, apart(still(on[k].words), still(over[k].words)));
         if (!on[k].frame) continue;
         const n = await differs(on[k].frame, over[k].frame);
-        check(n < 400, `held: ${k}: the same picture`, `${n} pixels apart: see the two frames`);
+        // (Thirty-six pairs measured at nothing; "3:42 AM" become "Final" is 382.)
+        check(n < 100, `held: ${k}: the same picture`, `${n} pixels apart: see the two frames${on[k].laid ? `; what moved: ${JSON.stringify(moved(on[k].laid, over[k].laid))}` : ""}`);
       }
       // Somebody live, for what the pages say once it's theirs to know: these are the pages that would have told.
       await alex.call("POST", "/api/sports/places", { game: E, league: L, place: null });
