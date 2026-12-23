@@ -11,7 +11,8 @@ import { sportsProviders } from "@/lib/server/sports";
 import type { LeagueLeaders } from "@/lib/server/sports/types";
 import FOOTBALL from "@/lib/sports/defaults/football.json";
 
-const WEEK = path.join(process.cwd(), ".ui-atlas/midgame/week15");
+// (The comment inside each path keeps a build from packing the whole repo into the release: these files are only on a dev machine.)
+const WEEK = path.join(/* turbopackIgnore: true */ process.cwd(), ".ui-atlas/midgame/week15");
 /** The league's season so far, asked of ESPN once and kept beside the game. */
 async function leaders(league: string): Promise<LeagueLeaders | null> {
   const file = path.join(WEEK, "leaders-nfl.json");
@@ -57,7 +58,7 @@ export async function GET(req: Request) {
   const host = req.headers.get("host") || "";
   if (process.env.NODE_ENV !== "development" || !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return new NextResponse(null, { status: 404 });
   const league = "football/nfl";
-  const s = JSON.parse(await readFile(path.join(process.cwd(), ".ui-atlas/midgame/week15/401873136.json"), "utf8"));
+  const s = JSON.parse(await readFile(path.join(WEEK, "401873136.json"), "utf8"));
   const sport = sportOf(league)! as TeamSport;
   const plays = sport.timeline(s);
   const people = sport.readBox(s)!.people;
