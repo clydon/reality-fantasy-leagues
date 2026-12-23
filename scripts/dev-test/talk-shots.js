@@ -1,7 +1,7 @@
 // Dev-only: the watch along's talk (src/new/ui/talk.tsx), a frame at a time: what's under each tap. On watch-along-world.js (up, or again) for a show, or a game's own page.
 //
 //   node scripts/dev-test/talk-shots.js --steps=first,stretch,pick,all,off,people [--height=844] [--name=four] [--wait=0]
-//        [--url=<path>] [--headers='{}'] [--click=live] [--out=.ui-atlas/stories/watch-along-2/built]
+//        [--behind=45:40 | --behind=4,14:30] [--url=<path>] [--headers='{}'] [--click=live] [--out=.ui-atlas/stories/watch-along-2/built]
 //   steps: first; stretch (a folded stretch opened, then back up between people); pick (how much of Reddit); all; off; people (who's here);
 //          silence, add, words, wrong, choose, added, close (Reddit's panel); lost; back; --wait: seconds before the first (100: the couch has gone quiet)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -95,8 +95,23 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     await p.goto(BASE + url, { waitUntil: "load", timeout: 120000 });
     if (args.includes("--slow")) await p.getByRole("button", { name: /live/i }).first().waitFor({ timeout: 60000 });
     if (args.includes("--slow")) await p.route(/\/api\/(seasons|reddit|night|couches|screen)/, async (r) => (await new Promise((ok) => setTimeout(ok, 15000)), r.continue().catch(() => {})));
-    for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
+    // --behind=45:40 (a show), --behind=4,14:30 (a game: the period and its clock): on your own clock, there.
+    const behind = opt("behind");
+    if (behind && !game) {
+      await p.locator("[data-start=set]").click({ timeout: 60000 });
+      await p.waitForTimeout(1500);
+      await p.locator("[data-watch-time]").fill(behind);
+      await p.locator("[data-watch-time]").press("Enter");
+    } else for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
     await p.locator("[data-talk-head]").waitFor({ timeout: 90000 });
+    if (behind && game) {
+      const [period, at] = behind.split(",");
+      await p.waitForTimeout(3000);
+      await p.locator("[data-sport-sync]").click();
+      await p.locator(`[data-sport-period='${period}']`).click();
+      await p.locator("[data-sport-clock-input]").fill(at);
+      await p.locator("[data-sport-clock-set]").click();
+    }
     // --slow: every read from here on takes 15 s; frames at 1, 4 and 10 s, then loaded (docs/DESIGN-PROCESS.md, the slow filmstrip).
     if (args.includes("--slow")) {
       const t0 = Date.now();

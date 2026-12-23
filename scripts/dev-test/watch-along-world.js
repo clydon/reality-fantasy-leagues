@@ -60,6 +60,8 @@ async function set(pool, w, into) {
     if (args.includes("--ad")) await at(6, "ad = true, running_since = NULL");
   }
   const friends = all.slice(1, 1 + Number(opt("friends", "3")));
+  // --friends=0: nobody else has it open, or has said a word.
+  if (!friends.length) await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [w.seasonId]);
   await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = $2", [w.seasonId, next]);
   // --hush: the friends have said nothing for minutes.
   const lines = args.includes("--burst") ? BURST.map(([s, t]) => [s / 60, t]) : SAID;
