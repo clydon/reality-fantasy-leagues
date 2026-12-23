@@ -12,6 +12,7 @@ import { QuestionSheets } from "@/new/show/questions";
 import { PollSheets } from "@/new/show/polls";
 import { EpisodeGifSheets } from "@/new/show/react";
 import { TriviaSheets } from "@/new/show/trivia";
+import { ShowOptionsHost } from "@/new/settings/show-options";
 import { WatchingSheets } from "@/new/watching/sheets";
 import { SportsSheets } from "@/new/sports/sheets";
 import { SportLivePage } from "@/new/sports/live-view";
@@ -72,6 +73,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
       {children}
       <CouchSheets />
       <WatchingSheets />
+      <ShowOptionsHost />
       <SportsSheets />
       {/* A sport's live view over any page (docs/PLAN-live-view.md slice 1). */}
       <Suspense fallback={null}>

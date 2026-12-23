@@ -48,9 +48,19 @@ export function markNav(kind: NavKind): number {
   return seq;
 }
 
+/** Your picture carries the move to your page and back (docs/design-round/settings-one-door.md): the one marked `data-me-face` on each
+ *  side is one picture, growing from the corner into the page's head (new.css nd-me). Only between a Home and your page; never with less
+ *  motion asked for. */
+function markFace(from: string, to: string) {
+  const you = (p: string) => p.split("?")[0] === "/settings";
+  const home = (p: string) => p.split("?")[0] === "/home";
+  if (!reducedMotion() && ((home(from) && you(to)) || (you(from) && home(to)))) document.documentElement.dataset.navMe = "";
+}
+
 /** Clears a mark (the Tune in's, once its bumper has gone). */
 export function clearNav(seq: number) {
   if (seq !== navSeq) return;
+  delete document.documentElement.dataset.navMe;
   delete document.documentElement.dataset.nav;
   document.querySelectorAll<HTMLElement>("[data-art]").forEach(unnameArt);
 }
@@ -131,6 +141,7 @@ export function NavLink({ channel, onClick, onPointerDown, onPointerCancel, ...p
           return;
         }
         markNav(navKind(pathname, href, { channel }));
+        markFace(pathname, href);
         navigating();
         replacing = !!props.replace;
         toTop(href);
@@ -297,6 +308,7 @@ export function useNav() {
     back(parent: string, accepts?: (prev: string) => boolean, kind?: NavKind, through?: (path: string) => boolean) {
       const behind = stepsBack((p) => p === parent || !!accepts?.(p), through);
       if (behind) {
+        markFace(pathname, behind.path);
         historyBack(kind ?? navKind(pathname, behind.path), behind.steps);
       } else {
         markNav(kind ?? navKind(pathname, parent));

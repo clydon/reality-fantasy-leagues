@@ -63,6 +63,9 @@ const OTHER_ARCH = ARCH === "arm64" ? "x64" : "arm64";
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- a plain CommonJS script, also run alone (node scripts/cards-engine.js)
 const { engineHash } = require("./scripts/cards-engine.js");
 
+/** Better Auth's session cookie, whichever name it has on http and https. */
+const SESSIONS = ["better-auth.session_token", "__Secure-better-auth.session_token"];
+
 const nextConfig: NextConfig = {
   env: { CARDS_ENGINE: engineHash() },
   // A server build (NEXT_OUTPUT=standalone, scripts/server/build.sh) is one folder with its own server.js and only the node_modules
@@ -112,7 +115,7 @@ const nextConfig: NextConfig = {
   // Here rather than in the page, so it's answered before anything renders; /home checks the session itself. A
   // device without the cookie yet gets there through AuthGate, which asks /api/me (and that sets the cookie).
   async redirects() {
-    return ["better-auth.session_token", "__Secure-better-auth.session_token"].map((session) => ({
+    return SESSIONS.map((session) => ({
       source: "/",
       has: [
         { type: "cookie" as const, key: UI_COOKIE, value: "new" },
@@ -123,10 +126,15 @@ const nextConfig: NextConfig = {
     }));
   },
   async rewrites() {
-    return [
-      { source: "/mock", destination: "/mock/site/index.html" },
-      { source: "/mock/hub", destination: "/mock/site/index.html" },
-    ];
+    return {
+      // Nobody's signed in: the front page (src/lib/server/front.ts), at gameyourshow.com itself. A session that has run out still has its
+      // cookie: the app finds out and sends them there (AuthGate).
+      beforeFiles: [{ source: "/", missing: SESSIONS.map((key) => ({ type: "cookie" as const, key })), destination: "/welcome" }],
+      afterFiles: [
+        { source: "/mock", destination: "/mock/site/index.html" },
+        { source: "/mock/hub", destination: "/mock/site/index.html" },
+      ],
+    };
   },
   // The service worker must never be served from a cache: browsers only pick up a new sw.js when
   // they can fetch it fresh, so a cached copy would pin every installed phone to an old worker.

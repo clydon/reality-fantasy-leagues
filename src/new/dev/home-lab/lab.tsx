@@ -3,13 +3,12 @@
 // The home lab (the hub, round 2, pass A: docs/design-round/hub-r2-*.md): three directions for the couch's hub on the app's real reads
 // and parts. Local development only (its route refuses anything else); no production screen links here or changes.
 //   /home/lab?d=1|2|3|4 (4: the recommendation, 2 with the covers of 3)
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useHome } from "../../data";
 import { useMe } from "../../session";
 import { TopBar } from "../../ui/bars";
 import { NotesBell } from "../../hub/notes";
-import { ProfileSheet } from "../../hub/profile";
 import { CouchPages } from "../../hub/couch-pages";
 import { GuidePage } from "../../hub/guide";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -35,7 +34,6 @@ export function HomeLab({ overlay = null }: { overlay?: Overlay | null }) {
   const { data: home } = useHome();
   const couch = useCurrentCouch(home);
   const { data: hub } = useCouchHub(couch?.id ?? null);
-  const [profile, setProfile] = useState(false);
   const look = usePeopleLook((couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
   const { model, ready } = useHubModel(home, couch, hub);
   const Direction = DIRECTIONS[d] ?? WeekDirection;
@@ -47,10 +45,9 @@ export function HomeLab({ overlay = null }: { overlay?: Overlay | null }) {
   return (
     <div className="pb-16" data-lab={d}>
       <div className={r3 ? "relative z-20 text-white [&_header]:bg-transparent" : ""}>
-      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
+      <TopBar me={me} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
       </div>
       <LookProvider look={look}>{r3 ? settled && <Lab3 d={d} model={model} overlay={overlay!} /> : model && (settled || d === "4") ? <Direction model={model} ready={settled} /> : <FirstHalf d={d} />}</LookProvider>
-      <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <GuidePage home={home} couch={couch} />}
     </div>

@@ -265,11 +265,11 @@ async function newcomer(pool, who) {
       };
       const toasted = async (re, p) => {
         try {
-          await p.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+          await p.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
         } catch {
           /* the text says what came instead */
         }
-        return ((await p.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+        return ((await p.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
       };
       const sheet = (p) => p.locator("[role=dialog][data-open]");
       const sheetGone = (p) => p.locator("[role=dialog][data-open]").first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
@@ -297,17 +297,13 @@ async function newcomer(pool, who) {
       check(true, "and it opens Your couches");
       await page.keyboard.press("Escape");
       await sheetGone(page);
-      // The profile's couch line still opens it too.
-      await page.getByRole("button", { name: "Your profile" }).click();
-      await page.locator("[data-couch-line]").waitFor();
-      check(/ZT Survivor 51/.test(await page.locator("[data-couch-line]").innerText()) && /5 people/.test(await page.locator("[data-couch-line]").innerText()), "the profile's couch line: its name, its show and its people", await page.locator("[data-couch-line]").innerText());
-      await shot("profile", page);
-      await page.locator("[data-couch-line]").click();
+      await page.locator('[data-hub-couch="ZT Survivor 51"]').click();
       await page.locator("[data-couch-switcher]").waitFor();
       // The one shown first, as a card with Couch settings; the others are rows that switch.
       const rows = await page.locator("[data-couch-switcher] [data-couch]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-couch")}${e.hasAttribute("aria-current") ? "*" : ""}`));
       check(rows[0] === "ZT Survivor 51*" && rows.includes("ZT Extra"), "the switcher: the hub's couch first, marked current, then his others", rows.join());
-      check((await page.locator('[data-couch-switcher] [data-couch="ZT Survivor 51"] [data-couch-settings]').count()) === 1, "the current couch's card has Couch settings");
+      check((await page.locator('[data-couch-switcher] [data-couch="ZT Survivor 51"] [data-couch-settings]').count()) === 1, "the current couch's card opens it");
+      check((await page.locator("[data-couch-switcher] [data-couch-invite]").count()) === 1, "and has Invite a friend on it");
       check((await sheet(page).getByText("ZT Survivor 51 details").count()) === 0, "no \"details\" row any more");
       await fits("the switcher", page);
       await shot("switcher", page);
@@ -321,25 +317,31 @@ async function newcomer(pool, who) {
       await sheetGone(page);
       await page.locator('[data-hub-couch="ZT Extra"]').waitFor({ timeout: 10_000 }).catch(() => {});
       check((await page.locator('[data-hub-couch="ZT Extra"]').count()) === 1, "the hub's header follows the switch");
-      await page.getByRole("button", { name: "Your profile" }).click();
-      check(/ZT Extra/.test(await page.locator("[data-couch-line]").innerText()), "the profile follows the switch");
-      await page.locator("[data-couch-line]").click();
+      await page.locator('[data-hub-couch="ZT Extra"]').click();
       await page.locator('[data-couch-switcher] [data-couch="ZT Survivor 51"]').click();
       await toasted(/Switched to ZT Survivor 51/, page);
       await sheetGone(page);
       await page.locator('[data-hub-couch="ZT Survivor 51"]').click();
       await page.locator("[data-couch-switcher] [data-couch-settings]").click();
       await page.locator("[data-couch-details]").waitFor();
-      await page.locator(`[data-invite-code="${code}"]`).waitFor({ timeout: 10_000 }).catch(() => {});
+      await page.waitForFunction((c) => document.querySelector('[data-couch-details] [data-row="code"] [data-row-value]')?.textContent.includes(c), code, { timeout: 10_000 }).catch(() => {});
       const members = await page.locator("[data-couch-details] [data-member]").evaluateAll((els) => els.map((e) => e.getAttribute("data-member")));
-      check(members.length === 5 && members.includes("zt_nd_kat") && members.includes("zt_nd_jordan"), "Couch settings: everyone on it (kat joined, jordan stayed)", members.join());
-      check((await page.locator("[data-couch-details] [data-invite-code]").getAttribute("data-invite-code")) === code, "alex's code on the plate");
+      check(members.length === 5 && members.includes("zt_nd_kat") && members.includes("zt_nd_jordan"), "the couch's sheet: everyone on it (kat joined, jordan stayed)", members.join());
+      check((await page.locator('[data-couch-details] [data-row="code"] [data-row-value]').innerText()).trim() === code, "alex's code on its row");
       check(/ZT Survivor 51/i.test(await page.locator("[data-couch-details] ol").innerText()), "seasons together");
-      check((await sheet(page).getByText("Make someone else the owner").count()) === 1 && (await sheet(page).getByText(/^Hand it on$/).count()) === 0, "the owner's row: Make someone else the owner (not Hand it on)");
-      await fits("a couch's settings", page);
+      check((await page.locator('[data-couch-details] [data-row="owner"]').count()) === 1 && (await page.locator('[data-couch-details] [data-tile="rename"]').count()) === 1, "it's his to run: Rename, and Who runs it");
+      await fits("a couch's sheet", page);
       await shot("details", page);
-      await page.locator("[data-couch-details] [data-invite-code] button").click();
+      // The code itself, to copy, is one tap on: Invite.
+      await page.locator('[data-couch-details] [data-tile="invite"]').click();
+      await page.locator(`[data-invite-code="${code}"]`).waitFor({ timeout: 10_000 });
+      await page.locator("[data-invite-code] button").click();
       check(/Invite code copied/.test(await toasted(/copied/, page)) && (await page.evaluate(() => navigator.clipboard.readText())) === code, "Copy puts the code on the clipboard");
+      await page.keyboard.press("Escape");
+      await sheetGone(page);
+      await page.locator('[data-hub-couch="ZT Survivor 51"]').click();
+      await page.locator("[data-couch-switcher] [data-couch-settings]").click();
+      await page.locator("[data-couch-details]").waitFor();
       await sheet(page).getByText("Leave this couch").click();
       await page.locator("[data-guard-problem]").waitFor({ timeout: 10_000 }).catch(() => {});
       check(/Commissioner/.test(await page.locator("[data-guard-problem]").innerText().catch(() => "")), "leaving it: alex is its games' last Commissioner, so he can't");
@@ -348,8 +350,7 @@ async function newcomer(pool, who) {
       await sheetGone(page);
 
       // ---- starting a couch, then joining one with the code boxes ----
-      await page.getByRole("button", { name: "Your profile" }).click();
-      await page.locator("[data-couch-line]").click();
+      await page.locator('[data-hub-couch="ZT Survivor 51"]').click();
       await page.locator("[data-new-couch]").click();
       await page.locator("[data-couch-name]").fill("ZT Book Club");
       await shot("new-couch", page);
@@ -409,10 +410,10 @@ async function newcomer(pool, who) {
       check((await state("lineup")).settings.joinMode === "open", "and Undo opens it again", (await state("lineup")).settings.joinMode);
       // Members & roles' Invite is gone (settings Round 3a: Who's playing has no Invite; it's the couch's): the ⋯'s below is it.
       await page.goto(`${BASE}/show/${sid}/tonight`);
-      await page.getByRole("button", { name: /Show menu/ }).click();
-      await sheet(page).getByText("Invite a friend").click();
+      await page.locator("[data-show-options]").click();
+      await sheet(page).locator('[data-tile="invite"]').click();
       await sheet(page).locator(`[data-invite-code="${code}"]`).waitFor({ timeout: 10_000 });
-      check(/Invite to ZT Survivor 51/i.test(await sheet(page).innerText()) && /They join ZT Survivor 51 too/i.test(await sheet(page).innerText()), "the show's ⋯ menu: Invite a friend");
+      check(/Invite to ZT Survivor 51/i.test(await sheet(page).innerText()) && /They join ZT Survivor 51 too/i.test(await sheet(page).innerText()), "the show's ⋯: Invite");
       await shot("invite-show", page);
       await page.keyboard.press("Escape");
       await sheetGone(page);

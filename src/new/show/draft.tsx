@@ -3,7 +3,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Settings, Shuffle, Star, Undo2, Users, X } from "lucide-react";
+import { Check, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Shuffle, Star, Undo2, Users, X } from "lucide-react";
+import { OptionsButton } from "../ui/options";
 import { airTime, calm, lockTime, timeOf, ticks } from "../clock";
 import { epName } from "@/lib/game/show-words";
 import { backupsOf as bidBackups, lower, moneyLeft, openingBid, raise, sheetWords, type BidMoney, type BidRow } from "@/lib/game/auction-sheet";
@@ -169,9 +170,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (
-          <button type="button" onClick={() => setSettings(true)} aria-label="Draft settings" data-draft-settings className="grid size-11 place-items-center rounded-[3px]">
-            <Settings className="size-5" aria-hidden />
-          </button>
+          <OptionsButton of="The draft" data-draft-settings onClick={() => setSettings(true)} />
         ) : (
           <span />
         )}

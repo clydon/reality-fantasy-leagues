@@ -144,7 +144,8 @@ function check(ok, what, detail = "") {
       // Round 4 (B4): each game's settings are its own page, Manage this game since settings Round 3a: the gear on the game's
       // bar opens the Override game's (its lock row first).
       await page.goto(`${BASE}/show/${sid}/game/${game}`, { waitUntil: "load" });
-      await page.locator("[data-game-title] [data-game-manage]").click({ timeout: 30000 });
+      await page.locator("[data-game-title] [data-game-menu-open]").click({ timeout: 30000 });
+      await page.locator('[data-game-menu] [data-row="manage"]').click({ timeout: 10000 });
       await page.locator(`[data-game-settings="${game}"]`).waitFor({ timeout: 20000 });
       check(true, "the gear on the game's bar opens its Manage this game");
       await page.locator("[data-settings-lock]").first().waitFor({ timeout: 15000 }).catch(() => {});

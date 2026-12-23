@@ -24,7 +24,7 @@
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em);
 //               page-<key>@<event> opened from one of its games (page-h2h@EJ, or an event's own id: `?on=`, lane 6 part 63)
 //   draft-<key> a world game's draft room (its season's: lane 6 part 59)
-//   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
+//   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the first row of its ⋯)
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
@@ -414,7 +414,7 @@ async function sheetWhole(p, file) {
               : v.startsWith("lineup-") && game(v.slice(7))
               ? { sheet: true, go: (q) => lineupOf(q, v.slice(7)) }
               : v.startsWith("settings-") && game(v.slice(9))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-manage]"))) ? settle(q, 3000) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-menu-open]"))) && (await settle(q, 900), await tapAny(q.locator('[data-game-menu] [data-row="manage"]'))) ? settle(q, 3000) : "none") }
               : v.startsWith("player-") && game(v.slice(7))
               ? { sheet: true, go: async (q) => ((await liveOf(q, v.slice(7), false)) === "none" ? "none" : (await tap(q.locator("[data-players-fold] button").first()), await settle(q, 1500), (await tap(q.locator("[data-player-row]").first())) ? settle(q, 3000) : "none")) }
               : /^scrub-\d+-\d{3,4}$/.test(v)

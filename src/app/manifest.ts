@@ -14,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Game Your Show",
     short_name: "Game Your Show",
-    description: "Draft, score and trash-talk your reality TV fantasy league.",
+    description: "Make a game of anything on TV: any show or sport, with friends or just you.",
     id: "/",
     start_url: "/",
     scope: "/",

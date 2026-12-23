@@ -71,8 +71,8 @@ export function isBackstagePage(v: string): v is BackstagePage {
   return (BACKSTAGE_PAGES as readonly string[]).includes(v);
 }
 
-/** First run's steps: shows, where you are, your account, your people. */
-export const START_STEPS = 4;
+/** First run's steps: what you watch and how far you are, who you are, who with (docs/PLAN-front-door.md part 2). */
+export const START_STEPS = 3;
 
 export const paths = {
   home: "/home",

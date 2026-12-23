@@ -155,10 +155,10 @@ function fullAnswer(prompt) {
     };
     const toasted = async (re) => {
       try {
-        await page.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
-        return (await page.locator("[role=status]").textContent()).trim();
+        await page.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
+        return (await page.locator("[role=status]").last().textContent()).trim();
       } catch {
-        return (await page.locator("[role=status]").textContent().catch(() => "")) || "";
+        return (await page.locator("[role=status]").last().textContent().catch(() => "")) || "";
       }
     };
     const visibleText = () => page.evaluate(() => document.body.innerText);
@@ -172,12 +172,12 @@ function fullAnswer(prompt) {
     // Settings Round 3a retired Backstage: its address is Games you run, and who went home is no runner's job any more (the bot
     // settles every season, C30), so no dot for it and no job; a runner's fix is the episode page's link to Results.
     await page.goto(`${BASE}/show/${sid}/tonight`);
-    await page.getByRole("button", { name: /Show menu/ }).click();
-    await sheet.locator("[data-menu-main]").getByText("Games you run here").waitFor({ timeout: 20000 });
-    check((await page.locator("[data-menu-dot]").count()) === 0, "the ⋯ menu: Games you run here, and no dot for who went home (not a runner's job now)");
+    await page.locator("[data-show-options]").click();
+    await sheet.locator("[data-options-sheet]").getByText("Games you run").waitFor({ timeout: 20000 });
+    check((await page.locator("[data-menu-dot]").count()) === 0, "the ⋯: Games you run, and no dot for who went home (not a runner's job now)");
     await shot("menu");
     // Recent changes sits in the menu itself (settings Round 2: the ⋯ is things to do, with no Everything else).
-    await sheet.locator("[data-menu-main]").getByText("Recent changes").waitFor();
+    await sheet.locator("[data-options-sheet]").getByText("Recent changes").waitFor();
     check(true, "the ⋯ menu: Recent changes is in it");
     await page.goto(`${BASE}/show/${sid}/backstage`);
     await page.locator("[data-games-you-run] [data-settings-row]").first().waitFor({ timeout: 20000 });
@@ -363,8 +363,8 @@ function fullAnswer(prompt) {
     const r = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(r.close);
     await r.page.goto(`${BASE}/show/${sid}/tonight`);
-    await r.page.getByRole("button", { name: /Show menu/ }).click();
-    await r.page.locator("[data-menu-main]").getByText("Recent changes").waitFor();
+    await r.page.locator("[data-show-options]").click();
+    await r.page.locator("[data-options-sheet]").getByText("Recent changes").waitFor();
     check(true, "riley's ⋯ menu has Recent changes");
     const alexErrors = errors.filter((e) => !/Failed to load resource/.test(e)).concat(errors.filter((e) => /Failed to load resource/.test(e)).slice(favicon));
     for (const [who, list] of [["alex", alexErrors], ["sam", s.errors], ["riley", r.errors]]) check(!list.length, `no page errors (${who})`, [...list, ...(who === "alex" ? failed : [])].join(" | "));

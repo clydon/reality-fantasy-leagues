@@ -12,7 +12,7 @@
 // when one is tapped -- see the push/notificationclick handlers at the bottom.
 //
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
-const VERSION = "v4";
+const VERSION = "v5";
 const CACHE = `rfl-offline-${VERSION}`;
 const PRECACHE = ["/offline.html", "/icons/icon-192.png"];
 

@@ -383,7 +383,7 @@ module.exports = (ctx) => {
           expect: "Its page as the players see it, Join first: Riley leads by 1 pt, nobody ringed",
           do: (p) => p.locator("[data-board-open-game]").click(),
           wait: 3500,
-          check: async (p) => /\w+ leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()) && (await p.locator("[data-game-manage]").count()) === 0,
+          check: async (p) => /\w+ leads/.test(await says(p)) && (await tabOn(p, "mine")) && /^Join$/i.test((await p.locator('[data-league-tab-button="mine"]').innerText()).trim()),
         },
         { you: "Phone Back", expect: "The couch's games again", do: back, wait: 1200, check: async (p) => (await p.locator("[data-couch-games]").count()) === 1 },
       ],

@@ -100,7 +100,51 @@ Thien An Nguyen on the desk. [M · redesign]
 - **A sport's reveal** still says "In this episode" and "Episode 14's games": right on `release-5` ("In Week 14", "Week 14's games"). [S · words]
 - **A game at your own pace whose week has been played:** `check-sports-own-pace.js` expects its lineup to stay open until you watch it; the app locks it. One of them is
   wrong. Live today. [S · which is right is a rule]
+- **"This page could not be found" has no way on** (release 4.2, 2026-12-23): Next's own words, dark now, with no Home to tap. Signed in, on an address nothing answers. [S · words and a button]
+- **`preview-trace-check.js`** says fantasy with the redraft change isn't previewable (4.2); what previews load is in the package and loads. Previews are off since the move to Oracle. [S · with previews]
 - **Three checks to mend:** `check-reveal-asks.js` (a refused write), `check-watch-return.js` (Back to Episode 3), `check-new-tour.js` (a copy with a real Saturday Night Live). [S]
+
+**682. One door: what each kind of notification still can't say** (2026-12-23; docs/design-round/settings-one-door.md). The kinds are four lumps:
+"New games and watch alongs" is two or three things, and a sport has no switch of its own for a start, a lead change or a final. The data lover
+in the walk wanted exactly those. Needs a kind per notification in push-core and `notification_prefs`, and a shape that doesn't turn four rows
+into fourteen. [M · notifications, a design first]
+
+**683. Your record, for someone who loves numbers** (the same round; the next thing worth doing on that page). The data lover came for these and
+left without them.
+- **Counted today, and shown:** wins, best finish, each game with your place, how many played and your points, your record against each friend,
+  Couch points by where they came from, predictions you got right, bingo lines (couch-hub.ts CouchHub `games`, `you`, `rankings`).
+- **Counted, not shown across games:** average finish and points by season. Both can be worked out from `games` as the page has it, once it's
+  settled how a place out of 2 weighs against one out of 8.
+- **Not counted anywhere across games:** your best and worst nights (each game knows its own episodes, nothing adds them up), how often a pick is
+  right (`you.called` counts the right ones; the wrong ones aren't kept beside it), and what you've watched.
+- **Sports on their own:** a sport's games sit among the shows' with nothing to tell them apart but the name. The page needs them split first,
+  then wins and losses by league.
+- Every number stops at where you've watched, as the page does now, or a season average gives a result away. [M · a read across games, then the page]
+
+**684. One door: small things left** (the same round):
+- Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
+- The bell isn't on a show's own page, only on Home. [S]
+- A phone keeps its read of your account up to 5 minutes, so a change made on another phone shows late on your page. [S]
+- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. The tour points at it. [watch for it]
+- The redesigned watch along (branch watch-along) moves its sliders; Reddit comments stays on your page and must keep saying the same as it.
+  [when it merges]
+
+**685. Next's own error page follows a light phone.** Light mode is retired everywhere we draw; the page Next shows when ours can't draw at all
+is still white on a phone set to light. [S]
+
+**686. Light mode's leftovers.** `user_settings.appearance` is read by nobody now, and the desk's Studio still has its light tokens. Drop the
+column in a later release than the one that stops reading it, after a backup. [S · cleanup]
+
+**687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
+check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
+`[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
+check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+gone from the app; none has been looked into. With 665. [S each · tooling]
+
+**688. Undo after Archive all may not bring the games back** (2026-12-23). check-game-settings.js archives 57 finished games and taps Undo on the toast:
+20 seconds on they're still archived. The same on 43f750d68, before this round. Not looked into: it may be the app, since every other Undo in
+that check now works. [S · look first]
 
 **680. The live test of 12-22: what it left** (story https://claude.ai/artifact/7cP1tzxEKYFGS5PaJpjByX; the night's note is under 590). In order:
 1. **Pick a few can't be won by picking well:** it asks who has the most and takes three names, so at most one can be right (ties aside), and both games
@@ -130,6 +174,10 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
 - **A game at your own pace ends its reveal on white buttons** (pace-plate.tsx), where every other reveal's one way on is yellow. [XS]
 - **A week's picks read which games had begun by themselves** (answer-points.ts `missedGames`): one more trip in a row on each. [S · speed]
 - **Channels says one line of how you stand,** so the rest of a long one is left out ("Riley needs 29", after "40 points to the finish"). [XS]
+- **A Betting pool's page counts its bets as one question:** "Your answer · 1 question for Cowboys at Giants" under "Everyone answers three questions" (game-page/model.ts reads `sheet.of`, which a bank has at 1 for
+  "place your bets"); the Games sheet says "Place your bets · bank 500". With 705. [XS]
+- **A one-week game's Standings cut a first name past about nine letters** with half the row empty beside it (game-page-parts.tsx SeasonGrid, the names' column at most 108 px). [XS]
+- **A week's picks made from the games' cards** (week-picks.ts) still take one at a time: a second card tapped while the first saves is refused, with a word. On the week's own page each is kept (d919801f4). [S]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - (An answer that couldn't tell counting as one that says it didn't happen: done for new answers, 2026-12-23, PLAN-results-settle.md. The next three are
@@ -1033,6 +1081,20 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 **381. A finished season's show page asks for its last episode's watch-along calls and gets a 409** (GET
 /api/seasons/<id>/watch/6/calls, twice, on Tonight after the finale; seen 2026-12-04 by check-never-left.js). For the calls lane
 (show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
+
+### The front door's leftovers (2026-12-23, branch `front-door`; PLAN-front-door.md)
+
+- **691. The pages before the front page, taken out.** Once the user has chosen: `/welcome/old`, `src/new/welcome/landing.tsx`, `welcome.css`,
+  `src/components/landing` (its `showcase.json` is read by tests/front-door.test.js and names who went when: keep that much), the classic tour's
+  demo season behind it, and `startWith` in way-in.ts. The fallback when the front page's file is taken away (docs/RELEASE-FRONT-DOOR.md) needs
+  something else to show first: `/signin` would do. [S]
+- **692. The first-time tour: keep it behind your picture, or take it out?** It doesn't start by itself any more. Recommended: out, with its practice
+  sheets and stand-in reveal (src/new/tour, some 1,900 lines), after a month in which nobody asks for it. **For the user.** [S to take out]
+- **693. The old checks that walk first run by its old four steps:** check-new-way-in.js, check-new-shell.js, check-new-watching.js,
+  check-new-tour.js, story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
+  search for a show that isn't there, the desk's Who gets in. Move those three in, and let the rest go. [S to M]
+- **694. `GetGoing` in hub/sections.tsx has no caller** (three numbered steps on a new couch; next-thing.tsx took its place). Left in while release 5
+  is being joined, which changes that file. [XS]
 
 ### Fix the stale and flaky checks
 

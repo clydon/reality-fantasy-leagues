@@ -381,7 +381,8 @@ Newest first. The plan or archive section named holds the detail.
   branch's reading at your moment (places.ts `momentsIn`) stays, with 4.2's rules on it: going behind takes back a score you'd asked for on every phone, nothing live had closed opens again (`seenTo`), and what's said of a
   game waits too (push-events.ts `waitingOn`). Its proofs, all passing with the kept cards on: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
   Found on the way: a week's Pick'em lost a pick tapped soon after another (d919801f4, live too: `check-week-picks.js`), and one final buzzed somebody holding scores twice (946714ed8).
-  Then the persona pass (680631260), whose own-pace reveal plays this branch's slides.
+  Then the persona pass (680631260), whose own-pace reveal plays this branch's slides; and release-4.3 (3f93a4657): the front page, a new person's first evening, and one door to your settings, so no gear on any bar
+  here either (a game's ⋯ opens with Manage this game).
   **Next, the main session's:** the long checks, the copies of production (`reveal-copy.js` and `home-copy.js` too), the release.
 - **Release 5, merged and walked** (2026-12-22, branch `release-5`, folder rfl-nba, over release-4's cd158d11d): the redesign to part 20 (3afc867bb), the sports redesign's 65 parts (f6032cf9f) and Play's pictures
   and wall (d26ea5a32) as one. Walked at 390 x 844, the main screens at 667 too; the branches' own checks pass on it (`check-start-a-game.js` stops where it did, at Computer players' controls: 618), on a server that freezes what's shared, with the kept

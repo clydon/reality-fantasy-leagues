@@ -1821,7 +1821,7 @@ export const profileApi = {
     hideSportsScores?: boolean;
     redditSwearing?: boolean;
     redditNamesHidden?: boolean;
-    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
+    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode } | { pause: boolean };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
@@ -1914,6 +1914,9 @@ export function useCatalog(enabled = true) {
  *  TV listings, or one added by name (step 10), is made if it has to be. */
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
+
+/** The animal and colour a new account was made with, waiting to be let in or not. */
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {

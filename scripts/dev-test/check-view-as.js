@@ -71,7 +71,8 @@ function check(ok, what, detail = "") {
     };
     const profile = async () => {
       await page.goto(BASE + "/home");
-      await page.getByRole("button", { name: "Your profile" }).click();
+      await page.locator("[data-you-door]").click();
+      await page.locator("[data-me-card]").waitFor({ timeout: 30000 });
     };
     const start = async (as) => {
       await page.goto(BASE + "/desk");

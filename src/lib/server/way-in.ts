@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { signupModeOf, type SignupMode } from "@/lib/signups";
+import { isFaceChoice } from "@/lib/faces";
+import { isPaletteColour } from "@/lib/people";
 import { frameFor, framedUrl, UNFRAMED } from "@/lib/art-frame";
 import { isApprovedUser, isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { cardArtSql } from "./art-sql";
@@ -171,7 +173,7 @@ const MAX_FOLLOWS = 40;
 /** First run's teams and leagues at most (docs/PLAN-sports-couch.md B3: first run finds teams too, BACKLOG 43). */
 const MAX_TEAMS = 20;
 
-export async function saveFirstRun(user: SessionUser, body: { follows?: unknown; teams?: unknown; ui?: unknown }, listings?: string, sports: { providers?: SportsProvider[] } = {}): Promise<{ saved: number }> {
+export async function saveFirstRun(user: SessionUser, body: { follows?: unknown; teams?: unknown; ui?: unknown; face?: unknown; colour?: unknown }, listings?: string, sports: { providers?: SportsProvider[] } = {}): Promise<{ saved: number }> {
   const follows = Array.isArray(body.follows) ? body.follows : [];
   if (follows.length > MAX_FOLLOWS) throw new HttpError(400, `At most ${MAX_FOLLOWS} shows at once`);
   let saved = 0;
@@ -213,6 +215,13 @@ export async function saveFirstRun(user: SessionUser, body: { follows?: unknown;
       console.error(`[first-run] ${user.id} couldn't follow a team:`, e.message);
     }
   }
+  // Their animal and colour, as they picked them before there was an account (a waiting account's profile is shut: this is its one way in).
+  if (isFaceChoice(body.face) && isPaletteColour(body.colour)) {
+    await pool.query(
+      `INSERT INTO user_settings (user_id, face, colour) VALUES ($1, $2, $3) ON CONFLICT (user_id) DO UPDATE SET face = $2, colour = $3, updated_at = now()`,
+      [user.id, body.face, body.colour]
+    );
+  }
   if (body.ui === "new") {
     await pool.query(
       `INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new', updated_at = now()`,
@@ -229,4 +238,21 @@ export const WAITING = "u.approved = false AND u.banned IS NOT TRUE";
 export async function waitingCount(): Promise<number> {
   const { rows } = await pool.query(`SELECT count(*)::int AS n FROM "user" u WHERE ${WAITING}`);
   return rows[0].n;
+}
+
+/** Whether they're on any couch. */
+export const onACouch = async (userId: string) => !!(await pool.query("SELECT 1 FROM couch_members WHERE user_id = $1 LIMIT 1", [userId])).rowCount;
+
+/** First run's next question for whoever's here (/start): 1 what they watch, 2 who they are, 3 who with; null when each has its answer. */
+export async function nextQuestion(): Promise<1 | 2 | 3 | null> {
+  const { me } = await wayIn();
+  if (!me) return 1;
+  if (!me.username) return 2;
+  if (!me.approved) return 3;
+  const { rows: [r] } = await pool.query(
+    `SELECT EXISTS (SELECT 1 FROM show_follows WHERE user_id = $1 AND following) OR EXISTS (SELECT 1 FROM league_memberships WHERE user_id = $1) AS shows,
+            EXISTS (SELECT 1 FROM couch_members WHERE user_id = $1) AS couch`,
+    [me.id]
+  );
+  return !r.shows ? 1 : !r.couch ? 3 : null;
 }

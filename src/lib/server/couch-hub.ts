@@ -59,6 +59,8 @@ export interface PlayingGame {
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
   of: number;
+  /** Your points in it, in a game counted in points (your record's rows: settings/you-record.tsx); null in any other. */
+  points?: number | null;
   through: number;
   /** Its season has ended, as far as you've seen: the place is where you finished. */
   ended: boolean;
@@ -420,6 +422,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         rank: me && g.rows.length > 1 && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
+        points: me && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
         through: g.through,
         ended: g.ended,
         ownPace: g.ownPace,

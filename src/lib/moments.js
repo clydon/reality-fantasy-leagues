@@ -117,6 +117,8 @@ function pushAllowed(type, disabled, showOff, anyOf, extra) {
   if (RETIRED.has(type)) return false;
   const off = showOffSet(showOff);
   const x = extra || {};
+  // Everything off until morning (notification_prefs.muted's "all"): everything, the reminders and the invites too. It's in the bell.
+  if (x.paused) return false;
   const mo = momentOf(type);
   if (mo && MOMENTS.find((m) => m.id === mo).fixed) return true;
   if (x.muted && mo !== "lineup") return false;
