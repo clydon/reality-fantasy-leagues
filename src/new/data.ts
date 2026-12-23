@@ -787,7 +787,7 @@ const roomUrl = (league: string, couchId: string, rest = "", query: Record<strin
 
 /** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
  *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
-type OnGame = { event: string; clock: number | null; running: boolean };
+type OnGame = { event: string; clock: number | null; running: boolean; /** Live, with the plays as of a moment ago: how the game stands has reached this phone. */ told: boolean };
 const onGame = new Map<string, () => OnGame>();
 /** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
 export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
@@ -822,7 +822,7 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       if (since) Object.assign(query, { since: since.id, at: since.at });
       if (have?.v) query.v = have.v;
       const on = onGame.get(`${league}|${couchId}`)?.();
-      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" });
+      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
       const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
       return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
     },
@@ -2861,12 +2861,14 @@ export function useOnNow(couchId: string | null) {
 
 export const watchApi = {
   /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. */
-  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null) =>
+  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null, heard: number | null = null) =>
     get<WatchRead>(
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
         at: String(Math.floor(at)),
         since: String(Math.floor(since)),
+        // The last answer's own time: what's been said since at a moment already passed comes too.
+        ...(heard !== null ? { heard: String(heard) } : {}),
         ...(open ? { open: "1" } : {}),
         ...(beat ? { beat: "1" } : {}),
         ...(together ? { together: together.id, ...(together.version != null ? { sv: String(together.version) } : {}) } : {}),

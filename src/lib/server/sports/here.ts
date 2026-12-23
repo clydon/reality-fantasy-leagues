@@ -19,18 +19,28 @@ export type HereOn = {
 };
 type Seen = Omit<HereOn, "agoMs"> & { seen: number; left: boolean; asked: number; shares: boolean };
 
-const store = globalThis as unknown as { gysSportsHere?: Map<string, Map<string, Seen>> };
+const store = globalThis as unknown as { gysSportsHere?: Map<string, Map<string, Seen>>; gysToldLive?: Map<string, number> };
 const rooms = (store.gysSportsHere ??= new Map());
+/** When each person last had a game as it stood live, on any phone and couch, wherever they put their clock after. */
+const toldLive = (store.gysToldLive ??= new Map());
 const keyOf = (couchId: string, league: string, event: string) => `${couchId}|${league}|${event}`;
 /** A name and the When I'm watching switch are read again this often. */
 const ASK_MS = 60_000;
 const ROOMS_MOST = 2_000;
+const TOLD_MOST = 5_000;
 
 /** Their phone says they're on it, and hears who else is. */
-export async function hereOn(userId: string, room: { couchId: string; league: string; event: string }, place: { live: boolean; at: number | null; running: boolean }): Promise<HereOn[]> {
+export async function hereOn(userId: string, room: { couchId: string; league: string; event: string }, { told: hasIt, ...place }: { live: boolean; at: number | null; running: boolean; told?: boolean }): Promise<HereOn[]> {
   const now = Date.now();
   const key = keyOf(room.couchId, room.league, room.event);
   if (rooms.size > ROOMS_MOST) for (const [k, r] of rooms) if ([...r.values()].every((x) => now - x.seen > GONE_MS)) rooms.delete(k);
+  if (place.live && hasIt) {
+    const told = `${userId}|${room.event}`;
+    // The latest last, so the oldest is what goes.
+    toldLive.delete(told);
+    toldLive.set(told, now);
+    if (toldLive.size > TOLD_MOST) toldLive.delete(toldLive.keys().next().value!);
+  }
   const here = rooms.get(key) ?? new Map<string, Seen>();
   rooms.set(key, here);
   const was = here.get(userId);
@@ -54,6 +64,9 @@ export function leftHere(userId: string, room: { couchId: string; league: string
   const x = rooms.get(keyOf(room.couchId, room.league, room.event))?.get(userId);
   if (x) x.left = true;
 }
+
+/** When a phone of theirs last had the game as it stands live (ms); 0: never, that this process knows. */
+export const toldTill = (userId: string, event: string): number => toldLive.get(`${userId}|${event}`) ?? 0;
 
 /** Whether someone heard from `agoMs` ago is still on it. */
 export const stillOn = (agoMs: number) => agoMs < PRESENT_MS;
