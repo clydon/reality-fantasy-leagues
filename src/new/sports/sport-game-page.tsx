@@ -92,12 +92,18 @@ export function PickStatsOf({ seasonId, episode, league, couchId, g, onStats }: 
   return ev ? <PickStatsAt league={league} event={ev.event} couchId={couchId} g={g} onStats={onStats} /> : null;
 }
 
-function PickStatsAt({ league, event, couchId, g, onStats }: { league: string; event: string; couchId: string | null; g: GameView; onStats: (s: PickStats | null) => void }) {
+/** The same for everyone's picks in a game that names players (one-matchup.tsx: who picked whom, each one's number so far). */
+export function NamedStatsOf(p: { league: string; event: string; couchId: string | null; g: GameView; onStats: (s: PickStats | null) => void }) {
+  return <PickStatsAt {...p} all />;
+}
+
+function PickStatsAt({ league, event, couchId, g, onStats, all = false }: { league: string; event: string; couchId: string | null; g: GameView; onStats: (s: PickStats | null) => void; all?: boolean }) {
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   const couch = useMatchupCouch(couchId, league, event).data;
   const mine = couch?.games.find((x) => x.leagueId === g.leagueId) ?? null;
-  const named = namedOf(mine?.named ?? null, g);
+  const theirs = mine?.named ? [...new Set([...mine.named.mine.map((x) => x.id), ...mine.named.picks.flatMap((x) => x.ids)])] : [];
+  const named = namedOf(mine?.named && all ? { ...mine.named, mine: theirs.map((id) => mine.named!.mine.find((x) => x.id === id) ?? { id, name: "", photo: null }) } : (mine?.named ?? null), g);
   let stats: PickStats | null = null;
   if (game && named && game.status !== "pre") {
     const st = game.stateAt(Infinity);
