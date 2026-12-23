@@ -998,7 +998,7 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
       )}
       {(about || (next && loading)) && (
         <p data-reveal-about className="type-head mt-2.5 [text-wrap:balance]">
-          {about}
+          {about}{" "}
           {next && loading && <span className={`${about ? "ml-2.5" : ""} text-row font-normal text-white/80 ${pulse}`}>Loading…</span>}
         </p>
       )}

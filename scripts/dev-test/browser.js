@@ -62,6 +62,7 @@ function findChrome() {
 // (check-new-tour.js).
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
+// SIGN_IN_RETRY=1: a production server's sign-in limit (three every ten seconds) is waited out, for a check that signs in often.
 // `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
 // `quiet` (what open gives back): waits until the page's own reads are in, and none has gone out for half a second. `patient: true`: every click
 // waits for that first. A phone that kept a page shows it at once and asks again behind it, and a tap on something new in the third of a second
@@ -98,7 +99,12 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     const cookie = await sessionOf(user, pass);
     await context.addCookies(cookie.split("; ").map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: BASE })));
   } else if (user) {
-    const r = await context.request.post(BASE + "/api/auth/sign-in/username", { data: { username: user, password: pass }, headers: { origin: BASE } });
+    const ask = () => context.request.post(BASE + "/api/auth/sign-in/username", { data: { username: user, password: pass }, headers: { origin: BASE } });
+    let r = await ask();
+    for (let i = 0; process.env.SIGN_IN_RETRY && r.status() === 429 && i < 8; i++) {
+      await new Promise((ok) => setTimeout(ok, 2500 * (i + 1)));
+      r = await ask();
+    }
     if (!r.ok()) throw new Error("sign-in failed: " + r.status() + " " + (await r.text()));
   }
   const page = await context.newPage();
@@ -157,7 +163,7 @@ function patientOn(page, quiet) {
 //   const { status, body } = await sam.call("PUT", `/api/leagues/${id}/waivers/claims`, { pickupIds: [] });
 // `headers` go with every call (a check's stand-in bot: { "x-gys-bot": bot.url }, fake-bot.js).
 async function api({ user, pass, headers = {}, keep = false }) {
-  const cookie = keep ? await sessionOf(user, pass) : await signIn(user, pass, { retry: false });
+  const cookie = keep ? await sessionOf(user, pass) : await signIn(user, pass, { retry: !!process.env.SIGN_IN_RETRY });
   async function call(method, url, body) {
     const res = await fetch(BASE + url, {
       method,
