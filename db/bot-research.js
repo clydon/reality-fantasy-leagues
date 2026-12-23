@@ -64,6 +64,10 @@
 // An episode looked up already can be asked again (0154, the maker's scoring: docs/PLAN-maker-scoring.md step 5): "missing"
 // asks only the questions its stored answers have nothing for, "full" the whole checklist; either is filled into the stored
 // answers, and what's filed as the bot's answer is that merged whole, so nothing it said before counts as taken back.
+//
+// The clock's own look-up of an episode nobody asked about (src/lib/server/watched-results.ts, 2026-12-22: a show somebody watches with
+// blank pages): the same full research, planned there from what's missing and never here (planRuns doesn't know of it), run by runJob
+// as slot 'watched', one try each. Whether its answer may go in is asked before anything's stored (send.mayFile).
 const Air = require("../src/lib/game/air-schedule.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
@@ -130,6 +134,8 @@ const CARD_SLOT = "card";
 const ASKED_SLOT = "asked";
 const ASKED_TRIES = 2;
 const ASKED_RETRY_MS = 2 * MIN;
+// The clock's own look-ups' run rows (kind 'full') carry this one (watched-results.ts): one try each, hours and days apart.
+const WATCHED_SLOT = "watched";
 // What a full research answer's people are counted by while it's written (each person's entry has a name): its progress.
 const PEOPLE_PATTERN = '"name"\\s*:';
 
@@ -724,6 +730,29 @@ function nextRunAt({ schedule, episodes = {}, since, airTimes, episodeMinutes = 
   return best === null ? null : new Date(best);
 }
 
+/**
+ * When a season's own schedule next asks about one episode's results (who went home, or everything), or null when it won't: its research
+ * is off, the season's over, or those runs are done or have had their tries. `season`: loadSeasonForJob's; `history`: its runs;
+ * `usual`: our usual (usualSchedule), for a season with no schedule of its own. The clock's own look-ups (watched-results.ts) leave an
+ * episode to a schedule that still means to ask. Pure.
+ */
+function resultsAhead(season, episode, history, now, usual = DEFAULT_SCHEDULE) {
+  if (!season.bot_research_on || !SeasonClock.isSeasonLive(season, now)) return null;
+  const results = (list) => list.filter((r) => r.kind === "quick" || r.kind === "full");
+  const own = normalizeEpisodes(season.bot_research_episodes)[episode];
+  const when = nextRunAt({
+    schedule: results(normalizeSchedule(season.bot_research_schedule, usual)),
+    episodes: own ? { [episode]: results(own) } : {},
+    since: season.bot_research_since ? new Date(season.bot_research_since) : null,
+    airTimes: episodeAirTimes(season).filter((e) => e.episode === episode),
+    episodeMinutes: episodeMinutesOf(season),
+    history,
+    now,
+    tz: season.air_tz,
+  });
+  return when && SeasonClock.isSeasonLive(season, when) ? when : null;
+}
+
 // ---------- the quick check ----------
 
 /** The quick check's prompt: who left, and the headline, in a small fixed JSON shape. */
@@ -1048,6 +1077,15 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       return finish(true, "Nothing new to ask: its answers have every question already", { only: [], live: null });
     }
     const { answer } = await ask(prompt, { progress: progressFor(castCount), use: { ladder } });
+    // Every question "unknown" is a try that failed, asked again like any other: filed, it was read as nobody going home. (Asked only
+    // what's new, "unknown" is the answer.)
+    if (!only && Research.isBlankAnswer(answer)) return finish(false, `Nothing found about Episode ${episode} yet: the answer couldn't tell about anybody`, null);
+    // The clock's own look-up: read with nothing stored first, for whether it may still go in.
+    if (slot === WATCHED_SLOT && send && send.mayFile && !dry) {
+      const read = await Research.researchFromPaste(pool, season.slug, season.season_number, episode, answer, { structured: true, dry: true, via: "bot", checkEpisode: true });
+      const may = await send.mayFile({ seasonId: season.id, episode, run: read });
+      if (!may.file) return finish(may.ok, may.message, null);
+    }
     const { rows: prior } = await pool.query(
       "SELECT 1 FROM episode_research WHERE show_id=$1 AND season_number=$2 AND episode_number=$3 AND source = 'combined'",
       [season.show_id, season.season_number, episode]
@@ -1104,8 +1142,9 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       // doesn't take back everything it didn't ask, and it replaces the bot's earlier answers (which weren't asked what's
       // new, so would otherwise count as saying it didn't happen).
       const replaces = slot === ASKED_SLOT && again;
-      const filed = replaces ? { ...run, submitted: run.payload } : run;
-      const sent = await send.full({ seasonId: season.id, episode, run: filed, source: kind === "tiebreak" ? "tiebreak" : "autopilot", ...(replaces ? { replaces } : {}) });
+      // The clock's own look-up is the merged whole too, but takes nothing back: what was said before still counts beside it.
+      const filed = again && (replaces || slot === WATCHED_SLOT) ? { ...run, submitted: run.payload } : run;
+      const sent = await send.full({ seasonId: season.id, episode, run: filed, source: kind === "tiebreak" ? "tiebreak" : "autopilot", ...(replaces ? { replaces } : {}), ...(slot === WATCHED_SLOT ? { reached: true } : {}) });
       const lead = kind === "tiebreak" ? "Tie-break: " : "";
       return finish(true, `${lead}${sent.count} of ${sent.facts} result(s) in every league${again ? " (the stored answers merged too)" : ""}${moments ? `. ${moments.line}` : ""}${calls ? `. ${calls.line}` : ""}`, { ...result, submission: sent.researchId, live: sent.count });
     }
@@ -1239,6 +1278,7 @@ module.exports = {
   normalizeSchedule,
   dueRuns,
   nextRunAt,
+  resultsAhead,
   nextTryAt,
   buildQuickPrompt,
   buildSchedulePrompt,
@@ -1260,6 +1300,7 @@ module.exports = {
   SEASON_BINGO_SLOT,
   ASKED_SLOT,
   ASKED_TRIES,
+  WATCHED_SLOT,
   CARD_SLOT,
   cardNext,
   planCards,

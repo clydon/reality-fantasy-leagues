@@ -11,6 +11,8 @@
 // A server for each, on its own copy (scripts/restore-leagues.js), pushes, AI keys, the bot and outside services blank. It writes to both copies, which
 // are dropped after: restore_ databases on this machine only. Prints seasons, episodes, kinds and counts, never a name. Exits 1 when --b's copy
 // moved where --a's didn't, or on a failure (what a decision moves on --a, the older build, is told and never one).
+//
+// bot-clock-through.js takes its two looks and what moved between them (whole, moved, none, say).
 "use strict";
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
@@ -58,21 +60,23 @@ async function side(spec) {
     return JSON.parse(t);
   };
   const settle = () => post("/api/desk/settle-again");
-  const whole = async () => {
-    const rows = await q(`SELECT d.id, s.slug || ' ' || ss.season_number AS season, d.episode_number AS ep, d.kind, d.status, d.fact_status, to_jsonb(d) - 'created_at' - 'decided_at' AS r
-                            FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id JOIN shows s ON s.id = ss.show_id`);
-    const flags = await q("SELECT to_jsonb(f) AS r FROM fact_disputes f ORDER BY id");
-    const games = (await q("SELECT id, state FROM leagues WHERE deleted_at IS NULL ORDER BY id")).map((l) => {
-      const state = S.migrateLeagueState(l.state);
-      return { id: l.id, state: JSON.stringify(plain(l.state)), totals: S.computeScores(state).map((q) => `${q.playerId} ${Math.round(q.total * 100) / 100}`).join() };
-    });
-    return { rows: new Map(rows.map((r) => [r.id, { ...r, r: text(r.r) }])), flags: text(flags.map((f) => f.r)), games: new Map(games.map((g) => [g.id, g])) };
-  };
   const end = async () => {
     await pool.query("DELETE FROM session WHERE token = $1", [token]);
     await pool.end();
   };
-  return { q, post, settle, whole, end };
+  return { q, post, settle, whole: () => whole(q), end };
+}
+
+/** Everything results reach, as it stands: every result, flag and game's state and totals. `q`: a query on the copy, its rows. */
+async function whole(q) {
+  const rows = await q(`SELECT d.id, s.slug || ' ' || ss.season_number AS season, d.episode_number AS ep, d.kind, d.status, d.fact_status, to_jsonb(d) - 'created_at' - 'decided_at' AS r
+                          FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id JOIN shows s ON s.id = ss.show_id`);
+  const flags = await q("SELECT to_jsonb(f) AS r FROM fact_disputes f ORDER BY id");
+  const games = (await q("SELECT id, state FROM leagues WHERE deleted_at IS NULL ORDER BY id")).map((l) => {
+    const state = S.migrateLeagueState(l.state);
+    return { id: l.id, state: JSON.stringify(plain(l.state)), totals: S.computeScores(state).map((q) => `${q.playerId} ${Math.round(q.total * 100) / 100}`).join() };
+  });
+  return { rows: new Map(rows.map((r) => [r.id, { ...r, r: text(r.r) }])), flags: text(flags.map((f) => f.r)), games: new Map(games.map((g) => [g.id, g])) };
 }
 
 /** What moved between two looks: a line an episode and kind of move, the games whose state or totals did. */
@@ -95,7 +99,9 @@ const say = (name, m) => {
   for (const [k, n] of Object.entries(m.lines).sort()) console.log(`         ${n} x ${k}`);
 };
 
-(async () => {
+module.exports = { whole, moved, none, say };
+
+if (require.main === module) (async () => {
   const A = await side(arg("a"));
   const B = await side(arg("b"));
   try {

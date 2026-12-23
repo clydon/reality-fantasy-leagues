@@ -78,6 +78,22 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
+- **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
+  moment it doesn't report counts against it, "no" and "unknown" alike (fact-status.ts coversFact, settleFact). In the backup of 2026-12-22,
+  of 746 moments the answers settled out (nobody decided them), 183 are out only because the other answer said "unknown": Below Deck 13 23 of
+  115 (18 of them Episode 2's), Survivor 51 6 of 38, The Challenge 42 47 of 187, The Traitors 5 81 of 350 (44 are Episode 3's), The Traitors 3
+  26 of 56 (all Episode 1's; 672 has those). To fix: keep in each new answer's `covers` what it couldn't tell, a person's moments, and have it
+  say nothing of those; only for answers from then on, or games already scored would move. More would stand on one answer, and a split that
+  only a tie-break settles now would go. [M · changes how results settle, so the user's to decide]
+- **While the clock looks one up, Fill in what happened's card says "We'll tell you as each one comes in"** (src/new/show/recaps.tsx), and it
+  tells nobody: they never asked. It shows only while one's going. [S · words]
+- **The Inbox has no tag of its own for one it couldn't find:** it wears "Research", the tag a missing run wears (src/new/desk). [S]
+- **Home says nothing while a show gets ready:** the poster's no-signal card and its Getting ready tag (getting-ready.tsx NoSignal) went with
+  the posters; its band (hub/bands.tsx) has neither. The show's own page still says it. [S · with the hub's redesign]
+- **A write-up isn't in the clock's `next` until its episode has ended** (episode-recaps.ts recapPlans plans only what's aired), so when nothing
+  else calls it comes with the next check-in, up to six hours on, where it's meant to come two hours after. [S]
+
 **672. Release 4's checks: what they noticed and left** (2026-12-22; docs/RELEASE-4.md). None held it, and the first four are live today:
 - **A finale with many people runs off the reveal:** The Challenge 42's has nine, and the last two's names are under the progress bars at 390 x 844
   (reveal.tsx VoteCards). Five won, and one is shown as the winner with the others "2nd" to "5th". [S · design]

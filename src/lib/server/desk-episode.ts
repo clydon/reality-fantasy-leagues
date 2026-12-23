@@ -1,3 +1,4 @@
+import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import { calledIn, whoIs } from "@/lib/game/formats/cast-listed.js";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
@@ -6,7 +7,8 @@ import { holdingFact, ledger, snapshotDisagreements } from "@/lib/game/holdings"
 import { seasonCastProperties } from "./cast-props";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import type { FactStatus } from "@/lib/game/fact-status";
-import { buildPasteImportPrompt, researchFromPaste, researchItems } from "@db/episode-research.js";
+import { QUICK_DOUBTS } from "@/lib/game/results-changes";
+import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste, researchItems } from "@db/episode-research.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { feedsFor } from "@/lib/game/sources/index.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -339,13 +341,15 @@ function answerOf(s: SubRow, me: string, tz: string, now: Date, facts: number): 
   // "On its schedule" until 2026-11-20, which hid where the season's 2026-11-16 splits came from.
   if (s.source === "catchup") return { id: s.id, kind: "bot", title: "Our bot, the catch-up", line: `The catch-up · ${results} · ${at}`, detail: `The catch-up: every aired episode asked again once, for what the show gained to research.${took}` };
   const now_ = s.slot === "now";
+  // Asked by the clock with nobody's schedule behind it (watched-results.ts).
+  const how = s.slot === "watched" ? "By itself, for someone watching" : "On its schedule";
   const by = s.asked_by ? (s.asked_by === me ? "you" : s.asked_name) : null;
   return {
     id: s.id,
     kind: "bot",
     title: "Our bot",
-    line: `${now_ ? `Run now${by ? `, by ${by}` : ""}` : "On its schedule"} · ${results} · ${at}`,
-    detail: `${now_ ? `Run now${by ? `, by ${by}` : ""}.` : "On its schedule."} ChatGPT answered.${took}`,
+    line: `${now_ ? `Run now${by ? `, by ${by}` : ""}` : how} · ${results} · ${at}`,
+    detail: `${now_ ? `Run now${by ? `, by ${by}` : ""}` : how}. ChatGPT answered.${took}`,
   };
 }
 
@@ -724,6 +728,7 @@ export async function episodeQuestion(id: string, nIn: unknown): Promise<{ promp
 /** Reads a pasted answer the way our bot's is read (structured JSON, checked against the episode), as the facts it reports. */
 async function readPaste(s: SeasonRow, n: number, answer: unknown, confirmed: boolean, dry: boolean) {
   if (typeof answer !== "string" || !answer.trim()) throw new HttpError(400, "Paste the AI's answer first.");
+  if (isBlankAnswer(answer)) throw new HttpError(400, QUICK_DOUBTS["not-found"]);
   const { rows: prior } = await pool.query("SELECT 1 FROM episode_research WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source = 'combined'", [
     s.show_id,
     s.season_number,
@@ -742,7 +747,8 @@ async function readPaste(s: SeasonRow, n: number, answer: unknown, confirmed: bo
   const items = await researchItems(pool, s.id, run, run.submitted);
   const facts: SubmittedFact[] = withNobodyOut(
     items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources })),
-    run.format as { exitMethods?: string[] }
+    run.format as { exitMethods?: string[] },
+    saysNobodyLeft(run.submitted)
   );
   return { run, facts };
 }

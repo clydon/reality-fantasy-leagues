@@ -114,10 +114,11 @@ function fullAnswer(prompt, edit = null) {
   return { n, text: `${fence}json\n${JSON.stringify(a)}\n${fence}` };
 }
 
-/** The recaps' answer: a line for each episode asked about. */
+/** The recaps' answer: a line for each episode asked about, that names who went (one that names nobody in the cast is another show's:
+ *  episode-recaps.ts aboutOthers). */
 function recapAnswer(prompt) {
   const ns = [...prompt.matchAll(/^- Episode (\d+)/gm)].map((m) => Number(m[1]));
-  return JSON.stringify({ episodes: ns.map((n) => ({ number: n, summary: `Night ${n} at the castle: someone was murdered.` })) });
+  return JSON.stringify({ episodes: ns.map((n) => ({ number: n, summary: `Night ${n} at the castle: ${OUT[n] ?? CAST[4]} was murdered.` })) });
 }
 
 /** The stand-in bot's answer to any of the show's questions (a check wraps it for failures and its own questions). */

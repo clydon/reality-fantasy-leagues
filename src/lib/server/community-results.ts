@@ -9,13 +9,14 @@ import { seasonFormat } from "@db/season-rule-changes.js";
 import { firstDecided, hadResultsBy, isExitKind, settleEpisode, sourcesLine, type Covers, type Decided, type DecisionChange, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
 import type { LeagueState } from "@/lib/game/types";
 import { questionsGame } from "@/lib/game/game-spec/schema.js";
+import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { logChange } from "./change-log";
 import { requireCouch } from "./couches";
 import { pool, HttpError } from "./db";
 import { seenThrough } from "./guard";
 import { finalAtOf, seasonSchedules } from "./schedule";
-import { syncSeasonLeagues } from "./season-decisions";
+import { syncSeasonLeagues, type SyncOptions } from "./season-decisions";
 import { refuseTestPlayer } from "./test-players";
 
 // Results from everyone (docs/PLAN-new-design.md step 6b; db/migrations/0112). Facts are shared per season, one
@@ -73,12 +74,13 @@ const lockKey = (seasonId: string, episode: number) => `facts:${seasonId}:${epis
 export const lockEpisode = (client: PoolClient, seasonId: string, episode: number) => client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey(seasonId, episode)]);
 
 /**
- * A full answer's facts, with "nobody went home" when it names nobody who left (step 6c): a full answer speaks for every
- * kind of result, so its silence about exits is an answer, and it's what lets an episode with no elimination settle. Only
- * for a show people leave (its format has ways out).
+ * A full answer's facts, with "nobody went home" when it says so (step 6c): it's what lets an episode with no elimination settle.
+ * Only for a show people leave (its format has ways out). `saysSo`: a full answer's own word (formats/answer-says.js saysNobodyLeft), never
+ * its naming nobody: one that couldn't tell said nothing of the kind (until 2026-12-22 that was filed as nobody going home). A
+ * link from ChatGPT carries it as a code of its own.
  */
-export function withNobodyOut(facts: SubmittedFact[], format: { exitMethods?: string[] } | null | undefined): SubmittedFact[] {
-  if (!format?.exitMethods?.length || facts.some((f) => f.kind === "elimination")) return facts;
+export function withNobodyOut(facts: SubmittedFact[], format: { exitMethods?: string[] } | null | undefined, saysSo: boolean): SubmittedFact[] {
+  if (!saysSo || !format?.exitMethods?.length || facts.some((f) => f.kind === "elimination")) return facts;
   return [...facts, { kind: "noexit", castawayName: "", confidence: "high" }];
 }
 
@@ -492,17 +494,20 @@ export async function settleNow(seasonId: string, episode: number, before?: (cli
 
 /**
  * Sends an answer: files it, settles the episode, and brings every league on the season in line. `log` is the line the
- * sender's couch gets in Recent changes (its Undo takes the answer back). Returns how many of the couch's games changed.
+ * sender's couch gets in Recent changes (its Undo takes the answer back). `reached`: only people who have come to the episode are told
+ * (SyncOptions). Returns how many of the couch's games changed.
  */
 export async function sendResults(
   input: SubmitInput,
-  log: { kind: string; text: (count: number) => string; detail?: Record<string, unknown> }
+  log: { kind: string; text: (count: number) => string; detail?: Record<string, unknown> },
+  { reached }: Pick<SyncOptions, "reached"> = {}
 ): Promise<{ researchId: string; batch: string; games: number; leagues: number; settled: Settled; facts: string[]; count: number }> {
   const sent = await submit(input);
   const { rows } = await pool.query("SELECT count(*)::int AS n FROM season_decisions WHERE id = ANY($1::uuid[]) AND status = 'accepted'", [sent.facts]);
   const count: number = rows[0].n;
   const batch = crypto.randomUUID();
   const synced = await syncSeasonLeagues(input.seasonId, input.userId, {
+    reached,
     log: {
       kind: log.kind,
       text: log.text(count),
@@ -563,7 +568,8 @@ export async function restageSeason(seasonId: string, fromEpisode: number, actor
         s.id,
         withNobodyOut(
           read.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources })),
-          format
+          format,
+          saysNobodyLeft(s.payload)
         )
       );
     }

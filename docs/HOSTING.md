@@ -351,6 +351,7 @@ scales up under load). So what matters is how often something wakes it, not how 
 | Getting it ready (2026-11-01, migration 0160: every show someone adds) | up to three bot asks per show added, in a row after Add's answer (a brand-new show's how it works ~1-2 min and its cast ~1 min, else just the cast; then one recap ask for every aired episode, ~1-3 min), then that season's results one episode at a time on the clock as above (only for a show nobody plays). A run cut off by the 300 s limit, or with the bot away, is carried on by the open page or the clock (`next` counts it; tried again after 30 s, 3 min after a failure, 2 min while the bot's away; 3 tries a step) | a few minutes awake per show added, plus its results' catch-up; nothing once it's done |
 | The catch-up (2026-11-16, migration 0441, branch `cast-props`: the four shows on the app, once) | about 10 bot asks a season (its rulebook check, its cast, one full research per aired episode), one a clock call after research and Getting it ready, each episode tried in a rolled-back transaction first (a few seconds) | a few hours once, spread over the clock; nothing after |
 | What a season's people go by (2026-12-22, migration 0494: every season of a show someone follows or plays) | one clock call, twice in a season's life, when nothing else was due: two bot questions of 40 to 75 s, once its cast is in (none if the cast came with its own answer) and once more after its second episode's results. A bot that's away is tried 4 times over about 31 hours, then left. The day it's released, once: 5 seasons, 10 questions, a call every 5 minutes for about 25 | ~0 (a few minutes a season) |
+| Results nobody asked for (2026-12-22, no migration: every aired episode of a show somebody watches or plays; `src/lib/server/watched-results.ts`) | one full research question an episode (about 2.5 min), on the clock behind everything above, one a call and back to back when several are due. When: twelve hours after an episode ends, on a season nobody plays; two days after, on one somebody plays, only with no results from anyone; once more the next morning (9 AM where it airs) for one where it found nothing but that nobody left. One it can't find is asked again after 6 hours, a day and three days, then left to the desk's Inbox. At most 40 in 24 hours, only for people seen in the app in the last 14 days, only our own bot. The day it's released, once: about seven (under half an hour) | ~0.15 a season being watched that nobody plays (an episode a week, ~3 min and the 5 idle after) |
 | The listings job (new design, step 11 part 2) | none of its own: it runs after a bot clock call that ran no bot job, which had woken the database already; ~10-30 s of queries once a day | ~0 (a backstop Vercel cron, if ever needed, ~0.6) |
 | Finished games' card columns let go (PLAN-settle-once step 3, BACKLOG 511; branch `cards`, not released) | none of its own: once a day on the app server, right after a look's making kept cards (and once after each start), one UPDATE setting `game_cards.view` to null on final cards made over 30 days ago (12 to 35 KB each) | ~0 |
 | Bot research clock, before (a call every 2 min) | around the clock | ~180 (over the allowance) |
@@ -1086,6 +1087,8 @@ times Hobby's). Polling is the first thing growth hits; see Levers.
 **Bot capacity:** each episode needs a quick check (usually 2-4 tries of ~48 s) and two full runs (~2 min each),
 so about 5-8 minutes of bot time per show per episode, one at a time. Ten shows ending at the same hour would
 push the last one's results about an hour back; a second bot (the PC fallback, or a second free VM) halves that.
+A show watched and not played adds one full question an episode, the morning after (2026-12-22, What uses each limit); a week with ten
+such shows is about 25 minutes of it, behind everything a person or a schedule asked for.
 One tap (new design, step 6c) adds one question per tap: who went home (~48 s) or the full results (~2 min). Results
 are shared per season, so an episode needs at most one of each from any couch (a second tap joins the one running),
 unless a dispute asks again: the tie-break run (step 6c part 2, off until switched on) is one more full question for an
@@ -1199,6 +1202,17 @@ never handles it: the user does the reset and the pasting.
   - After the start: `[cards] warmed after the start: 58 cards made (58 kept), 1 people's marks, in 20.6 s, 0 failed`. The app holds 273 MB, the machine has 535 MB free.
   - **Look the next day:** Neon's compute hours; `[timing]` lines for a show's pages against release 3's (PLAN-speed.md expects a third of the wait on Tonight and Games, half on Home); `select * from season_name_asks` (a row a season with `done_at`).
   - A complete backup reads about 4 MB more from Neon (60 tables more).
+- **2026-12-22, branch `watched-results` (not released yet, no migration): our bot looks up every aired episode's results by itself** for
+  a show somebody watches or plays (`src/lib/server/watched-results.ts`; What uses each limit has when and how many). Before, results came
+  in when a show was added, on a season's own schedule, or when someone tapped, and an episode asked twice in vain was given up for good.
+  - What the clock asks, in order: scheduled research and what a person asked for, a fix, Getting it ready, the catch-up, write-ups, **then
+    these**, then what a season's people go by. A look-up is answered as `job`, so the bot's machine calls again at once while more are due;
+    each is a run in `bot_research_runs` (slot `watched`), which is all that's kept of it: what's due is worked out from that.
+  - `next` is never in the past now, whatever a job answers (route.ts `nextOf`). Working out what's due is 14 queries (0.2 s on a PC with
+    the backup's seasons), twice a clock call and once each time the desk's Inbox is read; nothing polls.
+  - An answer that says "unknown" to everything is a failed try, whoever asked (it was filed as "nobody went home").
+  - **Look the next day:** `select started_at, episode_number, ok, message from bot_research_runs where slot = 'watched' order by 1`, and the
+    machine's log: no call every 5 minutes with nothing run.
 - **2026-12-22, scripts only (run by hand from a PC, nothing on the server):** backups hold 60 tables they had missed, secret roles and
   every sports score among them, and a test fails for a new table nobody listed (Backups, above). A backup reads about 4 MB more from Neon.
 - **2026-12-22 (released 8:26 PM, release 4): our bot looks up what a show calls its people** ("Kilby" for Danny Kilby; `src/lib/server/goes-by.ts`,

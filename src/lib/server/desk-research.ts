@@ -202,6 +202,7 @@ function triesOf(slot: string, kind: string): string {
   if (slot === "now") return "Run now asks once: Try again asks again.";
   if (slot === "tap") return "A One tap tries twice, two minutes apart.";
   if (slot === "asked") return "Asked for by someone filling in what happened: two tries, two minutes apart.";
+  if (slot === "watched") return "Asked by itself, for someone watching: again after 6 hours, a day and three days if it isn't found.";
   if (kind === "quick") return "On its schedule, who went home is asked every 5 minutes for half an hour, then every 15, for up to 3 hours.";
   return "A run on the schedule tries three times, 20 minutes apart.";
 }
@@ -280,9 +281,11 @@ function runView(r: RunRow, tz: string, now: Date): ResearchRun {
         ? `Run now${r.who ? `, by ${r.who}` : ""}`
         : r.slot === "asked"
           ? "Fill in what happened"
-          : r.slot === "tiebreak"
-            ? "A tie-break"
-            : "On its schedule";
+          : r.slot === "watched"
+            ? "By itself, for someone watching"
+            : r.slot === "tiebreak"
+              ? "A tie-break"
+              : "On its schedule";
   // A run cut off mid-ask stays marked running in the table: it reads as failed (nothing closes those rows).
   const ok = r.ok === null && r.stale ? false : r.ok;
   const p = ok === null ? progressOf(r.kind, r.progress) : null;

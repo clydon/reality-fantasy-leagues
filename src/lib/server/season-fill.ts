@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { showWords } from "@/lib/game/show-words";
-import { EXPECT_MS, FILL_STEPS, stepAction, stepsShown, tileState, type FillFacts, type FillStep, type StepState, type TileState } from "@/lib/season-fill";
+import { EXPECT_MS, FILL_STEPS, stepAction, stepsShown, tileIn, tileState, type FillFacts, type FillStep, type StepState, type TileState } from "@/lib/season-fill";
 import { askBotStatus, tellBotClock } from "./ask-bot";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, HttpError } from "./db";
@@ -11,7 +11,7 @@ import { castByItself, castPastedByItself, castQuestion } from "./desk-cast-page
 import { mayFill, pasteRecaps, recapPromptFor, recapsByItself, recapsMissing } from "./episode-recaps";
 import { autoMake, makePrompt, pasteMake } from "./make-game";
 import { notifyReady } from "./push-events";
-import { askResults, resultsResearch } from "./research-asks";
+import { askResults, notFound, resultsResearch } from "./research-asks";
 import { isTvmaze } from "./listings";
 import { latestEnded, seasonSchedules } from "./schedule";
 import { fillCastPhotos } from "./show-art";
@@ -171,8 +171,9 @@ async function photos(seasonId: string, base: string): Promise<void> {
 }
 
 /**
- * Everything's in (the job's done, and no episode's results are still to come): whoever added it is told, once (notifyReady),
- * in place of a notification an episode. Called as a run ends and as each asked episode's run ends (cron/bot-research).
+ * The job's done, and no episode's results still have their turn to come: whoever added it is told, once (notifyReady), in place of a
+ * notification an episode, how many are in. One our bot couldn't find comes in later, by itself (watched-results.ts), with no more said.
+ * Called as a run ends and as each asked episode's run ends (cron/bot-research).
  */
 export async function tellReady(seasonId: string): Promise<void> {
   const { rows } = await pool.query(
@@ -183,8 +184,8 @@ export async function tellReady(seasonId: string): Promise<void> {
     [seasonId]
   );
   if (!rows[0]) return;
-  const aired = rows[0].episodes ? latestEnded((await seasonSchedules([seasonId])).get(seasonId)) : 0;
-  notifyReady({ userId: rows[0].started_by, seasonId, episodes: aired });
+  const episodes = rows[0].episodes ? (await fillState(seasonId)).episodes : [];
+  notifyReady({ userId: rows[0].started_by, seasonId, episodes: episodes.length, full: episodes.filter((e) => e.in).length });
 }
 
 /** Every job that's all in and nobody's been told about (an episode given up after its tries ends without its own run's call):
@@ -269,8 +270,8 @@ export interface FillState {
   steps: { key: FillStep; state: StepState }[];
   /** The cast once it's in. */
   cast: { count: number; faces: { name: string; photo: string | null }[] };
-  /** Each aired episode's tile, when the episodes are looked up. */
-  episodes: { number: number; state: TileState }[];
+  /** Each aired episode's tile, when the episodes are looked up, and whether it's in (lib/season-fill.ts tileIn). */
+  episodes: { number: number; state: TileState; in: boolean }[];
   message: string | null;
   /** A brand-new show's answer needs a person: Make it a game shows the review. */
   needsLook: boolean;
@@ -302,12 +303,13 @@ export async function fillState(seasonId: string): Promise<FillState> {
   };
   const none: FillState = { seasonId, ...show, status: "none", asking: false, due: false, away: false, step: null, steps: [], cast: { count: 0, faces: [] }, episodes: [], message: null, needsLook: false, since: null, expectMs: null, phase: null, resultsLeft: 0, now: null, v: "none" };
   if (!row) return none;
-  const [f, { rows: cast }, { rows: sums }, { rows: recapAsk }, results] = await Promise.all([
+  const [f, { rows: cast }, { rows: sums }, { rows: recapAsk }, results, lost] = await Promise.all([
     factsOf(seasonId, row),
     pool.query("SELECT name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
     pool.query("SELECT number FROM season_episodes WHERE season_id = $1 AND summary IS NOT NULL", [seasonId]),
     pool.query("SELECT asking_at FROM episode_fills WHERE season_id = $1", [seasonId]),
     resultsResearch(seasonId),
+    notFound(seasonId),
   ]);
   const summed = new Set(sums.map((s) => s.number as number));
   const recapAsking = !!recapAsk[0]?.asking_at && Date.now() - new Date(recapAsk[0].asking_at).getTime() < ASK_STALE_MS;
@@ -315,16 +317,16 @@ export async function fillState(seasonId: string): Promise<FillState> {
   const step = await shownStep(row, f);
   const settled = !!row.done_at || !!row.stuck_at;
   const tiles = f.episodes
-    ? Array.from({ length: f.aired }, (_, i) => i + 1).map((n) => ({
-        number: n,
-        state: tileState({
+    ? Array.from({ length: f.aired }, (_, i) => i + 1).map((n) => {
+        const state = tileState({
           summary: summed.has(n),
           recapAsking,
           results: !!results,
           ask: results?.now?.episode === n ? "asking" : (asks.get(n) ?? null),
           settled,
-        }),
-      }))
+        });
+        return { number: n, state, in: tileIn(state, { results: !!results, notFound: lost.includes(n) }) };
+      })
     : [];
   const resultsGoing = [...asks.values()].some((s) => s === "waiting" || s === "asking");
   const status: FillState["status"] = row.stuck_at ? "stuck" : !row.done_at || resultsGoing ? "going" : "done";
