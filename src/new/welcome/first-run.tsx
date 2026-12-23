@@ -14,7 +14,7 @@ import { GROUP, PICKED, ROW, Radio } from "../couch/gallery-bold/parts";
 import { JoinCouchSheet, sendInvite } from "../couch/couch-sheets";
 import { putAway } from "../hub/next-thing";
 import { useNav } from "../nav";
-import { paths, START_STEPS } from "../routes";
+import { paths, START_GAME, START_STEPS } from "../routes";
 import { Avatar } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
@@ -27,13 +27,14 @@ import { pickKey, SportsCard, SportsRows, useRankedSports, useTeamSearch, type P
 import { TeamMark, teamBg } from "../sports/parts";
 import { CheckEmail, Field } from "./account";
 import { FarChoices, farOf } from "./how-far";
+import { FirstGame, firstShow } from "./first-game";
 import { firstRunChanged, forgetFirstRun, useFirstRun, useHydrated } from "./hooks";
 import { WhoForm } from "./you";
 
-// A new person's first evening (/start/1..3, docs/PLAN-front-door.md part 2): three questions, any of them skippable, each kept as it's
-// answered. 1 What do you watch, and how far are you (asked at the foot as each show's picked: it's what keeps it unspoiled); 2 Who are
+// A new person's first evening (/start/1..4, docs/PLAN-front-door.md part 2): three questions, any of them skippable, each kept as it's
+// answered (and a fourth once there's a couch). 1 What do you watch, and how far are you (asked at the foot as each show's picked: it's what keeps it unspoiled); 2 Who are
 // you: a name and an animal, brought along from gameyourshow.com/play, and the account that keeps them; 3 Who with: a link to send, a code
-// to say, a code of theirs, or just you. Then Home, which has something on it and asks the one next thing itself (hub/next-thing.tsx).
+// to say, a code of theirs, or just you; 4 with a couch made, a first game on it (first-game.tsx). Then Home, which has something on it and asks the one next thing itself (hub/next-thing.tsx).
 // Until there's an account the picks wait on this device (way-in.ts); after, everything's on the server, so any phone goes on from what
 // isn't answered yet (the page asks for that: app/(new)/start).
 // An account still waiting to get in (early access: the desk's Who gets in) answers two questions at step 3 (which shows it would make a
@@ -57,6 +58,8 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
   const byId = useMemo(() => new Map((catalog ?? []).map((s) => [s.seasonId, s])), [catalog]);
   const chosen = picks.picked.filter((id) => byId.has(id) || !!picks.extra?.[id]);
   const { run } = useAction();
+  // Nobody waiting to get in is asked for a game.
+  const steps = (way.me ? way.me.approved : way.signups === "open") ? START_GAME : START_STEPS;
   /** From step 1: saved now for somebody signed in (they may have come back to it from Home), kept on the phone for anybody else. */
   const goOn = () => {
     if (!way.me) return nav.push(paths.start(2));
@@ -72,11 +75,11 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
   return (
     <div className="flex min-h-dvh flex-col px-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))]" data-first-run={step}>
       <header className="-mx-1.5 flex h-14 items-center gap-3 pt-[env(safe-area-inset-top,0px)]">
-        {step < START_STEPS || way.me?.approved ? (
+        {step !== START_STEPS || way.me?.approved ? (
           <button
             type="button"
             aria-label="Back"
-            onClick={() => (step === START_STEPS ? nav.back(paths.start(1)) : step > 1 ? nav.back(paths.start(step - 1)) : way.me ? nav.back(paths.home) : window.location.assign(paths.welcome))}
+            onClick={() => (step === START_GAME ? nav.back(paths.home) : step === START_STEPS ? nav.back(paths.start(1)) : step > 1 ? nav.back(paths.start(step - 1)) : way.me ? nav.back(paths.home) : window.location.assign(paths.welcome))}
             className="grid size-11 place-items-center rounded-[3px]"
           >
             <ChevronLeft className="size-5" aria-hidden />
@@ -84,8 +87,8 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
         ) : (
           <span className="w-11" />
         )}
-        <div className="flex flex-1 gap-1.5" role="img" aria-label={`${step} of ${START_STEPS}`}>
-          {Array.from({ length: START_STEPS }, (_, i) => (
+        <div className="flex flex-1 gap-1.5" role="img" aria-label={`${step} of ${steps}`}>
+          {Array.from({ length: steps }, (_, i) => (
             <i key={i} className={`h-1 flex-1 rounded-full ${i < step ? "bg-foreground" : "bg-secondary"}`} />
           ))}
         </div>
@@ -94,6 +97,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
       {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} />}
       {step === 2 && <WhoAreYou way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
       {step === START_STEPS && way.me && <WhoWith way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
+      {step === START_GAME && way.me && <FirstGame me={way.me} Heading={Heading} Foot={Foot} />}
     </div>
   );
 }
@@ -544,7 +548,7 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
           </button>
         </div>
       ) : (
-        <SendThem me={me} onCode={() => setJoining(true)} onNext={(alone) => (alone && putAway("people"), nav.push(paths.home))} />
+        <SendThem me={me} onCode={() => setJoining(true)} onNext={(alone, play) => (alone && putAway("people"), nav.push(play ? paths.start(START_GAME) : paths.home))} />
       )}
       <JoinCouchSheet open={joining} onOpenChange={(o) => !o && setJoining(false)} />
     </>
@@ -553,7 +557,7 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
 
 /** Four seats, yours taken: a link that fills them. The couch is made as the link's sent, so nobody has one they didn't ask for; its code is
  *  there to read out, and whoever comes in while you're looking sits down. */
-function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode: () => void; onNext: (alone: boolean) => void }) {
+function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode: () => void; onNext: (alone: boolean, play: boolean) => void }) {
   const [name, setName] = useState(couchFor(me.name));
   const [naming, setNaming] = useState(false);
   const [couch, setMade] = useState<{ id: string; name: string; code: string } | null>(null);
@@ -567,6 +571,8 @@ function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode
   const here = (couch && home?.couches.find((c) => c.id === couch.id)?.members) || [];
   const others = here.filter((x) => x.userId !== me.id);
   const seats = Math.max(4, others.length + 2);
+  // A game can be asked for next: a show of theirs one can be made on.
+  const play = !!couch && !!firstShow(home?.shows ?? []);
   const send = () =>
     run(async () => {
       let c = couch;
@@ -622,8 +628,8 @@ function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode
         </button>
       )}
       <Foot>
-        <Btn tone={couch ? "must" : "optional"} wide className={`h-14 ${couch ? "text-body" : ""}`} data-choice="solo" onClick={() => onNext(!couch)}>
-          {couch ? "On to my shows" : "Just me for now"}
+        <Btn tone={couch ? "must" : "optional"} wide className={`h-14 ${couch ? "text-body" : ""}`} data-choice="solo" onClick={() => onNext(!couch, play)}>
+          {play ? "Next" : couch ? "On to my shows" : "Just me for now"}
         </Btn>
       </Foot>
       <Sheet open={naming} onOpenChange={setNaming} title="Name your couch" subtitle="Your group, for everything you watch">

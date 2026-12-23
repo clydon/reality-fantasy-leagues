@@ -131,3 +131,21 @@ export function askWords(a: FirstAsk, ep: string, people: string, still: string)
   const q = a.ask.replace(/:\s*over or under.*$/i, "");
   return /[?.!]$/.test(q) ? q : /\?/.test(q) ? `${q}.` : `${q}?`;
 }
+
+const listed = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** What the maker's move says and the one thing that's next, for the view after it (made.tsx). `get`: how the game's people are got, for one
+ *  with no move one person makes alone; `when`: until when the move can change; `question`: the card's. */
+export function madeSaid(o: { ask: FirstAsk | null; get: { by?: string; order?: string; own?: string }; ep: string; when: string; still: string; question: string; cast: boolean; ownPace: boolean; moved: { people: { first: string }[]; word: string | null } | null }): { said: string; next: string } {
+  const { ask, get, ep, moved } = o;
+  if (!moved || !ask) {
+    if (get.by !== "draft") return { said: "Your game’s made.", next: o.cast ? `Your first move is on its page. It starts with ${ep}.` : `It starts with ${ep}.` };
+    if (get.order === "draw") return { said: "Your game’s made.", next: "Get your people in first: everyone’s dealt theirs at the same time." };
+    if (get.own === "shared") return { said: "Your game’s made.", next: `Pick your team on its page before you watch ${ep}.` };
+    return { said: "Your game’s made. Next, the draft.", next: "Everyone picks together, so get your people in first." };
+  }
+  const who = moved.people.map((c) => c.first);
+  if (ask.kind === "pick") return { said: ask.stays ? `You said ${listed(who)}${who.length > 1 ? " are" : "’s"} still ${o.still} after ${ep}.` : `${listed(who)} scores for you in ${ep}.`, next: ask.stays || !o.ownPace ? o.when : `Watch ${ep} when you like, then see what they made.` };
+  if (ask.kind === "team") return { said: "That’s your team.", next: ask.starts ? `${listed(who.slice(0, ask.starts))} play first, in ${ep}. Swap them any time before you watch.` : `They score for you from ${ep}.` };
+  return { said: `${o.question.replace(/^([^?]*\?).*$/, "$1")} You said ${who[0] ?? moved.word ?? ""}.`, next: ask.more ? `${ask.more === 1 ? "One more question is" : `${ask.more} more questions are`} on the game’s page.` : ask.once ? "The end of the season settles it." : o.when };
+}

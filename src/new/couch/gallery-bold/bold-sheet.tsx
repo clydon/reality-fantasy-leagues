@@ -57,7 +57,7 @@ import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/spor
 import { sportOf } from "@/lib/sports";
 import { failWords } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
-import { askWords, byEpisode, firstAsk, readyGames, sharedDraft, whyWords } from "../ready/ready";
+import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft, whyWords } from "../ready/ready";
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
 import { Replay } from "../../play/replay";
@@ -522,18 +522,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const ep = epAt(g);
     const airs = input.listed.find((e) => e.number === g.span.from);
     const when = input.ownPace ? `Watch ${ep} when you like, then see if you were right.` : airs?.airAt ? `${ep} airs ${lockWords(airs.airAt)}. Change it until then.` : `Change it until ${ep} airs.`;
-    if (!moved || !ask) {
-      // No move one person makes alone: the one true thing that's next, by how you get what you play with.
-      const get = (gm.expand(g.spec).get ?? {}) as { by?: string; order?: string; own?: string };
-      if (get.by !== "draft") return { said: "Your game’s made.", next: people.length ? `Your first move is on its page. It starts with ${ep}.` : `It starts with ${ep}.` };
-      if (get.order === "draw") return { said: "Your game’s made.", next: "Get your people in first: everyone’s dealt theirs at the same time." };
-      if (get.own === "shared") return { said: "Your game’s made.", next: `Pick your team on its page before you watch ${ep}.` };
-      return { said: "Your game’s made. Next, the draft.", next: "Everyone picks together, so get your people in first." };
-    }
-    const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-    if (ask.kind === "pick") return { said: ask.stays ? `You said ${list(moved.people.map((c) => c.first))}${moved.people.length > 1 ? " are" : "’s"} still ${o.stillWord} after ${ep}.` : `${list(moved.people.map((c) => c.first))} scores for you in ${ep}.`, next: ask.stays || !input.ownPace ? when : `Watch ${ep} when you like, then see what they made.` };
-    if (ask.kind === "team") return { said: "That’s your team.", next: ask.starts ? `${list(moved.people.slice(0, ask.starts).map((c) => c.first))} play first, in ${ep}. Swap them any time before you watch.` : `They score for you from ${ep}.` };
-    return { said: `${questionOf(g.spec, g.span).replace(/^([^?]*\?).*$/, "$1")} You said ${moved.people[0]?.first ?? moved.word ?? ""}.`, next: ask.more ? `${ask.more === 1 ? "One more question is" : `${ask.more} more questions are`} on the game’s page.` : ask.once ? "The end of the season settles it." : when };
+    return madeSaid({ ask, get: (gm.expand(g.spec).get ?? {}) as { by?: string; order?: string; own?: string }, ep, when, still: o.stillWord, question: questionOf(g.spec, g.span), cast: people.length > 0, ownPace: input.ownPace, moved });
   };
   /** Start, from anywhere: a game with a first move of its own goes to it (the move starts it: one start, never two), any other starts. */
   const begin = (g: Game, extra: Record<string, unknown> = {}) => {

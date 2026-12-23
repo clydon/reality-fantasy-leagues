@@ -73,6 +73,8 @@ export function isBackstagePage(v: string): v is BackstagePage {
 
 /** First run's steps: what you watch and how far you are, who you are, who with (docs/PLAN-front-door.md part 2). */
 export const START_STEPS = 3;
+/** And one more for somebody whose couch is made: a first game on it (welcome/first-game.tsx). */
+export const START_GAME = 4;
 
 export const paths = {
   home: "/home",
