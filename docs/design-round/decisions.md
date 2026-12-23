@@ -5964,3 +5964,21 @@ one check on the renders, one batch).
 - **A computer is its own animal with a robot at its corner,** and "computer" beside its name in a list.
 - **"No points in the 1st quarter",** never "They got to 0 together, 13 short".
 - **40 seconds for a question in a game that's over,** and the mouse or the focus on it stops its time.
+
+## 2026-12-23 · An answer that couldn't tell says nothing, in new answers only
+
+The user, about 12:20 AM: "yes, make the couldn't tell change for new episodes only." What it had been put as: an answer that couldn't tell would stop
+counting against a moment, for new episodes only, so no score they've already seen would change.
+[PLAN-results-settle.md](../PLAN-results-settle.md), "An answer that couldn't tell".
+- **Kept with each answer as it comes in, never worked out later.** One from before has nothing kept and counts as it always did, so there's no date in
+  the code and nothing settled can move.
+- **One answer that says it is still one source,** in the games as one look always was. A couldn't-tell doesn't back it up.
+- **Two looks since that couldn't find what only one says keep it out** (the lane's call, on the numbers: a third of those were wrong, one in eight of
+  the rest). A second voice brings it in.
+- **Who went home, who won, nobody going home and who became a Traitor keep today's bar.**
+- **A split the tie-break couldn't settle either is out, as today,** not left on the desk.
+- **Nobody's told, and no word changes,** but the desk's reason for a result that's out with nobody saying it didn't happen: "Out of every game: not enough
+  answers say it happened".
+
+Checks: tsc, eslint, the unit set, check-couldnt-tell, replay-answers and settle-copy on a copy of 2026-12-22's backup, bot-clock-through,
+check-watched-results.

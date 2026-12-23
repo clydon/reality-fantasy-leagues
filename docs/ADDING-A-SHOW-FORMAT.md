@@ -117,7 +117,8 @@ as two halves, put together by `defineFormat` (`formats/define.js`):
 
 A rule that has to look across people (who went home decides who voted with the majority) or at roles
 on both sides of an event is a named built-in from `formats/rules.js`'s `BUILT_INS`, given its own
-params. If none fits, add a built-in there rather than a new kind of condition.
+params. If none fits, add a built-in there rather than a new kind of condition (with its `could`: what an answer that couldn't
+tell leaves open).
 
 `traitors.js` shows the optional pieces:
 - `roles`: secret roles, recorded as season decisions.

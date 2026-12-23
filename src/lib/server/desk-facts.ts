@@ -87,7 +87,7 @@ export async function deskFact(id: string): Promise<DeskFact> {
     [id, d.show_id, d.season_number, d.episode_number]
   );
   const name = d.applied?.castawayName || d.castaway_name;
-  const speaks = (s: (typeof subs)[number]) => s.yes || (!!s.covers && coversFact(s.covers, { kind: d.kind, castawayName: name }));
+  const speaks = (s: (typeof subs)[number]) => s.yes || (!!s.covers && coversFact(s.covers, { kind: d.kind, castawayName: name, eventType: d.event_type }));
   const source = (s: (typeof subs)[number]): DeskSource => ({
     who: s.who ?? SOURCE[s.source] ?? "The bot",
     couch: s.couch,

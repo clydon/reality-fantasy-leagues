@@ -167,6 +167,13 @@ export function researchItems(
   payload: unknown
 ): Promise<ResearchItem[]>;
 
+/** What a full answer says nothing of (fact-status.ts Moments): the moments it was asked about at all, and by person those it couldn't tell. */
+export function researchSilence(
+  run: { castNames: string[]; episodeNumber: number; format: unknown; called?: Record<string, string> },
+  payload: unknown,
+  people?: string[]
+): { asked: string[]; unsure: Record<string, string[]> };
+
 /**
  * Takes the research pasted for one episode back out: the shared stored answers and every staged
  * result only research proposed (decided ones, and ones the wiki also reported, stay). No league changes.

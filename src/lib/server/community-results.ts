@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
-import { researchItems } from "@db/episode-research.js";
+import { researchItems, researchSilence } from "@db/episode-research.js";
 import { canonicalName, OF_A_FIX, seasonCastState } from "@db/season-decisions.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { firstDecided, hadResultsBy, isExitKind, settleEpisode, sourcesLine, type Covers, type Decided, type DecisionChange, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
@@ -69,6 +69,14 @@ export interface Settled {
   changed: string[];
 }
 
+/** What a full answer speaks for: everyone it was asked about and every kind of result, with the moments it couldn't tell kept (fact-status.ts), so it says
+ *  nothing of those. `payload`: what the answer says, as it's filed. */
+export const fullCovers = (run: { castNames: string[]; episodeNumber: number; format: unknown; called?: Record<string, string> }, payload: unknown): Covers => ({
+  people: run.castNames,
+  kinds: null,
+  moments: researchSilence(run, payload),
+});
+
 const lockKey = (seasonId: string, episode: number) => `facts:${seasonId}:${episode}`;
 /** One writer at a time on an episode's results, in the caller's transaction. */
 export const lockEpisode = (client: PoolClient, seasonId: string, episode: number) => client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey(seasonId, episode)]);
@@ -120,13 +128,16 @@ export async function submitIn(client: PoolClient, input: SubmitInput): Promise<
   {
     await lockEpisode(client, input.seasonId, input.episode);
     const key = await seasonKey(client, input.seasonId);
+    let covers = input.covers;
     if (input.replaces) {
-      await client.query(
+      const { rows: gone } = await client.query<{ covers: Covers | null }>(
         `UPDATE episode_research SET withdrawn_at = now()
           WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source = $4 AND source <> 'combined' AND withdrawn_at IS NULL
-            AND submitted_by IS NOT DISTINCT FROM $5 AND couch_id IS NOT DISTINCT FROM $6`,
+            AND submitted_by IS NOT DISTINCT FROM $5 AND couch_id IS NOT DISTINCT FROM $6 RETURNING covers`,
         [key.showId, key.season, input.episode, input.source, input.userId, input.couchId]
       );
+      // In the place of an answer from before what one couldn't tell was kept, it counts as that one did, or a result settled by it could move.
+      if (gone.some((g) => g.covers && !("only" in g.covers) && g.covers.kinds === null && !g.covers.moments) && !("only" in covers)) covers = { people: covers.people, kinds: covers.kinds };
     }
     const { rows } = await client.query(
       `INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance, source, submitted_by, couch_id, covers)
@@ -140,7 +151,7 @@ export async function submitIn(client: PoolClient, input: SubmitInput): Promise<
         input.source,
         input.userId,
         input.couchId,
-        JSON.stringify(input.covers),
+        JSON.stringify(covers),
       ]
     );
     const researchId: string = rows[0].id;
@@ -412,6 +423,7 @@ async function inputsFor(db: Db, seasonId: string, key: { showId: string; season
     kind: f.kind,
     castawayName: f.castaway_name,
     method: f.method,
+    eventType: f.event_type,
     live: f.status === "accepted",
     factStatus: f.fact_status,
     locked: f.locked,
@@ -550,8 +562,8 @@ export async function withdrawResults(researchId: string, couchId: string | null
  */
 export async function restageSeason(seasonId: string, fromEpisode: number, actorId: string | null): Promise<{ episodes: number[]; answers: number }> {
   // Full answers only (they cover every kind of result): a quick check, the bot's included, says only who went home.
-  const { rows: subs } = await pool.query<{ id: string; episode_number: number; payload: unknown; show_id: string; season_number: number }>(
-    `SELECT er.id, er.episode_number, er.payload, er.show_id, er.season_number FROM episode_research er
+  const { rows: subs } = await pool.query<{ id: string; episode_number: number; payload: unknown; covers: Exclude<Covers, { only: true }>; show_id: string; season_number: number }>(
+    `SELECT er.id, er.episode_number, er.payload, er.covers, er.show_id, er.season_number FROM episode_research er
        JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
       WHERE ss.id = $1 AND er.episode_number >= $2 AND er.withdrawn_at IS NULL AND er.source IN ('paste', 'bot', 'autopilot', 'tiebreak')
         AND er.covers IS NOT NULL AND NOT (er.covers ? 'only') AND jsonb_typeof(er.covers->'kinds') = 'null'
@@ -578,6 +590,9 @@ export async function restageSeason(seasonId: string, fromEpisode: number, actor
         await client.query("DELETE FROM fact_sources WHERE research_id = $1", [id]);
         await fileFacts(client, seasonId, n, id, facts);
       }
+      // What each couldn't tell, by the same rules; an answer from before that was kept still has none.
+      for (const s of subs.filter((x) => x.episode_number === n && x.covers.moments))
+        await client.query("UPDATE episode_research SET covers = $2::jsonb WHERE id = $1", [s.id, JSON.stringify(fullCovers({ castNames: s.covers.people, episodeNumber: n, format }, s.payload))]);
     });
   }
   if (episodes.length) await syncSeasonLeagues(seasonId, actorId);
@@ -703,7 +718,7 @@ export async function settleWhatIf(
         const existing = byIdentity.get(k) ?? null;
         const source = { researchId: id, method: one.method ?? "", confidence: one.confidence ?? "high" };
         if (existing) ins.find((f) => f.id === existing)!.sources.push(source);
-        else ins.push({ id: `new:${added.length}`, kind: one.kind, castawayName: name, method: one.method ?? "", live: false, factStatus: null, locked: false, sources: [source], flags: [] });
+        else ins.push({ id: `new:${added.length}`, kind: one.kind, castawayName: name, method: one.method ?? "", eventType: one.eventType ?? "", live: false, factStatus: null, locked: false, sources: [source], flags: [] });
         added.push({ fact: { ...one, castawayName: name }, existing, id: existing ?? `new:${added.length}` });
       }
     }
