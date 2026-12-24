@@ -440,11 +440,11 @@ function check(ok, what, detail = "") {
       await fits("Cast");
       await shoot("cast-faces");
       await page.locator("[data-cast]").first().click();
-      await page.locator("[data-person-page]").waitFor({ timeout: 20_000 });
+      await page.locator("[data-face-card]").waitFor({ timeout: 20_000 });
       await page.waitForTimeout(400);
       check(true, "a face opens their page");
       await page.screenshot({ path: path.join(out, "cast-person.png") });
-      await page.locator("[data-back]").click();
+      await page.goBack();
       await page.locator('[data-two-way="stats"]').click();
       await page.locator('[data-every-stat="home"]').waitFor({ timeout: 20_000 });
       check(true, "Stats switches in");

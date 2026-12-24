@@ -427,8 +427,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check((await pg.locator("[data-read-only-bar]").count()) === 1, "under the Read-only plate still");
     await shot("08c-stat");
     await pg.locator("[data-total], [data-grid-row]").first().click();
-    await pg.locator('[data-door="person"]').click();
-    await pg.waitForSelector("[data-person-page]", { timeout: 15000 });
+    await pg.waitForSelector("[data-face-card]", { timeout: 15000 });
     await shot("08d-person");
     await wide("a person's page");
     await pg.locator("[data-back]").click();

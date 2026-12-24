@@ -2,7 +2,7 @@
 
 > **Status (2026-12-23): drawn, and yes from the user.** Story: https://claude.ai/artifact/HPkW364WLvwMoh4MaZyQJX · to tap through: https://claude.ai/artifact/BZaW52YxLzSw3JCUsFeM7g.
 > **Yes, 2026-12-23, about 10:45 PM**, with five more shows to see first; being built since, nothing live before they've looked.
-> Branch `one-face` (over `structure-audit`). The card: `src/new/face/{model.ts,card.tsx}` and `Sheet`'s `clear`. The lab: `src/new/dev/face-lab/`, drawn with no server by `scripts/dev-test/face-lab-static.js`, checked by `face-lab-shots.js`.
+> Built on branch `one-face`: "As built", below. The lab: `src/new/dev/face-lab/`, drawn with no server by `scripts/dev-test/face-lab-static.js`, checked by `face-lab-shots.js`.
 
 **The user:** "I generally agree with #4 #7. Especially 4 for consistency and predictability."
 **The aim:** whatever face you tap, wherever, the same card with the same parts in the same order, so after two taps you know where everything is.
@@ -83,7 +83,26 @@ The Amazing Race 39 (Leg 6), Below Deck 13 and The Challenge 42 (Episode 4 each)
 **Needs from the app:** The Amazing Race's cast is 26 people where its rulebook has teams of two (`cast.unit: "pairs"`), and a first name is the first word ("Ali" for "Ali & Joanna"); a full order's places (`decides: "fullOrder"`) are kept only as first and last.
 **Not met:** a jury, a way back won, a season of partners (Cutthroat is three teams).
 
-## To build, once the user says yes
+## As built (2026-12-23, on `one-face`; not live until the user has looked at the five shows)
+
+- **The card** is `src/new/face`: `model.ts` (what it says about somebody on a show; pure), `athlete.ts` (the same card for a sport's player; pure), `card.tsx` (how it looks). Change those two or three to change the card everywhere.
+  `face.tsx` asks for what it needs (`ShowFace`, `AthleteFace`); the head is there on the tap, from what the face already had.
+- **Three ways to open it, one card:** `openFace(seasonId, name, from)` over any of a show's screens (`face-host.tsx`); `{ kind: "cast" }` as a level of a game's own sheets (`show/game-sheets.tsx`); `Peek`, the i on a face where a tap picks, with the picking button in its foot.
+  `from` is what was tapped: `{ night, game, stat, votes }`. It's open and marked where it always is.
+- **Gone:** the castaway's sheet, the athlete's, a league's player sheet, the picks' person sheet, a person's page, their night, a stat's spot. `/cast/people/<name>` goes to `/cast?who=<name>`: Castaways with their card over it, and Back closes the card first. Side by side keeps its page.
+- **Fix it:** "Not right? Fix it" under the open night goes to that episode with their card over it, where each moment is a tap. It says "Looked up by AI" there, as their night did.
+- **The check:** `tests/one-face.test.js` with `tests/helpers/face-taps.js`. It reads every face inside something tappable and follows the tap, through props and state, to the card, to an i beside it, or to neither. Neither fails, unless it's on the list there with its reason.
+  It found what the table above missed: a lineup's rows and tiles, a sport's lineup and its swaps, both lists of backups, who outlasts whom, a sport's plain list, Free agency; and an auction's teams, where a face opened
+  its bids and never the person (now the card, with "See every bid" in its foot).
+
+**Decided in the build:**
+- **The reveal's slides stay as they were:** a face on a slide opens nothing. The card would say how the night ended before the slides do.
+- "In your games" is the reader's own games. The old sheet listed games on the couch they aren't in, with nothing of theirs to say.
+- A row that's one button (a lineup, a backup, a swap) has the i on its small face: `<Peek at="left-0 size-11">`.
+- No i: where somebody says who did something (scoring a night, fixing a moment), a call with seconds on it, a trivia answer, a pair or a tribe, the runner's own tools, somebody's first pick from an invite. The list and the reasons are in the test.
+- An athlete has no Compare (there's no page for two of them) and no Fix.
+
+## The build order (done, 1 to 6)
 
 1. **The reads.** `castCard` is pure over what the app already asks for: the season's stats, every stat, the couch's games. One hook fetches them, shows the head at once from what the face already has, and fills the rest. `athleteCard` the same over a league's reads (`world.ts`'s is the shape, not the code).
 2. **One door:** `openFace(who, from, choose?)` from a provider at the show's and the league's root. Every door in the table calls it; then the seven go, and their files.

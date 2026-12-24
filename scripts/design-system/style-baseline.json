@@ -97,7 +97,7 @@
   },
   "src/new/couch/gallery-bold/own-moments.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/couch/gallery-bold/parts.tsx": {
@@ -580,11 +580,6 @@
       "count": 3
     }
   },
-  "src/new/show/cast-sheet.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 9
-    }
-  },
   "src/new/show/cast.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 5
@@ -618,7 +613,7 @@
   },
   "src/new/show/dock.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 21
+      "count": 19
     },
     "design-system/waited-write": {
       "count": 1
@@ -968,15 +963,15 @@
   },
   "src/new/show/watch-along.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 19
+      "count": 15
     },
     "design-system/waited-write": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/show/watch-overview.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 16
+      "count": 14
     }
   },
   "src/new/show/whats-on.tsx": {
@@ -1058,7 +1053,7 @@
   },
   "src/new/sports/live-view.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     },
     "design-system/waited-write": {
       "count": 1
@@ -1237,19 +1232,9 @@
       "count": 1
     }
   },
-  "src/new/stats/lineup-stats.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
-    }
-  },
-  "src/new/stats/player-sheet.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
-    }
-  },
   "src/new/stats/show-pick.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 7
+      "count": 4
     }
   },
   "src/new/stats/span-range.tsx": {
@@ -1259,7 +1244,7 @@
   },
   "src/new/stats/sport-pick.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
+      "count": 1
     }
   },
   "src/new/stats/stat-table.tsx": {
@@ -1307,10 +1292,7 @@
   },
   "src/new/ui/live-chat.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
-    },
-    "design-system/waited-write": {
-      "count": 1
+      "count": 8
     }
   },
   "src/new/ui/page.tsx": {
@@ -1326,11 +1308,6 @@
   "src/new/ui/plate-parts.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 4
-    }
-  },
-  "src/new/ui/preview.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
     }
   },
   "src/new/ui/recommended.tsx": {
@@ -1397,7 +1374,7 @@
       "count": 2
     },
     "design-system/waited-write": {
-      "count": 2
+      "count": 1
     }
   }
 }

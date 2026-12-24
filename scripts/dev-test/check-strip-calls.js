@@ -183,7 +183,7 @@ async function players(pool) {
     ok(ari.length > 3 && ari.every((x) => x === w.away.id), "ARI shows only ARI's", `${ari.length} rows`);
     await card.locator('[data-table-chip]:has-text("Status first")').click();
     await card.locator("[data-player-row]").first().click();
-    const sheet = await p.locator("[data-player-sheet]").waitFor({ timeout: 8000 }).then(() => true, () => false);
+    const sheet = await p.locator("[data-face-card]").waitFor({ timeout: 8000 }).then(() => true, () => false);
     ok(sheet, "a row opens the player's page");
     await closeSheet(p);
 

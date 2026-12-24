@@ -152,14 +152,14 @@ async function swipes() {
     await page.locator('[data-title]:not([aria-hidden]) [data-fix-something]').click();
     await ready();
     await page.locator("[data-page]:not([aria-hidden]) [data-person]").first().click();
-    await page.locator("[data-record-night]").waitFor();
+    await page.locator("[data-face-card]").waitFor();
     await page.waitForTimeout(500);
     await f.drag([90, 700], [330, 704], { ms: 220 });
     await page.waitForTimeout(500);
     // (The browser may take it for its own Back, which closes the sheet: that's the browser's, on any sheet.)
     check((await now()).n === n - 2 && (await now()).pulled === 0, "swipe: over a sheet, the page under it stays", await now());
-    if (await page.locator("[data-record-night]").count()) await page.keyboard.press("Escape");
-    await page.locator("[data-record-night]").waitFor({ state: "detached" });
+    if (await page.locator("[data-face-card]").count()) await page.keyboard.press("Escape");
+    await page.locator("[data-face-card]").waitFor({ state: "detached" });
 
     // The arrow keys, and the foot's way.
     await page.waitForTimeout(400);

@@ -43,9 +43,9 @@ function data({ tryIt = false } = {}) {
   if (tryIt) return `globalThis.__FACE=${JSON.stringify({ five, mid: at("mid-alex.json") }).replaceAll('"/photos/s51/', '"photos/')};`;
   const nfl = at("nfl-players.json");
   const him = nfl.rows.find((r) => r.id === "4429795");
-  const nth = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
-  const ranks = Object.fromEntries(["RATT", "RYDS", "RTD", "REC", "RECYDS", "RECTD"].map((k) => [k, nth(nfl.rows.filter((r) => (r.stats[k] ?? 0) > (him.stats[k] ?? 0)).length + 1)]));
-  return `globalThis.__FACE=${JSON.stringify({ five, mid: at("mid-alex.json"), casey: at("mid-casey.json"), sam: at("mid-sam.json"), end: at("end-alex.json"), pre: at("pre-alex.json"), athlete: { name: him.name, short: him.short, number: him.number, team: "Detroit", colour: him.tag.colour, photo: "/pics/gibbs.png", games: at("gibbs.json").games, ranks } }).replaceAll('"/photos/s51/', '"photos/').replaceAll('"/pics/', '"pics/')};`;
+  // The columns and everybody's numbers, not the pictures of five hundred people.
+  const table = { chips: nfl.chips, names: nfl.names, rows: nfl.rows.map((r) => ({ ...r, photo: null })) };
+  return `globalThis.__FACE=${JSON.stringify({ five, mid: at("mid-alex.json"), casey: at("mid-casey.json"), sam: at("mid-sam.json"), end: at("end-alex.json"), pre: at("pre-alex.json"), athlete: { name: him.name, short: him.short, number: him.number, team: "Detroit", colour: him.tag.colour, photo: "/pics/gibbs.png", games: at("gibbs.json").games, table } }).replaceAll('"/photos/s51/', '"photos/').replaceAll('"/pics/', '"pics/')};`;
 }
 /** The pictures a page needs beside it: the season's faces, the athlete's, and the screens behind. */
 async function pictures(to) {
