@@ -143,8 +143,9 @@ export class Outbox {
   /** Something's been asked, by anyone in the app. `ended`: how it went, once it has (null: called off by the page itself). */
   asked(): (h: { ok: boolean; date?: number | null } | null) => void {
     this.quiet ??= { from: this.w.steady(), stop: this.w.later(() => this.noSignal(), TRY_MS) };
+    const from = this.w.steady();
     return (h) => {
-      if (h?.ok) this.answered(h.date ?? null);
+      if (h?.ok) this.answered(h.date ?? null, from);
       else if (!h) this.unasked();
     };
   }
@@ -153,7 +154,7 @@ export class Outbox {
     this.quiet = null;
   }
   /** Our server's said something. */
-  answered(date: number | null) {
+  answered(date: number | null, from: number | null = null) {
     if (date != null) {
       const off = date - this.w.steady();
       const first = this.off == null;
@@ -165,6 +166,9 @@ export class Outbox {
       }
     }
     this.unasked();
+    // The phone says there's none, and what's just come had been on its way since before. (One asked since that gets through is a signal,
+    // whatever the phone says.)
+    if (this.lost && !this.w.online() && !(from != null && from > (this.since ?? 0))) return;
     const was = this.lost;
     if (was) this.wasGone = { from: this.since ?? this.w.steady(), to: this.w.steady() };
     this.lost = false;
@@ -288,9 +292,10 @@ export class Outbox {
       const e = this.list[0];
       if (!e) break;
       this.on = { key: e.key };
+      const heard = this.asked();
       const h = await this.attempt(e);
       this.on = null;
-      if (h.status) this.answered(h.date);
+      heard({ ok: !!h.status, date: h.date });
       this.read();
       const at = this.list.findIndex((x) => x.key === e.key);
       let m = meaning(h, e.method);
@@ -324,6 +329,8 @@ export class Outbox {
       this.write();
       this.failed = null;
       this.eager = false;
+      // A no is said by whoever tapped it: "it's sent" beside it would be the other way about.
+      if (m === "no") this.owed = false;
       if (m !== "again") this.tell(e, h, m === "yes", m === "no" ? (h.status >= 500 ? null : (h.body.error ?? null)) : null);
       this.ended();
       this.say();

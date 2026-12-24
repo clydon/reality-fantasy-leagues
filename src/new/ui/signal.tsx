@@ -34,6 +34,8 @@ export function useSignalLine(missed?: (from: number, to: number) => number): st
 /** The line, where who's here was; a tap says what still counts. `on`: what's being watched. */
 export function Signal({ line, on }: { line: string; on: "show" | "game" }) {
   const [open, setOpen] = useState(false);
+  // Its list is about having none: back, it goes, and doesn't come up by itself the next time.
+  if (open && !line.startsWith("No signal")) setOpen(false);
   return (
     <>
       <button
@@ -68,7 +70,7 @@ function SignalList({ on, onClose }: { on: "show" | "game"; onClose: () => void 
         role="dialog"
         aria-label="No signal"
         data-signal-list
-        className="absolute inset-x-3 top-11 z-20 grid gap-2 rounded-[6px] bg-card px-3 py-3 text-body-small leading-snug shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
+        className="absolute inset-x-3 top-11 z-20 grid max-h-[calc(100%-3rem)] gap-2 overflow-y-auto overscroll-contain rounded-[6px] bg-card px-3 py-3 text-body-small leading-snug shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
         <b className="text-row font-semibold">No signal</b>
         <p>{COUNTS}</p>

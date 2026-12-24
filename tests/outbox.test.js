@@ -131,8 +131,7 @@ test("a try that hangs is dropped at 8 seconds, and there's no signal then", asy
   const heard = p.box.asked();
   await p.pass(200);
   assert.equal(p.box.state().waiting.length, 1);
-  await p.pass(TRY_MS);
-  assert.equal(p.box.state().lost, true);
+  assert.equal(p.box.state().lost, true, "at 8 seconds, by the tap's own try");
   heard({ ok: false });
 });
 
@@ -154,6 +153,35 @@ test("nothing answered for 8 seconds is no signal; one read that fails among oth
   p.box.asked()(null);
   p.box.asked()({ ok: true, date: START });
   assert.equal(p.box.state().lost, false);
+});
+
+test("an answer that was on its way as the signal went doesn't bring it back", async () => {
+  const p = phone();
+  const heard = p.box.asked();
+  p.online = false;
+  p.box.noSignal();
+  heard({ ok: true, date: START });
+  assert.equal(p.box.state().lost, true);
+  // A phone that says it's offline and isn't: what's asked since gets through.
+  await p.pass(1_000);
+  p.box.asked()({ ok: true, date: START });
+  assert.equal(p.box.state().lost, false);
+});
+
+test("back, and one of them's a no: nothing says it's all sent", async () => {
+  const p = phone();
+  p.online = false;
+  p.box.noSignal();
+  p.net.answer = () => ({ status: 0 });
+  p.box.put(tap("a"));
+  p.box.put(tap("b"));
+  await p.pass(3_000);
+  p.online = true;
+  p.net.answer = (url) => (url === "/api/a" ? { status: 409, body: { error: "It had closed by then" } } : { status: 200 });
+  p.box.back();
+  await p.pass(100);
+  assert.equal(p.box.state().waiting.length, 0);
+  assert.equal(p.box.state().sent, null);
 });
 
 test("what an answer means", () => {

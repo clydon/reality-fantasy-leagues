@@ -9,13 +9,14 @@
 //     7 tapped, the page closed, opened again on Home: it goes from there
 //     8 a request that hangs: the tap's there all along, the line at 8 s
 //     9 fifteen lines typed, then back: all of them, in order, once each, on riley's side too
-//    11 the episode starting with no signal: the lock waits, and goes when it's back
 //       and a call that can't be made, a result scored, one asked to be opened; what the edge says, its list, and that its place never moves
 //   game   --game, on sport-live-fixture.js's replay (its own; the world above must be down): 1, 3 and 4 on a call the app asks, a person typing,
 //     and the header, which isn't live
+//   lock   --lock, on night-fixture.js's couch (its own; the world above must be down): an episode started with no signal, moves still open: the
+//     lock waits, and goes when it's back
 //   quiet  --quiet, on the show's world: a minute with the signal good, and nothing asked more than before (--was=<n>: requests a minute then)
 //
-//   BASE=http://localhost:3049 node scripts/dev-test/check-lost-signal.js [--game|--quiet] [--only=1,3,9] [--heights=844,667] [--out=<dir>]
+//   BASE=http://localhost:3049 node scripts/dev-test/check-lost-signal.js [--game|--lock|--quiet] [--only=1,3,9] [--heights=844,667] [--out=<dir>]
 //
 // Needs the dev server (BASE) running this checkout and migration 0508. Local database only; what it says and makes is taken out after.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -276,13 +277,18 @@ async function show(quiet) {
       await wait(1500);
       const shown = await p.evaluate(() => [...document.querySelectorAll("[data-talk-person]")].map((e) => /ZT dark (\d\d)/.exec(e.textContent)?.[1]).filter(Boolean));
       check(new Set(shown).size === shown.length && !/Waiting to send/.test(await waiting.last().innerText()), "9: ...once each on this phone, and nothing's waiting", shown.join(" "));
-      const r = (await riley.call("GET", `${url}${q}&at=${Math.floor(await clock()) + 40_000}&since=-1&open=1`)).body;
-      check(r.reactions.filter((x) => /ZT dark/.test(x.text ?? "")).length === 15, "9: ...and on riley's", r.reactions.filter((x) => /ZT dark/.test(x.text ?? "")).length);
+      // (A friend's line comes half a minute after its moment.)
+      let there = 0;
+      await until(async () => {
+        const r = (await riley.call("GET", `${url}${q}&at=${Math.floor(Date.now() - w.airAt)}&since=-1&open=1`)).body;
+        return (there = (r.reactions ?? []).filter((x) => /ZT dark/.test(x.text ?? "")).length) === 15;
+      }, 60_000, 3000);
+      check(there === 15, "9: ...and on riley's", `${there}`);
     }
     if (want("say")) {
       await cut(p);
       await wait(600);
-      const t = p.getByRole("button", { name: /make a game|make a call/i }).first();
+      const t = p.locator("[data-watch-bar] button").last();
       if (await t.count()) {
         // (Its sheet is worked out from what's here already.)
         await t.click();
@@ -313,23 +319,6 @@ async function show(quiet) {
       await again.goto(`${BASE}/home`, { waitUntil: "load", timeout: 120_000 });
       check(await until(async () => (await answers(c)).length === 1, 30_000), "7: the page closed, and opened again on Home: it's sent from there", await answers(c));
       await again.close();
-    }
-    if (want(11)) {
-      // As it starts: the lock's the first thing asked, and there's no signal for it.
-      const b2 = await page(844);
-      const p2 = b2.page;
-      const start = p2.locator('[data-start="join-live"], [data-start="carry"], [data-start="stream"]').first();
-      await start.waitFor({ timeout: 60_000 });
-      let locks = 0;
-      p2.on("response", (r) => /\/lock-in$/.test(new URL(r.url()).pathname) && locks++);
-      await cut(p2);
-      await start.click();
-      await wait(4000);
-      const has = (await kept(p2)).some((e) => e.kind === "lock");
-      if (!has) console.log("      11: nothing of alex's locks as this one starts (the unit of it: strip-night.ts useLockIn keep)");
-      await back(p2);
-      if (has) check(await until(async () => locks > 0 && !(await kept(p2)).some((e) => e.kind === "lock"), 20_000), "11: the lock waits for a signal, and goes with it", { locks, kept: await kept(p2) });
-      await b2.close();
     }
     for (const height of HEIGHTS.filter((h) => h !== 844)) {
       const c = await call("ZT at 667?");
@@ -465,8 +454,35 @@ async function game() {
   }
 }
 
+async function lock() {
+  const night = require("./night-fixture");
+  const fx = await night.up(pool, { phase: "onair", moves: "gap" });
+  let b = null;
+  try {
+    b = await open({ user: "zt_nd_jordan", pass: PASS, width: 390, height: 844 });
+    const p = b.page;
+    await p.goto(`${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=6`, { waitUntil: "load", timeout: 120_000 });
+    const start = p.locator('[data-start="join-live"]').first();
+    await start.waitFor({ timeout: 60_000 });
+    await wait(2500);
+    await cut(p);
+    await start.click();
+    await wait(6000);
+    const locked = async () => (await pool.query("SELECT count(*)::int AS n FROM leagues l, jsonb_array_elements(l.state->'episodes') e WHERE l.id = ANY($1::uuid[]) AND (e->>'number')::int = 6 AND e->'lockedIn' IS NOT NULL AND e->'lockedIn' <> '{}'::jsonb", [Object.values(fx.leagues ?? {})])).rows[0].n;
+    check((await kept(p)).some((e) => e.kind === "lock") && !(await locked()), "11: an episode started with no signal: its lock is kept, and nothing's locked yet", await kept(p));
+    await p.screenshot({ path: path.join(OUT, "lock-waiting.png") });
+    await back(p);
+    check(await until(async () => (await locked()) > 0 && !(await kept(p)).length, 20_000), "11: back: it's locked", `${await locked()} · ${JSON.stringify(await kept(p))}`);
+    await p.screenshot({ path: path.join(OUT, "lock-back.png") });
+  } finally {
+    await b?.close().catch(() => {});
+    await night.down(pool);
+  }
+}
+
 (async () => {
-  if (args.includes("--game")) await game();
+  if (args.includes("--lock")) await lock();
+  else if (args.includes("--game")) await game();
   else await show(args.includes("--quiet"));
   await pool.end();
   console.log(failed ? `${failed} FAILED` : "all ok", `· pictures in ${OUT}`);
