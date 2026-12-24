@@ -175,7 +175,9 @@ reads), `team.tsx` (what it says, Show the score, a score as it happens), `team-
   for; over, who won, and the next one. The bar: a pick that's due, else See the matchup, Watch along (yellow; it opens the live view over Home
   and says I'm in it), or nothing. The fifth line: a due move, who's watching, my place in a game there, who else follows them.
 - **A league is a channel** when I follow it, or play in it, with no team of mine in it: its next games as bands of the two teams' colours, each
-  one its game's way in, Show the scores, its due move.
+  one its game's way in, Show the scores, its due move. In a week's picks (2026-12-24, the first Home of somebody sent the link to Week 16's): with
+  every one of them in the bar is the way back, "See your picks. Week 16, all 16 in", never yellow; the fifth line says who else has picked before who
+  follows it, and of how many of us ("3 of the 6 of you on the couch"). One winner tapped somewhere is no week begun on, so nothing's said of it.
 - **Each league in a line** under the row, two rows taller for the games I've asked for. The scores strip, Your sport games and the league cards
   are gone from under Channels; with the switch off, today's Home has them as it did.
 

@@ -31,10 +31,10 @@ const OVER_MS = 4 * 3_600_000;
 
 /** Those with a game still to come, or on, the one that's over first first. `games`: the week's picks to say it of; `follows`: the leagues that are yours,
  *  for one you aren't in (null: not known, so none of those). */
-export async function picksIn(userId: string, games: { leagueId: string; seasonId: string | null; couchId: string | null; span: { from: number } | null; on: { what: string } | null }[], mine: Set<string>, follows: Set<string> | null, now = Date.now()): Promise<PicksIn[]> {
+export async function picksIn(userId: string, games: { leagueId: string; seasonId: string | null; couchId: string | null; span: { from: number } | null; on: { what: string } | null }[], mine: Set<string>, follows: Set<string> | null, { now = Date.now(), db = pool }: { now?: number; db?: Pick<typeof pool, "query"> } = {}): Promise<PicksIn[]> {
   const on = new Map(games.filter((g) => g.seasonId && g.span && g.on && (mine.has(g.leagueId) || follows?.size)).map((g) => [g.leagueId, g]));
   if (!on.size) return [];
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `SELECT g.league AS id, split_part(s.sports_league, ':', 2) AS league,
             (SELECT json_agg(json_build_object('id', e.event_id, 'at', COALESCE(f.starts_at, e.starts_at)))
                FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
