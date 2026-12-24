@@ -1,6 +1,6 @@
 # The ways in: a party, a game, a couch
 
-> **Status (2026-12-24): drawn and planned, nothing built.** Branch `ways-in`. The story the user reads: **STORY_LINK** (private). Its source: [design-round/ways-in/](design-round/ways-in/) (`draw.js` draws `screens.jsx`;
+> **Status (2026-12-24): drawn and planned, nothing built.** Branch `ways-in`. The story the user reads: [A party, a game, a couch](https://claude.ai/artifact/V2UXRppd3bKd8GJWzJU38i) (private). Its source: [design-round/ways-in/](design-round/ways-in/) (`draw.js` draws `screens.jsx`;
 > [design.md](design-round/ways-in/design.md) says why each screen is as it is). Files and lines are as of aa60ed8ef.
 
 **The user, 2026-12-24,** having sent somebody a week of NFL picks: "did I accidentally invite this user to our couch or just the game?" It was both. "We should default to just this game then have an explicit "invite to couch too?" ... sometime you have a
@@ -87,7 +87,7 @@ Each can go live alone. 0513 to 0516 and 0520 are other branches'.
 |---|---|
 | A game's own code, in a table of its own, so whatever doesn't know of it says "no such code" and never "welcome to the couch" | new `game-invites.ts`; `/api/games/invite/[code]`, `/api/games/join`. Anybody on the couch can make one. No code is ever also a couch's or an old game's |
 | The page it opens says the game, who's in it, and nothing of the couch | `app/(new)/join/[code]`, `welcome/game-invite.tsx`; `couch-joins.ts` `gameOnCouch` takes a couch or a code. At your own pace, who's in it and not how far each is (`joinOptions` sends that before you've joined) |
-| Send it: "Invite to the couch too?", off, and under it what they get instead ("No, just the weekly picks"). On, it's today's link | `couch/ready/send-it.tsx`, for all six places that send. No switch where you're alone on the couch |
+| Send it: "Invite to the couch too?", off, and under it what they get instead ("No, just the weekly picks"; "just this week's" till slice 2 is live). On, it's today's link | `couch/ready/send-it.tsx`, for all six places that send. No switch where you're alone on the couch |
 
 **What could go wrong.** *Somebody sees more than they should:* a read that takes a seat for the couch. So neither half is done till `check-just-this-game.js` passes, made as `check-said-doors.js` is. A couch with a word found nowhere else in its name, its people, its Chat, its other
 games and its shows. A guest. Every route asked as them, with the couch's id, without it, and with their own couch's; the link's page, signed out; the pushes; and the whole of each answer searched for any of those words. It must fail when a door's propped open.
@@ -96,7 +96,7 @@ only ever fixed forward.
 
 ### 2. Dad's Home, and the picks go on
 
-**Migration 0518:** `picks_guests` (couch_id, league, user_id, invited_by, since).
+**Migration 0518:** `picks_guests` (couch_id, league, user_id, invited_by, since). **Live within a week of 1b:** without it, somebody sent Week 16 has nothing on Tuesday.
 
 - **A week's picks is a new game every week,** made by whoever picks first (`sports/week-picks.ts:234`, `:266`). Joining one as a guest writes the row, and the row lets them into the next. Leaving, being taken out, or a seat on the couch ends it.
 - **A guest who picks first mustn't end up running the couch's game** (`start-spec.ts:318`, `:332`): it's made in the name of whoever invited them.

@@ -69,5 +69,7 @@ itself on a short phone when tapped through; a week's two chances didn't make 10
 | Joining as seeing theirs, with nothing about them seeing his | "They'd see yours too", over the shows |
 | "Say something", at a party, as said to the couch | "Say something to all 8" |
 
+**How long it takes:** the cold reader guessed six minutes, not timed, for nineteen pictures. It's seventeen now, and hasn't been read cold again. It's been looked at on this PC at 390 and 1280, and tapped through at 390 and 360; not on claude.ai, and not on a phone.
+
 **Left as they are,** being the app's own or a room's: "wins 18" beside a chip of 20 (read as a loss), Start it before a kickoff that comes anyway, and an X that doesn't say whether the host ends it for everybody. **To settle as it's built:** that X, for a party with somebody from
 outside in it; and what "Sign in" does for somebody who has a name and no password yet.

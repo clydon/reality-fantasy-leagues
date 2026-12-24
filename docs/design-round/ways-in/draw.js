@@ -5,7 +5,8 @@
 //   node docs/design-round/ways-in/draw.js build               .ui-atlas/ways-in/{frames.html,frames.css,art,cast,faces}
 //   node docs/design-round/ways-in/draw.js shots [--only=a,b]  .ui-atlas/ways-in/shots/<id>.png, and what's cut off or too wide; then page, and a look at it:
 //                                                              look/ has the story at 390 and at 1280, and the screens tapped through, every door
-//   node docs/design-round/ways-in/draw.js page                .ui-atlas/ways-in/page/: story.html as index.html, its pictures, and the screens to tap through
+//   node docs/design-round/ways-in/draw.js page [--to=folder]  .ui-atlas/ways-in/page/: story.html as index.html, its pictures, and the screens to tap through
+//                                                              (to publish it, a folder the session may publish from: its scratch folder)
 //
 // The pictures of shows, a stadium and a football field come from other sessions' folders (never committed); one that isn't there is a grey box.
 const fs = require("fs");
@@ -14,6 +15,7 @@ const root = path.join(__dirname, "..", "..", "..");
 const out = path.join(root, ".ui-atlas", "ways-in");
 const [cmd = "build", ...args] = process.argv.slice(2);
 const only = (args.find((a) => a.startsWith("--only=")) || "").slice(7).split(",").filter(Boolean);
+const pageAt = (args.find((a) => a.startsWith("--to=")) || "").slice(5) || path.join(out, "page");
 const FONTS = '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=block">';
 const HUB = "C:/Users/conor/rfl-calls/public/test-art/hub-j";
 const ART = {
@@ -109,7 +111,7 @@ async function look(b, pathToFileURL) {
   const to = path.join(out, "look");
   fs.rmSync(to, { recursive: true, force: true });
   fs.mkdirSync(to, { recursive: true });
-  const at = (f) => pathToFileURL(path.join(out, "page", f)).href;
+  const at = (f) => pathToFileURL(path.join(pageAt, f)).href;
   const wide = async (say) => {
     const w = await b.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (w > 1) console.log(`${say}: ${w}px too wide`);
@@ -156,7 +158,9 @@ const TRY = ["send-after", "send-on", "link-today", "link-after", "name-after", 
 
 async function page() {
   const sharp = require("sharp");
-  const to = path.join(out, "page");
+  const to = pageAt;
+  // Only ever a folder this made (it has its own list of files), or a new one.
+  if (fs.existsSync(to) && fs.readdirSync(to).length && !fs.existsSync(path.join(to, "files.json"))) throw new Error(`${to} has something else in it`);
   fs.rmSync(to, { recursive: true, force: true });
   fs.mkdirSync(path.join(to, "shots"), { recursive: true });
   const story = fs.readFileSync(path.join(__dirname, "story.html"), "utf8");
