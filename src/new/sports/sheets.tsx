@@ -13,7 +13,7 @@ import { SportStartHandoff, type SportTarget } from "./start-handoff";
 import type { StartWhen } from "./team";
 import { usePlacesSync } from "./place";
 import { GameBug } from "./game-bug";
-import { MakeGameSheet } from "./make-game";
+import { MakeGameSheet } from "./make-sheet";
 
 export { gameDoor, toTheMove };
 

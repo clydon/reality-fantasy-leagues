@@ -6,11 +6,12 @@ import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLea
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
+import { later, type Wait } from "../later";
+import { LaterWait } from "../ui/later-failed";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
-import { BoldSheet } from "./gallery-bold/bold-sheet";
 import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
 import { TeamMark } from "../sports/parts";
@@ -77,8 +78,26 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const SERVER: Store = { target: null, n: 0 };
 
+/** The gallery and everything past it: not sent with every page (later.tsx). The kinds of game come with it, for its first look. */
+const BoldSheet = later(
+  "start",
+  () => Promise.all([import("./gallery-bold/bold-sheet"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.BoldSheet),
+  StartWaiting
+);
+/** Till it's here: its own loading look (bold-sheet.tsx). */
+function StartWaiting({ open, onOpenChange, o, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string; couch: { name: string } }; wait: Wait }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={o ? `${o.label} · ${o.couch.name}` : undefined}>
+      <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3 pb-2">
+        <LaterWait wait={wait} block="h-72 rounded-[4px] bg-secondary" />
+      </div>
+    </Sheet>
+  );
+}
+
 /** Open Start a game: for a season, or Pick the show first. */
 export function openStartGame(target: StartTarget = {}) {
+  void BoldSheet.bring();
   store = { ...store, target: null };
   emit();
   setTimeout(() => {

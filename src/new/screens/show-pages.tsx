@@ -4,7 +4,8 @@ import { KeyRound } from "lucide-react";
 import { type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChangesPage } from "../backstage/changes";
-import { GameSettingsPage, SettingsList, useGameSettingsPage } from "../backstage/game-settings";
+import { SettingsList } from "../backstage/game-settings";
+import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
 import { ResultsPage } from "../backstage/results";
 import { RulesPage } from "../backstage/rules";
 import { PutAway } from "../backstage/settings";
@@ -16,7 +17,7 @@ import { openStartGame } from "../couch/start-game";
 import { Rows } from "../settings/rows";
 import { Btn, EmptyState } from "../ui/parts";
 import { ShowBar } from "../ui/show-bar";
-import { isTabOf, useShow, type ShowData } from "./show-space";
+import { isTabOf, useShow, type ShowData } from "../show/use-show";
 
 // What was Backstage (settings Round 3a retired it: docs/design-round/settings-r3-spec.md, "Retiring Backstage"). Its address
 // stays, so old links, pushes and the tour land somewhere true:

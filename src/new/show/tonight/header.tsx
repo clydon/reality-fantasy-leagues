@@ -6,7 +6,7 @@
 // show bar's and the progress control's place on a show's Tonight (a sport's keeps them). Its frame paints from the first frame on
 // the cached show; the answer and the strip hold their places until the page is known, never a guess.
 import { useMemo, type ReactNode } from "react";
-import { couchPeople, type ShowData } from "../../screens/show-space";
+import { couchPeople, type ShowData } from "../use-show";
 import { useSeasonStats } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";

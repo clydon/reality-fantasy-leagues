@@ -3,7 +3,8 @@
 import { ChevronLeft } from "lucide-react";
 import { useHome, type JoinGame } from "../data";
 import { CallCard } from "./call-card";
-import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
+import { useLiveGame, useSides } from "./live-game";
+import { useOpenSportLive } from "./live-open";
 import { PlayPlate } from "./parts";
 import { clockOf, dayOf, useGameScore } from "./scores";
 

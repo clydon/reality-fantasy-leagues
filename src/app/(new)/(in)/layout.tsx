@@ -15,7 +15,7 @@ import { TriviaSheets } from "@/new/show/trivia";
 import { ShowOptionsHost } from "@/new/settings/show-options";
 import { WatchingSheets } from "@/new/watching/sheets";
 import { SportsSheets } from "@/new/sports/sheets";
-import { SportLivePage } from "@/new/sports/live-view";
+import { SportLivePage } from "@/new/sports/live-open";
 import { TourBack } from "@/new/tour/back";
 import { RememberPage } from "@/new/last-page";
 import { KeptReads } from "@/new/kept-reads";

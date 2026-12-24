@@ -40,7 +40,7 @@ import { Btn, Row, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { goneHome } from "../show/finish";
-import { useShow } from "../screens/show-space";
+import { useShow } from "../show/use-show";
 import { useGameDrill } from "../show/game-sheets";
 import { seasonTail } from "@/lib/game/season-name.js";
 

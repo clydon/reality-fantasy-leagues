@@ -12,7 +12,7 @@ import { midLine, useFinalLine } from "../final-words";
 import { gameColour, ordinal } from "../games";
 import { NavLink, useCameFrom, useNav } from "../nav";
 import { paths, type ShowTab } from "../routes";
-import { episodesOf, isTabOf, type ShowData } from "../screens/show-space";
+import { episodesOf, isTabOf, type ShowData } from "./use-show";
 import { allOutWords, epName, type GameLabel } from "@/lib/game/show-words";
 import { cap } from "@/lib/hub/words";
 import { PushedPage, usePushedPage } from "../ui/page";

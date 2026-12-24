@@ -7,7 +7,7 @@ import { useRoster, useSeasonStats, useFill, type CastStat, type GameView, type 
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { openWhere, type ShowData } from "../screens/show-space";
+import { openWhere, type ShowData } from "./use-show";
 import { openSports } from "../sports/sheets";
 import { TwoWay } from "../stats/stats-table";
 import { PlayerRow } from "../stats/pick-list";

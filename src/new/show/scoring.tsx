@@ -6,7 +6,7 @@ import { ChevronRight, Plus, RotateCw, Trophy, X } from "lucide-react";
 import { scoring, useScoring, type ScoringMoment, type ScoringPage } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow } from "../screens/show-space";
+import { isTabOf, useShow } from "./use-show";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";

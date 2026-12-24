@@ -1,11 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { useSearchParams } from "next/navigation";
 import { ArrowLeftRight, BookOpen, CalendarRange, ClipboardList, History, Lock, PencilLine, Sparkles, Star, Timer, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { lockTime } from "../clock";
-import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useGameSettings, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings, type WaiverAdminGame } from "../data";
-import { DidntLoad } from "../couch/people-table";
+import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings, type WaiverAdminGame } from "../data";
 import { JobRow, RUNNER_JOBS, toReplace } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
@@ -16,12 +14,10 @@ import { NewMoments, newMomentsValue } from "../manage/moments";
 import { dayWord } from "./changes";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
-import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
-import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { kindOf, spanName } from "@/lib/game/spans";
-import { builtName, byMatchup, sportsTitle } from "@/lib/sports/game-title";
+import { byMatchup, sportsTitle } from "@/lib/sports/game-title";
 import { startWord } from "@/lib/sports/make-game";
 import { AwayRows, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions, useAfter, useServerUndo, useSettingsWrite } from "./settings";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -33,11 +29,6 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // you run here); a link opens it: ?page=game-settings&game=<league id>, and &line=<pace | lineup | questions | joining | length> with that open.
 
 type Write = ReturnType<typeof useSettingsWrite>;
-/** The page that holds one game's settings, pushed over wherever it's opened from (`?page=game-settings&game=<league id>`). */
-export function useGameSettingsPage() {
-  return usePushedPage("game-settings", ["game", "from", "line"]);
-}
-
 const joinWords = { open: "Anyone here", ask: "They ask first", locked: "Nobody new" } as const;
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
@@ -217,7 +208,8 @@ function PaceCards({ seasonId, couchId, g, can, why, word }: { seasonId: string;
 }
 
 /** One game's settings, in your page's own rows. */
-function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }: { seasonId: string; couchId: string; show: ShowData; g: GameSettings; write: Write; line: string | null; siblings: string[] }) {
+export function GameSettingsBody({ seasonId, couchId, show, g, line, siblings }: { seasonId: string; couchId: string; show: ShowData; g: GameSettings; line: string | null; siblings: string[] }) {
+  const write = useSettingsWrite(seasonId, couchId);
   const [open, setOpen] = useState<string | null>(line);
   const toggle = (id: string) => setOpen(open === id ? null : id);
   const row = (id: string) => ({ id, open: open === id, onToggle: () => toggle(id) });
@@ -490,70 +482,5 @@ function Rename({ g, open, onToggle }: { g: GameSettings; open: boolean; onToggl
         </form>
       </SettingLine>
     </Rows>
-  );
-}
-
-/** One game's settings as a page pushed over the game or Backstage. Its data is Backstage's settings read, asked once it opens. */
-export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: ShowData }) {
-  const page = useGameSettingsPage();
-  const params = useSearchParams();
-  const id = params.get("game");
-  const couchId = show.couch?.id ?? null;
-  const data = useGameSettings(seasonId, couchId, page.open);
-  // Who's playing's people asked beside the settings, not after them (lane 6 part 28: they waited for the settings to come back,
-  // so the list was still empty at three seconds); the same query its list reads.
-  useMembers(seasonId, couchId, page.open);
-  const write = useSettingsWrite(seasonId, couchId);
-  const g = data.data?.games.find((x) => x.leagueId === id) ?? null;
-  const from = params.get("from");
-  // Back to the game says what its page is titled: a sport's built name is its kind ("A draft"; lane 6 part 29: the whole built
-  // name crowded "Manage this game" to "MANAGE THI...").
-  const back = from === "game" ? (g ? (show.header?.sportsLeague && builtName(g.name) ? kindOf(g.name) : g.name) : "Back") : from === "games" ? "Games you run" : (show.header?.show.name ?? "Back").replace(/^The /, "");
-  // Titled over the show's picture as its Scoring page is (show/scoring-page.tsx), by the game's own name: which one you're changing is what matters here,
-  // and the page's own name is under it. A sport's game goes by
-  // what it's on ("A draft · Eagles at Jets, NFL Week 12"), never the team season it's filed under (lane 6 part 29).
-  const h = show.header;
-  const league = h?.sportsLeague ?? null;
-  const showName = h ? `${h.show.name.replace(/^The /, "")}${seasonTail(h)}` : "";
-  const titled = league && g && h ? sportsTitle({ name: g.name, from: g.span.from, to: g.span.to, names: h.gameNames ?? null, season: h.show.name, league: league.split("/").pop()!.toUpperCase(), ask: null }) : null;
-  return (
-    <PushedPage
-      open={page.open}
-      onClose={page.close}
-      title="Manage this game"
-      back={back}
-      head={
-        <header className="scp-top !min-h-[150px]">
-          <ShowArt seasonId={`manage-${seasonId}`} artUrl={h?.show.backdropUrl ?? h?.show.artUrl ?? null} name={showName} bare className="scp-art" position="right 20%" />
-          <h1 tabIndex={-1} className="type-title text-balance outline-none">
-            {g ? (titled?.title ?? g.name) : "Manage this game"}
-          </h1>
-          <p className="scp-of">{g ? ["Manage this game", titled ? titled.kicker : showName].filter(Boolean).join(" · ") : "\u00a0"}</p>
-        </header>
-      }
-    >
-      {data.error && !data.data ? (
-        <DidntLoad again={() => data.refetch()} />
-      ) : !data.data || !couchId ? (
-        <div aria-busy className="flex flex-col gap-3.5 px-4 pt-4">
-          {[54, 270, 220].map((x) => (
-            <div key={x} className="animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" style={{ height: x }} />
-          ))}
-        </div>
-      ) : g ? (
-        <GameSettingsBody
-          key={`${g.leagueId}:${params.get("line") ?? ""}`}
-          seasonId={seasonId}
-          couchId={couchId}
-          show={show}
-          g={g}
-          write={write}
-          line={params.get("line")}
-          siblings={(data.data?.games ?? []).filter((x) => !x.span.over && (g.commissioner ? x.commissioner : true)).map((x) => x.name)}
-        />
-      ) : (
-        <p className="px-4 pt-6 text-row text-muted-foreground">Only whoever runs this game manages it.</p>
-      )}
-    </PushedPage>
   );
 }

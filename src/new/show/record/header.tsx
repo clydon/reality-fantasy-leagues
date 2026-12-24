@@ -6,7 +6,7 @@
 // As a swipe turns the page (ui/swipe-pages.tsx), the title goes with it, the next one's beside it, and the strip's lit box with them: moved
 // here by hand, a frame at a time and by transforms alone, so nothing is drawn or laid out again under a thumb.
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
-import { episodesOf, isTabOf, type ShowData } from "../../screens/show-space";
+import { episodesOf, isTabOf, type ShowData } from "../use-show";
 import { useFinalLine } from "../../final-words";
 import { useCameFromAddress, useNav } from "../../nav";
 import { paths } from "../../routes";

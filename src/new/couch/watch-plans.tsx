@@ -16,7 +16,7 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { namesOf } from "../hub/sections";
-import { useOpenTogether } from "../show/watch-along";
+import { useOpenTogether } from "../show/watch-open";
 import { sayTime } from "@/lib/game/due-words.js";
 import { planAsk, planHow } from "@/lib/game/plan-words";
 import { nightDue, START_EARLY_MS } from "@/lib/game/watch-along";

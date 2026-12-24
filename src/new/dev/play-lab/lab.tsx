@@ -14,7 +14,7 @@ import { useMe } from "../../session";
 import { Avatar } from "../../ui/bars";
 import { NotesBell } from "../../hub/notes";
 import { LookProvider, usePeopleLook } from "../../show/people-look";
-import { useShow, type ShowData } from "../../screens/show-space";
+import { useShow, type ShowData } from "../../show/use-show";
 import { clockFor } from "../../clock";
 import { showWords } from "@/lib/game/show-words";
 import { useHubModel } from "../home-lab/data";

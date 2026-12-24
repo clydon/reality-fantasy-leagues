@@ -3,6 +3,10 @@
 # server's own settings (as Vercel's build did before), points /opt/gys/current at it, restarts the app and checks it answers.
 # If the check fails it goes back to the release before. Keeps the last three.
 #
+# A page left open across a release asks for parts of the app by the names they had (src/new/later.tsx): the release before's own pages' files
+# (.next/static, each named by what's in it) go into this one's folder where the name isn't there yet, before it starts, since Next lists that
+# folder once, as it starts. One release back, no more: static-own.txt says which of a release's files are its own.
+#
 #   bash scripts/server/deploy.sh <release.tgz> <ssh target, e.g. ubuntu@141.148.59.22> [ssh key]
 set -euo pipefail
 release="${1:?a release .tgz}"; target="${2:?ubuntu@<ip>}"; key="${3:-$HOME/.ssh/oracle-gys-app}"
@@ -13,6 +17,13 @@ set -euo pipefail
 name="$1"; ahead="$2"; dir="/opt/gys/releases/$name"
 before="$(readlink -f /opt/gys/current 2>/dev/null || true)"
 rm -rf "$dir" && mkdir -p "$dir" && tar -xzf "/tmp/$name.tgz" -C "$dir" && rm -f "/tmp/$name.tgz"
+(cd "$dir/.next/static" && find . -type f | sort) > "$dir/static-own.txt"
+if [ -n "$before" ] && [ "$before" != "$dir" ] && [ -d "$before/.next/static" ]; then
+  own="$before/static-own.txt"
+  # (A release from before this was written has only its own.)
+  [ -f "$own" ] || { own="$(mktemp)"; (cd "$before/.next/static" && find . -type f) > "$own"; }
+  (cd "$before/.next/static" && tar -cf - -T "$own") | tar -xf - -C "$dir/.next/static" --skip-old-files
+fi
 chown -R gys:gys "$dir"
 # A package from before Talk's first part would list what was said in watch alongs in Chat, to anybody who's seen the episode: talk-back.sh is the
 # way to one, and only to one the server still has.
