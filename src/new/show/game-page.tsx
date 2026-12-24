@@ -622,7 +622,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             roles={roles}
           />
           {/* How it works, from How to play: a show's tabs have their own (screens/show-space.tsx), and a game's page had none to open. */}
-          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} back="Back" />}
+          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} back="Back" />}
           <ScoringPage show={show} games={wg === g ? [g] : [wg, g]} art={art} />
         </>
       ) : oneMatchup && sportLeague ? (

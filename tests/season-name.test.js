@@ -25,3 +25,16 @@ test("its Reddit thread is found by the number people call it, not the listing's
   assert.ok(fit("The Traitors US: New Blood | Episode 1 Discussion", fall) && fit("New Blood S01E01 Discussion", fall));
   assert.ok(!fit("The Traitors (NZ) S01E01 Discussion Thread", fall), "another country's");
 });
+
+test("no screen writes a season by its listing's number: seasonTail, seasonWord or seasonShort say it", () => {
+  const [fs, path] = [require("fs"), require("path")];
+  const root = path.join(__dirname, "..", "src", "new");
+  const files = fs.readdirSync(root, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f) && !/^dev[\\/]/.test(f));
+  // In a template, between two tags, or in a list that's joined.
+  const byHand = /\$\{[^}]*seasonNumber[^}]*\}|>\s*\{[^}]*seasonNumber[^}]*\}|seasonNumber\]\s*\.filter/;
+  const found = files.flatMap((f) =>
+    fs.readFileSync(path.join(root, f), "utf8").split("\n").flatMap((l, i) => (byHand.test(l) && !/season(Tail|Word|Short)\(/.test(l) ? [`${f}:${i + 1}`] : []))
+  );
+  assert.ok(files.length > 100);
+  assert.deepEqual(found, []);
+});

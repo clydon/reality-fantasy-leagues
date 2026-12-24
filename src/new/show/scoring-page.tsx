@@ -39,7 +39,7 @@ export function ScoringPage({ show, games, art }: { show: ShowData; games: GameV
   const asked = params.get("game");
   const g = games.find((x) => x.leagueId === asked) ?? games.find(hasScoring) ?? games[0];
   const ep = Number(params.get("ep")) || null;
-  const name = [(show.header?.show.name ?? "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
+  const name = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
   return (
     <PushedPage
       open={page.open}
