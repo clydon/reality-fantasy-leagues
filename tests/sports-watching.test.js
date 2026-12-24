@@ -1,0 +1,64 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
+// I'm in, said before a game starts, and watching it (src/lib/server/sports/watching.ts; db/migrations/0515): on a database, rolled back.
+// Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "..", ".env.local"), quiet: true });
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
+
+const LOCAL = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "");
+const LEAGUE = "football/zt-watch";
+const HOUR = 3_600_000;
+
+test("in for a game is only that till they open it once it's on, and everybody on the couch sees it", { skip: !LOCAL && "needs the local database" }, async (t) => {
+  const { pool } = jiti("../src/lib/server/db.ts");
+  const { couchWatching, setWatching } = jiti("../src/lib/server/sports/watching.ts");
+  const { watchingNow } = jiti("../src/lib/server/watching-now.ts");
+  let c;
+  try {
+    c = await pool.connect();
+  } catch (e) {
+    await pool.end();
+    return t.skip(`local database not reachable: ${e.code || e.message}`);
+  }
+  const real = pool.query;
+  try {
+    await c.query("BEGIN");
+    // (What they ask, they ask of this one connection.)
+    pool.query = (...a) => c.query(...a);
+    const user = (who) => ({ id: `zt_w_${who}`, name: who });
+    for (const who of ["me", "riley", "sam"]) await c.query(`INSERT INTO "user" (id, name, email, "emailVerified", username) VALUES ($1, $2, $3, true, $1)`, [`zt_w_${who}`, who, `zt_w_${who}@zt.invalid`]);
+    const couch = (await c.query("INSERT INTO couches (name) VALUES ('ZT watch') RETURNING id")).rows[0].id;
+    for (const who of ["me", "riley", "sam"]) await c.query("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [couch, `zt_w_${who}`]);
+    // Sam keeps When I'm watching to himself.
+    await c.query("INSERT INTO user_settings (user_id, share_where) VALUES ('zt_w_sam', false)");
+    const now = Date.now();
+    const start = new Date(now + 3 * HOUR).toISOString();
+    const say = (who, on, o = {}) => setWatching(user(who), couch, { league: LEAGUE, game: "zt-1", on, ...o }, o.now ?? now);
+    const seen = async (by = "me") => ((r) => [r.watching.map((x) => x.name).join(), r.in.map((x) => x.name).join()])(await couchWatching(user(by), couch, LEAGUE));
+    const hub = async () => (await watchingNow(user("me"), couch, [{ teams: async () => null }])).map((x) => x.name).join();
+
+    await say("riley", true, { at: start });
+    await say("sam", true, { at: start });
+    assert.deepEqual([await seen(), await hub()], [["", "riley,sam"], ""], "said before it starts: in, by everybody who said so, and nobody's watching anything");
+    const after = Date.parse(start) + 60_000;
+    await say("riley", true, { now: after });
+    await say("sam", true, { now: after });
+    assert.deepEqual([await seen(), await hub()], [["riley", "riley,sam"], "riley"], "opened once it's on: watching it, for whoever shares that; and he'd still said he's in");
+    assert.deepEqual(await seen("sam"), ["riley,sam", "riley,sam"], "his own is always his to see");
+    await say("riley", false);
+    assert.deepEqual(await seen(), ["", "sam"], "not after all");
+    // A start that's gone, or days off, isn't a game tonight.
+    for (const at of [new Date(now - HOUR).toISOString(), new Date(now + 72 * HOUR).toISOString(), "soon"]) {
+      await say("riley", true, { at });
+      assert.deepEqual(await seen(), ["riley", "sam"], at);
+      await say("riley", false);
+    }
+  } finally {
+    pool.query = real;
+    await c.query("ROLLBACK").catch(() => {});
+    c.release();
+    await pool.end();
+  }
+});

@@ -3941,11 +3941,11 @@ export function useOwnPick(league: string) {
   );
 }
 
-/** Who on the couch is watching a game in the league now (sharing When I'm watching; yours always). */
+/** Who on the couch is watching a game in the league now (sharing When I'm watching; yours always); and who's said they're in for one, before it started. */
 export function useWatching(couchId: string | null, league: string) {
   return useQuery({
     queryKey: ["new-design", "watching", couchId, league],
-    queryFn: () => get<{ watching: import("@/lib/server/sports/watching").Watching[] }>(`/api/sports/watching?couch=${couchId}&league=${encodeURIComponent(league)}`),
+    queryFn: () => get<WhosWatching>(`/api/sports/watching?couch=${couchId}&league=${encodeURIComponent(league)}`),
     enabled: !!couchId,
     staleTime: 30_000,
     refetchInterval: 120_000,
@@ -3982,11 +3982,13 @@ export function useAnswerMidgame(couchId: string | null, league: string, event: 
   );
 }
 
+type WhosWatching = { watching: import("@/lib/server/sports/watching").Watching[]; /** (Not in a read a phone kept from before.) */ in?: import("@/lib/server/sports/watching").Watching[] };
+/** You're watching it, or not after all; with `at`, when a game that hasn't started does, you're in for it. */
 export function useSetWatching(couchId: string | null, league: string) {
   const client = useQueryClient();
   return useCallback(
-    async (game: string, on: boolean) => {
-      const r = await post<{ watching: import("@/lib/server/sports/watching").Watching[] }>(`/api/sports/watching?couch=${couchId}`, { league, game, on });
+    async (game: string, on: boolean, at?: string | null) => {
+      const r = await post<WhosWatching>(`/api/sports/watching?couch=${couchId}`, { league, game, on, ...(at ? { at } : {}) });
       client.setQueryData(["new-design", "watching", couchId, league], r);
       return r.watching;
     },
