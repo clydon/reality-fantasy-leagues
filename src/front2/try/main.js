@@ -488,7 +488,7 @@ let barAt;
 const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "It scores itself", 0.02], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", ROOMS ? "Call the game together" : "Beat the bots", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
 const NEW = { party: ROOMS ? "Call the game together" : "Call what happens next", pace: "At your own pace" };
 const where = steps(PARTS.flatMap(([id, name, to]) => (id === "hero" ? [{ el: $("#hero"), name, to }] : ways(id).map((el) => ({ el, name: el.dataset.v && el.dataset.v !== "0" ? (NEW[id] ?? name) : name, to: el.classList.contains("y-held") ? 0 : to })))));
-const grip = clutch(() => [...document.querySelectorAll(".y-held:not([hidden])")].filter(lastOf).map((el) => ({ top: el.getBoundingClientRect().top + scrollY, hold: holdOf(el), n: lastOf(el) })));
+const grip = clutch(() => [...document.querySelectorAll(".y-held:not([hidden])")].filter(lastOf).map((el) => ({ el, top: el.getBoundingClientRect().top + scrollY, hold: holdOf(el), n: lastOf(el) })));
 const asIs = (l) => l.map((x) => ({ ...x, run: (...a) => x.el.hidden || x.run(...a) }));
 const clock = scroller(asIs([
   { el: $("#page"), run: (_, y, real) => (page.draw(y), barAt?.(real), where?.run(real)) },

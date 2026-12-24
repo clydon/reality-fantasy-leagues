@@ -71,6 +71,7 @@ s.save(sys.argv[1] + ".jpg", quality=88)
       const asks = rest.length > 1 ? rest.slice(1) : ALL;
       await page.goto(url("1a,3a,4a,5a"));
       await page.waitForTimeout(2500);
+      const thumb = await page.evaluate(() => matchMedia("(pointer: coarse)").matches && innerWidth < 900);
       for (const ask of asks) {
         const [, part, way, said] = /^([a-z]+)([0abc])(?::([\d.,]+))?$/.exec(ask);
         // Its own letter, tapped as somebody would: the bar has it once the part's on the screen.
@@ -89,7 +90,9 @@ s.save(sys.argv[1] + ".jpg", quality=88)
           return [e.classList.contains("y-held") ? Number(e.style.getPropertyValue("--n")) + 1 : 0, (shares ?? [0.5]).map((q) => top + (e.offsetHeight - innerHeight) * q)];
         }, [part, said ? said.split(",").map(Number) : null]);
         for (let n = 0; n < (states || spots.length); n++) {
-          if (states && n) await flick();
+          // A thumb swipes from one to the next; with a wheel, they're so far apart.
+          if (states && n && thumb) await flick();
+          else if (states && n) await page.evaluate(([p, k]) => { const e = document.querySelector(`[data-part="${p}"]:not([hidden])`); scrollTo(0, e.getBoundingClientRect().top + scrollY + (e.offsetHeight - e.querySelector(".pin").offsetHeight) * k); }, [part, n / (states - 1)]);
           else if (states) await there();
           else
             await page.evaluate(async (to) => {

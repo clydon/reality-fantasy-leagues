@@ -75,7 +75,6 @@ export function ahead(el) {
       clock.to(0, s);
       if (s === told) return;
       told = s;
-      if (!s) set(0);
       [first, last].forEach((h, i) => h.classList.toggle("on", i === s));
       says.forEach((p, i) => p.classList.toggle("on", i === s));
     },
