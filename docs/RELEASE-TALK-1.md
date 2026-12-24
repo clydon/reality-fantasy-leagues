@@ -55,6 +55,7 @@ Release 5.8 is live (2026-12-24, 1:08 AM). These follow it; no migration, nothin
 - **One of Home's ready questions, changed to say something else,** is held as a line typed now. It kept its episode, where anybody who'd seen that one read it. A line changed by somebody further on than its writer (an admin) is held to where they are.
 - **A sport's game whose score you've shown counts its talk at once,** not eight days on.
 - **A GIF says where it goes:** "only you see it while you watch privately", "it waits for whoever joins your couch". It said the couch, always.
+- **The way back to a watch along left running stands on an episode's box.** It stood over it, so the box couldn't be tapped (found by this release's check; Chat's box too, and "Not sent" said over either).
 - **Somebody watching privately who answers a call** has it alone. It put their name, or one more in the count, in front of the couch.
 
 Checks: `check-said-counts.js` (new) and `check-own-questions.js` (its last part), each failing on 5.8's code; `talk-night.js check`, with a couch of one, a rewatch and a talk that's slow to come; `tests/told-night.test.js`.

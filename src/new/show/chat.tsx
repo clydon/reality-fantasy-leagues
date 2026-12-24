@@ -556,6 +556,7 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: 
       <form
         ref={box}
         data-composer
+        data-toast-floor
         onSubmit={(e) => {
           e.preventDefault();
           send();

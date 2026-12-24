@@ -374,6 +374,15 @@ async function checks(pool, dir) {
   await p.screenshot({ path: path.join(dir, "again-320.png") });
   await p.setViewportSize({ width: 390, height: 844 });
 
+  // Left running: the way back to it stands on the episode's box, never over it.
+  await at(EP - 1);
+  await p.locator("[data-watch-return]").waitFor({ timeout: 10_000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const stand = await p.evaluate(() => { const [r, c] = ["[data-watch-return]", "[data-composer]"].map((s) => document.querySelector(s)?.getBoundingClientRect()); return r && c ? { gap: Math.round(c.top - r.bottom) } : null; });
+  check(!!stand && stand.gap >= 0, "with it left running, the way back stands on the box and not over it", stand);
+  await p.screenshot({ path: path.join(dir, "return.png") });
+  await p.locator("[data-watch-return-drop]").click({ timeout: 5000 }).catch(() => {});
+
   // Where a GIF goes, said as it is.
   const gifSheet = async () => {
     await at(EP - 1);
