@@ -161,6 +161,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
   const can = !behind && !info.blocked && !info.full;
   const top = info.look?.top ?? [];
   const started = (info.look?.through ?? 0) > 0 && top.some((r) => r.total > 0);
+  const left = (show.header?.episodeCount ?? 0) - (info.look?.through ?? 0);
   return (
     <>
       <Said line={`${info.players && can ? `You and ${info.players} ${info.players === 1 ? "other" : "others"} on the app pick one person` : "One person"} ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, nobody twice till you’ve picked them all. Wrong, and your streak starts again.`}>Pick who stays</Said>
@@ -192,7 +193,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
           </p>
         )}
         {/* Where you'd come in, joining now, and what they'd see of you. */}
-        {started && <p className="type-small px-4 pt-2 text-muted-foreground">{`After ${show.words.episode} ${info.look!.through}. ${can ? `Join now and you’re ${top[0].total} behind. ` : ""}${SEEN}`}</p>}
+        {started && <p className="type-small px-4 pt-2 text-muted-foreground">{`After ${show.words.episode} ${info.look!.through}${left > 0 ? `, with ${left} to go` : ""}. ${can ? `Join now and you’re ${top[0].total} behind. ` : ""}${SEEN}`}</p>}
       </div>
       <div className="px-4 pt-5">
         {behind && !info.blocked && (

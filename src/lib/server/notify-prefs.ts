@@ -504,7 +504,8 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
           needs: !!asked?.needs || !!move,
           ...(BY_HOME.test(key) ? { move: true } : {}),
           ...(asked?.who ? { who: asked.who } : {}),
-          ...(night ? { place: night.place } : {}),
+          // (A team's place is out of its teams, which nothing here counts.)
+          ...(night ? { place: { ...night.place, ...(asked?.of && !/\bteam's\b/.test(`${words.title} ${words.body}`) ? { of: asked.of } : {}) } } : {}),
           ...(act ? { act } : {}),
           ...(asked?.done ? { done: asked.done } : {}),
           ...(past ? { held: true } : {}),

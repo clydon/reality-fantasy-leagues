@@ -57,8 +57,10 @@ function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { val
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
   if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: `by ${lockTime(Date.parse(window.due))}`, what: toReplace(window.out, window.of) };
   if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
+  // Whoever runs it is asked on their own pages, so it's the others: "The other 3 still to pick", "2 of the other 3 still to set a lineup".
   const n = g.missing?.people.length ?? 0;
-  if (airs) return { value: `by ${lockTime(Date.parse(airs))}`, what: n ? `${n} still to ${g.missing!.kind === "lineup" ? "set a lineup" : "pick"}` : `${g.lock!.what === "picks" ? "Picks" : "Lineups"} due` };
+  const who = g.missing && (n >= g.missing.of ? (n === 1 ? "The other one" : `The other ${n}`) : `${n} of the other ${g.missing.of}`);
+  if (airs) return { value: `by ${lockTime(Date.parse(airs))}`, what: n ? `${who} still to ${g.missing!.kind === "lineup" ? "set a lineup" : "pick"}` : `${g.lock!.what === "picks" ? "Picks" : "Lineups"} due` };
   return { value: g.lock ? "Open" : g.draftStarted || !g.team ? "Nothing due" : "Not drafted yet" };
 }
 
@@ -255,7 +257,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
     <div data-game-settings={g.leagueId} data-settings-game={g.gameName} data-settings-league={g.leagueId} className="flex flex-col gap-3.5 px-4 pb-16 pt-4">
       {/* What you do in it, before anything about it: whoever's handed this page may never have played it. */}
       {g.does && (
-        <p data-manage-does className="type-body px-1 text-pretty">
+        <p data-manage-does className="type-body text-pretty">
           {(g.lineup ? g.does.replace(/^Start (\d+) (each \w+)/, (_, n: string, each: string) => `Play ${n} of your ${g.lineup!.starters + g.lineup!.bench} people ${each}`) : g.does)
             .split(" · ")
             .filter(Boolean)

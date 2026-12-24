@@ -108,14 +108,19 @@ function keepGone(who: string, ids: string[]) {
 function PlaceMark({ place }: { place: BellPlace }) {
   const Way = place.moved === "up" ? ArrowUp : ArrowDown;
   return (
-    <span data-note-place={place.rank} data-moved={place.moved ?? undefined} className="relative grid size-10 place-items-center rounded-[3px] bg-secondary">
-      <b className="type-num text-num-row">{place.rank}</b>
+    <span data-note-place={place.rank} data-moved={place.moved ?? undefined} className="relative grid size-10 place-content-center justify-items-center rounded-[3px] bg-secondary">
+      <b className="type-num text-num-row !leading-none">{place.rank}</b>
+      {place.of && (
+        <small className="mt-0.5 text-badge !leading-none text-muted-foreground" aria-hidden>
+          of {place.of}
+        </small>
+      )}
       {place.moved && (
         <i className={`absolute -right-1.5 -top-1.5 grid size-[18px] place-items-center rounded-full ring-2 ring-card ${place.moved === "up" ? "bg-good text-good-foreground" : "bg-muted-foreground text-card"}`}>
           <Way className="size-3" strokeWidth={3.5} aria-hidden />
         </i>
       )}
-      <span className="sr-only">{place.moved === "up" ? "Up to" : place.moved === "down" ? "Down to" : "Still"} {place.rank}. </span>
+      <span className="sr-only">{place.moved === "up" ? "Up to" : place.moved === "down" ? "Down to" : "Still"} {place.rank}{place.of ? ` of ${place.of}` : ""}. </span>
     </span>
   );
 }

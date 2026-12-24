@@ -5,6 +5,8 @@
 export interface BellPlace {
   rank: string;
   moved: "up" | "down" | null;
+  /** Of how many: a place says little without it ("5th" of five is last). Left out where it's a team's. */
+  of?: number;
 }
 
 /** What a row offers, on the row itself: done where it stands (letting somebody in, saying you're in), or the way to it. */

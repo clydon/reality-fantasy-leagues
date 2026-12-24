@@ -29,6 +29,7 @@ import { paths } from "../routes";
 import { Segmented } from "../settings/controls";
 import { Rows, Under, ValueRow } from "../settings/rows";
 import { HubStatsPage, statBoard, statOf, useStatsPage } from "../show/stats";
+import { upTo } from "../show/every/home";
 import { useOpenStats } from "../show/every/pieces";
 import { Face } from "../show/parts";
 import { Avatar } from "../ui/bars";
@@ -366,6 +367,8 @@ interface Lead {
   n: number;
   /** The number as its row has it. */
   big: string;
+  /** ", through Ep 11": its last nights aren't in. */
+  limit?: string;
   /** Who has the next most, and how many ("Then Jenna, 1"); null where nobody else has any. Absent where that says nothing (a share of tries). */
   next?: string | null;
 }
@@ -420,7 +423,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
     const read = every[shows.filter((x) => !isSport(x)).indexOf(s)]?.data;
     if (!read?.mark) return [];
     const book = bookOf(read, false);
-    const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, ...(x.unit === "share" ? { big: numberOf(x, rank[0]) } : { big: nightNumber(rank[0].v), next: nextOf(rank) }) });
+    const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, limit: upTo(x, { book, ep: "Ep" }), ...(x.unit === "share" ? { big: numberOf(x, rank[0]) } : { big: nightNumber(rank[0].v), next: nextOf(rank) }) });
     const all = tellingOf(book)
       .map((x) => ({ x, rank: rankOf(x, book.people, allOf(book.mark)) }))
       // A share led on too few tries is luck.
@@ -620,12 +623,12 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
 
 /** What a whole tribe did is nobody's own. */
 const THEIRS = /^(?:tribe|team|group)\b/i;
-/** Whoever's alone in front on the most of a show's stats ("Ori", 7 of its 17). */
+/** Whoever's alone in front on the most of a show's stats ("Ori", 7 of its 17); null where two are level on it. */
 function mostOf(x: Numbers): { name: string; n: number } | null {
   const led = new Map<string, number>();
   for (const l of x.all) if (l.who.length === 1) led.set(l.who[0].first, (led.get(l.who[0].first) ?? 0) + 1);
-  const best = [...led].sort((a, b) => b[1] - a[1])[0];
-  return best ? { name: best[0], n: best[1] } : null;
+  const [best, next] = [...led].sort((a, b) => b[1] - a[1]);
+  return best && best[1] !== next?.[1] ? { name: best[0], n: best[1] } : null;
 }
 
 /** One stat: whose it is, what it counts and who's next, the number; a tap is everybody's at it. */
@@ -646,6 +649,7 @@ function StatRow({ l, onClick }: { l: Lead; onClick: () => void }) {
         <b className="type-row block">{names}</b>
         <small className="type-small block text-pretty text-muted-foreground">
           {l.name}
+          {l.limit}
           {l.who.length === 1 && l.next !== undefined && <span data-numbers-next>{l.next ? `. ${l.next}` : ". Nobody else has"}</span>}
         </small>
       </span>
@@ -670,7 +674,7 @@ function ShowNumbers({ x }: { x: Numbers }) {
   const to = isSport(x.s) ? null : `to Ep ${x.through}`;
   return (
     <section className="mt-8" data-numbers-show={x.s.seasonId}>
-      <SectionHead title={showLabel(x.s)} aside={[most && most.n > 1 ? `${most.name} leads ${most.n} of ${x.all.length}` : null, to].filter(Boolean).join(", ").replace(/^t/, "T") || undefined} />
+      <SectionHead title={showLabel(x.s)} aside={[most && most.n > 2 ? `${most.name} leads ${most.n} of ${x.all.length}` : null, to].filter(Boolean).join(", ").replace(/^t/, "T") || undefined} />
       <div className="mx-4 rounded-[4px] bg-card">
         {(every ? [...best, ...rest] : best).map((l) => (
           <StatRow key={l.key} l={l} onClick={() => x.open(l.key)} />

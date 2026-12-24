@@ -615,6 +615,8 @@ export interface GameSettings {
     epId: string;
     kind: "lineup" | "pick";
     starters: number;
+    /** How many could: the people `people` is some of (never the runner). */
+    of: number;
     people: { playerId: string; userId: string | null; name: string; options: { id: string; name: string; photo: string | null }[] }[];
   } | null;
 }
@@ -1255,9 +1257,10 @@ function missingOf(s: LeagueState, seen: number | null, users: Map<string, strin
   const view = StateLogic.GhostLogic.viewFor(s, null, seen);
   const faces = new Map(castOf(view).map((f) => [f.id, f]));
   const face = (id: string) => ({ id, name: faces.get(id)?.name ?? view.castaways.find((c) => c.id === id)?.name ?? "?", photo: faces.get(id)?.photo ?? null });
-  const people = view.players
-    // Not the runner's own: that's their strip's move (the check's fix: the count matched the rows).
-    .filter((p) => !p.automated && !p.disabled && users.has(p.id) && users.get(p.id) !== me && !StateLogic.GhostLogic.movedFor(view, p.id, ep.id))
+  // Not the runner's own: that's their strip's move (the check's fix: the count matched the rows).
+  const others = view.players.filter((p) => !p.automated && !p.disabled && users.has(p.id) && users.get(p.id) !== me);
+  const people = others
+    .filter((p) => !StateLogic.GhostLogic.movedFor(view, p.id, ep.id))
     .map((p) => {
       const options = lineup
         ? view.castaways.filter((c) => c.status === "active" && (c.ownerIds ?? []).includes(p.id)).map((c) => face(c.id))
@@ -1265,7 +1268,7 @@ function missingOf(s: LeagueState, seen: number | null, users: Map<string, strin
       return { playerId: p.id, userId: users.get(p.id) ?? null, name: p.name, options };
     })
     .filter((x) => x.options.length > 0);
-  return people.length ? { episode: ep.number, epId: ep.id, kind: lineup ? "lineup" : "pick", starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1, people } : null;
+  return people.length ? { episode: ep.number, epId: ep.id, kind: lineup ? "lineup" : "pick", starters: lineup ? StateLogic.ActiveRosterLogic.activeSlots(s) : 1, of: others.length, people } : null;
 }
 
 /** A game's moments gained mid-season for Manage this game (GameSettings.moments): only a game scored by the rulebook's moments. */
