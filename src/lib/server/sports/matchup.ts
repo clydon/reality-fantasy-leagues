@@ -216,7 +216,9 @@ async function withOdds(p: SportsProvider, league: string, games: SportsEvent[],
 
 /**
  * Keep these events' facts (sports_events): their sides and state, their final once they're over (never changed after), and
- * their line: taken while the game is still to play, and after only when none was kept.
+ * their line: taken while the game is still to play, and after only when none was kept. A line whose numbers haven't moved stays
+ * as it was kept: ESPN calls the one book "DraftKings" one hour and "Draft Kings" the next, on every game at once, and each change
+ * had every season with a game that week make all its cards again (BACKLOG 742).
  */
 export async function storeEvents(provider: string, league: string, events: SportsEvent[], db: Queryable = pool): Promise<number> {
   if (!events.length) return 0;
@@ -236,7 +238,7 @@ export async function storeEvents(provider: string, league: string, events: Spor
        teams = CASE WHEN sports_events.final THEN sports_events.teams ELSE EXCLUDED.teams END,
        final = sports_events.final OR EXCLUDED.final,
        final_at = COALESCE(sports_events.final_at, EXCLUDED.final_at),
-       odds = CASE WHEN EXCLUDED.odds IS NOT NULL AND (EXCLUDED.state = 'pre' OR sports_events.odds IS NULL) THEN EXCLUDED.odds ELSE sports_events.odds END,
+       odds = CASE WHEN EXCLUDED.odds IS NOT NULL AND (EXCLUDED.state = 'pre' OR sports_events.odds IS NULL) AND EXCLUDED.odds - 'provider' IS DISTINCT FROM sports_events.odds - 'provider' THEN EXCLUDED.odds ELSE sports_events.odds END,
        odds_at = CASE WHEN EXCLUDED.odds IS NOT NULL AND (EXCLUDED.state = 'pre' OR sports_events.odds IS NULL) THEN EXCLUDED.odds_at ELSE sports_events.odds_at END,
        updated_at = now()`,
     [provider, league, JSON.stringify(rows)]

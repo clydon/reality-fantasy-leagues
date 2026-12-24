@@ -1,10 +1,10 @@
 # What do I do, when is it due, where do I go
 
-> **Status (2026-12-23, late): parts 1, 2 and 3 done; the drawing waits for the user's yes.** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Joanna's Wednesday").
+> **Status (2026-12-23, late): parts 1, 2 and 3 done; the user said yes to the drawing (11:15 PM).** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Josie's Wednesday").
 > The spec, what the eye meets first and the look: [games-due-spec.md](design-round/games-due-spec.md). The brief is `.session-loop/inputs/seed-games-due.md`.
 > Nothing drawn goes live before the user has seen it. The faults could: part 1's and three of the walk's are in release 5.5.
 
-**The aim, and the test of every choice:** Joanna opens the app on any page and within five seconds knows what to do, when it's due, and is one tap from doing it. When she's done it, she knows she's done.
+**The aim, and the test of every choice:** Josie opens the app on any page and within five seconds knows what to do, when it's due, and is one tap from doing it. When she's done it, she knows she's done.
 The smallest change that does that wins: tabs, names, the yellow button, Home and Tonight stay.
 
 ## Part 1. Is what it says true?
@@ -73,11 +73,11 @@ it comes back when the next window opens, or sooner if it becomes due; whether i
 Seven moments by five ways in, on what was live (0401e412b) and on the drawing, at 390, on a made-up couch whose clock stands at Wednesday 7:10 PM:
 
 ```
-node scripts/dev-test/joanna-world.js up --moment=one [--games=10]
-TRY_CLOCK=.ui-atlas/joanna/clock.json bash scripts/server/try-release.sh up <package> 3046
-BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-walk.js --tag=after [--flow] [--games=10]     # frames, words; --flow: does it all, counting taps
-BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-extra.js                                       # two yellows, 320, text at 200%, put away, slow
-node scripts/dev-test/joanna-pushes.js                                                                 # what the hourly job would say
+node scripts/dev-test/forgetful-world.js up --moment=one [--games=10]
+TRY_CLOCK=.ui-atlas/josie/clock.json bash scripts/server/try-release.sh up <package> 3046
+BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-walk.js --tag=after [--flow] [--games=10]     # frames, words; --flow: does it all, counting taps
+BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-extra.js                                       # two yellows, 320, text at 200%, put away, slow
+node scripts/dev-test/forgetful-pushes.js                                                                 # what the hourly job would say
 ```
 
 Whether the first screen, nothing scrolled, says what, when and where (or truly that there's nothing); before, then after:
@@ -97,7 +97,7 @@ Whether the first screen, nothing scrolled, says what, when and where (or truly 
 What it found that part 1 hadn't, each fixed: Tonight's "Before you watch" said "All set" over questions, bets and calls, and over a pick that was missed (3c942753d); a push for somebody behind opened another episode's picks (1092b3dd5);
 an optional swap was a push (88ed6baa2); a save from a push, Home or Tonight didn't bring the next, and "Want a nudge?" covered the page between the two, its buttons under the toast; Home's "All set for Ep 7" minutes after Ep 6.
 
-## Part 3. The drawing (2026-12-23, waiting for a yes)
+## Part 3. The drawing (2026-12-23, said yes to)
 
 - **One name and one time for a move** (`src/lib/game/due-words.js`): the push, Home, Channels, the strip, the Games tab, the sheet.
 - **The Games tab:** the strip open, with one button that says the move (`strip.tsx` ToDo); from four games a line each, one open at a time (`game-lines.tsx`); three or fewer stay cards, what's due first.

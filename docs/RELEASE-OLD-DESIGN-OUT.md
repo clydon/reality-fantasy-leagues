@@ -69,12 +69,20 @@ On the code as it will go up: this branch with release 5 as it's live (152fdc7d1
 - **Notifications, each kind, sent for real to a stand-in and tapped:** 167 checks; each opens its page.
 - **What a page weighs and how long it takes:** `page-weight.js`, against what's live. The times move from run to run (Tonight was 1 s sooner in one, 3.5 in another); the weights don't.
 - **The golden replays** against what's live: Survivor 49, The Traitors 4 and The Challenge 41, 74 games, 9,548 reads, every one the same.
-- **Joined with 5.1 to 5.3 (5:20 PM):** the unit set (4,413), the types and the lint again; every address under `/api` that a screen, a check or a tool names, against the routes that are
+- **Joined with 5.1 to 5.4 (7 PM):** the unit set (4,430) and the types. Lint isn't clean, on live or here: some 7,300 of one rule about `require` in plain Node scripts and tests,
+  and in the app's own code one error, which live has too, and twenty warnings. On the join with 5.3, every address under `/api` that a screen, a check or a tool names, against the routes that are
   there (none is missing); and `dead-code.js` before the join and after. It found the second way into the leak above: fourteen moves answered with the whole game
   (`saved` in `api-route.ts` now, and a test that no route does it again).
 
+- **Joined with 5.5, as it's live (dfb280ec4, December 23, 11 PM):** the unit set (4,445) and the types; the golden replays again (74 games, 9,548 reads, the same); what a save answers
+  (`check-saved.js`, 34); every page as each of the three, with the NFL, a matchup, its live view, a watch along started and Settings (`release-walk.js`, 59, and the same on 5.5); a page left
+  open from 5.5 (9); the old addresses (156); and Home and six pages of three shows beside 5.5: the same words on every one, and the same pictures but for GIFs. The package is 49 MB where 5.5's is 105.
+- **The front page:** every door, and with `play/front.html` moved aside `/` is `/welcome/old`.
+- **One thing that isn't as it was:** a sign-in that has run out goes to Sign in on every phone. It used to on a phone that had used the newer design; one that hadn't got the front page.
+
 ## Not tried
 
+- **On 5.5's join, till after it's up:** the older checks of a draft's groups, keepers, teams, the market and joining late, added moments' own check, and the arrivals alert's (it needs a dev server).
 - **A real iPhone.** The page left open was tried in Chrome; an iPhone looks for a new service worker when the app is opened again or a notification comes, and until then it says "Reload the page to carry on."
 - **The password link by real email:** the link was opened, the sending wasn't.
 - **`blind.js` and `season-forward.js`:** nothing that writes a rulebook, reads a schedule or settles a result changed.

@@ -1,17 +1,17 @@
-// Dev-only: what joanna-walk.js doesn't stop at (docs/PLAN-games-due.md part 3), on the built app: a line opened in the ten games' list, "If you
+// Dev-only: what forgetful-walk.js doesn't stop at (docs/PLAN-games-due.md part 3), on the built app: a line opened in the ten games' list, "If you
 // like" put away and brought back, the same screens at 320 and with the phone's text at twice its size, and the Games tab loading slowly. Looks for
 // words cut or running past the screen's edge, and for two yellows at once, in every one. `own`: a pick made on its
 // game's own page brings the next game's, and taking it back puts that away; a missed one there and on Home. `likes`: a swap, trivia and calls in
 // one line, each put away on its own.
 //
-//   BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-extra.js [--only=yellow,line,away,own,likes,small,big,slow]
+//   BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-extra.js [--only=yellow,line,away,own,likes,small,big,slow]
 //
-// Needs the app at BASE on the world's clock (as joanna-walk.js). Frames in .ui-atlas/joanna/extra/.
+// Needs the app at BASE on the world's clock (as forgetful-walk.js). Frames in .ui-atlas/josie/extra/.
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const World = require("./joanna-world");
-const Walk = require("./joanna-walk");
+const World = require("./forgetful-world");
+const Walk = require("./forgetful-walk");
 const OUT = path.join(World.DIR, "extra");
 const only = (process.argv.find((a) => a.startsWith("--only=")) ?? "").slice(7).split(",").filter(Boolean);
 const want = (k) => !only.length || only.includes(k);

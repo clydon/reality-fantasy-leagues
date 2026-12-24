@@ -244,6 +244,31 @@ Release 3's reads were written before steps 3 and 4: they copied game states to 
 - **Less from the database:** a season's results with their pages are kept while no row of theirs has changed (240 KB a look at Survivor 51's record);
   who voted for whom is read by its own fields, not each person's answer whole (207 KB of a finished season's Tonight).
 
+## Step 9: Home's trips, again (2026-12-23, evening; for the release after 5.4)
+
+Live, a first Home with every card there still took 2.4 s: the redesign and the own-pace games had put waits back. `trips.js` (new) runs one read on a
+copy and says its trips to the database in a row, who asked for each, and what it only worked out here. Medians at 16 ms a trip and ten connections, as
+live has (a PC's timer makes each trip about 28):
+
+| Read, the player with 35 games | Trips in a row | Took | After |
+|---|---|---|---|
+| Home's own | 18 to **3 or 4** | 830 ms | **245 ms** |
+| The same after a quiet spell (every connection to open) | the same | 1,010 ms | **340 ms** |
+| Home's whole call, the couch's part in it | 14 to **7** | 700 ms (Home's own already done) | **435 ms** |
+| A show's Games | 11 to **8** | 550 ms | **430 ms** |
+
+- **A question sheet at your own pace was read in full on every look**, five of them, a third of the queries. Its card says its move now, at the seat's
+  own mark (cards.ts `sheetPart`); a sport's week somebody is behind on live is still read in full.
+- **What waits on nothing is asked at once**: who's on the couch, your settings, your cards, beside the check that your couches are right; your marks beside
+  the schedule (it's needed only for a mark worked out again); the couch's feed and accolades beside its games' standings.
+- **Each season's header once a request**, a league's teams and calendar together.
+- **More connections than ten:** 455 ms to 420 at twenty. Not worth the memory on the live machine.
+
+**Live, the first Home after release 5.5** (10:29 PM, every card there): Home's own 1.2 s, the whole call **1.4 s**, where it was 2.4 to 2.6 on 5.4.
+
+**The same answers:** `cards-proof.js --here` (new: no servers, one process) for every person on the copy at every mark, against release 5.4's package: the
+couch's part byte for byte (216), Home but for a field that release added and `plays` below (204), a show's Games against today's read (540).
+
 ## With release 3: what was proven (2026-12-22, on the merged code)
 
 | Check | What it says |

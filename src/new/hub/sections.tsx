@@ -160,11 +160,12 @@ export { moveHref };
 function useSportRows(show: HomeShow): SportPlateRow[] {
   const league = show.sportsLeague ?? "";
   const res = useResults(league, null, !!league);
-  const said = useGlances(league, res, useNow(false));
+  const now = useNow(false);
+  const said = useGlances(league, res, now);
   if (!league || !res.ready) return [];
   return res.seen
     .filter((x) => show.games.some((g) => g.leagueId === x.r.leagueId && !g.archived))
-    .map((x) => ({ row: { id: x.r.leagueId, name: x.kind ?? x.r.name, glance: said.get(x.r.leagueId)?.line ?? "", danger: false, to: paths.gamePage(show.seasonId, x.r.leagueId) }, over: x.r.over && !x.held }));
+    .map((x) => ({ row: { id: x.r.leagueId, name: x.kind ?? x.r.name, glance: said.get(x.r.leagueId)?.line ?? "", danger: false, to: paths.gamePage(show.seasonId, x.r.leagueId) }, over: x.r.over && !x.held, begun: x.games.length > 0 && x.games.every((g) => !!g.at && Date.parse(g.at) <= now), on: x.games.length === 1 && x.games[0].sides.length === 2 ? `${x.games[0].sides[0].short} at ${x.games[0].sides[1].short}` : null }));
 }
 
 /**
@@ -182,7 +183,8 @@ export function UpNext(p: UpNextIn) {
 }
 
 type UpNextIn = { home: Home; show: HomeShow; couch: Couch | null; hub?: CouchHub };
-type SportPlateRow = { row: PlateRow; over: boolean };
+/** `begun`: every one of its games has started, so it isn't about the one that's next; `on`: the one it's on ("Steelers at Jaguars"). */
+type SportPlateRow = { row: PlateRow; over: boolean; begun: boolean; on: string | null };
 
 function SportUpNext(p: UpNextIn) {
   return <UpNextOf {...p} sportRows={useSportRows(p.show)} />;
@@ -341,6 +343,9 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
     const starts = listed.length > 1 ? [...new Set(listed.map((r) => r.starts ?? "-"))] : [];
     const together = starts.length === 1 && starts[0] !== "-" ? (up.number === Number(starts[0]) ? `${listed.length} games start` : `${listed.length} games start Ep ${starts[0]}`) : null;
     const rows = together ? listed.map((r) => ({ ...r, glance: r.asks || r.glance })) : listed;
+    // A game of yours that isn't on the one that's next says which it was ("Final · You were wrong · Jaguars won by 6 · Who wins, Steelers at Jaguars"):
+    // under Texans at Eagles, tagged HOU @ PHI, last week's result read as this week's.
+    const past = rows.length === 1 ? sportRows.find((x) => x.row.id === rows[0].id && x.begun) : undefined;
     plate = pending ? {
       tag: tagOf(up.number),
       tone: "set",
@@ -351,10 +356,10 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
       more: Math.max(0, rows.length - 3),
       tick: false,
     } : !asks && rows.length <= 1 && !together ? {
-      tag: tagOf(up.number),
+      tag: past ? (past.over ? "Final" : "Started") : tagOf(up.number),
       tone: "set",
       title: rows[0]?.glance ? rows[0].glance : `${tagOf(up.number, "short")} next`,
-      line: rows[0] ? rows[0].name : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
+      line: rows[0] ? [rows[0].name, past?.on].filter(Boolean).join(" · ") : yours[0] && !gone.has(yours[0].leagueId) ? ownName(yours[0]) : null,
       to: href,
       // No move, so nothing to tick (part 15: a tick beside "under 6.5 is wrong").
       tick: false,

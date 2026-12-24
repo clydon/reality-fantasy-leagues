@@ -1721,7 +1721,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         onTap={tap}
         game={g}
         onlyPickable={where === "page"}
-        // Who stays is a feeling before it's a number (the main session on Joanna, 2026-12-23: "nine zeros say nothing"): faces and names, and
+        // Who stays is a feeling before it's a number (the main session on Josie, 2026-12-23: "nine zeros say nothing"): faces and names, and
         // the counts on the Stats side. A pick scored in points keeps them, since they're what it's for.
         plain={!!g.lead && !/^pts/i.test(g.lead.short)}
         pickName={`${g.name} · Ep ${p.episode}`}

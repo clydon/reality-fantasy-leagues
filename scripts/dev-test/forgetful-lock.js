@@ -1,6 +1,6 @@
 // Dev-only: a reminder on a phone's lock screen, for a story (docs/PLAN-games-due.md part 3): a plain phone of no make, the time and the words the
-// job would push. The words are given, or a walk's own (joanna-walk.js words.json).
-//   node scripts/dev-test/joanna-lock.js <out.png> "<title>" "<body>" [--time=7:10] [--day="Wednesday, December 23"]
+// job would push. The words are given, or a walk's own (forgetful-walk.js words.json).
+//   node scripts/dev-test/forgetful-lock.js <out.png> "<title>" "<body>" [--time=7:10] [--day="Wednesday, December 23"]
 const { launch } = require("./browser");
 const [out, title, body] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);

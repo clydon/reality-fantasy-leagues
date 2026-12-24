@@ -15,7 +15,7 @@
 //   - Episodes: nothing due on it (Tonight's tab counts your moves), open on where you are; the next episode's page has who's set,
 //     a box on its strip opens an episode (who went home, your games), and turning to one is no step of Back's;
 //   - Games: a card per game with your real place and your move, its standings one tap open, a row opens that person's sheet, the How it
-//     works row opens the page (the season's view model, real faces), whose jump bar scrolls to What scores;
+//     works row opens the page (the season's view model, real faces), whose jump bar scrolls to Scoring;
 //   - the hub's Up next: who's set, real;
 //   - the guard: sam, behind on results (seen 3 of 5), gets no standings, exits or cast changes past Episode 3 from
 //     /games or How it works, and their pick waits on revealing Episode 4 (its button is the reveal: check-new-reveal.js);
@@ -491,7 +491,7 @@ function check(ok, what, detail = "") {
       // How it works for a show nobody here plays: the season's own rulebook.
       await page.getByRole("button", { name: /^How .* works/ }).click();
       await page.locator("[data-how] h2").first().waitFor({ timeout: 15_000 });
-      check(await page.locator("[role=dialog][aria-hidden=false]").getByText("What scores", { exact: true }).first().isVisible(), "How it works for a show nobody plays: the season's rulebook");
+      check(await page.locator("[role=dialog][aria-hidden=false]").getByText("Scoring", { exact: true }).first().isVisible(), "How it works for a show nobody plays: the season's rulebook");
       await page.goBack();
       await page.waitForTimeout(600);
       await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });

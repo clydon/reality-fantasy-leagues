@@ -14,6 +14,7 @@
 import { useEffect, useLayoutEffect, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { give, slideMs, wayOf } from "../../ui/page-turn";
 import { begins, unpressed } from "../../ui/swipe-pages";
+import { along, placesOf, ROW_MS } from "./slide";
 
 /** How far each part goes for a page's width: the nearer, the further. */
 const NEAR = 1.2;
@@ -23,9 +24,8 @@ const FAINT = 0.35;
 /** How far ahead a flick is taken for (page-turn.ts turns). */
 const HEADING_MS = 400;
 const BACK_MS = 320;
-/** A tap on a poster, and a thumb along the row, which is on to the next one before a longer one would be over. */
+/** A tap on a poster. (A thumb along the row is on to the next one before one as long would be over: ROW_MS.) */
 const TAP_MS = 460;
-const ROW_MS = 240;
 
 /** The house curve, and where along it a slide is (to be caught there). */
 const CURVE = [0.16, 1, 0.3, 1] as const;
@@ -43,7 +43,6 @@ export function eased(p: number): number {
 }
 
 type Pose = { transform?: string; opacity?: number };
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const across = (px: number) => `translate3d(${px.toFixed(2)}px, 0, 0)`;
 
 /** Where each part of a channel stands at `u` on a page `w` wide. `over`: it's coming in over the one that was there, which stays whole under it: two
@@ -149,8 +148,8 @@ function engine() {
     press: null as (() => void) | null,
     /** The middle is another's, by a thumb, and React hasn't heard yet. */
     ours: false,
-    /** How far the row scrolls. */
-    room: 0,
+    /** How far along the row stands for each show. */
+    places: [] as number[],
   };
 
   const root = () => latest.stage;
@@ -181,11 +180,8 @@ function engine() {
   const row = () => root()?.querySelector<HTMLElement>("[data-row]") ?? null;
   /** Where the row stands when the middle of the page is `u` along from this one. */
   const rowAt = (x: number) => {
-    const el = row();
-    const all = latest.ids;
-    const i = all.indexOf(l.base ?? "");
-    if (!el || i < 0 || all.length < 2 || l.aside) return null;
-    return (clamp((i - x / l.w) / (all.length - 1)) * l.room) || 0;
+    const i = latest.ids.indexOf(l.base ?? "");
+    return i < 0 || !l.places.length || l.aside ? null : along(l.places, i - x / l.w);
   };
   /** Every part where it stands with the page `x` px from rest. (The row's own scrolling waits for the thumb to let go: moved with it, it cost
    *  every frame a third more; its lit edge goes along.) */
@@ -224,7 +220,7 @@ function engine() {
     // Everything that's read of the page is read here, once a turn, before anything's written.
     const r = row();
     l.w = root()?.clientWidth || 390;
-    l.room = r ? r.scrollWidth - r.clientWidth : 0;
+    l.places = r ? placesOf(r) : [];
     for (const a of cast()) for (const { el, part } of a.parts) if (part === "far" || part === "flat") el.parentElement!.style.zIndex = a.slot ? "2" : "1";
     if (root()) root()!.dataset.turning = "";
   };

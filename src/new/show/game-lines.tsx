@@ -8,7 +8,7 @@ import type { ShowData } from "../screens/show-space";
 import { PlaceChip } from "../ui/place-chip";
 import { gameLine } from "./board";
 
-// Your games as a line each, from four of them (docs/design-round/games-due-spec.md; the user, 2026-12-23, on Joanna: "idk what to do, what's
+// Your games as a line each, from four of them (docs/design-round/games-due-spec.md; the user, 2026-12-23, on Josie: "idk what to do, what's
 // due, and where to go"). One panel, a row a game: its name, how it stands, and two columns to read down, what the last episode gave and your
 // place. One with something due has the needs-you dot and leads its line with the move. A tap opens that game's card under its row, one at a
 // time (board.tsx GameCard `under`), so every number the cards had is one tap away and ten games are a screen and a half, not eight.
