@@ -7,30 +7,19 @@
       "count": 1
     }
   },
-  "src/new/backstage/changes.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 2
-    }
-  },
   "src/new/backstage/computer-players.tsx": {
     "design-system/waited-write": {
       "count": 1
     }
   },
   "src/new/backstage/game-settings.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
     "design-system/waited-write": {
-      "count": 5
+      "count": 2
     }
   },
   "src/new/backstage/results.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
-    },
-    "design-system/waited-write": {
-      "count": 1
+      "count": 2
     }
   },
   "src/new/backstage/rules.tsx": {
@@ -43,12 +32,12 @@
   },
   "src/new/backstage/settings.tsx": {
     "design-system/waited-write": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/backstage/waivers.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 2
     },
     "design-system/waited-write": {
       "count": 4
@@ -145,10 +134,7 @@
   },
   "src/new/couch/watch-plans.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
-    },
-    "design-system/waited-write": {
-      "count": 4
+      "count": 1
     }
   },
   "src/new/couch/where-sheet.tsx": {
@@ -364,7 +350,7 @@
   },
   "src/new/hub/couch-pages.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 14
+      "count": 12
     }
   },
   "src/new/hub/guide.tsx": {
@@ -378,14 +364,6 @@
   "src/new/hub/league-cards.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 4
-    }
-  },
-  "src/new/hub/notes.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
-    "design-system/waited-write": {
-      "count": 1
     }
   },
   "src/new/hub/scores-strip.tsx": {
@@ -422,9 +400,6 @@
   "src/new/manage/jobs.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 1
-    },
-    "design-system/waited-write": {
-      "count": 1
     }
   },
   "src/new/manage/moments.tsx": {
@@ -436,11 +411,8 @@
     }
   },
   "src/new/manage/people.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
     "design-system/waited-write": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/preview/live-story.tsx": {
@@ -911,10 +883,10 @@
   },
   "src/new/show/solo.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 1
     },
     "design-system/waited-write": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/show/something-wrong.tsx": {

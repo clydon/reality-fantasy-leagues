@@ -13,6 +13,7 @@ import { FactRow, RowBox, Rows, RowsHead, ToggleRow, Under, UnderRows, ValueRow 
 import { Stepper, WaiverJob, WaiverRule, waiverRuleShort } from "./waivers";
 import { Choice, Choices } from "../manage/choice";
 import { NewMoments, newMomentsValue } from "../manage/moments";
+import { dayWord } from "./changes";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { PushedPage, usePushedPage } from "../ui/page";
@@ -39,39 +40,47 @@ export function useGameSettingsPage() {
 const joinWords = { open: "Anyone here", ask: "They ask first", locked: "Nobody new" } as const;
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
-/** What a game's next waiting on, and when: a window for replacements before the episode's own moves, else that it's in, or how far it runs. */
-function waitsOn(g: GameSettings, word: string, window: string | null): { value: string; what?: string } {
+/** A game's open window for replacements: when they go in, and how many people still have somebody to replace, of how many. */
+interface DueWindow {
+  due: string;
+  out: number;
+  of: number;
+}
+/** "All 4 still have somebody to replace", "2 of 4 still have somebody to replace", or that everybody has. */
+export const toReplace = (out: number, of: number) => (!out ? "Everybody’s replaced theirs" : `${out === of && of > 1 ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} somebody to replace`);
+
+/** What a game's next waiting on, who still has to, and when: a window for replacements before the episode's own moves, else that it's in, or how far it
+ *  runs. */
+function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { value: string; what?: string } {
   if (g.span.over) return { value: "Over" };
   if (g.span.from === null) return { value: `Starts with ${g.span.phase?.name ?? "its phase"}` };
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
-  if (window && (!airs || Date.parse(window) <= Date.parse(airs))) return { value: lockTime(Date.parse(window)), what: "replacements due" };
+  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: lockTime(Date.parse(window.due)), what: toReplace(window.out, window.of) };
   if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
-  if (airs) return { value: lockTime(Date.parse(airs)), what: `${g.lock!.what} due` };
+  const n = g.missing?.people.length ?? 0;
+  if (airs) return { value: lockTime(Date.parse(airs)), what: n ? `${n} still to ${g.missing!.kind === "lineup" ? "set a lineup" : "pick"}` : `${g.lock!.what === "picks" ? "Picks" : "Lineups"} due` };
   return { value: g.lock ? "Open" : g.draftStarted || !g.team ? "Nothing due" : "Not drafted yet" };
 }
 
 // ---------- the list ----------
 
-function ListRow({ g, word, due, window, onOpen }: { g: GameSettings; word: string; due?: boolean; window: string | null; onOpen: (id: string) => void }) {
-  // A season game named by its couch says its kind under its name; a one-episode game's name is its kind already.
-  const kind = !oneEpisode(g) && kindOf(g.name) !== g.gameName ? g.gameName : null;
+function ListRow({ g, word, window, onOpen }: { g: GameSettings; word: string; window: DueWindow | null; onOpen: (id: string) => void }) {
   const waits = waitsOn(g, word, window);
-  const line = [kind, waits.what].filter(Boolean).join(", ").replace(/^./, (x) => x.toUpperCase());
   return (
     <RowBox data-settings-row={g.leagueId}>
-      <ValueRow data={`game-${g.leagueId}`} title={g.name} line={line || undefined} value={waits.value} due={due} onClick={() => onOpen(g.leagueId)} />
+      <ValueRow data={`game-${g.leagueId}`} title={g.name} line={waits.what} value={waits.value} onClick={() => onOpen(g.leagueId)} />
     </RowBox>
   );
 }
 
-/** Games you run: the ones running, a row each, one that needs you with its dot; a night's games by episode and the finished ones shut, each with
- *  how many are in it. */
+/** Games you run: the ones running, a row each (what needs you is over the list, said once); a night's games by episode and the finished ones shut, each
+ *  with how many are in it. */
 export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: { seasonId: string; couchId: string; games: GameSettings[]; show: ShowData; /** The games something's waiting on you in. */ needs: Set<string>; onOpen: (id: string) => void }) {
   const E = show.words.episode;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
   // An open window for replacements comes due before the episode does.
-  const windows = new Map((useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null).data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due ? [[w.leagueId, w.period.due] as const] : [])));
+  const windows = new Map((useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null).data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due ? [[w.leagueId, { due: w.period.due, out: w.claims.filter((x) => !x.in).length, of: w.claims.length }] as const] : [])));
   const windowOf = (g: GameSettings) => windows.get(g.leagueId) ?? null;
   const running = games.filter((g) => !g.span.over && !oneEpisode(g));
   const nights = games.filter((g) => !g.span.over && oneEpisode(g));
@@ -103,7 +112,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
         {on && (
           <UnderRows>
             {list.map((g) => (
-              <ListRow key={g.leagueId} g={g} word={show.words.ep} due={needs.has(g.leagueId)} window={windowOf(g)} onOpen={onOpen} />
+              <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} onOpen={onOpen} />
             ))}
             {key === "done" && toArchive.length > 1 && (
               <div className="p-3.5">
@@ -122,7 +131,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
       {running.length > 0 && (
         <Rows data="running">
           {running.map((g) => (
-            <ListRow key={g.leagueId} g={g} word={show.words.ep} due={needs.has(g.leagueId)} window={windowOf(g)} onOpen={onOpen} />
+            <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} onOpen={onOpen} />
           ))}
         </Rows>
       )}
@@ -231,7 +240,6 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const oneGame = sport && oneEpisode(g);
   const members = useMembers(seasonId, couchId);
   const runner = members.data?.members.find((m) => m.roles[g.leagueId] === "commissioner")?.name ?? "whoever runs it";
-  const playing = members.data?.members.filter((m) => m.roles[g.leagueId]).length ?? 0;
   const changes = useChanges(seasonId, couchId).data?.lines[0];
   // Its jobs: someone asking to join, a draft to set up, nobody to play yet.
   const bs = useBackstage(seasonId, couchId, null);
@@ -247,7 +255,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
     <div data-game-settings={g.leagueId} data-settings-game={g.gameName} data-settings-league={g.leagueId} className="flex flex-col gap-3.5 px-4 pb-16 pt-4">
       {!g.commissioner && !g.span.over && (
         <p data-manage-helper className="type-small px-1 text-muted-foreground">
-          You help run it: who&rsquo;s let in, who gets replaced, and the lock. The rest is {runner}&rsquo;s to change.
+          You help run it: who&rsquo;s let in, who gets replaced, and shutting an episode early. The rest is {runner}&rsquo;s to change.
         </p>
       )}
       {(jobs.length > 0 || window_) && (
@@ -256,73 +264,76 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
             {jobs.map((n, i) => (
               <JobRow key={`${n.id}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} must={i === 0} here />
             ))}
-            {window_ && waivers && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} />}
+            {window_ && waivers && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} said={toReplace(waivers.claims.filter((x) => !x.in).length, waivers.claims.length)} />}
           </div>
         </Rows>
       )}
-      <Rows data="plays">
-        {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
-        {g.lock && !g.span.over && <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport ? (league ?? true) : false} open={open === "lock"} onToggle={() => toggle("lock")} />}
-        {/* Rule 2 (lane 6 parts 18 and 19): a sport's moves, lineups and picks, lock at kickoff for everyone at either pace, so there are
-            no late moves to choose; the pace only says when you see results. */}
-        {sport ? (
-          <SettingLine id="pace" icon={Timer} label={dueLabel} value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you’ve caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} />
-        ) : (
-          <SettingLine {...row("pace")} icon={Timer} label={dueLabel} value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" || playing < 2 ? undefined : "You all play it together"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
-            <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
-          </SettingLine>
-        )}
-        {L && (
-          <SettingLine {...row("lineup")} icon={Users} label="How many count" value={`${L.starters} of ${L.starters + L.bench}`} fixed={frozen}>
-            {/* Release 1 (the user, 2026-12-20): a show's lineup is always full, so an empty slot filling from the bench is no setting
-                (Settings Round 3b's switch is gone); How it plays says the rule. */}
-            <LineupControl g={g} can={can} write={write} compact word={E} />
-            {/* Lane 6 part 5 (classic setup alone had it): the others see that you've set a lineup, not who, till it locks. */}
-            {L.hide !== null && (
-              <div data-hide-starters={L.hide ? "on" : "off"} className="-mx-3.5 mt-2 border-t border-border">
-                <ToggleRow
-                  data="hide-starters"
-                  on={L.hide}
-                  disabled={!can}
-                  waits
-                  title={L.kickoff ? `Hide lineups until ${startWord(league)}` : "Hide lineups until it starts"}
-                  line="Others see that you’ve set yours, not who’s in it"
-                  onChange={(to) => write(g, { set: { hideStartersUntilLock: to }, text: to ? "Lineups hidden until it starts" : "Lineups shown as they're set" }, to ? "Saved: lineups hidden until it starts" : "Saved: lineups shown as they’re set")}
-                />
-              </div>
-            )}
-          </SettingLine>
-        )}
-        {g.team && (
-          <SettingLine {...row("team")} icon={Users} label="Team size" value={`${g.team.size} each`} fixed={g.draftStarted ? "Fixed: the draft has started" : frozen}>
-            <TeamSize g={g} write={write} />
-          </SettingLine>
-        )}
-        {g.questions && (
-          <SettingLine {...row("questions")} icon={ClipboardList} label="Questions" value={`${on} on`} fixed={frozen ?? (g.questions.editable ? null : (g.questions.why ?? "Answers are in"))}>
-            <SheetQuestions seasonId={seasonId} couchId={couchId} g={g} q={g.questions} />
-          </SettingLine>
-        )}
-        {oneGame ? (
-          <SettingLine id="length" icon={CalendarRange} label="How long" value="One game" fixed={sp.over ? "It’s over" : "It ends at the final"} />
-        ) : (
-          <SettingLine {...row("length")} icon={CalendarRange} label="How long" value={length} line={sp.from !== null && !sp.over && sp.to === null && sp.from > 1 ? `From ${E} ${sp.from}` : undefined} fixed={sp.over ? "It’s over" : frozen}>
-            <HowLong g={g} words={show.words} can={can} write={write} compact />
-          </SettingLine>
-        )}
-        {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how it works. */}
-        {g.waivers && (
-          <SettingLine {...row("waivers")} icon={ArrowLeftRight} label={sport ? "When one is out" : "When one goes home"} value={waivers ? waiverRuleShort(waivers) : "…"}>
-            {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
-          </SettingLine>
-        )}
-        {/* Settings Round 3b (A17): when the show adds a moment mid-season, and the moments this game has gained. */}
-        {g.moments && (
-          <SettingLine {...row("moments")} icon={Sparkles} label="When the show adds a twist" value={newMomentsValue(g.moments)}>
-            <NewMoments seasonId={seasonId} couchId={couchId} g={g} ep={show.words.ep} names={show.words.names} />
-          </SettingLine>
-        )}
-      </Rows>
+      <section>
+        <RowsHead>How it plays</RowsHead>
+        <Rows data="plays">
+          {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
+          {g.lock && !g.span.over && <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport ? (league ?? true) : false} open={open === "lock"} onToggle={() => toggle("lock")} />}
+          {/* Rule 2 (lane 6 parts 18 and 19): a sport's moves, lineups and picks, lock at kickoff for everyone at either pace, so there are
+              no late moves to choose; the pace only says when you see results. */}
+          {sport ? (
+            <SettingLine id="pace" icon={Timer} label={dueLabel} value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you’ve caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} />
+          ) : (
+            <SettingLine {...row("pace")} icon={Timer} label={dueLabel} value={g.pace.mode === "strict" ? "When it airs" : "Before you watch"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
+              <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
+            </SettingLine>
+          )}
+          {L && (
+            <SettingLine {...row("lineup")} icon={Users} label="In a lineup" value={`${L.starters} of your ${L.starters + L.bench}`} fixed={frozen}>
+              {/* Release 1 (the user, 2026-12-20): a show's lineup is always full, so an empty slot filling from the bench is no setting
+                  (Settings Round 3b's switch is gone); How it plays says the rule. */}
+              <LineupControl g={g} can={can} write={write} compact word={E} />
+              {/* Lane 6 part 5 (classic setup alone had it): the others see that you've set a lineup, not who, till it locks. */}
+              {L.hide !== null && (
+                <div data-hide-starters={L.hide ? "on" : "off"} className="-mx-3.5 mt-2 border-t border-border">
+                  <ToggleRow
+                    data="hide-starters"
+                    on={L.hide}
+                    disabled={!can}
+                    waits
+                    title={L.kickoff ? `Hide lineups until ${startWord(league)}` : "Hide lineups until it starts"}
+                    line="Others see that you’ve set yours, not who’s in it"
+                    onChange={(to) => write(g, { set: { hideStartersUntilLock: to }, text: to ? `Lineups hidden until ${L.kickoff ? startWord(league) : `each ${E.toLowerCase()} starts`}` : "Lineups shown as they're set" }, to ? "Saved: lineups hidden until it starts" : "Saved: lineups shown as they’re set")}
+                  />
+                </div>
+              )}
+            </SettingLine>
+          )}
+          {g.team && (
+            <SettingLine {...row("team")} icon={Users} label="Team size" value={`${g.team.size} each`} fixed={g.draftStarted ? "Fixed: the draft has started" : frozen}>
+              <TeamSize g={g} write={write} />
+            </SettingLine>
+          )}
+          {g.questions && (
+            <SettingLine {...row("questions")} icon={ClipboardList} label="Questions" value={`${on} on`} fixed={frozen ?? (g.questions.editable ? null : (g.questions.why ?? "Answers are in"))}>
+              <SheetQuestions seasonId={seasonId} couchId={couchId} g={g} q={g.questions} />
+            </SettingLine>
+          )}
+          {oneGame ? (
+            <SettingLine id="length" icon={CalendarRange} label="How long" value="One game" fixed={sp.over ? "It’s over" : "It ends at the final"} />
+          ) : (
+            <SettingLine {...row("length")} icon={CalendarRange} label="How long" value={length} line={sp.from !== null && !sp.over && sp.to === null && sp.from > 1 ? `From ${E} ${sp.from}` : undefined} fixed={sp.over ? "It’s over" : frozen}>
+              <HowLong g={g} words={show.words} can={can} write={write} compact />
+            </SettingLine>
+          )}
+          {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how it works. */}
+          {g.waivers && (
+            <SettingLine {...row("waivers")} icon={ArrowLeftRight} label={sport ? "When one is out" : "When one goes home"} value={waivers ? waiverRuleShort(waivers) : "…"}>
+              {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
+            </SettingLine>
+          )}
+          {/* Settings Round 3b (A17): when the show adds a moment mid-season, and the moments this game has gained. */}
+          {g.moments && (
+            <SettingLine {...row("moments")} icon={Sparkles} label="When the show adds a twist" value={newMomentsValue(g.moments)}>
+              <NewMoments seasonId={seasonId} couchId={couchId} g={g} ep={show.words.ep} names={show.words.names} />
+            </SettingLine>
+          )}
+        </Rows>
+      </section>
 
       <section>
         {/* Settings Round 3b (166): who hasn't set this episode's move, quiet (PFD R2: never colour); their sheet sets it. */}
@@ -359,7 +370,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         <Rows data="shared">
           <SettingLine id="rulebook" icon={Star} label="Scoring" href={paths.backstage(seasonId, "rules")} />
           <Freeze seasonId={seasonId} couchId={couchId} g={g} games={siblings} />
-          <SettingLine id="changes" icon={History} label="Recent changes" value={changes ? (changes.who?.userId === me ? "You, last" : changes.who ? `${changes.who.name}, last` : "On its own") : "None yet"} href={paths.backstage(seasonId, "history")} />
+          <SettingLine id="changes" icon={History} label="Recent changes" value={changes ? [changes.who?.userId === me ? "You" : (changes.who?.name ?? null), dayWord(Date.parse(changes.at)).replace(/^(Today|Yesterday)$/, (d) => (changes.who ? d.toLowerCase() : d))].filter(Boolean).join(", ") : "None yet"} href={paths.backstage(seasonId, "history")} />
         </Rows>
         {/* Which they are (lane 6 part 29: a run of built names said the matchup four times): a sport's games grouped by the matchup they're on. */}
         {sport && siblings.length > 1 && (

@@ -29,6 +29,8 @@ import { toast } from "../ui/toast";
 // check's finding 6): a Helper's row is a door only then, since otherwise her sheet would hold nothing of hers.
 
 export const ROLE_WORDS: Record<LeagueRole, string> = { commissioner: "Commissioner", admin: "Helper", member: "Player" };
+/** The same on somebody's row, as what they do; the name of it is on their sheet, where it's given and taken. */
+const DOES: Record<LeagueRole, string | null> = { commissioner: "Runs it", admin: "Helps run it", member: null };
 const ROLES: [LeagueRole, string][] = [
   ["commissioner", "Runs it: how it plays, and who does what"],
   ["admin", "Lets people in, and helps when somebody goes home"],
@@ -115,7 +117,7 @@ export function WhoIsPlaying({
             ),
             title: m.you ? "You" : m.name,
             // Only what isn't plain: somebody who plays, as everyone here does, has nothing after their name.
-            value: role === "member" ? null : ROLE_WORDS[role],
+            value: DOES[role],
             line: missingFor(m) ? <span data-person-missing>{missing!.kind === "lineup" ? `No lineup for ${at(missing!.episode)} yet` : `No pick for ${at(missing!.episode)} yet`}</span> : undefined,
             data: `person-${m.name}`,
           };

@@ -180,21 +180,22 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
 
 /** The same in two or three words, for the row's right edge; how often is on the row it opens. */
 export function waiverRuleShort(g: WaiverAdminGame): string {
-  return { always: "Pick again", whenShort: "Pick if you’re short", windows: "At set times", never: "No replacement" }[g.settings.replaceRule];
+  return { always: "Pick a new one", whenShort: "Pick if you need one", windows: "At set times", never: "Nobody new" }[g.settings.replaceRule];
 }
 
 /** An open waiver window as a job on Manage this game (settings Round 3a, the user's pick on the check's second choice: the week on
- *  the game, not a page of its own). Its row is the page's one yellow while it's due, and opens in place to who's picked, Pick
- *  for them and Run now. */
-export function WaiverJob({ seasonId, couchId, g, must }: { seasonId: string; couchId: string; g: WaiverAdminGame; must?: boolean }) {
+ *  the game, not a page of its own). It opens in place to who's picked, Pick for them and Run now; it asks nothing of whoever
+ *  runs it, so its button's never the page's yellow, unless they play alone and it's theirs to choose. */
+export function WaiverJob({ seasonId, couchId, g, must, said }: { seasonId: string; couchId: string; g: WaiverAdminGame; must?: boolean; /** How many still have somebody to replace. */ said: string }) {
   const [open, setOpen] = useState(false);
   const p = g.period;
   if (p?.phase !== "open") return null;
   const out = g.claims.filter((c) => !c.in).length;
   // Nobody else playing: it's yours to choose, and the way to it, never a list of who hasn't.
   const alone = g.claims.length === 1 && g.claims[0].you;
+  const yours = g.claims.some((c) => c.you && !c.in);
   const week = (
-    <Btn small tone={must && out && !open && !alone ? "must" : "optional"} data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
+    <Btn small data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? "Close" : alone ? "More" : "See who"}
     </Btn>
   );
@@ -206,8 +207,8 @@ export function WaiverJob({ seasonId, couchId, g, must }: { seasonId: string; co
             <ArrowLeftRight className="size-5" aria-hidden />
           </span>
         }
-        title={alone ? (out ? "You’ve a replacement to choose" : "Your replacement’s chosen") : out ? `${out} of ${g.claims.length} still to choose a replacement` : "Everybody’s chosen a replacement"}
-        line={p.due ? `${alone ? "It goes" : "They go"} in ${lockTime(Date.parse(p.due))}, by ${alone ? "itself" : "themselves"}` : undefined}
+        title={alone ? (out ? "You’ve somebody to replace" : "You’ve replaced yours") : said}
+        line={p.due ? `Due ${lockTime(Date.parse(p.due))}${alone ? "" : yours ? ", yours too" : ". Nothing for you to do"}` : undefined}
         end={alone ? undefined : week}
         under={
           alone && (

@@ -3,7 +3,7 @@
 import { Grid3x3, Zap } from "lucide-react";
 import { againstEach, winsOf } from "@/lib/game/couch-standings";
 import type { CouchHub } from "../data";
-import { againstHead, againstRows, Between, PeopleTable, Said, usualWords, whoLeads } from "../couch/people-table";
+import { AGAINST_HEAD, againstRows, Between, PeopleTable, Said, usualWords, whoLeads } from "../couch/people-table";
 import { PointsFrom } from "../couch/points-from";
 import { ordinal } from "../games";
 import { paths } from "../routes";
@@ -28,9 +28,9 @@ function Place({ rank, won }: { rank: string | null; won?: boolean }) {
 
 /** A game: your place, its name, out of how many and (away from its season's own heading) whose season, your points. */
 function GameRow({ g, season }: { g: Game; season?: boolean }) {
-  const line = [season ? g.label : null, g.rank?.startsWith("T") ? "Tied" : null, g.of > 1 ? `${g.of} playing` : "Just you"].filter(Boolean).join(" · ");
-  // A game won head to head is decided by who beat whom, so that's its number.
-  const value = g.record ? `Won ${g.record.wins}, lost ${g.record.losses}` : g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null;
+  const line = [season ? g.label : null, g.rank?.startsWith("T") ? "Tied" : null, g.of > 1 ? `${g.of} ${g.ended ? "played" : "playing"}` : "Just you"].filter(Boolean).join(" · ");
+  // A game won head to head is decided by who beat whom, so that's its number; a pool by the run.
+  const value = g.run ? `${g.run} in a row` : g.record ? `Won ${g.record.wins}, lost ${g.record.losses}` : g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null;
   return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} line={line} value={value} href={paths.gamePage(g.seasonId, g.leagueId)} />;
 }
 
@@ -59,7 +59,7 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const lead = whoLeads(best, me);
   const head = !mine?.of ? (done.length ? `${done.length} ${done.length === 1 ? "game" : "games"} finished` : on.length ? "Nothing finished yet" : "No games yet") : mine.won ? `You’ve won ${mine.won} of ${mine.of} ${mine.of === 1 ? "game" : "games"}` : `${mine.of} ${mine.of === 1 ? "game" : "games"}, none won yet`;
   const usual = usualWords(mine);
-  const comes = !usual ? null : usual.startsWith("usually") ? `You usually finish ${usual.slice(8)}.` : usual.startsWith("came") ? `You ${usual}.` : `You’ve finished from ${usual}.`;
+  const comes = !usual ? null : usual.startsWith("usually") ? `You usually finish ${usual.slice(8)}.` : usual.startsWith("came") ? `You ${usual}.` : `Your best is ${usual.replace(" to ", " and your worst ")}.`;
   const line = !mine?.of
     ? done.length
       ? "All on your own. Finish one with a friend and who won is kept here."
@@ -99,14 +99,14 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
 
       {against.rows.length > 0 && (
         <section data-record-h2h>
-          <PeopleTable data="h2h" title="You and each of them" className="-mx-4" head={againstHead(against.soFar)} rows={againstRows(against, (h) => <Between played={played} me={me} them={h.userId} name={h.name} />)} />
+          <PeopleTable data="h2h" title="You and each of them" className="-mx-4" head={AGAINST_HEAD} rows={againstRows(against, (h) => <Between played={played} me={me} them={h.userId} name={h.name} />)} />
         </section>
       )}
 
       {row && (
         <section data-record-points={row.total}>
           <RowsHead>
-            {row.total} Couch points{hub.rankings?.year ? " this year" : ""}, for joining in
+            {row.total} points{hub.rankings?.year ? " this year" : ""}, for joining in
           </RowsHead>
           <div className="rounded-[6px] bg-card">
             <PointsFrom row={row} />

@@ -50,6 +50,9 @@ function poolLine(g: GameView): string {
 const inARow = (n: number) => (n ? `${n} in a row` : "nothing in a row yet");
 const poolName = (label: string) => `The ${label} pool`;
 const playing = (n: number) => `${n} playing`;
+const others = (n: number) => `${n} other ${n === 1 ? "person" : "people"}`;
+/** Who sees what of you in a pool of people you don't know. */
+const SEEN = "They see your username, nothing else.";
 
 /** A season's pool as a card: what you do in it, how many are in, or how yours is going. */
 export function PoolCard({ info, art, onOpen }: { info: PoolInfo; art: string | null; onOpen: () => void }) {
@@ -66,7 +69,7 @@ export function PoolCard({ info, art, onOpen }: { info: PoolInfo; art: string | 
       <span className="min-w-0 flex-1">
         <b className="type-row block">{poolName(info.label)}</b>
         <small className="type-small mt-0.5 block text-pretty text-muted-foreground">
-          {info.game ? poolLine(info.game) : info.full ? `Full, with ${info.players} playing` : `Pick who stays, every week, against everybody on the app${info.players ? `. ${playing(info.players)}` : ""}`}
+          {info.game ? poolLine(info.game) : info.full ? `Full, with ${info.players} playing` : `Pick who stays, every week${info.players ? `, against ${others(info.players)}` : ""}`}
         </small>
       </span>
       <span className="flex h-10 flex-none items-center rounded-[3px] bg-card px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-input">{info.joined ? "Open" : "Join"}</span>
@@ -81,7 +84,7 @@ export const poolShown = (p: PoolInfo) => p.joined || !p.blocked;
 function WithFriends() {
   return (
     <Rows data="with-friends">
-      <ValueRow data="with-friends" icon={Sofa} title="Better with friends" line="Start a couch, or join one: every kind of game, against people you know" onClick={() => openCouchSheet({ kind: "switch" })} />
+      <ValueRow data="with-friends" icon={Sofa} title="Better with friends" line="Every kind of game, with only people you know" onClick={() => openCouchSheet({ kind: "switch" })} />
     </Rows>
   );
 }
@@ -160,7 +163,8 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
   const started = (info.look?.through ?? 0) > 0 && top.some((r) => r.total > 0);
   return (
     <>
-      <Said line={`One person ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, against everybody on the app. Wrong, and your streak starts again.`}>Pick who stays</Said>
+      <Said line={`${info.players && can ? `You and ${info.players} ${info.players === 1 ? "other" : "others"} pick one person` : "One person"} ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, never the same one twice. Wrong, and your streak starts again.`}>Pick who stays</Said>
+      {cast.length > 0 && can && <h3 className="type-body px-4 pb-2.5 font-semibold">{`Who stays in ${show.words.episode} ${next}?`}</h3>}
       {cast.length > 0 && (
         <div data-pool-faces={cast.length} className="grid grid-cols-7 gap-1.5 px-4">
           {cast.slice(0, 14).map((c) => {
@@ -177,16 +181,18 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
           })}
         </div>
       )}
-      {cast.length > 0 && <p className="type-small px-4 pt-2 text-muted-foreground">{seen ? `Still in after Episode ${seen}${cast.length > 14 ? `, and ${cast.length - 14} more` : ""}` : `${cast.length} to choose from`}</p>}
-      <div className="mt-6">
+      {/* Asked over them, the faces say the rest; else what they are. */}
+      {cast.length > 0 && (!can || cast.length > 14) && <p className="type-small px-4 pt-2 text-muted-foreground">{[!can && (seen ? `Still in after Episode ${seen}` : `${cast.length} to choose from`), cast.length > 14 && `${can ? "And" : "and"} ${cast.length - 14} more`].filter(Boolean).join(", ")}</p>}
+      <div className="mt-5">
         {started ? (
-          <PeopleTable data="pool-look" head="Longest streak" rows={top.map((r) => ({ id: r.userId ?? r.name, name: r.name, place: r.place, n: r.total }))} />
+          <PeopleTable data="pool-look" head="Longest streak" first={3} all={info.players > top.length ? `The top ${top.length}` : undefined} rows={top.map((r) => ({ id: r.userId ?? r.name, name: r.name, place: r.place, n: r.total }))} />
         ) : (
           <p data-pool-new className="px-4 type-body text-muted-foreground">
             {info.players ? `${playing(info.players)}, and nobody’s ahead yet.` : "Nobody’s in it yet. You’d be the first."}
           </p>
         )}
-        {started && <p className="type-small px-4 pt-2 text-muted-foreground">{`${playing(info.players)}, through ${show.words.episode} ${info.look!.through}. Usernames only, and no chat.`}</p>}
+        {/* Where you'd come in, joining now, and what they'd see of you. */}
+        {started && <p className="type-small px-4 pt-2 text-muted-foreground">{`After ${show.words.episode} ${info.look!.through}. ${can ? `Join now and you’re ${top[0].total} behind. ` : ""}${SEEN}`}</p>}
       </div>
       <div className="px-4 pt-5">
         {behind && !info.blocked && (
@@ -313,7 +319,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
           />
         )}
         <p className="type-small px-4 pt-2.5 text-muted-foreground">
-          {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`} Usernames only, and no chat.
+          {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`} {SEEN}
         </p>
       </section>
 

@@ -66,6 +66,8 @@ export interface PlayingGame {
   points?: number | null;
   /** How many you've won and lost in it, in a game won head to head: what decides it, in place of its points. */
   record?: { wins: number; losses: number; ties: number } | null;
+  /** Your longest run of right picks in it, in a pool won by one. */
+  run?: number;
   through: number;
   /** How many places you went up (down: under 0) with the last episode you've seen; absent where you held, or there was none before it. */
   moved?: number;
@@ -470,6 +472,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         of: fieldOf(g.rows),
         points: me && !me.record && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
         ...(me?.record && g.from != null && g.through >= g.from ? { record: me.record } : {}),
+        ...(g.pool && me?.best && (g.lead?.module ?? "streak") === "streak" && g.from != null && g.through >= g.from ? { run: me.best } : {}),
         through: g.through,
         ...(moved ? { moved } : {}),
         ended: g.ended,

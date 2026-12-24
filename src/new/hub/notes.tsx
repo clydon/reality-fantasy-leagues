@@ -148,7 +148,8 @@ function NoteRow({ note, now, quiet, must, onGo }: { note: Note; now: number; qu
     if (act?.do !== "letIn") return;
     await couches.answer(act.couchId, act.requestId, yes);
     setSaid({ said: yes ? "Let in" : "Not let in", did: yes });
-    await after();
+    // Read again behind it: waited for, the page was held a second or two after the row had said it was done, and the next tap did nothing.
+    void after();
     toast(yes ? `${act.name} can join now` : "They aren’t told");
   };
   const come = async (yes: boolean) => {

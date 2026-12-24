@@ -116,5 +116,3 @@ Home already says Couch points.
 **Tested.** The pages as they were: R1 and R3 fail on ten of thirteen. Folding the couch's four into one: passes, and isn't picked. The bell with a button and still marked by
 opening it: fails R4. Settings as switches in one long list: fails R1. **The gap:** a sentence that's true of both who joins in and who wins needs two facts on one page; the
 second is small, under it, and a tap from its own page.
-
-*Initial findings. Ralph Loop a requirement, cite further, switch to analyze / evaluate, or ask any follow-up to dig deeper.*

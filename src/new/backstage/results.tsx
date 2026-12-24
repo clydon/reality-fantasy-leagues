@@ -153,7 +153,8 @@ export function ResultsPage({ seasonId, show }: { seasonId: string; show: ShowDa
         </Rows>
         <CouchFlags flags={data.flags} />
         <p className="type-small px-3.5 text-muted-foreground">
-          {`Counts in ${listed(data.games.map((g) => g.name))}.`}
+          {/* In all of them already: the page's first line says so. */}
+          {ep?.stage === "final" ? "" : `Counts in ${listed(data.games.map((g) => g.name))}.`}
           {ep?.later.length ? ` ${listed(ep.later)} ${ep.later.length === 1 ? "gets" : "get"} Episode ${ep.number} on catching up.` : ""}
           {data.resultsBy === "admin" ? " This season’s are checked by an admin too." : ""}
         </p>
@@ -215,10 +216,10 @@ export function ResultsPage({ seasonId, show }: { seasonId: string; show: ShowDa
 function standing(data: Backstage, ep: BackstageEpisode | null, bot: boolean): { said: string; line: string } {
   if (!ep) return { said: "Nothing’s aired yet", line: data.next?.airAt ? `Episode ${data.next.number} airs ${airTime(Date.parse(data.next.airAt))}. How it went goes in here.` : "Once an episode airs, how it went goes in here." };
   const n = data.games.length;
-  if (ep.stage === "final") return { said: `Episode ${ep.number} is in`, line: `In ${n === 1 ? "your game" : n === 2 ? "both your games" : `all ${n} of your games`}. Nothing for you to do.` };
+  if (ep.stage === "final") return { said: `Episode ${ep.number}’s results are in`, line: `In ${n === 1 ? "your game" : n === 2 ? "both your games" : `all ${n} of your games`}. Nothing for you to do.` };
   if (ep.stage === "early") return { said: "Who went home is in", line: "Everybody’s points come next." };
   if (ep.wait) return { said: `Episode ${ep.number} needs a look`, line: "What came back wasn’t certain." };
-  return { said: `Episode ${ep.number} isn’t in yet`, line: bot ? "Our bot is on it, and it goes in on its own." : "Ask an AI, or put it in yourself if you’ve watched." };
+  return { said: `Episode ${ep.number}’s results aren’t in yet`, line: bot ? "Our bot is on it, and it goes in on its own." : "Ask an AI, or put it in yourself if you’ve watched." };
 }
 
 const listed = (names: string[]) => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
@@ -236,8 +237,8 @@ function Mark({ done, icon: Icon }: { done: boolean; icon: LucideIcon }) {
   );
 }
 
-/** "From Riley, Wed 9:14 PM", or with nobody's name on it "Came in by itself, Wed 9:14 PM": whose answer it was, and when. */
-const cameIn = (b: { who: { name: string } | null; at: string }) => `${b.who ? `From ${b.who.name}` : "Came in by itself"}, ${airedAt(Date.parse(b.at))}`;
+/** "Riley put it in, Wed 9:14 PM", or with nobody's name on it "Came in by itself, Wed 9:14 PM": whose answer it was, and when. */
+const cameIn = (b: { who: { name: string } | null; at: string }, it = "it") => `${b.who ? `${b.who.name} put ${it} in` : `Came in by ${it === "it" ? "itself" : "themselves"}`}, ${airedAt(Date.parse(b.at))}`;
 
 /** Who went home, as a row: in (a tick, Show me, Undo while it can be), not yet (what to do about it, under it), or what came back unsure. */
 function WhoWentHome({
@@ -447,7 +448,7 @@ function EverybodysPoints({
         mark={<Mark done={ep.stage === "final"} icon={ListChecks} />}
         title={title}
         value={ep.stage === "final" ? null : "Some"}
-        line={f ? `${f.count > 0 ? `${f.count} ${f.count === 1 ? "thing" : "things"} that happened. ` : ""}${cameIn(f)}` : "In every game here"}
+        line={f ? `${f.count > 0 ? `${f.count} ${f.count === 1 ? "thing" : "things"} that happened. ` : ""}${cameIn(f, "them")}` : "In every game here"}
         end={
           alone ? (
             <Btn small data-show-me className="flex-none" onClick={onShow}>
@@ -511,10 +512,10 @@ function HowTheyGetIn({ seasonId, couchId, ways, seasonName, open, onToggle }: {
   const tapWhy = !ways.tap.unlocked && !ways.canUnlock ? "Whoever runs the games here can unlock it" : null;
   return (
     <RowBox data-how-in={open ? "open" : "shut"}>
-      <ValueRow data="how-in" icon={ClipboardPaste} title="How they get in" value={{ paste: "Copy and paste", tap: "One tap", autopilot: "Autopilot" }[current]} unfolds={open} onClick={onToggle} />
+      <ValueRow data="how-in" icon={ClipboardPaste} title="How results get in" value={{ paste: "Copy and paste", tap: "One tap", autopilot: "Autopilot" }[current]} unfolds={open} onClick={onToggle} />
       {open && (
         <Under>
-          <Choices data-ways={current} label="How they get in">
+          <Choices data-ways={current} label="How results get in">
             <Choice
               data="way-paste"
               dataset={{ "data-way": "paste" }}

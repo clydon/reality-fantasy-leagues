@@ -135,15 +135,15 @@ test("head to head in a sentence: \"the most\" is one or two people's, and a cou
   const r = (name, won, lost, tied = 0) => ({ userId: name, name, games: won + lost + tied, won, lost, tied, going: 0 });
   const said = (rows, soFar = false) => Object.values(againstSaid({ rows, soFar }));
   assert.deepEqual(said([]), ["Nobody to beat yet", "Finish a game with somebody and it’s counted here."]);
-  assert.deepEqual(said([r("Sam", 4, 1), r("Jordan", 2, 3), r("Riley", 1, 4)]), ["You beat Sam the most", "Riley beats you the most, 4 times to 1."]);
-  assert.deepEqual(said([r("Jordan", 2, 3), r("Riley", 1, 4)]), ["Riley beats you the most", "4 times to your 1."]);
+  assert.deepEqual(said([r("Sam", 4, 1), r("Jordan", 2, 3), r("Riley", 1, 4)]), ["You beat Sam the most", "Riley beats you the most, in 4 of 5 games."]);
+  assert.deepEqual(said([r("Jordan", 2, 3), r("Riley", 1, 4)]), ["Riley beats you the most", "In 4 of 5 games."]);
   // Three people at 4 to 1: nobody of them is beaten the most.
-  assert.deepEqual(said([r("Max", 4, 1), r("Omar", 4, 1), r("Sam", 4, 1), r("Theo", 2, 1, 2), r("Riley", 1, 4)]), ["You’re ahead of 4 of 5", "Riley beats you the most, 4 times to 1."]);
+  assert.deepEqual(said([r("Max", 4, 1), r("Omar", 4, 1), r("Sam", 4, 1), r("Theo", 2, 1, 2), r("Riley", 1, 4)]), ["You’re ahead of 4 of 5", "Riley beats you the most, in 4 of 5 games."]);
   assert.deepEqual(said([r("Omar", 3, 1), r("Sam", 3, 1), r("Riley", 2, 2)]), ["You beat Omar and Sam the most", "Nobody beats you more than you beat them."]);
   // One friend is never "the most".
-  assert.deepEqual(said([r("Riley", 1, 4)]), ["Riley is beating you", "4 times to your 1."]);
-  assert.deepEqual(said([r("Riley", 3, 1)]), ["You’re beating Riley", "3 times to 1."]);
-  assert.deepEqual(said([r("Riley", 2, 2)]), ["You and Riley are level", "2 times each."]);
+  assert.deepEqual(said([r("Riley", 1, 4)]), ["Riley is beating you", "Ahead in 4 of the 5 games you’ve both finished."]);
+  assert.deepEqual(said([r("Riley", 3, 1)]), ["You’re beating Riley", "Ahead in 3 of the 4 games you’ve both finished."]);
+  assert.deepEqual(said([r("Riley", 2, 2)]), ["You and Riley are level", "Ahead 2 times each, of the 4 games you’ve both finished."]);
   assert.deepEqual(said([r("Riley", 1, 1), r("Sam", 2, 2)])[0], "Nothing in it so far");
   // Nothing over yet: how it stands.
   assert.deepEqual(said([r("Sam", 1, 0), r("Riley", 0, 1)], true), ["You’re ahead of Sam", "Riley is ahead of you. Nothing’s finished yet."]);
@@ -174,7 +174,7 @@ test("the trophy shelf waits for a season to end, then titles, plaques, ran it b
   const rec = Object.fromEntries(t.records.map((r) => [r.key, [r.who.name, r.line]]));
   assert.deepEqual(rec.titles, ["bo", "2 titles"]);
   assert.deepEqual(rec.ranItBack, ["bo", "Survivor 49 and 50"]);
-  assert.deepEqual(rec.streak, ["ann", "6 episodes · Survivor 50"]);
+  assert.deepEqual(rec.streak, ["ann", "6 in a row · Survivor 50"]);
   assert.equal(rec.average[0], "bo");
 
   const you = yourNumbers(games, rankingsOf(games, people, "ann", [{ userId: "ann", kind: "couch", all: 1, year: 1, week: 0 }], true), t, "ann");

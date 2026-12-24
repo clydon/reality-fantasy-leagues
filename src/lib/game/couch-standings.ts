@@ -430,8 +430,9 @@ export function againstSaid({ rows, soFar }: { rows: Against[]; soFar: boolean }
   }
   if (counted.length === 1) {
     const [r] = counted;
-    if (r.won === r.lost) return { head: `You and ${r.name} are level`, line: r.won ? `${times(r.won)} each.` : "You’ve finished level every time." };
-    return r.won > r.lost ? { head: `You’re beating ${r.name}`, line: `${times(r.won)} to ${r.lost}.` } : { head: `${r.name} is beating you`, line: `${times(r.lost)} to your ${r.won}.` };
+    const of = `of the ${r.games} ${r.games === 1 ? "game" : "games"} you’ve both finished`;
+    if (r.won === r.lost) return { head: `You and ${r.name} are level`, line: r.won ? `Ahead ${times(r.won)} each, ${of}.` : "You’ve finished level every time." };
+    return r.won > r.lost ? { head: `You’re beating ${r.name}`, line: `Ahead in ${r.won} ${of}.` } : { head: `${r.name} is beating you`, line: `Ahead in ${r.lost} ${of}.` };
   }
   if (!ahead.length && !behind.length) return { head: none, line: "As many games won as lost, against everybody." };
   const won = Math.max(...counted.map((r) => r.won));
@@ -439,10 +440,12 @@ export function againstSaid({ rows, soFar }: { rows: Against[]; soFar: boolean }
   const beaten = counted.filter((r) => r.won === won && r.won > r.lost);
   const beats = counted.filter((r) => r.lost === lost && r.lost > r.won);
   const verb = beats.length > 1 ? "beat" : "beats";
-  // Who gets the better of you, in the line under how you do: one or two by name, by how much where it's the same for both.
-  const theirs = beats.length && two(beats) ? `${two(beats)} ${verb} you the most, ${times(lost)}${beats.every((r) => r.won === beats[0].won) ? ` to ${beats[0].won}` : ""}.` : behind.length ? `${behind.length} of them are ahead of you.` : "Nobody beats you more than you beat them.";
+  // Beat you at what, and how often: "in 4 of 5 games", where that's the same for whoever's named.
+  const often = beats.length && beats.every((r) => r.games === beats[0].games) ? `in ${lost} of ${beats[0].games} ${beats[0].games === 1 ? "game" : "games"}` : `in ${lost} ${lost === 1 ? "game" : "games"}`;
+  // Who gets the better of you, in the line under how you do: one or two by name.
+  const theirs = beats.length && two(beats) ? `${two(beats)} ${verb} you the most, ${often}.` : behind.length ? `${behind.length} of them are ahead of you.` : "Nobody beats you more than you beat them.";
   if (beaten.length && won >= lost) return { head: two(beaten) ? `You beat ${two(beaten)} the most` : `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs };
-  if (beats.length && two(beats)) return { head: `${two(beats)} ${verb} you the most`, line: `${times(lost)}${beats.every((r) => r.won === beats[0].won) ? ` to your ${beats[0].won}` : ""}.${ahead.length ? ` You’re ahead of ${ahead.length} of ${counted.length}.` : ""}` };
+  if (beats.length && two(beats)) return { head: `${two(beats)} ${verb} you the most`, line: `${often.replace(/^i/, "I")}.${ahead.length ? ` You’re ahead of ${ahead.length} of ${counted.length}.` : ""}` };
   return { head: `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs };
 }
 
@@ -468,6 +471,8 @@ export interface Plaque {
   /** Who won it (a tie: everyone sharing first), and by how much when one did on points. */
   winners: { userId: string | null; name: string }[];
   by: number | null;
+  /** That margin is in points (never a bank's or a portfolio's). */
+  inPoints?: boolean;
   /** The winner also won this show's previous season of this game on the couch. */
   ranItBack: boolean;
   /** Step A11 part 3: a co-op game's result (everyone its winners when it was won, nobody when it was lost; null when it ended
@@ -479,6 +484,8 @@ export interface CouchRecord {
   key: "titles" | "ranItBack" | "streak" | "average";
   title: string;
   line: string;
+  /** The game it was in, where it's one game's ("Couch Cup" won two seasons running). */
+  game?: string;
   who: Person;
 }
 
@@ -531,6 +538,7 @@ export function trophiesOf(games: GameStanding[], people: Person[], me: string):
       winners: top.map((r) => ({ userId: r.userId, name: r.userId ? (member.get(r.userId)?.name ?? r.name) : r.name })),
       by: one && second && pointsGame(g) && !g.coop && !g.matchups && !g.teams ? Math.round((top[0].total - second.total) * 10) / 10 : null,
       ranItBack: one && !g.coop && top.some((r) => !!r.userId && prevWinners.has(r.userId)),
+      ...((g.lead?.unit ?? "points") === "points" ? { inPoints: true } : {}),
       ...(g.coop ? { coop: { result: g.coop.result } } : {}),
     };
   });
@@ -554,11 +562,11 @@ export function trophiesOf(games: GameStanding[], people: Person[], me: string):
     const prev = plaques.find((p) => before(p, winner.userId));
     // "Survivor 49 and 50"; two spans of one season, "Survivor 51 · Episodes 6–7 and Episodes 8–9".
     const line = !prev ? back.label : prev.seasonId === back.seasonId ? `${back.label} · ${prev.span} and ${back.span}` : `${prev.label} and ${back.label.replace(/^.*?(\d+)$/, "$1")}`;
-    records.push({ key: "ranItBack", title: "Ran it back", line, who: member.get(winner.userId!)! });
+    records.push({ key: "ranItBack", title: "Ran it back", line, game: back.name || back.gameName, who: member.get(winner.userId!)! });
   }
   let streak: { who: string; n: number; label: string } | null = null;
   for (const g of games.filter(counts)) for (const r of g.rows) if (r.userId && member.has(r.userId) && (r.best ?? 0) > (streak?.n ?? 1)) streak = { who: r.userId, n: r.best!, label: g.label };
-  if (streak) records.push({ key: "streak", title: "Longest pool streak", line: `${streak.n} episodes · ${streak.label}`, who: member.get(streak.who)! });
+  if (streak) records.push({ key: "streak", title: "Longest run of right picks", line: `${streak.n} in a row · ${streak.label}`, who: member.get(streak.who)! });
   const steady = [...finishes].filter(([, xs]) => xs.length >= 2).sort((a, b) => avg(a[1]) - avg(b[1]))[0];
   if (steady) records.push({ key: "average", title: "Best average finish", line: `${Math.round(avg(steady[1]) * 10) / 10} across ${steady[1].length} games`, who: member.get(steady[0])! });
 
@@ -740,7 +748,13 @@ export function accoladesOf(opts: {
   // The longest run going now, each person's best: one of you, or the two on it (it said one had it alone while another was level).
   const runs = new Map<string, number>();
   const runOn = new Map<string, string>();
-  for (const g of games) if (!g.ended && g.through > 0) for (const r of g.rows) if (r.userId && member.has(r.userId) && (r.streak ?? 0) > (runs.get(r.userId) ?? 0)) (runs.set(r.userId, r.streak!), runOn.set(r.userId, g.label));
+  for (const g of games)
+    if (!g.ended && g.through > 0)
+      for (const r of g.rows)
+        if (r.userId && member.has(r.userId) && (r.streak ?? 0) > (runs.get(r.userId) ?? 0)) {
+          runs.set(r.userId, r.streak!);
+          runOn.set(r.userId, g.label);
+        }
   const going = board(runs);
   const best = going.filter((r) => r.n === going[0]?.n);
   if (best.length && best.length < 3 && best[0].n > 1) {

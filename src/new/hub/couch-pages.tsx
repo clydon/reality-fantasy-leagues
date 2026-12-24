@@ -19,8 +19,8 @@ import {
   type Plaque,
   type RankRow,
 } from "../data";
-import { allOf, bookOf, FEW, newsOf, nightNumber, rankOf, tellingOf, topOf, type Standing, type Stat } from "@/lib/stats/every";
-import { againstHead, againstRows, Between, DidntLoad, GameLine, PeopleTable, Said, usualWords, whoLeads, winsWords, type PeopleRow } from "../couch/people-table";
+import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
+import { AGAINST_HEAD, againstRows, Between, DidntLoad, GameLine, PeopleTable, Said, usualWords, whoLeads, winsWords, type PeopleRow } from "../couch/people-table";
 import { PointsFrom } from "../couch/points-from";
 import { openStartGame } from "../couch/start-game";
 import { ordinal } from "../games";
@@ -82,14 +82,14 @@ function joinsIn(rows: RankRow[], me: string): { head: string; line: string | nu
   const top = rows.filter((r) => r.place === 1);
   if (!top.length) return null;
   if (rows.length === 1) return { head: "Just you so far", line: "Playing, watching and talking all earn points. They start to mean something with a friend." };
-  if (top.length === rows.length) return { head: "Everybody’s level", line: `${top[0].total} ${top[0].total === 1 ? "point" : "points"} each. Playing, watching and talking all earn them.` };
+  const points = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+  if (top.length === rows.length) return { head: "Everybody’s level", line: `${points(top[0].total)} each. Playing, watching and talking all earn them.` };
   const { who, many } = whoLeads(top, me);
   const mine = rows.find((r) => r.userId === me);
-  const points = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
   const second = rows.find((r) => r.place > 1);
   const next = rows.filter((r) => r.place === second?.place);
-  const line = !mine ? null : mine.place === 1 ? (top.length > 1 ? `${points(mine.total)} each.` : second ? `${points(mine.total - second.total)} ahead of ${next.length < 3 ? next.map((r) => r.name).join(" and ") : "everybody else"}.` : null) : `You’re ${ordinal(mine.place)}, ${points(top[0].total - mine.total)} behind.`;
-  return { head: `${who} ${many ? "join" : "joins"} in the most`, line };
+  const where = !mine ? null : mine.place === 1 ? (top.length > 1 ? `${points(mine.total)} each.` : second ? `You’re ${mine.total - second.total} ahead of ${next.length < 3 ? next.map((r) => r.name).join(" and ") : "everybody else"}.` : null) : `You’re ${ordinal(mine.place)}, ${top[0].total - mine.total} behind.`;
+  return { head: `${who} ${many ? "join" : "joins"} in the most`, line: `Points for playing, watching and talking.${where ? ` ${where}` : ""}` };
 }
 
 /** Everybody by finished games won, from what the hub read of them. */
@@ -152,10 +152,10 @@ export function MoreOnTheCouch({ home, hub }: { home: Home; hub: CouchHub | unde
   );
 }
 
-function CouchPage({ k, children }: { k: PageKey; children: ReactNode }) {
+function CouchPage({ k, title, children }: { k: PageKey; title?: string; children: ReactNode }) {
   const page = usePushedPage(k);
   return (
-    <PushedPage open={page.open} onClose={page.close} title={PAGES[k].title} back="Home">
+    <PushedPage open={page.open} onClose={page.close} title={title ?? PAGES[k].title} back="Home">
       <div data-couch-page={k} className="mb-10 pb-4">
         {children}
       </div>
@@ -166,10 +166,14 @@ function CouchPage({ k, children }: { k: PageKey; children: ReactNode }) {
 /** The pages, mounted with the hub (each opens over it), and the stats page By the numbers opens. */
 export function CouchPages({ home, couch, hub }: { home: Home | undefined; couch: Couch | null; hub: CouchHub | undefined }) {
   const shows = statShows(home);
+  const ranks = usePushedPage("rankings");
+  const [rankTab, setRankTab] = useState<RankTab | null>(null);
+  // Opened again, it's who joins in, not the tab it was left on.
+  if (!ranks.open && rankTab) setRankTab(null);
   return (
     <>
-      <CouchPage k="rankings">
-        <RankingsPage hub={hub} me={home?.user.id ?? ""} couchId={couch?.id ?? null} />
+      <CouchPage k="rankings" title={rankTab === "h2h" ? "Head to head" : undefined}>
+        <RankingsPage hub={hub} me={home?.user.id ?? ""} couchId={couch?.id ?? null} picked={rankTab} onPick={setRankTab} />
       </CouchPage>
       <CouchPage k="numbers">
         <ByTheNumbers shows={shows} couch={couch} hub={hub} me={home?.user.id ?? ""} />
@@ -222,7 +226,7 @@ function HowYouEarn() {
   return (
     <section className="mt-5 px-4" data-how-earn>
       <Rows>
-        <ValueRow data="how-earn" title="What earns points" value={`${TIERS[TIERS.length - 1].points} to ${TIERS[0].points} each`} unfolds={open} onClick={() => setOpen(!open)} />
+        <ValueRow data="how-earn" title="What earns points" value={`${COUCH_POINTS.length} things`} unfolds={open} onClick={() => setOpen(!open)} />
         {open && (
           <Under data="how-earn">
             {TIERS.map(({ points, ways }) => (
@@ -253,7 +257,7 @@ function WonDoor({ wins, me, total }: { wins: WinRow[]; me: string; total: numbe
   return (
     <div className="px-4 pt-3.5">
       <Rows data="won-door">
-        <ValueRow data="won" icon={Trophy} title={won.head} value={`${won.won} of ${total}`} onClick={() => page.show()} />
+        <ValueRow data="won" icon={Trophy} title={`${won.head.replace(/ the most$/, "")} the most games`} value={`${won.won} of ${total}`} onClick={() => page.show()} />
       </Rows>
     </div>
   );
@@ -261,8 +265,8 @@ function WonDoor({ wins, me, total }: { wins: WinRow[]; me: string; total: numbe
 
 /** Couch points (this year, once the couch has a year before it, and all time) and head to head: who joins in most, who's won most a tap away, and
  *  you against each of them. */
-function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; me: string; couchId?: string | null }) {
-  const [picked, setTab] = useState<"year" | "all" | "h2h" | null>(null);
+type RankTab = "year" | "all" | "h2h";
+function RankingsPage({ hub, me, couchId = null, picked, onPick }: { hub: CouchHub | undefined; me: string; couchId?: string | null; picked: RankTab | null; onPick: (tab: RankTab) => void }) {
   if (!hub) return <Loading couchId={couchId} />;
   const r = hub.rankings;
   if (!r) return <Said line="Everyone on a couch earns points for joining in: playing, watching and talking.">Nobody here yet</Said>;
@@ -282,7 +286,7 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
             label="Which"
             options={[...(r.year ? [{ id: "year" as const, title: "This year" }] : []), { id: "all" as const, title: r.year ? "All time" : "Joining in" }, { id: "h2h" as const, title: "Head to head" }]}
             value={tab}
-            onPick={setTab}
+            onPick={onPick}
             attrs={(id) => ({ "data-rank-tab": id })}
           />
         </div>
@@ -292,13 +296,21 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
       </Said>
       {tab === "h2h" ? (
         against.rows.length > 0 && (
-          <PeopleTable data="h2h" head={againstHead(against.soFar)} rows={againstRows(against, (h) => <Between played={played} me={me} them={h.userId} name={h.name} couchId={couchId} />)} />
+          <PeopleTable
+            data="h2h"
+            head={AGAINST_HEAD}
+            rows={againstRows(
+              against,
+              (h) => <Between played={played} me={me} them={h.userId} name={h.name} couchId={couchId} />,
+              r.all.filter((x) => x.userId !== me && !against.rows.some((h) => h.userId === x.userId))
+            )}
+          />
         )
       ) : (
         <>
           <PeopleTable
             data="points"
-            head={tab === "year" ? "Couch points this year" : "Couch points"}
+            head={tab === "year" ? "Points this year" : "Points"}
             rows={rows.map((row): PeopleRow => {
               const w = wins.find((x) => x.userId === row.userId);
               const Way = row.move === "up" ? ArrowUp : ArrowDown;
@@ -308,7 +320,7 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
                 place: row.place,
                 you: row.userId === me,
                 n: row.total,
-                sub: [winsWords(w), row.week ? `+${row.week} this week` : null].filter(Boolean).join(" · "),
+                sub: winsWords(w),
                 by: row.move && <Way className={`size-3.5 ${row.move === "up" ? "text-good" : "text-muted-foreground"}`} strokeWidth={2.5} aria-label={row.move === "up" ? "Up since last week" : "Down since last week"} />,
                 open: () => <PointsFrom row={row} couchId={row.userId === me ? null : couchId} />,
               };
@@ -352,8 +364,18 @@ interface Lead {
   name: string;
   who: { first: string; photo: string | null }[];
   n: number;
-  /** The number as a tile has it. */
+  /** The number as a tile has it, and what it's a number of ("2" times, "4" votes). */
   big: string;
+  unit?: string;
+  /** Who has the next most, and how many ("Then Jenna, 1"); null where nobody else has any. Absent where that says nothing (a share of tries). */
+  next?: string | null;
+}
+/** "Then Jenna, 1", "Then Mike and Ori, 2 each", "Then 5 others, 1 each"; null where nobody else has any. `rows`: most first. */
+function nextOf(rows: { first: string; v: number }[]): string | null {
+  const rest = rows.filter((r) => r.v > 0 && r.v < rows[0].v);
+  if (!rest.length) return null;
+  const at = rest.filter((r) => r.v === rest[0].v);
+  return `Then ${at.length < 3 ? at.map((r) => r.first).join(" and ") : `${at.length} others`}, ${nightNumber(rest[0].v)}${at.length > 1 ? " each" : ""}`;
 }
 interface Numbers {
   s: HomeShow;
@@ -383,7 +405,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
         const stat = statOf(d, key);
         const board = statBoard(d, key);
         const top = board.filter((r) => r.n === board[0].n);
-        return top.length ? { l: { key, name: stat.name, who: top.map((r) => r.c), n: top[0].n, big: String(top[0].n) }, next: board[1]?.n ?? 0 } : null;
+        return top.length ? { l: { key, name: stat.name, who: top.map((r) => r.c), n: top[0].n, big: String(top[0].n), next: nextOf(board.map((r) => ({ first: r.c.first, v: r.n }))) }, next: board[1]?.n ?? 0 } : null;
       };
       return [
         {
@@ -399,7 +421,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
     const read = every[shows.filter((x) => !isSport(x)).indexOf(s)]?.data;
     if (!read?.mark) return [];
     const book = bookOf(read, false);
-    const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, big: nightNumber(rank[0].v) });
+    const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, ...(x.unit === "share" ? { big: numberOf(x, rank[0]) } : { big: nightNumber(rank[0].v), unit: unitOf(x, rank[0].v), next: nextOf(rank) }) });
     const all = tellingOf(book)
       .map((x) => ({ x, rank: rankOf(x, book.people, allOf(book.mark)) }))
       // A share led on too few tries is luck.
@@ -480,7 +502,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   const alone = hub?.rankings?.all.length === 1;
   return (
     <div className="pt-5">
-      <SectionHead title={alone ? "You" : "On the couch"} />
+      <SectionHead title={alone ? "You" : (couch?.name ?? "On the couch")} aside={stands && !alone ? "The most of any of you" : undefined} />
       {!hub ? (
         <div aria-busy className="mx-4 h-[186px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
       ) : stands ? (
@@ -553,7 +575,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               const led = new Map<string, number>();
               for (const l of x.all) if (l.who.length === 1) led.set(l.who[0].first, (led.get(l.who[0].first) ?? 0) + 1);
               const best = [...led].sort((a, b) => b[1] - a[1])[0];
-              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} leads ${best[1]} ${best[1] === 1 ? "stat" : "stats"}` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
+              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} led ${best[1]} of ${x.all.length} stats` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
             })}
           </Rows>
         </section>
@@ -562,32 +584,44 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   );
 }
 
-/** One show's best few: whoever's alone in front, a face each with their number; then everything. */
+/** What a whole tribe did is nobody's own. */
+const THEIRS = /^(?:tribe|team|group)\b/i;
+
+/** One show's best few: whoever's alone in front, a face each with how many and who's next, so a number's never a bare one (a "1" on a face read as first
+ *  place); one stat a person, so it's four people and not two of them twice; then everybody's. */
 function ShowNumbers({ x }: { x: Numbers }) {
-  const named = x.all.filter((l) => leadWorthNaming(l.who.length, l.n, x.field) && l.who.length === 1);
-  const tiles = [...x.deck, ...named.filter((l) => !x.deck.some((d) => d.key === l.key))].sort((a, b) => Number(b.n >= 2) - Number(a.n >= 2)).slice(0, 6);
-  // Rows of three, never one alone under them.
-  const shown = tiles.slice(0, tiles.length >= 3 ? tiles.length - (tiles.length % 3) : tiles.length);
+  const named = x.all.filter((l) => leadWorthNaming(l.who.length, l.n, x.field));
+  const met = new Set<string>();
+  const tiles = [...x.deck, ...named.filter((l) => !x.deck.some((d) => d.key === l.key))]
+    .filter((l) => l.who.length === 1 && !THEIRS.test(l.name))
+    .sort((a, b) => Number(b.n >= 2) - Number(a.n >= 2))
+    .filter((l) => !met.has(l.who[0].first) && met.add(l.who[0].first));
+  // Two to a row, never one alone under them.
+  const shown = tiles.slice(0, tiles.length > 3 ? 4 : tiles.length > 1 ? 2 : 1);
   return (
     <section className="mt-8" data-numbers-show={x.s.seasonId}>
-      <SectionHead title={showLabel(x.s)} aside={`Up to Ep ${x.through}`} />
-      <div className="grid grid-cols-3 gap-x-2 gap-y-4 px-4">
+      <SectionHead title={showLabel(x.s)} aside={isSport(x.s) ? "The most so far" : `The most so far, to Ep ${x.through}`} />
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-5 px-4">
         {shown.map((l) => (
-          <button key={l.key} type="button" data-numbers-tile={l.key} aria-label={`${l.who[0].first}: ${l.name}, ${l.big}`} onClick={() => x.open(l.key)} className="nd-press flex min-w-0 flex-col text-left">
+          <button key={l.key} type="button" data-numbers-tile={l.key} aria-label={`${l.who[0].first}: ${l.name}, ${l.big}${l.unit ? ` ${l.unit}` : ""}`} onClick={() => x.open(l.key)} className="nd-press flex min-w-0 flex-col text-left">
             <span className="relative block w-full overflow-hidden rounded-[3px]">
-              <Face src={l.who[0].photo} name={l.who[0].first} className="aspect-square w-full text-[28px]" />
-              <span className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(0deg,rgba(8,10,16,.88),transparent)]" aria-hidden />
-              <b className="type-num absolute bottom-1.5 right-2 text-[34px] text-white [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">{l.big}</b>
+              <Face src={l.who[0].photo} name={l.who[0].first} className="aspect-[6/5] w-full object-[50%_18%] text-[34px]" />
+              <span className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(0deg,rgba(8,10,16,.9),transparent)]" aria-hidden />
+              <span className="absolute bottom-1.5 left-2.5 flex items-baseline gap-1 text-white [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
+                <b className="type-num text-[34px]">{l.big}</b>
+                {l.unit && <span className="text-body-small font-semibold">{l.unit}</span>}
+              </span>
             </span>
-            <b className="mt-1.5 text-body-small font-semibold leading-tight">
-              <FitName px={14}>{l.who[0].first}</FitName>
+            <b className="mt-2 text-body font-semibold leading-tight">
+              <FitName px={16}>{l.who[0].first}</FitName>
             </b>
-            <small className="mt-0.5 text-[12px] leading-[1.25] text-muted-foreground">{l.name}</small>
+            <span className="mt-0.5 text-body-small leading-snug">{l.name}</span>
+            {l.next !== undefined && <small data-numbers-next className="mt-0.5 text-detail leading-snug text-muted-foreground">{l.next ?? "Nobody else has"}</small>}
           </button>
         ))}
       </div>
       <button type="button" data-numbers-more={x.all.length} onClick={() => x.open(null)} className="nd-press mx-4 mt-3 flex min-h-11 items-center gap-1 text-row font-semibold">
-        Every stat
+        Everybody&rsquo;s numbers
         <ChevronRight className="size-[18px] text-muted-foreground" aria-hidden />
       </button>
     </section>
@@ -788,7 +822,7 @@ function wonLine(p: Plaque, me: string): string {
   if (p.coop) return p.coop.result === "won" ? "You all won it, together" : p.coop.result === "lost" ? "The show beat all of you" : "It ended undecided";
   if (!p.winners.length) return "Nobody won it";
   const { who } = whoLeads(p.winners.map((w) => ({ userId: w.userId ?? w.name, name: w.name })), me);
-  return `${who} won${p.ranItBack ? " again" : ""}${p.by ? ` by ${p.by}` : ""}`;
+  return `${who} won${p.ranItBack ? " again" : ""}${p.by ? ` by ${p.by}${p.inPoints ? (p.by === 1 ? " point" : " points") : ""}` : ""}`;
 }
 
 /** Who's won what: the couch by games won, each with the games behind it; every finished game by its season; one to play again. */
@@ -819,8 +853,8 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
   const most = wonMost(wins, me);
   const mine = wins.find((w) => w.userId === me);
   const total = played.length;
-  const games = `${total} finished ${total === 1 ? "game" : "games"}`;
-  const line = !most ? "Every one so far was played together." : mine && mine.place === 1 ? `${most.won} of the couch’s ${games}.` : `${most.won} of the couch’s ${games}. You’ve won ${mine?.won || "none"}.`;
+  const games = total === 1 ? "The one game that’s over" : `${most?.won ?? 0} of the ${total} games that are over`;
+  const line = !most ? "Every one so far was played together." : mine && mine.place === 1 ? `${games}.` : `${games}. You’ve won ${mine?.won || "none"}.`;
   const seasons = [...new Set(t.plaques.map((p) => p.seasonId))].map((id) => ({ id, games: t.plaques.filter((p) => p.seasonId === id) }));
   const records = t.records.filter((r) => RECORD_ICON[r.key]);
   return (
@@ -835,7 +869,8 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
           rows={wins.map((w) => ({
             id: w.userId,
             name: w.name,
-            place: w.place,
+            // Nothing finished is no place to be in.
+            place: w.of ? w.place : null,
             you: w.userId === me,
             n: w.won,
             sub: w.of ? `of ${w.of} finished, ${usualWords(w)}` : "None finished yet",
@@ -913,7 +948,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
                   <Avatar id={r.who.userId} name={r.who.name} size={36} />
                 </Mine>
                 <span className="min-w-0 flex-1">
-                  <b className="type-row block">{r.key === "ranItBack" ? "Won it two seasons running" : r.title}</b>
+                  <b className="type-row block">{r.key === "ranItBack" ? `Won ${r.game ?? "it"} two seasons running` : r.title}</b>
                   <small className="type-small block text-muted-foreground">
                     {r.who.userId === me ? "You" : r.who.name}, {r.line}
                   </small>

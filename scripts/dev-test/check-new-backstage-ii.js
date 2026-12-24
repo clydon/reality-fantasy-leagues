@@ -501,7 +501,7 @@ const first = (name) => name.split(" ")[0];
     await who.locator("[data-person]").first().waitFor({ timeout: 20000 });
     const names = await who.locator("[data-person]").evaluateAll((els) => els.map((e) => e.getAttribute("data-person")));
     check(names.join() === "alex,jordan,riley,sam", "Who's playing in Couch Cup: named as the game names them, its Commissioner first", names.join());
-    check((await who.locator('[data-person="alex"]').getAttribute("data-person-role")) === "commissioner" && /Commissioner/.test(await who.locator('[data-person="alex"]').innerText()), "alex: Commissioner");
+    check((await who.locator('[data-person="alex"]').getAttribute("data-person-role")) === "commissioner" && /Runs it/.test(await who.locator('[data-person="alex"]').innerText()), "alex: Commissioner");
     await who.scrollIntoViewIfNeeded();
     await fits("Who's playing");
     await shot("who-plays");

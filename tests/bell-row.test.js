@@ -8,7 +8,8 @@ const { nightPlace, askWord } = jiti("../src/lib/game/bell-row.ts");
 
 test("a night's line gives your place, whether it moved, and the rest once", () => {
   const of = (title, body) => nightPlace(title, body);
-  assert.deepEqual(of("Rivals: you lost to Riley", "Down to 5th · You 1, Riley 3"), { place: { rank: "5th", moved: "down" }, body: "You 1, Riley 3" });
+  assert.deepEqual(of("Rivals: you lost to Riley", "Down to 5th · You 1, Riley 3"), { place: { rank: "5th", moved: "down" }, body: "1 point to Riley’s 3" });
+  assert.deepEqual(of("Rivals: you beat Sam", "Still 1st · You 12.5, Sam 9"), { place: { rank: "1st", moved: null }, body: "12.5 points to Sam’s 9" });
   assert.deepEqual(of("Couch Cup: Carter went home", "Still 1st · 2 points ahead of Jordan"), { place: { rank: "1st", moved: null }, body: "2 points ahead of Jordan" });
   assert.deepEqual(of("Pool Party: Ori stayed", "Still tied 1st · 5 in a row"), { place: { rank: "1st", moved: null }, body: "Tied · 5 in a row" });
   assert.deepEqual(of("Couch Cup: Alexis went home", "Up to tied 2nd · 3 points behind Alex"), { place: { rank: "2nd", moved: "up" }, body: "Tied · 3 points behind Alex" });

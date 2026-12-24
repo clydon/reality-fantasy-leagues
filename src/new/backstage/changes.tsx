@@ -2,7 +2,7 @@
 
 import { RotateCcw, Zap } from "lucide-react";
 import { airTime, dayDiff, dayOf, hourOf } from "../clock";
-import { DidntLoad } from "../couch/people-table";
+import { DidntLoad, Said } from "../couch/people-table";
 import { backstage, useAfterResults, useChanges, useHome, type ChangeLine } from "../data";
 import { NoteLook } from "../hub/note-look";
 import type { ShowData } from "../screens/show-space";
@@ -17,7 +17,7 @@ import { toast } from "../ui/toast";
 // then it reads "Undone by …".
 
 /** "Today", "Yesterday", "Monday", then its date. */
-function dayWord(at: number): string {
+export function dayWord(at: number): string {
   const d = -dayDiff(at);
   return d <= 0 ? "Today" : d === 1 ? "Yesterday" : d < 7 ? dayOf(at, true) : new Date(at).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 }
@@ -45,19 +45,27 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
     days[days.length - 1].list.push(l);
   }
 
+  // How much has changed today, else when last; of what, and who can see it.
+  const today = days[0].day === "Today" ? days[0].list.length : 0;
+  const what = show.games.length === 1 ? show.games[0].name : `your ${(show.header?.show.name ?? "").replace(/^The /, "")} games`;
   return (
-    <div data-changes={lines.length} className="flex flex-col gap-5 px-4 pb-12 pt-5">
-      {days.map(({ day, list }) => (
-        <section key={day} data-changes-day={day}>
-          <RowsHead>{day}</RowsHead>
-          <Rows>
-            {list.map((l) => (
-              <Line key={l.batch} l={l} me={me} games={show.games.length} onUndo={() => undo(l)} />
-            ))}
-          </Rows>
-        </section>
-      ))}
-    </div>
+    <>
+      <Said data="changes" line={`To ${what}. Everybody here can see this list.`}>
+        {today ? `${today} ${today === 1 ? "change" : "changes"} today` : `Last changed ${days[0].day.replace("Yesterday", "yesterday")}`}
+      </Said>
+      <div data-changes={lines.length} className="flex flex-col gap-5 px-4 pb-12">
+        {days.map(({ day, list }) => (
+          <section key={day} data-changes-day={day}>
+            <RowsHead>{day}</RowsHead>
+            <Rows>
+              {list.map((l) => (
+                <Line key={l.batch} l={l} me={me} games={show.games.length} onUndo={() => undo(l)} />
+              ))}
+            </Rows>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -83,7 +91,7 @@ function Line({ l, me, games, onUndo }: { l: ChangeLine; me?: string; games: num
           )
         }
         title={<span className={l.undone ? "text-muted-foreground line-through decoration-1" : ""}>{l.text}</span>}
-        line={[[who, where, at].filter(Boolean).join(", "), l.tier === 2 && !l.undone ? "The standings moved" : null, till, l.undone ? `Undone by ${l.undone.by ?? "somebody"}, ${airTime(Date.parse(l.undone.at))}` : null].filter(Boolean).join(". ")}
+        line={[[who, where, at].filter(Boolean).join(", "), l.tier === 2 && !l.undone ? "The scores changed" : null, till, l.undone ? `Undone by ${l.undone.by ?? "somebody"}, ${airTime(Date.parse(l.undone.at))}` : null].filter(Boolean).join(". ")}
         end={
           l.undoable ? (
             <Btn small data-undo={l.batch} action={onUndo}>

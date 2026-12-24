@@ -151,14 +151,14 @@ async function main() {
     });
     await as("alex", `/show/${S}/backstage/settings?page=game-settings&game=${L.outlast}`, async (p) => {
       await p.locator(`[data-game-settings="${L.outlast}"] [data-job=waivers]`).waitFor({ timeout: 45000 });
-      check(/still to choose a replacement/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many are still to choose");
+      check(/still (?:has|have) somebody to replace/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many are still to choose");
       await p.locator("[data-job=waivers] [data-job-toggle]").click();
       await p.locator("[data-waiver-week]").waitFor({ timeout: 10000 });
       check((await p.locator("[data-waiver-week] [data-claim]").count()) >= 2 && (await p.locator("[data-waiver-week] [data-bs-run]").count()) === 1, "alex · it opens in place: who's picked and Run now");
       check((await p.locator("[data-waiver-week] [data-claim-for-open]").count()) >= 1, "alex · Pick for them beside someone with no picks in");
       check(!(await wide(p)), "alex · the week fits the screen");
       const value = await p.locator("[data-setting-line=waivers] > button").innerText();
-      check(/Pick again|Pick if you.re short|At set times|No replacement/.test(value), "alex · When one goes home says how it's set, in two or three words", value.replace(/\n/g, " | "));
+      check(/Pick a new one|Pick if you need one|At set times|Nobody new/.test(value), "alex · When one goes home says how it's set, in two or three words", value.replace(/\n/g, " | "));
       await p.locator("[data-setting-line=waivers] > button").click();
       await p.locator("[data-waiver-rule] [data-bs-feel-sheet]").waitFor({ timeout: 10000 });
       check((await p.locator("[data-waiver-rule] [data-feel]").count()) === 3, "alex · it opens in place to the three feels");

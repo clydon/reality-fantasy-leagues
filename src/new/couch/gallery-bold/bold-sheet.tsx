@@ -33,7 +33,7 @@ import { ASK_FIRST, OWN_MOMENTS, plainStart, SUGGESTED_MOMENTS, TRY_IT } from ".
 import { AddButton, AddQuestionBody, canOwn, Group, Opened, ownDraftOf, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, Seg, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
-import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, StatTable, Timeline } from "./parts";
+import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, StatTable, Summary, Timeline } from "./parts";
 import { Avatar } from "../../ui/bars";
 import { colourOf } from "@/lib/people";
 import { locksByGame } from "@/lib/game/spans";
@@ -261,7 +261,7 @@ const ROW_TITLE: Record<string, string> = {
   bets: "Bets",
   scoring: "Scoring",
   twists: "Twists",
-  season: "Over the season",
+  season: "How many games",
   details: "The details",
 };
 /** The episodes a game's span runs (a question's Asked draws them); to the finale with its number not known yet, the ones listed so
@@ -1185,7 +1185,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     return [...lead, ...rest].join(" ").replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim() || summaryOf(g);
   };
   /** A game's own screen and its Start bar: Set it up's, and under Describe's answer (D4, with the words their game came from). */
-  const gameScreen = (game: Game, said: string | null = null, top: ReactNode = null, blocked: string | null = null) => {
+  const gameScreen = (game: Game, said: string | null = null, top: ReactNode = null, blocked: string | null = null, settings = false) => {
     const lock0 = lockOf(game.spec, game.span, input, game.pace);
     const lock = lock0.value === "strict" ? lockOf(game.spec, game.span, input, "live") : lock0;
     const first = input.listed.find((e) => typeof game.span.from === "number" && e.number === game.span.from);
@@ -1235,13 +1235,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           stats={stats}
           said={said}
           top={top}
+          summary={settings ? summaryOf(game) : null}
           marks={marks}
           ways={top || sport ? null : waysOf(game)}
         />
       ),
       foot: (
         <StartBar
-          line={lockLine}
+          line={settings ? "" : lockLine}
           warn={
             small && whose
               ? { text: `${small.seats} of you × ${small.each} each is more than ${whosePossessive(whose)} ${small.pool} players.`, fix: { label: "Make it shared", onClick: share }, blocks: true }
@@ -1253,8 +1254,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
               : null
           }
           label={((a) => (!a || !people.length ? "Start it" : a.kind === "pick" ? "Make your pick" : a.kind === "team" ? `Pick your ${a.n}` : "Answer the first one"))(askOf(game.spec))}
-          summary={summaryOf(game)}
-          tells={tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec)}
+          summary={settings ? undefined : summaryOf(game)}
+          tells={((t) => (settings ? t.replace(/^Tells (\d+) who watch it/, (_, n: string) => `Starts the game and tells ${n} ${n === "1" ? "person" : "people"}`) : t))(tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec))}
           asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
           disabled={blocked ?? (small ? null : cantStart(game.spec, game.bots?.n ?? 0))}
           busy={busy}
@@ -1596,7 +1597,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     title = say(game.name, input.nouns, true);
     subtitle = `${input.label} · ${sportSay(input, stretchLine(game.span, input))}`;
     backTo = { label: "Back to Start a game", onClick: back };
-    ({ body, foot } = gameScreen(game));
+    ({ body, foot } = gameScreen(game, null, null, null, true));
   } else if (game && level.k === "change") {
     const row = level.row;
     // A computer player is a player: the changes that need 2 or more of you count it (pg.bots).
@@ -2023,10 +2024,10 @@ function WaysToPlay({ ways, chosen, nouns }: { ways: Ways; chosen: string; nouns
   const all = [...(ways.tile ? [{ base: ways.tile, as: say(ways.tile.name, nouns, true) }] : []), ...ways.folds];
   const [open, setOpen] = useState(false);
   if (all.length < 2) return null;
-  const others = all.filter((w) => w.base.id !== chosen).map((w) => w.as);
+  const others = all.filter((w) => w.base.id !== chosen);
   return (
     <Group data="ways">
-      <Row data="ways" mark={<Pictogram id={chosen} className="size-5" />} label="Ways to play it" sub={open ? null : upFirst(listed(others))} value={`${others.length} more`} open={open} onClick={() => setOpen(!open)} />
+      <Row data="ways" mark={<Pictogram id={chosen} className="size-5" />} label="Other ways to play it" value={String(others.length)} open={open} onClick={() => setOpen(!open)} />
       {open && (
         <div role="radiogroup" aria-label="Ways to play it" data-gallery-ways={ways.id} className="animate-in fade-in slide-in-from-top-1.5 duration-200 motion-reduce:animate-none [&>*+*]:border-t [&>*+*]:border-border/70">
           {all.map((w) => {
@@ -2062,13 +2063,11 @@ const INSIDE: Record<string, string> = {
 };
 const upFirst = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 
-/** "last one standing, no repeats and 3 more": as many as one line takes at 390 (`room` letters), so a setting is two lines and no more. */
-function listed(names: string[], room = 38): string {
-  const small = names.map((n) => (/^[A-Z][a-z ]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n));
-  const first = (n: number) => (n >= small.length ? small.join(", ") : `${small.slice(0, n).join(", ")} and ${small.length - n} more`);
-  let n = 1;
-  while (n < small.length && first(n + 1).length <= room) n++;
-  return first(n);
+/** "two halves, two games at once": all of them, where one line at 390 holds them (`room` letters), else nothing ("and 3 more" told nobody anything:
+ *  the chevron says there's more). */
+function listed(names: string[], room = 38): string | null {
+  const all = names.map((n) => (/^[A-Z][a-z ]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n)).join(", ");
+  return all && all.length <= room ? all : null;
 }
 
 /** The setup's settings, in four panels (docs/design-round/look-couch-spec.md): what you do, how it's won, when, who's in it. */
@@ -2116,6 +2115,8 @@ function BaseBody(p: {
   said?: string | null;
   /** Your own question's screen (a-own): its own part in place of the game's, and no Make it. */
   top?: ReactNode;
+  /** The game in a sentence or two, over its settings; without it, it's over Start. */
+  summary?: string | null;
   /** A sport's teams' marks (B5: a week's pick'em lists its games). */
   marks?: Map<string, Mark>;
   /** The gallery pass (G3): the tile's own way and its folded options, a tap each. */
@@ -2186,8 +2187,8 @@ function BaseBody(p: {
   const shortParts = (gm.check(game.spec, { ...pg, bots: game.bots?.n ?? 0 }).short?.line ?? "").split(" · ").filter((x) => x && !/^(from |episode|episodes|just |the rest|till |through |rest of|all season|the season|game \d|games \d|week|this week|tonight|every game|the series)/i.test(x));
   const withBots = game.bots && !gm.botsFit(game.spec) ? game.bots : null;
   const valueOf = (r: string) => {
-    if (r === "who" && withBots) return `${rowLine(r) || defaultLine(r)} · ${botsWords(withBots)}`;
-    if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : shortParts[0] ?? (rowLine(r) || defaultLine(r));
+    if (r === "who") return `${(rowLine(r) || defaultLine(r)).replace(/^The couch\b/, "Everybody here")}${withBots ? ` · ${botsWords(withBots)}` : ""}`;
+    if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : (shortParts[0] ?? (rowLine(r) || defaultLine(r))).replace(/^Pick (\d+) to stay in$/, (_, n: string) => `${n} who ${n === "1" ? "stays" : "stay"}`);
     if (r === "scoring") {
       const out = gm.leftOut(game.spec, pg).length;
       const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points|Only some moments.*)$/.test(x)).join(" · ");
@@ -2203,7 +2204,7 @@ function BaseBody(p: {
   // Each row's value read once per game (rowLine checks every change of its row: not again on every render; the review, B1).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const values = useMemo(() => Object.fromEntries(ALL_ROWS.map((r) => [r, valueOf(r)])), [game.spec, pg, input.sport, withBots?.n, withBots?.level]);
-  const rowName = (r: string) => (r === "play" ? (kind === "draft" ? "How you get them" : play.name) : r === "compete" ? "How you win" : gm.ROWS.find((x) => x.id === r)?.name ?? r);
+  const rowName = (r: string) => (r === "season" ? ROW_TITLE.season : r === "play" ? (kind === "draft" ? "How you get them" : play.name) : r === "compete" ? "How you win" : gm.ROWS.find((x) => x.id === r)?.name ?? r);
   const asks = (Array.isArray(game.spec.ask) ? game.spec.ask : []) as Record<string, unknown>[];
   const bank = !!(game.spec.score as { bank?: unknown } | undefined)?.bank;
   // B3: the couch's limits count its computer players; a game's own parts read and write through them.
@@ -2234,19 +2235,20 @@ function BaseBody(p: {
     const nameOf = (x: ChangeState) => INSIDE[x.id] ?? x.name;
     const could = states[r].filter((x) => !x.on && !x.why && !x.coming && !x.sheet).map(nameOf);
     const inside = EXCLUSIVE.has(r) ? [] : states[r].filter((x) => x.on && x.controls.length && !["size", "draft", "what", "shows"].includes(x.id)).map(nameOf);
-    const all = [...inside, ...could];
-    return all.length ? upFirst(`${inside.length ? "" : "or "}${listed(all, inside.length ? 38 : 35)}`) : null;
+    const all = listed([...inside, ...could], inside.length ? 38 : 35);
+    return all && upFirst(`${inside.length ? "" : "or "}${all}`);
   };
   /** The details, each its own setting: how it's set is its first control's word. */
   const details = states.details.filter((x) => x.on && x.controls.length);
   const setWord = (x: ChangeState) => {
     const k = x.controls[0];
-    return k?.options?.find((o) => String(o[0]) === String(k.value))?.[1] ?? null;
+    return k?.options?.find((o) => String(o[0]) === String(k.value))?.[1]?.replace(/^Anyone on the couch$/, "Anyone here") ?? null;
   };
   const elseWord = (x: ChangeState) => {
     const k = x.controls[0];
     const rest = x.controls.length === 1 ? (k.options ?? []).filter((o) => String(o[0]) !== String(k.value)).map((o) => o[1]) : [];
-    return rest.length ? `Or ${listed(rest, 35)}` : x.line;
+    const all = listed(rest, 35);
+    return rest.length ? all && `Or ${all}` : x.line;
   };
   const [opened, setOpened] = useState<string | null>(null);
   const toggle = (id: string) => setOpened((x) => (x === id ? null : id));
@@ -2299,7 +2301,7 @@ function BaseBody(p: {
             </section>
           </Opened>
         )}
-        <Row data="pace" mark={iconOf("pace")} label="Pace" sub={lockWord === PLAIN_LOCK.own.title ? (allCount ? "Each of you sees the result when you've watched" : `Each of you plays as you watch`) : allCount ? "Results as each game ends" : `Moves are due as each ${input.ep} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
+        <Row data="pace" mark={iconOf("pace")} label="When you play" sub={lockWord === PLAIN_LOCK.own.title ? (allCount ? "Each of you sees the result when you've watched" : `Each of you plays as you watch`) : allCount ? "Results as each game ends" : `Moves are due as each ${input.ep} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
         {opened === "pace" && (
           <Opened data="pace">
             <section data-gallery-lock={lock.value}>
@@ -2420,6 +2422,15 @@ function BaseBody(p: {
     .filter((g) => g.rows.length);
   return (
     <div className="flex flex-col">
+      {p.summary && (
+        <div data-gallery-game className="mb-3">
+          <Summary text={p.summary} className="!text-body" />
+          <button type="button" data-setup-row="every-rule" onClick={p.onRules} className={`nd-press mt-0.5 flex min-h-11 items-center gap-1 text-row font-semibold ${FOCUS}`}>
+            Every rule, written out
+            <ChevronRight className="size-[18px] text-muted-foreground" aria-hidden />
+          </button>
+        </div>
+      )}
       {p.top ?? (
         <>
           {p.said && !one && (
@@ -2507,8 +2518,9 @@ function BaseBody(p: {
         </>
       )}
 
-      {/* Panels with a gap between and no headings: the gap groups them, as your page's settings do. */}
-      <div data-gallery-rows className="mt-3.5 flex flex-col gap-3.5 first:mt-0">
+      {/* Panels with a gap between: the gap groups them, as your page's settings do. One heading over them all, so nobody thinks they have to be done. */}
+      {p.summary && <PartLabel>What you can change</PartLabel>}
+      <div data-gallery-rows className={`flex flex-col gap-3.5 ${p.summary ? "" : "mt-3.5 first:mt-0"}`}>
         {groups.map((g) => (
           <Group key={g.id} data={g.id}>
             {g.rows}
@@ -2518,7 +2530,7 @@ function BaseBody(p: {
       </div>
 
       <Group data="end" className="mt-3.5">
-        {cant.length > 0 && <Row data="more" mark={iconOf("more")} label="Not with this game" value={upFirst(listed(cant.map(rowName), 40))} open={opened === "more"} onClick={() => toggle("more")} />}
+        {cant.length > 0 && <Row data="more" mark={iconOf("more")} label="Not with this game" value={upFirst(listed(cant.map(rowName), 40) ?? String(cant.length))} open={opened === "more"} onClick={() => toggle("more")} />}
         {opened === "more" && cant.map((r) => <Row key={r} data={r} mark={iconOf(r)} label={rowName(r)} value="See why" go onClick={() => p.onRow(r)} />)}
         <Row data="find" mark={<Search className="size-[18px]" />} label="Find a setting" open={opened === "find"} onClick={() => toggle("find")} />
         {opened === "find" && (
@@ -2526,7 +2538,7 @@ function BaseBody(p: {
             <FindChange gm={gm} game={game} pg={pg} onToggle={(id, row) => p.onPopular(id, row)} />
           </Opened>
         )}
-        <Row data="every-rule" mark={<ScrollText className="size-[18px]" />} label="Every rule, written out" go onClick={p.onRules} />
+        {!p.summary && <Row data="every-rule" mark={<ScrollText className="size-[18px]" />} label="Every rule, written out" go onClick={p.onRules} />}
       </Group>
       {/* A sport's season has no made-up one to play it on: never offered there. */}
       {TRY_IT && !input.sport && allowance?.open && (

@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChangesPage } from "../backstage/changes";
@@ -53,14 +53,7 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
   if (page === "history") {
     return (
       <>
-        {bar(
-          "Recent changes",
-          toShow,
-          <>
-            <Eye className="size-3.5" aria-hidden />
-            The couch sees this
-          </>
-        )}
+        {bar("Recent changes", toShow)}
         <ChangesPage seasonId={seasonId} show={show} />
       </>
     );

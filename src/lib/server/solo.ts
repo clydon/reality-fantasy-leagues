@@ -135,7 +135,8 @@ export interface PoolInfo {
   look?: { through: number; top: { userId: string | null; name: string; place: number; total: number }[] } | null;
 }
 
-/** The pool's first three as far as `user` has watched: nothing past it, and nothing of anybody's pick. */
+/** The pool's top ten as far as `user` has watched (as many as whoever's in it is sent: game-view.ts poolTop): nothing past it, and nothing of
+ *  anybody's pick. */
 async function lookAt(user: SessionUser, seasonId: string, leagueId: string): Promise<PoolInfo["look"]> {
   const [states, seen, seats] = await Promise.all([
     leagueStates([leagueId]),
@@ -146,7 +147,7 @@ async function lookAt(user: SessionUser, seasonId: string, leagueId: string): Pr
   if (!raw || !seats.rows.length) return null;
   const view = StateLogic.spanView(StateLogic.GhostLogic.viewFor(await readyLeague(leagueId, raw), null, Number(seen.rows[0]?.n ?? 0)));
   const who = new Map(seats.rows.map((r) => [r.player_id, r.user_id]));
-  const top = tableOf(view, "", (id) => who.get(id) ?? null).slice(0, 3);
+  const top = tableOf(view, "", (id) => who.get(id) ?? null).slice(0, 10);
   return { through: StateLogic.SpoilerLogic.latestWithResults(view), top: top.map((r) => ({ userId: r.userId, name: r.name, place: r.place, total: r.total })) };
 }
 

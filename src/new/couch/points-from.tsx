@@ -19,10 +19,11 @@ const DID: Record<PointKind, string> = {
   rating: "GIFs for an episode",
   chat: "Chat messages",
   reaction: "Watch along reactions",
-  day: "Days here",
+  day: "Days on the app",
 };
 
-/** Where somebody's points come from, most first: how many times, what each is worth, what they add up to; then who they are. */
+/** Where somebody's points come from, most first: how many times, what each is worth, what they add up to; how many of them are this week's; then who
+ *  they are. */
 export function PointsFrom({ row, couchId }: { row: RankRow; couchId?: string | null }) {
   return (
     <div data-points-from={row.name}>
@@ -38,6 +39,12 @@ export function PointsFrom({ row, couchId }: { row: RankRow; couchId?: string | 
           </div>
         );
       })}
+      {row.week > 0 && row.week < row.total && (
+        <div data-points-week={row.week} className="flex min-h-10 items-center gap-3 border-t border-border px-3 py-1 text-body-small text-muted-foreground">
+          <span className="min-w-0 flex-1">This week&rsquo;s, of all that</span>
+          <b className="type-num text-right text-num-row">{row.week}</b>
+        </div>
+      )}
       {!row.byKind.length && <p className="type-small px-3 py-3 text-muted-foreground">Nothing yet.</p>}
       {couchId && <SeePerson couchId={couchId} userId={row.userId} name={row.name} />}
     </div>

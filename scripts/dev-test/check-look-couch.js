@@ -110,6 +110,9 @@ const until = async (fn, ms = 9000) => {
     check((await one("SELECT answer FROM watch_plan_people WHERE user_id = $1 ORDER BY 1 LIMIT 1", [U.alex]))?.answer === "in", "and he is");
     await row("Casey asked").locator('[data-note-act="let-in"]').click();
     check(await until(async () => (await one("SELECT outcome FROM game_join_requests WHERE league_id = $1 AND user_id = $2 ORDER BY created_at DESC LIMIT 1", [L.W1, U.casey]))?.outcome === "let-in"), "Let in lets her in");
+    // (The page is held till that's saved and read again, ui/busy.tsx: a tap before then does nothing, as it should.)
+    await until(async () => (await row("Casey asked").locator("[data-note-done]").count()) === 1 && (await a.locator("[data-busy]").count()) === 0);
+    await a.waitForTimeout(900);
     check((await a.locator('[data-notes-band="waiting"] [data-note]').count()) === 2, "and both keep their places while it's open");
     await row("Couch Cup").locator("[data-note-open]").click();
     await a.waitForURL(/\/game\//, { timeout: 15000 }).catch(() => {});
@@ -126,13 +129,13 @@ const until = async (fn, ms = 9000) => {
     await a.locator("[data-person-row][data-you] button").first().click();
     const sum = await a.locator("[data-person-behind] [data-points]").evaluateAll((xs) => xs.reduce((n, x) => n + Number(x.dataset.points), 0));
     check(sum === mine.total && (await said(a, "[data-person-row][data-you] [data-person-n]")) === String(mine.total), `what's behind your ${mine.total} points adds up to it`, sum);
-    check(/4 wins in 5/.test(await said(a, '[data-person-row="Riley"]')), "wins are under every name: Riley's four of five", await said(a, '[data-person-row="Riley"]'));
+    check(/Won 4 of 5 games/.test(await said(a, '[data-person-row="Riley"]')), "wins are under every name: Riley's four of five", await said(a, '[data-person-row="Riley"]'));
     await fits(a, "Who joins in", '[data-couch-page="rankings"]');
     await a.locator('[data-rank-tab="h2h"]').click();
     const vs = hub.played.filter((g) => g.at[U.alex] && g.at[U.riley]);
     const over = vs.filter((g) => g.ended);
     const want = `${over.filter((g) => g.at[U.alex] < g.at[U.riley]).length}–${over.filter((g) => g.at[U.alex] > g.at[U.riley]).length}`;
-    check((await said(a, '[data-person-row="Riley"] [data-person-n]')) === want && new RegExp(`${over.length} finished.*${vs.length - over.length} still going`).test(await said(a, '[data-person-row="Riley"]')), `head to head is finished games (${want}), the rest said beside it`, await said(a, '[data-person-row="Riley"]'));
+    check((await said(a, '[data-person-row="Riley"] [data-person-n]')) === want && new RegExp(`finished higher in ${over.filter((g) => g.at[U.alex] < g.at[U.riley]).length} of ${over.length}`).test(await said(a, '[data-person-row="Riley"]')), `head to head is finished games (${want}), and in how many of them you came out higher`, await said(a, '[data-person-row="Riley"]'));
     await go(a, "/home?page=trophies", '[data-people-table="wins"]');
     check(/^Riley has won the most/i.test(await said(a, '[data-said="won"]')) && (await said(a, '[data-person-row="Riley"] [data-person-n]')) === "4", "Trophy shelf: who's won the most, and everybody's wins");
     await fits(a, "Trophy shelf", '[data-couch-page="trophies"]');
@@ -167,7 +170,7 @@ const until = async (fn, ms = 9000) => {
     // ---------- running a game ----------
     await go(a, `/show/${S}/backstage`, "[data-settings-list]");
     await a.waitForTimeout(800);
-    check(/replacements due/i.test(await said(a, `[data-settings-row="${L.W3}"]`)) && /Sat/.test(await said(a, `[data-settings-row="${L.W3}"]`)), "Games you run says what's due next, and when", await said(a, "[data-settings-list]"));
+    check(/still have somebody to replace/i.test(await said(a, `[data-settings-row="${L.W3}"]`)) && /Sat/.test(await said(a, `[data-settings-row="${L.W3}"]`)), "Games you run says what's due next, and when", await said(a, "[data-settings-list]"));
     await shot(a, "games-you-run");
     await fits(a, "Games you run", "[data-games-you-run]");
     await go(a, `/show/${S}/backstage?page=game-settings&game=${L.W1}&from=games`, "[data-game-settings] [data-person]");
@@ -193,7 +196,7 @@ const until = async (fn, ms = 9000) => {
     await fits(a, "Manage this game", "[data-game-settings]");
     await go(a, `/show/${S}/backstage/results`, "[data-quick]");
     const results = await said(a, "[data-results-page]");
-    check(/^Episode 5 is in/i.test(results) && !/Carter/.test(results), "Results: in, and nobody named", results);
+    check(/^Episode 5.s results are in/i.test(results) && !/Carter/.test(results), "Results: in, and nobody named", results);
     await shot(a, "results");
     await a.locator("[data-quick] [data-show-me]").click();
     check(await until(async () => /Carter/.test(await said(a, "[data-quick] [data-outs]"))), "Show me: who it was");

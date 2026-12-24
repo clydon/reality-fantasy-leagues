@@ -471,7 +471,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         check(top.startsWith(said), `on top, who joins in most ("${said}")`, top);
         const rows = await page.$$eval(`${body} [data-people-table="points"] [data-person-row]`, (els) => els.map((e) => [e.dataset.personRow, Number(e.dataset.place), e.querySelector("[data-person-n]").textContent.trim(), e.innerText]));
         check(JSON.stringify(rows.map((r) => r.slice(0, 3))) === JSON.stringify(nowHub.rankings.all.map((r) => [r.name, r.place, String(r.total)])), "a row each, with its place and its points, as the hub says", JSON.stringify(rows));
-        check(/2 wins in 3/.test(rows.find((r) => r[0] === fixture.username("riley"))?.[3] ?? ""), "and each one's wins under their name: riley's 2 of 3", JSON.stringify(rows.map((r) => r[3])));
+        check(/Won 2 of 3 games/.test(rows.find((r) => r[0] === fixture.username("riley"))?.[3] ?? ""), "and each one's wins under their name: riley's 2 of 3", JSON.stringify(rows.map((r) => r[3])));
         check(/riley has won the most/.test(await text(`${body} [data-row="won"]`)), "who's won the most is on the page too, a tap from the shelf");
         await page.locator(`${body} [data-person-row="${mine.name}"] button`).first().click();
         const behind = await page.$$eval(`${body} [data-person-behind] [data-points-kind]`, (els) => els.map((e) => Number(e.dataset.points)));
@@ -479,7 +479,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await page.locator(`${body} [data-row="how-earn"]`).click();
         const tiers = await page.$$eval(`${body} [data-earn]`, (els) => els.map((e) => [e.dataset.earn, e.querySelectorAll("li").length]));
         check(JSON.stringify(tiers) === JSON.stringify([["10", 2], ["5", 4], ["3", 1], ["2", 4], ["1", 3]]), "How you earn them: 10, 5, 3, 2 and 1, fourteen ways", JSON.stringify(tiers));
-        check(/A chat message · up to 10 a day/.test(await text(`${body} [data-how-earn]`)) && /A watch along reaction · up to 5 an episode/.test(await text(`${body} [data-how-earn]`)), "with the caps on chat and reactions");
+        check(/A chat message(?: ·|,) up to 10 a day/.test(await text(`${body} [data-how-earn]`)) && /A watch along reaction(?: ·|,) up to 5 an episode/.test(await text(`${body} [data-how-earn]`)), "with the caps on chat and reactions");
         await page.locator(`${body} [data-rank-tab="h2h"]`).click();
         check((await page.locator(`${body} [data-people-table="h2h"] [data-person-row]`).count()) === 3 && (await page.locator(`${body} [data-how-earn]`).count()) === 0, "Head to head: a row for each of the other three (the games), no points list");
         const vs = nowHub.played.filter((g) => g.at[fx.users.alex] && g.at[riley]);
@@ -529,10 +529,11 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
             const l = leadersOf(sec.season, t.key);
             if (l.leaders.length !== 1 || !t.says.startsWith(`${l.leaders[0]}: `)) off.push({ season: sec.season, ...t, leaders: l.leaders });
           }
-          if (sec.tiles.length > 6 || (sec.tiles.length > 3 && sec.tiles.length % 3)) off.push({ season: sec.season, tiles: sec.tiles.length });
+          // Four at most, two to a row, and nobody twice.
+          if (sec.tiles.length > 4 || (sec.tiles.length > 1 && sec.tiles.length % 2) || new Set(sec.tiles.map((t) => t.says.split(":")[0])).size !== sec.tiles.length) off.push({ season: sec.season, tiles: sec.tiles.map((t) => t.says) });
           if (sec.more !== leads.length) off.push({ season: sec.season, more: sec.more, stats: leads.length });
         }
-        check(sections.length > 0 && sections.some((x) => x.tiles.length) && off.length === 0, "each show's best few are faces, only where somebody's alone in front, and every stat is one line away", JSON.stringify(off).slice(0, 600));
+        check(sections.length > 0 && sections.some((x) => x.tiles.length) && off.length === 0, "each show's best few are faces, a person each, only where somebody's alone in front, and every stat is one line away", JSON.stringify(off).slice(0, 600));
         const more = page.locator(`${body} [data-numbers-show="${sid}"] [data-numbers-more]`);
         if (await more.count()) {
           await more.scrollIntoViewIfNeeded();
@@ -558,7 +559,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await page.locator(`${body} [data-previously="${hx.seasons.s50}"] [data-po-last]`).first().waitFor({ timeout: 20_000 });
         check((await page.locator(`${body} [data-po-ep]`).count()) === 13, "Survivor 50: all thirteen, to the finale");
       } else if (key === "trophies") {
-        check(/^riley has won the most/i.test(await text(`${body} [data-said]`)) && /2 of the couch.s 3 games/.test(await text(`${body} [data-said]`)), "Trophy shelf: who's won the most, and of how many", await text(`${body} [data-said]`));
+        check(/^riley has won the most/i.test(await text(`${body} [data-said]`)) && /2 of the 3 games that are over/.test(await text(`${body} [data-said]`)), "Trophy shelf: who's won the most, and of how many", await text(`${body} [data-said]`));
         const won = await page.$$eval(`${body} [data-people-table="wins"] [data-person-row]`, (els) => els.map((e) => `${e.dataset.personRow} ${e.querySelector("[data-person-n]").textContent.trim()}`));
         check(won[0] === `${fixture.username("riley")} 2` && won.length === 4, "everybody's wins, a row each", won.join(", "));
         check((await page.locator(`${body} [data-plaque]`).count()) === 3 && /won again/.test(await text(body)), "then the three finished games, by season, and the one won again");
@@ -676,7 +677,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         const withYear = await hubOf("alex");
         await openPage("rankings");
         const tabs = await page.$$eval('[data-couch-page="rankings"] [data-rank-tab]', (els) => els.map((e) => `${e.dataset.rankTab}${e.getAttribute("aria-checked") === "true" ? "*" : ""}`));
-        check(tabs.join(",") === "year*,all,h2h" && /Couch points this year/.test(await text('[data-couch-page="rankings"] [data-people-table="points"]')), "with last year's activity: This year is back and opens first", tabs.join(","));
+        check(tabs.join(",") === "year*,all,h2h" && /Points this year/.test(await text('[data-couch-page="rankings"] [data-people-table="points"]')), "with last year's activity: This year is back and opens first", tabs.join(","));
         await shoot("rankings-this-year", pageOpen);
         await page.goBack();
         await page.waitForTimeout(600);

@@ -355,7 +355,7 @@ function lateNight(shows) {
       await outlast.scrollIntoViewIfNeeded();
       await outlast.click();
       await page.locator("[data-gallery=base]").waitFor();
-      check(/Tells 3 who watch it/.test(await page.locator("[data-gallery-startbar]").innerText()), "Start tells the three who watch it");
+      check(/Tells 3 who watch it|tells 3 people/.test(await page.locator("[data-gallery-startbar]").innerText()), "Start tells the three who watch it");
       await page.locator("[data-gallery-start]").click();
       await page.waitForURL(/\/game\//, { timeout: 20000 });
       await page.locator("text=Outlast started").first().waitFor();
