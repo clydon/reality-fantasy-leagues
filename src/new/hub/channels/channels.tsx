@@ -669,17 +669,23 @@ const GOOD = new Set<Act["kind"]>(["final", "end"]);
 
 function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */ seen: boolean }) {
   const faces = (a.kind === "watch" || a.kind === "join") && a.faces.length > 0;
-  // As large as it fits, whole: it's the one thing to do. Worked out from its letters (the condensed caps are under .45 of their height
-  // across), never measured: that lays the page out, as the show changes.
-  const room = 326 - (a.kind === "note" ? 36 : 0) - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
-  const size = Math.min(26, Math.floor(room / (a.title.length * 0.45)));
+  // As large as it fits, whole, on any phone, and never smaller than the line under it: it's the one thing to do. Worked out from its
+  // letters (the condensed caps are under .45 of their height across) and the phone's own width, never measured: that lays the page out, as
+  // the show changes. Under 360 the words have the face's room too: the line on where everyone is says who's seen it.
+  const beside = 64 + (a.kind === "note" ? 36 : 0) + (seen ? 104 : 52);
+  const face = !faces ? "" : `${a.kind === "join" && a.faces.length > 1 ? "[--face:72px]" : "[--face:46px]"} max-[359px]:[--face:0px]`;
+  const size = `clamp(14px, calc((min(100vw, var(--nd-col)) - ${beside}px - var(--face, 0px)) / ${(a.title.length * 0.45).toFixed(2)}), 26px)`;
   return (
     <>
       <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
       {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
       {a.kind === "note" && <Mail className="size-6 flex-none" strokeWidth={2.25} aria-hidden />}
-      {faces && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
-      <span className="min-w-0 flex-1 text-left">
+      {faces && (
+        <span className="flex-none max-[359px]:hidden">
+          <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />
+        </span>
+      )}
+      <span className={`min-w-0 flex-1 text-left ${face}`}>
         <b className="type-caption block truncate" style={{ fontSize: size }}>
           {a.title}
         </b>
