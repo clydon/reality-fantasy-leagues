@@ -22,7 +22,7 @@ function league() {
 }
 
 // Just enough of pg's Pool for runReminders: one airing season, one league, one member.
-function fakePool(state) {
+function fakePool(state, seat = {}) {
   const logged = new Set();
   return {
     logged,
@@ -35,7 +35,7 @@ function fakePool(state) {
       }
       if (sql.includes("FROM leagues")) return { rows: [{ id: "L1", name: "Test League", state }] };
       if (sql.includes("FROM shows")) return { rows: [{ name: "Survivor", episode_term: null }] };
-      if (sql.includes("FROM league_memberships")) return { rows: [{ user_id: "u1", player_id: "p1" }] };
+      if (sql.includes("FROM league_memberships")) return { rows: [{ user_id: "u1", player_id: "p1", ...seat }] };
       if (sql.includes("INSERT INTO reminder_log")) {
         const key = params.join("|");
         if (logged.has(key)) return { rowCount: 0 };
@@ -109,4 +109,12 @@ test("results: the morning after is 9am at least six hours after airtime", () =>
   assert.equal(morningAfter(Air.zonedToUtc("2026-09-30", "20:00", tz), tz).getTime(), Air.zonedToUtc("2026-10-01", "09:00", tz).getTime());
   assert.equal(morningAfter(Air.zonedToUtc("2026-10-01", "05:00", tz), tz).getTime(), Air.zonedToUtc("2026-10-02", "09:00", tz).getTime());
   assert.equal(morningAfter(Air.zonedToUtc("2026-10-01", "01:00", tz), tz).getTime(), Air.zonedToUtc("2026-10-01", "09:00", tz).getTime());
+});
+
+test("someone behind isn't told a place is empty: that says one of theirs went home", async () => {
+  const now = new Date(EP2_AIRS.getTime() - 20 * HOUR);
+  assert.equal((await runReminders(fakePool(league(), { seen: 1 }), { now })).sent, 1);
+  assert.equal((await runReminders(fakePool(league(), { seen: 0 }), { now })).sent, 0);
+  // Somebody who sees results as they come in is never behind.
+  assert.equal((await runReminders(fakePool(league(), { seen: 0, immediate: true }), { now })).sent, 1);
 });

@@ -209,6 +209,8 @@ export interface QuestionView {
   catchUp: number | null;
   /** When it locks (the closing episode's air time), when that's known. */
   closesAt: string | null;
+  /** Its episode has aired and you haven't watched it, in a game played live: still yours until you do (GhostLogic.lateWindow). */
+  late?: true;
   /** Who a person answer can name: who's still in as far as you've seen (or, from your own team, yours); a group answer, the groups
    *  someone still in is on; a question about each person, who it asks about. */
   faces: QuestionFace[] | null;
@@ -822,6 +824,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     const seen = needsSeen(r, q, ep);
     // A call open only for the finale's last episodes (`opens`): not yours to answer before you've seen the one it opens after.
     const later = closed ? null : opensLater(r, q);
+    const openLate = !closed && later === null && !kicks && !untilWatching && q.each !== "game" && !!airAt && Date.parse(airAt) <= r.now.getTime();
     const behind = !closed && later === null && (catching || (seen !== null && mark < seen));
     // L3 part 3b: an over/under on the game's own line keeps the latest one read as it opens; before there's one it waits.
     if (!closed) await openLines(r, q, ep);
@@ -884,7 +887,9 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       opensAfter: later,
       catchUp: behind && !catching ? seen : null,
       // At your own pace no clock closes it: you do, by revealing the episode (the page says so: game-page/model.ts).
-      closesAt: untilWatching ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
+      // (Played live, one still open after its episode aired waits for you to watch it: the time that's gone isn't its lock.)
+      closesAt: untilWatching || openLate ? null : ((q.each === "game" ? lastStartOf(facts, ep) : null) ?? airAt),
+      ...(openLate ? { late: true as const } : {}),
       // A pairs question's faces are its pairs'; a side's (one game's: Pick'em on a matchup's game) its game's two teams.
       faces:
         later !== null
@@ -1362,7 +1367,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     const staked = bets.reduce((n, q) => n + (q.mine && typeof q.mine === "object" && Number.isInteger((q.mine as { stake?: number }).stake) ? (q.mine as { stake: number }).stake : 0), 0);
     const locks = bets.map((q) => (q.closesAt ? Date.parse(q.closesAt) : Infinity));
     const first = Math.min(...locks, Infinity);
-    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each, left: g.bank.bonus.left } : {}) } };
+    return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, ...(bets.some((q) => q.late) ? { late: true as const } : {}), bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each, left: g.bank.bonus.left } : {}) } };
   }
   const questions = g.questions.filter((q) => !skip.has(q.id));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
@@ -1391,6 +1396,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null,
     behind,
     finale,
+    ...(open.some((q) => q.late && !done(q)) ? { late: true as const } : {}),
     ask: open.length === 1 ? open[0].ask : null,
     points: open.length === 1 ? open[0].points : null,
     called: open.length === 1 && typeof open[0].mine === "string" ? (g.cast.find((c) => c.id === open[0].mine)?.name ?? null) : null,
@@ -1712,7 +1718,7 @@ export const finaleOn = (state: LeagueState): boolean => !!StateLogic.finaleOfGa
 export const askedAsCalls = (state: LeagueState): boolean => ownKindOf({ ask: StateLogic.AnswerLogic.questions(state) }) === "calls";
 
 type SheetGame = { leagueId: string; name: string; seasonId: string | null; archived?: boolean };
-type SheetMoveItem = { kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; who: "you" };
+type SheetMoveItem = { kind: "questions"; text: string; href: string; leagueId: string; leagueName: string; episode?: number; deadline: string | null; nextLock?: boolean; late?: true; who: "you" };
 
 /** What the home's sheet moves read of a game, each asked only where today's read asked it: whether it keeps answers, then (a sheet's)
  *  whether its finale predictions are on and whether its questions are a fan's own calls. From its state (questionMoves) or its card
@@ -1762,6 +1768,7 @@ export async function sheetMoves<G extends SheetGame>(user: SessionUser, games: 
       // A week's picks: the next game's kickoff (its pick locks then), not the week's last (the hub said "Locks Wed" an hour before
       // Sunday's first game: the design check, 2026-12-06); of those, the first you haven't picked (lane 6 part 11).
       ...(m.picks && m.games?.next ? { deadline: m.games.due ?? m.games.next, nextLock: true } : { deadline: m.closesAt }),
+      ...(m.late ? { late: true as const } : {}),
       who: "you" as const,
     });
   }

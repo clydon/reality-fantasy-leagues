@@ -41,7 +41,8 @@ import { startRun } from "./moves-run-store";
 
 export interface StripState {
   /** "soon": something's coming in a game here that isn't yours to do (a draft that hasn't started): quiet, an hourglass. */
-  tone: "due" | "waits" | "set" | "locked" | "soon";
+  /** "clear": nothing here asks anything of you now. Never a tick, which says you've done it. */
+  tone: "due" | "waits" | "set" | "locked" | "soon" | "clear";
   /** The episode it's for: "Ep 6". */
   tag: string;
   title: string;
@@ -212,7 +213,7 @@ export function stripState(show: ShowData): StripState | null {
   // (its row asks before showing who's still in). Never straight to the lineup: that would give away who went home.
   const ahead = (show.play ?? []).find((g) => g.ahead && !g.over);
   // Never over a live game's own due move: that one locks, and your own pace waits for you. It's counted there instead ("1 more move").
-  const aheadDue = !!ahead?.ahead && !ahead.lineup && !!ahead.pick && !ahead.ahead.has;
+  const aheadDue = !!ahead?.ahead && (!!ahead.lineup || !!ahead.pick) && !ahead.ahead.has;
   const watched = up?.live && mark != null && mark >= up.number;
   const moves = open.map((m) => ({ late: !!m.late, waits: show.play?.find((g) => g.leagueId === m.leagueId)?.revealFirst != null }));
   const liveDue = aheadDue || liveMoveDue(night && !(draftFirst && night.tone === "set") ? night.tone : null, !!up?.live && !watched, moves);
@@ -226,7 +227,7 @@ export function stripState(show: ShowData): StripState | null {
     // A pool's pick the same way (E3's pool, the user 2026-12-09): nothing set is a miss, so it's due.
     const isPick = !ahead.lineup && !!ahead.pick;
     const what = isPick ? "pick" : "lineup";
-    return { tone: isPick && !a.has ? "due" : "soon", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} ${what} · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: isPick ? (a.has ? "Your pick is in" : "No pick yet") : a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
+    return { tone: a.has ? "soon" : "due", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} ${what} · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: isPick ? (a.has ? "Your pick is in" : "No pick yet") : a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
   }
   if (night && !(draftFirst && night.tone === "set")) return night;
   // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.
@@ -264,7 +265,14 @@ export function stripState(show: ShowData): StripState | null {
     const s = lineupStrip(show, lineups[0]);
     if (s) return s.tone === "due" ? { ...s, line: moreLine(show, s.line, paceDue.length) } : s;
   }
-  if (up?.live && !watched) {
+  // Further back than one behind, and the episode that's on or just aired is still open to you once you've watched the one before it
+  // (game-view.ts `lateNext`): with nothing in for it, that's what's said, never "Locked" or "All set" (the due check, 2026-12-23).
+  const later = playing.find((g) => !g.over && !g.done && g.lateNext && !g.lateNext.has && (g.lineup || g.pick));
+  if (later?.lateNext && !open.length) {
+    const at = later.lateNext;
+    return { tone: "waits", tag: epName(show.words, at.episode, "tag"), title: later.lineup ? `Your ${epName(show.words, at.episode, "short")} lineup is still open` : `Your ${epName(show.words, at.episode, "short")} pick is still open`, line: `Once you've watched ${epName(show.words, at.after, "short")}` };
+  }
+  if (up?.live && !watched && !open.some((m) => m.late)) {
     const g = lineups.find((x) => x.lineup?.episode === up.number) ?? lineups[0];
     return { tone: "locked", tag: epName(show.words, up.number, "tag"), title: `Locked for ${epName(show.words, up.number, "short")}`, line: null, ...(g ? { open: { tab: "lineup" as const, leagueId: g.leagueId } } : {}) };
   }
@@ -348,12 +356,22 @@ export function stripState(show: ShowData): StripState | null {
     if (!q || g.over || up.number !== E || g.cast.some((c) => c.won) || (g.sheet && g.sheet.of > 0) || g.through >= E - 1) continue;
     return { tone: "waits", tag: epName(show.words, up.number, "tag"), title: `${q.ask} · +${q.points ?? 0}`, line: `Opens once you've seen ${epName(show.words, E - 1, "short")}${g.ownPace ? "" : ", before the finale airs"}` };
   }
-  const done = doneCards(others, show.words.names);
+  // (A bingo card is ready by itself: having one isn't a move made.)
+  const done = doneCards(others, show.words.names).filter((c) => c.bingo == null);
+  // Nothing made and nothing asked (an Outlast team, best ball, a season's calls long in): that's the answer, and never a tick.
+  if (!done.length) {
+    // A lineup or a pick game between episodes: the next one's opens with the last one's results.
+    const next = others.find((g) => !g.over && (g.lineup ?? g.pick) && (g.lineup ?? g.pick)!.episode < up.number);
+    const clear = { tone: "clear" as const, tag: epName(show.words, up.number, "tag") };
+    return next
+      ? { ...clear, title: "Nothing to do yet", line: `Your ${epName(show.words, up.number, "short")} ${next.lineup ? "lineup" : "pick"} opens after ${epName(show.words, up.number - 1, "short")}'s results` }
+      : { ...clear, title: `Nothing to do before ${epName(show.words, up.number, "short")}`, line: null };
+  }
   // The air time is the control's: the strip says until when in words (R1: each fact once).
   // At your own pace a move waits until you start watching, never airtime (E3, BACKLOG 448).
   // Playing together, the lock in its one form (round e3r §8; e3p's "words agree" check: "until it airs" beside "Locks Wed 8:19 AM").
   const line = others.every((g) => g.ownPace) ? "Change anything until you start watching" : up.airAt ? `Change anything until ${lockTime(Date.parse(up.airAt))}` : "Change anything until it airs";
-  return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line: done.length ? line : null };
+  return { tone: "set", tag: epName(show.words, up.number, "tag"), title: `All set for ${epName(show.words, up.number, "short")}`, line };
 }
 
 /** The strip, and under it a runner's job when there's one (Settings Round 3b: manage/jobs.tsx RunnerLine, quiet, never a second
