@@ -62,12 +62,13 @@ export function party(el) {
   function measure() {
     const [w, high] = [scene.clientWidth, scene.clientHeight];
     const [most, alike] = sizes();
-    // Whoever's on somebody else has their name over their head (over the crown, for whoever has it), and what they say over that, where there's room for it all;
-    // a bit smaller, if that's all it takes.
-    const fits = (b) => high - 22 - b * 2 - lobby.offsetHeight > 84;
-    const full = Math.min(most, (high - (lobby.offsetHeight + (shortScreen() ? 26 : 34))) / 2 - 14);
-    const big = !fits(full) && fits(full - 9) ? full - 9 : full;
-    named = fits(big);
+    // Two of them say something over their heads, clear of the lobby's own line. Whoever's on somebody else has their name there too (over the crown, for whoever
+    // has it), and what they say over that, where there's room for it all; a bit smaller, if that's all it takes.
+    const talk = Math.max(...pets.map((x, i) => (x.q?.offsetHeight ? x.q.offsetHeight + (i === 4 ? 24 : 9) + 10 : 0)));
+    const spare = (b) => high - 22 - b * 2 - lobby.offsetHeight;
+    const full = Math.min(most, spare(0) / 2 - talk / 2);
+    const big = spare(full) <= 84 && spare(full - 9) > 84 ? full - 9 : full;
+    named = spare(big) > 84;
     pets.forEach((x, i) => x.q && (x.q.style.bottom = named ? `calc(100% + ${x.hat ? 47 : i === 4 ? 41 : 28}px)` : ""));
     from = piles.map(([x, up]) => ({ x: 4 + x * (w - 8) - 40, y: high - 20 - big - up * (big + 1), k: big / 80 }));
     const box = scene.getBoundingClientRect();
@@ -88,7 +89,10 @@ export function party(el) {
       const [cell, tall] = [tile * 1.32 + 5, tile * 1.17 + 15];
       const alone = i === n - 1 && n % 2;
       const top = topOf(b);
-      const y0 = r.top - box.top - lift + top + Math.max(0, (r.height - top - rows * tall) * 0.7);
+      const down = Math.max(0, (r.height - top - rows * tall) * 0.7);
+      const y0 = r.top - box.top - lift + top + down;
+      // (What they say of it goes over their head, if that isn't the answer's own word.)
+      x.clear = i < 2 && down + 6 > (x.after?.offsetHeight ?? 0) + 7;
       return { x: r.left - box.left + r.width / 2 + (alone ? 0 : (i % 2 ? 0.5 : -0.5) * cell) - 40, y: y0 + Math.floor(i / 2) * tall, k: tile / 80 };
     });
     draw();
@@ -123,7 +127,7 @@ export function party(el) {
       put(x.name, { y: above ? (x.hat ? -123 : -104) : 80 * k - 80 + (t < 0.5 ? 0 : 3), o: t < 0.5 ? (above ? Number(named) : 1) * (1 - clamp(t * 4)) * land : x.won && over > 0.2 ? 0 : clamp(t * 4 - 3) });
       if (x.hat) put(x.hat, { y: (1 - out(between(come, 0.84, 1))) * -40, r: -7, o: between(come, 0.84, 0.92) * (1 - clamp(t * 4)) });
       if (x.q) put(x.q, { s: mix(0.6, 1, out(between(come, i === 1 ? 0.66 : 0.88, i === 1 ? 0.8 : 1))), o: clamp(between(come, i === 1 ? 0.66 : 0.88, i === 1 ? 0.76 : 0.96) * 2) * (1 - clamp(calls * 8)) });
-      if (x.after) put(x.after, { s: mix(0.6, 1, out(between(over, 0.5, 0.75))), o: clamp(between(over, 0.5, 0.7) * 2) });
+      if (x.after) put(x.after, { s: mix(0.6, 1, out(between(over, 0.5, 0.75))), o: x.clear ? clamp(between(over, 0.5, 0.7) * 2) : 0 });
       if (x.won) put(x.won, { y: 80 * k - 80, o: mine === "yes" ? clamp(between(over, 0.35, 0.6) * 2) : 0 });
     });
     if (here.textContent !== String(Math.max(1, n))) here.textContent = Math.max(1, n);
