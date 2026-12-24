@@ -56,6 +56,19 @@ module.exports = (t) => {
     const h = await home(page);
     ok(!h.sports && !h.asked.length && !(await page.locator("[data-on]").count()), "nobody chases her for the other three, and her Home has no sport on it still", JSON.stringify(h));
     await whole(page, "christmas-5-mine");
+    // Her way back to them, from Games: among her own there, as a sport's picks and never as a show's game.
+    await page.goto(`${BASE}/games`);
+    await page.waitForSelector("[data-games-yours] [data-games-one]", { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    const card = await words(page, "[data-games-yours]");
+    ok(/Christmas picks NBA/.test(card) && !/\bEp \d|question/i.test(card), "her own row on Games has them", card);
+    await shot(page, "christmas-9-games");
+    await page.click("[data-games-all]");
+    await page.waitForSelector("[data-your-sports] [data-your-game]", { timeout: 60000 });
+    await page.waitForTimeout(1500);
+    const list = await words(page, "[data-your-sports]");
+    ok(/Christmas picks/.test(list) && !/\bEp \d|question/i.test(list), "and so has the whole list of them", list);
+    await shot(page, "christmas-10-all");
     await tab(page, NBA);
     ok((await games(page)).slice(0, 2).map((g) => g.mine).join() === [five[0].sides[1], five[1].sides[0]].join(), "they're there when she comes back", JSON.stringify((await games(page)).map((g) => g.mine)));
     // Changed, then taken back, both of them: as if she'd never been.

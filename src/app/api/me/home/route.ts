@@ -124,12 +124,12 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       [user.id]
     ),
     unreadNotes(user.id),
-    // Whether you follow a team or a league (`sports`, below).
+    // The leagues you follow, or follow a team in (`sports`, below).
     pool
-      .query("SELECT (EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1)) AS fan", [user.id])
-      .then((r) => r.rows[0]?.fan === true)
+      .query("SELECT league FROM league_follows WHERE user_id = $1 UNION SELECT league FROM team_follows WHERE user_id = $1", [user.id])
+      .then((r) => new Set(r.rows.map((x) => x.league as string)))
       // Unknown: the hub asks its sports reads, as it always did.
-      .catch(() => true),
+      .catch(() => null),
     hiddenFor(user.id),
   ]);
   about.catch(() => {}); // awaited below
@@ -153,7 +153,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     ]);
   });
   followsRead.catch(() => {}); // awaited below
-  const [members, couchGamesAll, myGamesAll, [face, notes, fan, guideHidden]] = await Promise.all([membersRead, games(user.id, { couchIds }), games(user.id, { mine: true }), about]);
+  const [members, couchGamesAll, myGamesAll, [face, notes, leagues, guideHidden]] = await Promise.all([membersRead, games(user.id, { couchIds }), games(user.id, { mine: true }), about]);
+  const fan = !leagues || leagues.size > 0;
   // A call (BACKLOG 308) is a moment of a game's watch along, not a game: never one of your shows' games or moves, nor a show of
   // yours because of it (docs/design-round/call-elsewhere-journey.md).
   const callIds = new Set([...couchGamesAll, ...myGamesAll].filter((g) => g.liveCall).map((g) => g.leagueId));
@@ -162,7 +163,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const query = new URL(req.url).searchParams;
   const asked = query.get("first");
   const first =
-    asked && onNewHome(face.rows[0]?.hub) && (fan || myGames.some((g) => g.on && !g.archived)) && sportsFor(req) === (sportsTape() ?? undefined)
+    asked && onNewHome(face.rows[0]?.hub) && (fan || myGames.some((g) => g.on && !g.archived && !isTurnPicks(g))) && sportsFor(req) === (sportsTape() ?? undefined)
       ? sw.time("first", firstSport({
           userId: user.id,
           // The couch the phone will open on (data.ts useCurrentCouch).
@@ -290,9 +291,10 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     const header = headers.get(id);
     if (!header) continue;
     const follow = mine.find((f) => f.seasonId === id);
-    // Somebody who follows no sport and tapped a winner or two (Christmas's: sports/week-picks.ts): that's not a sport of theirs, and Home stays as it was.
+    // A winner or two tapped in a league you don't follow (Christmas's: sports/week-picks.ts) isn't a sport of yours: Home stays as it was, till there's
+    // something of a week begun on left to do. Your games on Games has them (play/your-row.tsx).
     const here = myGames.filter((g) => g.seasonId === id);
-    if (header.show.kind === "sport" && !fan && !follow?.following && here.every((g) => isTurnPicks(g) && !sheetMoves.some((m) => m.leagueId === g.leagueId))) continue;
+    if (header.show.kind === "sport" && leagues && !leagues.has(header.sportsLeague ?? "") && !follow?.following && here.every((g) => isTurnPicks(g) && !sheetMoves.some((m) => m.leagueId === g.leagueId))) continue;
     const seen = seenOn.get(id)!;
     // Off on a season you play: where you are moves with your games' reveals.
     const keeps = myGames.some((g) => g.seasonId === id) ? KEEP_OFF : (keepUp.get(id) ?? KEEP_OFF);
