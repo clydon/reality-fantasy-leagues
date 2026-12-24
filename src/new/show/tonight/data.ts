@@ -21,6 +21,13 @@ export type LabCast = CastFace;
 
 export interface Lab {
   stage: Stage;
+  /** Where the season itself is at your mark, on one that has more than one stage ("Pairs", "The Final"), and what everyone's in; null till it's read. */
+  phase: SeasonStats["stage"];
+  /** What each of them who's left was, on a show with secret roles, by name; and whoever's with somebody and isn't playing (a dancer's pro). */
+  was: Record<string, string>;
+  mate: Record<string, string>;
+  /** The episode each stage of it began with, by name, as far as you've seen ("Pairs" from 6). */
+  began: Record<number, string>;
   show: { name: string; season: number | null; tail: string; art: string | null; backdrop: string | null; total: number };
   /** The next episode to air, while there is one. */
   next: { n: number; at: number | null; live: boolean } | null;
@@ -123,6 +130,10 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const up = show.upNext;
   return {
     stage,
+    phase: extra.book?.stage ?? null,
+    was: Object.fromEntries((extra.book?.cast ?? []).flatMap((c) => (c.role ? [[c.name, c.role]] : []))),
+    mate: Object.fromEntries((extra.book?.cast ?? []).flatMap((c) => (c.bio?.partner ? [[c.name, c.bio.partner.name]] : []))),
+    began: Object.fromEntries((extra.book?.turns ?? []).filter((t) => t.stage && t.from <= (n ?? 0)).map((t) => [t.from, t.label])),
     show: { name: h?.show.name.replace(/^ZT\s+/, "") ?? "", season: h?.seasonNumber ?? null, tail: seasonTail(h), art: h?.show.artUrl ?? null, backdrop: h?.show.backdropUrl ?? null, total },
     next: up ? { n: up.number, at: up.airAt ? Date.parse(up.airAt) : null, live: !!up.live } : null,
     last,

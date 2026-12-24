@@ -16,7 +16,7 @@ import { cutRule, cutSide } from "./cut-stand";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, ordinal, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, rotoPlaces, weekFor } from "../sports/categories-view";
-import { exitWord, finishThatNight, isBetSettled, isKnockedOut, placeOf, publicMediaSrc, wentOutThatNight, type Finish } from "./selectors";
+import { exitWord, finishThatNight, isBetSettled, isKnockedOut, placeOf, publicMediaSrc, toldRole, wentOutThatNight, type Finish } from "./selectors";
 import { groupTag } from "./page-season";
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
 import { momentNamer } from "./moment-names";
@@ -65,6 +65,8 @@ export interface OutFace {
    *  there when a season nobody wins ended "end"; null when knocked out. Absent on a reveal made before it carried one (exits.ts exitTag goes by
    *  knocked and place then). */
   finish?: Finish | null;
+  /** What they were, on a show with secret roles, as that night told it (selectors.ts toldRole); absent where there's nothing to tell. */
+  role?: string;
   /** On the viewer's team (round e3r §6: the out slide tags your own). */
   mine?: boolean;
 }
@@ -142,6 +144,7 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
       place: placeOf(view, c),
       knocked: wentOutThatNight(view, c),
       finish: finishThatNight(view, c),
+      ...((role) => (role ? { role } : {}))(toldRole(view, c)),
     }));
 }
 

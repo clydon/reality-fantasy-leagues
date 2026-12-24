@@ -63,6 +63,27 @@ test("a vote that only puts people up has votes against, and nothing survived or
   assert.equal(b.statOf("stayed").key, E.VOTES.against, "a door to the rulebook's own count opens it");
 });
 
+test("a part that puts everybody in order has an average: a place's the lower the better, and too few nights is luck", () => {
+  const did = [
+    ...[[1, 0, 1], [1, 1, 2], [1, 2, 3], [2, 0, 2], [2, 1, 1], [2, 2, 3], [3, 0, 1], [3, 1, 3], [3, 2, 2], [1, 3, 1]].map(([ep, who, n]) => [ep, who, "place", n]),
+  ];
+  const race = { id: "segment:leg", label: "Pit Stop", full: "Pit Stop", stats: [stat("first", "First in the Pit Stop")], board: { kind: "order", key: "place" } };
+  const b = book({ parts: [race], did, votes: [], games: [], missing: [5] });
+  const r = rank(b, "average:place");
+  assert.deepEqual(r.map((x) => [x.first, x.v]), [["Ann", 1.3], ["Bo", 2], ["Cy", 2.7], ["Di", 1]], "Di's one night, first, is after everyone with three");
+  const s = b.by.get("average:place");
+  assert.deepEqual(["Ann Moss", "Cy Kim", "Di Petrov"].map((n) => E.placeWords(s, r, n)), ["Best of anyone", "3rd", "Only 1 night"]);
+  assert.equal(E.nightsOf(s, r[0], E.allOf(5)), "Best 1st in Ep 1 and 3");
+  assert.equal(E.leads(s, r, "Ann Moss"), true);
+  assert.ok(!E.newsOf(b).some((x) => x.s.key === "average:place"), "never a headline");
+  const p = E.placesOf(read({ parts: [race], did, votes: [], games: [] }), "Bo Lund");
+  assert.deepEqual([p.part, p.kind, p.of, p.field], ["Pit Stop", "order", [2, 1, 3, null, null], [4, 3, 3, 0, 0]]);
+  // A score: the higher the better.
+  const dance = { ...race, board: { kind: "score", key: "place" } };
+  assert.deepEqual(rank(book({ parts: [dance], did, votes: [], games: [] }), "average:place").slice(0, 3).map((x) => x.first), ["Cy", "Bo", "Ann"]);
+  assert.equal(E.placesOf(read(), "Bo Lund"), null);
+});
+
 test("a night nobody knows is never a zero, and someone who wasn't at a vote isn't said to have got none", () => {
   const b = book();
   assert.equal(cell(b, E.VOTES.stayed, "Ann Moss", 4), "unknown", "the votes aren't in");

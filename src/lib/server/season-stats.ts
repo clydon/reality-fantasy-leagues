@@ -74,6 +74,8 @@ export interface Turn {
 export interface SeasonStage {
   name: string;
   from: number;
+  /** What the season began as: its name says nothing yet ("Regular season"), so no page says it. */
+  first?: true;
   groups: { type: string; singular: string } | null;
 }
 
@@ -292,7 +294,7 @@ async function stageAt(seasonId: string, mark: number): Promise<SeasonStage | nu
   const on = phases.length > 1 ? phases.filter((p) => p.from !== null && p.from <= at).sort((a, b) => b.from! - a.from!)[0] : null;
   if (!on) return null;
   const groups = groupsAt(book.blocks, book.phaseStarts, at);
-  return { name: on.name, from: on.from!, groups: groups ? { type: groups.type, singular: groups.singular } : null };
+  return { name: on.name, from: on.from!, ...(on.first ? { first: true as const } : {}), groups: groups ? { type: groups.type, singular: groups.singular } : null };
 }
 
 /** The season's turning points for a viewer's facts (every-stat.ts asks too); none where its schedule can't be read. */

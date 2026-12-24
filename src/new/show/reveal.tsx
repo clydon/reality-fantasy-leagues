@@ -39,7 +39,7 @@ import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
-import { endsOf, exitTag, finishedAs, whoWon } from "@/lib/game/finished";
+import { endsOf, exitTag, finishedAs, wasA, whoWon } from "@/lib/game/finished";
 import { alike } from "./crowd";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
@@ -1063,6 +1063,7 @@ export function TourReveal({ play, onFail, onClose }: { play: TourRevealPlay; on
 const cardsOf = (show: ShowData, play: GameView[]) =>
   show.header ? { seasonId: show.header.seasonId, couchId: show.solo ? null : (show.couch?.id ?? null), leagues: new Set(play.filter((g) => g.page.main === "card").map((g) => g.leagueId)) } : null;
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function Kicker({ children }: { children: ReactNode }) {
   return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
 }
@@ -1344,6 +1345,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
               </div>
               <div className="relative px-3 pb-3 pr-9 pt-2">
                 <b className={`type-caption name-gap block leading-none ${winners.length > 1 ? "text-[22px]" : "text-[34px]"}`}>{winner.name}</b>
+                {wasA(winner.role, winner.method) && <small data-was={winner.role} className="mt-1 block text-sm font-semibold">{upper(wasA(winner.role, winner.method)!)}</small>}
                 {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
                 <Wedge colour={winner.tribe?.colour} wide />
               </div>
@@ -1364,7 +1366,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
                 <b className="type-caption block text-body leading-none">
                   <FitName px={16}>{first(c.name)}</FitName>
                 </b>
-                <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{c.mine && mixed ? "On your team" : (c.method ?? "Out")}</small>
+                <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{[c.mine && mixed ? "On your team" : (c.method ?? "Out"), wasA(c.role, c.method)].filter(Boolean).join(" · ")}</small>
               </div>
             </div>
           ))}
@@ -1435,6 +1437,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
           </div>
           <div className="relative px-3 pb-3 pr-9 pt-2">
             <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
+            {wasA(c.role, c.method) && <small data-was={c.role} className="mt-1 block text-sm font-semibold">{upper(wasA(c.role, c.method)!)}</small>}
             {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
             {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
             <Wedge colour={c.tribe?.colour} wide />

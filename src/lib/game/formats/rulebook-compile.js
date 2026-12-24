@@ -416,7 +416,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     const recruitedValue = `Recruited ${secretRole}`;
     roles = legacy && legacy.roles
       ? legacy.roles
-      : { default: other, values: [secretRole, ...(recruits ? [recruitedValue] : [])], ...(recruits ? { becomes: { [recruitedValue]: secretRole } } : {}) };
+      : { default: other, values: [secretRole, ...(recruits ? [recruitedValue] : [])], ...(recruits ? { becomes: { [recruitedValue]: secretRole } } : {}), ...(secret.revealed === 'atFinale' ? { told: 'finale' } : {}) };
     const own = roles !== (legacy && legacy.roles);
     const word = up(camelId(secretRole));
     const isKey = `is${word}`;

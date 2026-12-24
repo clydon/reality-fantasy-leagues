@@ -1,0 +1,15 @@
+// Two who play as one for a while (docs/design-round/every-show.md, 7): a season that puts its people in pairs records each pair as a group of two, and
+// nine headings over two faces each say it nine times. Every page that lists people by their group asks here first, and draws a pair as one tile.
+// Pure; tests/pairs.test.js.
+
+/** Whether these groups are pairs: the show's rules say so (`type`, a phase's own groups: "couples"), or, where they say nothing of it, there are three
+ *  or more of them, nobody's in one of more than two, and nearly everybody has somebody (one alone is a pair somebody has left). */
+export function arePairs(groups: readonly { people: readonly unknown[] }[], type?: string | null): boolean {
+  const some = groups.filter((g) => g.people.length);
+  if (!some.length || some.some((g) => g.people.length > 2)) return false;
+  return type === "couples" || (!type && some.length > 2 && some.filter((g) => g.people.length === 2).length >= Math.max(1, some.length - 1));
+}
+
+/** What a pair's tile says: the pair's own name where it has one ("Ann & Bo" is the two of them, and so is their team's name); somebody left without
+ *  the other, their own. */
+export const pairName = (group: string, people: readonly string[]): string => (people.length > 1 ? group : (people[0] ?? group));

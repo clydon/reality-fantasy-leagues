@@ -5,7 +5,9 @@
 // itself, and nothing to do: what's yours to set is Tonight's.
 import { called } from "@/lib/game/cast-name.js";
 import type { ShowData } from "../../screens/show-space";
+import { arePairs } from "@/lib/game/pairs";
 import { FitName } from "../../ui/fit-line";
+import { PairTile } from "../pair-tile";
 import { tribesOf, type Lab, type LabCast } from "../tonight/data";
 import { Head, Photo } from "../tonight/parts";
 
@@ -26,18 +28,29 @@ export function StillIn({ show, lab, open }: { show: ShowData; lab: Lab; open: (
   const yours = (c: LabCast) => !!team?.names.has(c.name);
   const groups = tribesOf(lab.stillIn);
   const grouped = groups.length > 1;
+  const pairs = grouped && arePairs(groups, lab.phase?.groups?.type);
   const had = lab.stillIn.filter(yours).length;
   const word = show.words.people.toLowerCase();
   const left = lab.cast.length > lab.stillIn.length;
   return (
     <section data-still-in={lab.stillIn.length} className="px-4 pt-9">
-      <Head aside={lab.mark ? `After Ep ${lab.mark}` : undefined}>{left ? `${lab.stillIn.length} still in` : `${lab.stillIn.length} ${word}`}</Head>
+      <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : undefined}>{left ? `${lab.stillIn.length} still in` : `${lab.stillIn.length} ${word}`}</Head>
       {had > 0 && (
         <p data-still-yours className="type-row mt-1 font-normal text-muted-foreground">
           <b className="font-bold text-foreground">{had} yours</b> in {team!.game}
         </p>
       )}
-      <div className="mt-4 flex flex-col gap-6">
+      {pairs && (
+        <div data-pairs={groups.length} className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4">
+          {groups
+            .slice()
+            .sort((a, b) => Number(b.people.some(yours)) - Number(a.people.some(yours)))
+            .map((t) => (
+              <PairTile key={t.name} onOpen={open} pair={{ name: t.name, people: t.people.map((c) => ({ name: c.name, first: lab.short[c.name] ?? called(c.name), photo: c.photo, yours: yours(c) })) }} />
+            ))}
+        </div>
+      )}
+      {!pairs && <div className="mt-4 flex flex-col gap-6">
         {groups.map((t) => (
           <div key={t.name}>
             {grouped && (
@@ -63,7 +76,7 @@ export function StillIn({ show, lab, open }: { show: ShowData; lab: Lab; open: (
             </div>
           </div>
         ))}
-      </div>
+      </div>}
     </section>
   );
 }

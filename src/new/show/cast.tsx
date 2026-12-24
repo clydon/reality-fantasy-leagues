@@ -28,7 +28,10 @@ import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
 import { keepView, useCastView, type CastView } from "./every/pieces";
 import { allOf, isPoints, rankOf } from "@/lib/stats/every";
+import { arePairs } from "@/lib/game/pairs";
+import { pluralWord } from "@/lib/game/show-words";
 import { Crowd, isCrowd } from "./crowd";
+import { PairTile } from "./pair-tile";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 
@@ -361,12 +364,15 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
     : by
       ? [...by.values!.map((v) => [v, inNow.filter((c) => c.props?.[by.key] === v), null] as [string, CastStat[], null]), ["Still in", inNow.filter((c) => !by.values!.includes(c.props?.[by.key] ?? "")), null]]
       : [["Still in", inNow, null]];
+  // While they play in pairs, a pair is one tile under one heading.
+  const paired = arePairs(d.groups.map((g) => ({ people: inNow.filter((c) => c.group === g.name) })), d.stage?.groups?.type) && d.groups.length > 1;
   // Who reached the end keeps their colour in a group of their own, the winner first (BACKLOG 96), or, on a show nobody wins, under how it ended for
   // them; then everyone who went home.
   groups.push(["Finalists", people.filter((c) => c.out !== null && (c.finish === "won" || c.finish === "final")).sort((p, q) => Number(q.finish === "won") - Number(p.finish === "won") || p.first.localeCompare(q.first)), null]);
   for (const how of new Set(people.filter((c) => c.finish === "end").map(finishWord))) groups.push([how!, people.filter((c) => c.finish === "end" && finishWord(c) === how), null]);
   groups.push(["Out", people.filter(goneHome).sort((p, q) => q.out! - p.out!), null]);
-  const shown = groups.filter(([, list]) => list.length);
+  const shown = groups.filter(([name, list]) => list.length && !(paired && d.groups.some((g) => g.name === name)));
+  const pairs = paired ? d.groups.map((g) => ({ name: g.name, people: inNow.filter((c) => c.group === g.name) })).filter((g) => g.people.length) : [];
   return (
     <div data-face-wall>
       {(worth || had > 0) && (
@@ -381,6 +387,29 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
           {had > 0 && !worth?.label.endsWith(team!.game) && ` in ${team!.game}`}
           {worth && (had > 0 ? ` · ${worth.label[0].toLowerCase()}${worth.label.slice(1)}` : worth.label)}
         </p>
+      )}
+      {paired && (
+        <div className="mt-1" data-group="pairs">
+          <div className="mb-2 flex items-center gap-2">
+            <b className="type-caption text-[19px] leading-none">{upper(pluralWord(d.stage?.groups?.singular ?? "pair"))}</b>
+            <small className="text-detail text-muted-foreground">{pairs.length}</small>
+          </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
+            {pairs
+              .slice()
+              .sort((p, q) => Number(q.people.some(mine)) - Number(p.people.some(mine)))
+              .map((p) => (
+                <PairTile
+                  key={p.name}
+                  aspect="aspect-[4/5]"
+                  px={14}
+                  onOpen={bare ? undefined : (name) => onTap(people.find((c) => c.name === name)!)}
+                  pair={{ name: p.name, people: p.people.map((c) => ({ name: c.name, first: c.first, photo: c.photo, yours: mine(c), line: worth ? plain(worth.by.get(c.name) ?? 0) : null })) }}
+                  sub={[...new Set(p.people.map((c) => mainValue(c.props, d.properties)).filter(Boolean))].join(" and ") || undefined}
+                />
+              ))}
+          </div>
+        </div>
       )}
       {shown.map(([name, list, colour]) => (
           <div key={name} className="mt-4 first:mt-1" data-group={name}>
@@ -402,6 +431,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                 const out = goneHome(c);
                 const n = worth ? (worth.by.get(c.name) ?? 0) : null;
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;
+                const mate = c.bio?.partner?.name ?? null;
                 const body = (
                   <>
                     <span className="relative mb-1 block overflow-hidden rounded-[3px]">
@@ -411,7 +441,8 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                     <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
                       <FitName px={14}>{c.first}</FitName>
                     </b>
-                    {(out || what || c.finish) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
+                    {(out || what || c.finish || mate) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, mate && `with ${mate}`, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
+                    {c.role && <small data-was={c.role} className="block text-[12px] font-semibold leading-tight">{c.role}</small>}
                     {/* In words, never a bare number over the photo: a cold reader took those for their ages. */}
                     {n != null && (
                       <small data-worth={n} className="type-small block leading-tight text-muted-foreground">
@@ -445,6 +476,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
   );
 }
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** A season's total on a face: "13.5", "−2". */
 const plain = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n * 10) / 10)}`;
 

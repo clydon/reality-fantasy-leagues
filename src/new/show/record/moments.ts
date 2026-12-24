@@ -30,6 +30,8 @@ export interface Moment {
   minor: boolean;
   /** A way out: how they finished, by the show's rules and as that night told it; null for someone who went home. */
   finish?: Finish | null;
+  /** What a part puts everybody in order by, each one's number: said as theirs on their own card, and all of them together on the night's board. */
+  board?: { kind: "score" | "order"; of: Record<string, number> };
   /** The stored results it's made of. */
   facts: RecordFact[];
 }
@@ -146,6 +148,33 @@ const wayIn = (sc: ScoreIt, method: string | null): { word: string; finish: Fini
 export const isVote = (sc: ScoreIt, m: Moment) => m.kind === "event" && eventOf(sc, m.type).entry?.type === "votes";
 export const isOutcome = (sc: ScoreIt, m: Moment) => m.kind === "event" && eventOf(sc, m.type).outcome;
 
+// ---------- a night's scores, or its order ----------
+
+/** A part that ends in a score or an order, on one night: everybody known in it, the best first; ties share a place. */
+export interface Board {
+  part: string;
+  name: string;
+  kind: "score" | "order";
+  rows: { name: string; n: number; place: number }[];
+}
+/** The night's boards, in the show's own order: one a part, wherever its rules put people in order (part-rules.ts) and three or more of them are
+ *  known. */
+export function boardsOf(facts: RecordFact[], ep: number, sc: ScoreIt): Board[] {
+  const here = facts.filter((f) => f.ep === ep && f.kind === "event");
+  return stagesOf(sc).flatMap((s): Board[] => {
+    const rule = sc.parts?.[s.id]?.board;
+    if (!rule) return [];
+    const said = rule.ranks ? rule.ranks.flatMap((type, i) => here.filter((f) => f.type === type).map((f) => [f.name, i + 1] as const)) : here.filter((f) => f.type === rule.key).map((f) => [f.name, f.n ?? 1] as const);
+    // (Somebody told twice keeps the first.)
+    const of = new Map([...said].reverse());
+    if (of.size < 3) return [];
+    const better = (a: number, b: number) => (rule.kind === "score" ? a > b : a < b);
+    const rows = [...of].map(([name, n]) => ({ name, n, place: 1 + [...of.values()].filter((x) => better(x, n)).length })).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
+    return [{ part: s.id, name: partName(s.segName), kind: rule.kind, rows }];
+  });
+}
+const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
+
 /** Whether somebody won a part on three of the season's last four nights. One that's on one night in three (a week over three episodes), or that's
  *  stopped, isn't missing anybody. */
 function usuallyWon(facts: RecordFact[], ep: number, won: string[]): boolean {
@@ -201,6 +230,11 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
     }
     const zero = !!night && !night.lines.some(([, t, p]) => t === type && p);
     const units = unitsOf(people, sc, satOut);
+    const rule = e.part ? sc.parts?.[e.part.id]?.board : null;
+    if (rule?.key === type) {
+      add(into, { ...base, key: `${ep}:${type}`, units, minor: true, board: { kind: rule.kind, of: Object.fromEntries(fs.map((f) => [f.name, f.n ?? 1])) }, facts: fs });
+      continue;
+    }
     add(into, { ...base, key: `${ep}:${type}`, units, minor: !e.outcome && (people.length > 3 || e.entry?.type === "votes" || (zero && usual(type))), facts: fs });
   }
   for (const s of stages) {
@@ -255,9 +289,12 @@ export const wayWords = (mo: Pick<Moment, "label">) => (/^other$/i.test(mo.label
 /** The rulebook's long line for a vote count, short enough to scan; anything else as the rulebook says it. `up`: a vote that only puts people up,
  *  so nobody "stayed" at it. */
 export const voteWords = (mo: Pick<Moment, "label">, up = false) => (/^received votes/i.test(mo.label) ? (up ? "Got votes" : "Got votes and stayed") : /^zero votes/i.test(mo.label) ? "Got no votes" : mo.label);
-/** A moment as a line on a card: the rulebook's own words without their alternatives ("Played an idol", not "an idol or advantage"), or its
+/** A moment as a line on a card (`name`: whose): the rulebook's own words without their alternatives ("Played an idol", not "an idol or advantage"), or its
  *  mark where those run long ("Cancelled votes") and the mark says the same thing: never one cut off ("Made a service"), nor a bare "Was safe". */
-export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels">): string {
+export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels">, name?: string): string {
+  // Their own score, or where they came ("4th in the Pit Stop").
+  const n = name ? mo.board?.of[name] : undefined;
+  if (mo.board && n !== undefined) return mo.board.kind === "score" ? `Scored ${n}` : `${nth(n)} ${/^place (?=in|at|on)/i.test(mo.label) ? mo.label.slice(6) : ""}`.trim();
   if (mo.kind === "elimination") return ended(mo) ? "Won the season" : finalist(mo) ? "Finalist" : mo.finish === "end" ? mo.label || FINISHED_IT : "For leaving";
   const { marks = {}, labels } = sc;
   const mark = marks[mo.type];

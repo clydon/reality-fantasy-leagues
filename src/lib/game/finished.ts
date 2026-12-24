@@ -35,6 +35,13 @@ export function exitTag(c: Exited): { word: string; tone: ExitTone } {
   return { word: "Out", tone: "out" };
 }
 
+/** What somebody was, beside how they left: "a Traitor", "an Innocent"; null where nothing tells it, and where how they left has said it already
+ *  ("Banished as a Faithful"). */
+export function wasA(role: string | null | undefined, how?: string | null): string | null {
+  if (!role || (how && new RegExp(`\\b${role.replace(/[^\w ]/g, "")}\\b`, "i").test(how))) return null;
+  return `${/^[aeiou]/i.test(role) ? "an" : "a"} ${role}`;
+}
+
 /** Having been there when a season nobody wins ended, as a person's own (a crew's one ending is "Season Ends", which is the season's, not theirs). */
 export const FINISHED_IT = "Finished the season";
 /** Whoever was there when a season nobody wins ended, by how it ended for them (most shows have the one way), with how many as a sentence:

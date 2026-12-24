@@ -13,7 +13,12 @@ export interface PartRule {
   vote?: "out" | "up";
   /** The result that says whom it put at risk, where that's what it does. */
   puts?: string;
+  /** What a night of it puts everybody in it in order by (BoardRule); absent where it doesn't. */
+  board?: BoardRule;
 }
+/** A part that ends in a score (its result's number is it) or an order: everybody's place as one result's number (`key`), or, where only the first
+ *  few are known, a result a place, the first one first (`ranks`). */
+export type BoardRule = { kind: "score" | "order"; key: string; ranks?: undefined } | { kind: "order"; ranks: string[]; key?: undefined };
 /** A way out: its words, and how somebody who left by it finished (null: they went home). */
 export interface WayRule {
   word: string;
@@ -24,14 +29,21 @@ type Aliases = { events?: Record<string, string>; exits?: Record<string, string>
 /** Each part of the show, by its id. */
 export function partRules(blocks: RulebookBlocks, aliases?: Aliases): Record<string, PartRule> {
   const on = new Set(momentsFor(blocks).map((m) => m.id));
+  const ev = (id: string) => aliases?.events?.[id] ?? id;
+  const boardOf = (id: string, decides: string | undefined): BoardRule | null => {
+    if (decides === "score" && on.has(`${id}PerPoint`)) return { kind: "score", key: ev(`${id}PerPoint`) };
+    if (decides === "fullOrder" && on.has(`${id}Place`)) return { kind: "order", key: ev(`${id}Place`) };
+    const ranks = [`${id}Won`, `${id}Second`, `${id}Third`];
+    return decides === "topThree" && ranks.every((x) => on.has(x)) ? { kind: "order", ranks: ranks.map(ev) } : null;
+  };
   const sendsHome = new Set((blocks.waysOut ?? []).flatMap((w) => (w.means === "out" && w.cause && typeof w.cause === "object" ? [w.cause.segment] : [])));
   return Object.fromEntries(
     (blocks.segments ?? []).map((s) => {
       const contest = ["result", "judges", "headToHead"].includes(s.decidedBy);
-      const won = (contest ? [`${s.id}GroupWon`, `${s.id}Won`, ...(s.decides === "fullOrder" ? [`${s.id}First`] : [])] : []).filter((id) => on.has(id)).map((id) => aliases?.events?.[id] ?? id);
+      const won = (contest ? [`${s.id}GroupWon`, `${s.id}Won`, ...(s.decides === "fullOrder" ? [`${s.id}First`] : [])] : []).filter((id) => on.has(id)).map(ev);
       const vote = s.decidedBy === "vote" && s.voters === "cast" ? (s.onTheLine === "goingHome" || sendsHome.has(s.id) ? ("out" as const) : s.onTheLine === "atRisk" ? ("up" as const) : null) : null;
       const puts = s.onTheLine === "atRisk" ? [`${s.id}Picked`, `${s.id}AtRisk`].find((id) => on.has(id)) : undefined;
-      return [s.id, { won, ...(vote ? { vote } : {}), ...(puts ? { puts: aliases?.events?.[puts] ?? puts } : {}) }];
+      return [s.id, { won, ...(vote ? { vote } : {}), ...(puts ? { puts: ev(puts) } : {}), ...((board) => (board ? { board } : {}))(contest ? boardOf(s.id, s.decides) : null) }];
     })
   );
 }

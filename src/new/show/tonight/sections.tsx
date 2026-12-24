@@ -7,7 +7,8 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { m, useInView } from "@/new/ui/motion";
-import { endsOf, whoWon } from "@/lib/game/finished";
+import { endsOf, wasA, whoWon } from "@/lib/game/finished";
+import { arePairs } from "@/lib/game/pairs";
 import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";
@@ -24,9 +25,11 @@ import { paths } from "../../routes";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
 import { Crowd, isCrowd } from "../crowd";
+import { PairTile } from "../pair-tile";
 import { rosterMarks, triviaAnswers, type Answered } from "./words";
 import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
 
+const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
 
 /** Grows from its left end the first time it's scrolled into view on a news look (a wave, one bar a beat); otherwise simply there. */
@@ -196,6 +199,8 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   const tribes = tribesOf(here);
   const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
   const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
+  // Pairs are a tile each under one heading, never nine headings.
+  const pairs = grouped && arePairs(tribes, lab.phase?.groups?.type);
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
   const word = show.words.people.toLowerCase();
   const { look } = useLook();
@@ -218,14 +223,22 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
           <FitName px={11}>{short(c.name)}</FitName>
         </span>
         {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
+        {gone && lab.was[c.name] && <span data-was={lab.was[c.name]} className="block text-badge font-semibold leading-tight">{lab.was[c.name]}</span>}
       </button>
     );
   };
   return (
     <>
       <section className="mt-8 px-4" data-a2-roster>
-        <Head aside={lab.mark ? `After Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
-        <div className="mt-3 flex flex-col gap-4">
+        <Head aside={lab.mark ? `${lab.phase && !lab.phase.first ? `${lab.phase.name} · after` : "After"} Ep ${lab.mark}` : `${here.length} ${word}`}>{ended.length ? ended.map((x) => x.said).join(", ") : gone.length ? `${lab.stillIn.length} still in` : `The ${word}`}</Head>
+        {pairs && (
+          <div data-pairs={tribes.length} className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-3">
+            {tribes.map((t) => (
+              <PairTile key={t.name} px={12} onOpen={open} pair={{ name: t.name, people: t.people.map((c) => ({ name: c.name, first: short(c.name), photo: c.photo })) }} sub={t.people.map((c) => news.get(c.name)?.label).find(Boolean) ?? undefined} />
+            ))}
+          </div>
+        )}
+        {!pairs && <div className="mt-3 flex flex-col gap-4">
           {tribes.map((t) => (
             <div key={t.name}>
               {grouped && (
@@ -239,7 +252,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
               {isCrowd(t.people) ? <Crowd people={t.people} first={12} onOpen={(c) => open(c.name)} label={`All ${t.people.length} ${word}`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>}
             </div>
           ))}
-        </div>
+        </div>}
       </section>
       {gone.length > 0 && (
         <section className="mt-7 px-4" data-a2-gone>
@@ -286,7 +299,7 @@ export function FinalOrder({ lab, open, seasonId, word, ep }: { lab: Lab; open: 
               <b className="type-caption text-headline-card leading-[.95]">
                 <Rise delay={0.5} className="name-gap">{w.name}</Rise>
               </b>
-              <small className="type-small text-plate-muted">Outlasted {lab.cast.length - 1}</small>
+              <small className="type-small text-plate-muted">{[lab.was[w.name] && upper(wasA(lab.was[w.name], title) ?? ""), lab.mate[w.name] && `With ${lab.mate[w.name]}`, `Outlasted ${lab.cast.length - 1}`].filter(Boolean).join(" · ")}</small>
             </span>
           </button>
         </Enter>
@@ -303,6 +316,7 @@ export function FinalOrder({ lab, open, seasonId, word, ep }: { lab: Lab; open: 
                       {c.name}
                     </FitLine>
                   </b>
+                  {(lab.was[c.name] || lab.mate[c.name]) && <small className="mt-1 block type-small text-plate-muted">{[lab.was[c.name] && upper(wasA(lab.was[c.name], title) ?? ""), lab.mate[c.name] && `With ${lab.mate[c.name]}`].filter(Boolean).join(" · ")}</small>}
                 </span>
               </button>
             </Enter>
@@ -317,7 +331,7 @@ export function FinalOrder({ lab, open, seasonId, word, ep }: { lab: Lab; open: 
                 <Photo c={c} size={48} />
                 <span className="min-w-0">
                   <b className="block type-row leading-tight">{c.name}</b>
-                  <small className="block type-small text-muted-foreground">{c.place ? `${nth(c.place)} · ${reached(c)}` : "Finalist"}</small>
+                  <small className="block type-small text-muted-foreground">{[c.place ? nth(c.place) : null, reached(c), lab.was[c.name] && wasA(lab.was[c.name]), lab.mate[c.name] && `with ${lab.mate[c.name]}`].filter(Boolean).join(" · ")}</small>
                 </span>
               </button>
             </Enter>
@@ -332,6 +346,7 @@ export function FinalOrder({ lab, open, seasonId, word, ep }: { lab: Lab; open: 
               <FitName px={11}>{short(c.name)}</FitName>
             </span>
             <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
+            {lab.was[c.name] && <span data-was={lab.was[c.name]} className="block text-badge font-semibold leading-tight">{lab.was[c.name]}</span>}
           </Placed>
         ))}
       </div>

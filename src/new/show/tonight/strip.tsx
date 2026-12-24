@@ -375,13 +375,20 @@ function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { 
             {box.title}
           </b>
         )}
-        {box.quiet && <small className={`absolute inset-x-0 top-0 px-1.5 pt-1.5 text-badge leading-tight text-white/90 ${photo ? "bg-[linear-gradient(rgba(8,10,16,.8),transparent)] pb-3" : ""}`}>Nobody left</small>}
+        {box.quiet && <small className={`absolute inset-x-0 px-1.5 pt-1.5 ${lab.began[n] ? "top-[18px]" : "top-0"} text-badge leading-tight text-white/90 ${photo ? "bg-[linear-gradient(rgba(8,10,16,.8),transparent)] pb-3" : ""}`}>Nobody left</small>}
       </>
     );
   }
+  // The episode a stage of the season began with says which ("Pairs"), over whatever the night was.
+  const began = lab.began[n];
   return (
-    <button type="button" data-box={box.kind} onClick={onOpen} aria-label={`${label}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`} style={outs.length || box.kind === "winner" ? undefined : { background: field }}>
+    <button type="button" data-box={box.kind} onClick={onOpen} aria-label={`${label}${began ? `. The start of ${began}` : ""}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`} style={outs.length || box.kind === "winner" ? undefined : { background: field }}>
       {body}
+      {began && (
+        <span data-stage-began={began} className="type-kicker absolute left-0 top-0 max-w-full bg-quiet-tag py-[3px] pl-1.5 pr-3 text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
+          <FitName px={11}>{began}</FitName>
+        </span>
+      )}
     </button>
   );
 }

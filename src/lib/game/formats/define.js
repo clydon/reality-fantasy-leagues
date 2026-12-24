@@ -41,7 +41,8 @@ const RESEARCH_CODE = ['entryProblems', 'notes', 'sentences'];
 const RESEARCH_OPTIONAL_CODE = ['episodeProblems'];
 // `becomes` (optional): a recorded value that makes someone another role ("Recruited Traitor" -> "Traitor"),
 // read by a data-only format's roleFor (custom.js); a built-in's own roleFor says it in code.
-const ROLES_DATA = ['default', 'values', 'becomes'];
+// `told` (optional, 'finale'): nobody's role is told till the season's won (the Mole's), not as each of them leaves.
+const ROLES_DATA = ['default', 'values', 'becomes', 'told'];
 const ROLES_CODE = ['roleFor'];
 // Keys research's episode-level answer already has (db/episode-research.js researchSchemaFor).
 const EPISODE_RESERVED = ['episodeTitle', 'airDate', 'summary', 'rulesNote', 'castaways', 'betAnswers', 'merged', 'sourcesRead', 'formatState'];

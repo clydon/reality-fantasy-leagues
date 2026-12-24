@@ -35,6 +35,8 @@ export interface RecordFact {
   /** The moment's id; "" for a way out or a new group (its name is `method`). */
   type: string;
   method: string | null;
+  /** Its number, where it has one that isn't 1: a judge's score, where they came, how many times. */
+  n?: number;
   /** The pages that reported it, as places in `pages`. */
   pages: number[];
   /** With no page: who entered it by hand ("Riley"; null: someone on another couch, or before names were kept). */
@@ -93,6 +95,7 @@ interface Row {
   name: string;
   type: string;
   method: string | null;
+  n: number | null;
   /** The pages that reported it. */
   pages: string[];
 }
@@ -111,7 +114,7 @@ async function rowsOf(seasonId: string): Promise<Row[]> {
   if (had?.version === version) return had.rows;
   const { rows } = await pool.query<Omit<Row, "pages"> & { sources: unknown }>(
     `SELECT id, episode_number AS ep, kind, COALESCE(applied->>'castawayName', castaway_name) AS name, COALESCE(applied->>'eventType', event_type, '') AS type,
-            COALESCE(applied->>'method', method) AS method, sources
+            COALESCE(applied->>'method', method) AS method, units::float8 AS n, sources
        FROM season_decisions
       WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group', 'exiled', 'noexit')
       ORDER BY episode_number, (kind = 'elimination') DESC, created_at, id`,
@@ -162,6 +165,7 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
       name: r.name,
       type: r.kind === "exiled" ? exileType : r.kind === "event" ? r.type : "",
       method: r.method || null,
+      ...(r.kind === "event" && r.n !== null && r.n !== 1 ? { n: r.n } : {}),
       pages: r.pages.map(page),
       ...(r.pages.length ? {} : { by: hands.get(r.id) ?? null }),
     }));

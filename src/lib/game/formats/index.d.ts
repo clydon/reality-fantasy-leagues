@@ -21,6 +21,8 @@ export interface FormatRoles {
   values: string[];
   /** A data-only format's: the role a recorded value makes someone, when not itself (custom.js). */
   becomes?: Record<string, string>;
+  /** Nobody's is told till the season's won (the Mole's), not as each of them leaves. */
+  told?: "finale";
   /** The role a recorded value makes someone ("Traitor"). */
   roleFor(value: string): string;
 }
@@ -96,7 +98,7 @@ export interface FormatData {
   recap: { label: string; events: string[]; tribeEvents?: string[] }[];
   hasMerge: boolean;
   hasGroups: boolean;
-  roles?: { default: string; values: string[]; becomes?: Record<string, string> };
+  roles?: { default: string; values: string[]; becomes?: Record<string, string>; told?: "finale" };
   wiki: {
     version?: number;
     voteSections: string[];

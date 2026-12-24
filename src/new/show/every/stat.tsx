@@ -220,7 +220,7 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top, night }: Omit<ViewPro
       <span className="min-w-0 flex-1 py-2">
         {big ? <PlateLine>{r.first}</PlateLine> : <b className="type-row block">{r.first}</b>}
         <span className={`type-small block ${big ? "mt-1 text-plate-muted" : "text-muted-foreground"}`}>{nightsOf(s, r, eps, ctx.ep)}</span>
-        {(s.unit === "share" || top > 1) && <NightBar s={s} p={r} eps={eps} top={top} night={night} />}
+        {(s.unit === "share" || (top > 1 && s.unit !== "average")) && <NightBar s={s} p={r} eps={eps} top={top} night={night} />}
       </span>
       <b className={`type-num flex-none text-right [word-spacing:.12em] ${big ? "text-headline-card" : "text-num"}`}>{numberOf(s, r)}</b>
     </button>

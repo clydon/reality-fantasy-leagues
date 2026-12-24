@@ -5,7 +5,7 @@ import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
 import { calledOf } from "./cast-name.js";
-import { exitWord, finishOf, placeOf, publicMediaSrc, type Finish } from "./selectors";
+import { exitWord, finishOf, placeOf, publicMediaSrc, toldRole, type Finish } from "./selectors";
 import type { Castaway, LeagueSettings, LeagueState } from "./types";
 
 // The cast's stats for the new design's Cast tab, Tonight's Stats card, the stats page and By the numbers
@@ -90,7 +90,7 @@ export interface CastStat {
   /** They left by reaching the end (BACKLOG 96; selectors.ts finishOf): each winner ("won"), a finalist ("final"), or there when a season nobody
    *  wins ended ("end"); every face and chart keeps them in colour, never as going home. Absent for anyone in, or knocked out. */
   finish?: Finish;
-  /** A secret role, only once they've left by your episode. */
+  /** A secret role, only once they've left by your episode, and as that night told it (selectors.ts toldRole). */
   role: string | null;
   /** What they do, never a secret (season_cast.role: a crew's "Chief stew", a sport's "WR"); added by the stats read (step 5). */
   position?: string | null;
@@ -245,7 +245,9 @@ function rolesNamed(format: GameFormat, book: StatsBook | null): RegExp | null {
 function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
   const known = new Set(format.events.map((e) => e.id));
   const defs: StatDef[] = [];
-  const add = (d: StatDef) => known.has(d.key) && !defs.some((x) => x.key === d.key) && defs.push(d);
+  // (Where everybody came isn't a count of anything: Every stat has its average.)
+  const places = new Set(book ? momentsFor(book.blocks).flatMap((m) => (m.place ? [book.aliases?.events?.[m.id] ?? m.id] : [])) : []);
+  const add = (d: StatDef) => known.has(d.key) && !places.has(d.key) && !defs.some((x) => x.key === d.key) && defs.push(d);
   if (book) {
     for (const m of momentsFor(book.blocks)) {
       if (m.from.wayOut) continue;
@@ -318,7 +320,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   // Every moment the rulebook scores (not its ways out, nor an amount), so the bands don't move as the season's moments arrive.
   const scoring = opts.book
     ? momentsFor(opts.book.blocks)
-        .filter((m) => !m.from.wayOut && !(m.ask && m.ask.type === "number" && !m.ask.when))
+        .filter((m) => !m.from.wayOut && !m.place && !(m.ask && m.ask.type === "number" && !m.ask.when))
         .map((m) => opts.book!.aliases?.events?.[m.id] ?? m.id)
     : format.events.filter((e) => !e.implied).map((e) => e.id);
   const typical = typicalOf(scoring.map(worth));
@@ -344,7 +346,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       ...(place ? { place } : {}),
       how: left !== null ? exitWord(state, c) || null : null,
       ...(finish ? { finish } : {}),
-      role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,
+      role: left !== null ? toldRole(state, c) : null,
       points: round(mine.reduce((a, d) => a + d.points, 0)),
       counts,
       perEp: through ? perEp : [],

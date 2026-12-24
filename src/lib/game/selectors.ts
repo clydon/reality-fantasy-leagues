@@ -91,6 +91,18 @@ export function placeOf(state: LeagueState, c: Castaway): number | null {
   return c.exitMethod === winner ? 1 : state.castaways.length - c.placementOrder + 1;
 }
 
+/** What somebody was, on a show with secret roles, as the night they left told it: as it was known by then, never by anything recorded since (somebody
+ *  recruited later, a role found out at the finale). Null while they're in; on a show that tells nobody's till it's won, until it has been; and where
+ *  no role's recorded yet, since nothing's known then and "a Faithful" would be a guess. */
+export function toldRole(state: LeagueState, c: Castaway): string | null {
+  const roles = StateLogic.formatOf(state).roles;
+  if (!roles || c.status !== "eliminated") return null;
+  if (roles.told === "finale") return StateLogic.seasonWinner(state) ? StateLogic.roleOf(state, c.id) : null;
+  const left = state.episodes.find((e) => e.id === c.exitEpisodeId);
+  if (!left || !state.episodes.some((e) => e.number <= left.number && e.roles?.length)) return null;
+  return StateLogic.roleOf(state, c.id, left.number);
+}
+
 /** How someone left, as the show says it. Having been there when a season nobody wins ended is a person's own: the show's name for it where it has
  *  several ("Stayed married"), plainly where it has only the one (a crew's is "Season Ends", which is the season's, not theirs). */
 export function exitWord(state: LeagueState, c: Castaway): string | null {

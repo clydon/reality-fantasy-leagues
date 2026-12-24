@@ -122,8 +122,9 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     phases: (blocks.season?.phases ?? []).map((p) => p.id),
   } as unknown as ScoreIt;
   const named = (xs: unknown) => (xs ?? []) as { id: string; name: string; decidedBy?: string; voters?: string }[];
-  const parts: { id: string; label: string; of: typeof all; vote?: string }[] = [
-    ...named(blocks.segments).map((s) => ({ id: `segment:${s.id}`, label: s.name, of: all.filter((m) => m.from.segment === s.id), ...(s.decidedBy === "vote" && s.voters === "cast" ? { vote: s.id } : {}) })),
+  const parts: { id: string; seg?: string; label: string; of: typeof all; vote?: string }[] = [
+    // (Where everybody came isn't a count of anything: it's the part's board, and its average place.)
+    ...named(blocks.segments).map((s) => ({ id: `segment:${s.id}`, seg: s.id, label: s.name, of: all.filter((m) => m.from.segment === s.id && !m.place), ...(s.decidedBy === "vote" && s.voters === "cast" ? { vote: s.id } : {}) })),
     ...named(blocks.twists).map((t) => ({ id: `twist:${t.id}`, label: t.name, of: all.filter((m) => m.from.twist === t.id) })),
     { id: "waysOut", label: blockLabel(blocks, "waysOut") ?? "Ways out", of: all.filter((m) => m.from.wayOut) },
     { id: "finale", label: "Finale", of: all.filter((m) => m.from.finale) },
@@ -144,11 +145,11 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     );
     const four = p.vote ? (["ZeroVotes", "SurvivedVotes", "VotedWithMajority", "VotedAgainstMajority"] as const).map((x) => p.of.find((m) => m.id === `${p.vote}${x}`)) : [];
     const [none, stayed, right, wrong] = four.map((m) => (m ? keyOf(m.id) : null));
-    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong, ...(up ? { up: true as const } : {}) } } : {}) };
+    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong, ...(up ? { up: true as const } : {}) } } : {}), ...((b) => (b?.key ? { board: { kind: b.kind, key: b.key } } : {}))(p.seg ? sc.parts?.[p.seg]?.board : undefined) };
   });
   if (has.has(OTHER_WAY)) out.find((p) => p.id === "waysOut")!.stats.push({ key: OTHER_WAY, label: "Left another way", full: "Left another way", short: "Another way" });
   // A result the rulebook has no moment for (one its rules dropped since): counted still, by the format's own name for it.
-  const known = new Set(out.flatMap((p) => p.stats.map((s) => s.key)));
+  const known = new Set(out.flatMap((p) => [...p.stats.map((s) => s.key), ...(p.board ? [p.board.key] : [])]));
   const format = StateLogic.formatOf(f.facts);
   for (const type of has) {
     const label = known.has(type) ? null : format.events.find((e) => e.id === type)?.label;

@@ -113,6 +113,27 @@ test("first in an order won it, in the show's own words for it", () => {
   assert.deepEqual(["pitStopFirst", "pitStopLast"].map((t) => [M.eventOf(s, t).outcome, M.eventOf(s, t).label]), [[true, "First in the Pit Stop"], [false, "Last in the Pit Stop"]]);
 });
 
+test("a night's scores, or its order, are one board: the best first, ties together, and nobody's told of on their own", () => {
+  const s = sc({ merged: true });
+  s.shapes.segments.push({ id: "judges", name: "Judges' Total", often: "everyEpisode", entries: [entry("judges", "amount", ["judgesPerPoint"])] }, { id: "leg", name: "Pit Stop", often: "everyEpisode", entries: [entry("leg", "order", ["legFirst", "legLast"], { places: "full" })] });
+  Object.assign(s.labels, { judgesPerPoint: "Each point at the Judges' Total", legPlace: "Place in the Pit Stop" });
+  s.parts.judges = { won: [], board: { kind: "score", key: "judgesPerPoint" } };
+  s.parts.leg = { won: ["legFirst"], board: { kind: "order", key: "legPlace" } };
+  const n = (name, type, units) => ({ ...ev(name, type), ...(units === 1 ? {} : { n: units }) });
+  const facts = [n("Ann", "judgesPerPoint", 36), n("Bo", "judgesPerPoint", 40), n("Cy", "judgesPerPoint", 36), n("Di", "judgesPerPoint", 24), n("Ann", "legPlace", 2), n("Bo", "legPlace", 1), n("Cy", "legPlace", 3)];
+  const [judges, leg] = M.boardsOf(facts, 1, s);
+  assert.deepEqual(judges.rows.map((r) => [r.place, r.name, r.n]), [[1, "Bo", 40], [2, "Ann", 36], [2, "Cy", 36], [4, "Di", 24]]);
+  assert.deepEqual([leg.name, leg.kind, leg.rows.map((r) => r.name)], ["Pit Stop", "order", ["Bo", "Ann", "Cy"]]);
+  // On their own card it's theirs; nowhere else is a line made of everybody's.
+  const mine = M.partsOf(facts, 1, s).flatMap((p) => p.moments).filter((m) => m.board);
+  assert.ok(mine.length === 2 && mine.every((m) => m.minor));
+  assert.deepEqual(mine.map((m) => M.chipOf(m, s, "Ann")), ["Scored 36", "2nd in the Pit Stop"]);
+  // Two known isn't an order, and a show that names only its first three has a board of three.
+  assert.deepEqual(M.boardsOf(facts.slice(0, 2), 1, s), []);
+  s.parts.immunity.board = { kind: "order", ranks: ["immunityWon", "second", "third"] };
+  assert.deepEqual(M.boardsOf([ev("Di", "third"), ev("Ann", "immunityWon"), ev("Bo", "second")], 1, s)[0].rows.map((r) => [r.place, r.name]), [[1, "Ann"], [2, "Bo"], [3, "Di"]]);
+});
+
 test("votes at a vote that only puts people up are votes got, not survived", () => {
   const s = sc();
   Object.assign(s.labels, { gotVotes: "Received votes at Tribal Council and survived" });

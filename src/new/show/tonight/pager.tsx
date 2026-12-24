@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { endsOf, finishedAs, whoWon } from "@/lib/game/finished";
+import { endsOf, finishedAs, wasA, whoWon } from "@/lib/game/finished";
 import { m } from "@/new/ui/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
@@ -34,10 +34,14 @@ const DEPTH = `
 type Out = NonNullable<EpisodeRow["out"]>[number];
 /** How they left, by the show's own rules (lib/game/finished.ts): never by a place, or a way out's words. */
 const kind = (c: Out) => finishedAs(c) ?? ("out" as const);
-/** What the row under their name says. */
-const saidOf = (c: Out) => {
+/** What the row under their name says: how they left and where they finished, with what they were, on a show with secret roles, first; and whoever
+ *  was with them (a dancer's pro). */
+const saidOf = (c: Out, lab: Lab) => {
   const [k, place] = [kind(c), c.place ? nth(c.place) : null];
-  return k === "won" ? "Won the season" : (k === "final" ? [place, "finalist"] : [c.method, place]).filter(Boolean).join(" · ");
+  const was = wasA(c.role ?? lab.was[c.name], c.method);
+  const how = k === "won" ? "won the season" : k === "final" ? [place, "finalist"].filter(Boolean).join(" · ") : [c.method, place].filter(Boolean).join(" · ");
+  const said = [was, lab.mate[c.name] ? `with ${lab.mate[c.name]}` : null, how].filter((x): x is string => !!x);
+  return said.map((x, i) => (i ? x : x.charAt(0).toUpperCase() + x.slice(1))).join(" · ");
 };
 
 /** The card's caps headline: who left, in first names, else the episode's title, else its number. Short, never a whole sentence. */
@@ -194,6 +198,11 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
   const { sentence, summary } = writeUpOf(e, outs.map((c) => c.name), caps, outs.map((c) => short(c.name)));
   return (
     <article className="w-[calc(100%-40px)] flex-none snap-start rounded-[4px] bg-card px-4 pb-3 pt-3.5 outline-1 -outline-offset-1 outline-border" data-card={e.number}>
+      {lab.began[e.number] && (
+        <p data-stage-began={lab.began[e.number]} className="type-label mb-1 text-muted-foreground">
+          New stage: {lab.began[e.number]}
+        </p>
+      )}
       <h3 className="type-caption text-num-lead leading-[1.02] [text-wrap:balance]">{caps}</h3>
       {sentence && <p className="mt-1.5 type-row leading-snug">{sentence}</p>}
       <p className="mt-1 type-small text-muted-foreground">{[`Ep ${e.number}`, title && caps !== title ? `“${title}”` : null, aired(e.airAt)?.replace(",", ""), e.stage === "early" ? "Early results" : null].filter(Boolean).join(" · ")}</p>
@@ -228,7 +237,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
                     <Photo c={c} size={40} gone={k === "out"} />
                     <span className="min-w-0 flex-1">
                       <b className="block type-row">{c.name}</b>
-                      <small className="block type-small text-muted-foreground">{saidOf(c)}</small>
+                      <small className="block type-small text-muted-foreground">{saidOf(c, lab)}</small>
                     </span>
                     {k === "won" ? <Crown className="size-5 text-good" aria-label="Winner" /> : k === "final" ? <Tag tone="quiet">Finalist</Tag> : <Tag tone="live">Out</Tag>}
                   </button>
