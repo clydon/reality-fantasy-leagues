@@ -2650,7 +2650,7 @@ export const answersApi = {
       kind: "call",
       slot: `call:${leagueId}`,
       url: seasonUrl(seasonId, "/answers", { league: leagueId }),
-      body: { ...(episode ? { episode } : {}), answers, ...(at ? { at } : {}) },
+      body: { ...(episode ? { episode } : {}), answers, ...(at ? { at } : { live: true }) },
       first: join ? { url: `/api/couches/${couchId}/games/${leagueId}`, body: { action: "join" } } : null,
       note: { value: Object.values(answers)[0] ?? null },
     }),
@@ -3838,6 +3838,8 @@ export interface MidAnswer {
   bet?: number | null;
   moment?: number;
   alone?: boolean;
+  /** Watching it live: when the call closed is the server's to say, not this phone's. */
+  live?: boolean;
 }
 /** Answer one, by way of what's kept till it's answered (src/new/outbox.ts): a tap in a dead zone, or just before the watch along's left, still
  *  counts. Its call as it stands goes in the read as it's in. */

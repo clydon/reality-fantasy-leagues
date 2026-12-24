@@ -600,6 +600,9 @@ export function scoreFor(v: CallView, answer: string): ScoreAdd | null {
   return null;
 }
 
+/** "Riley's came in late"; null with none. */
+export const cameLate = (names: string[]): string | null => (!names.length ? null : names.length === 1 ? `${names[0]}’s came in late` : `${names.length} came in late`);
+
 /** Calls undecided at your point that Score it can settle (its Calls waiting). */
 export const waitingOf = (calls: CallView[]) => calls.filter((v) => v.openness !== "notYet" && !v.decision && !v.letGo && !v.carriedTo && !!v.entry && v.form !== "own");
 
@@ -638,6 +641,8 @@ export function ShowCallCard({ v, sc, at, acts, busy, unsent, fold }: { v: CallV
   const rights = d?.answers?.length ? d.answers : d?.answer && d.answer !== EVEN ? [d.answer] : [];
   const even = decided && d!.answer === EVEN;
   const when = open ? (left != null ? `${clockWords(left)} left` : "Open until you start") : decided ? "Decided" : v.carriedTo ? "Carried" : "Closed";
+  // A table that moves by itself has a reason (docs/PLAN-lost-signal.md): whose answer came once the signal was back.
+  const lateOnes = cameLate((v.called ?? []).filter((c) => c.late && !c.you).map((c) => c.name));
   const foot = decided
     ? even
       ? `${v.versus === "lasts" ? "Both still in" : "Level"} · no points either way`
@@ -653,7 +658,7 @@ export function ShowCallCard({ v, sc, at, acts, busy, unsent, fold }: { v: CallV
         ? "Carried to the next episode · calls change until it starts"
         : v.letGo
           ? "Let go · no points either way"
-          : `Closed · ${v.count} in`;
+          : `Closed · ${v.count} in${lateOnes ? ` · ${lateOnes}` : ""}`;
   return (
     <section data-show-call={v.id} data-call-state={decided ? "decided" : covered ? "covered" : open ? "open" : "closed"} aria-label={`${v.maker.you ? "Your" : `${v.maker.name}'s`} call: ${v.question}`} className="rounded-[12px] bg-card p-3">
       <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">

@@ -350,7 +350,7 @@ export function useMidgame(o: {
     setUp((x) => (x?.phase === "mine" ? { ...x, phase: "sending" } : x));
     const g = t.item.game;
     const sent = t.item.play
-      ? write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet: t.bet, moment: t.moment, alone })
+      ? write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet: t.bet, moment: t.moment, alone, live })
       : answersApi.call(couchId, g!.seasonId, g!.leagueId, g!.episode, { call: t.value }, live ? undefined : t.moment, !g!.playing);
     if (document.visibilityState !== "visible") outbox.leaving();
     let waited = false;
@@ -553,7 +553,7 @@ export const nightOf = (x: Pick<MidStand, "said" | "s">): NightCall => ({ right:
 
 /** Your answers to the night's calls as the Calls row's chips and the door's list have them. */
 export function midAnswers(list: MidStand[], sides: Side[], league: string, points: boolean): Answer[] {
-  return list.flatMap(({ item, mine, s, bet, unsent }) => {
+  return list.flatMap(({ item, mine, s, bet, unsent, said: said_ }) => {
     if (!mine) return [];
     const v = item.view;
     const said = v.answers.find((a) => a.value === mine)?.label ?? mine;
@@ -572,7 +572,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string, poin
         ...(s.answer === "off" ? { off: true as const } : {}),
         mark: face ? { photo: headshotOf(league, face), name: v.title } : side ? { team: side } : null,
         opens: "plays" as const,
-        about: item.by ? `${item.by.name}'s call` : undefined,
+        about: [item.by ? `${item.by.name}'s call` : null, cameLate(said_.filter((x) => x.late && !x.you).map((x) => x.name))].filter(Boolean).join(" · ") || undefined,
         points: !points || !bet?.bet ? undefined : bet.came === "won" ? { text: `+${bet.win}`, won: true } : bet.came === "lost" ? { text: `−${bet.bet}` } : bet.came === "back" ? { text: `${bet.bet} back` } : { text: `${bet.bet} on it` },
         toward: v.track ? { now: s.now ?? v.track.from, line: v.track.to } : undefined,
         aria: `${item.text} You said ${said}${state ? `, ${state}` : ""}`,

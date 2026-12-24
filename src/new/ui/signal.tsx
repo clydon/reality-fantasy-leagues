@@ -71,4 +71,4 @@ function SignalList({ on, onClose }: { on: "show" | "game"; onClose: () => void 
     </>
   );
 }
-const COUNTS = "A call you answer in time still counts. It goes by itself when you’re back.";
+const COUNTS = "A call you answer in time counts, up to five minutes after it closes.";

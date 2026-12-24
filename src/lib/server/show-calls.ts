@@ -1,4 +1,6 @@
 import { lookAgain } from "@/lib/game/said";
+import { cameIn, closedOn, lateWords, tapOf } from "@/lib/sports/late";
+import { clockOf } from "./watch-sessions";
 import {
   anchorOf,
   callOffers,
@@ -252,7 +254,7 @@ export interface CallView {
   /** How many have called it (computer players included). */
   count: number;
   /** Who called what: only once it's closed for you. */
-  called: { who: string; name: string; you: boolean; answer: string }[] | null;
+  called: { who: string; name: string; you: boolean; answer: string; /** It came late, tapped in time with no signal. */ late?: true }[] | null;
   /** Its decision: null while undecided; `covered` until your clock passes the moment it was scored. */
   decision: (Omit<Decision, "answer"> & { answer: string | null; covered: boolean }) | null;
   /** You can still Undo it (yours, within 10 s). */
@@ -328,8 +330,8 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   const ids = rows.map((r) => r.id);
   const [quote, answers, said, carried] = await Promise.all([
     rows.some((r) => r.ask.form === "quote") ? quoteFact(seasonId, n, people) : null,
-    pool.query<{ call_id: string; who: string; user_id: string | null; name: string | null; answer: string; taken_back_at: string | null }>(
-      `SELECT a.call_id, a.who, a.user_id, COALESCE(NULLIF(u.name, ''), u.username) AS name, a.answer, a.taken_back_at
+    pool.query<{ call_id: string; who: string; user_id: string | null; name: string | null; answer: string; taken_back_at: string | null; late_at: string | null }>(
+      `SELECT a.call_id, a.who, a.user_id, COALESCE(NULLIF(u.name, ''), u.username) AS name, a.answer, a.taken_back_at, a.late_at
          FROM show_call_answers a LEFT JOIN "user" u ON u.id = a.user_id WHERE a.call_id = ANY($1::uuid[])`,
       [ids]
     ),
@@ -373,7 +375,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
       openness,
       yours: all.find((a) => a.user_id === user.id)?.answer ?? null,
       count: all.length,
-      called: openness === "closed" ? all.map((a) => ({ who: a.who, name: nameOf(a.who, a.name), you: a.user_id === user.id, answer: a.answer })) : null,
+      called: openness === "closed" ? all.map((a) => ({ who: a.who, name: nameOf(a.who, a.name), you: a.user_id === user.id, answer: a.answer, ...(a.late_at ? { late: true as const } : {}) })) : null,
       decision: d.answer || d.notShown ? { ...d, answer: reached ? d.answer : null, answers: reached ? d.answers : [], covered: !!d.answer && !reached } : null,
       undoUntil: mine && now.getTime() - msOf(r.created_at) < UNDO_MS ? msOf(r.created_at) + UNDO_MS : null,
       carriedFrom: r.carried_from,
@@ -536,6 +538,8 @@ export async function undoCall(user: SessionUser, seasonId: string, couchId: str
 export interface CallBody {
   answer?: unknown;
   at?: unknown;
+  /** When the thumb came down, by the server's clock carried on (src/lib/outbox.ts). */
+  tapped?: unknown;
   before?: unknown;
   said?: unknown;
   end?: unknown;
@@ -583,14 +587,24 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     const had = rows[0];
     return body.answer === null ? !had || had.taken_back_at != null : !!had && had.taken_back_at == null && had.answer === words(body.answer, 80) && Math.abs(Number(had.at_ms) - at) <= AHEAD_SLACK_MS;
   };
-  if (openFor(call, { atMs: at, started: begun }) !== "open" && !(await saidAlready())) throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
+  if (await saidAlready()) return { ok: true };
+  // Said late (docs/PLAN-lost-signal.md): their word for where they were counts for five minutes after the call closed on their own clock, if
+  // nothing of theirs was heard from as it did. Watching privately, or on no couch, there's nobody it could matter to.
+  let late = false;
+  if (at != null && couch && row.couch_id) {
+    const [kept, { rows: lates }] = await Promise.all([
+      clockOf(user.id, seasonId, n),
+      pool.query("SELECT count(*)::int AS n FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1 AND c.season_id = $2 AND c.episode = $3 AND a.late_at IS NOT NULL AND a.call_id <> $4", [user.id, seasonId, n, callId]),
+    ]);
+    const came = cameIn({ closed: closedOn(kept?.clock ?? null, closesAtMs(call)), tapped: tapOf(body.tapped, now.getTime()), heard: kept?.heard ?? 0, now: now.getTime(), lates: lates[0].n });
+    if (came !== "open" && came !== "late") throw new HttpError(409, lateWords(came));
+    late = came === "late";
+  }
+  if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
   // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
   if (at != null && !saysOf(row.ask)) {
     const d = decisionOf(call, await resultsFor(seasonId, n, couch, user.id), await researchOf(row, seasonId, n), [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
-    if (d.answer && d.atMs != null && at >= d.atMs) {
-      if (await saidAlready()) return { ok: true };
-      throw new HttpError(409, "It's been decided at your point");
-    }
+    if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
   }
   if (body.answer === null) {
     await pool.query("UPDATE show_call_answers SET taken_back_at = now() WHERE call_id = $1 AND who = $2", [callId, user.id]);
@@ -600,9 +614,9 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   const options = row.ask.answers === "people" ? (await castAt(seasonId, n)).people : row.ask.options;
   if (!options.includes(answer)) throw new HttpError(400, "That isn't one of its answers");
   await pool.query(
-    `INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, $3, $4)
-     ON CONFLICT (call_id, who) DO UPDATE SET answer = EXCLUDED.answer, at_ms = EXCLUDED.at_ms, answered_at = now(), taken_back_at = NULL`,
-    [callId, user.id, answer, at]
+    `INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms, late_at) VALUES ($1, $2, $2, $3, $4, CASE WHEN $5 THEN now() END)
+     ON CONFLICT (call_id, who) DO UPDATE SET answer = EXCLUDED.answer, at_ms = EXCLUDED.at_ms, answered_at = now(), taken_back_at = NULL, late_at = EXCLUDED.late_at`,
+    [callId, user.id, answer, at, late]
   );
   return { ok: true };
 }

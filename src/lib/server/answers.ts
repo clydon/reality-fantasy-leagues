@@ -58,6 +58,9 @@ function sportLeagueOf(seasonId: string): Promise<string | null> {
 import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
 import { seenTo } from "./sports/places";
+import { toldTill } from "./sports/here";
+import { hadAt } from "./sports/reaches";
+import { cameIn, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
@@ -1091,14 +1094,34 @@ async function episodeWord(seasonId: string): Promise<string> {
   return cadenceWord(rows[0]?.cadence) ?? showWords({ episode: rows[0]?.episode_term ?? null }).episode;
 }
 
+/** The moment an answer on a part of a game is held to. Behind live, where they say they are, unless a phone of theirs has had the game live
+ *  since the part began (BACKLOG 726: from somebody live on a laptop, a call long closed isn't taken on their word). Live, the part's shut by
+ *  when its first play had reached this server, and by whether they'd been told, or had no signal (lib/sports/late.ts). */
+async function partMoment(userId: string, seasonId: string, state: LeagueState, body: { at?: unknown; live?: unknown; tapped?: unknown }, now: Date): Promise<Date> {
+  const episode = StateLogic.startEpisode(state) ?? 1;
+  const said = Math.max(moveMoment(body.at, now.getTime()), await seenTo(userId, { seasonId, episode }));
+  const lock = Date.parse((state.episodes.find((e) => e.number === episode) as { partLock?: string | null } | undefined)?.partLock ?? "");
+  // Not begun, or begun at their own moment already.
+  if (!Number.isFinite(lock) || (body.live !== true && said >= lock)) return new Date(said);
+  const { rows } = await pool.query<{ event_id: string }>("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2 AND provider = 'espn' LIMIT 1", [seasonId, episode]);
+  const event = rows[0]?.event_id;
+  if (!event) return new Date(said);
+  const [had, heard] = [hadAt(event, lock), toldTill(userId, event)];
+  if (body.live !== true) return toldFirst(had, heard, now.getTime()) ? now : new Date(said);
+  // (Over, its plays are kept and nobody's read them here: they reached people within a minute or so.)
+  const came = cameIn({ closed: had ?? lock + 60_000, tapped: tapOf(body.tapped, now.getTime()), heard, now: now.getTime(), lates: 0 });
+  if (came === "long") throw new HttpError(409, lateWords(came));
+  return came === "open" || came === "late" ? new Date(lock - 1) : now;
+}
+
 /** Answer, change or take back your answers before each question locks. */
-export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; tapped?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
   // had told them by, before they put their clock behind (places.ts seenTo): what had closed to them stays closed.
   const part = !!(StateLogic.gameOf(read.h.state) as { part?: unknown } | null)?.part;
-  const r = part ? { ...read, now: new Date(Math.max(moveMoment(body.at, now.getTime()), await seenTo(user.id, { seasonId, episode: StateLogic.startEpisode(read.h.state) ?? 1 }))) } : read;
+  const r = part ? { ...read, now: await partMoment(user.id, seasonId, read.h.state, body, now) } : read;
   const { h, view } = r;
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!isMap(body.answers)) throw new HttpError(400, "answers must be { question: answer }");
@@ -1151,7 +1174,8 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
     let ep = 0;
     // A call on a part of a game, said again with its first answer lost on the way (docs/PLAN-lost-signal.md): it's in already, though the
     // call has closed since, or been settled.
-    if (part && q.asked === "once" && value !== null && (ended !== null || isClosed(r, q, 0)) && JSON.stringify(r.rows.find((a) => a.playerId === h.playerId && a.question === q.id && a.episode === 0)?.answer) === JSON.stringify(value)) continue;
+    const had = part && value !== null ? r.rows.find((a) => a.playerId === h.playerId && a.question === q.id) : undefined;
+    if (had && JSON.stringify(had.answer) === JSON.stringify(value) && (ended !== null || isClosed(r, q, had.episode))) continue;
     if (q.asked !== "once") {
       // Its window this week (A7): an episode named is this week's, or the one its window opens at.
       const at = windowFor(r, q, thisWeek);

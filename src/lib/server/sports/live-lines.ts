@@ -2,6 +2,7 @@ import { TeamSport, gameAt, sportOf, storedGame, type EspnSummary, type StoredGa
 import { OVER_BY_MS, momentFor, toldAt, type At } from "@/lib/sports/moment-read";
 import { allowed, keptAnswer, liveAnswer } from "./live-proxy";
 import { requestSports } from "./request-sports";
+import { noteReach } from "./reaches";
 import { sportsTape } from "./index";
 
 // Live points during games (docs/PLAN-sports-ready.md step 1.1, part 3): each game of a season being played now, its lines so far,
@@ -90,7 +91,7 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: At } = 
   const base = asked !== undefined ? asked : standIn !== undefined ? standIn : (sportsTape() ?? undefined);
   if (base === null) return null;
   const seen = new Set<string>();
-  const want: { key: string; sport: TeamSport; host: "site"; url: string; at: number | undefined }[] = [];
+  const want: { key: string; event: string; sport: TeamSport; host: "site"; url: string; at: number | undefined }[] = [];
   for (const r of rows) {
     const key = keyOf(r);
     const at = momentFor(o.at, r.event_id);
@@ -102,7 +103,7 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: At } = 
     if (base === undefined && /(^|\/)zt-/.test(r.league)) continue;
     const path = `/apis/site/v2/sports/${r.league.split("/").map(encodeURIComponent).join("/")}/summary`;
     try {
-      want.push({ key, sport, host: "site", url: allowed("site", path, new URLSearchParams({ event: String(r.event_id) })).url, at });
+      want.push({ key, event: String(r.event_id), sport, host: "site", url: allowed("site", path, new URLSearchParams({ event: String(r.event_id) })).url, at });
     } catch {
       /* not an address the live route passes: not asked */
     }
@@ -136,6 +137,7 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: At } = 
         console.error("[sports] live lines:", w.key, e);
       }
       hit = { at: a.at, game };
+      noteReach(w.event, a.at, game?.plays);
       parsed.delete(id);
       parsed.set(id, hit);
       if (parsed.size > PARSED_MAX) parsed.delete(parsed.keys().next().value!);

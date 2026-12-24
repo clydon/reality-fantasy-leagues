@@ -49,6 +49,20 @@ export async function writeOwnSession(userId: string, seasonId: string, episode:
   return { id: rows[0].id as string, version: rows[0].version as number };
 }
 
+/** Somebody's clock on an episode as the server last had it (theirs, or the night's they're in), and when any phone of theirs on it was last
+ *  heard from: whether a call answered late had closed to them (lib/sports/late.ts closedOn). */
+export async function clockOf(userId: string, seasonId: string, episode: number): Promise<{ clock: { at: number; since: number | null; changed: number }; heard: number } | null> {
+  const { rows } = await pool.query(
+    `SELECT s.clock_ms, s.running_since, s.updated_at, max(p.seen_at) OVER () AS heard
+       FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id
+      WHERE p.user_id = $1 AND s.season_id = $2 AND s.episode = $3 ORDER BY p.seen_at DESC LIMIT 1`,
+    [userId, seasonId, episode]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { clock: { at: Number(r.clock_ms), since: r.running_since ? new Date(r.running_since).getTime() : null, changed: new Date(r.updated_at).getTime() }, heard: new Date(r.heard).getTime() };
+}
+
 /** Closed (or ended): the clock stops where it is and you're no longer watching now. */
 export async function leaveOwnSession(userId: string, seasonId: string, episode: number, couchId: string | null, at: number | null): Promise<void> {
   await pool.query(

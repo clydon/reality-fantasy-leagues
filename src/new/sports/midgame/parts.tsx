@@ -16,7 +16,7 @@ import { TeamMark } from "../parts";
 // what's on it, and the night's table.
 
 /** Everyone's answers, as far as you may see them. */
-export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null })[];
+export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null; late?: true })[];
 
 /** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their initial (Face). */
 export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.split("/").pop()}/players/full/${id}.png&w=160&h=160&scale=crop`;
