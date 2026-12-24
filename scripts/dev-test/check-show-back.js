@@ -48,7 +48,6 @@ function check(ok, what, detail = "") {
   try {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex]);
     const tonight = `/show/${sid}/tonight`;
     const isTab = (p) => /^\/show\/[^/]+\/(tonight|episodes|games|cast|chat)(\?|$)/.test(p);
     const missing = [];

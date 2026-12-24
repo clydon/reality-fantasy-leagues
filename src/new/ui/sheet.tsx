@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type Poi
 import { flushSync } from "react-dom";
 import { Dialog } from "@base-ui/react/dialog";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useSheetSwipe } from "@/components/ui/use-sheet-swipe";
+import { useSheetSwipe } from "@/new/ui/use-sheet-swipe";
 import { useSheetHistory } from "./sheet-history";
 import { ARRIVE, SPRING } from "./swipe-pager";
 

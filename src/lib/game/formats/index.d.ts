@@ -1,5 +1,5 @@
 // Types for formats/index.js (plain CommonJS so db/*.js can require it under bare node). Only the parts
-// TypeScript callers use; the wiki and research halves are otherwise read by the connectors in db/.
+// TypeScript callers use; the research half is otherwise read by research in db/.
 import type { MomentTag } from "./moment-tags";
 
 export interface ScoringEventDef {

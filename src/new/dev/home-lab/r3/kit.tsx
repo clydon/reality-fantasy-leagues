@@ -5,7 +5,7 @@
 // pieces: a show's own title, the track a friend's face moves along, the ask with its first words written, the one yellow act. Dev only.
 import { createContext, useContext, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ArrowUp, Check, Lock, Play as PlayIcon, Plus } from "lucide-react";
-import { m } from "@/components/motion";
+import { m } from "@/new/ui/motion";
 import { Avatar } from "../../../ui/bars";
 import { NavLink } from "../../../nav";
 import { paths } from "../../../routes";

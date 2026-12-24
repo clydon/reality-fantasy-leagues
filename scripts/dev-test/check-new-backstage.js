@@ -82,9 +82,6 @@ function fullAnswer(prompt) {
     const L = fx.leagues;
     const q = `?couch=${fx.couchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      [fx.users.alex, fx.users.riley, fx.users.sam],
-    ]);
     // Episode 6 aired two days ago, with nothing in.
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 5 WHERE id = $1", [sid]);
 
@@ -306,11 +303,11 @@ function fullAnswer(prompt) {
     const e5 = await allEp6();
     check(e5.every((e) => e.outs === 1 && e.events === 0 && e.stage === "early"), "back to early: who went home stays, the scoring's gone", JSON.stringify(e5));
 
-    // ---- 3. classic's writes ----
+    // ---- 3. a setting, a role ----
     const { rows: [lineupRow] } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.lineup]);
-    const pointsBefore = lineupRow.state.settings.defaultBetPoints;
-    await as.alex.call("PATCH", `/api/leagues/${L.lineup}/settings`, { field: "defaultBetPoints", value: (pointsBefore || 1) + 2 });
-    await as.alex.call("PUT", `/api/leagues/${L.outlast}/members/${fx.users.riley}/role`, { role: "admin" });
+    const pointsBefore = !!lineupRow.state.settings.hideStartersUntilLock;
+    await as.alex.call("PATCH", `/api/seasons/${sid}/backstage/settings${q}`, { leagueId: L.lineup, set: { hideStartersUntilLock: !pointsBefore } });
+    await as.alex.call("PUT", `/api/seasons/${sid}/backstage/members/${fx.users.riley}${q}`, { role: "admin", leagueIds: [L.outlast] });
     const ep7 = lineupRow.state.episodes.find((e) => e.number === 7);
     const samSeat = lineupRow.state.players.find((p) => p.name === "sam").id;
     const alexSeat = lineupRow.state.players.find((p) => p.name === "alex").id;
@@ -331,21 +328,9 @@ function fullAnswer(prompt) {
       check(r.status === 200, `undo the ${kind} change (tier 1)`, JSON.stringify(r.body));
     }
     const { rows: [after] } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.lineup]);
-    check(after.state.settings.defaultBetPoints === pointsBefore, "the setting is back");
+    check(!!after.state.settings.hideStartersUntilLock === pointsBefore, "the setting is back");
     const { rows: [role] } = await pool.query("SELECT role FROM league_memberships WHERE league_id = $1 AND user_id = $2", [L.outlast, fx.users.riley]);
     check(role.role === "member", "riley's role is back");
-    // Who went home entered in classic: logged, and undoable like any results change.
-    const { rows: [poolRow] } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.pool]);
-    const next = poolRow.state.castaways.find((c) => c.status !== "eliminated");
-    const ep7pool = poolRow.state.episodes.find((e) => e.number === 7);
-    await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 7 WHERE id = $1", [sid]); // Episode 7 has aired too
-    await as.alex.call("POST", `/api/leagues/${L.pool}/episodes/${ep7pool.id}/eliminations`, { castawayId: next.id, method: "Voted Out" });
-    const classic = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines[0];
-    check(classic.text === "Entered who went home in Episode 7" && classic.undoable && classic.games.join() === "Pool Party", "classic's elimination is logged with its undo", JSON.stringify(classic));
-    const undoClassic = await as.alex.call("POST", `/api/seasons/${sid}/changes/${classic.batch}/undo${q}`);
-    const { rows: [poolAfter] } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.pool]);
-    check(undoClassic.status === 200 && poolAfter.state.castaways.find((c) => c.id === next.id).status !== "eliminated", "and undone");
-    await pool.query("UPDATE show_seasons SET premiere_date = premiere_date + 7 WHERE id = $1", [sid]);
     const allLines = (await as.alex.call("GET", `/api/seasons/${sid}/changes${q}`)).body.lines;
     check(allLines.every((l) => !/Cristian|Devin|Danny|Eric/.test(l.text)), "no line names a castaway");
 

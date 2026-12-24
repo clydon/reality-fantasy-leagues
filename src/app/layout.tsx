@@ -2,12 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Archivo, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import { AuthGate } from "@/components/auth-gate";
-import { MotionProvider } from "@/components/motion";
-import { NoLinkMenu } from "@/components/no-link-menu";
-import { PhoneBack } from "@/components/phone-back";
-import { QueryProvider } from "@/components/query-provider";
-import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
+import { MotionProvider } from "@/new/ui/motion";
+import { NoLinkMenu } from "@/new/app/no-link-menu";
+import { PhoneBack } from "@/new/app/phone-back";
+import { QueryProvider } from "@/new/app/query-provider";
+import { ServiceWorkerRegistrar } from "@/new/app/service-worker-registrar";
 import { RESUME_BOOT_SCRIPT } from "@/lib/resume-page";
 
 // Archivo is the one UI family (Prime Time, DESIGN.md). It's variable on both weight and width: normal
@@ -81,8 +80,8 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Better Auth's session cookie ("__Secure-" prefixed on https). Just whether one exists: AuthGate
-  // uses it to serve the landing page to signed-out visitors in the server render.
+  // Better Auth's session cookie ("__Secure-" prefixed on https). Just whether one exists: a hint for the installed app's back and
+  // relaunch. The signed-in layout, (new)/(in), asks who it is.
   const jar = await cookies();
   const hasSession = jar.getAll().some((c) => c.name.endsWith("better-auth.session_token"));
   return (
@@ -102,9 +101,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <NoLinkMenu />
         <PhoneBack signedIn={hasSession} />
         <QueryProvider>
-          <MotionProvider>
-            <AuthGate hasSession={hasSession}>{children}</AuthGate>
-          </MotionProvider>
+          <MotionProvider>{children}</MotionProvider>
         </QueryProvider>
       </body>
     </html>

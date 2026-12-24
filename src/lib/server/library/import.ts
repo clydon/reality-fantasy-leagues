@@ -352,7 +352,6 @@ async function readOf(s: Laid, e: FileEpisode, by: Reader, dry: boolean) {
       structured: true,
       via: "library",
       checkEpisode: true,
-      embed: false,
       ...(dry ? { dry: true } : by === e.readers[0].by ? {} : { merge: true, fill: true }),
     });
   } catch (err) {

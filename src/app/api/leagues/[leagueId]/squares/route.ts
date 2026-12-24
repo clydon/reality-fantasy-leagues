@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { forPlayerChange } from "@/lib/server/change-log";
@@ -16,9 +16,9 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   if (membership.role !== "commissioner" && playerId !== membership.playerId) throw new HttpError(403, "You can only set your own squares");
   if (!playerId || !Array.isArray(body.cells)) throw new HttpError(400, "playerId and cells required");
   const cells = body.cells as number[];
-  const state = await withLeagueLock(leagueId, (s) => {
+  await withLeagueLock(leagueId, (s) => {
     const problem = StateLogic.SquaresLogic.take(s, playerId, cells);
     if (problem) throw new HttpError(400, problem);
   }, forPlayerChange(user.id, membership.playerId, playerId, "squares", (name) => `Set ${name}'s squares`, { kind: "pick" }));
-  return stateResponse(req, state);
+  return saved(req);
 });

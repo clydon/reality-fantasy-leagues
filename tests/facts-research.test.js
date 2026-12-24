@@ -7,7 +7,6 @@
 // scripts/dev-test/check-episode-facts.js. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-require("./harness/fake-research-db.js").stubEmbeddings();
 const FR = require("../db/facts-research.js");
 const Bot = require("../db/bot-research.js");
 const Research = require("../db/episode-research.js");

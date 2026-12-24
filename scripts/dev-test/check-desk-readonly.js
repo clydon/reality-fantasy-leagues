@@ -68,7 +68,7 @@ function check(ok, what, detail = "") {
 
 // ---------- the fixture ----------
 
-// The cast: Survivor 51's real castaways and the mock's photos of them (public/mock/showcase), never app users (as
+// The cast: Survivor 51's real castaways and the front page's photos of them (public/landing), never app users (as
 // new-fixture.js). The first listed goes home first.
 const FACES = [
   "aaliyah-puglia", "alexis-levine", "ana-sani", "brady-booker", "carter-krull", "cristian-chavez", "danny-kilby", "devin-way",
@@ -82,7 +82,7 @@ const data = (players) => ({
   players: players.map((k) => ({ key: k, name: U(k), color: "#888" })),
   groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
   castaways: FACES.map((slug, i) => ({
-    key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0],
+    key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0],
     exitEpisode: Math.min(i + 1, EPISODES), exitMethod: i === 17 ? "Sole Survivor" : "Voted Out",
   })),
 });
@@ -172,7 +172,7 @@ async function up(pool) {
   // The season's cast and accepted results (the Cast tab's stats count these), from Outlast's own.
   for (const [i, slug] of FACES.entries()) {
     await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)", [
-      ids.season, nameOf(slug), TRIBES[i % 3][1], `/mock/showcase/img/survivor-51/${slug}.jpg`, i,
+      ids.season, nameOf(slug), TRIBES[i % 3][1], `/landing/survivor-51/${slug}.jpg`, i,
     ]);
   }
   await pool.query("UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1", [ids.season]);

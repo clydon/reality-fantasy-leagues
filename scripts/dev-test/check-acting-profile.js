@@ -64,7 +64,6 @@ async function up(pool) {
       [id, U(k), `${U(k)}@zt-ap.example.com`, role]
     );
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), id, hash]);
-    await pool.query("INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new')", [id]);
   }
   const { rows } = await pool.query("INSERT INTO couches (name, created_by) VALUES ($1, $2) RETURNING id", [COUCH, ids.andy]);
   await pool.query("INSERT INTO couch_members (couch_id, user_id, role, joined_at) VALUES ($1, $2, 'owner', now()), ($1, $3, 'member', now())", [rows[0].id, ids.andy, ids.pal]);

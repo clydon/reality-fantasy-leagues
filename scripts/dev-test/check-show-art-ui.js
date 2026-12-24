@@ -72,7 +72,6 @@ const TMDB = /^https:\/\/image\.tmdb\.org\//;
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
 
     // ---- 1. the finder ----
     await pool.query("UPDATE shows SET tmdb_id = $2, art_url = NULL, art_by_hand = false, backdrop_by_hand = false, art_link = false WHERE id = $1", [showId, SURVIVOR_TMDB]);

@@ -110,187 +110,9 @@ const impliedRules = [
   { whenRole: RECRUITED, award: 'recruited' },
 ];
 
-// ---------- wiki (db/wiki-sync.js) ----------
-// A season page carries two tables, both transcluded from per-season templates:
-//   == Contestants ==    Template:US5 Contestant Info -- one row per person: Faction ("Traitor",
-//                        "Traitor (from Episode 3)"), Result, Exit Episode, Finish. Clean; the source
-//                        for exits and roles.
-//   == Voting History == Template:US5 Voting History -- one column per Round Table (an episode can
-//                        have several), a row per person, with who they voted for and cell classes
-//                        for shields, immunity, the murder shortlist and so on. Messy; the source for
-//                        votes and shields.
-
-// Only shields are read as events. Round Table outcomes are derived from the votes (derivedEvents),
-// and everything in `events` marked implied comes from exits and roles.
+// ---------- wiki ----------
+// What's left for the old wiki read (gone 2026-10-29; its code 2026-12-23): the names stored formats and rulebooks still carry.
 const wikiEventTypes = ['shieldWon'];
-
-function episodesSchema(z) {
-  const person = z.string().describe("The person's FULL name, as the Contestants table gives it.");
-  return z.object({
-    originalTraitors: z
-      .array(z.object({ name: person }))
-      .describe(
-        "The Traitors chosen at the start of the season: everyone whose Faction is plain 'Traitor'. Not " +
-          "anyone recruited later (their Faction reads 'Traitor (from Episode N)')."
-      ),
-    episodes: z.array(
-      z.object({
-        number: z.number().int().describe("Episode number, starting at 1."),
-        title: z.string().nullable().describe("Episode title if given, without wiki link markup."),
-        airDate: z.string().nullable().describe("Air date exactly as printed. Null if absent."),
-        eliminations: z
-          .array(
-            z.object({
-              name: person,
-              method: z
-                .enum(exitMethods)
-                .describe(
-                  "From the Contestants table's Result column: Banished -> Banished; Murdered -> Murdered; " +
-                    "left, withdrew or was removed -> Left the game; Finalist or Runner-up -> Finalist; " +
-                    "Winner -> Winner. Use Other only if none of these fit."
-                ),
-            })
-          )
-          .describe(
-            "Everyone whose Exit Episode in the Contestants table is THIS episode, with their Result. " +
-              "A murder and a banishment in the same episode are both listed; the finale usually has " +
-              "several. Someone with no Result yet is still in the game -- leave them out."
-          ),
-        recruited: z
-          .array(z.object({ name: person }))
-          .describe(
-            "Anyone who became a Traitor in THIS episode: their Faction reads 'Traitor (from Episode N)' " +
-              "with N equal to this episode. Empty otherwise."
-          ),
-        roundTables: z
-          .array(
-            z.object({
-              banished: z
-                .string()
-                .nullable()
-                .describe("FULL name of the person banished at this Round Table, from the Banishment row. Null if nobody was."),
-              votes: z
-                .array(z.object({ voter: person, votedFor: person }))
-                .describe(
-                  "One entry per person who cast a vote at this Round Table: the row's person and the " +
-                    "name in their cell. Skip cells that aren't a vote (No Vote, Banish Again, End Game, " +
-                    "Murdered, blank)."
-                ),
-            })
-          )
-          .describe(
-            "Each Round Table in this episode, in order -- one per Voting History column whose header is " +
-              "this episode. An episode can have more than one (a 'Banish Again' round) or none."
-          ),
-        events: z
-          .array(
-            z.object({
-              type: z.enum(wikiEventTypes),
-              name: person,
-              confidence: z
-                .enum(["high", "low"])
-                .describe("'high' only when a cell states it directly. 'low' for anything inferred."),
-            })
-          )
-          .describe(
-            "shieldWon: someone whose Voting History cell in this episode's column is marked Shielded " +
-              "({{c|shield|...}}) or Immune ({{c|immune|...}}). Once per person per episode. Omit rather " +
-              "than guess."
-          ),
-      })
-    ),
-  });
-}
-
-function episodesPrompt(terms) {
-  return {
-    system:
-      "You extract structured data from MediaWiki wikitext about a season of The Traitors. Report only " +
-      "what the wikitext actually states. Never infer, complete or correct anything from outside " +
-      "knowledge of the show -- if a field isn't in the text, return null, and if you cannot tell whether " +
-      "something happened, omit it rather than guessing.\n\n" +
-      "The text contains more than one table, each marked with an HTML comment naming the template it " +
-      `came from. The Contestants table has one row per ${terms.castaway}: Faction, Result, Exit Episode ` +
-      "and Finish. It is the authority for who left, how, in which episode, and who was a Traitor. The " +
-      "Voting History table has a column per Round Table and a row per person, and is the authority for " +
-      "votes and shields. A season still airing has blank Result and Exit Episode cells for everyone " +
-      "still in the game.\n\n" +
-      "Voting History cells use {{c|<class>|<text>|<colspan>|<rowspan>}}. The column headers are episode " +
-      "numbers, and one episode can span several columns: work out which episode each cell belongs to " +
-      "from the header row's colspans before reporting it. Classes: shield = Shielded, immune = Immune " +
-      "from banishment, trial = on the Traitors' murder shortlist, dagger = used a Dagger (their vote " +
-      "counted twice -- still one vote entry), murder = Murdered, banf/bant = the Banishment row's " +
-      "banished Faithful / Traitor, traitor/recruit = the person's row marker for an original / recruited " +
-      "Traitor, ryes = accepted a recruitment offer, novote/na/notingame = nothing to report.\n\n" +
-      "The Voting History uses short names ('Rob R', 'Yam Yam'). Always report the FULL name from the " +
-      "Contestants table for every person, including voters and the people they voted for.",
-    user:
-      "Extract the per-episode record for this season: who left each episode and how, who became a " +
-      "Traitor, each Round Table's votes and banishment, and who held a shield or immunity.",
-  };
-}
-
-// A vote for the banished person, by what the voter and the banished person were, for the wiki read.
-// Research scores a vote the same way, from its rules (voteByRole, below), with the same four events.
-// Either role unknown: no event, never a guess.
-function banishmentVoteEvent(voterIsTraitor, banishedIsTraitor) {
-  return roleOutcome(voterIsTraitor, banishedIsTraitor, {
-    traitorOnTraitor: 'turnedOnTraitor', faithfulOnTraitor: 'votedOutTraitor',
-    traitorOnFaithful: 'traitorVotedOutFaithful', faithfulOnFaithful: 'votedOutFaithful',
-  });
-}
-
-function roleOutcome(actorIsTraitor, banishedIsTraitor, types) {
-  if (typeof actorIsTraitor !== 'boolean' || typeof banishedIsTraitor !== 'boolean') return null;
-  if (actorIsTraitor) return banishedIsTraitor ? types.traitorOnTraitor : types.traitorOnFaithful;
-  return banishedIsTraitor ? types.faithfulOnTraitor : types.faithfulOnFaithful;
-}
-
-// Round Table outcomes, derived from the extracted votes rather than asked for, so they're only as
-// wrong as the vote read itself. `same(a, b)` compares two names by who they resolve to.
-function derivedEvents(ep, extracted, same) {
-  const out = [];
-  const traitors = [
-    ...(extracted.originalTraitors || []).map((t) => t.name),
-    ...(extracted.episodes || []).filter((e) => e.number <= ep.number).flatMap((e) => (e.recruited || []).map((r) => r.name)),
-  ];
-  const isTraitor = (name) => traitors.some((t) => same(t, name));
-  const leftThisEpisode = (ep.eliminations || []).map((el) => el.name);
-  const left = (name) => leftThisEpisode.some((n) => same(n, name));
-  const survived = [];
-  const voters = [];
-  const targeted = [];
-  for (const rt of ep.roundTables || []) {
-    for (const v of rt.votes || []) {
-      if (v.voter && !voters.some((n) => same(n, v.voter))) voters.push(v.voter);
-      const target = v.votedFor;
-      if (target) targeted.push(target);
-      if (!target || (rt.banished && same(target, rt.banished))) continue;
-      if (left(target) || survived.some((n) => same(n, target))) continue;
-      survived.push(target);
-    }
-    if (rt.banished) {
-      for (const v of rt.votes || []) {
-        if (!v.votedFor || !same(v.votedFor, rt.banished)) continue;
-        const type = banishmentVoteEvent(isTraitor(v.voter), isTraitor(rt.banished));
-        if (type) out.push({ type, name: v.voter, confidence: 'low' });
-      }
-    }
-  }
-  for (const name of survived) out.push({ type: 'survivedRoundTable', name, confidence: 'low' });
-  for (const name of voters) {
-    if (!left(name) && !targeted.some((t) => same(t, name))) out.push({ type: 'zeroVotes', name, confidence: 'low' });
-  }
-  return out;
-}
-
-// Role facts from the read: originals at episode 1, recruits at the episode they turned.
-function wikiRoles(extracted) {
-  return [
-    ...(extracted.originalTraitors || []).map((t) => ({ episode: 1, name: t.name, role: ORIGINAL })),
-    ...(extracted.episodes || []).flatMap((e) => (e.recruited || []).map((r) => ({ episode: e.number, name: r.name, role: RECRUITED }))),
-  ];
-}
 
 // ---------- research (db/episode-research.js) ----------
 // The main source for this show: trusted recap sites, read through the research call or the copy-paste
@@ -565,7 +387,7 @@ function researchNotes(c) {
   return notes;
 }
 
-// The same, as sentences, for semantic search (db/embeddings.js).
+// The same, as sentences (semantic search read them until 2026-12-23; the rulebooks' golden test still does).
 function researchSentences(c) {
   const notes = [];
   const votes = listOf(c.votedFor);
@@ -655,13 +477,6 @@ module.exports = defineFormat(data, {
   roles: {
     // Which role a recorded value makes someone.
     roleFor: () => 'Traitor',
-  },
-  wiki: {
-    episodesSchema,
-    episodesPrompt,
-    rejectEvent: () => null,
-    derivedEvents,
-    roles: wikiRoles,
   },
   research: {
     entryProblems: researchEntryProblems,

@@ -6,8 +6,7 @@ import { paths } from "@/new/routes";
 
 // Classic's admin retired (docs/PLAN-desk-parity.md step 8): every old /admin address sends a site admin to the desk's page
 // for the same thing (a person, a game, a show, a season and the pages under it, Reports, Settings), else the Inbox. Signed
-// out, you sign in and come back here; anyone else goes home, as classic's admin gate only ever refused them. A route, not
-// a page: a real redirect, before classic's shell (AuthGate) would hold the page back.
+// out, you sign in and come back here; anyone else goes home, as classic's admin gate only ever refused them.
 export async function GET(req: NextRequest, ctx: RouteContext<"/admin/[[...path]]">) {
   const { path = [] } = await ctx.params;
   const session = await auth.api.getSession({ headers: req.headers });

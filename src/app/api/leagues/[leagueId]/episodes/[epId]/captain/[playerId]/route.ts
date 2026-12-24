@@ -1,6 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { catchingUpMark } from "@/lib/server/late-join";
@@ -23,7 +23,7 @@ export const PUT = apiRoute(
     }
     const problemIn = (v: LeagueState) =>
       StateLogic.StatsLogic.wholeTeam(v) ? StateLogic.ActiveRosterLogic.validateCaptain(v, epId, playerId, captainId) : "This game's captain is named with its lineup";
-    const state = await withLeagueLock(leagueId, async (s) => {
+    await withLeagueLock(leagueId, async (s) => {
       // A late joiner catching up, or someone at their own pace: their episode, as they see the league (the lineups route's way).
       const caught = await catchingUpMark(leagueId, s, playerId);
       const late = caught === null ? await lateMark(leagueId, s, playerId, epId) : null;
@@ -40,6 +40,6 @@ export const PUT = apiRoute(
       if (problem) throw new HttpError(400, problem);
       if (mark === null) StateLogic.setActiveRosterCaptain(s, epId, playerId, captainId);
     }, forPlayerChange(user.id, membership.playerId, playerId, "lineup", (name) => `Named ${name}'s captain`, { kind: "lineup", episodeId: epId }));
-    return stateResponse(req, state);
+    return saved(req);
   }
 );

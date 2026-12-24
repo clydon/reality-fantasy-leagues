@@ -30,6 +30,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -126,11 +127,11 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     check(!!gone && !!free, "A team with someone gone home, and a free agent still in", JSON.stringify({ gone: gone?.name, free: free?.name }));
     const claimer = whoOf(ownerOf(gone));
     const L_ = `/api/leagues/${L}`;
-    let r = await as[claimer].call("GET", `${L_}/waivers`);
+    let r = await Ways.week(as[claimer], L_);
     check(r.status === 200, `  ${claimer} reads the waiver week`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     r = await as[claimer].call("PUT", `${L_}/waivers/claims`, { pairs: [{ addId: free.id, dropId: gone.id }] });
     check(r.status === 200, `  ${claimer} claims ${free.name} for ${gone.name}`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await as.alex.call("POST", `${L_}/waivers/process`);
+    r = await Ways.runWaivers(as.alex, L_);
     check(r.status === 200, "  the commissioner's Process now", `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     st = await league();
     const tx = (st.midSeason?.log ?? []).find((x) => x.addedCastawayId === free.id);
@@ -185,7 +186,7 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     check(!!loser && loser !== claimer && !!taken, `${loser}'s ${goner.name} gone home, and ${taken?.name} on ${taken ? whoOf(ownerOf(taken)) : "?"}'s team`, JSON.stringify({ loser, taken: taken?.name }));
     // Revealed through Episode 6 in this league, as a reveal marks it (the waiver routes ask for it).
     await pool.query("UPDATE league_memberships SET results_seen_through = 6 WHERE league_id = $1 AND user_id = $2", [L, fx.users[loser]]);
-    r = await as[loser].call("GET", `${L_}/waivers`);
+    r = await Ways.week(as[loser], L_);
     check(r.status === 200, `  ${loser} reads the waiver week`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     r = await as[loser].call("PUT", `${L_}/waivers/claims`, { pairs: [{ addId: taken.id, dropId: goner.id }] });
     check(r.status >= 400 && /free agents only/.test(JSON.stringify(r.body)), `  replacements from nobody's team: ${loser}'s claim for ${taken.name} refused`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
@@ -197,7 +198,7 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
       "Couch Cup's replacements from anyone still in (settings.waiverOwn; the multiplier kept; its words)", JSON.stringify({ made, own: st.settings.waiverOwn, multiply: S.gameOf(st).score.multiply, sentence: said.sentence, rules: said.rules.slice(0, 3) }));
     r = await as[loser].call("PUT", `${L_}/waivers/claims`, { pairs: [{ addId: taken.id, dropId: goner.id }] });
     check(r.status === 200, `  ${loser} claims ${taken.name} (${whoOf(ownerOf(taken))}'s) for ${goner.name}`, `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
-    r = await as.alex.call("POST", `${L_}/waivers/process`);
+    r = await Ways.runWaivers(as.alex, L_);
     check(r.status === 200, "  the commissioner's Process now", `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     st = await league();
     const both = st.castaways.find((c) => c.id === taken.id)?.ownerIds ?? [];

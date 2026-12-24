@@ -90,7 +90,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const sid = fx.seasonId;
     const seasons = [hx.seasons.s49, hx.seasons.s50, sid];
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex]);
     const year = new Date().getFullYear();
     const markTo = async (who, n) => {
       const L = fx.leagues;

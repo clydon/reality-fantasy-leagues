@@ -1,4 +1,4 @@
-// Dev-only check for the phone's back in the installed app (src/components/phone-back.tsx), in a real browser against
+// Dev-only check for the phone's back in the installed app (src/new/app/phone-back.tsx), in a real browser against
 // the dev server, as new-fixture.js's alex. Each launch is a fresh tab with navigator.standalone set (the fallback iOS
 // reads, as check-last-page.js does) on a touch screen:
 //   - a browser tab keeps the browser's own back: nothing is put under its first page;
@@ -231,30 +231,6 @@ async function tap(page) {
       const ok = await waitPath(page, `${S}/tonight`);
       const w = await where(page);
       check(ok && w.index === 1 && !w.floor, "after a reload: back still goes up, Games you run › the show", show(w));
-      await page.close();
-    }
-
-    // 7. Classic: the installed app reopened where you left off (lib/last-page.ts), then back.
-    {
-      const seed = { userId: f.users.alex, leagueId: f.leagues.outlast, path: "/episodes/3", at: Date.now() };
-      const page = await launch("/", {
-        before: { fn: (s) => sessionStorage.getItem("rfl.launched") || localStorage.setItem("rfl.lastPage", JSON.stringify(s)), arg: seed },
-      });
-      const reopened = await waitPath(page, "/episodes/3");
-      let w = await where(page);
-      check(reopened && w.index === 1, "classic: reopened on Episode 3, with an entry put under it", show(w));
-      const esc = () => page.keyboard.press("Escape");
-      for (const [to, label] of [
-        ["/episodes", "Episode 3 › Episodes"],
-        ["/", "Episodes › Overview"],
-      ]) {
-        await esc();
-        const ok = await waitPath(page, to);
-        w = await where(page);
-        check(ok && w.mark && w.index === 1, `classic: back goes up, ${label}`, show(w));
-      }
-      await esc();
-      await atTheTop(page, "/", "classic", esc);
       await page.close();
     }
 

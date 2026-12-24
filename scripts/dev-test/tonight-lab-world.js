@@ -1,4 +1,4 @@
-// Dev-only: Tonight's three Survivor stages for its design lab (the Impeccable-only Tonight pass, 2026-12-21; src/new/dev/tonight-lab/),
+// Dev-only: Tonight's three Survivor stages (made for its design lab, the Impeccable-only Tonight pass, 2026-12-21; in git until 12-23),
 // each game-types-world.js's zt_nd couch playing Survivor 51 as it happened (real-season.js: the real cast, tribes, merge, boots, exits,
 // accepted events, titles, write-ups and Wednesday schedule), at the stage's real moment:
 //   pre       results through Ep 3, Wednesday 14 October 2026 at 4:58 PM Eastern: Ep 4 on tonight at 8 (alex hasn't seen it)
@@ -7,7 +7,7 @@
 //   below-deck  Below Deck 13 (nobody leaves), Tuesday 10 November at 7:30 PM: Ep 5 aired last night, the couch has seen it
 // casey only watches in every stage (on the couch, in no game, at the others' mark): shoot as --who=casey for a watcher's Tonight.
 // The moment goes in the clock file (.ui-atlas/ti/clock.json) that fake-clock.cjs moves the dev server's clock to; start the server
-// with it preloaded (below), and tonight-lab-shots.js sets the browser's from the same file.
+// with it preloaded (below), and a check or a shot sets the browser's from the same file (tonight-a2-film.js clockAt).
 //
 //   node scripts/dev-test/tonight-lab-world.js up --stage=pre|after|complete [--source=restore_finale] [--fill=.ui-atlas/ti/s51-fill.json]
 //     [--merge=unrecorded]  the merge as Survivor 51's own records have it: confirmed on the desk, its moves never accepted, so the

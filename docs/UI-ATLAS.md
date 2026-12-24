@@ -117,7 +117,7 @@ The current workspace also has a recorded Survivor 49 study fixture with season 
 node scripts/ui-atlas.js capture --fixture=fidelity --dataset=recorded --browser
 ```
 
-That convenience adapter requires its existing local descriptor. Use `prepare-live` on a fresh checkout, or provide your own descriptor. Public fixture photos under `/mock` are reused; the fidelity adapter additionally reuses its existing cached media.
+That convenience adapter requires its existing local descriptor. Use `prepare-live` on a fresh checkout, or provide your own descriptor. Public fixture photos under `/landing` are reused; the fidelity adapter additionally reuses its existing cached media.
 
 `--browser` visits registered representative screens to capture their dependent GET requests. It opens setup but does not create a game. It skips authentication responses. Bundles store no session cookies or passwords. Only explicit `zt_` fixture accounts are accepted, and credential-shaped values are rejected. Actual sessions stay in the server process.
 
@@ -191,23 +191,17 @@ Register variants in `tools/ui-atlas/mocks.json`. For a data-bound mock, put its
 
 The mock runs on the active case’s proxy origin. It can fetch the same recorded API routes or `fetch('/__atlas/data')` for the case, context, provenance and effective responses. Use that contract for future prototypes; do not copy another hardcoded dataset into each mock.
 
-The included **Data contract example** shows how to read this data. It is explicitly not a proposed product redesign. The existing Tonight study is also registered, with **independent-fixtures** alignment: it uses its own participation/progress scenarios and must not be mistaken for an identical-data comparison.
+The included **Data contract example** shows how to read this data. It is explicitly not a proposed product redesign. A mock with its own data must say so (**independent-fixtures** alignment): it isn't an identical-data comparison.
 
 External/local mock URLs can also be registered. Label alignment honestly. Side-by-side display alone does not establish equivalent state or data.
 
-Use `caseIds` in place of `surface` to restrict a mock to selected situations. A shareable comparison link can include `?case=tonight.catchup&mock=tonight-pilot-v2`; switching to another supported case keeps that mock selected. The [Tonight V2 proposal](show-soul-review/tonight-v2-2026-11-11.md) has watching-only and multiplayer variants, illustrative social fixtures and local interactions. `tonight-pilot` remains the preserved V1; the Design version dropdown's OG option shows the current application without a proposal. Versioned mock files and separate local-state keys preserve earlier iterations for comparison.
+Use `caseIds` in place of `surface` to restrict a mock to selected situations. A shareable comparison link is `?case=<case>&mock=<id>`; switching to another supported case keeps that mock selected.
 
-The [V3 proposal](show-soul-review/tonight-v3-2026-11-11.md) adds game results, entity drill-down and a shared showcase/summary reveal. Open `?case=tonight.reveal-ready&mock=tonight-pilot-v3` to inspect watched episode 3 with unrevealed game results. This registered derived recipe brings the current registry to 122 entries. A bounded recorded episode-3 payload is loaded only after explicit local reveal confirmation; production mutations remain blocked. Verify this proposal with `node scripts/dev-test/check-tonight-results.js`. V2's checks now target its preserved files.
+November's Tonight mocks (V1 to V4, the component studio and its bold round, the data round) were here until 2026-12-23. Tonight has been redesigned twice since, so they went: git has them (docs/DEAD-CODE.md, 3a), and their notes are still in [show-soul-review/](show-soul-review/).
 
 ## Context for AI design work
 
 Before defining generated-game coverage, read the source-derived [core game catalog](CORE-GAME-CATALOG.md) or its [JSON inventory](core-game-catalog.json). It separates the eight runtime families, eight wizard bases, sports/league-specific defaults, fifteen main-page patterns, sixteen answer controls, ranking modes and modifiers. Regenerate with `node scripts/core-game-catalog.js`; `--check` detects drift. A handful of lineup examples is not complete game coverage.
-
-The [data and detail round](http://127.0.0.1:4400/?case=tonight.catchup&mock=tonight-data-r3) is the latest focused component study. It keeps the liked season overview A while comparing **three actual episode popups**, **three shared viewing timelines** and **three lineup/graph representations**, including their connected expanded and scoring views. Its [notes](show-soul-review/tonight-data-round3-2026-11-12.md) record the user's clarified direction and data boundaries. Run `node scripts/dev-test/check-tonight-data-r3.js`; evidence is under `.ui-atlas/tonight-data-r3/`. Its local action state is separate from previous V4 rounds.
-
-For focused visual alternatives, open the [Tonight component studio](http://127.0.0.1:4400/?case=tonight.catchup&mock=tonight-components), also listed in **Design version**. The current **bold round** compares three options each for **Your place in the season**, **Your couch's pace** and **Your game night** alongside their unchanged V4 originals. Choose independently, open **Your mix**, and export choices as JSON. The [bold study notes](show-soul-review/tonight-components-bold-2026-11-11.md) describe the concepts, motion and data boundaries. Run `node scripts/dev-test/check-tonight-components-bold.js` for its focused evidence. The [first round](http://127.0.0.1:4400/?case=tonight.catchup&mock=tonight-components-r1) remains frozen and uses `check-tonight-components.js`. These do not replace the current-application browser checks.
-
-The current [V4 Tonight proposal](show-soul-review/tonight-v4-2026-11-11.md) replaces V3's selective-reveal assumption with an episode reveal across all games and a full-screen recap. Compare [compact minis](http://127.0.0.1:4400/?case=tonight.catchup&mock=tonight-pilot-v4) with [detailed minis](http://127.0.0.1:4400/?case=tonight.catchup&mock=tonight-pilot-v4-detail), or use `tonight.reveal-ready` to try the reveal. Both are in **Design version** alongside preserved OG/V1/V2/V3. Verify V4 with `node scripts/dev-test/check-tonight-v4.js`; screenshots and bounded behavior checks are saved under `.ui-atlas/tonight-pilot-v4/`. This remains a one-page review proposal.
 
 ```powershell
 node scripts/ui-atlas.js cases

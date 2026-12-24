@@ -16,7 +16,6 @@
 //   flow        real "eagles cowboys": the card's scorebug tapped, into the game's sheet with Play (flow-game)
 //   failed      "zt eagles" with ESPN not answering (failed)
 //   firstrun    first run's search, signed out: real "eagles" (firstrun), then the Eagles picked, on the wall (firstrun-wall)
-//   studio      team-zt in the light theme (studio)
 // --before shoots today's search into the before folder (the same names where it has them).
 // Each frame: a .jpg at --width × --height, the sheet's words in a .txt, words on other words as OVERLAP lines (overlaps.json).
 //
@@ -173,15 +172,9 @@ async function main() {
           },
         });
     }
-    if (run("studio")) {
-      await setting(pool, alex, "theme", "studio");
-      await shoot("studio", { q: "zt eagles" });
-      await setting(pool, alex, "theme", "night");
-    }
   } finally {
     fs.writeFileSync(path.join(OUT, "overlaps.json"), JSON.stringify(OVERLAPS, null, 1));
     await setting(pool, alex, "hide_sports_scores", false).catch(() => {});
-    await setting(pool, alex, "theme", "night").catch(() => {});
     await espn.close();
     await appPool.end?.().catch(() => {});
     if (!has("keep")) await world.cleanup(pool);

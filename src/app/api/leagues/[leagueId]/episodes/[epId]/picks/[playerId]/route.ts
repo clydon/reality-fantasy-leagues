@@ -1,6 +1,5 @@
-import { NextResponse } from "next/server";
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { catchingUpMark } from "@/lib/server/late-join";
@@ -22,7 +21,7 @@ export const DELETE = apiRoute(
     const q = new URL(req.url).searchParams;
     const one = q.get("castawayId");
     const opts = q.has("second") ? { second: true } : one ? { castawayId: one } : undefined;
-    const state = await withLeagueLock(leagueId, async (s) => {
+    await withLeagueLock(leagueId, async (s) => {
       const caught = await catchingUpMark(leagueId, s, playerId);
       // Someone playing at their own pace (docs/PLAN-own-pace-games.md): the aired episode, until they've watched it.
       const late = caught === null ? await lateMark(leagueId, s, playerId, epId) : null;
@@ -34,6 +33,6 @@ export const DELETE = apiRoute(
       }
       StateLogic.removePickEmPick(s, epId, playerId, opts);
     }, forPlayerChange(user.id, membership.playerId, playerId, "pick", (name) => (q.has("second") ? `Cleared ${name}'s second pick` : `Cleared ${name}'s pick`), { kind: "pick", episodeId: epId }));
-    return NextResponse.json(state);
+    return saved(req);
   }
 );

@@ -6,9 +6,7 @@
 // in-memory one. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-// Before the research module binds the embeddings (staging a paste stores none here).
-const { fakeResearchDb, stubEmbeddings } = require("./harness/fake-research-db.js");
-stubEmbeddings();
+const { fakeResearchDb } = require("./harness/fake-research-db.js");
 const TL = require("../src/lib/game/formats/format-timeline.js");
 const R = require("../db/episode-research.js");
 const FT = require("../db/format-timeline.js");

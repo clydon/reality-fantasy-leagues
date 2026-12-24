@@ -65,12 +65,6 @@ export interface CallGame {
   own?: string;
 }
 
-/** The call on a game: the first pick by a fan of either of its teams (`fansOf`: who follows a team on the couch). */
-export function callOf(g: Pick<CallGame, "picks">, fansOf: (side: string) => string[], teams: [string, string]): CallPick | null {
-  const fans = new Set([...fansOf(teams[0]), ...fansOf(teams[1])]);
-  return g.picks.find((p) => fans.has(p.userId)) ?? null;
-}
-
 /** The couch's answer to a call: who backed it, who faded it (everyone but the caller and the call's fellow fans' own calls). */
 export function backingOf(g: Pick<CallGame, "picks">, call: CallPick): { back: CallPick[]; fade: CallPick[] } {
   const rest = g.picks.filter((p) => p.userId !== call.userId);

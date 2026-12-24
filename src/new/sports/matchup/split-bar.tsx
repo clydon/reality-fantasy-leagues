@@ -11,18 +11,6 @@ import { useEffect, useRef, useState } from "react";
 // carries data); at once under reduced motion. The same part reads season averages before a game, the game's totals after, the predictor's chances and the
 // couch's split.
 
-/** A team's colour as a bar on either ground: mixed toward the ink (bone on Night, ink on Studio), so a near-black navy still reads
- *  on Night and a pale yellow on Studio. */
-export const barColour = (hex: string | null | undefined) => (hex && /^[0-9a-f]{6}$/i.test(hex) ? `color-mix(in oklab, #${hex} 62%, var(--foreground))` : "var(--muted-foreground)");
-
-/** A team's own hue on a lightness floor and ceiling (a navy stays blue, not grey, on Night; a pale yellow reads on Studio): relative
- *  colour where the browser has it, as an image over the mixed colour, which shows where it doesn't. */
-export function barStyle(hex: string | null | undefined, lift = 0): React.CSSProperties {
-  if (!hex || !/^[0-9a-f]{6}$/i.test(hex)) return { background: "var(--muted-foreground)" };
-  const c = `oklch(from #${hex} calc(clamp(0.56, l, 0.8) + ${lift}) max(c, 0.06) h)`;
-  return { backgroundColor: barColour(hex), backgroundImage: `linear-gradient(${c}, ${c})` };
-}
-
 /** Two teams' colours close enough to blur (division rivals often share a hue: two navies, two greens): the away half then takes a
  *  lighter step of its own colour (the check), never a pattern (the user dislikes dashes). The hero's fields use the same rule. */
 export function teamsClose(a: string | null, b: string | null): boolean {

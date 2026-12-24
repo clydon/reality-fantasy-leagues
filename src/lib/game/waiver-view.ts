@@ -4,7 +4,7 @@ import { askedToReplace, seatDone, type SeatDone } from "./seat-done.js";
 import { castawayEventStats } from "./active-roster-rows";
 import { telling } from "./episode-view";
 import { castOf, type CastFace, type GameRefIn, type UserOf } from "./game-view";
-import { phaseWord, ruleAnswers, waiversAhead } from "@/components/waivers/waivers-words";
+import { phaseWord, ruleAnswers, waiversAhead } from "@/lib/game/waiver-sentences";
 
 // Simple waivers as one player reads them (docs/PLAN-new-design.md step 6a; the mock's waivers.js, "simple"): the week
 // that's running in one of your games, who of yours to replace and how many optional swaps you have, your whole team,

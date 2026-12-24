@@ -25,6 +25,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -160,7 +161,7 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     }
     // The league's state route sends the whole state, results included, and the browser trims it to each one's mark (SpoilerLogic):
     // the record comes with Episode 6's results, and sam's trimmed copy has neither.
-    const read = (await as.sam.call("GET", `/api/leagues/${L}/state`)).body;
+    const read = (await Ways.look(as.sam, L)).body;
     const rec6 = (read?.state?.episodes ?? []).find((e) => e.number === 6)?.voteRecord;
     check(!!rec6 && rec6.sure === true && rec6.votes.length === outVotes.length + 1 && same(rec6.out, [goner.id]), "  the league's state as read: Episode 6's record (stamped on the read), sure, every vote by id", JSON.stringify(rec6));
     const samView = S.SpoilerLogic.viewThrough(read.state, read.membership?.resultsSeenThrough ?? 3);

@@ -1,12 +1,10 @@
 import { personName } from "./person-name";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
-import type { BingoMove } from "@/lib/game/game-view";
-import { weekBingo } from "./bingo";
-import { callsMade, episodeFacts, seasonBook } from "./calls";
+import { episodeFacts, seasonBook } from "./calls";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
-import { EVERYTHING, seenThrough, seenThroughAll } from "./guard";
+import { EVERYTHING, seenThrough } from "./guard";
 import { seasonSchedules, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { notifyPoll } from "./push-events";
@@ -18,7 +16,6 @@ import { seasonTail } from "@/lib/game/season-name.js";
 //   GET  /api/seasons/[id]/polls?couch=   the couch's polls on a season you may see, and whether you can start one now
 //   POST /api/seasons/[id]/polls?couch=   { question, cast: true } or { question, options: [2-4 words] }: start one
 //   POST /api/polls/[id]                  { vote: option | null }, or { remove: true } (whoever started it, until it closes)
-//   GET  /api/couches/[id]/this-week      Commercial break's This week only: each of your shows' calls and the couch's polls
 //
 // Spoiler-safe on the server: a poll for Episode N is only for someone who has seen Episode N - 1 (its cast is who's still in);
 // its votes are hidden from everyone until it closes (only how many have voted), and after it only reach someone who has
@@ -245,67 +242,4 @@ export async function answerPoll(user: SessionUser, pollId: string, body: { vote
     );
   }
   return seasonPolls(user, p.season_id, couchId, now);
-}
-
-// ---------- Commercial break ----------
-
-export interface ThisWeekShow {
-  seasonId: string;
-  label: string;
-  artUrl: string | null;
-  episode: number;
-  airAt: string;
-  /** Your calls on it: how many of its questions you've called, of how many (null: it isn't a game, so no calls). */
-  calls: { made: number; of: number } | null;
-  /** Your bingo card this week (step 12 part 3): the episode you'd watch next once it's aired, else this one; null: no bingo. */
-  bingo: BingoMove | null;
-}
-
-/**
- * Commercial break's This week only (the mock's hubplus.js breakHTML): for each show you follow or play that has an episode
- * coming up, Call it and how far you've got with it, your bingo card (part 3), and the couch's polls you may see. Read when the
- * page opens.
- */
-export async function couchThisWeek(user: SessionUser, couchIdIn: string, now = new Date()): Promise<{ shows: ThisWeekShow[]; polls: Poll[] }> {
-  const couchId = await onCouch(user, couchIdIn);
-  const { rows: follows } = await pool.query(
-    `SELECT DISTINCT season_id FROM (
-       SELECT season_id FROM show_follows WHERE user_id = $1 AND following
-       UNION SELECT ss.id FROM league_memberships m JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
-         JOIN shows s ON s.slug = l.settings->>'showId'
-         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-        WHERE m.user_id = $1) x`,
-    [user.id]
-  );
-  const ids = follows.map((r) => r.season_id as string);
-  if (!ids.length) return { shows: [], polls: [] };
-  const [headers, schedules, marks] = await Promise.all([seasonHeaders(ids), seasonSchedules(ids, now), seenThroughAll(user.id)]);
-  const shows: ThisWeekShow[] = [];
-  for (const id of ids) {
-    const h = headers.get(id);
-    const open = openEpisode(schedules.get(id), now);
-    // A week ahead at most: this week only.
-    if (!h || !open || Date.parse(open.airAt) - now.getTime() > 8 * 24 * 3600_000) continue;
-    const mark = marks.get(id) ?? 0;
-    let calls: ThisWeekShow["calls"] = null;
-    if (h.ready && (h.show.kind === "talk" || mark >= open.number - 1)) {
-      const made = await callsMade(user.id, id, now).catch(() => null);
-      if (made && made.of) calls = { made: made.made, of: made.of };
-    }
-    const bingo = h.ready ? await weekBingo(user.id, id, mark === EVERYTHING ? Number.POSITIVE_INFINITY : mark, schedules.get(id), now).catch(() => null) : null;
-    shows.push({ seasonId: id, label: labelOf(h), artUrl: h.show.artUrl, episode: open.number, airAt: open.airAt, calls, bingo });
-  }
-  shows.sort((a, b) => Date.parse(a.airAt) - Date.parse(b.airAt));
-  const { rows } = await pool.query(
-    `SELECT ${POLL_COLUMNS} FROM couch_polls p LEFT JOIN "user" u ON u.id = p.created_by
-      WHERE p.couch_id = $1 AND p.season_id = ANY($2::uuid[]) AND p.closes_at > now() - interval '8 days'
-      ORDER BY p.closes_at DESC`,
-    [couchId, ids]
-  );
-  const mark = (id: string) => {
-    const m = marks.get(id) ?? 0;
-    return m === EVERYTHING ? Number.POSITIVE_INFINITY : m;
-  };
-  const polls = await pollsOut(user.id, rows.filter((r) => visible(r, mark(r.season_id), schedules, now)), new Map(ids.map((id) => [id, mark(id)])), headers, schedules, now);
-  return { shows, polls: polls.sort((a, b) => Number(b.open) - Number(a.open)) };
 }

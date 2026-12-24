@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const StateLogic = require("../src/lib/game/state-logic.js");
-const { actionItems, resultsDueEpisode, resultsHref } = require("../src/lib/game/action-items.js");
+const { actionItems, resultsDueEpisode } = require("../src/lib/game/action-items.js");
 
 const NOW = Date.parse("2026-10-16T14:00:00Z");
 
@@ -42,12 +42,10 @@ test("nothing due before it airs, with no air time, or in a catching-up league",
   assert.equal(resultsDueEpisode(catchingUp, NOW), null);
 });
 
-test("only a commissioner gets it, first, pointing at research or the episode by hand", () => {
+test("only a commissioner gets it, first", () => {
   assert.ok(!actionItems(league(), "p1", null, { now: NOW }).some((it) => it.kind === "results"));
   const [first] = actionItems(league(), "p1", null, { commissioner: true, now: NOW });
-  assert.deepEqual(first, { kind: "results", text: "Fill in episode 2's results", href: "/episodes/2/research", episode: 2, who: "commish", deadline: null });
-  const noSeason = league({ season: false });
-  assert.equal(resultsHref(noSeason, noSeason.episodes[1]), "/episodes/2");
+  assert.deepEqual(first, { kind: "results", text: "Fill in episode 2's results", episode: 2, who: "commish", deadline: null });
 });
 
 // 2026-11-23: an NFL pick'em said "Fill in episode 10's results" and its link opened a Survivor game's research page. A game graded

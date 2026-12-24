@@ -7,7 +7,7 @@
 //   node scripts/lane.js setup <name> --port 3004
 //                          for a worktree that exists (the sports one): the local database copied into rfl_<name>, its
 //                          .env.local (this folder's, with the database, sign-in's port and the checks' BASE changed),
-//                          .models/ linked to this folder's (the embedding model), then npm ci
+//                          then npm ci
 //   node scripts/lane.js list                  every worktree: folder, branch, port, database, ahead/behind master, dirty
 //   node scripts/lane.js check <name>          starts its dev server on its port (unless one answers there already), reads
 //                                              the catalog (a database read) and the landing page, then stops what it started
@@ -199,11 +199,6 @@ function setup(lane, name, port) {
   console.log(`  .env.local: database ${to}, sign-in and checks on port ${port}`);
 
   shareMemory(lane.dir);
-  const models = path.join(ROOT, ".models");
-  if (fs.existsSync(models) && !fs.existsSync(path.join(lane.dir, ".models"))) {
-    fs.symlinkSync(models, path.join(lane.dir, ".models"), "junction");
-    console.log("  .models: linked to the main folder's (the embedding model)");
-  }
   console.log("  npm ci (a few minutes)...");
   const r = spawnSync("npm ci --no-audit --no-fund", { cwd: lane.dir, shell: true, stdio: "inherit" });
   if (r.status !== 0) fail("npm ci failed: run it again in the lane's folder");
@@ -332,7 +327,7 @@ function remove(lane) {
   const n = dirty(lane.dir);
   if (n && !has("--force")) fail(`${path.basename(lane.dir)} has ${n} uncommitted changes (--force to throw them away)`);
   const db = dbOf(readEnv(lane.dir));
-  const models = path.join(lane.dir, ".models");
+  const models = path.join(lane.dir, ".models"); // linked to the main folder's in lanes made before 2026-12-23
   if (fs.existsSync(models) && fs.lstatSync(models).isSymbolicLink()) fs.unlinkSync(models); // the link, never the model
   unshareMemory(lane.dir); // the link, never the notes
   run("git", ["worktree", "remove", ...(n ? ["--force"] : []), lane.dir], { cwd: ROOT });

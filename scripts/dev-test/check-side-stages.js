@@ -27,6 +27,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -64,7 +65,6 @@ const SPEC = {
     const deskId = crypto.randomUUID();
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", role, "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, 'admin', now(), now())`, [deskId, DESK, `${DESK}@example.invalid`]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD)]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
     await pool.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')", [couch, deskId]);
     const as = {};
     for (const who of WHO) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
@@ -121,7 +121,7 @@ const SPEC = {
     const whoOf = (pid) => Object.keys(by).find((w) => by[w] === pid);
     /** A snake draft run through the routes, each on their own turn: how many picks went in. */
     async function draft(id) {
-      r = await as.desk.call("POST", `/api/leagues/${id}/draft/force-start`, {});
+      r = await Ways.startDraft(as.desk, id);
       if (r.status !== 200) return { started: errorOf(r), picks: 0 };
       let picks = 0;
       for (let guard = 0; guard < 30; guard++) {
@@ -129,7 +129,7 @@ const SPEC = {
         const turn = S.currentDraftTurn(s);
         if (!turn || turn.isComplete) break;
         const free = s.castaways.find((c) => c.status === "active" && !(c.ownerIds || []).length);
-        r = await as[whoOf(turn.playerId)].call("POST", `/api/leagues/${id}/draft/pick`, { castawayId: free.id });
+        r = await Ways.pick(as[whoOf(turn.playerId)], id, free.id);
         if (r.status === 200) picks++;
       }
       return { started: null, picks };

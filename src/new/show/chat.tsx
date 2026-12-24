@@ -11,7 +11,6 @@ import { chatEarlier, useChatActions, useCouchChat, type ChatLine, type CouchCha
 import { GifSheet } from "../ui/gif-sheet";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow, usePersonColour } from "../ui/bars";
-import { inkOf } from "../games";
 import { Btn, CaptionPlate, EmptyState } from "../ui/parts";
 import { useShown } from "../ui/loaded";
 import { Sheet } from "../ui/sheet";
@@ -355,8 +354,6 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
   }
   const mine = m.userId === me;
   const reactions = Object.entries(m.reactions);
-  // Their name in their own colour, as their face wears it (Prime Time: colour comes from the people); never on yours (no name line).
-  const ink = inkOf(personColour);
   // The face sits beside the run's last bubble; reactions go under the bubble, clear of it.
   return (
     <div data-msg={m.id} className={`${starts ? "mt-2.5" : "mt-1"} ${ends ? "mb-0.5" : ""}`}>
@@ -388,7 +385,8 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
         >
           {!mine && starts && (
             <small className={`mb-0.5 flex items-baseline gap-1.5 text-badge font-bold text-muted-foreground ${m.gif || lap ? "px-1 pt-0.5" : ""}`}>
-              <span style={{ color: ink }}>{m.name}</span>
+              {/* In their own colour, as their face wears it (Prime Time: colour comes from the people). */}
+              <span style={{ color: personColour }}>{m.name}</span>
               {tag}
               <time dateTime={m.at} className="font-medium">
                 {timeOf(m.at)}

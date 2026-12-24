@@ -1,4 +1,4 @@
-// The lifecycle round's paths (walks/lifecycle.js on the mock; docs/design-round/game-page-lifecycle.md), walked on the BUILT app
+// The lifecycle round's paths (walked on the mock first, walks/lifecycle.js, in git until 2026-12-23; docs/design-round/game-page-lifecycle.md), walked on the BUILT app
 // (show-games-build.md, slice 4). Each moment is its own world in the local database:
 //   node scripts/dev-test/glance-world.js --state=finale --dress=real --live --out=.ui-atlas/glance/world-finale.json
 //   node scripts/dev-test/glance-world.js --state=over --dress=real --live --out=.ui-atlas/glance/world-over.json

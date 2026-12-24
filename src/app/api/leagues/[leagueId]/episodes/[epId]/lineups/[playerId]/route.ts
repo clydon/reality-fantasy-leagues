@@ -1,7 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { NextResponse } from "next/server";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { sportLineup } from "@/lib/sports/lineup-due";
@@ -57,7 +56,7 @@ export const PUT = apiRoute(
       StateLogic.ActiveRosterLogic.setBackups(v, epId, playerId, backups, chosen.length);
       if (naming) StateLogic.setActiveRosterCaptain(v, epId, playerId, captainId ?? null);
     };
-    const state = await withLeagueLock(leagueId, async (s) => {
+    await withLeagueLock(leagueId, async (s) => {
       if (blind) castawayIds = castawayIds.filter((id) => (StateLogic.Core.getCastaway(s, id)?.ownerIds ?? []).includes(playerId));
       // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.
       // Not a sport's week past theirs: rule 2 locks it at the real starts for everyone, so it's set on the game as it stands (lane 6
@@ -80,6 +79,6 @@ export const PUT = apiRoute(
       if (problem) throw new HttpError(400, problem);
       if (mark === null) write(s);
     }, forPlayerChange(user.id, membership.playerId, playerId, "lineup", (name) => `Set ${name}'s lineup`, { kind: "lineup", episodeId: epId }));
-    return blind ? NextResponse.json({ ok: true }) : stateResponse(req, state);
+    return saved(req);
   }
 );

@@ -44,7 +44,7 @@ function rowsFor(who, s, words = "after") {
     seen >= 5
       ? [who, "waiverReminder", 3 * H, W("Claims due at 8:00 PM", "Replace Carter by 8:00 PM"), W("Couch Cup: you have someone to replace.", "ZT Survivor 51 · Couch Cup · Forget, and the best one free comes in"), `/show/${s}/waivers`, null, null, `wremind:zt-notes:${who}:${Date.now() + 2 * D * 60_000}`]
       : [who, "waiverReminder", 3 * H, W("Claims due at 8:00 PM", "Ep 5 waivers close at 8:00 PM"), W("Couch Cup: reveal Episode 5 before then to make any claims.", "ZT Survivor 51 · Couch Cup · Reveal Ep 5 first to claim"), `/show/${s}/waivers`, null, null, `wremind:zt-notes:${who}:${Date.now() + 2 * D * 60_000}`],
-    // remind-moves.js, the commissioner's Remind everyone.
+    // remind-moves.js, as the commissioner's Remind everyone sent it (gone 2026-12-23; a bell still holds old ones).
     ...(who === "alex" ? [] : [[who, "reminder", 50, W("ZT Survivor 51: you still have a move to make", "Ep 6 locks in about 3 days"), W("alex sent a reminder · Make your Couch Cup pick · Set your episode 6 lineup", "ZT Survivor 51 · alex sent a reminder · Couch Cup: make your pick · Lineup League: set your lineup"), W(`/show/${s}/tonight`, `/show/${s}/tonight?moves=pool&game=OUTLAST`), null, null, `remind:${s}:6:before:manual-zt`]]),
   ];
   if (who === "alex") {

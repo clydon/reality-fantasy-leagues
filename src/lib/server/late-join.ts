@@ -4,9 +4,8 @@ import type { LeagueState } from "@/lib/game/types";
 import { pool, HttpError, withLeagueLock } from "./db";
 import { groupLeagueIds, groupOrder } from "./league-groups";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
-import { leagueState, leagueStates, statesAt } from "./league-states";
+import { statesAt } from "./league-states";
 import { markResultsSeen, resultsSeenThrough } from "./results-seen";
-import { leftOutOfBroadcasts } from "./push-targets";
 import { seatMark } from "./shared-seats";
 
 // Late joiners' server half (StateLogic.GhostLogic, docs/PLAN-late-joiners.md).
@@ -48,13 +47,6 @@ export async function lateMark(userId: string, leagueId: string, state: LeagueSt
 export function lateMarkOf(state: LeagueState, startEpisode: number, marked: number | null | undefined, show: number | null | undefined): number {
   if (Number.isInteger(marked)) return marked as number;
   return StateLogic.GhostLogic.ownPace(state) && Number.isInteger(show) ? Math.min(startEpisode - 1, show as number) : startEpisode - 1;
-}
-
-/** For the moves a late joiner sits out until they've caught up (side bets, finale predictions). */
-export function refuseWhileCatchingUp(state: LeagueState, playerId: string | null | undefined, what: string) {
-  if (playerId && StateLogic.GhostLogic.isCatchingUp(state, playerId)) {
-    throw new HttpError(403, `${what} open once you've caught up`);
-  }
 }
 
 /**
@@ -160,28 +152,6 @@ export async function lateJoinGroup(userId: string, leagueId: string): Promise<L
 }
 
 /**
- * A linked league's chat is the whole group's. The people out of it: those who are a late joiner (a
- * ghost, or catching up) in every league of the group they're in. Someone who's a late joiner in one
- * linked league but an ordinary player in another is in the conversation through that other one.
- */
-export async function outOfGroupChat(leagueIds: string[]): Promise<Set<string>> {
-  // Each league's state once (league-states.ts), not once per member: the chat polls run this.
-  const { rows } = await pool.query("SELECT user_id, player_id, league_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [
-    leagueIds,
-  ]);
-  const states = await leagueStates(leagueIds);
-  const inChat = new Set<string>();
-  const all = new Set<string>();
-  for (const r of rows) {
-    const state = states.get(r.league_id);
-    if (!state) continue;
-    all.add(r.user_id);
-    if (!leftOutOfBroadcasts(state, r.player_id)) inChat.add(r.user_id);
-  }
-  return new Set([...all].filter((id) => !inChat.has(id)));
-}
-
-/**
  * The new design's couch chat (step 9): the people a season's games can't see, a ghost in every one of them they're in.
  * Someone catching up whom the games can see is in the talk: the couch chat folds what others said past where they are
  * (chat-fold.ts), so it's spoiler-safe for them, which classic's league chat isn't (outOfGroupChat).
@@ -198,18 +168,4 @@ export async function hiddenFromGroup(leagueIds: string[]): Promise<Set<string>>
     if (!StateLogic.GhostLogic.isGhost(StateLogic.getPlayer(state, r.player_id))) seen.add(r.user_id);
   }
   return new Set([...all].filter((id) => !seen.has(id)));
-}
-
-/**
- * Chat is the league's conversation: a ghost can't be part of it while the league can't see them, and
- * a late joiner catching up would be reading spoilers. True when this member is out of it.
- */
-export async function outOfChat(leagueId: string, playerId: string | null | undefined): Promise<boolean> {
-  if (!playerId) return false;
-  // A season's public pool has no chat at all (solo.ts: usernames only).
-  const { rows } = await pool.query("SELECT solo FROM leagues WHERE id = $1", [leagueId]);
-  if (rows[0]?.solo === "public") return true;
-  const state = await leagueState(leagueId);
-  if (!state) return false;
-  return StateLogic.GhostLogic.isCatchingUp(state, playerId) || StateLogic.GhostLogic.isGhost(StateLogic.getPlayer(state, playerId));
 }

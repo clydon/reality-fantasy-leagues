@@ -4,7 +4,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
-require("./harness/fake-research-db.js").stubEmbeddings();
 const { saysNobodyLeft, saysAnything } = require("../src/lib/game/formats/answer-says.js");
 const R = require("../db/episode-research.js");
 const Formats = require("../src/lib/game/formats/index.js");
