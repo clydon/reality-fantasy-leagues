@@ -1,6 +1,6 @@
 # What do I do, when is it due, where do I go
 
-> **Status (2026-12-23, late): parts 1, 2 and 3 done; the user said yes to the drawing (11:15 PM).** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Josie's Wednesday").
+> **Status (2026-12-23, late): parts 1, 2 and 3 done; the user said yes to the drawing (11:15 PM).** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Josie's Wednesday", its first section "Since you said yes").
 > The spec, what the eye meets first and the look: [games-due-spec.md](design-round/games-due-spec.md). The brief is `.session-loop/inputs/seed-games-due.md`.
 > All of that is in release 5.7. **Since the yes** (part 4, below): the fixes a sport's check found go up as they are; three new screens wait for the user to see them in the story.
 
@@ -113,9 +113,9 @@ Its checks: `tests/games-due.test.js`, `due-words.test.js`, `night-plate.test.js
 
 - **The hourly job** still sends every lineup and pick when the app's own code won't load there, and its log says what was left out (79bf406fb; HOSTING.md).
 - **The game's own page** (BACKLOG 868): a pick, a lineup, answers or a twist saved there brings the next game's move as a sheet (`usePageRun` in moves-run.tsx: read from the game as it stands, so every way of making the move counts; taken back
-  with the toast's button, what it brought goes too). A pick that never went in is one thing in one place: "No pick for Ep 6 · Closed at airtime · your next pick opens after Ep 6's results".
-- **Home, a pick that never went in:** the same title and "The next opens after its results", where the due one was, in the empty half of Watch along's row, so nothing moves (`src/lib/hub/missed.ts`; Channels says it under the show's name).
-- **"If you like"** (BACKLOG 869): this week's trivia and the next episode's calls join the swap in the one line. Two or more: "2 if you like: a swap and this week's trivia", the tap lists them, each with its ×. Only for somebody who's done one on
+  with the toast's button, what it brought goes too). A pick that never went in is one thing in one place: "No pick for Ep 6 · Closed at airtime, so it counts as a miss · your next pick opens after Ep 6's results".
+- **Home, a pick that never went in:** "Pool Party: no pick for Ep 6 · The next opens after its results", where the due one was, in the empty half of Watch along's row, so nothing moves (`src/lib/hub/missed.ts`; Channels says it under the show's name).
+- **"If you like"** (BACKLOG 869): this week's trivia and the next episode's calls join the swap in the one line. Two or more: "2 if you like: a swap and this week's trivia", the tap lists them, each with Put away, and Put back while the list's open. Only for somebody who's done one on
   this show before, or whose couch has done this one: both come with every episode of every show. `likes.ts`, migration 0511 `put_away`.
 
 **A sport's games.** The same question, asked of a season: `node scripts/dev-test/due-check-sports.js [--league=basketball/nba|baseball/mlb|hockey/nhl] [--before=76] [--say]`: a week's picks, a season of them, a head to head, an over/under, a season league's
@@ -130,3 +130,6 @@ lineup, best ball and a draft, at nine moments of a recorded NFL week or a made-
 | 5 | "Your move" on the league's Schedule was the first game in the list, with no time | Everybody with two things due | The soonest to lock, and "by Sun 1 PM" (league-move.ts) |
 
 Left: a lineup's reminder and the picks' are two pushes when both are due; a lineup's problem is told once a week, so one still there on the last day isn't told again; tennis, golf and the rest aren't in it.
+
+Its checks on the built app: `forgetful-extra.js --only=own,likes` (the next rises, taking the pick back puts it away, a miss said once on the page and on Home, each extra put away and back, 320), `forgetful-walk.js --flow` (two things due from the game's own page: 4 taps, both saved),
+`check-moves-run.js`. A cold read and a critique ran once on the screens (2026-12-24): a saved pick now says its game when another's sheet rises over it, a missed one says its game on Home and what it cost on its page, and the list's × became words.
