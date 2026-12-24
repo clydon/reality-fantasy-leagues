@@ -21,7 +21,7 @@ import { useMemo, type ReactNode } from "react";
 import { useCouchTeams, useLeagueArt, useLeaguesNow, useMySportsGames, useYourTeams, type Couch, type CouchHub, type CouchTeam, type Home, type WeekGame } from "../data";
 import { ordinal } from "../games";
 import { TeamMark } from "../sports/parts";
-import { useHideSports, useNow } from "../sports/scores";
+import { useNow, useSumsWait } from "../sports/scores";
 import { useWeekWithScores } from "../sports/week-scores";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -87,7 +87,7 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
   const now = useNow();
   // Nothing of yours is a sport (the home's `sports`): no league bands, and none of their reads asked (BACKLOG 475).
   const on = home.sports !== false;
-  const hide = useHideSports(on);
+  const waits = useSumsWait(on);
   // Each league's art: yours, else the couch's (its owner's, else its first member's to choose), else the league's own.
   const artQ = useLeagueArt(couch?.id ?? null, on);
   const couchTeamsQ = useCouchTeams(on ? (couch?.id ?? null) : null);
@@ -164,7 +164,7 @@ export function useLeagueCards(home: Home, couch: Couch | null, hub: CouchHub | 
     if (!line && theirs.length) line = theirs.length === 1 ? `The couch plays ${theirs[0].name}` : `The couch plays ${theirs.length} games here`;
     // A record is a result, and the latest game's result is in it: only for someone who shows scores, and then straight away, a
     // final they haven't seen included (the user, 2026-12-20: "yes, show finished games too when holding is off").
-    if (!line && !hide && mine.length) {
+    if (!line && !waits(league) && mine.length) {
       // Each team's record from its latest game read (a record is a result: never for anyone hiding scores).
       const rec = new Map<string, string>();
       for (const g of [...leagueGames].sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "")))

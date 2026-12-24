@@ -10,6 +10,7 @@
 import { useMemo, useState } from "react";
 import type { Person } from "@/lib/hub/channels";
 import { matchOf, type League, type Match, type Sports, type Team } from "@/lib/hub/sports";
+import { scoreWaits } from "@/lib/sports/hide";
 import { artInUse } from "@/lib/sports/league-art";
 import { leagueName } from "@/lib/sports/matchup";
 import { needsLaterWeek } from "@/lib/sports/strip";
@@ -68,12 +69,12 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
   const score = useGameScores(on);
   const settings = useProfile(on).isFetched;
   const heldQ = useSportsHeld(on);
-  // Someone who shows scores isn't offered to show one while the phone still has to hear that they do: it's on its way.
-  const shows = !settings && early?.holds === false;
+  // One that doesn't wait for me isn't offered to show while the phone still has to hear that it doesn't: it's on its way.
+  const arriving = (g: (typeof first.games)[number]) => !settings && !!early?.scores && !scoreWaits(early.scores, g);
   const raw = [...first.games, ...later.games];
   const said = raw.map((g) => {
     const s = score(g);
-    return { open: (s.open || shows) && !s.recording, waiting: first.waiting.has(g.id) || later.waiting.has(g.id), place: s.place?.words ?? null };
+    return { open: (s.open || arriving(g)) && !s.recording, waiting: first.waiting.has(g.id) || later.waiting.has(g.id), place: s.place?.words ?? null };
   });
   const key = said.map((s) => `${Number(s.open)}${Number(s.waiting)}${s.place ?? ""}`).join();
   const matches = useMemo<Match[]>(

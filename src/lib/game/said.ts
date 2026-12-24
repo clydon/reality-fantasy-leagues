@@ -113,7 +113,7 @@ export function nextHeard(lines: SaidLine[], r: SaidReader): number | null {
 
 /** What decides how far into a game its talk reaches somebody. */
 export interface GameFacts {
-  /** They hide sports scores (what everybody starts on). */
+  /** Its score waits for them, by their switches (what everybody starts on: lib/server/sports/score-switch.ts). */
   hides: boolean;
   /** It began before their league's hold window: seen by its age (lib/sports/hold.ts). */
   aged: boolean;

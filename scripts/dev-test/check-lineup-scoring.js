@@ -11,7 +11,7 @@
 //   - Before Episode 6: jordan sets his lineup and names a captain (stored on the episode); a captain who isn't one of his
 //     starters refused; riley's lineup, no captain; jordan can't name sam's.
 //   - The desk confirms the merge at Episode 7 ahead: the lineup game records the phase starts (it reads them now), no windows.
-//   - Episode 6 airs: jordan's captain change refused (locked with the lineup). Its results: jordan's captain's points doubled,
+//   - Episode 6 airs: jordan's captain stays open till he locks in to watch, then a change is refused with his lineup. Its results: jordan's captain's points doubled,
 //     the Games tab's total and week say so; riley's plain.
 //   - Episode 7 (the merge, double): nobody names anyone; jordan's captain carries, four times over; riley's starters double.
 //   - Best ball: the same game made best 2 of each team of 5, no lineups (the lineup route refuses one now), its waivers replacing
@@ -158,8 +158,12 @@ function check(ok, label, detail) {
 
     // ---------- Episode 6 airs, and its results ----------
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 4 WHERE id = $1", [sid]);
+    r = await lineup("jordan", e6.id, J, { castawayIds: jStart, captainId: jStart[0] });
+    check(r.status === 200, "Episode 6 on, and jordan hasn't watched it: his lineup and captain are still open (the game's pace)", `${r.status} ${JSON.stringify(r.body)}`);
+    r = await as.jordan.call("POST", `/api/seasons/${sid}/lock-in`, { episode: 6 });
+    check(r.status === 200, "  he locks in to watch it", `${r.status} ${JSON.stringify(r.body)}`);
     r = await lineup("jordan", e6.id, J, { castawayIds: jStart, captainId: jStart[1] });
-    check(r.status === 400 && /locked/.test(JSON.stringify(r.body)), "Episode 6 on: jordan's captain change refused with his lineup (400)", `${r.status} ${JSON.stringify(r.body)}`);
+    check(r.status === 400 && !!r.body?.error, "  and a captain change is refused with his lineup (400)", `${r.status} ${JSON.stringify(r.body)}`);
     const nameOf = (id) => st.castaways.find((c) => c.id === id).name;
     const pts = (type) => S.ActiveRosterLogic.pointsFor(st, type);
     // Who goes home: someone nobody started (so no exit's points land on a lineup).

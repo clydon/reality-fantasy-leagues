@@ -90,11 +90,12 @@ test("only a sport's game at its own pace, within its span, never a computer pla
 });
 
 /** A stand-in database: who shows sports scores, who's on their own clock on the game (synced, `behind` ms back), who's shown it. */
-const db = ({ people, shows = [], clocks = {}, taped = [], shown = [] }) => ({
+const db = ({ people, shows = [], clocks = {}, taped = [], shown = [], begun = ["g1"] }) => ({
   async query(sql, args) {
     if (/FROM league_memberships m/.test(sql)) return { rows: people.filter(([seat]) => args[1].includes(seat)).map(([seat, user]) => ({ player_id: seat, user_id: user, season_id: "season" })) };
-    if (/AS immediate/.test(sql)) return { rows: [{ immediate: shows.includes(args[0]) }] };
-    if (/FROM season_events/.test(sql)) return { rows: [{ event_id: "g1" }] };
+    // (Whether each game's score waits for them by their switches: sports/score-switch.ts scoresFor, held to a real database in score-switch.test.js.)
+    if (/ AS waits/.test(sql)) return { rows: args[2].map((event) => ({ event, waits: !shows.includes(args[0]), shown: shown.includes(args[0]) })) };
+    if (/FROM season_events/.test(sql)) return { rows: begun.map((event_id) => ({ league: "football/nfl", event_id })) };
     if (/FROM sports_places/.test(sql)) {
       const b = clocks[args[0]];
       if (b == null) return { rows: [] };
@@ -117,4 +118,7 @@ test("who keeps up: shows scores and watches none of it behind live; a seat two 
   const shared = [["ann", "u-ann"], ["ann", "u-dee"]];
   assert.deepEqual(await ask({ people: shared, shows: ["u-ann"] }), []);
   assert.deepEqual(await ask({ people: shared, shows: ["u-ann", "u-dee"] }), ["ann"]);
+  // By their switches alone: a score they hold and have had shown moves their seat by the reveal that showed it, never from here.
+  assert.deepEqual(await ask({ shows: ["u-ann"], shown: ["u-bo"] }), ["ann"], "bo holds, and has shown it");
+  assert.deepEqual(await ask({ shows: ["u-ann", "u-bo", "u-cy"], begun: [] }), [], "no game of the week begun: nobody's moved");
 });

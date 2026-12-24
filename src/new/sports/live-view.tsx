@@ -59,7 +59,7 @@ import { dayOf } from "@/lib/sports/hide";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
 import { periodOf } from "./scorebug";
-import { noteSeen, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "./scores";
+import { noteSeen, showScore, useHideSportsKnown, useNow, useScoreWaits, useShownScores } from "./scores";
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
@@ -351,9 +351,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const recordings = useSportsRecordings().data?.recordings;
   const recording = !!recordings?.some((r) => r.game === event);
   const setRecording = useSetRecording();
-  const hideAll = useHideSports();
+  const waits = useScoreWaits()({ id: event, league });
   const shownSet = useShownScores();
-  const hidden = recording || (hideAll && !shownSet.has(event));
+  const hidden = recording || (waits && !shownSet.has(event));
   const key = clockKey(league, event);
   // Opened to answer a call (BACKLOG 308: the game's Calls row, the score not held): live, unless you've a clock of your own on it.
   const [kept, setKept] = useState<GameClock | null>(() => readClock(key) ?? (openLive && !hidden ? live() : null));

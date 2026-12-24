@@ -77,7 +77,8 @@ export const HOME_READS: Readonly<Record<string, number>> = {
   "matchup-game": 1,
   "league-art": 1,
   "listings-week": 1,
-  profile: 1,
+  // 2: a league's, a season's or a game's own switch for its scores (hide.ts OwnSwitches): one kept from before would draw what that hides.
+  profile: 2,
   "team-pictures": 1,
 };
 

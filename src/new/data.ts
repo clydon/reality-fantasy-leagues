@@ -448,9 +448,9 @@ const HOME_KEY = ["new-design", "home"] as const;
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
 /** What came with the home read for Channels' first paint that no other read of the page's says: the real game each of my sports games is on, and
- *  whether I hold scores. Used till those reads are in. */
+ *  when my scores show. Used till those reads are in. */
 const FIRST_SPORT = ["new-design", "first-sport"] as const;
-export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "holds">>(FIRST_SPORT);
+export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "scores">>(FIRST_SPORT);
 
 /**
  * The home read. On Channels, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
@@ -468,7 +468,7 @@ async function readHome(client: QueryClient, hub: string | null | undefined): Pr
     put(["sports-schedule", first.from, first.leagues.join(), first.to], first.week, first.fresh);
     for (const n of first.nows) put(["league-now", n.league], n);
     put(["team-pictures"], first.pictures);
-    client.setQueryData(FIRST_SPORT, { on: first.on, holds: first.holds });
+    client.setQueryData(FIRST_SPORT, { on: first.on, scores: first.scores });
   }
   return home;
 }

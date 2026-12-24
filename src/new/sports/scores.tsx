@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Eye } from "lucide-react";
 import { useProfile, useSportsHeld, useSportsRecordings } from "../data";
 import { toast } from "../ui/toast";
@@ -219,15 +219,54 @@ export function useNow(): number {
   return now;
 }
 
-/** Whether you hide sports scores (Settings' Sports scores too; off by default). Hidden until the profile read answers: reading it
- *  as off for that moment drew a result someone hides on every sports screen (the hub's strip, the team sheet, a league's page;
- *  BACKLOG 254 k), so the safe side is the default and a shown result arrives a moment later. A failed read falls back to off. */
-export function useHideSports(enabled = true): boolean {
+// When a score shows for you: your switches (Settings' Hide sports scores, and a league's, a team's season's or one game's own, which go first), by
+// one rule (lib/sports/hide.ts scoreWaits), read here and nowhere else on the phone. What a screen asks:
+//   one game's score        useGameScore, useGameScores (whether it's held now: shown, aged out, as if live and your own clock too), or, where only
+//                           the switches count, useScoreWaits
+//   what adds games up      useHideSports(league), useSumsWait: a record, a table, a season's numbers; a team's own page, useTeamWaits
+//   a season alone          useSeasonWaits (the guide's cards, which don't know their game)
+//   the switch in Settings  useAccountHides, for the row that says it
+// tests/score-switch.test.js lists who asks which: a screen that draws a score, or a sum of them, belongs on it.
+
+/** Until the profile read answers, or if it fails: every score waits. Reading it as off for that moment drew a result someone hides on every sports
+ *  screen (the hub's strip, the team sheet, a league's page; BACKLOG 254 k), so the safe side is the default and a shown result arrives a moment later. */
+const UNKNOWN: ScoreSwitch = { hides: true, own: NO_OWN };
+function useScoreSwitch(enabled = true): ScoreSwitch {
   const p = useProfile(enabled);
-  return p.isFetched ? (p.data?.hideSportsScores ?? true) : true;
+  return useMemo(() => (p.isFetched && p.data ? { hides: p.data.hideSportsScores, own: p.data.ownScores ?? NO_OWN } : UNKNOWN), [p.isFetched, p.data]);
 }
 
-/** Whether Hide sports scores is known yet (the profile read has answered, or failed). Until then a screen can't tell whether to
+/** Whether Settings' Hide sports scores is on: only for saying so. */
+export const useAccountHides = (): boolean => useScoreSwitch().hides;
+
+/** Whether a game's score waits for you by your switches alone, before what you've shown or seen (`id` null: a league's games in general). */
+export function useScoreWaits(enabled = true): (g: { id: string | null; league: string | null }) => boolean {
+  const s = useScoreSwitch(enabled);
+  return useCallback((g) => scoreWaits(s, g), [s]);
+}
+
+/** Whether a team's own page waits for you (hide.ts teamWaits). */
+export const useTeamWaits = (league: string, games: { id: string; at: string | null }[]): boolean => teamWaits(useScoreSwitch(), league, games);
+
+/** Whether a sport's season's scores wait for you, where the season is all that's known. */
+export function useSeasonWaits(enabled = true): (x: { seasonId: string; league: string | null }) => boolean {
+  const s = useScoreSwitch(enabled);
+  return useCallback((x) => seasonWaits(s, x), [s]);
+}
+
+/** Whether what adds a league's games up waits for you (a record, a table), asked of several leagues. The games you've shown and each league's window
+ *  are only asked for where a game has a switch of its own. */
+export function useSumsWait(enabled = true): (league: string | null) => boolean {
+  const s = useScoreSwitch(enabled);
+  const some = enabled && Object.values(s.own.leagues).some((l) => Object.values(l.games).some((g) => g.waits));
+  const shown = useShownScores(some);
+  const windows = useSportsHeld(some).data?.windows;
+  return useCallback((league) => sumsWait(s, league, { shown, windowFrom: league && windows?.[league] ? Date.parse(windows[league]) : null }), [s, shown, windows]);
+}
+/** The same, of one league. */
+export const useHideSports = (league: string | null, enabled = true): boolean => useSumsWait(enabled)(league);
+
+/** Whether your switches are known yet (the profile read has answered, or failed). Until then a screen can't tell whether to
  *  hide, so it must neither show a result nor count one as seen (a live row's "watching it here is seeing it" would otherwise mark
  *  a hidden game seen in the moment before the setting arrives: the Scores tab's check, 2026-11-22). */
 export function useHideSportsKnown(): boolean {
@@ -244,7 +283,7 @@ export function useShownScores(enabled = true): Set<string> {
 }
 
 export { begun, clockOf, dayOf, gameWords, isOn, isOver, type GameMoment } from "@/lib/sports/hide";
-import { gameScoreFor, type GameMoment, type GameScore as Score } from "@/lib/sports/hide";
+import { gameScoreFor, NO_OWN, scoreWaits, seasonWaits, sumsWait, teamWaits, type GameMoment, type GameScore as Score, type ScoreSwitch } from "@/lib/sports/hide";
 
 /**
  * A game's words for you, with its Show the score. Held (not `open`) when: you hide sports scores; you're watching it as if live
@@ -265,7 +304,7 @@ export function useGameScores(enabled = true): (g: GameMoment | null) => GameSco
 
 type GameScore = Score<Left>;
 type ScoreRules = {
-  hidden: boolean;
+  switches: ScoreSwitch;
   shownSet: Set<string>;
   places: ReturnType<typeof useLeftPlaces>;
   recordings: { game: string }[] | undefined;
@@ -278,7 +317,7 @@ function useScoreRules(enabled = true): ScoreRules {
   // A game you're watching as if live (the design round's step 7) says only when it started, everywhere, whatever else is on,
   // until you've watched it. `enabled` false (nothing of yours a sport: the hub's league cards): none of its reads asked.
   const held = useSportsHeld(enabled);
-  return { hidden: useHideSports(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
+  return { switches: useScoreSwitch(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
 }
 
 /**
@@ -299,9 +338,9 @@ export function useHeldFrom(games: GameMoment[]): { from: string | null; known: 
 
 /** The shield's rule (hide.ts gameScoreFor): held only inside its league's hold window (hold.ts: a weekly league's current week, a
  *  daily league's latest day), and with holding off, nothing held but your own clock's. */
-function gameScoreOf(g: GameMoment | null, { hidden, shownSet, places, recordings, windows }: ScoreRules): GameScore {
+function gameScoreOf(g: GameMoment | null, { switches, shownSet, places, recordings, windows }: ScoreRules): GameScore {
   const w = g?.league ? windows?.[g.league] : undefined;
-  return gameScoreFor(g, { hidden, shown: !!g && shownSet.has(g.id), recording: !!g && !!recordings?.some((r) => r.game === g.id), place: g ? (places[g.id] ?? null) : null, windowFrom: w ? Date.parse(w) : null });
+  return gameScoreFor(g, { hidden: scoreWaits(switches, g ?? { id: null, league: null }), shown: !!g && shownSet.has(g.id), recording: !!g && !!recordings?.some((r) => r.game === g.id), place: g ? (places[g.id] ?? null) : null, windowFrom: w ? Date.parse(w) : null });
 }
 
 /**

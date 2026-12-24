@@ -224,6 +224,11 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   (`momentsFrom`), the bell and an own-pace seat (places.ts `behindOn`, `momentsOn`). The watch along writes no place while Welcome back is up.
 - **A final for someone behind on it** is kept with `safe.wait` (its games, and 9 AM the next morning on their clock) and never pushed as it ends:
   notify-prefs.ts leaves it out till they've caught up (`waitedAt`), and game-pushes.ts `pushWaited` says it once in the morning.
+- **Whether a score waits for somebody is asked in one place** (BACKLOG 902). On the phone, scores.tsx: `useGameScore` for a game, `useHideSports(league)`
+  for what adds games up (a record, a table), and never `hideSportsScores` off the profile. On the server, sports/score-switch.ts: `seesScores` for a push,
+  `scoresFor` for a list, `scoresWait` in SQL, and never `hide_sports_scores`. A switch of somebody's own on a league, a team's season or one game
+  (`show_follows.results`) goes before the account's, the smallest first. tests/score-switch.test.js names everybody who asks and fails on a new one;
+  check-score-switch.js walks one person through all four settings.
 - **A read a phone keeps** (kept-pages.ts) whose answer changes shape moves its number up: tests/kept-shapes.test.js fails till it does. What was kept
   goes on every phone when something is hidden again: 0493 for marks and shown scores, 0496 for a game taken to your own clock behind live.
 - **People are named, counted and listed by people-named.ts** at any size: `someNamed` in a sentence, `rowsShown` for a folded list, `SkipDots` where it

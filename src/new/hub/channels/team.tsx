@@ -4,7 +4,7 @@
 // once it's on, the score takes its place, only if it's been asked for; after, the same, and the next one. A league's: its week, what's on.
 // The bar and the fifth line are every channel's (channels.tsx).
 import { memo, useEffect, useRef, useState } from "react";
-import { ChevronRight, Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 import { clockWords, scoredWords, theTeam, type Match, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
 import { cap } from "@/lib/hub/words";
 import { hourOf } from "../../clock";
@@ -14,7 +14,6 @@ import { teamBg } from "@/lib/sports/team-badge";
 import { showScores, unshowScore } from "../../sports/scores";
 import { BusyBits, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
-import { Enter } from "./enter";
 import { useOnScreen } from "./parts";
 import { TeamMarkAt } from "./team-picture";
 
@@ -61,12 +60,12 @@ function useScored(m: Match, t: Told | null) {
   return { flash, gone: () => setFlash(null) };
 }
 
-export const SportSays = memo(function SportSays({ c, hold, enter }: { c: SportChannel; /** The page stays on this channel, whatever showing a score changes. */ hold: () => void; enter: () => void }) {
-  if (c.kind === "team") return c.match ? <TeamSays c={c} m={c.match} hold={hold} enter={enter} /> : <Coming />;
+export const SportSays = memo(function SportSays({ c, hold }: { c: SportChannel; /** The page stays on this channel, whatever showing a score changes. */ hold: () => void }) {
+  if (c.kind === "team") return c.match ? <TeamSays c={c} m={c.match} hold={hold} /> : <Coming />;
   return (
     <span className="flex min-h-11 items-center justify-between gap-3">
       <span className="min-w-0">
-        <Head c={c} enter={enter} text={c.head} />
+        <Head text={c.head} />
         {c.under && <span className="mt-0.5 block text-row text-white/85">{c.under}</span>}
       </span>
       {c.held.length > 0 && <ShowScore ids={c.held} league={c.league} hold={hold} />}
@@ -74,17 +73,16 @@ export const SportSays = memo(function SportSays({ c, hold, enter }: { c: SportC
   );
 });
 
-/** How it stands, and the way into it, as a show's line is. */
-function Head({ c, enter, text, live, before }: { c: SportChannel; enter: () => void; text: string; live?: boolean; /** Said first to a screen reader. */ before?: string }) {
+/** How it stands, as a show's line has it. */
+function Head({ text, live, before }: { text: string; live?: boolean; /** Said first to a screen reader. */ before?: string }) {
   return (
-    <Enter c={c} enter={enter} className="-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 py-2.5">
+    <span className="-mb-2.5 -mt-2 flex min-h-11 items-center py-2.5">
       <b data-says className="ch-says tabular-nums">
         {live && <i aria-hidden className="ch-blink mr-2 inline-block size-2.5 rounded-full bg-live align-middle" />}
         {before && <span className="sr-only">{before}, </span>}
         {text}
       </b>
-      <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
-    </Enter>
+    </span>
   );
 }
 
@@ -101,7 +99,7 @@ const Coming = () => (
   </span>
 );
 
-function TeamSays({ c, m, hold, enter }: { c: TeamChannel; m: Match; hold: () => void; enter: () => void }) {
+function TeamSays({ c, m, hold }: { c: TeamChannel; m: Match; hold: () => void }) {
   const t = useTold(m);
   const { flash, gone } = useScored(m, t);
   const shows = t && t.away != null && t.home != null;
@@ -134,7 +132,7 @@ function TeamSays({ c, m, hold, enter }: { c: TeamChannel; m: Match; hold: () =>
       )}
       <span className="flex min-h-11 items-center justify-between gap-3">
         <span className="min-w-0">
-          <Head c={c} enter={enter} text={head} live={m.moment === "on" && !ended} before={m.moment === "pre" && !m.tbd ? hourOf(m.at) : undefined} />
+          <Head text={head} live={m.moment === "on" && !ended} before={m.moment === "pre" && !m.tbd ? hourOf(m.at) : undefined} />
           {c.under && <span className="mt-0.5 block text-row text-white/85">{c.under}</span>}
         </span>
         {m.moment !== "pre" && !m.told && !m.waiting && <ShowScore ids={[m.id]} league={m.league} hold={hold} />}

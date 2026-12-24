@@ -6,7 +6,7 @@ import { Avatar } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { openWatching } from "../watching/sheets";
 import { TeamMark, WeekRow } from "./parts";
-import { clockOf, useGameScore, useHideSports } from "./scores";
+import { clockOf, useGameScore, useGameScores, useScoreWaits } from "./scores";
 import { openSports } from "./sheets";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 
@@ -22,7 +22,12 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
   const teams = useMemo(() => listed ?? [], [listed]);
   const also = [...new Set(teams.map((t) => t.league))];
   const week = useSportsWeek(null, also);
-  const hidden = useHideSports();
+  // The leagues on this week's list whose scores wait for you (before it's in, whether any league's do).
+  const waits = useScoreWaits();
+  const leagues = new Map((week.data?.days ?? []).flatMap((d) => d.games.map((g) => [g.league, g.leagueName] as const)));
+  const quiet = [...leagues].filter(([l]) => waits({ id: null, league: l })).map(([, name]) => name);
+  const hidden = leagues.size ? quiet.length > 0 : waits({ id: null, league: null });
+  const scores = useGameScores();
   const [league, setLeague] = useState<{ day: string; label: string; league: string; games: WeekGame[] } | null>(null);
   const ours = useMemo(() => new Map(teams.map((t) => [`${t.league}|${t.id}`, t])), [teams]);
   const days = useMemo(
@@ -49,7 +54,7 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
     <div data-sports-guide>
       {hidden && (
         <p className="mb-1 px-4 text-detail text-muted-foreground" data-scores-hidden>
-          Scores hidden: a game that&rsquo;s begun says only when it started.
+          {quiet.length < leagues.size ? `${quiet.join(", ")} scores hidden` : "Scores hidden"}: a game that&rsquo;s begun says only when it started.
         </p>
       )}
       {week.isLoading && <p className="px-4 py-6 text-detail text-muted-foreground">Loading this week&rsquo;s games…</p>}
@@ -59,7 +64,8 @@ export function SportsGuide({ couchId }: { couchId: string | null }) {
         <div role="tablist" aria-label="This week's games" className="mx-4 mt-3 grid grid-cols-7 gap-1">
           {days.map((d, i) => {
             const on = i === sel;
-            const live = d.mine.some((g) => g.state === "in");
+            // (Never for one that's held: the light going out as it ended would say it had.)
+            const live = d.mine.some((g) => g.state === "in" && scores(g).open);
             const date = new Date(`${d.day}T12:00:00`);
             return (
               <button

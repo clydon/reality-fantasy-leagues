@@ -33,7 +33,7 @@ import { hourOf } from "../../clock";
 import { useMinute } from "../guide";
 import { NotesBell } from "../notes";
 import "./channels.css";
-import { EASE, Face, Faces, Fit, inTwo, OnScreen, sized, SinceProvider, Steps, useOnScreen, useSince } from "./parts";
+import { EASE, Face, Faces, Fit, OnScreen, sized, SinceProvider, Steps, useOnScreen, useSince } from "./parts";
 import { NightSheet, useNight, type Night } from "./night";
 import { Envelope, LeaveSheet, ReadSheet, type Leaving } from "./notes";
 import { Row } from "./row";
@@ -41,7 +41,8 @@ import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
-import { isShort, Lights, Pictures, useNamesAhead } from "./stage";
+import { inTwo } from "./shares";
+import { Door, isShort, Lights, Pictures, useNamesAhead } from "./stage";
 import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
@@ -178,20 +179,25 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
     <SinceProvider h={h}>
       <div data-channels={nameOf(on)}>
         {/* Swept sideways anywhere above the row, it's on to the next show. */}
-        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] touch-pan-y touch-pinch-zoom flex-col text-white">
+        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className="dark relative isolate flex min-h-[max(600px,calc(100svh-46px))] touch-pan-y touch-pinch-zoom flex-col text-white">
           <Lights chans={drawn} />
           <Pictures chans={drawn} on={on.id} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
           <Top you={h.you} couch={couch} many={home.couches.length > 1} due={h.dueCount} yellow={!!on.act?.due} onStart={onStart} />
-          {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
+          {on.kind === "league" && on.games.length ? <BandLinks c={on} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
           <p role="status" className="sr-only">
             {moved ? [fullOf(on), on.kind === "team" && on.match?.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
           </p>
-          <div className="pointer-events-none relative min-h-0 flex-1 overflow-x-clip">
+          {/* Each one's button at the top, under its name, and its words at the foot. All in one place, as tall as the stage has over the row: taller only where the two
+              don't fit it (text at twice its size), so nothing's ever over the button. */}
+          <div className="pointer-events-none relative grid flex-1 overflow-x-clip">
             {drawn.map((x) => (
-              <Panel key={x.id} c={x} on={x.id === on.id} opening={!moved && x.id === opened} h={h} says={says} stepped={stepped?.id === x.id ? stepped : null} still={still && x.id === on.id} enter={enter} open={setWho} hold={hold} seen={seen} couchId={couchId} leave={setLeaving} go={go} asking={asking} onNight={setNight} read={setReading} />
+              <div key={x.id} className="flex min-w-0 flex-col justify-between [grid-area:1/1]">
+                <Door c={x} on={x.id === on.id} enter={enter} />
+                <Panel c={x} on={x.id === on.id} opening={!moved && x.id === opened} h={h} says={says} stepped={stepped?.id === x.id ? stepped : null} still={still && x.id === on.id} open={setWho} hold={hold} seen={seen} couchId={couchId} leave={setLeaving} go={go} asking={asking} onNight={setNight} read={setReading} />
+              </div>
             ))}
           </div>
           <Row row={row} here={here} finished={h.finished} i={i} heading={ahead} go={go} enter={enter} onShelf={onShelf} />
@@ -213,19 +219,19 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
 });
 
 /** What one channel says, standing on the row. Those beside the one on screen are drawn too, out of sight and out of reach, so a thumb finds them there. */
-const Panel = memo(function Panel({ c, on, opening, h, says, stepped, still, enter, open, hold, seen, couchId, leave, go, asking, onNight, read }: { c: Chan; on: boolean; /** The one the page opened on: whatever's new is still on its way to it. */ opening: boolean; h: Hub; says: RefObject<HTMLDivElement | null>; stepped: Stepped | null; still: boolean; enter: () => void; open: (id: string) => void; hold: () => void; seen: (w: Watch, n: number) => void; couchId: string | null; leave: (x: Leaving) => void; go: (id: string) => void; asking: Asking; onNight: (x: Night) => void; read: (x: Note) => void }) {
+const Panel = memo(function Panel({ c, on, opening, h, says, stepped, still, open, hold, seen, couchId, leave, go, asking, onNight, read }: { c: Chan; on: boolean; /** The one the page opened on: whatever's new is still on its way to it. */ opening: boolean; h: Hub; says: RefObject<HTMLDivElement | null>; stepped: Stepped | null; still: boolean; open: (id: string) => void; hold: () => void; seen: (w: Watch, n: number) => void; couchId: string | null; leave: (x: Leaving) => void; go: (id: string) => void; asking: Asking; onNight: (x: Night) => void; read: (x: Note) => void }) {
   return (
     <OnScreen.Provider value={on}>
-      <div data-part="words" data-of={c.id} {...(on ? { "data-channel": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className={`absolute inset-x-0 bottom-0 will-change-[transform,opacity] ${on ? "[&_a]:pointer-events-auto [&_button]:pointer-events-auto" : ""}`}>
+      <div data-part="words" data-of={c.id} {...(on ? { "data-channel": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className={`relative will-change-[transform,opacity] ${on ? "[&_a]:pointer-events-auto [&_button]:pointer-events-auto" : ""}`}>
         <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
         <div className="px-4">
           {isShow(c) ? (
             <div ref={on ? says : undefined}>
-              <Says c={c} enter={enter} />
+              <Says c={c} />
               <Where h={h} c={c} open={open} stepped={stepped} />
             </div>
           ) : (
-            <SportSays c={c} hold={hold} enter={enter} />
+            <SportSays c={c} hold={hold} />
           )}
           <Do c={c} seen={seen} couchId={couchId} leave={leave} />
         </div>
@@ -429,13 +435,13 @@ export function ChannelsLoading() {
 /** Whether my game's place was still to come when this channel was put up: its room stays held, so its landing moves nothing. */
 const useHeld = (c: Chan) => useState(c.waits)[0];
 
-const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void }) {
+const Says = memo(function Says({ c }: { c: Channel }) {
   const held = useHeld(c) && !!c.act;
   // A season won is no ordinary day: it's said as a title.
   const won = c.act?.kind === "end" && c.won;
   return (
     <>
-      <Enter c={c} enter={enter} className={`-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 ${won ? "py-1.5" : "py-2.5"}`}>
+      <span className={`-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 ${won ? "py-1.5" : "py-2.5"}`}>
         {c.live && (
           <span className="type-caption mr-1 flex items-center gap-1.5 bg-live py-1.5 pl-2 pr-4 text-body-small text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
             <i aria-hidden className="ch-blink size-1.5 rounded-full bg-current" />
@@ -443,7 +449,7 @@ const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void })
           </span>
         )}
         <b data-says className={won ? "mb-1.5 block min-w-0 flex-1" : "ch-says"}>
-          {/* Whole at any length: a long game's name takes a second line before it's small (a short phone has no room for one), and its slant stays clear of the arrow. */}
+          {/* Whole at any length: a long game's name takes a second line before it's small (a short phone has no room for one). */}
           {won
             ? inTwo(c.head, isShort() ? 99 : 21).map((l) => (
                 <span key={l} className="type-title mr-3 block">
@@ -452,8 +458,7 @@ const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void })
               ))
             : c.head}
         </b>
-        <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
-      </Enter>
+      </span>
       {(c.under || held) && <span className="relative mt-0.5 block min-h-[1.5em] text-row text-white/85">{c.under}</span>}
     </>
   );

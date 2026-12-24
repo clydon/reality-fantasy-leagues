@@ -190,7 +190,7 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
   const own = useOwnCalls(league, team ? [team.id] : [], !!team).data;
   const [calling, setCalling] = useState(false);
   // The record is a result: held while you hide sports scores (as the season call's row held it).
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   const scores = useGameScores();
   const season = team ? (own?.schedules[team.id] ?? []) : [];
   const toGo = season.filter((x) => !x.result && !x.off && (!x.at || Date.parse(x.at) > now)).length;

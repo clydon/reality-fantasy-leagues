@@ -4,7 +4,6 @@ import { copyState } from "@/lib/game/copy-state.js";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "../auth-helpers";
 import { pool } from "../db";
-import { immediateOn } from "../guard";
 import { readyLeague } from "../league-read";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
@@ -26,13 +25,14 @@ import { liveLines, keyOf, type LiveRow } from "./live-lines";
 import { behindOn, momentsOn, waitsFor } from "./places";
 import { periodEndAt } from "@/lib/sports/moment-table";
 import { gameOf, resultForGame, type ResultGame, type SportResult } from "./results";
+import { seesScores } from "./score-switch";
 import type { SportsProvider } from "./types";
 
 // The push and the bell's line at a sports game of picks' final (lane 6, BACKLOG 590 (a); the words: src/lib/sports/game-push.ts; the
 // table in docs/design-round/l6-glance-spec.md): one at a Call it's final, one at a week's last final, from the hourly sports job
 // (matchup.ts refreshSportsEvents, after the finals are kept). A game whose span is one week (or one game) is told once its every game
-// is final and graded: each player hears their own result if they see sports scores (user_settings.hide_sports_scores off, or the
-// season's own choice) or have shown every game it rests on (sports_shown), else the held line ("Results ready: Week 12 picks"),
+// is final and graded: each player hears their own result if every game it rests on is theirs to see (score-switch.ts seesScores: its score doesn't wait
+// by their switches, or they've had it shown), else the held line ("Results ready: Week 12 picks"),
 // which their bell turns into the result once they show those games (notify-prefs.ts readNotes, the notice's `safe.events`); a
 // second push never comes (the key). Watchers and anyone catching up hear nothing (but a season game's seat behind at
 // its own pace: tellWeek). Only games whose last final is within LOOK_MS,
@@ -192,8 +192,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         const matchup = g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "your game";
         const kind = /^[^·,]+/.exec(String(r.league_name ?? ""))?.[0].trim() || "Betting pool";
         const said = bankPush({ game: `the ${kind} on ${matchup}`, start: bank.start, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you, points: s.points })) });
-        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
-        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        const sees = await seesScores(m.user_id, r.league as string, ids, db);
         words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
         continue;
       }
@@ -206,8 +205,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         const kind = /^[^·,]+/.exec(String(r.league_name ?? ""))?.[0].trim() || "Your picks";
         const said = finalPush({ shape: "week", week: `${kind} on ${matchup}`, right: several.filter((p) => p.outcome === "right").length, of: several.length, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
         if (!said) continue;
-        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
-        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        const sees = await seesScores(m.user_id, r.league as string, ids, db);
         words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
         continue;
       }
@@ -216,8 +214,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         const on = /·\s*(.+)$/.exec(String(r.league_name ?? ""))?.[1]?.trim();
         const said = finalPush({ shape: "week", week: on ? `the ${on} bracket` : "your bracket", right: result.bracket.right, of: result.bracket.decided, seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })) });
         if (!said) continue;
-        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
-        const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+        const sees = await seesScores(m.user_id, r.league as string, ids, db);
         words.set(m.user_id, { ...said.result, next: `/show/${r.season_id}/game/${r.league_id}`, tag: `sportsdone-${r.league_id}-${from}`, key, seasonId: r.season_id, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
         continue;
       }
@@ -239,8 +236,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
       };
       const said = finalPush(input);
       if (!said) continue;
-      const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
-      const sees = (await immediateOn(m.user_id, r.season_id, db)) || shown.rows.length === ids.length;
+      const sees = await seesScores(m.user_id, r.league as string, ids, db);
       words.set(m.user_id, {
         ...said.result,
         next: `/show/${r.season_id}/game/${r.league_id}`,
@@ -340,8 +336,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
       words.set(m.user_id, { ...base, spoils: ep, safe: { ...said.held, ...(wait ? { wait } : {}) }, pushSafe: true, ...(wait ? { bellOnly: true } : {}) });
       continue;
     }
-    const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
-    const sees = (await immediateOn(m.user_id, r.season_id as string, db)) || shown.rows.length === ids.length;
+    const sees = await seesScores(m.user_id, r.league as string, ids, db);
     words.set(m.user_id, { ...base, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
   }
   if (!words.size) return { games: 0, told: 0 };
@@ -416,10 +411,7 @@ async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; 
     if (!got || !paid) continue;
     const g = gameOf(ids[0], got.events.at.get(ids[0]) ?? null, got.events.raw.get(ids[0]), names);
     const game = g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : (r.league_name as string);
-    const sees = async () => {
-      const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [m.user_id, ids]);
-      return (await immediateOn(m.user_id, r.season_id as string, db)) || shown.rows.length === ids.length;
-    };
+    const sees = () => seesScores(m.user_id, r.league as string, ids, db);
     const base = { next: `/show/${r.season_id}/game/${r.league_id}`, seasonId: r.season_id as string };
     if (o.final) {
       // Every pay settled (the final's too) before the final line; else the next run.
@@ -602,8 +594,7 @@ export async function pushCallsSettled(opts: { now?: Date; only?: string[]; prov
         if (a.question !== c.q || v !== c.answer || words.has(a.user_id) || leftOutOfBroadcasts(state, a.player_id)) continue;
         const key = `sportscall:${r.league_id}:${ep}:${c.q}`;
         if ((await db.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [a.user_id, key])).rows.length) continue;
-        const shown = await db.query("SELECT event_id FROM sports_shown WHERE user_id = $1 AND event_id = ANY($2::text[])", [a.user_id, ids]);
-        if (!((await immediateOn(a.user_id, r.season_id as string, db)) || shown.rows.length === ids.length)) continue;
+        if (!(await seesScores(a.user_id, r.league as string, ids, db))) continue;
         // Behind live on your own clock: kept till your clock reaches the moment it came true (unread: now, when it was told).
         const yours = (await momentsOn(a.user_id, ids, Date.now(), db)).get(ids[0]);
         const until = yours ? (c.at ?? Date.now()) : null;

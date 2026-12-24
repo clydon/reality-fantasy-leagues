@@ -51,6 +51,9 @@ async function hostForBots(client: PoolClient, leagueId: string, state: LeagueSt
   if (!("episode" in w)) console.error(`[bots] a bot couldn't write Episode ${turn.n}'s card in ${leagueId}: ${w.error}`);
 }
 
+/** A room no stake comes near: a round number, never the largest there is (the wallet halves its way down from it). */
+const WIDE = 1_000_000_000;
+
 /**
  * Whether computer players have something waiting that no write has prompted (league-read.ts readyLeague takes the league's lock
  * for it, as it does for a bot's waiting pick): a turn to host whose card is open and unwritten, or answers due now (a window the
@@ -65,7 +68,7 @@ export async function botsDue(db: Pool | PoolClient, leagueId: string, state: Le
   const { rows } = await db.query("SELECT player_id, question, episode FROM game_answers WHERE league_id = $1", [leagueId]);
   const stored = rows.map((r) => ({ playerId: r.player_id as string, question: r.question as string, episode: r.episode as number }));
   // A staked one counted as if its room were wide open: whether it's due, not what it stakes (the write reads the real room).
-  const wide = new Map(bots.map((pid) => [`${pid}|live`, { points: Number.MAX_SAFE_INTEGER, held: new Map<string, number>() }]));
+  const wide = new Map(bots.map((pid) => [`${pid}|live`, { points: WIDE, held: new Map<string, number>() }]));
   const finale = await finaleFor(db, leagueId, state, now);
   if (Bots.answers(state, stored, { now, rooms: wide, finale }).length > 0) return true;
   // The server's facts read only while a question from them is still to answer, open (the review: never on every read), and on a

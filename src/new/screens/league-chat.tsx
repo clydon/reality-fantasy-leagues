@@ -10,7 +10,7 @@
 // Where a message goes is shown before Send: in a thread, that game; in All while a couch game is on, its About chip (on by default,
 // × for the room); otherwise the room.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Eye, MessageCircle, Plus, X } from "lucide-react";
 import { roomEarlier, useCurrentCouch, useHome, useLeagueRoom, useRoomActions, useSportsRecordings, type HeldGame, type RoomLine, type RoomThread, type WeekGame } from "../data";
@@ -20,7 +20,7 @@ import { GifSheet } from "../ui/gif-sheet";
 import { Btn, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { begun, isOn, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { begun, isOn, showScore, useHideSportsKnown, useNow, useScoreWaits, useShownScores } from "../sports/scores";
 import { useLeagueWeek } from "../sports/sheets";
 import { heldNames } from "@/lib/game/said";
 import type { LeagueNow } from "@/lib/sports/league-now";
@@ -95,7 +95,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const { teams } = useTableTeams(league);
   const known = useHideSportsKnown();
-  const hide = useHideSports();
+  const waitsOn = useScoreWaits();
   const shown = useShownScores();
   const recordings = useSportsRecordings().data?.recordings;
   const now = useNow();
@@ -115,18 +115,16 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
 
   // Hidden for you: a game whose score you hide (and haven't shown), or one you're watching as if live.
   const recorded = useMemo(() => new Set((recordings ?? []).map((r) => r.game)), [recordings]);
-  const hiddenGame = (event: string) => !known || (hide && !shown.has(event)) || recorded.has(event);
+  const hiddenGame = useCallback((event: string) => !known || (waitsOn({ id: event, league }) && !shown.has(event)) || recorded.has(event), [known, waitsOn, league, shown, recorded]);
   const me = data?.you.userId ?? home?.user.id ?? "";
   // The games whose talk waits for you, the server's word.
   const held = useMemo(() => data?.held ?? [], [data]);
 
   // The couch's teams' games this week, and every game with talk lately: the threads.
   const couchTeams = useMemo(() => new Set(teams.map((t) => t.id)), [teams]);
-  const hiddenSet = useMemo(() => ({ hide: !known || hide, shown, recorded }), [known, hide, shown, recorded]);
   const threads = useMemo(() => {
-    const isHidden = (id: string) => (hiddenSet.hide && !hiddenSet.shown.has(id)) || hiddenSet.recorded.has(id);
     // On now: its state for someone shown it; for someone hiding it, the clock alone.
-    const onNow = (g: WeekGame) => isOn(g, isHidden(g.id), now);
+    const onNow = (g: WeekGame) => isOn(g, hiddenGame(g.id), now);
     const byId = new Map<string, Thread>();
     for (const g of week.games) {
       if (!g.sides.some((s) => couchTeams.has(s.id)) || (g.called && g.called !== "suspended")) continue;
@@ -153,7 +151,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
       byId.set(h.event, { event: h.event, name: g ? gameName(g) : (h.name ?? "A game"), at: g?.at ?? h.at, live: !!g && onNow(g), started: true, last: at });
     }
     return [...byId.values()].sort((a, b) => Number(b.live) - Number(a.live) || b.last - a.last || Date.parse(a.at ?? "") - Date.parse(b.at ?? ""));
-  }, [week.games, couchTeams, all, held, now, hiddenSet]);
+  }, [week.games, couchTeams, all, held, now, hiddenGame]);
   const threadOf = (event: string | null) => (event ? threads.find((t) => t.event === event) : undefined);
   const picked = threadOf(thread) ?? (thread ? { event: thread, name: all.find((m) => m.event === thread)?.eventName ?? held.find((h) => h.event === thread)?.name ?? "This game", at: null, live: false, started: false, last: 0 } : undefined);
   const liveCouch = threads.find((t) => t.live && week.games.some((g) => g.id === t.event));
