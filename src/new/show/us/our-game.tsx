@@ -29,7 +29,7 @@ export function OurGame({ show, g, name, me, ep, href, nameFor, says }: { show: 
   const stands = says ?? (l && (apartFrom(l.fact, g.table) ?? apart() ?? l.fact));
   const go = <ChevronRight className="mt-[3px] size-4 flex-none text-muted-foreground" aria-hidden />;
   return (
-    <NavLink href={href} data-our-game={g.leagueId} className="nd-press block w-full border-t border-border px-3.5 py-2.5 text-left first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+    <NavLink id={`game-${g.leagueId}`} href={href} data-our-game={g.leagueId} className="nd-press block w-full border-t border-border px-3.5 py-2.5 text-left first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
       {/* On one line where they fit, how it stands under the name where they don't. */}
       <span className={`flex items-start gap-2 ${people.length ? "" : "min-h-9 items-center"}`}>
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
