@@ -135,6 +135,10 @@ function among(points: number, all: number[]): string | null {
   return `${level > 1 ? "Tied " : ""}${nth(all.filter((x) => x > points).length + 1)} of ${all.length}`;
 }
 
+/** A game somebody can be in: on a team, or picked. A sheet of questions has nobody on it, and a team game nobody till it's drafted ("On nobody's team" of
+ *  either was no news). */
+export const hasPeople = (g: GameView) => g.plays?.kind === "pick" || g.table.some((r) => r.team.length > 0);
+
 export function gameRow(g: GameView, name: string, ep: (n: number) => string): GameRow {
   const c = g.cast.find((x) => same(x.name, name));
   const seats = g.table.filter((r) => !(g.solo === "public" && !r.you));

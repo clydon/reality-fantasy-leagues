@@ -21,7 +21,7 @@ import { useHeldFrom } from "../sports/scores";
 import { useLeagueWeek } from "../sports/sheets";
 import { athleteCard, type Played } from "./athlete";
 import { FaceCardSheet, type Acts, type Choose } from "./card";
-import { castCard, type From } from "./model";
+import { castCard, hasPeople, type From } from "./model";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -41,7 +41,7 @@ interface Shown {
 
 /** Your games on it that are still going, and the one you came from whatever it's done; once they're all over, those: it's what the season came to. */
 const active = (games: GameView[] | null, from?: From) => {
-  const yours = (games ?? []).filter((g) => !g.archived || g.leagueId === from?.game);
+  const yours = (games ?? []).filter((g) => hasPeople(g) && (!g.archived || g.leagueId === from?.game));
   const on = yours.filter((g) => !g.over || g.leagueId === from?.game);
   return on.some((g) => !g.over) ? on : yours;
 };

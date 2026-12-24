@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { castCard } = jiti("../src/new/face/model.ts");
+const { castCard, hasPeople } = jiti("../src/new/face/model.ts");
 const { athleteCard } = jiti("../src/new/face/athlete.ts");
 const { holdsOf } = jiti("../src/lib/stats/holds.ts");
 const { called } = jiti("../src/lib/game/cast-name.js");
@@ -134,4 +134,11 @@ test("a number the list only ranks by the game is counted on the card, its avera
   assert.deepEqual([yards.label, yards.number, yards.place], ["Yards", "300", "1st · 100 a game"]);
   assert.equal(c.counts[0].nights[0].moments[0].label, "100 rushing yards");
   assert.equal(nfl({ row: null, played: [] }).none, "Nothing of theirs in a box score this season.");
+});
+
+test("a game with nobody in it isn't on the card: questions, or a team game before its draft", () => {
+  const nobody = [seat("me", "You", true, []), seat("r", "Riley Fox", false, [])];
+  assert.equal(hasPeople(game([0, 0, 0, 0])), true);
+  assert.equal(hasPeople(game([0, 0, 0, 0], { table: nobody })), false);
+  assert.equal(hasPeople(game([0, 0, 0, 0], { table: nobody, plays: { kind: "pick", rows: {} } })), true, "a pool before its first pick: nobody's picked them yet");
 });
