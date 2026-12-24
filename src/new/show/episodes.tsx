@@ -56,7 +56,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // GIF sheet from the row, a show you play from its page.
 // A streaming season (step 14; the mock's streaming.js wEpisodes): the drop instead of this week's episode, "All 8 episodes are
 // out · Netflix", and a season you only watch from Episode 1 down, the way you'll watch it.
-// Where everyone is (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
+// Who's seen what (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
 // (the last episode they've seen, as they share it: couch/where.ts), yours lifted with "You're here"; under the list, who
 // hasn't started and who plays here without sharing where they are. Never on the desk's read-only view.
 
@@ -269,7 +269,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
 const LIFT = "-mx-2 w-[calc(100%+1rem)] rounded-[3px] border-t-transparent bg-secondary px-2";
 const mineIn = (who?: Mark[]) => !!who?.some((m) => m.you);
 
-/** Who's up to this episode: their faces (their names are the faces' label and Where everyone is's), and "You're here" on
+/** Who's up to this episode: their faces (their names are the faces' label and Who's seen what's), and "You're here" on
  *  yours (step 4's check: the names line repeated what the faces show). */
 function WhoHere({ who }: { who?: Mark[] }) {
   if (!who?.length) return null;

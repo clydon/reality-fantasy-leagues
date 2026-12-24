@@ -1,4 +1,4 @@
-// Where everyone is (src/new/couch/where.ts; the user's picks F, C and B of the 2026-11-01 mocks): how far someone is in words
+// Who's seen what (src/new/couch/where.ts; the user's picks F, C and B of the 2026-11-01 mocks): how far someone is in words
 // ("Up to Episode 5 of 7", never "On Episode 5"), what one person on the couch watches as the hub's person sheet lists it,
 // who's up to which episode on a show's Episodes tab, and the header line's faces, groups and words. Made-up home and space
 // reads, no database. Run with `npm test`.

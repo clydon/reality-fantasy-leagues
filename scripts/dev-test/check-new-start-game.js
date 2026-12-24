@@ -1,4 +1,4 @@
-// Dev-only check for Start a game that fits, Run it back, and archiving or deleting a game (docs/PLAN-new-design.md step 10
+// Dev-only check for Start a game that fits, Play it again, and archiving or deleting a game (docs/PLAN-new-design.md step 10
 // part 2b), against the dev server, on new-fixture.js's couch (alex, riley, jordan, sam on ZT Survivor 51's three linked
 // games; casey on a couch of their own) with hub-fixture.js's two finished seasons, a stand-in for TVmaze (fake-listings.js:
 // ZT Yacht Life a reality series, ZT Grand Prix a sport, ZT Love Shack a reality competition, plus ZT Late Night, a talk show
@@ -8,13 +8,13 @@
 //     series Weekly Lineup (draft the crew), both with a Prediction Sheet last (step A4 part 2: check-questions.js), a sport the draft of athletes and Survival Pool (its own word for an event), a
 //     talk show Weekly Bingo and Weekly Calls (both startable since step 12); the doesn't-fit line; who
 //     watches it; where it starts;
-//     a show that isn't a game yet, and a season that's over (with the show's next season to run it back on);
+//     a show that isn't a game yet, and a season that's over (with the show's next season to play it again on);
 //   - starting one: jordan's Weekly Lineup on ZT Survivor 51 (from Episode 6, linked into the couch's group, the couch told:
 //     three pushes, a line in Recent changes and the couch's feed, the season's results there as history so alex joins
 //     into its draft), names kept apart ("Weekly Lineup 2"), refusals (off the couch, a game that doesn't fit, one that's
 //     coming), a made series and sport playing by their season's rulebook and stored format (made-<slug>), the sport's
 //     shared draft and its pool surviving by scoring, the couch's own rules (Make it ours) reaching a new game;
-//   - Run it back: the hub's finished games and the show's next season, the same game with its name and settings;
+//   - Play it again: the hub's finished games and the show's next season, the same game with its name and settings;
 //   - pools for a competition a player made a game (Noticed: "Solo games are for curated competition
 //     shows");
 //   - archive (only its Commissioner; it stands still while Episode 6 comes in for the rest; Undo brings Episode 6 in),
@@ -243,7 +243,7 @@ function lateNight(shows) {
     check(pool1.blocked === null, "ZT Love Shack (made a game by alex): its public pool is open", `${pool1.blocked}`);
     check((await as.alex.call("GET", `/api/seasons/${yacht}/pool`)).body.blocked === "Solo games come to this kind of show later", "a series still has none");
 
-    // ---------- Run it back ----------
+    // ---------- Play it again ----------
     const show = (await pool.query("SELECT show_id FROM show_seasons WHERE id = $1", [sid])).rows[0].show_id;
     const s52 = (await pool.query(
       `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time, air_tz, episode_minutes, episode_count)
@@ -260,7 +260,7 @@ function lateNight(shows) {
     const cup50 = hub.trophies?.plaques.find((p) => p.label === "ZT Survivor 50" && p.gameName === "Outlast");
     check(cup50 && hub.again.some((a) => a.leagueId === cup50.leagueId && a.seasonId === s52 && a.label === "ZT Survivor 52"), "the trophy shelf: run ZT Survivor 50's Outlast back on Survivor 52", JSON.stringify(hub.again));
     const ao = (await opts("alex", s52, `&again=${cup50.leagueId}`)).body;
-    check(ao.again?.key === "outlast" && ao.again.label === "ZT Survivor 50" && ao.blocked === null && ao.from === 1, "Run it back: the same Outlast, from Survivor 52's first episode", JSON.stringify(ao.again));
+    check(ao.again?.key === "outlast" && ao.again.label === "ZT Survivor 50" && ao.blocked === null && ao.from === 1, "Play it again: the same Outlast, from Survivor 52's first episode", JSON.stringify(ao.again));
     const oldCup = await league(cup50.leagueId);
     r = await start("alex", s52, { game: "outlast", again: cup50.leagueId, tell: false });
     const R = await league(r.body.leagueId);

@@ -285,7 +285,7 @@ const ownName = (words: string) => {
   return w.length > 40 ? `${w.slice(0, 39).trimEnd()}…` : w || "Your own question";
 };
 const EXCLUSIVE = new Set(["who", "compete", "bets", "season"]);
-/** Where this start came from, and what it can change: the episode on now (Include it), where an own-pace game starts, Run it back's
+/** Where this start came from, and what it can change: the episode on now (Include it), where an own-pace game starts, Play it again's
  *  game, the tour's practice, the view to open on (Describe's See it). */
 export interface StartCtx {
   /** The first step's back: the sheet Start a game was opened from (start-game.tsx StartTarget.back). */
@@ -560,7 +560,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const lock0 = lockOf(g.spec, g.span, input, g.pace);
     const pace: Pace = lock0.value === "strict" ? "live" : lock0.value;
     // The setup card's sentence goes with the game, so its page's card says what its maker read (b1-title-card-critique.md P1); a
-    // game our AI or Run it back made says its own (the engine's), as its base's words may not fit it.
+    // game our AI or Play it again made says its own (the engine's), as its base's words may not fit it.
     const about = g.from === "describe" || g.from === "again" ? null : sayWhose(fitWords(say(g.base.about, input.nouns), sizeFit(gm, g.base, g.spec)), picksPlayers(g.spec) ? whoseOf(o, g.span) : null).split(/(?<=\.)\s+/)[0] || null;
     setBusy(true);
     try {
@@ -744,7 +744,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   useEffect(() => {
     if (game?.answerKey) answered.current.set(game.answerKey, game);
   }, [game]);
-  // Run it back: the old game reopened on its base's screen, on this season (where it started: a phase still to come, or the next
+  // Play it again: the old game reopened on its base's screen, on this season (where it started: a phase still to come, or the next
   // episode; to the span's next stretch, or the season's end). Adjusted while rendering, once its spec is in.
   const [againOpened, setAgainOpened] = useState(false);
   if (!againOpened && start.again && o.againSpec && o.again) {

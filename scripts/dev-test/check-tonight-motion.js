@@ -5,7 +5,7 @@
 //            transform and opacity (the house rule, motion.js offProps).
 //   pin      scrolled into You last watched, its heading pins (data-pinned) and the chapter's rows below the first view rise in.
 //   tap      the timeline's filled chip goes to You last watched and rings its mark once; the outlined one to the card; the rest of
-//            the timeline still opens where everyone is.
+//            the timeline still opens who's seen what.
 //   again    Episodes and back to Tonight: no second arrival (once a visit).
 //   reduce   with reduced motion: nothing moving but opacity, no row left hidden.
 // Puts back the season's air time after. Local database only; touches only zt rows; nothing real.
@@ -118,7 +118,7 @@ const countGhosts = () => {
     const off = b.motion.offProps(await b.motion.seen()).filter((x) => !(x.props.length === 1 && x.props[0] === "left"));
     check(off.length === 0, `every animation is transform or opacity${off.length ? `: ${off.map((x) => `${x.name} ${x.props.join("/")} on ${x.target}`).join("; ")}` : ""}`);
     // tap: the timeline's filled chip goes to You last watched and rings its mark; its outlined one back to the card; elsewhere on
-    // the timeline is still where everyone is.
+    // the timeline is still who's seen what.
     await b.page.evaluate(() => window.scrollTo(0, 0));
     await b.page.waitForTimeout(400);
     await b.page.locator('[data-ruler-door="you"]').click();
@@ -137,7 +137,7 @@ const countGhosts = () => {
     const before = await shown();
     await b.page.locator("[data-ruler-open]").click({ position: { x: 30, y: 12 } });
     await b.page.waitForTimeout(1200);
-    check((await shown()) > before, "tap: the rest of the timeline still opens where everyone is");
+    check((await shown()) > before, "tap: the rest of the timeline still opens who's seen what");
     await b.page.keyboard.press("Escape");
     await b.page.waitForTimeout(500);
     await b.page.evaluate(() => window.scrollTo(0, 0));

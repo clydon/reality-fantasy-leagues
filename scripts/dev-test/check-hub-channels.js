@@ -19,7 +19,7 @@
 //   where         everyone on it, and someone opened from there
 //   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
 //                 to say closes its room
-//   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
+//   ask           a question from the line and from Who's seen what: posted once however often it's tapped, in the show's chat; the way in
 //                 is the chat after
 //   on the couch  the GIFs, the words, what waits, and each one's way in
 //   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
@@ -593,7 +593,7 @@ const PARTS = {
       await sheet(page).waitFor();
       await page.waitForTimeout(500);
       await shot(page, "where");
-      check((await page.locator("[data-who-row]").count()) === 3, "a tap on where everyone is: all of them");
+      check((await page.locator("[data-who-row]").count()) === 3, "a tap on who's seen what: all of them");
       await page.locator("[data-who-row]").last().tap();
       await page.waitForTimeout(900);
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
@@ -699,7 +699,7 @@ const PARTS = {
       await page.waitForTimeout(3200);
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
-      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Where everyone is: the two who are where I am can be asked");
+      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Who's seen what: the two who are where I am can be asked");
       await page.locator("[data-who-row] [data-ask]").first().tap();
       await page.locator("[data-ask-text]").waitFor({ timeout: 5000 });
       check(/what did you think of Episode 7\?$/.test(await page.locator("[data-ask-text]").inputValue()), "from there too, about that show");
@@ -832,7 +832,7 @@ const PARTS = {
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
       await page.waitForTimeout(400);
-      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Where everyone is has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
+      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Who's seen what has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
       await shot(page, "who-seen");
       await shut(page);
       // A show I play: one behind, it's the reveal's to move me, and it asks first.
@@ -926,7 +926,7 @@ const PARTS = {
       await page.waitForTimeout(1500);
       await page.locator("[data-where]").tap();
       await sheet(page).locator("[data-between]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Where everyone is, waiting");
+      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Who's seen what, waiting");
       await page.waitForTimeout(400);
       await shot(page, "note-between");
       await sheet(page).locator("[data-note-back]").tap();

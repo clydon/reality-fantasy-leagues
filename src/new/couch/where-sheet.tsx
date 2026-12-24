@@ -12,7 +12,7 @@ import { knownMark, marksOf, namesLine, seasonLabel, whereGroups, type Mark, typ
 import { openCouchSheet } from "./couch-sheets";
 import { ownName } from "../games";
 
-// Where everyone is on a show (the user's pick B of the 2026-11-01 mocks): Tonight's header line of numbered faces opens it
+// Who's seen what on a show (the user's pick B of the 2026-11-01 mocks): Tonight's header line of numbered faces opens it
 // (screens/show-space.tsx CouchLine). One group per place, furthest first, in the couch's own words ("Caught up · Episode 7",
 // "Up to Episode 6 of 7", ... "Not started"; at your own pace "Finished"), then whoever plays here without their place shown.
 // Each row says what's worth saying (watching along now, the games they play here) and opens that person's own sheet
@@ -79,14 +79,14 @@ export function WhereSheet({ couchId, seasonId, onOpenChange }: { couchId: strin
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Where everyone is"
+      title="Who’s seen what"
       subtitle={s ? `${seasonLabel(s)}${pace.aired > 0 ? ` · ${word} ${pace.aired} is the latest` : ""}` : undefined}
     >
       {!s ? (
         // Tapped while the show's read is still on its way (or it failed): say so, never an empty sheet.
         isError ? (
           <p data-where-sheet="error" className="py-4 text-detail text-muted-foreground">
-            Couldn&rsquo;t load where everyone is. Close this and try again in a moment.
+            Couldn&rsquo;t load who&rsquo;s seen what. Close this and try again in a moment.
           </p>
         ) : (
           <div data-where-sheet="loading" aria-busy className="h-48 animate-pulse rounded-[4px] bg-secondary" />

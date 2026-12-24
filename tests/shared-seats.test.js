@@ -143,7 +143,7 @@ test("a shared team on the couch: each person credited with its place, one team 
   assert.equal(r.h2h.find((h) => h.userId === "ann").lost, 1);
   // Partners didn't play each other: no head to head between ann and bo.
   assert.equal(rankingsOf([game], people, "ann", [], true).h2h.find((h) => h.userId === "bo"), undefined);
-  // One winning team: its plaque has the margin (90 to 80), and running it back counts for whichever of them won before.
+  // One winning team: its plaque has the margin (90 to 80), and winning it again counts for whichever of them won before.
   assert.equal(t.plaques[0].by, 10);
   const last = { ...game, leagueId: "g0", seasonId: "s0", label: "Survivor 50", year: 2025, rows: [
     { userId: "bo", name: "bo", place: 1, rank: "1", total: 50, seat: "q1" },

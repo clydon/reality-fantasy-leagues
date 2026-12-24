@@ -82,7 +82,7 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
       ];
   return (
     <section className="mt-7" data-look="bands" data-your-shows>
-      {/* Home's round: Add a show or team as the head's small action, never a dashed row; Where everyone is lives on each show's Tonight. */}
+      {/* Home's round: Add a show or team as the head's small action, never a dashed row; Who's seen what lives on each show's Tonight. */}
       <SectionHead
         title="Your shows"
         aside={
