@@ -29,7 +29,7 @@ else
   if systemd-run --quiet --wait --pipe --collect --unit=gys-ahead -p User=gys -p EnvironmentFile=/etc/gys/app.env -p WorkingDirectory="$dir" \
     -p Nice=19 -p CPUWeight=5 -p IOWeight=5 -p MemoryHigh=380M -p OOMScoreAdjust=1000 -p RuntimeMaxSec=120 -p TimeoutStopSec=5 \
     /usr/bin/env -u VAPID_PRIVATE_KEY -u RESEND_API_KEY -u LLM_BROWSER_API_KEY -u LLM_BROWSER_API_URL -u CRON_SECRET -u PREVIEW_SECRET -u PREVIEW_SERVICE_URL \
-    NODE_ENV=production PORT=3001 HOSTNAME=127.0.0.1 CARDS_AHEAD=on WHAT_IFS=off /usr/bin/node server.js 2>&1 | grep -E "^\[cards\] ahead"; then
+    NODE_ENV=production PORT=3001 HOSTNAME=127.0.0.1 CARDS_AHEAD=on WHAT_IFS=off /usr/bin/node server.js </dev/null 2>&1 | grep -E "^\[cards\] ahead"; then
     echo "ahead: its cards made before it's live, in $(( $(date +%s) - t0 )) s"
   else echo "ahead: not all of it ($(( $(date +%s) - t0 )) s): what's left is made by the first looks"; fi
 fi
