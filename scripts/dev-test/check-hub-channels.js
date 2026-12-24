@@ -5,8 +5,8 @@
 //
 //   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
-//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
-//                 and that nothing but transforms and opacity moved
+//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the show stays, nothing on the page is written, and how many
+//                 frames came late (--where: what the page's own time went on)
 //   swipe         a thumb across the page above the row (real touches): each part at its own speed, on, back, caught, one a flick, the ends, the
 //                 phone's own edges, up and down, nothing under it tapped; a poster, the arrow keys, less motion, and the lean once a phone
 //   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
@@ -148,22 +148,16 @@ const PARTS = {
       await page.waitForTimeout(1000);
       const cdp = await page.context().newCDPSession(page);
       const box = await page.locator("[data-row]").boundingBox();
+      const was = await channel(page);
       await page.evaluate(() => {
         const w = window;
-        w.__seen = [];
         w.__frames = [];
         const tick = (t) => (w.__frames.push(t), requestAnimationFrame(tick));
         requestAnimationFrame(tick);
-        w.__bad = new Set();
+        w.__wrote = [];
         w.__shift = 0;
         new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.__shift += e.hadRecentInput ? 0 : e.value))).observe({ type: "layout-shift" });
-        new MutationObserver(() => {
-          const c = document.querySelector("[data-channel]")?.dataset.channel;
-          if (c && w.__seen.at(-1) !== c) w.__seen.push(c);
-          // (Asking what's moving costs the page a restyle: not while its time is what's measured.)
-          if (w.__plain) return;
-          for (const a of document.getAnimations()) for (const k of a.effect?.getKeyframes?.() ?? []) for (const p of Object.keys(k)) if (!["offset", "computedOffset", "easing", "composite", "opacity", "transform"].includes(p)) w.__bad.add(p);
-        }).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
+        new MutationObserver((l) => l.forEach((m) => w.__wrote.push(`${m.type} ${m.attributeName ?? ""} on ${m.target.nodeName}`))).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
       });
       const slide = async (from, to) => {
         const y = box.y + 60;
@@ -179,7 +173,7 @@ const PARTS = {
       await page.waitForTimeout(500);
       await slide(60, 370);
       await page.waitForTimeout(500);
-      await page.evaluate(() => ((window.__plain = true), (window.__frames.length = 0)));
+      await page.evaluate(() => (window.__frames.length = 0));
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
       // --selectors: which of the stylesheet's rules the styling's time goes on (asking slows it: its times aren't the others').
       await cdp.send("Tracing.start", { categories: `devtools.timeline,toplevel,disabled-by-default-devtools.timeline${args.includes("--selectors") ? ",disabled-by-default-blink.debug" : ""}`, transferMode: "ReportEvents" });
@@ -197,9 +191,9 @@ const PARTS = {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       const gaps = (await page.evaluate(() => window.__frames)).map((t, k, a) => (k ? t - a[k - 1] : 0)).slice(1).sort((a, b) => a - b);
       const busy = events.filter((e) => /RunTask/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      const seen = await page.evaluate(() => ({ seen: window.__seen, bad: [...window.__bad], shift: window.__shift }));
-      check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in three slides there and back)`, seen.seen);
-      check(!seen.bad.length, "only transforms and opacity moved", seen.bad);
+      const seen = await page.evaluate(() => ({ wrote: window.__wrote, shift: window.__shift }));
+      check((await channel(page)) === was, "a thumb along the row, three times there and back: the show it was on", await channel(page));
+      check(!seen.wrote.length, "and nothing on the page was written as it went", [seen.wrote.length, ...new Set(seen.wrote)].slice(0, 6));
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
       if (args.includes("--selectors")) {
         const by = new Map();
@@ -220,8 +214,8 @@ const PARTS = {
         for (const t of events.filter((e) => e.tid === main && /RunTask/.test(e.name) && e.dur > 60_000).sort((a, b) => b.dur - a.dur).slice(0, 4)) console.log(`  ${Math.round(t.dur / 1000)} ms:`, events.filter((e) => e.tid === main && e !== t && e.ts >= t.ts && e.ts + (e.dur || 0) <= t.ts + t.dur && e.dur > 8000).map((e) => `${e.name} ${Math.round(e.dur / 1000)}${e.args?.data?.functionName ? ` ${e.args.data.functionName}` : e.args?.elementCount ? ` (${e.args.elementCount} elements)` : ""}`).join(", "));
       }
       const long = events.filter((e) => /RunTask/.test(e.name) && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
-      const layout = events.filter((e) => e.name === "Layout").reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
+      const [layout, styling] = ["Layout", "UpdateLayoutTree"].map((k) => events.filter((e) => e.name === k).reduce((t, e) => t + (e.dur || 0), 0) / 1000);
+      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; styling ${Math.round(styling)} ms and layout ${Math.round(layout)} of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
     } finally {
       await close();
     }
