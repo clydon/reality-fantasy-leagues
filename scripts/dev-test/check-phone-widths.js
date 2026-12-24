@@ -176,7 +176,7 @@ async function couchWorld(pool) {
       ["start a game", "alex", `${show}/games`, tap("[data-start-game], button:has-text('Start a game')")],
       ["draft room", "dr-alex", `/show/${dfx.seasonId}/draft`],
       ["blind draft", "dr-alex", `/show/${dfx.seasonId}/blind`],
-      ["a toast", "dr-alex", `/show/${dfx.seasonId}/blind`, async (pg) => { await pg.locator("[data-tile]:not([disabled])").first().click(); await pg.locator("[role=status] [data-toast=quiet]").waitFor({ timeout: 8000 }); await pg.waitForTimeout(600); }],
+      ["a toast", "dr-alex", `/show/${dfx.seasonId}/draft`, async (pg) => { await pg.locator("[data-star]").first().click({ timeout: 8000 }); await pg.locator("[role=status] [data-toast]").waitFor({ timeout: 8000 }); await pg.waitForTimeout(600); }],
       ["settings", "alex", "/settings"],
       ...["notifications", "privacy", "yours", "account", "help", "record"].map((p) => [`settings, ${p}`, "alex", `/settings?page=${p}`]),
       ["desk", "desk", "/desk"],
