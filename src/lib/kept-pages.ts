@@ -24,10 +24,11 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   stats: 1,
   // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
   "every-stat": 1,
-  // A show's Episodes tab: the season's results, the episode's shapes and its fixes; then what its foot reads, an episode each (its changes, a
+  // A show's Episodes tab: the season's results, the episode's shapes, what was said on it and its fixes; then what its foot reads, an episode each (its changes, a
   // moment the couch added, a change in the show).
   record: 1,
   shapes: 1,
+  "episode-talk": 1,
   fixes: 1,
   results: 1,
   "couch-moments": 1,

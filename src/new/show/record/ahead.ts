@@ -1,10 +1,10 @@
 "use client";
 
-// The reads an episode's page is drawn from (the season's results, the episode's shapes, its fixes), asked for before the page is there to ask:
+// The reads an episode's page is drawn from (the season's results, the episode's shapes, what was said on it, its fixes), asked for before the page is there to ask:
 // they were a third wait, after Home's and the show's own, and the tab opened two seconds slower than the one it replaced (2026-12-22).
 import { useEffect } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { readEpisodeAhead, useEpisodeShapes, useResultFixes, useResultsRecord } from "../../data";
+import { readEpisodeAhead, useEpisodeShapes, useEpisodeTalk, useResultFixes, useResultsRecord } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { useShown } from "../../ui/loaded";
 import { latestSeen } from "../night";
@@ -15,6 +15,7 @@ export function useFirstReads(seasonId: string, show: ShowData, n: number, seen:
   const couchId = show.couch?.id ?? null;
   const rec = useResultsRecord(seasonId, couchId, seen);
   useEpisodeShapes(seasonId, n, seen);
+  useEpisodeTalk(seasonId, couchId, n, seen && !show.readOnly);
   const fixes = useResultFixes(seasonId, couchId, seen && !show.readOnly);
   return { rec, fixes };
 }

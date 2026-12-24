@@ -295,8 +295,9 @@ async function swipes() {
       await has('[data-record] [data-moment*=":out:"]', "who left");
       await has("[data-everyone] [data-person]", "everyone's night");
       await has("[data-foot-story]", "what happened, or the ask for it");
-      await has("[data-foot] [data-gif-row]", "the GIFs");
-      await has("[data-foot] [data-ep-discuss]", "the couch's talk");
+      await has("[data-how-was-it] [data-gif-row]", "how was it, and the GIFs");
+      await has("[data-composer]", "the box to say something about it");
+      check((await page.locator("[data-ep-discuss]").count()) === 0, `${who}: no door to Chat from it`);
       await has("[data-foot] [data-replay-reveal]", "the reveal again");
       check((await page.locator("[data-foot-games]").count() > 0) === (who !== "casey"), `${who}: your games that night, for a player`);
 

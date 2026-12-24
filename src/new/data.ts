@@ -65,6 +65,8 @@ import type { HiddenShow, WeekEpisode } from "@/lib/server/guide";
 import type { WeekListing } from "@/lib/game/tv-listings";
 import type { PlanAnswerOut, PlanHow, PlanOptions, WatchPlan } from "@/lib/server/watch-plans";
 import type { EpisodeGifs } from "@/lib/server/episode-gifs";
+import type { EpisodeTalk } from "@/lib/server/episode-talk";
+import type { EpisodeLine } from "@/lib/server/said";
 import type { EpisodeCalls } from "@/lib/server/calls";
 import type { GameQuestions } from "@/lib/server/answers";
 import type { SeasonPolls } from "@/lib/server/polls";
@@ -126,6 +128,7 @@ export type { DeletePreview, EndGame } from "@/lib/server/end-game";
 export type { HiddenShow, WeekEpisode } from "@/lib/server/guide";
 export type { PlanAnswer, PlanEpisode, PlanHow, PlanOptions, PlanPerson, WatchPlan } from "@/lib/server/watch-plans";
 export type { EpisodeGifFace, EpisodeGifLine, EpisodeGifs } from "@/lib/server/episode-gifs";
+export type { EpisodeLine, EpisodeTalk };
 export type { CallPerson, CallSay, EpisodeCalls } from "@/lib/server/calls";
 export type { CallOption, CallQuestion, Verdict } from "@/lib/game/calls";
 export type { Poll, PollOption, SeasonPolls } from "@/lib/server/polls";
@@ -1301,13 +1304,56 @@ const shapesRead = (seasonId: string, episode: number) =>
     staleTime: 10 * 60_000,
   });
 export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
-export const hasShapes = (client: QueryClient, seasonId: string, episode: number) => !!client.getQueryData(shapesRead(seasonId, episode).queryKey);
+/** What an episode's page can be drawn from: its shapes, and what was said on it (or that that couldn't be read), where the page has that (`talk`). */
+export const hasEpisode = (client: QueryClient, seasonId: string, couchId: string | null, episode: number, talk: boolean) =>
+  !!client.getQueryData(shapesRead(seasonId, episode).queryKey) && (!talk || (client.getQueryState(talkRead(seasonId, couchId, episode).queryKey)?.status ?? "pending") !== "pending");
 
-/** The page of an episode beside the one that's open, asked for before a swipe gets there (show/record/beside.tsx): its shapes, and the season's
- *  results where they aren't in. Nothing the phone has, however old: a page asks again when it's the one on screen. */
-export async function readBeside(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
-  const [record, shapes] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode)];
-  await Promise.all([client.getQueryData(record.queryKey) ? null : client.prefetchQuery(record), client.getQueryData(shapes.queryKey) ? null : client.prefetchQuery(shapes)]);
+/** What's been said on an episode, for its page and Tonight's card (GET .../talk/[n]; server/episode-talk.ts): the lines and when what the couch
+ *  scored happened; or, on one you haven't seen, only whose words wait. Read as the page opens; nothing polls. */
+const talkRead = (seasonId: string, couchId: string | null, episode: number) =>
+  queryOptions({
+    queryKey: ["new-design", "episode-talk", seasonId, couchId, episode],
+    queryFn: () => get<EpisodeTalk>(seasonUrl(seasonId, `/talk/${episode}`, couchQuery(couchId))),
+    staleTime: 30_000,
+    // The page is drawn without it sooner than it's waited for.
+    retry: false,
+  });
+export const useEpisodeTalk = (seasonId: string | null, couchId: string | null, episode: number | null, enabled = true) => useQuery({ ...talkRead(seasonId ?? "", couchId, episode ?? 0), enabled: enabled && !!seasonId && !!episode });
+
+/** Saying something on an episode, and taking it back: there at once on whatever shows it. */
+export function useSayOnEpisode(seasonId: string, couchId: string | null, episode: number) {
+  const client = useQueryClient();
+  const { queryKey } = talkRead(seasonId, couchId, episode);
+  const change = (to: (lines: EpisodeLine[]) => EpisodeLine[]) => client.setQueryData<EpisodeTalk>(queryKey, (d) => (d && "lines" in d ? { ...d, lines: to(d.lines) } : d));
+  // It's in the show's Chat too, and on Home.
+  const others = () => {
+    void client.invalidateQueries({ queryKey: ["new-design", "chat", seasonId, couchId] });
+    void client.invalidateQueries({ queryKey: ["new-design", "couch-hub"] });
+  };
+  return {
+    async say(text: string) {
+      const { line } = await post<{ line: EpisodeLine }>(seasonUrl(seasonId, `/talk/${episode}`, couchQuery(couchId)), { text });
+      change((lines) => [...lines.filter((l) => l.id !== line.id), line]);
+      others();
+      return line;
+    },
+    async unsay(id: string) {
+      await watchApi.unsay(seasonId, episode, id);
+      change((lines) => lines.filter((l) => l.id !== id).map((l) => (l.answers === id ? { ...l, answers: null } : l)));
+      others();
+    },
+  };
+}
+
+/** The page of an episode beside the one that's open, asked for before a swipe gets there (show/record/beside.tsx): its shapes, what
+ *  was said on it, and the season's results where they aren't in. Nothing the phone has, however old: a page asks again when it's the one on screen. */
+export async function readBeside(client: QueryClient, seasonId: string, couchId: string | null, episode: number, withTalk: boolean) {
+  const [record, shapes, talk] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode), talkRead(seasonId, couchId, episode)];
+  await Promise.all([
+    client.getQueryData(record.queryKey) ? null : client.prefetchQuery(record),
+    client.getQueryData(shapes.queryKey) ? null : client.prefetchQuery(shapes),
+    !withTalk || client.getQueryData(talk.queryKey) ? null : client.prefetchQuery(talk),
+  ]);
 }
 
 /** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). Only what the phone hasn't got, or has from

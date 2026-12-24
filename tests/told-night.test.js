@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { minuteOf, threads, momentAt, tell, twoOf, threeOf, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
+const { minuteOf, threads, momentAt, tell, twoOf, threeOf, bestOf, behindYou, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
 
 const at = (m, s = 0) => (m * 60 + s) * 1000;
 let k = 0;
@@ -116,6 +116,22 @@ test("a night's two: not both about one thing, two people where two spoke, never
   assert.deepEqual(two.map((x) => [x.said.line.userId, x.moment]), [["casey", null], ["riley", "left"]]);
   assert.deepEqual(twoOf(tell(PAGE, [line("alex", at(9), "only me")]), "alex").map((x) => x.said.line.text), ["only me"]);
   assert.deepEqual(twoOf(tell(PAGE, [line("casey", null, "", { gif: {} })]), "alex"), []);
+});
+
+test("a busy night: the few that stand for the rest, still in the night's order", () => {
+  const g = (key, text, taps = 0) => ({ key, said: threads([line("a", at(1), text, { taps })]) });
+  const all = [g("one", "x"), g("two", "a much longer thing somebody said"), g("three", "y", 3), g("four", "z"), g("five", "w", 1)];
+  assert.deepEqual(bestOf(all, 3).map((x) => x.key), ["two", "three", "five"]);
+  assert.equal(bestOf(all.slice(0, 4), 3).length, 4, "never one more");
+});
+
+test("who you could give something away to: somebody who'll read it and hasn't seen what you have", () => {
+  const couch = [{ name: "Casey", seen: 11 }, { name: "Riley", seen: 12 }, { name: "Sam", seen: 9 }];
+  assert.deepEqual(behindYou(couch, 11, 12), { episode: 12, names: ["Casey"] });
+  assert.deepEqual(behindYou(couch, 9, 12), { episode: 10, names: ["Sam"] }, "the furthest back of them");
+  assert.equal(behindYou(couch, 12, 12), null, "the latest: whoever hasn't seen it doesn't read it");
+  assert.equal(behindYou(couch, 11, 11), null);
+  assert.deepEqual(behindYou(couch, 12, Infinity), { episode: 13, names: ["Riley"] });
 });
 
 test("who spoke, in the order they did; and a minute that can't be read as the time", () => {

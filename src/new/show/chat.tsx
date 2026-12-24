@@ -478,11 +478,17 @@ function Fold({
   );
 }
 
+const drafts = new Map<string, string>();
+
 /** The field above the tab bar, lifted over the keyboard while you type. Enter sends; Shift+Enter is a new line. `above`: a line over
  *  the field (a league room's About chip: where the message goes). */
-export function Composer({ placeholder, onSend, onGif, above }: { placeholder: string; onSend: (text: string) => Promise<void>; onGif?: () => void; above?: ReactNode }) {
-  const [draft, setDraft] = useState("");
+export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: { placeholder: string; onSend: (text: string) => Promise<void>; onGif?: () => void; above?: ReactNode; /** How tall it stands, for what's stood on it and the room under the page. */ onHeight?: (px: number) => void; /** What it's about: words not sent are here again on coming back to it. */ keep?: string }) {
+  const [draft, setDraft] = useState(() => (keep && drafts.get(keep)) || "");
+  useEffect(() => {
+    if (keep) drafts.set(keep, draft);
+  }, [keep, draft]);
   const [busy, setBusy] = useState(false);
+  const over = !!above;
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLFormElement>(null);
   const [lift, setLift] = useState(0);
@@ -512,7 +518,8 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
     // stood taller than GIF and Send).
     el.style.height = draft ? `${Math.min(el.scrollHeight, 132)}px` : "46px";
     if (box.current) setHeight(box.current.offsetHeight);
-  }, [draft]);
+  }, [draft, over]);
+  useLayoutEffect(() => onHeight?.(height), [height, onHeight]);
 
   const send = async () => {
     const text = draft.trim();
@@ -532,7 +539,7 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
   return (
     <>
       {/* The show space keeps 72px under the content for this; anything taller needs the rest. */}
-      <div aria-hidden style={{ height: Math.max(0, height - 72) }} />
+      {!onHeight && <div aria-hidden style={{ height: Math.max(0, height - 72) }} />}
       <form
         ref={box}
         data-composer

@@ -130,6 +130,14 @@ export function threeOf<L extends ToldLine>(said: Said<L>[], me: string, n = 3):
   return kept.sort((a, b) => a.i - b.i).map((x) => x.s);
 }
 
+/** Of `groups` of lines, in their order, the `n` that stand for the rest (all of them where that's one more): those with the most in one line. */
+export function bestOf<G extends { said: Said[] }>(groups: G[], n: number): G[] {
+  if (groups.length <= n + 1) return groups;
+  const best = groups.map((g, i) => ({ i, of: Math.max(...g.said.map(worth)) })).sort((a, b) => b.of - a.of || a.i - b.i).slice(0, n);
+  const kept = new Set(best.map((x) => x.i));
+  return groups.filter((_, i) => kept.has(i));
+}
+
 /** One of a night's lines on its card, and the moment it was said at (null: away from any, or once it was over). */
 export interface Picked<L extends ToldLine = ToldLine> {
   said: Said<L>;
@@ -171,4 +179,13 @@ export function minutesIn(ms: number): string {
   const m = Math.max(1, Math.round(ms / 60_000));
   if (m < 60) return `${m} ${m === 1 ? "minute" : "minutes"} in`;
   return m % 60 ? `${Math.floor(m / 60)} hr ${m % 60} min in` : `${m / 60} hr in`;
+}
+
+/** Whoever will read what you say about an episode and hasn't seen what you have: the first episode you could give away, and who to. `mark`: how
+ *  far you've seen. Only somebody whose place is shared is ever in `marks`. */
+export function behindYou(marks: { name: string; seen: number }[], episode: number, mark: number): { episode: number; names: string[] } | null {
+  const here = marks.filter((m) => m.seen >= episode && m.seen < mark);
+  if (!here.length) return null;
+  const next = Math.min(...here.map((m) => m.seen)) + 1;
+  return { episode: next, names: here.filter((m) => m.seen < next).map((m) => m.name) };
 }

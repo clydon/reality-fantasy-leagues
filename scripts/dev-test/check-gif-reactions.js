@@ -280,29 +280,29 @@ function check(ok, what, detail = "") {
       await pg.waitForFunction((id) => (document.querySelector('[data-gif-strip="5"] img')?.getAttribute("src") || "").includes(id), fakeGifs.idOf("Plot twist"), { timeout: 10_000 }).catch(() => {});
       check((await gifIn(row)).includes(fakeGifs.idOf("Plot twist")), "Done: the strip has the new one", await gifIn(row));
 
-      // Episodes: the row at an episode's foot (docs/PLAN-episodes-tab.md), the couch's stack on it.
+      // Episodes: "How was it?" at an episode's end (docs/PLAN-talk.md slice 3), the couch's GIFs in it.
       await pg.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "load" });
-      const epRow = pg.locator('[data-record="5"] [data-foot] [data-gif-row="5"]');
-      const stack = epRow.locator("[data-gif-stack]");
-      await stack.waitFor({ timeout: 30_000 });
+      const epRow = pg.locator('[data-record="5"] [data-how-was-it] [data-gif-row="5"]');
+      const tiles = epRow.locator("[data-gif-tile]");
+      await tiles.first().waitFor({ timeout: 30_000 });
       await pg.waitForTimeout(600);
-      check((await stack.getAttribute("data-gif-stack")) === "3" && (await stack.locator("img").count()) === 3 && (await gifIn(stack)).includes(fakeGifs.idOf("Plot twist")), "Episodes: Episode 5's stack of 3, his first", await stack.innerText());
-      check(/The couch.s GIFs/.test(await epRow.innerText()), "its row says they're the couch's", await epRow.innerText());
+      check((await tiles.count()) === 3 && (await tiles.first().getAttribute("data-gif-tile")) === "you" && (await gifIn(epRow)).includes(fakeGifs.idOf("Plot twist")), "Episodes: Episode 5's three, his first", await epRow.innerText());
+      check((await epRow.locator("[data-gif-add]").count()) === 0, "and nowhere to add another");
       await epRow.scrollIntoViewIfNeeded();
       await X1.shot("episodes");
       await X1.wide("Episodes");
       for (const [n, had] of [[3, 1], [4, 0]]) {
         await pg.locator(`[data-strip-ep="${n}"]`).click();
-        const at = pg.locator(`[data-record="${n}"] [data-foot] [data-gif-row="${n}"]`);
+        const at = pg.locator(`[data-record="${n}"] [data-how-was-it] [data-gif-row="${n}"]`);
         await at.waitFor({ timeout: 20_000 });
-        const pics = await at.locator("[data-gif-stack]").count();
-        check(had ? (await at.locator('[data-gif-stack="1"]').count()) === 1 : pics === 0 && /How was it\? Add a GIF/.test(await at.innerText()), had ? "Episode 3's one (riley's)" : "none on 4: How was it? Add a GIF", await at.innerText());
+        if (had) await at.locator("[data-gif-tile]").first().waitFor({ timeout: 10_000 });
+        check(had ? (await at.locator("[data-gif-tile]").count()) === 1 && (await at.locator("[data-gif-add]").count()) === 1 : (await at.locator("[data-gif-tile]").count()) === 0 && /Add a GIF/.test(await at.innerText()), had ? "Episode 3's one (riley's), and a place for his" : "none on 4: Add a GIF", await at.innerText());
       }
       // The row opens the sheet, on his own.
       await pg.locator('[data-strip-ep="5"]').click();
-      await epRow.click();
+      await tiles.first().click();
       await posted.waitFor({ timeout: 20_000 });
-      check((await gifIn(posted.locator('[data-gif-tile="you"]'))).includes(fakeGifs.idOf("Plot twist")), "Episode 5's row opens the sheet, his GIF on it");
+      check((await gifIn(posted.locator('[data-gif-tile="you"]'))).includes(fakeGifs.idOf("Plot twist")), "a tap on his opens the sheet, his GIF on it");
       await X1.shot("episode-row-open");
       await X1.sheet().getByRole("button", { name: "Done" }).click();
       await X1.closed();
