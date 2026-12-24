@@ -3338,6 +3338,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
+### What the readers' test found (2026-12-24; 891 to 893)
+
+- **891** A source counts somebody as at Tribal who wasn't. `src/lib/game/sources/wiki-survivor.js` reads the wikis' "Immune" and "None" in the vote table as being there, and `survivor-r.js` counts any row in its vote table, so in Survivor 51 Episode 11 three sources "agree" that Devin, sent back to camp before the vote, was safe at Tribal with no votes against (worth a point by the show's rules). Take "was there" only from a vote cast, a vote received, or a page that says so; else it's unknown. A test with that episode's own tables. [S · results]
+- **892** The question's list of trusted sites starts with the Survivor fan wiki, which refused all 41 tries from a Claude reader (TV Insider all 30): put what can be read first, and drop what can't for that reader. [XS · research]
+- **893** The library's readings: one whole reading by Sonnet 5.6, then one round on its blanks only, each question asked once for the whole cast; a blank never overwrites an answer (`ask-only-gaps.js` on branch `compare-readers`). Whether the bot's own runs on the site gain from the same second round isn't tried. [S · library]
+
 ### A release nobody waits for (890)
 
 - **890** After a release every kept card is made again, and until the warming has run (about a minute after the start) whoever opens the app makes theirs: on December 24, 12:41 AM, somebody's Home was given up on after 9 s. The new release could start beside the old one on another port, make the cards and the recent people's first looks (cards.ts, ask-ahead.ts), and only then take over (Caddy's upstream, a reload); then the old one stops. To settle: whether both fit on the server (952 MB: 5.6 and later take 235 to 330 MB each) and whether cards made by the new one put the old one's out while it still answers (a card is kept by the build that made it). [M · server]
