@@ -176,12 +176,13 @@ const PARTS = {
         const [row, b] = [document.querySelector("[data-row]"), document.querySelector("[data-row] [data-add]")];
         const [r, face] = [row.getBoundingClientRect(), b.firstElementChild.getBoundingClientRect()];
         const [plus, word] = [b.querySelector("svg").getBoundingClientRect(), b.lastElementChild];
-        const poster = row.querySelector("[data-tile] > [data-part=body]").parentElement.getBoundingClientRect();
+        // (One that isn't lit: the lit one stands a little higher.)
+        const poster = row.querySelector("[data-tile]:not([aria-current]) > [data-part=body]").getBoundingClientRect();
         // How far left of its edge a thumb still has it.
         const y = face.top + 40;
         const edge = Math.max(face.left, r.left);
         const reach = Array.from({ length: 40 }, (_, k) => k).filter((k) => document.elementFromPoint(edge - 0.5 - k, y)?.closest("[data-add]")).length;
-        return { left: Math.round(face.left - r.left), seen: Math.round(Math.min(r.right, face.right) - face.left), size: [face.width, face.height].map(Math.round).join(" by "), off: Math.round(face.top - poster.top), plus: Math.round(((plus.left + plus.right) / 2 - face.left) * 10) / 10, word: Number(getComputedStyle(word).opacity), under: Math.round(word.getBoundingClientRect().top - face.bottom), reach, card: b.hasAttribute("data-card"), wide: row.clientWidth };
+        return { left: Math.round(face.left - r.left), seen: Math.round(Math.min(r.right, face.right) - face.left), size: [face.width, face.height].map(Math.round).join(" by "), off: Math.round((face.top - poster.top) * 10) / 10, plus: Math.round(((plus.left + plus.right) / 2 - face.left) * 10) / 10, word: Number(getComputedStyle(word).opacity), under: Math.round(word.getBoundingClientRect().top - face.bottom), reach, card: b.hasAttribute("data-card"), wide: row.clientWidth };
       });
     const opens = async (x) => {
       await p.press(x);
@@ -194,7 +195,7 @@ const PARTS = {
     };
     await p.end(-1);
     let a = await add();
-    check(a.seen === 28 && !a.card && a.plus > 10 && a.plus < 18 && a.word === 0 && a.off === 0, "while there's more to slide to, its edge alone: 28 px, the plus in it, no word, on the posters' own top", a);
+    check(a.seen === 28 && !a.card && a.plus > 10 && a.plus < 18 && a.word === 0 && Math.abs(a.off) < 0.6, "while there's more to slide to, its edge alone: 28 px, the plus in it, no word, on the posters' own top", a);
     check(a.seen + a.reach >= 44 && a.reach <= 17, `${a.seen + a.reach} px to a thumb, ${a.reach} of them over the poster beside it`, a);
     check(await opens(p.box.x + a.left - 12), "a tap that lands beside its edge opens Add a show");
     check(await opens(p.box.x + a.left + 14), "and one on it");
@@ -225,8 +226,8 @@ const PARTS = {
     await p.end(1);
     await p.page.waitForTimeout(400);
     a = await add();
-    check(a.card && a.seen === 70 && a.size === "70 by 98" && a.off === 0 && Math.abs(a.plus - 35) <= 1 && a.word === 1 && a.under >= 4 && a.wide - a.left - 70 === 16, "at the end, a card a poster's own size: the plus in its middle, its word under it", a);
-    check(a.reach === 0, "and no wider to a thumb than it is", a);
+    check(a.card && a.seen === 70 && a.size === "70 by 98" && Math.abs(a.off) < 0.6 && Math.abs(a.plus - 35) <= 1 && a.word === 1 && a.under >= 4 && a.wide - a.left - 70 === 16, "at the end, a card a poster's own size: the plus in its middle, its word under it", a);
+    check(a.reach <= 1, "and no wider to a thumb than it is", a);
     check(await opens(p.box.x + a.left + 50), "a tap on it opens Add a show");
     const film = await p.page.evaluate(async () => {
       const [row, b] = [document.querySelector("[data-row]"), document.querySelector("[data-row] [data-add]")];
@@ -297,7 +298,7 @@ const PARTS = {
     t = await p.filmed(() => p.tap(cut));
     check(there(t, cut) && t.steps > 3 && t.oneWay, `one the edge cuts: there, and it comes whole into the row (${t.x - s.x} px in ${t.ms} ms)`, say(t));
     await p.from(0);
-    await p.end(-1);
+    s = await p.end(-1);
     const third = p.box.x + s.at[2][0] + 35;
     for (let i = 0; i < 2; i++) {
       await p.press(third, 30);

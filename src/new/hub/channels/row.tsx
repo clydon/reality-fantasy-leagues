@@ -39,7 +39,7 @@ function markCard(row: HTMLElement | null, add: HTMLElement | null) {
     (seen) => {
       // (The last of them: a flick there and back can be told in one go.)
       card(seen[seen.length - 1].intersectionRatio >= CARD / WIDE - 0.01);
-      add.dataset.turns = "";
+      if (add.dataset.turns == null) add.dataset.turns = "";
     },
     { root: row, threshold: CARD / WIDE },
   );
@@ -156,7 +156,7 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
       // The gaps are what's left when four posters and 32 px of a fifth (312) fill the row between its margin and Add's edge (28): that edge cuts one, so there's plainly
       // more, and half of what's in sight of it is its own to a thumb. On a phone under 360 wide it's three and six tenths (252). (Add's edge stands over the row, so the
       // scroll padding on its side is it and the 44.)
-      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[72px] gap-[max(4px,(100%_+_1rem_-_280px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none] min-[360px]:gap-[max(5px,(100%_+_1rem_-_340px)/4)]"
+      className="mt-1 flex items-start touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[72px] gap-[max(4px,(100%_+_1rem_-_280px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none] min-[360px]:gap-[max(5px,(100%_+_1rem_-_340px)/4)]"
     >
       {row.map((c, k) => (
         <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
