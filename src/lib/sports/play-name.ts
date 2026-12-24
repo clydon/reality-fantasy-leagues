@@ -20,12 +20,15 @@ export interface Nameable {
 /** One turn of a league: a week of it, or a day by its date or its name. */
 const A_TURN = (what: string) => /^Week \d+$/.test(what) || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what) || isNamedDay(what);
 
+/** The picks of one turn of a league: "Week 16 picks", "Christmas picks". */
+export const isTurnPicks = (g: Pick<Nameable, "on" | "gameName" | "name"> & { event?: string | null }): boolean => !g.event && !!g.on?.what && A_TURN(g.on.what) && /pick'?em/i.test(g.gameName || g.name);
+
 export function playName(g: Nameable): string {
   if (g.picked) return "Who wins";
   const what = g.on?.what ?? null;
   // A week's sheet by its week, before, during and after ("This week's picks" on one screen was "Week 12 picks" on the next: lane 6 part 63), and
   // a day's by its day ("Christmas picks"). The picks alone: a one-week draft and a confidence pool were each "Week 16 picks" too.
-  if (g.sport && !g.event && what && A_TURN(what) && /pick'?em/i.test(g.gameName || g.name)) return `${what} picks`;
+  if (g.sport && isTurnPicks(g)) return `${what} picks`;
   // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
   if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");

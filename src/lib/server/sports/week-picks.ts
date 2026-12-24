@@ -87,7 +87,7 @@ const sheetFor = (xs: Asking[], event: string, alone: boolean): Asking | null =>
  *  day: what's asked of it is Christmas Day's five, never the forty-five of that week. */
 async function weeksOf(user: SessionUser, league: string, events: string[], o: Opts): Promise<{ seasonId: string; at: Map<string, { episode: number; many: number; begun: boolean }> }> {
   const lnow = await leagueNow(league, { providers: o.providers, now: o.now });
-  const { seasonId } = await addSlate(user.id, { league, slate: lnow && !lnow.weeks.length ? { cadence: "day" } : {} }, { providers: o.providers });
+  const { seasonId } = await addSlate(user.id, { league, slate: lnow && !lnow.weeks.length ? { cadence: "day" } : {} }, { providers: o.providers, follow: false });
   const { rows } = await pool.query(
     `SELECT e.event_id, e.episode, (SELECT count(DISTINCT x.event_id)::int FROM season_events x WHERE x.season_id = $1 AND x.episode = e.episode) AS many,
             EXISTS (SELECT 1 FROM season_events x WHERE x.season_id = $1 AND x.episode = e.episode AND x.starts_at <= $3) AS begun
@@ -95,6 +95,19 @@ async function weeksOf(user: SessionUser, league: string, events: string[], o: O
     [seasonId, events, o.now ?? new Date()]
   );
   return { seasonId, at: new Map(rows.map((r) => [r.event_id as string, { episode: r.episode as number, many: r.many as number, begun: r.begun as boolean }])) };
+}
+
+/** A winner tapped isn't a sport taken up: being on the sheet follows its season, and for somebody who follows neither the league nor a team in it, and
+ *  hadn't it already, that's put back once they're on (`await (await notTheirs(...))()`), so it's not among what they watch. Where they are in it stays. */
+async function notTheirs(userId: string, league: string, seasonId: string): Promise<() => Promise<void>> {
+  const { rows } = await pool.query(
+    `SELECT EXISTS (SELECT 1 FROM show_follows WHERE user_id = $1 AND season_id = $2) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1 AND league = $3)
+         OR EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1 AND league = $3) AS theirs`,
+    [userId, seasonId, league]
+  );
+  return async () => {
+    if (!rows[0].theirs) await pool.query("UPDATE show_follows SET following = false WHERE user_id = $1 AND season_id = $2", [userId, seasonId]);
+  };
 }
 
 /** Which of these can't be picked, and why: begun by this server's clock, called off, or not a team that's playing. One nobody's kept is left to weeksOf. */
@@ -240,8 +253,10 @@ export async function pickWinners(user: SessionUser, couchId: string, body: { le
           }
           const there = sheetFor(xs, e, w.many === 1);
           if (there?.player) continue;
+          const quiet = await notTheirs(user.id, league, there?.seasonId ?? weeks.seasonId);
           if (there) await joinGame(user, couchId, there.leagueId, {});
           else await startSport(user, couchId, { seasonId: weeks.seasonId, game: "pickem", only: true, tell: false, ...(w.begun ? {} : { from: w.episode }) }, o);
+          await quiet();
           xs = await asking(couchId, league, user.id, events);
         }
       });

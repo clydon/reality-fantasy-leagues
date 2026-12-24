@@ -59,6 +59,8 @@ import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
 import { seenTo } from "./sports/places";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
+import { namedDay } from "@/lib/sports/big-days";
+import { eastDay } from "@/lib/sports/hold";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
 import { someNamed } from "@/lib/game/people-named";
@@ -1359,6 +1361,13 @@ const finaleSkip = (on: boolean): Set<string> => new Set(on ? ["top3", "winner"]
 /** Answers that are somebody in it, or their group. */
 const PERSON_ANSWERS = new Set<string>(["person", "confidence", "group"]);
 
+/** Whether what's picked of a week is one game alone, or only those of a day everybody knows (big-days.ts): not a week somebody's begun on. */
+function fewOf(games: { id: string; league: string | null; startsAt: string | null }[], mine: Record<string, unknown>): boolean {
+  const picked = games.filter((x) => hasPick(mine[x.id]));
+  if (games.length < 5 || !picked.length) return false;
+  return picked.length === 1 || picked.every((x) => !!x.league && !!x.startsAt && !!namedDay(x.league, eastDay(Date.parse(x.startsAt))));
+}
+
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
 export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
@@ -1416,9 +1425,9 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
-    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). And a night's picks in a league with games most
-    // nights (its season cut by the day): a tap on one game is that game, and the rest of the night is nobody's to do.
-    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || ((open[0].games?.length ?? 0) > 4 && Object.keys(mineOf(open[0])).length === 1)) ? { one: true as const } : {}),
+    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). So are Christmas's, picked by themselves. And a
+    // night's in a league with games most nights (its season cut by the day): the rest of the night is nobody's to do.
+    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || fewOf(open[0].games ?? [], mineOf(open[0]))) ? { one: true as const } : {}),
   };
 }
 

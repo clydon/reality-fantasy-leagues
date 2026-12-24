@@ -21,7 +21,8 @@ module.exports = (t) => {
     return { at, status: r.status() };
   };
   const onSheet = async (who) => (await rows("SELECT a.answer FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2 LEFT JOIN game_answers a ON a.league_id = l.id AND a.player_id = m.player_id WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.name = $3", [W.couch, await id(who), "Pick'em · Christmas"])).map((r) => r.answer);
-  const chased = (page) => page.evaluate(async () => (await (await fetch("/api/me/home")).json()).moves.map((m) => m.leagueName).filter((n) => /christmas|dec 25/i.test(n)));
+  /** What her Home has of sports: whether anything of hers is one, and what it asks of her in one. */
+  const home = (page) => page.evaluate(async () => ((h) => ({ sports: h.sports, asked: h.moves.map((m) => `${m.leagueName}: ${m.text}`).filter((n) => /christmas|week|dec 25/i.test(n)) }))(await (await fetch("/api/me/home")).json()));
 
   async function christmas() {
     const { page, close } = await as("casey");
@@ -52,7 +53,8 @@ module.exports = (t) => {
     ok(/^You’ve picked 2 of 5\./.test(await words(page, "[data-big-says]")), "and it counts them", await words(page, "[data-big-says]"));
     const hers = await onSheet("casey");
     ok(hers.length === 1 && Object.keys(hers[0] ?? {}).length === 2 && (await onSheet("riley")).length === 1, "on the couch's one sheet", JSON.stringify(hers));
-    ok(!(await chased(page)).length && !(await page.locator("[data-on]").count()), "nobody chases her for the other three, and it's never a game in the list");
+    const h = await home(page);
+    ok(!h.sports && !h.asked.length && !(await page.locator("[data-on]").count()), "nobody chases her for the other three, and her Home has no sport on it still", JSON.stringify(h));
     await whole(page, "christmas-5-mine");
     await tab(page, NBA);
     ok((await games(page)).slice(0, 2).map((g) => g.mine).join() === [five[0].sides[1], five[1].sides[0]].join(), "they're there when she comes back", JSON.stringify((await games(page)).map((g) => g.mine)));

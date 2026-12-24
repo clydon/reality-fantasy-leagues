@@ -32,6 +32,7 @@ import { firstSport } from "@/lib/server/sports/first";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
 import { onNewHome } from "@/lib/hub/whose";
+import { isTurnPicks } from "@/lib/sports/play-name";
 import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
@@ -289,6 +290,9 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     const header = headers.get(id);
     if (!header) continue;
     const follow = mine.find((f) => f.seasonId === id);
+    // Somebody who follows no sport and tapped a winner or two (Christmas's: sports/week-picks.ts): that's not a sport of theirs, and Home stays as it was.
+    const here = myGames.filter((g) => g.seasonId === id);
+    if (header.show.kind === "sport" && !fan && !follow?.following && here.every((g) => isTurnPicks(g) && !sheetMoves.some((m) => m.leagueId === g.leagueId))) continue;
     const seen = seenOn.get(id)!;
     // Off on a season you play: where you are moves with your games' reveals.
     const keeps = myGames.some((g) => g.seasonId === id) ? KEEP_OFF : (keepUp.get(id) ?? KEEP_OFF);

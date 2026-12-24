@@ -262,6 +262,7 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 **Christmas and Thanksgiving** (`src/lib/sports/big-days.ts`, `src/new/sports/us/big-day.tsx`): from the day before, a league that plays on them has the day by its name on its Games tab, with its games picked right there, by anybody on the couch who opens the page, whether they follow it or not. The rows are the week's picks' own, and one line over them is all somebody who never does sports needs: "Tap who you think wins. Riley and Sam have picked."
 - *The NFL's* are that week's: a pick there is on the week's sheet, and the plate over it counts one less. On the day they stand right under that plate, as drawn; the day before, after How we're doing.
 - *The NBA's* are a sheet of their own, that day's five and never that week's forty-five: "Christmas picks". A league with a game most nights owes nobody a night, so it's never a move on Home, never in What's on, and nobody's reminded of the ones they left.
+- *A tap isn't a sport taken up:* somebody who follows none and picks Christmas has the Home they had, and neither league is among what they watch. The first pick on another day's game is a week begun on, and Home says what's left of it.
 - *In Play on a sport* it's a row by its name, outside the fold that keeps sports from somebody who follows none, and it opens where it's picked.
 - *Scores hidden,* a game that's over says so and nothing more, and no team's record shows (it counts last night's game).
 - Not built: the Super Bowl and a series by name; the night's card.
