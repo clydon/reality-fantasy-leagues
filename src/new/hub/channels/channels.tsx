@@ -11,7 +11,7 @@
 // It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
 // game into room already held for them (`Held`), so nothing moves when it lands.
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Check, ChevronDown, ChevronRight, Mail } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Mail, MessageCircle } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import type { Match } from "@/lib/hub/sports";
@@ -187,7 +187,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
           <Lights chans={drawn} />
           <Pictures chans={drawn} on={on.id} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
-          <Top you={h.you} couch={couch} many={home.couches.length > 1} due={h.dueCount} yellow={!!on.act?.due} onStart={onStart} />
+          <Top you={h.you} couch={couch} many={home.couches.length > 1} due={h.dueCount} said={!!hub?.chatUnread} yellow={!!on.act?.due} onStart={onStart} />
           {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
@@ -362,7 +362,7 @@ function useAfresh(again: () => void) {
 
 // ---------- the top, over the picture ----------
 
-const Top = memo(function Top({ you, couch, many, due, yellow, onStart }: { you: Person; couch: Couch | null; /** They're on more than one, so its name opens the switcher; else the couch itself. */ many: boolean; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onStart: () => void }) {
+const Top = memo(function Top({ you, couch, many, due, yellow, said, onStart }: { you: Person; couch: Couch | null; /** Somebody's said something since I last looked at the couch's Chat. */ said: boolean; /** They're on more than one, so its name opens the switcher; else the couch itself. */ many: boolean; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onStart: () => void }) {
   return (
     <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-[linear-gradient(180deg,rgba(6,8,12,.78),rgba(6,8,12,.62)_58%,transparent)] px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))] text-white">
       <span className="mr-2 min-w-0">
@@ -383,6 +383,12 @@ const Top = memo(function Top({ you, couch, many, due, yellow, onStart }: { you:
             {due > 0 && <span data-due className={`type-num grid h-[19px] min-w-[19px] place-items-center rounded-full px-1 text-detail text-[#0b0e15] ${yellow ? "bg-white" : "bg-chyron"}`}>{due}</span>}
           </span>
         </button>
+        {couch && couch.members.length > 1 && (
+          <NavLink href={paths.chat()} data-door-chat aria-label={said ? "Chat, something new" : "Chat"} className="nd-press relative grid size-11 place-items-center max-[374px]:w-9">
+            <MessageCircle className="size-5" aria-hidden />
+            {said && <i data-dot aria-hidden className="absolute right-[7px] top-[7px] size-3 rounded-full border-2 border-background bg-foreground" />}
+          </NavLink>
+        )}
         <NotesBell />
         {/* The one door to everything about you, the same as today's Home's (ui/bars.tsx YouDoor; docs/design-round/settings-one-door.md). */}
         <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door data-tour="you" className="nd-press grid size-11 place-items-center">

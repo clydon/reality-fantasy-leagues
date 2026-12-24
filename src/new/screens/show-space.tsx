@@ -14,7 +14,7 @@ import { useNav } from "../nav";
 import { isShowTab, paths, SHOW_TABS, type ShowTab } from "../routes";
 import { startTuneBack, tunedIn, useTuningIn } from "../tune-in";
 import { Cast } from "../show/cast";
-import { Chat } from "../show/chat";
+import { OneChatPage } from "../show/one-chat";
 import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
 import { MovesStrip, RunnerJobs } from "../show/strip";
@@ -353,9 +353,11 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
     return <EmptyState icon={Tv} title="Show not found" line="It may have been removed." />;
   }
   const tabs = show.solo ? SHOW_TABS.filter((t) => t !== "chat") : SHOW_TABS;
-  // Room under the content for what sits over its foot: the tab bar, Chat's composer. (The dock went in the design round's step 3:
+  // The Chat tab is the couch's one Chat, on this show (docs/PLAN-talk.md slice 4): it has its own top, the posters, and keeps its own room for its box.
+  const chat = tab === "chat" && !ro;
+  // Room under the content for what sits over its foot: the tab bar. (The dock went in the design round's step 3:
   // the strip under the show bar says what's yours to set on every tab but Chat.)
-  const foot = pathname.endsWith("/cast/table") ? 66 : 96 + (tab === "chat" ? 72 : 0);
+  const foot = chat ? 0 : pathname.endsWith("/cast/table") ? 66 : 96;
   const back = ro
     ? { label: "Desk", onClick: () => leaveToDesk(nav, ro) }
     : // Home: the Tune in's reverse, the header dropping into the show's card (else the usual move). Back past the show's own pages you
@@ -371,7 +373,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : eps ? (
         <EpisodesHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
-      ) : inner ? null : show.header ? (
+      ) : inner || chat ? null : show.header ? (
         <ShowBar
           show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
           tall={tab === "tonight"}
@@ -386,8 +388,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       ) : (
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "min-h-[calc(100svh-300px)]" : "h-24"}`} aria-busy />
       )}
-      <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
-        {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact />}
+      <main style={{ paddingBottom: foot ? `calc(${foot}px + env(safe-area-inset-bottom, 0px))` : undefined }}>
+        {!ro && tab !== "tonight" && !eps && !cast && !inner && !chat && show.header && <ProgressControl show={show} compact />}
         <div data-under-control hidden={tab === "tonight" && !known}>
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
           {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
@@ -641,7 +643,7 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
         {tab === "games" && <Games show={show} />}
         {/* A sport nobody's made a game of has a roster, not a cast with stats (show/roster.tsx). */}
         {tab === "cast" && (show.header?.show.kind === "sport" && !show.ready ? <Roster seasonId={seasonId} show={show} /> : <Cast seasonId={seasonId} show={show} />)}
-        {tab === "chat" && (show.readOnly ? <ReadOnlyPanel game={show.readOnly} kind="chat" /> : <Chat seasonId={seasonId} show={show} />)}
+        {tab === "chat" && (show.readOnly ? <ReadOnlyPanel game={show.readOnly} kind="chat" /> : show.couch && <OneChatPage couch={show.couch} show={show} />)}
       </div>
     </Loaded>
   );

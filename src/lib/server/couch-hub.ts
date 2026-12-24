@@ -29,6 +29,7 @@ import { seasonSchedules } from "./schedule";
 import { couchLines, inChat, inNight, quickOf, readerAt, SPORT_SEASONS } from "./said";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game, type SeasonHeader } from "./show-space";
+import { anyUnread } from "./one-chat";
 import { plansLately, type PlanHow } from "./watch-plans";
 import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
@@ -131,6 +132,8 @@ export interface CouchHub {
   feed: FeedItem[];
   /** The same talk by show, for Channels (couch-talk.ts): words and GIFs up to where you are, and who has something waiting past it. */
   talk?: CouchTalk;
+  /** Somebody's said something on the couch since I last looked at its Chat, on any show or none (one-chat.ts): its way in has a dot. */
+  chatUnread?: true;
   /** Notes left at an episode, mine alone (episode-notes.ts): what waits for me, what I've reached, what I left. Absent with none, and to an admin
    *  looking as someone. */
   notes?: HubNotes;
@@ -446,7 +449,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
 
   const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId));
   sw.mark("rank");
-  const [accolades, { feed, talk }, again, watching, lined, notes] = await Promise.all([
+  const [accolades, { feed, talk }, again, watching, lined, notes, chatUnread] = await Promise.all([
     sw.time("accolades", accoladesFor(user, couchId, people, list, standings)),
     sw.time("feed", feedFor(user, couchId, people, list, marks, schedules)),
     sw.time("again", runItBack(user, couchId, finished.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, gameType: g.gameType, span: g.span ?? null })))),
@@ -465,6 +468,12 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
           return null;
         })
       : null,
+    people.length > 1
+      ? sw.time("chat", anyUnread(user, couchId, !opts.notes)).catch((e) => {
+          console.error("[couch-hub] chat:", (e as Error).message);
+          return false;
+        })
+      : false,
   ]);
   sw.done();
   return {
@@ -476,6 +485,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
     feed,
     talk,
+    ...(chatUnread ? { chatUnread } : {}),
     ...(notes ? { notes } : {}),
     watching,
     again,
@@ -652,7 +662,7 @@ async function feedFor(
   const items: FeedItem[] = [];
   const shown = open.filter((m) => !m.held);
   const talk = talkOf(
-    open.map((m) => ({ user_id: m.user_id, type: m.type, created_at: m.created_at, author_seen: m.author_seen, held: m.held, text: m.text, gif: m.gif, seasonId: seasonOfLine(m)!, authorAt: m.author_at })),
+    open.map((m) => ({ user_id: m.user_id, type: m.type, created_at: m.created_at, author_seen: m.author_seen, held: m.held, text: m.text, gif: m.gif, seasonId: seasonOfLine(m)!, authorAt: m.author_at, on: m.on })),
     gifs,
     { me: user.id, members: new Set(people.map((p) => p.userId)), markOf: (id) => on.get(id)?.mark ?? 0, airsOf: (id) => on.get(id)?.airs ?? [] }
   );

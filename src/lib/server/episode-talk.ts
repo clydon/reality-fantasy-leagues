@@ -50,6 +50,6 @@ export async function sayOnEpisode(user: SessionUser, seasonId: string, couchId:
   const text = messageText(raw);
   const who = user as SessionUser & { name: string; username?: string | null };
   const m = await writeLine(pool, { user: who, couchId: scope?.couchId ?? null, seasonId, saidIn: "episode", episode: n, authorSeen: n, text });
-  if (scope) notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: authorName(who), text, leagueId: scope.postTo, couchId: scope.couchId, seasonId });
+  if (scope) notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: authorName(who), text, leagueId: scope.postTo, couchId: scope.couchId, seasonId, saidIn: "episode", episode: n });
   return { id: m.id, userId: m.user_id, name: m.author_name, at: null, text: m.text, gif: null, answers: null, from: "episode", sent: new Date(m.created_at).toISOString(), emoji: {} };
 }

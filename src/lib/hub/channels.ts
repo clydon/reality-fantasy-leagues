@@ -106,6 +106,8 @@ export interface Said {
   gif: Gif | null;
   /** Their GIF for the episode itself, not one sent in the chat. */
   react: boolean;
+  /** The episode it's read on; null, the chat. */
+  on: number | null;
 }
 /** Someone has something waiting further on than I am in a show of mine: who, and at which episode it opens; never what, nor how much. `note`:
  *  notes they left there for me, and how many. */
@@ -464,7 +466,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     const [p, w] = [person(b.userId), of(b.seasonId)];
     // Never past my mark, whatever the couch's read said: one kept on the phone can be older than the home read beside it.
     if (!p || !w || (b.episode ?? 0) > (w.mine ?? 0)) return [];
-    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react }];
+    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react, on: b.on ?? (b.react ? b.episode : null) }];
   });
   const ahead: Ahead[] = (hub?.talk?.waiting ?? [])
     .flatMap((x): Ahead[] => {
