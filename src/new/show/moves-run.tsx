@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { epName } from "@/lib/game/show-words";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
+import { closeCalls, openCall } from "./calls";
 import { closeMoves, openMove } from "./moves";
 import { RunBar, runClosed, setRun, setRunClosers, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
@@ -14,21 +15,24 @@ import { ReplaceSheet } from "./waivers";
 // The moves run's host (moves-run-store.tsx says what a run is): on the show's screens, it opens each step's sheet, holds the gap between
 // two, and says how the run ended.
 // (Read when called, never as the module loads: these modules import each other, so one may not have finished loading yet.)
-setRunClosers({ moves: () => closeMoves(), questions: () => closeQuestions() });
+setRunClosers({ moves: () => closeMoves(), questions: () => closeQuestions(), calls: () => closeCalls() });
 
 /** The run's host on the show's screens: opens each step's sheet, holds the gap, and says how it ended. */
 export function MovesRun({ show }: { show: ShowData }) {
   const r = useRun();
   const seasonId = show.header?.seasonId ?? "";
   const step = r && r.phase === "open" ? r.steps[r.at] : null;
+  const couchId = show.couch?.id ?? null;
+  const solo = show.solo;
   useEffect(() => {
     if (!step) return;
     if (step.kind === "lineup") openMove("lineup", step.leagueId);
     else if (step.kind === "pick") openMove("pool", step.leagueId);
     else if (step.kind === "questions") openSheet({ seasonId, leagueId: step.leagueId, episode: null, game: step.game, finale: step.finale });
+    else if (step.kind === "calls") openCall({ seasonId, couchId, episode: step.episode ?? 1, label: step.game, solo });
     // (A replacement's sheet is drawn below.)
     // Opened once a step: its own identity is the run's place.
-  }, [step, seasonId]);
+  }, [step, seasonId, couchId, solo]);
   // The end: what's still to do (each step skipped), else All set, on the screen the run started from. (Counted from the run, not the
   // show's read: that one lands a moment after the last save.)
   useEffect(() => {
@@ -36,7 +40,7 @@ export function MovesRun({ show }: { show: ShowData }) {
     const ep = r.ep != null ? epName(show.words, r.ep, "short") : null;
     toast(r.skipped ? `Saved · ${r.skipped} still to do` : ep ? `All set for ${ep}` : "All set");
     // Done, and a reminder makes sense now: asked about once (remind.tsx says when it isn't).
-    if (!r.skipped) askAfterSave(r.steps.map((s) => s.kind));
+    if (!r.skipped) askAfterSave(r.steps.map((s) => s.kind), ep ? `All set for ${ep}` : "All set");
     setRun(null);
   }, [r?.phase, r?.ep, r?.skipped, r?.steps, show.words]);
   return (

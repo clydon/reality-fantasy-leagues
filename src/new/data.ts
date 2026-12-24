@@ -1406,6 +1406,8 @@ export function useSeasonWaivers(seasonId: string, couchId: string | null, enabl
 export const waivers = {
   /** You've watched a game's run: its plate goes on every phone of yours (step 15 part 2). */
   seen: (seasonId: string, leagueId: string, periodId: string) => post<{ ok: true }>(`/api/seasons/${seasonId}/waivers`, { seen: { leagueId, periodId } }),
+  /** An optional swap window put away in these games ("If you like"), on every phone of yours, or brought back. */
+  away: (seasonId: string, games: { leagueId: string; periodId: string }[], on: boolean) => post<{ ok: true }>(`/api/seasons/${seasonId}/waivers`, { away: { games, on } }),
   /** One spot's picks, first choice first (empty clears it): the rest of your claim stays. */
   pick: (leagueId: string, dropId: string, addIds: string[]) => send(`/api/leagues/${leagueId}/waivers/claims`, "PUT", { spot: { dropId, addIds } }),
   /** Free agency: instant, first come, first served. */

@@ -602,8 +602,7 @@ function actOf(w: Watch, x: Ctx): Act | null {
     return { kind: "reveal", due: true, title: `Reveal ${ep(reveal.episode)}`, line: `${reveal.stage === "early" ? "Early results are in" : "The results are in"}${then}`, href: paths.reveal(w.id, reveal.episode) };
   if (m && !(reveal && !liveFor(w) && !today)) {
     const by = byWords(m, now);
-    const rest = moves.length > 1 ? `then ${moves.length - 1} more` : at != null && at === w.next?.at ? "before it airs" : by;
-    return { kind: "move", due: true, at, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: `${m.leagueName}, ${/^locks/.test(by) ? by : rest}`, href: moveHref(m, w.id) };
+    return { kind: "move", due: true, at, soon: at != null && at > now && at - now < HOUR, title: cardOf(m, w).title, line: `${m.leagueName}, ${by}${moves.length > 1 && !/^locks/.test(by) ? `, then ${moves.length - 1} more` : ""}`, href: moveHref(m, w.id) };
   }
   const here = x.here.filter((y) => y.w?.id === w.id).map((y) => y.p);
   if (liveFor(w) || (startsSoon(w, now) && here.length)) {
