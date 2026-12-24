@@ -17,14 +17,14 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useOpenReveal, useRevealAsk } from "./reveal";
 import { repeatedReveals } from "@/lib/game/chat-fold";
+import { heldNames } from "@/lib/game/said";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
 
 // Chat (the mock's show.js tabChat and watching.js wChat; docs/PLAN-new-design.md step 4): the couch's one chat about
 // this show (its games' chat, which classic shows as the linked group's, or the couch's own on a show it only
-// watches), by day, with the reveal lines, reactions, and the composer above the tab bar. Folded past where you are
-// on the server (couch-chat.ts): what others said since an episode you haven't seen aired arrives without its words,
-// and shows as one dashed line with Reveal and Show them. Polls a version every 5 s while it's open. Earlier messages (step 15
+// watches), by day, with the reveal lines, reactions, and the composer above the tab bar. What others said since an episode you
+// haven't seen aired isn't sent (couch-chat.ts): whose it is shows as one line where that episode aired, with Reveal and Show them. Polls a version every 5 s while it's open. Earlier messages (step 15
 // part 4): it opens on the newest 300; a tap at the top reads the 100 before (folded the same), and from then on the poll asks
 // for everything since the earliest you've read back to, so it's one conversation that keeps updating.
 
@@ -59,7 +59,7 @@ type Item =
   | { kind: "ep"; key: string; n: number; at: string; sameDay: boolean }
   | { kind: "reveals"; key: string; n: number | null; day: string; lines: ChatLine[] }
   | { kind: "line"; m: ChatLine; starts: boolean; ends: boolean }
-  | { kind: "fold"; key: string; lines: ChatLine[] };
+  | { kind: "fold"; key: string };
 
 /** The episode a reveal line is about ("riley revealed episode 4" → 4). */
 const revealedEp = (m: ChatLine) => {
@@ -68,21 +68,23 @@ const revealedEp = (m: ChatLine) => {
 };
 
 /**
- * The conversation as rows: a day line where the day changes, runs of one person, and every folded message as one
- * line where the first of them was (the mock's one fold), so your own and the reveal lines keep their places.
- */
-/**
  * The stream (the design round's step 9): days, with each episode's airing as a landmark where it falls in time ("Ep 5 · aired Wed
  * 8:00 PM": public, so it spoils nothing), so anywhere you scroll the nearest landmark above says which episode the talk is about.
  * A landmark right after a day's divider stands in for it (it carries the day). Reveal lines in a row about the same episode are
- * one line, the names together. `airings`: the episodes that have aired, oldest first.
+ * one line, the names together. `airings`: the episodes that have aired, oldest first. `fold`: something waits for you: one line of it,
+ * where the episode it's about aired (`at`; null, with the newest: said from further along), never where or when it was said.
  */
-function itemsOf(all: ChatLine[], airings: { n: number; at: string }[] = [], foldEp: number | null = null): Item[] {
+function itemsOf(all: ChatLine[], airings: { n: number; at: string }[] = [], foldEp: number | null = null, fold: { at: string | null } | null = null): Item[] {
   const out: Item[] = [];
   // Someone who reveals an episode in two of the couch's games has said it once.
   const again = repeatedReveals(all);
-  const messages = all.filter((m) => !again.has(m.id));
-  const folded = messages.filter((m) => m.folded);
+  type Row = ChatLine & { waits?: true };
+  const messages: Row[] = all.filter((m) => !again.has(m.id));
+  if (fold) {
+    const at = fold.at ?? messages[messages.length - 1]?.at ?? new Date().toISOString();
+    const k = messages.findIndex((m) => Date.parse(m.at) > Date.parse(at));
+    messages.splice(k < 0 ? messages.length : k, 0, { id: "waits", userId: null, name: "", type: "message", text: "", at, edited: false, reactions: {}, waits: true });
+  }
   let day: string | null = null;
   // Only the airings inside the conversation's span: none before its first message.
   const first = messages[0] ? Date.parse(messages[0].at) : Infinity;
@@ -91,7 +93,6 @@ function itemsOf(all: ChatLine[], airings: { n: number; at: string }[] = [], fol
   messages.forEach((m, i) => {
     const prev = messages[i - 1];
     const next = messages[i + 1];
-    if (m.folded && m !== folded[0]) return;
     // Every airing up to this message's time, in order, each where it falls; one on a new day carries that day (it says when it
     // aired), so the day's own divider isn't drawn too.
     while (k < marks.length && Date.parse(marks[k].at) <= Date.parse(m.at)) {
@@ -102,7 +103,7 @@ function itemsOf(all: ChatLine[], airings: { n: number; at: string }[] = [], fol
     }
     // A reveal line doesn't start a day of its own: it carries its day ("Fri · riley and jordan revealed Ep 4"), and one about the
     // episode a fold is for isn't drawn (the fold says who's revealed it).
-    if (m.type === "reveal" && !m.folded) {
+    if (m.type === "reveal") {
       const n = revealedEp(m);
       if (foldEp != null && n === foldEp) return;
       const last = out[out.length - 1];
@@ -114,13 +115,13 @@ function itemsOf(all: ChatLine[], airings: { n: number; at: string }[] = [], fol
       day = dayKey(m.at);
       out.push({ kind: "day", key: `d-${m.id}`, label: dayLabel(m.at) });
     }
-    if (m.folded) {
-      out.push({ kind: "fold", key: `f-${m.id}`, lines: folded });
+    if (m.waits) {
+      out.push({ kind: "fold", key: "waits" });
       return;
     }
 
-    const sameRun = (a?: ChatLine, b?: ChatLine) =>
-      !!a && !!b && !a.folded && !b.folded && a.type === "message" && b.type === "message" && a.userId === b.userId && dayKey(a.at) === dayKey(b.at) && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < RUN_MS;
+    const sameRun = (a?: Row, b?: Row) =>
+      !!a && !!b && !a.waits && !b.waits && a.type === "message" && b.type === "message" && a.userId === b.userId && dayKey(a.at) === dayKey(b.at) && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < RUN_MS;
     out.push({ kind: "line", m, starts: !sameRun(prev, m), ends: !sameRun(m, next) });
   });
   // A landmark only where talk (a message or the fold) follows it before the next landmark: a run of airings nobody talked about
@@ -142,7 +143,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const [page, setPage] = useState<{ messages: ChatLine[]; more: boolean } | null>(null);
   const [reading, setReading] = useState(false);
   const chat = useCouchChat(seasonId, couchId, unfold, since);
-  const actions = useChatActions(seasonId, couchId);
+  const actions = useChatActions(seasonId, couchId, unfold);
   const openReveal = useOpenReveal();
   // The fold's Reveal asks first, as every Reveal does (BACKLOG 524, every way in: the review of the three asks, finding 4, it played and
   // wrote on the tap); only its Yes opens the reveal.
@@ -249,6 +250,8 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
     setUnfold(data.fold.latest);
   };
   const reveal = show.episodes?.reveal?.episode ?? null;
+  // Whose words wait for you: where the episode they're past aired, or, by how far they'd seen (a season at its own pace), with the newest.
+  const waits = data.fold && heldNames(data.fold) ? { at: data.fold.byMark ? null : (airings.find((a) => a.n === data.fold!.episode)?.at ?? null) } : null;
 
   return (
     <div data-chat className="px-4 pb-4 pt-1">
@@ -259,13 +262,13 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
           </Btn>
         </div>
       )}
-      {messages.length === 0 && (
+      {messages.length === 0 && !waits && (
         <div className="py-14 text-center">
           <p className="type-caption text-[22px]">No messages yet</p>
           <p className="mt-1.5 text-row text-muted-foreground">Say something to the couch about {showName}.</p>
         </div>
       )}
-      {itemsOf(messages, airings, data.fold && !data.fold.byMark ? data.fold.episode : null).map((item) => {
+      {itemsOf(messages, airings, data.fold && !data.fold.byMark ? data.fold.episode : null, waits).map((item) => {
         if (item.kind === "ep") {
           // The episode's landmark: its chip in the app's episode form, when it aired; unlike a day's divider at a glance.
           return (
@@ -311,7 +314,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
             </div>
           );
         }
-        if (item.kind === "fold") return <Fold key={item.key} lines={item.lines} fold={data.fold} reveal={reveal} epWord={epWord} names={show.words.names} onShow={showThem} onReveal={revealAsk.ask} />;
+        if (item.kind === "fold") return <Fold key={item.key} fold={data.fold!} reveal={reveal} epWord={epWord} names={show.words.names} onShow={showThem} onReveal={revealAsk.ask} />;
         return <Line key={item.m.id} item={item} me={data.you.userId} couchId={couchId} onOpen={() => setOpen(item.m)} onReact={(e) => actions.react(item.m.id, e).catch((err) => toast.quiet(`Not sent: ${err.message}`))} />;
       })}
       {data.you.canPost && <Composer placeholder={placeholder} onGif={data.gifs ? () => setGifOpen(true) : undefined} onSend={async (text) => {
@@ -429,10 +432,9 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, lap }: { 
   );
 }
 
-/** Messages folded for you: who said something since an episode you haven't seen aired (or, on a season watched at its own
- *  pace, who had seen further than you when they wrote), and the way to see them. */
+/** What waits for you: who talked after an episode you haven't seen aired (or, on a season watched at its own pace, who had seen
+ *  further than you when they wrote), and the way to see it. Never how much, nor when. */
 function Fold({
-  lines,
   fold,
   reveal,
   epWord,
@@ -440,8 +442,7 @@ function Fold({
   onShow,
   onReveal,
 }: {
-  lines: ChatLine[];
-  fold: CouchChat["fold"];
+  fold: NonNullable<CouchChat["fold"]>;
   reveal: number | null;
   epWord: string;
   names?: Record<number, GameLabel> | null;
@@ -449,17 +450,14 @@ function Fold({
   onReveal: (n: number) => void;
 }) {
   const W = { episode: epWord, ep: epWord, names: gameNames };
-  const who = [...new Set(lines.map((l) => l.name))];
-  const count = lines.length;
-  // The landmark above says which episode (step 9): the fold says how many, and who's seen it.
-  const title = `${count} ${count === 1 ? "message" : "messages"}${!fold ? "" : fold.byMark ? " from further along" : ` since ${epName(W, fold.episode, "short")} aired`}`;
-  const sub = fold?.revealed.length
+  const title = `${heldNames(fold)} talked ${fold.byMark ? "from further along" : `after ${epName(W, fold.episode, "short")} aired`}`;
+  const sub = fold.revealed.length
     ? `${names(fold.revealed)} ${fold.revealed.length === 1 ? "has" : "have"} revealed it`
-    : fold?.byMark
-      ? `From ${names(who)}. They unfold as you catch up.`
-      : `From ${names(who)}. They unfold when you've seen it.`;
+    : fold.byMark
+      ? "Opens as you catch up"
+      : `Opens once you’ve seen ${epName(W, fold.episode, "short")}`;
   return (
-    <div data-fold={fold?.episode ?? ""} className="mt-2 rounded-[4px] border border-dashed border-input px-3 py-2.5 text-detail text-muted-foreground">
+    <div data-fold={fold.episode} className="mt-2 rounded-[4px] border border-dashed border-input px-3 py-2.5 text-detail text-muted-foreground">
       <div className="flex items-start gap-2">
         <Eye className="mt-px size-4 flex-none" aria-hidden />
         <span>
@@ -474,17 +472,23 @@ function Fold({
         </Btn>
       )}
       <button type="button" data-fold-show onClick={onShow} className="mt-2 w-full py-1.5 text-center text-detail font-semibold text-muted-foreground underline underline-offset-4">
-        Show them anyway{fold && !fold.byMark ? ` (may spoil ${epName(W, fold.episode, "short")})` : ""}
+        Show it anyway{!fold.byMark ? ` (may spoil ${epName(W, fold.episode, "short")})` : ""}
       </button>
     </div>
   );
 }
 
+const drafts = new Map<string, string>();
+
 /** The field above the tab bar, lifted over the keyboard while you type. Enter sends; Shift+Enter is a new line. `above`: a line over
  *  the field (a league room's About chip: where the message goes). */
-export function Composer({ placeholder, onSend, onGif, above }: { placeholder: string; onSend: (text: string) => Promise<void>; onGif?: () => void; above?: ReactNode }) {
-  const [draft, setDraft] = useState("");
+export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: { placeholder: string; onSend: (text: string) => Promise<void>; onGif?: () => void; above?: ReactNode; /** How tall it stands, for what's stood on it and the room under the page. */ onHeight?: (px: number) => void; /** What it's about: words not sent are here again on coming back to it. */ keep?: string }) {
+  const [draft, setDraft] = useState(() => (keep && drafts.get(keep)) || "");
+  useEffect(() => {
+    if (keep) drafts.set(keep, draft);
+  }, [keep, draft]);
   const [busy, setBusy] = useState(false);
+  const over = !!above;
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLFormElement>(null);
   const [lift, setLift] = useState(0);
@@ -514,7 +518,8 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
     // stood taller than GIF and Send).
     el.style.height = draft ? `${Math.min(el.scrollHeight, 132)}px` : "46px";
     if (box.current) setHeight(box.current.offsetHeight);
-  }, [draft]);
+  }, [draft, over]);
+  useLayoutEffect(() => onHeight?.(height), [height, onHeight]);
 
   const send = async () => {
     const text = draft.trim();
@@ -534,7 +539,7 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
   return (
     <>
       {/* The show space keeps 72px under the content for this; anything taller needs the rest. */}
-      <div aria-hidden style={{ height: Math.max(0, height - 72) }} />
+      {!onHeight && <div aria-hidden style={{ height: Math.max(0, height - 72) }} />}
       <form
         ref={box}
         data-composer
@@ -567,7 +572,7 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
           placeholder={placeholder}
           aria-label="Message"
           enterKeyHint="send"
-          className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[3px] border border-input bg-card px-3 py-[11px] text-base leading-snug outline-0 placeholder:text-muted-foreground focus:border-chyron-line"
+          className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[3px] border border-input bg-card px-3 py-[11px] max-[350px]:px-2 text-base leading-snug outline-0 placeholder:text-muted-foreground focus:border-chyron-line"
         />
         <button type="submit" aria-label="Send" disabled={!draft.trim() || busy} className="grid size-[46px] flex-none place-items-center rounded-[3px] bg-secondary disabled:text-muted-foreground">
           <Send className="size-5" aria-hidden />

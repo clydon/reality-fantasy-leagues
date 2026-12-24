@@ -207,7 +207,7 @@ async function newcomer(pool, who) {
     // ---- the couch chat ----
     const chat = (await as.kat.call("GET", `/api/seasons/${sid}/chat?couch=${couch}`)).body;
     check(!chat.out && Array.isArray(chat.messages), "kat's in the couch chat (the games can see her)", JSON.stringify(chat).slice(0, 120));
-    check(chat.messages.some((m) => m.folded) && chat.fold?.count > 0, "folded past where she is", JSON.stringify(chat.fold));
+    check(chat.fold?.who.length > 0 || chat.fold?.couch, "folded past where she is", JSON.stringify(chat.fold));
 
     // ---- starting and leaving couches ----
     check((await as.riley.call("POST", "/api/couches", { name: "  " })).status === 400, "a couch needs a name");

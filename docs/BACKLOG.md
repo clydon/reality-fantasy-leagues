@@ -3322,6 +3322,20 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
   The browser moves the row, so the row itself doesn't wait, but turn.ts's rule is that nothing may cost a frame under a thumb. A leaner version was begun and made the row jump back a show
   (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
 
+### Talk as one conversation (2026-12-23, branch `talk-round`; 850 to 859)
+
+The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
+server `scripts/dev-test/talk-lab-static.js`.
+
+- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be released; 3 too (the episode's page with what was said on it, Tonight's one card), waiting for the user's look; 4 is next: the one Chat, then answering, the notes. [L]
+- **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
+- **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
+- **859** (the watch along's: watch-along.tsx) Two places where what arrives a moment late moves a button from under a thumb: the start (who's here and what locks come in over Streaming and Join live), and "Your clock" (its question about ads comes in, and Set moves up). check-new-watch-along.js misses the start about one time in five and taps again; a person would too. Hold their places from the start. And while an episode is on air, a night planned for an earlier one isn't on Tonight (tonight.tsx NextEpisode). [S]
+- **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
+- **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
+- **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
+- **856** A line typed with no signal: kept on the phone, sent at the minute it was said (the user, 2026-12-23). Drawn in the lab as "Sending" and "Sends when you're back"; it belongs with the watch along's own (723 to 725). [M]
+
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 
 The engine plays each and nobody could press its next move, so no new game is offered one (`src/lib/game/start-gallery/no-screen.js`: take its line out, and its
@@ -5300,6 +5314,8 @@ One line each: the number, done or dropped, and the commit or the reason.
   (src/new/ui/sheet-history.ts onPop and `shut`; tests/sheet-history.test.js, check-sheet-back.js, whose old parts are today's again).
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
+- **851** done (2026-12-23, branch `talk-round`, Talk's slice 3): what's said in a show's watch along is on the episode's page, at what it was about, and on Tonight's card.
+- **852** done (2026-12-23, branch `talk-round`, Talk's slice 1): "N more messages wait further on" is gone from the watch along, and so is every other number of what waits (Chat's held row, a league's, Home's "sent 2 things", Watch from's lines).
 - **822** done (2026-12-23, branch sports-one-line): the couch's own sheet is folded as a friend's is, by the same functions (couch/where.ts foldSports, and followedBy for whose teams):
   "What you play together", which was "Seasons together", has a line a show, then a line a league with the teams somebody there follows and what they play, by kind, the most played first.
   Home's read says each season's league. "since" under the couch's name is a show or isn't said, and the switcher's line under another couch names the league.

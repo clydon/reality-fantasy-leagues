@@ -15,7 +15,7 @@ import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
 import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
-import type { MatchupCouchGame, RedditPlace, ThreadInUse } from "../data";
+import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
@@ -27,6 +27,7 @@ import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { Here, lastHeard, type InIt } from "../ui/here";
 import { offsetText, PRESENT_MS } from "@/lib/game/watch-along";
+import { heldNames } from "@/lib/game/said";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { subredditOf } from "@/lib/sports/subreddits";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
@@ -1026,8 +1027,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
               return newest ? whenOf(league, newest) : null;
             })()}
             waiting={{
-              lines: (room?.messages ?? []).filter((x) => x.event === event).length,
-              faces: [...new Map((room?.messages ?? []).filter((x) => x.event === event).map((x) => [x.userId ?? x.id, { id: x.userId ?? x.id, name: x.name }])).values()],
+              said: whoSaid(room, event),
               subs: [...new Set((reddit?.threads ?? []).map((t) => t.sub))],
               games: myGames,
             }}
@@ -2075,6 +2075,16 @@ const SAME_MS = 15_000;
 const REDDIT_BACK = 3 * 60_000;
 const NO_COMMENTS: RedditComment[] = [];
 const itself = (at: number) => at;
+
+/** Who's talked about this game, for Watch from: whoever waits for you, else whoever you may read already. */
+function whoSaid(room: RoomChat | undefined, event: string): { who: string; faces: { id: string; name: string }[] } | null {
+  const held = room?.held.find((h) => h.event === event);
+  if (held) return { who: heldNames(held), faces: held.ids.map((id, i) => ({ id, name: held.who[i] })) };
+  const people = new Map((room?.messages ?? []).filter((x) => x.event === event && x.userId && x.userId !== room?.you.userId).map((x) => [x.userId!, x.name]));
+  if (!people.size) return null;
+  const by = { who: [...people.values()].slice(0, 2), others: people.size > 2, couch: false };
+  return { who: heldNames(by), faces: [...people].slice(0, 2).map(([id, name]) => ({ id, name })) };
+}
 
 /** Live, a phone that's had the plays this lately knows how the game stands. */
 const TOLD_MS = 20_000;

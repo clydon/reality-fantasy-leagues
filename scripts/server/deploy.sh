@@ -14,9 +14,12 @@ name="$1"; dir="/opt/gys/releases/$name"
 before="$(readlink -f /opt/gys/current 2>/dev/null || true)"
 rm -rf "$dir" && mkdir -p "$dir" && tar -xzf "/tmp/$name.tgz" -C "$dir" && rm -f "/tmp/$name.tgz"
 chown -R gys:gys "$dir"
-# Migrations first, with the app's own settings, as the app's user.
-systemd-run --quiet --wait --pipe --collect -p User=gys -p EnvironmentFile=/etc/gys/app.env -p WorkingDirectory="$dir" \
-  /usr/bin/node db/migrate.js
+# Migrations first, with the app's own settings, as the app's user; those that wait for the switch (*.after.sql) once it's live, below.
+migrate() {
+  systemd-run --quiet --wait --pipe --collect -p User=gys -p EnvironmentFile=/etc/gys/app.env -p WorkingDirectory="$dir" \
+    /usr/bin/node db/migrate.js "$@" </dev/null
+}
+migrate --before
 ln -sfn "$dir" /opt/gys/current
 systemctl restart gys-app
 # Up when /api/me answers (401 signed out): up to a minute on the small machine.
@@ -32,6 +35,7 @@ if [ -z "$ok" ]; then
   if [ -n "$before" ]; then ln -sfn "$before" /opt/gys/current && systemctl restart gys-app; fi
   exit 1
 fi
+migrate || echo "[migrate] FAILED after the switch: $name is live without its *.after.sql; in $dir, run db/migrate.js again" >&2
 ls -1dt /opt/gys/releases/* | tail -n +4 | xargs -r rm -rf
 echo "live: $name (answered after ${i}s)"
 REMOTE

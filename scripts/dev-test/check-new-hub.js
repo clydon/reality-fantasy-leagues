@@ -45,6 +45,7 @@ const { Pool } = require("pg");
 const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
 const hubFixture = require("./hub-fixture");
+const { sayOnNight } = require("./said-lines");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { PREVIEWS } = jiti("../../src/new/preview.ts");
 const every = jiti("../../src/lib/stats/every.ts");
@@ -226,12 +227,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         [fx.leagues.outlast, riley]
       );
       undo.push(["DELETE FROM chat_messages WHERE user_id = $1 AND text LIKE 'zt-points %'", [riley]]);
-      // Seven reactions in one episode's watch along: five count.
+      // Seven said in one episode's watch along, four of them the quick reactions from before the split: five count, and none of them as chat.
       await pool.query(
-        `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind) SELECT $1, 12, 7000000 + i, $2, $3, 'fire' FROM generate_series(1, 7) i`,
+        `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind) SELECT $1, 12, 7000000 + i, $2, $3, 'fire' FROM generate_series(1, 4) i`,
         [sid, riley, fx.couchId]
       );
       undo.push(["DELETE FROM watch_reactions WHERE user_id = $1 AND runtime_ms BETWEEN 7000001 AND 7000007", [riley]]);
+      for (let i = 5; i <= 7; i++) undo.push(["DELETE FROM chat_messages WHERE id = $1", [await sayOnNight(pool, { seasonId: sid, episode: 12, ms: 7000000 + i, userId: riley, couchId: fx.couchId, text: "zt-points along" })]]);
       const poll = (
         await pool.query(
           `INSERT INTO couch_polls (couch_id, season_id, episode, question, options, created_by, closes_at) VALUES ($1, $2, 1, 'zt points poll?', '["Yes","No"]', $3, now() - interval '1 day') RETURNING id`,

@@ -263,13 +263,20 @@ async function leaguePageChecks(me) {
 }
 
 /** A league's room (B1 session 5; league-chat.ts): leaves one room message and one thread message from Riley, for the browser. */
-async function roomChecks(me, couch) {
+async function roomChecks(pool, me, couch) {
   const url = (rest = "") => `/api/sports/league/chat${rest}?league=${encodeURIComponent(FB)}&couch=${couch}`;
   const riley = await signIn({ user: fixture.username("riley"), pass: fixture.PASSWORD, headers: me.headers });
   const live = EVENTS.find((e) => e.id === "93103");
   const room = await me.call("POST", url(), { text: "ZT room: Sunday's here" });
   const said = await riley.call("POST", url(), { text: "ZT thread: what a catch", event: live.id, eventAt: live.at, eventName: "Eagles at Jets" });
   check(room.status === 200 && room.body.message?.event === null && said.status === 200 && said.body.message?.event === "93103" && said.body.message.eventName === "Eagles at Jets", "the room: a message to the room and one in a game's thread", [room.status, said.status, said.body.message?.event]);
+  // Whoever hides scores (everybody, till they say) has the room's own talk, and of the game's only whose it is; and it isn't there to touch.
+  const held = (await me.call("GET", url())).body;
+  const whose = held.held?.find((h) => h.event === live.id);
+  check(!JSON.stringify(held).includes("what a catch") && whose?.who?.length === 1 && whose.name === "Eagles at Jets" && !("count" in whose), "hiding scores: that Riley talked about the game, and not what", held.held);
+  check((await me.call("POST", url(`/${said.body.message.id}/react`), { emoji: "🔥" })).status === 404, "and nothing to put an emoji on");
+  // Its score shown, it's theirs to read.
+  await pool.query(`INSERT INTO sports_shown (user_id, league, event_id) SELECT id, $2, $3 FROM "user" WHERE username = ANY($1::text[]) ON CONFLICT DO NOTHING`, [["alex", "sam"].map(fixture.username), FB, live.id]);
   const got = (await me.call("GET", url())).body;
   const t = got.messages?.find((m) => m.id === said.body.message?.id);
   check(got.messages?.length >= 2 && t?.eventAt && Date.parse(t.eventAt) === Date.parse(live.at) && got.you?.canPost, "another member reads both, the thread's game and its start with it", { n: got.messages?.length, t });
@@ -293,6 +300,7 @@ async function roomChecks(me, couch) {
   const counts = (await me.call("GET", url("/counts"))).body.counts;
   const latest = (await me.call("GET", url() + "&latest=1")).body.messages;
   check(counts?.["93103"] === 1 && latest?.length >= 2 && !("v" in ((await me.call("GET", url() + "&latest=1")).body)), "the thread counts by game, and the room's newest few", { counts, n: latest?.length });
+  await pool.query("DELETE FROM sports_shown WHERE league = $1 AND event_id = $2", [FB, live.id]);
   const casey = await signIn({ user: fixture.username("casey"), pass: fixture.PASSWORD, headers: me.headers }).catch(() => null);
   const off = casey ? await casey.call("GET", `/api/sports/league/chat?league=${encodeURIComponent(FB)}&couch=00000000-0000-4000-8000-000000000000`) : { status: 404 };
   check(off.status === 404 || off.status === 403, "a couch you're not on: refused", off.status);
@@ -319,7 +327,7 @@ async function apiChecks(pool, me, couch, started) {
   check(ct.body.teams?.[0]?.id === "9301" && ct.body.teams[0].you && ct.body.teams[0].followers.length === 1, "the couch's teams: yours first, with who follows", ct.body);
   await leagueFollowChecks(me, couch);
   await leaguePageChecks(me);
-  await roomChecks(me, couch);
+  await roomChecks(pool, me, couch);
 
   const wk = await me.call("GET", `/api/sports/week?also=${FB},${BB}`);
   const games = (wk.body.days ?? []).flatMap((d) => d.games);

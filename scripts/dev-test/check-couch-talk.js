@@ -78,7 +78,7 @@ const GIF = (title) => JSON.stringify({ id: "7rj2ZgttvgomY", url: "https://media
       const behind = await read();
       check(behind.hub.status === 200 && !leaks(behind).length, `${key}: one behind it, no route says the word or shows the GIF`, leaks(behind));
       check(behind.gif.status === 403, "  the episode's GIFs are refused");
-      check(talk(behind).waiting.some((x) => x.episode === n && x.n >= 2), "  the hub's read says two things of riley's wait there", talk(behind));
+      check(talk(behind).waiting.some((x) => x.episode === n && !("n" in x)), "  the hub's read says something of riley's waits there, not how much", talk(behind));
       for (const [at, m] of [["at it", n], ["past it", n + 1]]) {
         await set(alex, key, m);
         const r = await read();

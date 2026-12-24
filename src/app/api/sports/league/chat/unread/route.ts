@@ -7,5 +7,5 @@ import { roomOf } from "../scope";
 // The league's Chat tab badge: others' messages you haven't read (league-chat.ts roomUnread).
 export const GET = apiRoute(async (req) => {
   const user = await requireAuth(req);
-  return NextResponse.json(await roomUnread(user.id, await roomOf(req, user)));
+  return NextResponse.json(await roomUnread(user, await roomOf(req, user)));
 });

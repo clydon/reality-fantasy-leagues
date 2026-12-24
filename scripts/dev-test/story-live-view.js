@@ -959,7 +959,7 @@ let subWas = null;
     if (subWas) await pool.query("UPDATE shows SET subreddit = $2 WHERE id = $1", [subWas.id, subWas.subreddit]);
     if (CHAT || COVERED) {
       await pool.query("DELETE FROM show_calls WHERE season_id = $1", [sid]);
-      await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = 6 AND text LIKE 'zt:%'", [sid]);
+      await pool.query("DELETE FROM chat_messages WHERE season_id = $1 AND episode = 6 AND text LIKE 'zt:%'", [sid]);
       await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
     }
     for (const who of sessions) await as[who].call("POST", `/api/seasons/${sid}/watch/6/session?couch=${couch}`, { at: 0, leave: true }).catch(() => {});

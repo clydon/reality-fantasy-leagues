@@ -157,7 +157,7 @@ function storyOf(name: string, total: number, over: boolean, r: Reads | undefine
     : (written ?? (out ? `${faces.map((f) => f.short).join(" and ")} left` : (e.title ? `“${e.title}”` : `Episode ${e.number}`)));
   const at = e.airAt ? Date.parse(e.airAt) : null;
   const talk = (r?.chat?.messages ?? [])
-    .filter((m) => m.type === "message" && !m.folded && m.text && !m.gif && (at == null || Date.parse(m.at) >= at))
+    .filter((m) => m.type === "message" && m.text && !m.gif && (at == null || Date.parse(m.at) >= at))
     .map((m) => ({ id: m.id, who: { id: m.userId ?? "", name: firstOf(m.name), you: m.userId === me }, text: m.text!, at: Date.parse(m.at) }));
   const g = r?.gifs;
   const gifs = [
@@ -230,7 +230,7 @@ export function useHubModel(home: Home | undefined, couch: Couch | null, hub: Co
         ...others.filter((m) => m.watching.includes(s.seasonId) && m.at?.[s.seasonId] != null).map((m) => ({ id: m.userId, name: firstOf(m.name), you: false, seen: m.at![s.seasonId] })),
       ],
       ready: next != null && next <= s.latestAired ? { n: next, count: s.latestAired - (seen ?? 0), at: ((a) => (a ? Date.parse(a) : null))(eps.find((e) => e.number === next)?.airAt ?? s.week.find((w) => w.number === next)?.airAt) } : null,
-      waits: r?.chat?.fold?.count ?? 0,
+      waits: r?.chat?.fold && (r.chat.fold.couch || r.chat.fold.who.length) ? 1 : 0,
       story: yours ? storyOf(label, total, over, r, me) : null,
       stat: yours ? statOf(r?.stats) : null,
       moves: yours ? moves.filter((m) => own.games.some((g) => g.leagueId === m.leagueId)) : [],
