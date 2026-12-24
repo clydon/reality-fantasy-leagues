@@ -379,7 +379,8 @@ function TeamBest({ league, team }: { league: string; team: string }) {
   const book = useLeagueRosters(league, !!leaders).data ?? null;
   const [open, setOpen] = useState<TableRow | null>(null);
   const [sheet, setSheet] = useState(false);
-  const t = q.data ?? null;
+  // (Never what was read when nothing was held, before it's known that nothing is.)
+  const t = from.known ? (q.data ?? null) : null;
   const best = useMemo(() => (t && leaders ? bestOf(leaders.by, seasonBar(t.chips, t.rows), t.rows) : []), [t, leaders]);
   if (!leaders || q.isError || (t && !best.length)) return null;
   return (

@@ -53,14 +53,15 @@ function useView(league: string, s: Standings | null): [View | null, (v: View) =
 }
 
 /** What keeps a league's table from you: the games of its hold window you haven't seen (the spoiler shield, BACKLOG 427: this week, or the latest day), or
- *  one you're watching as if live, begun. Seen or shown, it shows. */
+ *  one you're watching as if live, begun. Seen or shown, it shows. `known`: only once it can say, those games read too (a team's page said last night's
+ *  record till they were in). */
 function useTableHold(league: string, lnow: LeagueNow | null) {
-  const known = useHideSportsKnown();
+  const { games, ready } = useHeldGames(league);
+  const known = useHideSportsKnown() && ready;
   const shown = useShownScores();
   const now = useNow();
   const recordings = useSportsRecordings().data?.recordings;
   const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now)) ?? null;
-  const games = useHeldGames(league).games;
   // Its name from this week's games ("Eagles at Jets"), so you can judge what showing the table would give away.
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null, !!recording);
   const recorded = recording ? week.games.find((g) => g.id === recording.game) : undefined;
