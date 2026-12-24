@@ -185,10 +185,14 @@ function WonCard({ a, show, again }: { a: ArchivedGame; show: ShowData; again: A
       {(a.you || again) && (
         <div className="pointer-events-none flex min-h-12 items-center gap-2.5 border-t border-foreground/10 pl-3.5 pr-1.5">
           {a.you && !a.nobody && a.players > 1 ? (
-            <span className="flex min-w-0 flex-1 items-baseline gap-2" aria-label={`You: ${placeOf(a.you)}${yours(a) ? `, ${yours(a)}` : ""}`}>
-              <span className="type-row flex-none">You</span>
-              <PlaceChip form={placeOf(a.you)} tone={won ? "good" : "ink"} />
-              {yours(a) && <small className="type-small truncate text-muted-foreground">{yours(a)}</small>}
+            // Where you came, unless the card has just said you won it.
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+              {!(won && one) && (
+                <span className="type-row">
+                  You {won ? "shared" : "came"} <b className={`type-num ml-0.5 text-num ${won ? "text-good" : ""}`}>{won ? "1st" : placeOf(a.you)}</b>
+                </span>
+              )}
+              {yours(a) && <small className="type-small text-muted-foreground">{won && one ? `With ${yours(a)}` : yours(a)}</small>}
             </span>
           ) : (
             <span className="flex-1" />
