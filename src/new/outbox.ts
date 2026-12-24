@@ -164,7 +164,7 @@ export function orWaiting<T>(sent: { key: string; done: Promise<unknown> }): Pro
 export const noSignal = (e: unknown) => !(e as { status?: number } | null)?.status;
 export const NO_SIGNAL = "No signal. Try when you’re back";
 /** Changed or undone before it went: nothing to say. */
-export const takenOut = (e: unknown) => e instanceof TakenOut;
+export const takenOut = (e: unknown): boolean => e instanceof TakenOut;
 
 /** Mounted once for whoever's signed in, before anything that taps. */
 export function OutboxHost({ who }: { who: string }) {
