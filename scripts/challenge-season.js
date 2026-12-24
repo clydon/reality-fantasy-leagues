@@ -15,7 +15,7 @@ const Season = require("../src/lib/game/sources/challenge-season.js");
 const Rules = require("../src/lib/game/sources/challenge-rules.js");
 const Wiki = require("../src/lib/game/sources/wiki-challenge.js");
 const { fanPictures } = require("./fan-pictures.js");
-const { leaveOut } = require("./survivor-season.js");
+const { inOrder, leaveOut } = require("./survivor-season.js");
 
 const DIR = process.env.CHALLENGE_SOURCES || path.join(os.homedir(), ".gys", "challenge-sources");
 const UA = { headers: { "user-agent": "Mozilla/5.0 (compatible; GameYourShow library; +https://www.gameyourshow.com)" } };
@@ -98,6 +98,7 @@ async function played(f, key, ps, read, make, sources) {
     },
     ["Wikipedia", "The Challenge Wiki"].slice(0, sources.length)
   );
+  inOrder(answers.file, Season.outOrder(read));
   return { read: answers, nights };
 }
 

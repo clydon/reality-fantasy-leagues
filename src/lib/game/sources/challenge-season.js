@@ -220,6 +220,25 @@ function libraryCast(read, genders = new Map()) {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+const PLACES = ['winner', 'runner', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh'];
+/**
+ * Everybody in the order they went, the first out first, by full name: the app gives people their places in the order a season's results have them. The
+ * cast table is in the order they finished, the men and the women apart, and says how each of the last ones did.
+ */
+function outOrder(read) {
+  const rank = (c) => {
+    const f = String(c.finish || '').toLowerCase();
+    const at = PLACES.findIndex((w) => f.startsWith(w));
+    if (at >= 0) return -at;
+    const ep = /^episode (\d+)(?:\/(\d+))?/.exec(f);
+    // Somebody called a finalist and no more is behind those with a place, and ahead of whoever went before it.
+    return ep ? -1000 + Number(ep[2] || ep[1]) : -PLACES.length;
+  };
+  return read.cast
+    .map((c, i) => ({ name: fullOf(c.name), rank: rank(c), i }))
+    .sort((a, b) => a.rank - b.rank || b.i - a.i)
+    .map((x) => x.name);
+}
 /** Who's listed among the men or the women on any season's page, by full name; nobody two pages differ on. */
 function genderIndex(allPages) {
   const out = new Map();
@@ -249,4 +268,4 @@ function againstGuide(pages, read) {
   return out;
 }
 
-module.exports = { castOfSeason, fullOf, libraryCast, genderIndex, nightsOf, factsOf, againstGuide, placed };
+module.exports = { castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };

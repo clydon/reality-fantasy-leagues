@@ -202,6 +202,7 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
     },
     FROM
   );
+  inOrder(read.file, S.outOrder(s));
   return { file: read.file, read, shape, how, season: s };
 }
 
@@ -218,6 +219,12 @@ const only = (top, asked, shape) => {
   return { ...rest, ...(shape.idols && holdings ? { holdings } : {}), ...(asked.episodeFields.some((x) => x.key === "tribalCouncilHeld") && tribalCouncilHeld ? { tribalCouncilHeld } : {}) };
 };
 
+/** Whoever went in one night, the first out first (`order`: everybody, by name): the app's places count them so. Everybody else stays as they were. */
+function inOrder(f, order) {
+  const went = (c) => Number(c.leftTheGame === "yes");
+  for (const e of f.episodes) for (const r of e.readers ?? []) r.answer.castaways.sort((x, y) => (went(x) && went(y) ? order.indexOf(x.name) - order.indexOf(y.name) : went(y) - went(x)));
+}
+
 /** The talk after the finale isn't an episode of the game: out of the file, and said (season-file.ts leftOut), so the listing doesn't put it back. */
 function leaveOut(f, numbers) {
   f.season.episodes = f.season.episodes.filter((e) => !numbers.has(e.number));
@@ -225,4 +232,4 @@ function leaveOut(f, numbers) {
   if (all.length) f.season.leftOut = all;
 }
 
-module.exports = { SHOWS, leaveOut, build, gapsQuestion, MISSING, tables, pages, DIR, FROM };
+module.exports = { SHOWS, inOrder, leaveOut, build, gapsQuestion, MISSING, tables, pages, DIR, FROM };

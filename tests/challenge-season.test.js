@@ -95,6 +95,10 @@ test("what happened is by person and episode, held against the cast table and th
   assert.deepEqual([g.same, g.differ], [4, []]);
 });
 
+test("everybody in the order they went, whoever won last", () => {
+  assert.deepEqual(Season.outOrder(Season.factsOf({ wikipedia, "fan-wiki": fan })), ["Eli Spire", "Dee Hall", "Cal Gate", "Fay Weir", "Ben Keep", "Ann Moat"]);
+});
+
 test("an exit the cast table puts in another episode is said, and so is a name nobody in the cast has", () => {
   const off = page(wikipedia.parse.text.replace("<td>Episode 1</td>", "<td>Episode 2</td>").replace("<td>Fay</td>", "<td>Gus</td>"));
   const { odd } = Season.factsOf({ wikipedia: off, "fan-wiki": null });

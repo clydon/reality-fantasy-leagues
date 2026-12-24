@@ -49,6 +49,13 @@ test("the listing's episodes beside the dataset's: a night split in two, a clip 
   assert.deepEqual([1, 2, 3, 5, 6].map((n) => S.stillIn(s, n).length), [8, 7, 6, 5, 4]);
 });
 
+test("everybody in the order they went, two in one night and the finale's too", () => {
+  assert.deepEqual(S.outOrder(s), ["Hal Ford", "Gus Weir", "Fay Spire", "Eli Hall", "Dee Gate", "Cal Keep", "Ben Tower", "Ann Moat"]);
+  // The night's two councils counted the other way round in the data: the show's own numbers say who was first.
+  const swapped = { ...TABLES, boot_mapping: TABLES.boot_mapping.map((b) => (b.castaway_id === id(7) && b.sog_id === 1 ? { ...b, sog_id: 2 } : b)).filter((b) => !(b.castaway_id === id(6) && b.sog_id === 2)) };
+  assert.deepEqual(S.outOrder(S.seasonOf(swapped, 60, LISTING)).slice(0, 2), ["Hal Ford", "Gus Weir"]);
+});
+
 test("a reunion only the listing has is left out, and the finale stays the finale", () => {
   const data = { ...TABLES, episodes: TABLES.episodes.filter((e) => e.episode_label !== "Reunion") };
   const { nights } = S.seasonOf(data, 60, LISTING.map((e) => (e.number === 7 ? { ...e, name: "Reunion Show" } : e)));

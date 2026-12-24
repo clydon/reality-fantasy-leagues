@@ -247,6 +247,31 @@ function settle(said) {
   return { value: undefined, by: [], how: 'split', said: Object.fromEntries(said.map((x) => [x.id, x.value])) };
 }
 
+/**
+ * Everybody in the order they went, the first out first. Two gone in one night are told apart by it: the app gives them their places in the order its
+ * results have them, and a list by name put a 12th place 11th, and a finale's last three the wrong way round.
+ */
+function outOrder(s) {
+  const nth = (c) => {
+    const r = String(c.result || '');
+    const n = Number((/^(\d+)/.exec(r) || [])[1]);
+    if (/sole survivor/i.test(r)) return 1e6;
+    if (/runner-up/i.test(r)) return 1e6 - (n || 1);
+    return null;
+  };
+  // By the last count of who was in that has them: everybody's, however they went.
+  const last = (c) => Math.max(0, ...s.tables.boot_mapping.filter((b) => b.castaway_id === c.castaway_id && !/redemption|edge of extinction/i.test(b.game_status || '')).map((b) => b.sog_id));
+  const place = (c) => Number((/^(\d+)\w* voted out/i.exec(String(c.result || '')) || [])[1]) || 0;
+  const all = s.tables.castaways.map((c) => ({ name: splitName(c), end: nth(c), at: last(c), place: place(c) }));
+  // Two councils in one night can be counted either way round there: the show's own number says which was first.
+  const numbered = all.filter((x) => x.place).sort((a, b) => a.place - b.place);
+  const ats = numbered.map((x) => x.at).sort((a, b) => a - b);
+  numbered.forEach((x, i) => (x.at = ats[i]));
+  return all
+    .sort((a, b) => (a.end ?? 0) - (b.end ?? 0) || a.at - b.at || a.place - b.place)
+    .map((x) => x.name);
+}
+
 /** Who's still in as episode `n` begins, by name. */
 const stillIn = (s, n) => s.tables.castaways.filter((c) => c.episode != null && c.episode >= n).map(splitName);
 
@@ -361,4 +386,4 @@ function topOf(s, n) {
   return top;
 }
 
-module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, stillIn, episodeOf, topOf, ADDED };
+module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, stillIn, episodeOf, topOf, ADDED };
