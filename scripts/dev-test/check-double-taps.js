@@ -48,7 +48,7 @@
 //   redesign-map-world.js up --squares --night --few --props (the stand-in football week: Eagles at Jets on now, Cowboys at Giants tomorrow with
 //   alex's moves open):
 //     callit     casey (on the couch, in none of its games: a team is the couch's Call it; alex's would be his week's Pick'em): Cowboys
-//                at Giants' matchup, a team ([data-matchup-pick]). Counts POST /api/sports/call. Effect: one team hers after a reload (a
+//                at Giants' matchup, a team ([data-matchup-pick]). Counts POST /api/sports/couch/picks (a week's sheet; /api/sports/call before 5.13). Effect: one team hers after a reload (a
 //                double tap is a pick, never a pick and a take-back).
 //     half       alex: Cowboys at Giants' Prop sheet, its Over ([data-one-answer]), saved as it's tapped. Counts POST /api/seasons/<id>/answers. Effect:
 //                one more answer row, still theirs after a reload (a double tap once picked and took it back).
@@ -708,7 +708,7 @@ const sportsFlows = {
     await p.waitForTimeout(1500);
     const team = p.locator("[data-matchup-pick]").first();
     if ((await p.locator('[data-matchup-pick][aria-pressed="true"]').count()) > 0) throw new Error("casey already has a pick on Cowboys at Giants");
-    await tapAndCount(p, "callit", team, /^POST \/api\/sports\/call\b/, "a team");
+    await tapAndCount(p, "callit", team, /^POST \/api\/sports\/(call|couch\/picks)\b/, "a team");
     await p.goto(url, { waitUntil: "load" });
     await p.locator("[data-matchup-hero]").first().waitFor({ timeout: 30000 });
     await p.waitForTimeout(1500);
