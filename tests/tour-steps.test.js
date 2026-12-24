@@ -156,7 +156,7 @@ test("on Channels: the same steps, in its words and on its parts; today's Home k
   const s = byId(tourSteps(at({ flip: false, channels: true })));
   assert.deepEqual(ids(tourSteps(at({ flip: false, channels: true }))), ids(tourSteps(at({ flip: false }))));
   assert.match(s.moves.line, /yellow bar/);
-  assert.match(s.shows.line, /Slide the posters/);
+  assert.match(s.shows.line, /^Tap a poster/);
   assert.deepEqual([s.home.targets, s.home.union], [["[data-says]", "[data-act]"], true]);
   assert.match(byId(tourSteps(at({}))).moves.line, /white plate/);
 });
