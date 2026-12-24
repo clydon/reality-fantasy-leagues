@@ -5,8 +5,8 @@
 //   - lines already said ahead of sam (riley's and jordan's, put in before he opens it) reach him at their moment, 30 s after it on
 //     his clock, never before, within --slack seconds;
 //   - riley says something live: jordan sees it 30 s later on hers, and sam (twenty minutes behind it) never does;
-//   - sam says something live: riley and jordan, twenty minutes past that moment, never see it (the chat's held to your moment: a
-//     line said behind you is for whoever watches next, as the polls had it);
+//   - sam says something live: riley and jordan, twenty minutes past that moment, have it with their next read (a friend's line behind you
+//     goes in at its moment: check-late-line.js);
 //   - each phone's requests by kind a minute: the night's asks, the full reads (the reactions, the calls, the badge), the clock's
 //     writes, the together reads and anything else, against the polls' 12 + 7.5 + 2 a minute (with NIGHT_ASK=off on the server
 //     the phones poll, and the same walk gives the polls' own numbers: run it both ways to compare).
@@ -23,6 +23,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const { sayOnNight } = require("./said-lines");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-night-asks runs against a local database only");
@@ -80,7 +81,7 @@ function kindOf(method, url, sid) {
     const ahead = [];
     for (let m = BEHIND_START + 5, i = 0; m + LATE_S < BEHIND_START + span - 10; m += 37, i++) ahead.push({ at: m, by: i % 2 ? "jordan" : "riley", text: `zt night ahead ${i + 1}` });
     for (const l of ahead)
-      await pool.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, created_at) VALUES ($1, $2, $3, $4, $5, 'text', $6, now() - interval '1 day')", [sid, EP, l.at * 1000, U[l.by], A, l.text]);
+      await sayOnNight(pool, { seasonId: sid, episode: EP, ms: l.at * 1000, userId: U[l.by], couchId: A, text: l.text, ago: "1 day" });
 
     const as = {};
     for (const who of ["riley", "jordan", "sam"]) as[who] = await api({ user: u(who), pass: fixture.PASSWORD, headers: { "x-gys-gifs": "off" } });
@@ -198,6 +199,7 @@ function kindOf(method, url, sid) {
       ...ahead.map((l) => ({ who: "sam", text: l.text, due: l.at + LATE_S, kind: "ahead" })),
     ];
     const never = [];
+    const late = [];
     while (Date.now() - startedAt < span * 1000) {
       const t = (Date.now() - startedAt) / 1000;
       // riley says something live a minute in: jordan at her moment + 30 s; sam, twenty minutes behind it, never.
@@ -209,13 +211,13 @@ function kindOf(method, url, sid) {
         watchFor.push({ who: "jordan", text: "zt night live riley", due: at + LATE_S, kind: "live" });
         never.push({ who: "sam", text: "zt night live riley" });
       }
-      // sam says something live a minute and a half in: riley and jordan are twenty minutes past it, so never (whoever watches next).
+      // sam says something live a minute and a half in: riley and jordan are twenty minutes past it, so it's late to them, and comes.
       if (!live.sam && t >= 90) {
         const at = (await look("sam")).clock;
         const r = await as.sam.call("POST", `/api/seasons/${sid}/watch/${EP}?couch=${A}`, { at: at * 1000, kind: "text", text: "zt night live sam" });
         check(r.status === 200, "sam says something live", `${r.status} ${JSON.stringify(r.body).slice(0, 120)}`);
         live.sam = at;
-        for (const who of ["riley", "jordan"]) never.push({ who, text: "zt night live sam" });
+        for (const who of ["riley", "jordan"]) late.push({ who, text: "zt night live sam" });
       }
       for (const who of ["riley", "jordan", "sam"]) {
         const { clock, chat } = await look(who);
@@ -223,6 +225,7 @@ function kindOf(method, url, sid) {
           if (w.who !== who || phones[who].seen.has(w.text) || !chat.includes(w.text)) continue;
           phones[who].seen.set(w.text, { clock, wall: Date.now() });
         }
+        for (const x of late) if (x.who === who && chat.includes(x.text) && !phones[who].seen.has(x.text)) phones[who].seen.set(x.text, { clock, wall: Date.now() });
         for (const nv of never) if (nv.who === who && chat.includes(nv.text) && !phones[who].seen.has(nv.text)) phones[who].seen.set(nv.text, { clock, wall: Date.now(), never: true });
       }
       await new Promise((r) => setTimeout(r, 150));
@@ -237,7 +240,8 @@ function kindOf(method, url, sid) {
       const off = got ? got.clock - w.due : null;
       check(off !== null && off >= -1 && off <= slack, `${w.who}: "${w.text}" at ${w.due} s on their clock`, off === null ? "never came" : `at ${got.clock} s (${off >= 0 ? "+" : ""}${off} s)`);
     }
-    for (const nv of never) check(!phones[nv.who].seen.get(nv.text), `${nv.who}: never "${nv.text}" (${nv.who === "sam" ? "ahead of them" : "behind them: whoever watches next"})`);
+    for (const nv of never) check(!phones[nv.who].seen.get(nv.text), `${nv.who}: never "${nv.text}" (ahead of them)`);
+    for (const x of late) check(!!phones[x.who].seen.get(x.text), `${x.who}: "${x.text}", said behind them, came`);
 
     // ---------- requests ----------
     report(walked);

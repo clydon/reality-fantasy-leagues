@@ -175,7 +175,8 @@ const TAG = "type-caption relative flex w-[88px] flex-none items-center overflow
  * Over the tab bar: a broadcast correcting itself. What to tap, once Fix is on; a second opinion asked of you; a fix being checked, with the
  * pages it's reading and Take it back; one that's settled, with what it moved. One at a time, the newest; several being checked are one check.
  */
-export function LowerThird({ ctx, asked, onAnswer, onOpen }: { ctx: Ctx; asked: OpinionView | null; onAnswer: (o: OpinionView) => void; onOpen: (f: FixView) => void }) {
+/** `over`: how tall what it stands on is (the episode's box: talk.tsx), over the tab bar. */
+export function LowerThird({ ctx, asked, onAnswer, onOpen, over = 0 }: { ctx: Ctx; asked: OpinionView | null; onAnswer: (o: OpinionView) => void; onOpen: (f: FixView) => void; over?: number }) {
   const { on, setOn, openAdd } = useFixing();
   const calm = useReducedMotion();
   const [closed, close] = useSeenFixes();
@@ -186,7 +187,7 @@ export function LowerThird({ ctx, asked, onAnswer, onOpen }: { ctx: Ctx; asked: 
   const f = checking.at(-1) ?? settled.at(-1);
   const enter = { initial: calm ? { opacity: 0 } : { y: "105%" }, animate: { y: 0, opacity: 1 }, exit: calm ? { opacity: 0 } : { y: "105%" }, transition: { duration: T.standard, ease: EASE } };
   return (
-    <div aria-live="polite" data-toast-floor className="nd-fixed-x pointer-events-none fixed bottom-[calc(66px+env(safe-area-inset-bottom,0px))] z-20 overflow-hidden">
+    <div aria-live="polite" data-toast-floor className="nd-fixed-x pointer-events-none fixed z-20 overflow-hidden" style={{ bottom: `calc(${66 + (on ? 0 : over)}px + env(safe-area-inset-bottom, 0px))` }}>
       {/* (Fix stays on from one episode to the next: this one's bar is there at once, in the last one's place.) */}
       <AnimatePresence initial={!on}>
         {on ? (
