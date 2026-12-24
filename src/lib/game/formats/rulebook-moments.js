@@ -393,9 +393,10 @@ function shortOf(m, blocks) {
 /**
  * Every moment the rulebook builds, in the order a points page lists them: each segment's, then the moments
  * added by hand during it; each twist's, then its own added ones; the ways out; the finale's; then the moments
- * added by hand anywhere. `includeOff` keeps the ones switched off (momentsOff), marked `off`.
+ * added by hand anywhere. `includeOff` keeps the ones switched off (momentsOff), marked `off`. `places`: with where everybody came in a full order
+ * (`place`), whose number is a place: a result to record and to draw, never one to score, call, chase or bet on, so nobody's offered it unasked.
  */
-function momentsFor(blocks, { includeOff = false } = {}) {
+function momentsFor(blocks, { includeOff = false, places = includeOff } = {}) {
   if (!blocks || typeof blocks !== 'object') return [];
   const customs = list(blocks.customMoments);
   const during = (key, id) => customs.filter((m) => m.during && m.during[key] === id).map((m) => customMoment(m, blocks));
@@ -420,7 +421,7 @@ function momentsFor(blocks, { includeOff = false } = {}) {
   // Switched off where it's built, or by a note (a couch's own copy chooses what counts whatever builds it).
   const isOff = (m) => !!m.off || !!(notes[m.id] && notes[m.id].off);
   return all
-    .filter((m) => includeOff || !isOff(m))
+    .filter((m) => (includeOff || !isOff(m)) && (places || !m.place))
     .map((m) => (isOff(m) && !m.off ? { ...m, off: true } : m))
     .map((m) => {
       const note = notes[m.id] || {};
@@ -434,7 +435,7 @@ function momentsFor(blocks, { includeOff = false } = {}) {
       return {
         ...m,
         short,
-        defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) ? points[m.id] : m.defaultPoints,
+        defaultPoints: Object.prototype.hasOwnProperty.call(points, m.id) && !m.place ? points[m.id] : m.defaultPoints,
         ...(answeredBy ? { answeredBy } : {}),
         ...(reliability ? { reliability } : {}),
         ...(tags ? { tags: [...tags] } : {}),

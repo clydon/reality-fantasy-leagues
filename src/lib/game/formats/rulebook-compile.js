@@ -177,7 +177,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   const segs = list(b.segments);
   const segById = new Map(segs.map((s) => [s.id, s]));
   const twists = list(b.twists);
-  const moments = momentsFor(b);
+  const moments = momentsFor(b, { places: true });
   const legacyEvents = new Map(legacy ? legacy.events.map((e) => [e.id, e]) : []);
   // An event the base already scores keeps the base's own rules and questions.
   const covered = (eid) => legacyEvents.has(eid);

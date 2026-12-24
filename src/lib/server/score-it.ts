@@ -94,7 +94,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
   const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
   const labels: Record<string, string> = {};
   const marks: Record<string, string> = {};
-  for (const m of momentsFor(blocks)) {
+  for (const m of momentsFor(blocks, { places: true })) {
     labels[m.id] = m.label;
     marks[m.id] = markOf(m as Parameters<typeof markOf>[0], (blocks.twists ?? []) as Parameters<typeof markOf>[1]);
     if (events[m.id]) marks[events[m.id]] = marks[m.id];

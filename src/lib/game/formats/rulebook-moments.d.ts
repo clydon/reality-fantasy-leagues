@@ -53,7 +53,7 @@ export interface Moment {
 }
 
 export const WAY_POINTS: Record<string, number>;
-export function momentsFor(blocks: RulebookBlocks, opts?: { includeOff?: boolean }): Moment[];
+export function momentsFor(blocks: RulebookBlocks, opts?: { includeOff?: boolean; /** With where everybody came in a full order: a result, never one to score or offer. */ places?: boolean }): Moment[];
 export function questionFor(
   moment: { label: string; question?: string; counted?: "yesNo" | "eachTime" | "perUnit"; where?: string | null },
   blocks: RulebookBlocks

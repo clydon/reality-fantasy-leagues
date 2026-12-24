@@ -29,7 +29,7 @@ type Aliases = { events?: Record<string, string>; exits?: Record<string, string>
 
 /** Each part of the show, by its id. */
 export function partRules(blocks: RulebookBlocks, aliases?: Aliases): Record<string, PartRule> {
-  const on = new Set(momentsFor(blocks).map((m) => m.id));
+  const on = new Set(momentsFor(blocks, { places: true }).map((m) => m.id));
   const ev = (id: string) => aliases?.events?.[id] ?? id;
   const boardOf = (id: string, decides: string | undefined): BoardRule | null => {
     if (decides === "score" && on.has(`${id}PerPoint`)) return { kind: "score", key: ev(`${id}PerPoint`) };

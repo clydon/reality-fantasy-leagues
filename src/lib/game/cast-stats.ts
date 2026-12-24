@@ -248,7 +248,7 @@ function statDefs(format: GameFormat, book: StatsBook | null): StatDef[] {
   const known = new Set(format.events.map((e) => e.id));
   const defs: StatDef[] = [];
   // (Where everybody came isn't a count of anything: Every stat has its average.)
-  const places = new Set(book ? momentsFor(book.blocks).flatMap((m) => (m.place ? [book.aliases?.events?.[m.id] ?? m.id] : [])) : []);
+  const places = new Set(book ? momentsFor(book.blocks, { places: true }).flatMap((m) => (m.place ? [book.aliases?.events?.[m.id] ?? m.id] : [])) : []);
   const add = (d: StatDef) => known.has(d.key) && !places.has(d.key) && !defs.some((x) => x.key === d.key) && defs.push(d);
   if (book) {
     for (const m of momentsFor(book.blocks)) {

@@ -137,7 +137,10 @@ test("everybody's place is asked and recorded, and is worth nothing of its own",
   const race = (more) => ({ id: "leg", name: "Pit Stop", decidedBy: "result", decides: "fullOrder", takesPart: "everyone", onTheLine: "nothing", often: "everyEpisode", ...more });
   const b = season(null, [phase("a", "The race", 1)], [race({ places: "place" }), arena()]);
   const { data } = good(b);
-  const place = momentsFor(b).find((m) => m.id === "legPlace");
+  // It's a result to record and to draw, never one offered for points, a call or a goal, whatever its rules say it's worth.
+  assert.ok(!momentsFor(b).some((m) => m.id === "legPlace"));
+  assert.equal(momentsFor({ ...b, points: { ...b.points, legPlace: 3 } }, { places: true }).find((m) => m.id === "legPlace").defaultPoints, 0);
+  const place = momentsFor(b, { places: true }).find((m) => m.id === "legPlace");
   assert.deepEqual([place.place, place.defaultPoints, place.ask.type, place.short], [true, 0, "integer", "Place"]);
   assert.deepEqual(data.rules.research.find((r) => r.award === "legPlace").per, "legPlace", "so the result says where they came");
   // Without it, first and last as ever.
