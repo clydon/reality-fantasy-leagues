@@ -79,7 +79,7 @@ test("with a signal: sent once, nothing shows, and it's told what came back", as
   await calm();
   assert.deepEqual(await done, { id: "r1" });
   assert.deepEqual(urls(p), ["a"]);
-  assert.deepEqual(p.box.state(), { lost: false, since: null, waiting: [], sent: null });
+  assert.deepEqual(p.box.state(), { lost: false, since: null, waiting: [], all: [], sent: null });
   assert.equal(p.store.kept.ann, undefined);
 });
 
@@ -117,6 +117,7 @@ test("each carries when the thumb came down, by the server's clock", async () =>
   p.box.now();
   await calm();
   assert.equal(p.sent.at(-1).body.tapped, START + 10_000);
+  assert.equal(new Set(p.sent.map((x) => x.body.key)).size, 1, "and the same key, every try");
 });
 
 test("a try that hangs is dropped at 8 seconds, and there's no signal then", async () => {

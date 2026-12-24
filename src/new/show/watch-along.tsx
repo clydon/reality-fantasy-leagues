@@ -66,7 +66,6 @@ import {
   useWatchCard,
   watchApi,
   watching,
-  type GifHit,
   type Reaction,
   type Together,
   type TogetherAnswer,
@@ -183,7 +182,7 @@ type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 const POLL_MS = 5000;
-/** A result scored with no signal, by the key it's waiting under. */
+/** A result scored, or a line said, that isn't in yet, by the key it's waiting under. */
 const UNSENT = "unsent:";
 /** Nothing came back, rather than a no. */
 const noSignal = (e: unknown) => !(e as { status?: number }).status;
@@ -193,6 +192,14 @@ const sayLate = (sent: { key: string; done: Promise<unknown> }) => {
   void orWaiting(sent).then((r) => (waited = r === "waiting"), () => {});
   return () => waited;
 };
+/** What you've said on this night that isn't in yet, as lines of yours. */
+const unsaid = (all: Errand[], place: string, me: string, name: string): Line[] =>
+  all
+    .filter((e) => e.kind === "say" && e.note.place === place)
+    .map((e) => {
+      const b = e.body as { at: number; kind: Reaction["kind"]; text?: string; gif?: Reaction["gif"] };
+      return { id: `${UNSENT}${e.key}`, runtimeMs: b.at, userId: me, name, mine: true, kind: b.kind, text: b.text ?? null, gif: b.gif ?? null, fresh: true };
+    });
 /** A call with your answer on it. */
 const answered = (v: CallView, a: string | null): CallView => ({ ...v, yours: a, count: v.count + (a ? 1 : 0) - (v.yours ? 1 : 0) });
 /** The calls with the answers that haven't been sent yet on them. */
@@ -316,7 +323,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const label = showLabel(show);
   const lockIn = useLockIn(header.seasonId);
   const card = useWatchCard(seasonId, couchId);
-  const me = useMe().id;
+  const { id: me, name: myName } = useMe();
   const refreshBingo = useRefreshBingo();
   const [saved] = useState(() => readSaved(seasonId, n));
   // Seen already as it's put on (everything is, for someone who sees results as they come): said with the way back into it, so saying
@@ -337,7 +344,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // The moments comments were said at (the old bar's pins; the live view's bar shows results): kept for the reads that set them.
   const [, setPins] = useState<number[]>([]);
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState<"gif" | "time" | null>(null);
   // The split and the talk (W1; docs/PLAN-watch-along-talk.md): the top's share, the talk's two boxes, how much of Reddit.
   const talkPane = useRef<HTMLDivElement>(null);
@@ -382,7 +388,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
   const [callsRead, setCalls] = useState<CallsRead | null>(null);
   // An answer still to send stands on its call as yours (a read meanwhile hasn't heard of it).
-  const { waiting: unsent } = useOutbox();
+  const { waiting: unsent, all: unanswered } = useOutbox();
   const calls = useMemo(() => withUnsent(callsRead, unsent), [callsRead, unsent]);
   const [makeOpen, setMakeOpen] = useState(false);
   const [undone, setUndone] = useState(0);
@@ -1024,37 +1030,56 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
 
   const close = () => onClose();
 
-  const say = async (kind: "text" | "gif" | "note", extra: { text?: string; gif?: GifHit; at?: number } = {}) => {
+  /** One of yours, in: where it was drawn as it went, now as the server has it. */
+  const hear = (r: Reaction) => {
+    seen.current.add(r.id);
+    if (!isLine(r)) return;
+    setLines((l) => [...l.filter((x) => x.id !== r.id), r].sort((x, y) => x.runtimeMs - y.runtimeMs));
+    setPins((p) => [...p, r.runtimeMs]);
+  };
+  const forget = (r: Reaction) => {
+    setLines((l) => l.filter((x) => x.id !== r.id));
+    setPins((p) => {
+      const i = p.indexOf(r.runtimeMs);
+      return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
+    });
+  };
+
+  /** Said at your moment: it's in the talk as you send it (`unsaid`), and goes when it can. */
+  const say = (kind: "text" | "gif" | "note", extra: { text?: string; gif?: Reaction["gif"]; at?: number } = {}): boolean => {
     const at = extra.at ?? clockAt(clock, wallClock());
-    try {
-      const gif = extra.gif ? { id: extra.gif.id, url: extra.gif.url, w: extra.gif.w, h: extra.gif.h, title: extra.gif.title } : undefined;
-      const { reaction } = await watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif });
-      seen.current.add(reaction.id);
-      if (isLine(reaction)) {
-        setLines((l) => [...l.filter((x) => x.id !== reaction.id), { ...reaction, fresh: true }].sort((a, b) => a.runtimeMs - b.runtimeMs));
-        setPins((p) => [...p, reaction.runtimeMs]);
-      }
-      // A note (Score it, typed) is a one-tap save: its Undo takes it back whole.
-      if (kind === "note")
-        toast("Noted for the couch", {
-          undo: async () => {
-            try {
-              await watchApi.unsay(seasonId, n, reaction.id);
-              setLines((l) => l.filter((x) => x.id !== reaction.id));
-              setPins((p) => {
-                const i = p.indexOf(reaction.runtimeMs);
-                return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
-              });
-            } catch (e) {
-              toast.quiet((e as Error).message);
-            }
-          },
-        });
-      return true;
-    } catch (e) {
-      toast.quiet((e as Error).message);
-      return false;
-    }
+    const g = extra.gif;
+    const sent = watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif: g ? { id: g.id, url: g.url, w: g.w, h: g.h, title: g.title } : undefined });
+    const done = sent.done.then((r) => {
+      const { reaction } = r as { reaction?: Reaction };
+      if (reaction) hear(reaction);
+      return reaction ?? null;
+    });
+    done.catch((e: Error) => {
+      if (takenOut(e)) return;
+      toast.quiet(e.message || "That didn't go through");
+      // Typed: back in the box, unless there's something else in it.
+      if (kind === "text") setText((x) => x || (extra.text ?? ""));
+    });
+    if (kind !== "note") return true;
+    // A note (Score it, typed) is a one-tap save: its Undo takes it back whole.
+    const undo = () => {
+      if (outbox.takeOut(sent.key)) return;
+      void done.then((r) => r && gone(r), () => {});
+    };
+    toast("Noted for the couch", { undo });
+    void orWaiting(sent).then((r) => r === "waiting" && toast("Noted. Goes to the couch when you’re back", { undo }), () => {});
+    return true;
+  };
+
+  /** Taken back: gone from here at once, and from everybody's when that's in. */
+  const gone = (r: Reaction) => {
+    forget(r);
+    watchApi.unsay(seasonId, n, r.id).done.catch((e: Error) => {
+      if (takenOut(e)) return;
+      toast.quiet(e.message || "That didn't go through");
+      hear(r);
+    });
   };
 
   // Score it, typed: each save a read makes, timed at the moment the panel opened; the last one lands as today's do (Undo).
@@ -1068,38 +1093,18 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     return ok;
   };
 
-  const send = async () => {
+  const send = () => {
     const t = text.replace(/\s+/g, " ").trim();
-    if (!t || sending) return;
-    setSending(true);
-    if (await say("text", { text: t })) setText("");
-    setSending(false);
+    if (!t) return;
+    setText("");
+    say("text", { text: t });
   };
 
-  const takeBack = async (r: Reaction) => {
-    try {
-      await watchApi.unsay(seasonId, n, r.id);
-      setLines((l) => l.filter((x) => x.id !== r.id));
-      setPins((p) => {
-        const i = p.indexOf(r.runtimeMs);
-        return i < 0 ? p : [...p.slice(0, i), ...p.slice(i + 1)];
-      });
-      // A mis-tap on the X is undone: it goes back at its own moment (human guards).
-      toast("Taken back", {
-        undo: async () => {
-          try {
-            const { reaction } = await watchApi.say(seasonId, couchId, n, { at: r.runtimeMs, kind: r.kind, text: r.text ?? undefined, gif: r.gif ?? undefined });
-            seen.current.add(reaction.id);
-            setLines((l) => [...l, reaction].sort((a, b) => a.runtimeMs - b.runtimeMs));
-            setPins((p) => [...p, reaction.runtimeMs]);
-          } catch (e) {
-            toast.quiet((e as Error).message);
-          }
-        },
-      });
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    }
+  const takeBack = (r: Reaction) => {
+    if (r.id.startsWith(UNSENT)) outbox.takeOut(r.id.slice(UNSENT.length));
+    else gone(r);
+    // A mis-tap on the X is undone: it goes back at its own moment (human guards).
+    toast("Taken back", { undo: () => void say(r.kind as "text" | "gif" | "note", { text: r.text ?? undefined, gif: r.gif, at: r.runtimeMs }) });
   };
 
   // Score it's shapes once the episode's on (409 before it airs, or a show with no rulebook: tried again each minute).
@@ -1544,6 +1549,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const firstCovered = heldAt == null ? null : (shown.find((r) => r.covered && r.at === heldAt) ?? null);
   const allTalk: Moment[] = [
     ...lines.filter((r) => r.runtimeMs <= upTo).map((line) => ({ at: line.runtimeMs, line })),
+    // Yours still on their way: there as you send them.
+    ...unsaid(unanswered, `watch:${seasonId}:${n}:${couchId}`, me, myName).filter((r) => r.runtimeMs <= upTo && !lines.some((l) => l.mine && l.runtimeMs === r.runtimeMs && l.text === r.text)).map((line) => ({ at: line.runtimeMs, line })),
     ...(sc ? shown.filter((r) => !r.covered && r.result).map((result) => ({ at: result.at, result })) : []),
     ...(calls?.calls ?? []).filter((v) => v.openness !== "notYet" && v.madeAtMs <= upTo).map((call) => ({ at: call.madeAtMs, call })),
     ...(firstCovered ? [{ at: firstCovered.at, covered: firstCovered }] : []),
@@ -1784,12 +1791,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         ),
       };
     const r = t.line;
-    const line = { key: `l:${r.id}`, place: t.at, when, fresh: !!r.fresh };
+    const line = { key: `l:${r.id}`, place: t.at, when: r.id.startsWith(UNSENT) && unsent.some((e) => e.key === r.id.slice(UNSENT.length)) ? "Waiting to send" : when, fresh: !!r.fresh };
     if (r.kind === "note")
       return {
         ...line,
         node: (
-          <ChatNote data-chat-note={r.id} when={when} name={r.name} mine={r.mine}>
+          <ChatNote data-chat-note={r.id} when={line.when} name={r.name} mine={r.mine}>
             {r.text}
           </ChatNote>
         ),
@@ -1801,7 +1808,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       ) : (
         r.text
       );
-    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => void takeBack(r) : undefined } };
+    return { ...line, person: { id: r.userId, name: r.name, mine: r.mine, body, onTakeBack: r.mine ? () => takeBack(r) : undefined } };
   };
   // The overview (wa-overview-shape.md): the shelf, pinned at the top's head while you watch; the deeper parts scroll under it once the
   // split's open.
@@ -2163,7 +2170,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               GIF
             </button>
           ) : (
-            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || sending || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
+            <button type="submit" data-watch-send aria-label="Send" disabled={!text.trim() || phase !== "on"} className="nd-press relative grid size-8 flex-none place-items-center rounded-full bg-plate text-plate-foreground before:absolute before:-inset-1.5 before:content-[''] disabled:bg-transparent disabled:text-muted-foreground">
               <Send className="size-4" aria-hidden />
             </button>
           )}
@@ -2218,7 +2225,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           onConfirm={(id) => stageAct.confirm(id, startedAt)}
           onRead={(entry) => scoreApi.stage(seasonId, couchId, n, entry, startedAt).catch(() => null)}
           onReveal={(id) => stageAct.reveal(id)}
-          onNote={(words) => say("note", { text: words, at: startedAt })}
+          onNote={async (words) => say("note", { text: words, at: startedAt })}
           onChat={(words) => setText(words)}
         />
       )}
@@ -2289,7 +2296,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         onOpenChange={(o) => !o && setSheet(null)}
         onPick={(g) => {
           setSheet(null);
-          void say("gif", { gif: g });
+          say("gif", { gif: g });
         }}
       />
       <SetTimeSheet

@@ -73,7 +73,7 @@ import type { GameQuestions } from "@/lib/server/answers";
 import type { SeasonPolls } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
-import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
+import type { OnNow, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
 import type { EveryStat } from "@/lib/stats/every";
 import type { ResultsRecord } from "@/lib/server/episode-record";
@@ -871,12 +871,30 @@ export function roomEarlier(league: string, couchId: string, before: Pick<RoomLi
 /** A thread a message goes to: the game, its start and its words for the push. */
 export type RoomThread = { event: string; eventAt: string | null; eventName: string; moment?: number | null };
 
+/** What's been said on a game here and isn't in the room yet. */
+export const roomUnsent = (all: Errand[], league: string, couchId: string | null, event: string) => all.filter((e) => e.kind === "say" && e.note.place === `room:${league}|${couchId}|${event}`);
+
 /** What you can do in a league's room; each refreshes it (the badge, for a read). The show chat's sheet takes these. */
 export function useRoomActions(league: string, couchId: string | null) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["new-design", "room", league, couchId] });
   const at = (id: string, rest = "") => roomUrl(league, couchId as string, `/${encodeURIComponent(id)}${rest}`);
   return {
+    /** Said on a game while you watch: kept till it's answered (src/new/outbox.ts), and in the room as it's in. */
+    say(text: string, thread: RoomThread) {
+      const { done } = outbox.put({
+        kind: "say",
+        url: roomUrl(league, couchId as string),
+        body: { text, event: thread.event, eventAt: thread.eventAt, eventName: thread.eventName, ...(thread.moment != null ? { moment: thread.moment } : {}) },
+        note: { place: `room:${league}|${couchId}|${thread.event}` },
+      });
+      return done.then((r) => {
+        const line = r.message as RoomLine | undefined;
+        if (line) afterSaying<RoomChat>(client, ["new-design", "room", league, couchId, null], (d) => ({ ...d, messages: [...d.messages.filter((m) => m.id !== line.id), line] }));
+        void refresh();
+        return line ?? null;
+      });
+    },
     async post(text: string, gif?: GifHit, thread?: RoomThread | null) {
       const body = {
         ...(gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text }),
@@ -1347,7 +1365,7 @@ export function useSayOnEpisode(seasonId: string, couchId: string | null, episod
       return line;
     },
     async unsay(id: string) {
-      await watchApi.unsay(seasonId, episode, id);
+      await watchApi.unsay(seasonId, episode, id).done;
       change((lines) => lines.filter((l) => l.id !== id).map((l) => (l.answers === id ? { ...l, answers: null } : l)));
       others();
     },
@@ -2919,13 +2937,10 @@ export const watchApi = {
       keepalive: true,
     }).catch(() => {});
   },
+  /** Kept till it's answered (src/new/outbox.ts), at the moment it was said; `done` is { reaction }. */
   say: (seasonId: string, couchId: string | null, episode: number, body: { at: number; kind: string; text?: string; gif?: Gif }) =>
-    post<{ reaction: Reaction }>(seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
-  unsay: async (seasonId: string, episode: number, id: string) => {
-    const res = await fetch(`/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}`, { method: "DELETE" });
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(out.error || `Couldn't take it back (${res.status})`), { status: res.status });
-  },
+    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), body: { ...body, at: Math.floor(body.at) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
+  unsay: (seasonId: string, episode: number, id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: `/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}` }),
   gifs: (q: string) => get<{ gifs: GifHit[] }>(`/api/gifs${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
 };
 

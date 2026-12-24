@@ -66,9 +66,11 @@ function SignalList({ on, onClose }: { on: "show" | "game"; onClose: () => void 
       >
         <b className="text-row font-semibold">No signal</b>
         <p>{COUNTS}</p>
+        <p>{GOES}</p>
         <p className="text-muted-foreground">{on === "show" ? "The clock’s still going." : "The game picks up where it is when you’re back."}</p>
       </div>
     </>
   );
 }
 const COUNTS = "A call you answer in time counts, up to five minutes after it closes.";
+const GOES = "What you type goes when you’re back.";

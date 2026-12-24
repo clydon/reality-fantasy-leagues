@@ -11,7 +11,7 @@ import { toast } from "./ui/toast";
 // under the account's id, sent by fetch, one tab at a time. Started once, by the signed-in layout (OutboxHost), so what was tapped before the
 // app was closed goes as it opens, on any page. A write that's a tap somebody shouldn't have to notice was lost goes through `outbox.put`.
 
-const NOTHING: OutboxState = { lost: false, since: null, waiting: [], sent: null };
+const NOTHING: OutboxState = { lost: false, since: null, waiting: [], all: [], sent: null };
 let box: Outbox | null = null;
 let whose: string | null = null;
 let stop: () => void = () => {};

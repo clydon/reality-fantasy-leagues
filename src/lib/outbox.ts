@@ -8,7 +8,7 @@
 export interface Errand {
   /** Made on the phone, the same for every try. */
   key: string;
-  /** What it is, for whoever says how it went: "mid", "call", "said", "score", "result", "lock". */
+  /** What it is, for whoever says how it went: "mid", "call", "said", "score", "result", "lock", "say", "unsay". */
   kind: string;
   /** What it settles: a later one for the same takes its place while it's still here. */
   slot: string | null;
@@ -66,6 +66,8 @@ export interface OutboxState {
   since: number | null;
   /** Waiting to send, and it shows: not one that's only on its way. */
   waiting: Errand[];
+  /** Everything not answered yet, those on their way too. */
+  all: Errand[];
   /** Everything that was waiting went, once the signal was back: when, by the steady clock. */
   sent: number | null;
 }
@@ -88,6 +90,9 @@ export const KEEP_MS = 24 * 60 * 60_000;
 const AGAIN_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
 /** The server's broken on it this often: it's the errand, not the signal, and what's behind it has waited long enough. */
 const BROKE_MOST = 6;
+
+/** What the server's sent: what it is, when the thumb came down, and the key that says it's the same one again. */
+const sentOf = (e: Errand) => (e.method === "DELETE" ? null : { ...e.body, tapped: e.tapped, key: e.key });
 
 /** What an answer means for what was asked: it's in, it's a no, or it's asked again. */
 export function meaning(h: Heard, method: "POST" | "DELETE"): "yes" | "no" | "again" {
@@ -117,7 +122,7 @@ export class Outbox {
   private tryEnds: (() => void)[] = [];
   /** What's been asked and not answered since anything last was: when the first of it was, and the timer on it. */
   private quiet: { from: number; stop: () => void } | null = null;
-  private snap: OutboxState = { lost: false, since: null, waiting: [], sent: null };
+  private snap: OutboxState = { lost: false, since: null, waiting: [], all: [], sent: null };
 
   constructor(private w: Wires) {
     this.read();
@@ -330,7 +335,7 @@ export class Outbox {
       const h = await this.w.send(e.first.url, "POST", e.first.body, TRY_MS);
       if (meaning(h, "POST") !== "yes") return h;
     }
-    return this.w.send(e.url, e.method, e.method === "DELETE" ? null : { ...e.body, tapped: e.tapped }, TRY_MS);
+    return this.w.send(e.url, e.method, sentOf(e), TRY_MS);
   }
   private tell(errand: Errand, h: Heard, ok: boolean, why: string | null) {
     const heard = this.settle(errand.key, ok ? h.body : new Refused(why ?? "", h.status));
@@ -357,7 +362,7 @@ export class Outbox {
   /** The page is going: everything once more, for the browser to carry on with. What's said twice is once to the server. */
   leaving() {
     this.read();
-    for (const e of this.list) if (e.key !== this.on?.key && !e.first) void this.w.send(e.url, e.method, e.method === "DELETE" ? null : { ...e.body, tapped: e.tapped }, TRY_MS);
+    for (const e of this.list) if (e.key !== this.on?.key && !e.first) void this.w.send(e.url, e.method, sentOf(e), TRY_MS);
   }
 
   // ---- who's listening ----
@@ -371,7 +376,7 @@ export class Outbox {
   };
   state = (): OutboxState => this.snap;
   private say() {
-    this.snap = { lost: this.lost, since: this.since, waiting: this.lost ? [...this.list] : this.list.filter((x) => x.tries > 0), sent: this.sent };
+    this.snap = { lost: this.lost, since: this.since, waiting: this.lost ? [...this.list] : this.list.filter((x) => x.tries > 0), all: [...this.list], sent: this.sent };
     for (const f of this.looks) f();
   }
 }

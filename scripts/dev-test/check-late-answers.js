@@ -5,8 +5,9 @@
 //          had closed, or six minutes after, it doesn't; the ninth of a night doesn't; and with a changed answer
 //   game   sport-live-fixture.js's replay of an NFL game: the same on a call the app asks, live, and with a phone that says it's behind; and a call
 //          a person made (BACKLOG 726), which a phone that's had the game live since can't answer on its word
+//   words  a line typed on a show's night and in a game's room, sent again and twice at once: one line, one push, at the moment it was said
 //
-//   node scripts/dev-test/check-late-answers.js [--only=show,game]
+//   node scripts/dev-test/check-late-answers.js [--only=show,game,words]
 //
 // Time goes by in what the server remembers (watch_sessions, reaches.ts, here.ts), never by waiting. Local database only (.env.local's); zt rows
 // only, removed after. Needs migration 0508 (npm run migrate).
@@ -113,6 +114,54 @@ async function show(srv) {
   } finally {
     await pool.query("DELETE FROM show_calls WHERE season_id = $1", [fx.seasonId]);
     await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [fx.seasonId]);
+    await fixture.down(pool);
+  }
+}
+
+async function words(srv) {
+  const fixture = require("./new-fixture");
+  const { phone, unphone } = require("./in-process");
+  const fx = await fixture.up(pool);
+  try {
+    await pool.query("UPDATE show_seasons SET premiere_date = ((now() AT TIME ZONE air_tz) - interval '45 minutes')::date - 35, air_time = ((now() AT TIME ZONE air_tz) - interval '45 minutes')::time WHERE id = $1", [fx.seasonId]);
+    const riley = await srv.signIn("zt_nd_riley", PASS);
+    const lines = async (text) => (await pool.query("SELECT id, at_ms, sports_moment FROM chat_messages WHERE user_id = $1 AND text = $2", [fx.users.riley, text])).rows;
+    const night = `/api/seasons/${fx.seasonId}/watch/6?couch=${fx.couchId}`;
+    let body = { kind: "text", text: "ZT said in a tunnel", at: 20 * MIN, tapped: Date.now() - 5 * MIN, key: crypto.randomUUID() };
+    const one = await riley("POST", night, body);
+    const two = await riley("POST", night, body);
+    let l = await lines(body.text);
+    check(one.status === 200 && two.status === 200 && l.length === 1 && l[0].at_ms === 20 * MIN, "words: a show's line sent again: one line, at its own moment", `${one.text} ${two.text} ${l.length}`);
+    check(JSON.stringify(one.json) === JSON.stringify(two.json), "words: ...and the second try hears of the first's", `${one.text} ${two.text}`);
+    body = { ...body, text: "ZT said twice at once", key: crypto.randomUUID() };
+    const both = await Promise.all([riley("POST", night, body), riley("POST", night, body), riley("POST", night, body)]);
+    l = await lines(body.text);
+    check(both.every((r) => r.status === 200 && r.json.reaction.id === l[0].id) && l.length === 1, "words: three at once: one line", both.map((r) => r.text).join(" "));
+    check((await riley("POST", night, { ...body, text: "ZT no key", key: undefined })).status === 200 && (await riley("POST", night, { ...body, text: "ZT bad key", key: "x' OR 1=1" })).status === 200, "words: a page with no key, or a made-up one, says it as ever");
+
+    await phone(pool, fx.users.alex, "alex");
+    const room = `/api/sports/league/chat?${new URLSearchParams({ league: "football/nfl", couch: fx.couchId })}`;
+    await pool.query("INSERT INTO league_follows (user_id, league) VALUES ($1, 'football/nfl') ON CONFLICT DO NOTHING", [fx.users.alex]);
+    await pool.query("UPDATE couch_members SET chat_notify = 'all' WHERE couch_id = $1 AND user_id = $2", [fx.couchId, fx.users.alex]);
+    const before = srv.pushes.length;
+    const tapped = Date.now() - 4 * MIN;
+    body = { text: "ZT touchdown in a tunnel", event: "401999001", eventAt: new Date(Date.now() - 60 * MIN).toISOString(), eventName: "ZT at ZT", tapped, key: crypto.randomUUID() };
+    const said = [await riley("POST", room, body), await riley("POST", room, body)];
+    await srv.settled(1500);
+    l = await lines(body.text);
+    const told = srv.pushes.slice(before).filter((p) => /^NFL/.test(p.title));
+    check(said.every((r) => r.status === 200) && l.length === 1, "words: a game's line sent again: one line", said.map((r) => r.text).join(" "));
+    check(Number(l[0]?.sports_moment) === Math.round(tapped), "words: ...where the game was as it was said, not as it got here", l[0]);
+    check(told.length === 1, "words: ...and one push", told);
+    await riley("POST", room, { ...body, text: "ZT said just now", tapped: Date.now() - 500, key: crypto.randomUUID() });
+    check((await lines("ZT said just now"))[0]?.sports_moment == null, "words: one said with a signal has no moment of its own, as ever");
+    await pool.query("INSERT INTO sent_lines (user_id, key, line, at) VALUES ($1, gen_random_uuid(), gen_random_uuid(), now() - interval '3 days')", [fx.users.riley]);
+    await riley("POST", night, { ...body, kind: "text", at: 20 * MIN, text: "ZT sweep", key: crypto.randomUUID() });
+    check((await pool.query("SELECT count(*)::int AS n FROM sent_lines WHERE at < now() - interval '2 days'")).rows[0].n === 0, "words: keys go after two days");
+  } finally {
+    await unphone(pool);
+    await pool.query("DELETE FROM league_follows WHERE user_id = $1", [fx.users.alex]);
+    await pool.query("DELETE FROM chat_messages WHERE couch_id = $1", [fx.couchId]);
     await fixture.down(pool);
   }
 }
@@ -239,9 +288,10 @@ async function game(srv) {
   const srv = app({ whole: true });
   try {
     if (want("show")) await show(srv);
+    if (want("words")) await words(srv);
     if (want("game")) await game(srv);
   } finally {
-    await srv.settled();
+    await srv.settled(3000);
     await srv.close();
     await pool.end();
   }

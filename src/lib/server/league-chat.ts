@@ -10,6 +10,8 @@ import { pool, HttpError } from "./db";
 import { notifyLeagueChat } from "./push-events";
 import { countsByGame, earlierThan, leagueRoom, lineToChange, linesIn, placeIn, roomState, unreadIn, type OnGameNow, type Room, type SaidRow } from "./said";
 import { writeLine } from "./said-write";
+import { sayOnce } from "./said-once";
+import { tapOf } from "@/lib/sports/late";
 
 // A league's room (docs/PLAN-sports-couch.md B1 session 5; docs/design-round/league-chat-spec.md; migration 0314): the couch's
 // talk about a sports league, every message keyed by its couch and league (chat_messages.sports_league), a message about one real
@@ -152,6 +154,9 @@ export async function readEarlierRoom(user: SessionUser, scope: RoomScope, opts:
   return { messages: await linesOf(rows), more };
 }
 
+/** A line this much older than its arrival was waiting for a signal. */
+const HELD_UP_MS = 10_000;
+
 /**
  * Posts to the room, in a game's thread when `event` names one (its start in `eventAt`, as the author's screen had it: the fold's
  * kickoff, and `eventName` the push's words for it, "Eagles at Jets").
@@ -159,7 +164,8 @@ export async function readEarlierRoom(user: SessionUser, scope: RoomScope, opts:
 export async function postRoom(
   user: SessionUser,
   scope: RoomScope,
-  body: { text?: unknown; gif?: unknown; event?: unknown; eventAt?: unknown; eventName?: unknown; moment?: unknown },
+  /** `key`: the phone's own for this line, the same however often it's sent (said-once.ts); `tapped`: when it was, by the server's clock. */
+  body: { text?: unknown; gif?: unknown; event?: unknown; eventAt?: unknown; eventName?: unknown; moment?: unknown; key?: unknown; tapped?: unknown },
   src?: GifSource | null,
   /** A victory lap (sports/laps.ts): no push (a moment to find, not a buzz after every win), and its line kept beside its GIF. */
   opts: { quiet?: boolean; line?: string | null } = {}
@@ -177,9 +183,12 @@ export async function postRoom(
   const eventAt = at && !Number.isNaN(at.getTime()) ? at.toISOString() : null;
   const eventName = event && typeof body.eventName === "string" ? body.eventName.slice(0, 80) : null;
   // Said behind live (BACKLOG 306): the author's moment in the game (ms, never ahead of now), so replays place it there.
-  const moment = event && typeof body.moment === "number" && Number.isFinite(body.moment) && body.moment > 1e12 && body.moment <= Date.now() + 60_000 ? Math.round(body.moment) : null;
+  const behind = event && typeof body.moment === "number" && Number.isFinite(body.moment) && body.moment > 1e12 && body.moment <= Date.now() + 60_000 ? Math.round(body.moment) : null;
+  // Live, and held up by no signal: where the game was as they said it, not as it got here.
+  const tapped = event && behind == null ? tapOf(body.tapped, Date.now()) : null;
+  const moment = behind ?? (tapped != null && Date.now() - tapped > HELD_UP_MS && Date.now() - tapped < 86_400_000 ? Math.round(tapped) : null);
   const name = authorName(user as { name: string; username?: string | null });
-  const line = await writeLine(pool, {
+  const { line, again } = await sayOnce({
     user: user as { id: string; name: string; username?: string | null },
     couchId: scope.couchId,
     saidIn: "show",
@@ -187,8 +196,8 @@ export async function postRoom(
     text,
     gif,
     sport: { league: scope.league, event, eventAt, eventName, moment },
-  });
-  if (!opts.quiet) notifyLeagueChat({ messageId: line.id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
+  }, body.key);
+  if (!opts.quiet && !again) notifyLeagueChat({ messageId: line.id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
   return (await linesOf([line]))[0];
 }
 
