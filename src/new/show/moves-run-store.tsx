@@ -18,7 +18,7 @@ import { isRequired, onMovesClosed } from "./moves";
 
 /** One move in a run: the sheet it opens. `key` is the moves list's row key, so a row starts the run at itself. */
 export type RunStep = { key: string; kind: "lineup" | "pick" | "questions" | "pickup" | "twist"; leagueId: string; game: string; finale?: boolean };
-export type Run = { steps: RunStep[]; at: number; saved: boolean; phase: "open" | "gap" | "end"; skipped: number; ep: number | null };
+export type Run = { steps: RunStep[]; at: number; saved: boolean; phase: "open" | "gap" | "end"; skipped: number; ep: number | null; /** "Have you started watching?" was answered Not yet in this run. */ notYet?: boolean };
 
 let run: Run | null = null;
 // The sheets' closes without their saves (moves.ts closeMoves, questions.tsx closeQuestions), handed in by the host (moves-run.tsx): this
@@ -88,6 +88,12 @@ export function runSaved(): boolean {
   if (!run || run.phase !== "open") return false;
   run = { ...run, saved: true };
   return true;
+}
+
+/** Whether this run's "Have you started watching?" was answered Not yet, by the sheet before; `yes`: it just was. */
+export function runNotYet(yes?: boolean): boolean {
+  if (yes === true && run) run = { ...run, notYet: true };
+  return !!run?.notYet;
 }
 
 /** A way out (the sheet's X, a swipe, Back): the run ends where it is. */

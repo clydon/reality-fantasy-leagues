@@ -26,7 +26,7 @@ import { dueWords, moveWords, type DueMove } from "./pick-words";
 import { askGroups, dotColour, lockedInEpisode, nightGroups, nightLabel, useLockIn, windowEpisode, type NightGroup } from "./strip-night";
 import { RunnerLine } from "../manage/jobs";
 import { MomentVoteLine } from "../manage/moments";
-import { startRun } from "./moves-run-store";
+import { runSteps, startRun } from "./moves-run-store";
 
 // The strip (the design round's step 3: docs/design-round/step3-tonight-spec.md, "Two parts every show tab shares"; Phase 0's
 // decision 2): the show's one statement of what's yours to set, under the show bar in the same place on every tab but Chat. It
@@ -454,7 +454,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
   const go = () => stripGo(s);
   const due = s.tone === "due";
   // On Tonight in the window: the plate, a row a game (every other tab keeps the one-line strip).
-  if (s.night && tab === "tonight" && s.tone !== "locked") return <NightPlate s={s} settled={settled} seasonId={seasonId} />;
+  if (s.night && tab === "tonight" && s.tone !== "locked") return <NightPlate show={show} s={s} settled={settled} seasonId={seasonId} />;
   // The faces row while it fits (three games: past that the line's count says it), and not on the Games tab, whose cards show who
   // you've got (the user, 2026-11-18: keep the vertical real estate in check).
   const faces = s.night && s.night.groups.length <= 3 && tab !== "games" ? s.night.groups : null;
@@ -640,7 +640,7 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
  * server's lock: strip-night.ts useLockIn) and the plate gives way to the one-line locked strip, so it's tall only while you've
  * something to decide. Every other tab shows the one-line strip.
  */
-export function NightPlate({ s, settled, seasonId, lockable = true }: { s: StripState; settled: boolean; seasonId: string; lockable?: boolean }) {
+export function NightPlate({ show, s, settled, seasonId, lockable = true }: { show: ShowData; s: StripState; settled: boolean; seasonId: string; lockable?: boolean }) {
   const nav = useNav();
   const lock = useLockIn(seasonId);
   const [ask, setAsk] = useState(false);
@@ -660,7 +660,12 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
   const restGames = new Set(rest.filter((g) => !shown.some((x) => x.leagueId === g.leagueId)).map((g) => g.leagueId)).size || 1;
   // Four faces fit beside the words; past them, three and a count.
   const restTiles = rest.length > 4 ? rest.slice(0, 3) : rest;
-  const go = (g: NightGroup) => (g.go ? g.go(nav.push) : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
+  // One still to set starts the moves run at itself, as the strip's tap does on every other tab: its sheet, then the next one's, back here.
+  const runAt = (g: NightGroup) => {
+    const step = unsetIn(g) ? runSteps(show).find((x) => x.leagueId === g.leagueId && (g.kind === "replace") === (x.kind === "pickup")) : null;
+    return !!step && startRun(show, step.key);
+  };
+  const go = (g: NightGroup) => (runAt(g) ? undefined : g.go ? g.go(nav.push) : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
   // A waited write (busy buttons): the button shows it's working and the page is held until the lock lands; the ask closes after.
   const lockIn = async () => {
     if (await lock(n, `Locked in for ${s.night!.name ?? `Episode ${n}`}. ${s.night!.onAir ? "Enjoy the episode." : "Results when they're in."}`)) setAsk(false);

@@ -35,7 +35,7 @@ import { hurtWord } from "@/lib/sports/lineup-words";
 import { slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/lib/game/waiver-sentences";
-import { RunBar, runSaved, runStop } from "./moves-run-store";
+import { RunBar, runNotYet, runSaved, runSteps, runStop, startRun } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
 // saves through the league routes the classic app uses (lineups, picks). The games swipe by as a Weekly Lineup
@@ -68,8 +68,11 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     url.searchParams.delete("moves");
     url.searchParams.delete("game");
     window.history.replaceState(window.history.state, "", url);
+    // From a push or Home, a due move starts the run as the strip's does: its own sheet, then the next due one's, and "All set" where you
+    // landed (the walk, 2026-12-23: it saved, said "Something's still open" and left you to find it).
+    if (show.header?.show.kind !== "sport" && startRun(show, game)) return;
     openMoves(want as MovesTab, game);
-  }, [show.play]);
+  }, [show]);
   const up = show.upNext;
   // One lock time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip and the game page say it).
   const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
@@ -303,7 +306,12 @@ function MovesBody({
   const [saving, setSaving] = useState(false);
   // Episode night: in the window the sheet first asks whether you've started watching (the user, 2026-11-18: nobody watching live
   // may read the window as theirs). Not yet opens the moves; Yes locks them in every game (the server's lock: strip-night.ts).
-  const [notYet, setNotYet] = useState(false);
+  // (Said once a run: the next move's sheet doesn't ask it again.)
+  const [notYet, setNotYetHere] = useState(runNotYet);
+  const setNotYet = (yes: boolean) => {
+    if (yes) runNotYet(true);
+    setNotYetHere(yes);
+  };
   // On a game's own page with your move in, nothing's asked until you go to change it: it's read as it stands.
   const [changing, setChanging] = useState(false);
   const lateEp = play.find((g) => g.late && (g.lineup?.episode === g.late.episode || g.pick?.episode === g.late.episode))?.late?.episode ?? null;
@@ -340,7 +348,8 @@ function MovesBody({
         label: was ? `Back to ${name(was)}` : "Take it back",
         undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
       });
-      askAfterSave(["pick"]);
+      // "Want a nudge?" waits till nothing's left to do: never between one move and the next.
+      if (!runSteps(show).some((s) => s.leagueId !== g.leagueId)) askAfterSave(["pick"]);
     } catch (e) {
       setPicks((x) => ({ ...x, [g.leagueId]: was ? [was] : [] }));
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -432,7 +441,7 @@ function MovesBody({
       const sportOwn = !byKickoff && ownAll && play.some((g) => g.lineup?.sportLock === "results");
       toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when their game starts") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
-      askAfterSave([...kinds]);
+      if (!still) askAfterSave([...kinds]);
     } catch (e) {
       await after();
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -655,7 +664,8 @@ function MovesBody({
           {(() => {
             // A running count when a spot someone could fill is empty (E3: solo saved 2 of 3 with nothing saying a slot was empty).
             const lg = play.filter((x) => x.lineup && !x.lineup.locked);
-            const g1 = lg.length === 1 ? lg[0] : null;
+            // On the lineup's own tab alone: beside a pick it was another game's news (the walk, 2026-12-23).
+            const g1 = lg.length === 1 && tabs[index]?.leagueId === lg[0].leagueId ? lg[0] : null;
             if (!g1) return "Save";
             const l1 = g1.lineup!;
             const n = (lineups[g1.leagueId] ?? []).length;

@@ -142,7 +142,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   // Seen on the TV, last night: it, or up to a later one (with more than one out; one on now isn't out to have seen).
   const saysSeen = !!action && behind && !asked && (sit.kind === "several" || sit.kind === "one");
   const more = sit.latest - (up?.live ? 1 : 0) > sit.n;
-  const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
+  const before = plate && <NightPlate show={show} s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
   return (
     <>
       <section data-start-card={sit.kind} data-start-bare={bare || undefined} className={bare ? "px-4 pt-3" : "mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5"}>

@@ -7,6 +7,7 @@ import { toast } from "../ui/toast";
 import { closeMoves, openMove } from "./moves";
 import { RunBar, runClosed, setRun, setRunClosers, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
+import { askAfterSave } from "./remind";
 import { TwistSheet } from "./twist-sheet";
 import { ReplaceSheet } from "./waivers";
 
@@ -34,8 +35,10 @@ export function MovesRun({ show }: { show: ShowData }) {
     if (r?.phase !== "end") return;
     const ep = r.ep != null ? epName(show.words, r.ep, "short") : null;
     toast(r.skipped ? `Saved · ${r.skipped} still to do` : ep ? `All set for ${ep}` : "All set");
+    // Done, and a reminder makes sense now: asked about once (remind.tsx says when it isn't).
+    if (!r.skipped) askAfterSave(r.steps.map((s) => s.kind));
     setRun(null);
-  }, [r?.phase, r?.ep, r?.skipped, show.words]);
+  }, [r?.phase, r?.ep, r?.skipped, r?.steps, show.words]);
   return (
     <>
       {r?.phase === "gap" && <div data-run-gap aria-hidden className="fixed inset-0 z-[90]" />}
