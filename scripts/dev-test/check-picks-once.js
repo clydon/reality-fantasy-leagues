@@ -147,12 +147,19 @@ const ok = (yes, what, more) => {
   // ---- a league with a game most nights: Christmas Day's own, never the forty-five of that week ----
   const NBA = "basketball/nba";
   const five = (await alex("GET", `/api/sports/week?from=2026-12-25&also=${NBA}&only=1&to=2026-12-25`)).body.days.flatMap((d) => d.games).filter((g) => g.league === NBA);
+  // (With that whole week's there already, somebody's, and one of the five picked on it: Christmas is a sheet of its own all the same, and that pick's on both.)
+  const byWeek = await app.load("src/lib/server/sports/find.ts").addSlate(id.alex, { league: NBA, slate: {} }, {});
+  const wk = (await rows("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2", [byWeek.seasonId, five[2].id]))[0].episode;
+  const long = await start(alex, "Pick'em", { span: { from: wk, to: wk } }, byWeek.seasonId);
+  const early = await alex("POST", `/api/seasons/${byWeek.seasonId}/answers?league=${long}`, { episode: wk, answers: { winner: { [five[2].id]: five[2].sides[1].id } } });
   const first = await alex("POST", at, { league: NBA, picks: { [five[0].id]: five[0].sides[0].id } });
+  const his = [(await said(first.body.sheet.leagueId, "alex"))[0], (await said(long, "alex"))[0]];
+  ok(early.status === 200 && first.body.sheet.leagueId !== long && his.every((x) => x?.[five[0].id] === five[0].sides[0].id && x[five[2].id] === five[2].sides[1].id), "Christmas has its own sheet where there's one for its whole week, and what's picked on either is on both", { early: early.body, his });
   const second = await riley("POST", at, { league: NBA, picks: { [five[1].id]: five[1].sides[1].id } });
   const night = (await alex("GET", `${at}&league=${NBA}`)).body;
   const its = await rows("SELECT count(DISTINCT e.event_id)::int AS n FROM leagues l JOIN season_events e ON e.season_id = $2 AND e.episode = (l.settings->>'startEpisode')::int WHERE l.id = $1", [first.body.sheet.leagueId, first.body.sheet.seasonId]);
   ok(five.length === 5 && first.body.sheet.leagueId === second.body.sheet.leagueId && its[0].n === 5, "a night's picks are one sheet of that night's games", { five: five.length, first: first.body, second: second.body, its });
-  ok(night.unit === "night" && night.due?.round.key === "2026-12-25" && night.due.games === 5 && night.due.left === 4, "and the table counts them by the night", night.due);
+  ok(night.unit === "night" && night.due?.round.key === "2026-12-25" && night.due.games === 5 && night.due.left === 3, "and the table counts them by the night", night.due);
 
   console.log(bad ? `\n${bad} wrong` : "\nall right");
   await app.close();

@@ -7,6 +7,9 @@ import { deleteLeague } from "../end-game";
 import { personName } from "../person-name";
 import { stepOut } from "./calls";
 import { A_CALL, A_PART, ASKS, JUST_PICKS, SETTINGS_ROW, WHO_WINS } from "./couch-picks";
+import { sportOf } from "@/lib/sports";
+import { namedDay } from "@/lib/sports/big-days";
+import { eastDay } from "@/lib/sports/hold";
 import { startWord } from "@/lib/sports/make-game";
 import { begun as hasBegun } from "@/lib/sports/hide";
 import { addSlate } from "./find";
@@ -50,6 +53,8 @@ interface Asking {
   /** The picks themselves and nothing more, which anybody can walk into; and how many real games that turn of it has. */
   sheet: boolean;
   many: number;
+  /** Whether it's a week's, for a day with a sheet of its own: Christmas's, in a league with a game most nights. */
+  other: boolean;
 }
 const LEAGUE = /^[a-z0-9-]+\/[a-z0-9.-]+$/;
 const ID = /^[\w.-]{1,40}$/;
@@ -68,7 +73,8 @@ async function asking(couchId: string, league: string, userId: string, events: s
      )
      SELECT l.id AS "leagueId", l.season_id AS "seasonId", e.episode, e.event_id AS event, q->>'id' AS question, COALESCE(q->>'each' = 'game', false) AS each, m.player_id AS player,
             (${JUST_PICKS} AND (m.player_id IS NOT NULL OR (l."allowLateJoiners" IS DISTINCT FROM 'false' AND l."joinMode" IS DISTINCT FROM 'ask'))) AS sheet,
-            (SELECT count(DISTINCT o.event_id)::int FROM season_events o WHERE o.season_id = e.season_id AND o.league = $2 AND o.episode = e.episode) AS many
+            (SELECT count(DISTINCT o.event_id)::int FROM season_events o WHERE o.season_id = e.season_id AND o.league = $2 AND o.episode = e.episode) AS many,
+            e.starts_at AS at, EXISTS (SELECT 1 FROM sports_slates z WHERE z.season_id = l.season_id AND z.cadence = 'week') AS week
        FROM l CROSS JOIN LATERAL jsonb_array_elements(l.asks) q
        JOIN season_events e ON e.season_id = l.season_id AND e.league = $2 AND e.event_id = ANY($4::text[]) AND e.episode >= l.first AND (l.last IS NULL OR e.episode <= l.last)
        LEFT JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $3
@@ -76,12 +82,13 @@ async function asking(couchId: string, league: string, userId: string, events: s
       ORDER BY l.created_at, l.id`,
     [couchId, league, userId, events]
   );
-  return rows;
+  const nights = sportOf(league)?.lock === "daily";
+  return rows.map(({ at, week, ...x }) => ({ ...x, other: nights && week && !!at && !!namedDay(league, eastDay(new Date(at).getTime())) }));
 }
 /** The sheet a game's week is picked on: the one you're in, then the one with the most of the week in it, then the first made. A game on this one alone
  *  isn't a week's, where the week has more (`alone`: it hasn't). */
 const sheetFor = (xs: Asking[], event: string, alone: boolean): Asking | null =>
-  xs.filter((x) => x.event === event && x.sheet && x.each && (alone || x.many > 1)).sort((a, b) => Number(!!b.player) - Number(!!a.player) || b.many - a.many)[0] ?? null;
+  xs.filter((x) => x.event === event && x.sheet && x.each && !x.other && (alone || x.many > 1)).sort((a, b) => Number(!!b.player) - Number(!!a.player) || b.many - a.many)[0] ?? null;
 
 /** The league's own season, week by week, and which week of it each of these is in; made if nobody ever has. One with a game most nights is cut by the
  *  day: what's asked of it is Christmas Day's five, never the forty-five of that week. */
