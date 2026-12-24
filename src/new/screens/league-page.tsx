@@ -27,7 +27,7 @@ import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
 import { showGames } from "../sports/held";
-import { useOpenSportLive } from "../sports/live-view";
+import { useOpenSportLive } from "../sports/live-open";
 import { useWeekPicks } from "../sports/week-picks";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { LeagueScores } from "./league-scores";

@@ -26,7 +26,7 @@ import { Glyph } from "./make-glyphs";
 import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
 import { openSports } from "./sheets";
 import { showScore, useGameScore } from "./scores";
-import { useOpenSportLive } from "./live-view";
+import { useOpenSportLive } from "./live-open";
 import { SportPick } from "../stats/sport-pick";
 import { CallFace } from "./call-card";
 import { Face } from "../show/parts";

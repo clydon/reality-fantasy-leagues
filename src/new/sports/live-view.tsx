@@ -1,19 +1,15 @@
 "use client";
 
 import { kindOf } from "@/lib/game/spans";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { nameCover, type NameCover } from "../ui/name-cover";
-import { createPortal } from "react-dom";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, Clock3, Gamepad2, Send, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
-import { sportOf } from "@/lib/sports";
 import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
-import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { type GameState, type Play, type Stats } from "@/lib/sports/sport";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useCurrentCouch, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -32,17 +28,18 @@ import { LookProvider, usePeopleLook } from "../show/people-look";
 import { subredditOf } from "@/lib/sports/subreddits";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { useWakeLock } from "../ui/keep-awake";
-import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { useLiveGame, useSides, clockKey, readClock, writeClock } from "./live-game";
+import { TeamHere } from "./team-here";
+import { useRedditText, useNameCover, surnames } from "../ui/reddit-words";
 import { TeamMark } from "./parts";
 import { Face } from "../show/parts";
 import { SpotStrip, type FieldState, type Side } from "./live-strip";
-import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
+import { clockSecs, countsDown, elapsedClock, fmt, gameTimeAt, mmss, periodSeconds, scoringOf, tvSeconds, whenOf } from "./play-words";
 import { FootballLog } from "./play-log";
 import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
-import { espn } from "@/lib/sports/direct";
 import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
 import { CallCard, CallTally, useGameCalls } from "./call-card";
@@ -69,9 +66,7 @@ import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, matchHere, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
 import { glanceCats, nowFor, weekFor } from "@/lib/sports/categories-view";
 import { CategoryStrip, RotoStrip, rotoMine } from "./categories";
-import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, lineAt, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
-import { leadLine } from "@/lib/sports/box-words";
-import { castName } from "../show/moves";
+import { atYourMoment, bankSaid, betAnswers, momentGames, momentRace, momentShare, reachedAt, callAnswers, gameAnswers, gameKicker, holdingsOf, namedAnswers, namedOf, namedWords, pickedSides, sheetAnswers, SportsYoursRow, squaresMoment, squaresWords, teamAnswers, useSeenFinals, useHeldInWeek, weekHeld, weekEnded, useYourMatchupGames, yourNights, YoursLoading, type Answer, type AtMoment } from "./watch-yours";
 import { StartWord } from "@/lib/sports/make-game";
 import { headerWords } from "@/lib/sports/watch-header";
 
@@ -87,7 +82,6 @@ import { headerWords } from "@/lib/sports/watch-header";
 // watch-from.tsx): with no clock of yours on the game yet, it opens held on Watch from (the game clock up front, set to the start);
 // back 15 minutes or more after leaving it with the clock running, Welcome back; at the end, the recap.
 
-const noop = () => () => {};
 /** The overview's chips' changes: none yet for a sport (a show's rise out of its chip reads its results: watch-overview.tsx). */
 const NO_CHANGES: Record<string, never> = {};
 
@@ -96,112 +90,6 @@ const NO_CHANGES: Record<string, never> = {};
 const WATCHING = { maxMs: Infinity };
 /** Once the game's over for you, half an hour more (the recap, the post-game thread), then the phone sleeps as usual. */
 const AFTER = { maxMs: 30 * 60_000 };
-
-/** Opening a game's live view from anywhere (over the page you're on; Back closes it). */
-export function useOpenSportLive() {
-  const page = usePushedPage("live", ["league", "event", "go"]);
-  // `live`: straight in, live, when you've no clock of yours on it yet (a call to answer now: BACKLOG 308); never for a held score.
-  return (league: string, event: string, o: { live?: boolean } = {}) => page.showWith({ league, event, ...(o.live ? { go: "live" } : {}) });
-}
-
-/** The live view, over any page while `?page=live&league=&event=` (mounted once, in the app's frame beside SportsSheets). */
-export function SportLivePage() {
-  const page = usePushedPage("live", ["league", "event", "go"]);
-  const params = useSearchParams();
-  const league = params.get("league");
-  const event = params.get("event");
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
-  if (!mounted || !page.open || !league || !event) return null;
-  return createPortal(<SportLive key={`${league}:${event}`} league={league} event={event} goLive={params.get("go") === "live"} onClose={page.close} />, document.body);
-}
-
-/**
- * A sports season's Watch along (its Tonight's card and rows open the show's watch along, show/watch-along.tsx, which hands a sport
- * here): the episode's game, live. A league's slate is several games: the one that started last, else the first to start.
- */
-export function SportLiveForEpisode({ seasonId, episode, onClose }: { seasonId: string; episode: number; onClose: () => void }) {
-  const games = useEpisodeGames(seasonId, episode).data?.games;
-  const [now] = useState(() => Date.now());
-  if (!games) {
-    return (
-      <Layer label="Live">
-        <div aria-busy className="m-4 h-40 animate-pulse rounded-[12px] bg-card" />
-      </Layer>
-    );
-  }
-  const begun = games.filter((g) => g.startsAt && Date.parse(g.startsAt) <= now);
-  const g = begun[begun.length - 1] ?? games[0];
-  if (!g) {
-    return (
-      <Layer label="Live">
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          <p className="text-row text-muted-foreground">No game to watch along with here.</p>
-          <button type="button" onClick={onClose} className="h-11 rounded-[4px] px-4 font-bold outline-1 -outline-offset-1 outline-border">
-            Back
-          </button>
-        </div>
-      </Layer>
-    );
-  }
-  return <SportLive key={`${g.league}:${g.event}`} league={g.league} event={g.event} onClose={onClose} />;
-}
-
-/** The game on the phone: ESPN's summary through our proxy (live-proxy.ts), asked every 15 s while the screen's visible; from ESPN
- *  itself while it refuses the server (direct.ts). */
-export function useLiveGame(league: string, event: string): LiveGame | null {
-  // A small store over the poller: each answer moves its version, and the view draws again.
-  const [hub] = useState(() => {
-    const listeners = new Set<() => void>();
-    let version = 0;
-    const sport = sportOf(league);
-    const game =
-      sport instanceof TeamSport
-        ? new LiveGame({ sport, league, event, fetch: espn.live, visible: () => document.visibilityState === "visible", onChange: () => (version++, listeners.forEach((l) => l())) })
-        : null;
-    return {
-      game,
-      subscribe: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)),
-      version: () => version,
-    };
-  });
-  useSyncExternalStore(hub.subscribe, hub.version, hub.version);
-  const game = hub.game;
-  useEffect(() => {
-    if (!game) return;
-    const seen = () => game.visibilityChanged();
-    game.start();
-    document.addEventListener("visibilitychange", seen);
-    return () => {
-      document.removeEventListener("visibilitychange", seen);
-      game.stop();
-    };
-  }, [game]);
-  return game;
-}
-
-/** The sides as the top and the feed draw them: name, code and colour (the colours from its schedule: a summary has none). */
-export function useSides(league: string, game: LiveGame | null): Side[] {
-  const teams = game?.teams ?? [];
-  const home = teams.find((t) => t.home) ?? teams[1] ?? null;
-  const sched = useTeamSchedule(home ? league : null, home?.id ?? null).data;
-  const colours = new Map<string, string | null>();
-  if (sched) {
-    colours.set(sched.team.id, sched.team.color ?? null);
-    const g = sched.games.find((x) => x.id === game?.event);
-    if (g?.opponent) colours.set(g.opponent.id, g.opponent.color ?? null);
-  }
-  // Away first, home second, as a guide reads "Broncos at Steelers".
-  return [...teams]
-    .sort((a, b) => Number(!!a.home) - Number(!!b.home))
-    .map((t) => ({
-      id: t.id,
-      name: t.name,
-      short: t.name.split(" ").slice(-1)[0] ?? t.name,
-      abbr: t.abbreviation,
-      color: colours.get(t.id) ?? null,
-      home: !!t.home,
-    }));
-}
 
 /** How far through regulation a play is (0 to 1; overtime past 1 is drawn at the end). */
 function progressOf(sportId: string, regulation: number, plays: Play[], p: Play): number {
@@ -269,25 +157,6 @@ function screenClock(league: string, plays: Play[], last: Play, at: number): str
   return `${short} ${mmss(elapsedClock(league) ? tvSeconds(last.period, s) : s)}`;
 }
 
-/** Someone's own clock on a game, kept on this phone for the game (a convenience: the start sheet asks again without it). */
-export const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
-export function readClock(key: string): GameClock | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(key) ?? "null") as GameClock | null;
-    return v && (v.mode === "live" || v.mode === "synced") ? v : null;
-  } catch {
-    return null;
-  }
-}
-function writeClock(key: string, c: GameClock | null) {
-  try {
-    if (c) localStorage.setItem(key, JSON.stringify(c));
-    else localStorage.removeItem(key);
-  } catch {
-    // A private window: the clock lasts the visit.
-  }
-}
-
 /** Where you are in a game, to keep as you leave it (place.ts): your moment (live, the last play you'd seen) and its words ("Q2 0:00",
  *  "the half"); nothing to keep before the game's begun or once you've reached its end. */
 function leftOf(league: string, game: LiveGame, clock: GameClock, wall: number): Omit<Left, "wall"> | null {
@@ -313,7 +182,7 @@ function awayOn(event: string, clock: GameClock | null): { ms: number; left: Lef
 
 const halfName = (inning: number, half: "top" | "bottom") => `${half === "top" ? "Top" : "Bottom"} ${ordinalOf(inning)}`;
 
-function SportLive(p: Parameters<typeof LiveGameView>[0]) {
+export function SportLive(p: Parameters<typeof LiveGameView>[0]) {
   // The couch's people each in a colour of their own, as a show's watch along gives them (two friends came up the same purple).
   const couch = useCurrentCouch(useHome().data);
   const look = usePeopleLook((couch?.members ?? []).map((x) => ({ id: x.userId, name: x.name })));
@@ -1376,27 +1245,6 @@ function showCall(leagueId: string): boolean {
   return true;
 }
 
-/** Swearing masked (on by default: BACKLOG 277), its first letter kept: "f•••". */
-const SWEARS = /\b(motherf\w*|f+u+c+k+\w*|sh+i+t+\w*|bitch\w*|cunts?|assholes?|dickheads?|bastards?|piss(ed)?)\b/gi;
-export const masked = (t: string) => t.replace(SWEARS, (w) => w[0] + "•".repeat(Math.max(1, w.length - 1)));
-
-/** Reddit's text as you've chosen to see it: swearing masked (the default), or as written (Profile.redditSwearing, migration 0463). */
-export function useRedditText(): (t: string) => string {
-  const shown = useProfile().data?.redditSwearing === true;
-  return shown ? (t) => t : masked;
-}
-
-/** Names covered in Reddit's comments when you've chosen it (Settings: Hide names in Reddit comments, Profile.redditNamesHidden,
- *  migration 0485): the cast's or the game's players' (`names`); null shows them as written. */
-export function useNameCover(names: string[]): NameCover | null {
-  const on = useProfile().data?.redditNamesHidden === true;
-  const key = on ? names.join("|") : "";
-  return useMemo(() => (key ? nameCover(key.split("|")) : null), [key]);
-}
-
-/** A sport's players as Reddit names them: by surname (the user, 2026-12-20), a suffix left off ("Jr.", "III"). */
-export const surnames = (names: string[]) => names.map((n) => n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").trim().split(/\s+/).pop() ?? "").filter((x) => x.length > 2);
-
 /** ESPN's play text without its formation and its long snapper's and holder's names: "(Shotgun) B.Purdy pass … Center-J.Weeks,
  *  Holder-C.Waitman." reads "B.Purdy pass …". */
 const playWords = (t: string) =>
@@ -1878,49 +1726,6 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
   );
 }
 
-/** Yours on this game in a team game (a game-night draft, best ball: lane 6 part 21): each of your players on either side, their face,
- *  surname and number, the stats that scored most so far and their points; best ball's that count ticked. Behind live on your own
- *  clock, who they are alone (their points are the live game's). `bare`: inside a card that draws its own edge (on-this-game.tsx), where
- *  `none` says there's nobody. */
-export function TeamHere({ bare = false, none = null, g, episode, sides, league, held, lines }: { bare?: boolean; none?: string | null; g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; episode: number | null; sides: Side[]; league: string; held: boolean; lines: Record<string, Stats> }) {
-  const names = new Set(sides.map((s) => s.name));
-  const team = episode == null ? [] : holdingsOf(g, episode).filter((h) => h.team && names.has(h.team)).sort((a, b) => Number(!!a.bench) - Number(!!b.bench));
-  if (!team.length) return none && sides.length ? <p className="pt-3 text-detail text-muted-foreground">{none}</p> : null;
-  return (
-    <div data-sport-card-team className={`pointer-events-none relative pt-2.5 ${bare ? "" : "mt-3 border-t border-border"}`}>
-      <p className="type-label text-muted-foreground">Yours on this game</p>
-      <ul className="mt-1">
-        {team.map((h) => (
-          <li key={h.id} data-team-here={h.id} className="flex items-center gap-2.5 py-1.5">
-            <Face src={h.photo} name={h.name} aria-hidden alt="" className="size-8 flex-none rounded-full bg-secondary text-detail" />
-            <span className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="flex min-w-0 items-center gap-1 text-row font-semibold">
-                <span className="truncate">{castName({ name: h.name, role: h.role ?? "P", last: h.last }, { cast: team })}</span>
-                {h.number && <span className="type-num text-detail font-normal text-muted-foreground">#{h.number}</span>}
-              </span>
-              {(() => {
-                // Played so far: whether they count (best ball) and the stats that scored; behind live, their stat line at your moment
-                // (lane 6 part 33: never live's); no line yet, who they are ("RB · NYJ").
-                const side = sides.find((x) => x.name === h.team);
-                const who = [h.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ");
-                // Live or behind, yards and touchdowns lead (box-words.ts leadLine, lane 6 part 47), so the two read alike.
-                const line = held ? (lineAt(h.id, lines, league) ?? who) : [h.bench ? "Bench" : h.counts ? "Counts" : h.counts === false ? "Just missed" : null, h.stats?.length ? leadLine(h.stats, league) : null].filter(Boolean).join(" · ") || who;
-                return line ? (
-                  <span className="flex min-w-0 items-center gap-1 text-detail text-muted-foreground">
-                    {!held && h.counts && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-label="Counts" />}
-                    <span className="truncate">{line}</span>
-                  </span>
-                ) : null;
-              })()}
-            </span>
-            {!held && <b className={`type-num flex-none tabular-nums ${h.bench ? "text-muted-foreground" : ""}`}>{h.points == null ? "–" : fmt(h.points)}</b>}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /** Your picks on this game in Pick a few (lane 6 part 23): each one's face, surname and number, their stat so far at your moment and
  *  its rank ("88 yds · 1st"), ticked once right and faded once not: the row's chips, a line each, under the question and its worth. */
 function PicksHere({ ask, worth, answers }: { ask: string; worth: number; answers: Answer[] }) {
@@ -2064,7 +1869,6 @@ const PLAYERS = "players";
 /** Your calls' card's id there. */
 const YOUR_CALLS = "yours-calls";
 const ordinalOf = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
-const fmt = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).toLocaleString("en-US");
 
 /** Where in the game you were when you said something (your own clock's moment), kept for the visit: yours show at it. */
 const saidAtMoment = new Map<string, number>();

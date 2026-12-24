@@ -7,7 +7,7 @@ import { useSetWatching } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Btn } from "../../ui/parts";
-import { useOpenSportLive } from "../live-view";
+import { useOpenSportLive } from "../live-open";
 import { useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";

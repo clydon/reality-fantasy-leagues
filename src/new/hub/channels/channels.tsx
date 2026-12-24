@@ -23,7 +23,7 @@ import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
 import { useOpenTogether } from "../../show/watch-along";
-import { useOpenSportLive } from "../../sports/live-view";
+import { useOpenSportLive } from "../../sports/live-open";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
 import { Wordmark } from "../../ui/bars";
