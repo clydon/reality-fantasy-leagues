@@ -61,7 +61,6 @@ function useView(league: string, s: Standings | null): [View | null, (v: View) =
 export function LeagueStandings({ league, name, lnow, compact = false, heading = true }: { league: string; name: string; lnow: LeagueNow | null; compact?: boolean; heading?: boolean }) {
   const q = useLeagueStandings(league);
   const s = q.data?.standings ?? null;
-  const known = useHideSportsKnown();
   const shown = useShownScores();
   const now = useNow();
   const recordings = useSportsRecordings().data?.recordings;
@@ -74,7 +73,9 @@ export function LeagueStandings({ league, name, lnow, compact = false, heading =
   const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now));
   // Held while a game in the league's hold window is (the spoiler shield, BACKLOG 427: this week, or the latest day), or while one you
   // watch as if live is on; seen or shown, they show.
-  const heldGames = useHeldGames(league).games;
+  const { games: heldGames, ready } = useHeldGames(league);
+  // (Not before those games are in: the whole table was up till then.)
+  const known = useHideSportsKnown() && ready;
   const [asking, setAsking] = useState(false);
   const held = heldGames.length > 0 || (!!recording && !shown.has(shownKey(league)));
   // Its name from this week's games ("Eagles at Jets"), so you can judge what showing the table would give away.
@@ -435,7 +436,6 @@ export function useHasPicture(league: string): boolean {
 export function PlayoffPicture({ league, name }: { league: string; name: string }) {
   const q = useLeagueStandings(league);
   const s = q.data?.standings ?? null;
-  const known = useHideSportsKnown();
   const shown = useShownScores();
   const now = useNow();
   const recordings = useSportsRecordings().data?.recordings;
@@ -444,7 +444,9 @@ export function PlayoffPicture({ league, name }: { league: string; name: string 
   const recording = (recordings ?? []).find((r) => r.league === league && (!r.startsAt || Date.parse(r.startsAt) <= now));
   // Held while a game in the league's hold window is (the spoiler shield, BACKLOG 427: this week, or the latest day), or while one you
   // watch as if live is on; seen or shown, they show.
-  const heldGames = useHeldGames(league).games;
+  const { games: heldGames, ready } = useHeldGames(league);
+  // (Not before those games are in: the whole table was up till then.)
+  const known = useHideSportsKnown() && ready;
   const [asking, setAsking] = useState(false);
   const held = heldGames.length > 0 || (!!recording && !shown.has(shownKey(league)));
   const byTeam = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
