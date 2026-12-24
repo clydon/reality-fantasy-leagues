@@ -373,9 +373,11 @@ async function show(quiet) {
       await pool.query("UPDATE show_calls SET span_ms = 300000 WHERE id = $1", [c.id]);
       await pool.query("UPDATE show_calls SET span_ms = $2::int - made_at_ms WHERE id = $1", [c.id, Math.round(at + 25_000)]);
       // (The phone hears of the new closing with its next read.)
-      await wait(12_000);
+      const heard = await until(async () => /0:[0-2]\d left/.test(await card(p, c).first().innerText().catch(() => "")), 24_000);
+      const leftIs = await card(p, c).first().innerText().catch(() => "");
       await cut(p);
-      await wait(20_000);
+      await wait(Math.max(0, at + 25_000 - (await clock())) + 8_000);
+      const shut = !(await yes(p, c).isEnabled().catch(() => false));
       await p.locator("[data-watch-time], [data-watch-clock]").first().click();
       for (let i = 0; i < 3; i++) await p.locator("[data-watch-back]").first().click();
       await p.keyboard.press("Escape").catch(() => {});
@@ -386,7 +388,8 @@ async function show(quiet) {
       await back(p);
       await until(async () => !(await kept(p)).length, 20_000);
       a = await answers(c);
-      check(open && !a.length, "11: ...but watched past the close in the dark and set back: no", { open, a, said: await saidOn() });
+      check(heard && shut, "11: the card closes as the phone's own clock gets there, with no signal", { heard, shut, leftIs });
+      check(open && !a.length, "11: ...and watched past there and set back, its answer isn't believed", { open, a, said: await saidOn() });
       await p.reload({ waitUntil: "load" });
       await p.locator('[data-start="join-live"], [data-start="carry"], [data-talk]').first().waitFor({ timeout: 60_000 });
       if (!(await p.locator("[data-talk]").count())) await p.locator('[data-start="join-live"], [data-start="carry"]').first().click();
@@ -426,11 +429,17 @@ async function show(quiet) {
       await closesIn(c, 4_000);
       const late = () => card(p, c).first().locator("[data-call-late]").innerText({ timeout: 1500 }).then((x) => x.trim(), () => null);
       check(await until(async () => /Riley, late|zt_nd_riley, late/i.test((await late()) ?? ""), 75_000), "13: closed: the card says whose came late, beside the name", await foot(p, c));
-      await card(p, c).first().scrollIntoViewIfNeeded();
+      /** (It folds as it closes, and as it's decided.) */
+      const unfold = async () => {
+        await card(p, c).first().evaluate((e) => e.closest("[inert]") && e.closest("[data-fold]").querySelector("[data-fold-line]").click());
+        await wait(900);
+      };
+      await unfold();
       await p.screenshot({ path: path.join(OUT, "13-closed.png") });
       await yes(p, c).click();
       check(await until(async () => (await card(p, c).first().getAttribute("data-call-state")) === "decided" && !!(await late()), 20_000), "13: ...and decided", await foot(p, c));
-      await wait(800);
+      await wait(1500);
+      await unfold();
       await p.screenshot({ path: path.join(OUT, "13-decided.png") });
     }
     if (want("say")) {
