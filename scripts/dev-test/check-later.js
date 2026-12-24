@@ -94,6 +94,8 @@ const till = ({ tap, sel, most }) =>
 const canTap = async (p, x) => {
   // (Make a game's door is past the live view's own first question, asked once: the answer is kept.)
   if (x.first && (await p.locator(`${x.first}, ${x.can}`).first().waitFor({ timeout: 60_000 }), !(await p.locator(x.can).count()))) await p.locator(x.first).first().click({ timeout: 60_000 });
+  // (And the address is Next's: a pushState before it has taken that over changes the address and opens nothing, which nobody's tap can do.)
+  await p.waitForFunction(() => !/native code/.test(String(history.pushState)), null, { timeout: 60_000, polling: 16 });
   return p.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((el) => el.getBoundingClientRect().height > 0 && Object.keys(el).some((k) => k.startsWith("__reactProps"))), x.can, { timeout: 60_000, polling: 16 });
 };
 const shot = async (p, name) => {
