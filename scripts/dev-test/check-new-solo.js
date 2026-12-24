@@ -230,49 +230,40 @@ const until = async (fn, ms = 12000) => {
     const page = a.page;
     await page.goto(`${BASE}/home`, { waitUntil: "networkidle" });
     check(await page.locator('[data-hub="solo"]').waitFor({ timeout: 60000 }).then(() => true, () => false), "alex's hub is the solo hub");
-    check(/Welcome, zt_so_alex\./.test(await page.locator("[data-solo-hello]").innerText()), "Welcome, alex: your shows, spoiler-safe");
     await page.locator("[data-play-solo] [data-pool]").waitFor({ timeout: 15000 });
     const cardText = (await page.locator("[data-play-solo] [data-pool]").innerText()).toLowerCase();
-    check(/zt solo 51 · everyone/.test(cardText) && /streak 1/.test(cardText) && /open/.test(cardText), "Play on your own: the pool card (streak 1, Open)", cardText);
+    check(/the zt solo 51 pool/.test(cardText) && /1 in a row/.test(cardText) && /1st of 3/.test(cardText) && /open/.test(cardText), "Play on your own: the pool's card (1 in a row, 1st of 3, Open)", cardText);
     check((await page.locator("[data-practice]").count()) === 0, "no practice couch card (retired)");
     await shot(page, "01-solo-hub", true);
     await fits(page, "the solo hub");
-    await page.locator("[data-solo-invite]").click();
-    check(await page.getByRole("dialog", { name: /Start a couch/i }).waitFor({ timeout: 5000 }).then(() => true, () => false), "Watching solo opens Start a couch");
-    await page.keyboard.press("Escape");
-    await page.locator('[data-friends-game="Survival Pool"]').click();
-    const fsheet = page.locator("[role=dialog][data-open]");
-    check(/public pool/i.test(await fsheet.innerText().catch(() => "")), "Better with friends: a game's sheet (and Start a couch)");
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
-
     // The pool's page from the hub.
     await page.locator("[data-play-solo] [data-pool]").click();
     await page.waitForURL(/\/games\?page=pool/, { timeout: 15000 });
     check(await page.locator('[data-pool-page="in"] [data-pool-hero]').waitFor({ timeout: 20000 }).then(() => true, () => false), "the pool's page: your streak");
     const hero = (await page.locator("[data-pool-hero]").innerText()).toLowerCase();
-    check(/^1/.test(hero.trim()) && /1st of 3/.test(hero) && /episode 7/.test(hero), "streak 1 · 1st of 3 · pick who survives Episode 7", hero);
-    check((await page.locator("[data-board-row]").count()) === 3, "the board: three usernames");
+    check(/^1 right in a row/.test(hero.trim()) && /1st of 3/.test(hero) && /episode 7/.test(hero), "1 right in a row, 1st of 3, pick who stays in Episode 7", hero);
+    check((await page.locator('[data-people-table="pool"] [data-person-row]').count()) === 3, "everybody: three usernames");
     await shot(page, "02-pool-page");
     let st = (await leagueOf(P)).state;
     const alexP = st.players.find((p) => p.name === fixture.username("alex")).id;
     await page.locator(`[data-pick="${name(7)}"]`).click();
-    check(await toast(page, /Devin locked in/), "tapping Devin: locked in (a toast)");
+    check(await toast(page, /Devin to stay, for 2 in a row/), "tapping Devin: his pick, and what it would make (a toast)");
     st = (await leagueOf(P)).state;
     check(S.pickEmPickFor(st, ep(st, 7).id, alexP)?.castawayId === cid(st, name(7)), "his Episode 7 pick is saved");
-    await page.locator(`[data-call="${name(8)}"]`).click();
+    // Who goes home? opens by itself once the pick's in.
+    await page.locator(`[data-pool-call="open"] [data-call="${name(8)}"]`).click();
     check(await toast(page, /You called Eric going home/), "a call: You called Eric going home");
     check((await outCalls(7)).some((x) => x.name === name(8)), "his call is saved (as his Call it)", JSON.stringify(await outCalls(7)));
     await shot(page, "03-pool-picked", true);
     await fits(page, "the pool's page");
     await page.locator('[role=dialog][aria-hidden="false"] button', { hasText: "Back" }).click();
-    await page.locator("[data-solo-lede]").waitFor({ timeout: 10000 });
+    await page.locator("[data-solo-pool]").waitFor({ timeout: 10000 });
     const tables = await page.locator("[data-table]").allInnerTexts();
     // The pool's game card (since the game-card redesign: "Everyone", your place of the three; the table that said "Everyone · 3
     // people" is gone).
     const games = (await page.locator("main").innerText().catch(() => "")) || (await page.locator("body").innerText());
     check(/everyone/i.test(games) && /of 3/.test(games), "the Games tab: the pool's card, Everyone, your place of 3", tables.join(" | ").slice(0, 200));
-    check(/against everyone on the app/i.test(await page.locator("[data-solo-lede]").innerText()), "On your own says what the pool is");
+    check((await page.locator('[data-solo-pool] [data-pool]').count()) === 1 && /Better with friends/.test(await page.locator('[data-row="with-friends"]').innerText()), "On your own: the pool, and a couch as the better way");
     await shot(page, "04-games-tab", true);
     await fits(page, "the Games tab");
 
@@ -283,6 +274,7 @@ const until = async (fn, ms = 12000) => {
     setClose(j.close);
     await j.page.goto(`${BASE}/show/${sid}/games?page=pool`, { waitUntil: "networkidle" });
     check(await j.page.locator('[data-pool-page="out"] [data-pool-join]').waitFor({ timeout: 30000 }).then(() => true, () => false), "jordan (left it): the pool's page offers Join");
+    check((await j.page.locator("[data-pool-faces] > *").count()) >= 12 && (await j.page.locator('[data-people-table="pool-look"] [data-person-row]').count()) >= 1, "with who's still in to choose from, and how it stands");
     await shot(j.page, "08-pool-join");
     await j.page.locator("[data-pool-join]").click();
     check(await toast(j.page, /You're in the ZT Solo 51 pool from Episode 7/), "Join: You're in, from Episode 7");
