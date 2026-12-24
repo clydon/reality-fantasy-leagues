@@ -1,6 +1,6 @@
 # A league's page, Games (sports-couch B1, session 3): first-view requirements (Perception-First Design, step 2)
 
-Mode 2 derivation on [league-games-spec.md](league-games-spec.md), once, bottom-up, for Games at 390 × 844. The first view is
+Mode 2 derivation on [league-games-spec-2026-11-22.md](league-games-spec-2026-11-22.md), once, bottom-up, for Games at 390 × 844. The first view is
 what's between the league's bar (about 96 px) and the tab bar (66 px): about 680 px.
 
 ## The problem

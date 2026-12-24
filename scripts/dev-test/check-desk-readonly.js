@@ -351,7 +351,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(tableRows === 4 && you === 0, "Games: its table, four rows, nobody \"you\"", `${tableRows} rows, ${you} you`);
     const foot = (await pg.locator("[data-read-only-foot]").innerText()).trim();
     check(foot === `Through Episode 3, where you are. 4 players · run by ${U("nina")}.`, "the foot line: through 3, where you are; who runs it", foot);
-    check((await pg.locator("[data-dock], [data-games-join]").count()) === 0, "no dock, nothing to join");
+    check((await pg.locator("[data-dock], [data-join-button]").count()) === 0, "no dock, nothing to join");
     await shot("02-games");
     await wide("Games");
     const games = sent.find((s) => s.ro && (s.path === `/api/seasons/${ids.season}/games` || s.path === "/api/screen"));

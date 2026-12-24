@@ -165,7 +165,7 @@ const sheet = (p) => p.locator("[data-make-game]");
     await p.keyboard.press("Escape").catch(() => {});
     // 6. The Games tab: On now.
     await p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" });
-    await p.locator("[data-games-on-now]").waitFor({ timeout: 20000 }).catch(() => {});
+    await p.locator('[data-on-group="now"]').waitFor({ timeout: 20000 }).catch(() => {});
     await shot(p, "games-on-now", "The Games tab: On now leads");
     console.log(`\nerrors: ${b.errors?.length ? b.errors.slice(0, 5).join(" | ") : "none"}`);
   } catch (e) {

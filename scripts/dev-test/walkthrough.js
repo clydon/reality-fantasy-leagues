@@ -49,6 +49,7 @@ const os = require("os");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
+const Tab = require("./league-tab");
 const fixture = require("./new-fixture");
 const world = require("./sport-week-world");
 const { ensureSeasonRulebook } = require("../../db/rulebooks.js");
@@ -631,8 +632,8 @@ async function sportsWorld(pool, fx) {
     ]);
 
     await scenario("make-from-games", "The same draft from the Games tab", "The Games tab is where games are: is the stat draft there?", b, [
-      { you: "Open the league's Games tab", expect: "Kinds of game, a draft among them", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000 },
-      { you: "Tap the game-night draft", expect: "Its setup: players each and what counts", do: (p) => p.locator("[data-game-tile]").filter({ hasText: /draft/i }).first().click({ timeout: 8000 }), wait: 3000, check: async (a, bf, p) => /touchdown|players each|stat/i.test(await sheetText(p)) },
+      { you: "Open the league's Games tab", expect: "How we're doing, what's on, and one Start a game", do: (p) => p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" }), wait: 3000 },
+      { you: "Start a game, then the game-night draft", expect: "Its setup: players each and what counts", do: (p) => Tab.start(p, { kind: "sp-game-draft" }), wait: 3000, check: async (a, bf, p) => /touchdown|players each|stat/i.test(await sheetText(p)) },
       { you: "Tap outside", expect: "Closes; Games as I left it", do: tapOutside, wait: 1500 },
     ]);
 
@@ -2018,9 +2019,9 @@ async function busyWorld(pool) {
         const n = await pageScreens(p);
         return { ok: n <= 3.5, note: `${n} screens; sections: ${(await headings(p)).join(" / ")}` };
       } },
-      { you: "Tap the Games tab", expect: "My games here, grouped (on now, this week, later), the couch's to join after", do: (p) => p.locator('nav[aria-label="League"] a').filter({ hasText: "Games" }).click({ timeout: 6000 }), wait: 4000, check: async (a, bf, p) => {
-        const v = await firstView(p);
-        return { ok: /Squares/i.test(v) && /Pick'em/i.test(v), note: `${v.slice(0, 500)} ‖ ${await pageScreens(p)} screens` };
+      { you: "Tap the Games tab", expect: "How we're all doing, then my games by how long they last (on now, a day at a time, this week, all season), each with how it stands", do: (p) => p.locator('nav[aria-label="League"] a').filter({ hasText: "Games" }).click({ timeout: 6000 }), wait: 4000, check: async (a, bf, p) => {
+        const on = await Tab.on(p);
+        return { ok: on.some((x) => /Squares/i.test(x.name)) && (await p.locator("[data-doing-row]").count()) > 0, note: `${on.map((x) => `${x.group}: ${x.name} | ${x.says}`).join(" ‖ ")} ‖ ${await pageScreens(p)} screens` };
       } },
       { you: "Phone Back", expect: "Out of the league, back where I came from (the hub)", do: phoneBack, wait: 3000, check: async (a) => a.path === "/home" },
     ]);
@@ -2043,27 +2044,31 @@ async function busyWorld(pool) {
         const v = await firstView(p);
         return { note: `${v.slice(0, 500)} ‖ sections: ${(await headings(p)).join(" / ")} ‖ ${await pageScreens(p)} screens`, ok: /draft/i.test(v) };
       } },
-      { you: "Find the rivalry with Jordan (Giants at Eagles next week)", expect: "On This week or the Games tab, named as Jordan's and mine", do: async (p) => {
-        if (!(await bodyHas(p, /rival/i))) {
-          await p.goto(gamesTab, { waitUntil: "load" });
-          await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 30000 });
-          if (await p.locator("[data-games-alone]").count()) await p.locator("[data-games-alone]").click({ timeout: 4000 });
-        }
-        await p.getByText(/rival/i).first().scrollIntoViewIfNeeded({ timeout: 4000 });
-      }, wait: 900, check: async (a, bf, p) => ({ ok: await bodyHas(p, /rival/i), note: a.path }) },
-      { you: "Look at Rivals: Giants at Eagles, Jordan's rivalry already on the couch", expect: "Join (or Open), not Start a second one", do: async (p) => {
-        await p.locator("[data-games-rivals]").scrollIntoViewIfNeeded({ timeout: 8000 });
-      }, wait: 900, check: async (a, bf, p) => ({ ok: (await p.locator(`[data-games-rival-open="${busy.GE}"]`).count()) === 1, note: (await p.locator("[data-games-rivals]").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 200) }) },
+      { you: "Find the game with Jordan on Giants at Eagles next week", expect: "On the Games tab, under its day, said once, mine to open or to join: never one to start a second time", do: async (p) => {
+        await p.goto(gamesTab, { waitUntil: "load" });
+        await Tab.ready(p);
+      }, wait: 900, check: async (a, bf, p) => {
+        const its = (await Tab.on(p)).filter((x) => /Giants at Eagles/.test(x.name));
+        return { ok: its.length === 1, note: its.map((x) => `${x.group}: ${x.name} | ${x.says}${x.join ? " | Join" : ""}`).join(" ‖ ") };
+      } },
+      { you: "Look for the same matchup in Start a game", expect: "Whose two teams they are: You and Jordan", do: async (p) => {
+        await Tab.sheet(p, "night");
+        await p.locator("[data-start-another]").click({ timeout: 8000 });
+        await p.locator(`[data-choose="${busy.GE}"]`).scrollIntoViewIfNeeded({ timeout: 8000 });
+      }, wait: 900, check: async (a, bf, p) => {
+        const said = (await p.locator(`[data-choose="${busy.GE}"]`).innerText().catch(() => "")).replace(/\s+/g, " ");
+        await p.keyboard.press("Escape");
+        return { ok: /You and Jordan/.test(said), note: said };
+      } },
       { you: "Open the Games tab", expect: "My games grouped by when they're played; the solo ones marked or folded", do: (p) => p.goto(gamesTab, { waitUntil: "load" }), wait: 4000, check: async (a, bf, p) => {
-        // Your games' rows (data-your-game since 2026-12-06; data-games-yours-row before).
-        const rows = await p.locator("[data-your-game], [data-games-yours-row]").evaluateAll((els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim().slice(0, 60)));
-        return { note: `${rows.length} rows of yours: ${rows.join(" ‖ ")}; sections: ${(await headings(p)).join(" / ")}; ${await pageScreens(p)} screens`, ok: rows.length > 0 };
+        const mine = (await Tab.on(p)).filter((x) => !x.join);
+        return { note: `${mine.length} lines of yours: ${mine.map((x) => `${x.group}: ${x.name}`).join(" ‖ ")}; sections: ${(await headings(p)).join(" / ")}; ${await pageScreens(p)} screens`, ok: mine.length > 0 };
       } },
-      { you: "Look at Longer games", expect: "The week's Pick'em named by its week (Week 12), not the league's season", do: (p) => p.locator("[data-longer-games]").scrollIntoViewIfNeeded({ timeout: 8000 }), wait: 700, check: async (a, bf, p) => {
-        const t = await p.locator("[data-longer-games]").innerText().catch(() => "");
-        return { ok: /week 12/i.test(t) && !/ZTCF 2026/i.test(t), note: t.replace(/\s+/g, " ").slice(0, 160) };
+      { you: "Look for the week's picks", expect: "On the plate over everything, by the week's name (Week 12), and never again as a game of its own", do: (p) => p.evaluate(() => scrollTo(0, 0)), wait: 700, check: async (a, bf, p) => {
+        const [t, on] = [await Tab.due(p), await Tab.on(p)];
+        return { ok: /week 12/i.test(t) && !/ZTCF 2026/i.test(t) && !on.some((x) => /^Pick'em$/i.test(x.name)), note: t.slice(0, 160) };
       } },
-      { you: "Tap my draft on Bills at Chiefs", expect: "Its page, the game on now", do: (p) => p.locator("[data-your-game], [data-games-yours-row]").filter({ hasText: /draft/i }).first().click({ timeout: 6000 }), wait: 4000, check: async (a) => /\/game\//.test(a.path) },
+      { you: "Tap my draft on Bills at Chiefs", expect: "Its page, the game on now", do: (p) => p.locator("[data-on] a").filter({ hasText: /draft/i }).first().click({ timeout: 6000 }), wait: 4000, check: async (a) => /\/game\//.test(a.path) },
       { you: "Phone Back", expect: "The Games tab where I was", do: phoneBack, wait: 3000, check: async (a) => /\/league\/.*\/games/.test(a.path) },
       { you: "Tap the Jets on Eagles at Jets's card (This week) by mistake", expect: "A pick with a way back (the same tap, or Undo)", do: async (p) => {
         await p.goto(week, { waitUntil: "load" });
@@ -2118,12 +2123,13 @@ async function busyWorld(pool) {
         const y = await p.evaluate(() => Math.round(scrollY));
         return { ok: /\/week/.test(a.path) && Math.abs(y - scrolled) < 120, note: `scroll ${scrolled} → ${y}` };
       } },
-      { you: "Open the Games tab, tap Playing alone", expect: "The games only one person plays, each joinable", do: async (p) => {
+      { you: "Open the Games tab", expect: "The games a friend's in that I'm not, each with who's in it and Join", do: async (p) => {
         await p.locator('nav[aria-label="League"] a').filter({ hasText: "Games" }).click({ timeout: 6000 });
-        await p.locator("[data-games-alone]").waitFor({ timeout: 20000 });
-        await p.locator("[data-games-alone]").click({ timeout: 6000 });
-      }, wait: 900, check: async (a, bf, p) => ({ ok: (await p.locator("[data-games-alone]").getAttribute("aria-expanded")) === "true", note: (await p.locator("[data-join-row]").evaluateAll((els) => els.map((e) => e.textContent.replace(/\s+/g, " ").trim().slice(0, 50)))).join(" ‖ ") }) },
-      { you: "Tap Playing alone again", expect: "Folded", do: (p) => p.locator("[data-games-alone]").click({ timeout: 6000 }), wait: 700, check: async (a, bf, p) => (await p.locator("[data-games-alone]").getAttribute("aria-expanded")) === "false" },
+        await Tab.ready(p);
+      }, wait: 900, check: async (a, bf, p) => {
+        const theirs = (await Tab.on(p)).filter((x) => x.join);
+        return { ok: theirs.length > 0 && theirs.every((x) => / in\b|in yet/.test(x.says)), note: theirs.map((x) => `${x.name} | ${x.says}`).join(" ‖ ") };
+      } },
     ]);
     await b.close().catch(() => {});
   } finally {

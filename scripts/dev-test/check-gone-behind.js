@@ -701,7 +701,7 @@ async function drafted(pool, w, d, jordan) {
       await riley.call("POST", `/api/sports/watching?couch=${world.couchId}`, { league: L, game: E, on: true });
       const at = world.first + 60 * MIN;
       await alex.call("POST", "/api/sports/places", { game: E, league: L, place: { wall: Date.now(), moment: at, words: "Q2 6:10", mode: "synced", running: false }, clock: { mode: "synced", at, wall: Date.now(), running: false } });
-      const pages = { matchup: `/league/${L}/game/${E}`, "the Schedule": `/league/${L}/schedule`, "a team's page": `/league/${L}/schedule?team=${world.home.id}`, "the league's Games tab": `/league/${L}/games`, "Make a game": [`/league/${L}/games`, `[data-game-tile="on-now-${E}"]`], pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
+      const pages = { matchup: `/league/${L}/game/${E}`, "the Schedule": `/league/${L}/schedule`, "a team's page": `/league/${L}/schedule?team=${world.home.id}`, "the league's Games tab": `/league/${L}/games`, "Make a game": [`/league/${L}/games`, (p) => require("./league-tab").start(p, { event: E, kind: "on-now" })], pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
       const looks = { jordan: await phone("jordan"), alex: await phone("alex") };
       const read = async (name) => {
         const out = {};
@@ -724,7 +724,7 @@ async function drafted(pool, w, d, jordan) {
             await b.page.waitForTimeout(1800);
             await b.quiet(900, 20_000);
             if (tap) {
-              await b.page.locator(tap).first().click({ timeout: 10_000 }).catch(() => {});
+              await tap(b.page).catch(() => {});
               await b.page.waitForTimeout(1200);
               await b.quiet(900, 20_000);
             }

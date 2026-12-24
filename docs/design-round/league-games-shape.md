@@ -1,6 +1,6 @@
 # A league's page, Games (sports-couch B1, session 3): the shape brief (Impeccable, step 3)
 
-On [the spec](league-games-spec.md) and [the first-view requirements](league-games-first-view.md). Mode: **Operate**. The committed
+On [the spec](league-games-spec-2026-11-22.md) and [the first-view requirements](league-games-first-view.md). Mode: **Operate**. The committed
 world: Lower Third (DESIGN.md). Nothing new is drawn: the rows are the show launcher's (`LaunchRow`, `People`, `JoinButton`), the
 rivalry row borrows This week's season rivalry row, the plate and outlined starts are the sports parts' (`PlayPlate`, `MoreAction`).
 

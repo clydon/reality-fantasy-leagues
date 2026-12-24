@@ -170,6 +170,7 @@ const GALLERY_BASE = MATCHUP ? "sp-game-draft" : SPORT ? "sp-league" : BASE_ID;
 if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PORT)}`;
 
 const Ways = require("./game-ways");
+const Tab = require("./league-tab");
 const E2E = require("./e2e-create");
 const ARCH = ["live", "behind", "binge", "forgets"];
 
@@ -672,16 +673,19 @@ async function matchupFromGamesTab(r, p, dir) {
   await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
   await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
-  const row = p.locator(`[data-games-next="${EVENT}"]`).first();
-  const found = await row.waitFor({ timeout: 30000 }).then(() => true).catch(() => false);
+  // (Start a game's first length is one real game: the fans' own team's next.)
+  await Tab.sheet(p, "night");
+  const row = p.locator('[data-covers="night"]').first();
+  const ours = (await pool().query("SELECT teams FROM season_events WHERE event_id = $1 LIMIT 1", [EVENT])).rows[0]?.teams?.map((t) => t.name) ?? [];
+  const found = ours.length === 2 && (await row.innerText().catch(() => "")).split("\n").some((l) => ours.every((t) => l.includes(t.split(" ").pop())));
   await settle(p, null, { quiet: 400, max: 4000 });
   await E2E.shot(p, path.join(dir, "0-league-games.jpg"));
   await fullShot(p, path.join(dir, "0-league-games-full.jpg"));
-  const head = found ? (await row.innerText().catch(() => "")).split("\n").slice(0, 3).join(" · ") : (await textOf(p, "[data-games-next]")).slice(0, 120);
+  const head = (await textOf(p, '[data-covers="night"]')).slice(0, 120);
   r.nextGame = { ok: found, head };
   r.steps.push(`The league's Games tab: ${found ? `the fans' next game first (${head})` : `NOT the run's game (${head || "no next game"})`}`);
   if (!found) throw new Error(`the league's Games tab doesn't offer ${EVENT} as the next game: ${head}`);
-  await row.locator('[data-game-tile="next-draft"]').first().click();
+  await Tab.start(p, { kind: "sp-game-draft" });
   const base = p.locator('[data-gallery="base"]').first();
   if (!(await base.waitFor({ timeout: 20000 }).then(() => true).catch(() => false))) {
     // A tile may open How it plays first: its Set it up goes on.
@@ -1042,20 +1046,23 @@ async function makeGame(r) {
   else if (SPORT) {
     await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
     await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
-    await p.locator("[data-games-season], [data-games-off]").first().waitFor({ timeout: 30000 }).catch(() => {});
+    await Tab.ready(p);
     await E2E.shot(p, path.join(dir, "0-league-games.jpg"), { whole: true });
+    // (A season that hasn't begun has one length to start, all of it: "It starts September 9".)
+    if (await p.locator("[data-start-a-game]").count()) await Tab.sheet(p, "season").catch(() => {});
     const seen = {
-      season: await p.locator("[data-games-season]").count(),
-      label: (await p.locator("[data-games-season]").first().innerText().catch(() => "")).split("\n")[0],
-      off: await p.locator("[data-games-off]").count(),
-      week: await p.locator("[data-games-week], [data-games-next]").count(),
+      season: await p.locator('[data-start-by-length="season"]').count(),
+      label: (await textOf(p, '[data-covers="season"]')).split("\n")[0],
+      off: await p.locator("[data-start-a-game]").count() ? 0 : 1,
+      week: await p.locator('[data-length="week"], [data-length="night"]').count(),
       bar: await p.locator("[data-league-bar]").first().innerText().catch(() => ""),
     };
-    const ok = seen.season > 0 && !seen.off && !seen.week && /the season to come/i.test(seen.label) && /preseason/i.test(seen.bar);
+    const ok = seen.season > 0 && !seen.off && !seen.week && /it starts|the season to come/i.test(seen.label) && /preseason/i.test(seen.bar);
     r.preseason = { ok, ...seen, bar: seen.bar.replace(/\s+/g, " ").slice(0, 120) };
     if (!ok) r.problems.push(`The league's Games tab in the preseason: ${JSON.stringify(r.preseason)}`);
     r.steps.push(`The league's Games tab in the preseason: ${ok ? "the season to come offered" : "NOT as designed"}`);
   }
+  if (SPORT && !MATCHUP) await p.keyboard.press("Escape").catch(() => {});
   if (!MATCHUP) await E2E.openSheet(p, r.season.seasonId);
   if (MATCHUP && r.na) return;
   // Start a game reviewed as a flow (the user, 2026-12-10): its sheet as it opens, the game chosen (first view and whole), the rows

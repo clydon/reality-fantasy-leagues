@@ -333,7 +333,6 @@ const NEEDNT = {
   "src/new/sports/best-call.tsx": "in the watch along, at your own moment",
   "src/new/sports/live-game.ts": "the teams' colours",
   "src/new/sports/make-model.ts": "at your own moment; make-game.tsx asks before it opens",
-  "src/new/sports/watch-stats.tsx": "in the watch along, at your own moment",
   "src/new/sports/week-picks.ts": "who plays, and who picked them",
 };
 const phone = all.filter((f) => f.name.startsWith("src/new/") && !f.name.startsWith("src/new/dev/"));
@@ -350,7 +349,7 @@ test("who goes by the switches alone, and which", () => {
   const by = Object.fromEntries(["HideSports", "SumsWait", "ScoreWaits", "SeasonWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
   assert.deepEqual(by, {
     // A record, a table, a season series: of one league.
-    HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-games.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx"],
+    HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx", "sports/watch-stats.tsx"],
     // Of several.
     SumsWait: ["hub/league-cards.tsx", "show/answer-controls.tsx", "sports/week-scores.ts"],
     // A game known only by its id (its thread, its watch along), a bug's final, the guide's note, and what a season does with nothing chosen on it.
@@ -371,6 +370,7 @@ test("every push and every count about a sport's game goes by the one place", ()
     "src/lib/server/said.ts", // a game's talk: its room, its pushes, the counts
     "src/lib/server/season-games.ts", // a Squares game's pays, and a table at my own moment
     "src/lib/server/sport-pace.ts", // a seat that keeps up as it's played
+    "src/lib/server/sports/couch-picks.ts", // the couch's picks, for a league's Games tab
     "src/lib/server/sports/game-pushes.ts", // a final's push, Squares' pays, a call that's come true
     "src/lib/server/sports/score-switch.ts",
   ]);
@@ -381,6 +381,7 @@ test("every push and every count about a sport's game goes by the one place", ()
     "src/lib/server/notify-prefs.ts",
     "src/lib/server/said.ts",
     "src/lib/server/sport-pace.ts",
+    "src/lib/server/sports/couch-picks.ts", // asked with the switches, and settled by hide.ts
     "src/lib/server/sports/game-pushes.ts", // the morning's word of one they were behind on, which never says how it went
     "src/lib/server/sports/held.ts",
     "src/lib/server/sports/places.ts",

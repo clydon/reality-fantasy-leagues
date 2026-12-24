@@ -440,14 +440,6 @@
       "count": 1
     }
   },
-  "src/new/screens/league-games.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
-    "design-system/waited-write": {
-      "count": 2
-    }
-  },
   "src/new/screens/league-page.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 4
@@ -990,11 +982,6 @@
   "src/new/sports/game-card.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 2
-    }
-  },
-  "src/new/sports/game-tile.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
     }
   },
   "src/new/sports/guide.tsx": {

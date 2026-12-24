@@ -229,6 +229,35 @@ async function slow(pool, dir) {
   await b.close();
 }
 
+/** A page opened with what was said held back till `come()`, on a phone that's never had it: what was read last time is kept and drawn at once, so it's
+ *  put away first, from an address with none of the app on it to keep it again. */
+async function slowTalk(page, url, ready, look) {
+  await page.goto(`${BASE}/api/me`);
+  await page.evaluate(async () => {
+    localStorage.clear();
+    for (const d of await indexedDB.databases()) await new Promise((f) => { const r = indexedDB.deleteDatabase(d.name); r.onsuccess = r.onerror = r.onblocked = f; });
+  });
+  const TALK = /\/api\/seasons\/[^/]+\/talk/;
+  let go = false;
+  let asked = 0;
+  // A screen's reads go as one call (data.ts sendTogether): refused, each goes on its own, and this one can be held.
+  await page.route(/\/api\/screen/, (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route(TALK, async (r) => {
+    asked++;
+    while (!go) await new Promise((f) => setTimeout(f, 200));
+    await r.continue().catch(() => {});
+  });
+  try {
+    await page.goto(url, { waitUntil: "load" });
+    await page.locator(ready).waitFor({ timeout: 45_000 });
+    await look(() => asked, () => (go = true));
+  } finally {
+    go = true;
+    await page.unroute(TALK);
+    await page.unroute(/\/api\/screen/);
+  }
+}
+
 async function checks(pool, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const w = await found(pool);
@@ -298,14 +327,16 @@ async function checks(pool, dir) {
   await seen10("sam", EP);
   await at(EP - 1);
   const some = "Don’t give away what comes next. Some of you may not have seen it";
-  check((await warned()) === some, "only Riley, who hides where they are: nobody named, and it's said that somebody may be", await warned());
+  // (What was read last time is drawn first: on a slow machine the couch as it was, for a second or more.)
+  const settles = async (want) => { for (let i = 0; i < 40 && (await warned()) !== want; i++) await p.waitForTimeout(250); return (await warned()) === want; };
+  check(await settles(some), "only Riley, who hides where they are: nobody named, and it's said that somebody may be", await warned());
   await p.screenshot({ path: path.join(dir, "behind-some.png") });
   await seen10("riley", EP);
   await seen10("sam", 3);
   await at(EP - 1);
-  check((await warned()) === some, "Sam on 3, who'll read it on getting there: the same, to the letter", await warned());
+  check(await settles(some), "Sam on 3, who'll read it on getting there: the same, to the letter", await warned());
   await at(EP);
-  check((await warned()) === null, "nobody to warn of on the latest, however far back somebody is", await warned());
+  check(await settles(null), "nobody to warn of on the latest, however far back somebody is", await warned());
   // Watching privately: nobody hears.
   await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
   await at(EP);
@@ -399,23 +430,13 @@ async function checks(pool, dir) {
   await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
 
   // What was said is slow to come: Tonight's card isn't held for it past three seconds, and it's there when it comes.
-  // (As on a phone that's never had it: what was read last time is kept, and drawn at once.)
-  const forget = (page) => page.evaluate(async () => { localStorage.clear(); for (const d of await indexedDB.databases()) await new Promise((f) => { const r = indexedDB.deleteDatabase(d.name); r.onsuccess = r.onerror = r.onblocked = f; }); });
-  await forget(p);
-  let go = false;
-  await p.route(/\/api\/seasons\/[^/]+\/talk/, async (r) => {
-    while (!go) await new Promise((f) => setTimeout(f, 200));
-    await r.continue().catch(() => {});
+  await slowTalk(p, `${S}/tonight`, "[data-a2-on-couch]", async (asked, come) => {
+    await p.locator("[data-night-talk]").waitFor({ timeout: 8_000 }).catch(() => {});
+    check(asked() > 0 && (await p.locator('[data-night-talk="0"]').count()) === 1, "Tonight's card with the talk not come: there's a way in within a few seconds", asked());
+    come();
+    await p.locator('[data-night-talk="2"]').waitFor({ timeout: 15_000 }).catch(() => {});
+    check((await p.locator('[data-night-talk="2"]').count()) === 1, "and what was said is there when it comes");
   });
-  await p.goto(`${S}/tonight`, { waitUntil: "load" });
-  const cardAt = Date.now();
-  await p.locator("[data-a2-on-couch]").waitFor({ timeout: 45_000 });
-  await p.locator("[data-night-talk]").waitFor({ timeout: 12_000 }).catch(() => {});
-  check((await p.locator('[data-night-talk="0"]').count()) === 1, "Tonight's card with the talk not come: there's a way in within a few seconds", Date.now() - cardAt);
-  go = true;
-  await p.locator('[data-night-talk="2"]').waitFor({ timeout: 15_000 }).catch(() => {});
-  check((await p.locator('[data-night-talk="2"]').count()) === 1, "and what was said is there when it comes");
-  await p.unroute(/\/api\/seasons\/[^/]+\/talk/);
 
   // Tonight's one card, and the way in.
   await p.goto(`${S}/tonight`, { waitUntil: "load" });
@@ -426,8 +447,9 @@ async function checks(pool, dir) {
   await p.locator("[data-night-talk]").click();
   await p.waitForURL(/\/episodes/, { timeout: 15_000 });
   check(true, "which opens the episode");
-  // (The send this failed itself, above, is said in the console.)
-  const wrong = b.errors.filter((e) => !(/ERR_FAILED/.test(e) && /\/talk\/11/.test(e)));
+  // (What this failed itself, the send above and slowTalk's screen call, is said in the console.)
+  const ours = (e) => (/ERR_FAILED/.test(e) && /\/talk\/11/.test(e)) || /\/api\/screen/.test(e);
+  const wrong = b.errors.filter((e) => !ours(e));
   check(!wrong.length, "no page errors (alex)", wrong.slice(0, 4));
   await b.close();
 
@@ -439,22 +461,15 @@ async function checks(pool, dir) {
   check(/^Alex, Riley and others talked about Episode 11|^\w+(, \w+)? and (\w+|others) talked about Episode 11/.test(row) && /when you.ve seen it/.test(row), "Sam: who talked about 11, and nothing else", row);
   const all = await s.page.locator("body").innerText();
   check(!FEW.some(([, , text]) => all.includes(text)) && (await s.page.locator("[data-composer]").count()) === 0, "none of the words, and no box");
-  // Who's still in, under it, isn't held past three seconds for it either.
-  let come = false;
-  await s.page.route(/\/api\/seasons\/[^/]+\/talk/, async (r) => {
-    while (!come) await new Promise((f) => setTimeout(f, 200));
-    await r.continue().catch(() => {});
+  // Who's still in, under it, isn't held for it either.
+  await slowTalk(s.page, `${S}/episodes?page=ep${EP}`, "[data-not-seen]", async (asked, come) => {
+    await s.page.waitForTimeout(4500);
+    check(asked() > 0 && (await s.page.locator("[data-still-in]").count()) === 1 && (await s.page.locator("[data-held-talk]").count()) === 0, "the talk not come: the page under it is there all the same", asked());
+    come();
+    await s.page.locator("[data-held-talk]").waitFor({ timeout: 15_000 }).catch(() => {});
+    check((await s.page.locator("[data-held-talk]").count()) === 1, "and who talked about it when it comes");
   });
-  await forget(s.page);
-  await s.page.goto(`${S}/episodes?page=ep${EP}`, { waitUntil: "load" });
-  await s.page.locator("[data-not-seen]").waitFor({ timeout: 45_000 });
-  await s.page.waitForTimeout(4500);
-  const under = await s.page.locator("[data-still-in]").count();
-  check(under === 1 && (await s.page.locator("[data-held-talk]").count()) === 0, "the talk not come: the page under it is there all the same", under);
-  come = true;
-  await s.page.locator("[data-held-talk]").waitFor({ timeout: 15_000 }).catch(() => {});
-  check((await s.page.locator("[data-held-talk]").count()) === 1, "and who talked about it when it comes");
-  check(!s.errors.length, "no page errors (sam)", s.errors.slice(0, 4));
+  check(!s.errors.filter((e) => !ours(e)).length, "no page errors (sam)", s.errors.slice(0, 4));
   await s.page.screenshot({ path: path.join(dir, "held.png") });
   await s.close();
 

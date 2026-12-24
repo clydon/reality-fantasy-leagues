@@ -63,15 +63,19 @@ function app({ standIns = {}, whole = false } = {}) {
   const kept = new Map();
   const load = (file) => (kept.has(file) ? kept.get(file) : (kept.set(file, jiti(file)), kept.get(file)));
 
-  async function ask(method, url, body, headers = {}) {
+  /** The route's own Response to a request, whatever's in it. */
+  async function answer(method, url, init = {}) {
     const at = new URL(url, BASE);
     const hit = list.map((r) => ({ r, m: r.re.exec(at.pathname) })).find((x) => x.m);
     if (!hit) throw new Error(`no route for ${at.pathname}`);
     const handler = load(hit.r.file)[method];
     if (!handler) throw new Error(`${at.pathname} has no ${method}`);
     const params = Object.fromEntries(hit.r.names.map((n, i) => [n, n === hit.r.rest ? hit.m[i + 1].split("/").map(decodeURIComponent) : decodeURIComponent(hit.m[i + 1])]));
-    const req = new Request(at, { method, headers: { origin: BASE, "x-gys-sports": NO_SPORTS, ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    const res = await handler(req, { params: Promise.resolve(params) });
+    return handler(new Request(at, { ...init, method }), { params: Promise.resolve(params) });
+  }
+
+  async function ask(method, url, body, headers = {}) {
+    const res = await answer(method, url, { headers: { origin: BASE, "x-gys-sports": NO_SPORTS, ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const text = await res.text();
     let json = null;
     try {
@@ -91,6 +95,7 @@ function app({ standIns = {}, whole = false } = {}) {
   }
 
   return {
+    answer,
     ask,
     signIn,
     /** A module of the app's, as its routes have it. */
