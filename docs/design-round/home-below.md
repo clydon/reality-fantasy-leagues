@@ -20,9 +20,9 @@ Anything else is somewhere a person would look for it, and More is gone:
 | TV guide | **it's this:** the week, and each day's whole list. Its page, four filters, day cells and "At your own pace" are the older Home's alone; its address opens Home at the week |
 | Add a show | the row's last card, its edge always in sight till then (one search), and Add on every card and row that isn't mine |
 | Your shows | behind my picture, and each show's ⋯ |
-| Couch points, Trophies | the couch's name |
+| Who joins in (it was Couch points), the trophy shelf | the couch's name |
 | Previously on | who's on a show (a tap on its faces): "The story so far", that show's |
-| By the numbers | the same sheet's "The season in numbers", and the show's cast |
+| By the numbers | the couch's name, since its page was redrawn with all of you first (look-couch-spec.md); a season's own, the same sheet's "The season in numbers" and the show's cast |
 | Who's seen what, on every show | **gone:** each channel says it already, and a tap there has everyone. By person is what was missing |
 | Two to ask, in On the couch | the person's own row |
 | Hide from guide | **gone:** what's hidden stays out, and a day's list has one tap to bring it back |

@@ -54,8 +54,8 @@ function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { val
 
 // ---------- the list ----------
 
-function ListRow({ g, word, window, onOpen }: { g: GameSettings; word: string; window: DueWindow | null; onOpen: (id: string) => void }) {
-  const waits = waitsOn(g, word, window);
+function ListRow({ g, word, window, unread = false, onOpen }: { g: GameSettings; word: string; window: DueWindow | null; /** Its replacements' week isn't in yet: when it's due next isn't known. */ unread?: boolean; onOpen: (id: string) => void }) {
+  const waits: ReturnType<typeof waitsOn> = unread && !g.span.over ? { value: "" } : waitsOn(g, word, window);
   return (
     <RowBox data-settings-row={g.leagueId}>
       <ValueRow data={`game-${g.leagueId}`} title={g.name} line={waits.what} value={waits.value} onClick={() => onOpen(g.leagueId)} />
@@ -69,8 +69,11 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const E = show.words.episode;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
-  // An open window for replacements comes due before the episode does.
-  const windows = new Map((useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null).data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due && w.owing ? [[w.leagueId, { due: w.period.due, owing: w.owing }] as const] : [])));
+  // An open window for replacements comes due before the episode does. Till that's read a game with replacements says nothing of when: "Nothing due"
+  // turned into "by Sat 8 PM" as somebody looked at it.
+  const waivers = useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null);
+  const unread = (g: GameSettings) => !!g.waivers && !waivers.data && !waivers.error;
+  const windows = new Map((waivers.data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due && w.owing ? [[w.leagueId, { due: w.period.due, owing: w.owing }] as const] : [])));
   const windowOf = (g: GameSettings) => windows.get(g.leagueId) ?? null;
   const running = games.filter((g) => !g.span.over && !oneEpisode(g));
   const nights = games.filter((g) => !g.span.over && oneEpisode(g));
@@ -102,7 +105,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
         {on && (
           <UnderRows>
             {list.map((g) => (
-              <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} onOpen={onOpen} />
+              <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} unread={unread(g)} onOpen={onOpen} />
             ))}
             {key === "done" && toArchive.length > 1 && (
               <div className="p-3.5">
@@ -121,7 +124,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
       {running.length > 0 && (
         <Rows data="running">
           {running.map((g) => (
-            <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} onOpen={onOpen} />
+            <ListRow key={g.leagueId} g={g} word={show.words.ep} window={windowOf(g)} unread={unread(g)} onOpen={onOpen} />
           ))}
         </Rows>
       )}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Copy, Crown, KeyRound, LogOut, Medal, PenLine, Plus, RefreshCw, Repeat, Share2, Trophy, UserPlus } from "lucide-react";
+import { ChartColumn, Check, ChevronRight, Copy, Crown, KeyRound, LogOut, Medal, PenLine, Plus, RefreshCw, Repeat, Share2, Trophy, UserPlus } from "lucide-react";
 import { couches, setCouch, useAfterCouch, useCouchTeams, useCouchHub, useCurrentCouch, useHome, useInviteCode, useLeagueNames, type LeaveCouch } from "../data";
 import { useMe } from "../session";
 import { useNav } from "../nav";
@@ -282,12 +282,15 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
   // The first show they had together, one of the rows below. Not said when a sport goes back further: a team's season is no way to say since when.
   const first = couch?.seasons.at(-1);
   const since = first && !first.league ? first.label : null;
-  // Couch points and Trophies (docs/design-round/home-below.md): the couch's, so they're here. Their pages are Home's, and Home shows one couch.
+  // Who joins in, the trophy shelf and By the numbers (docs/design-round/home-below.md, look-couch-spec.md): the couch's, so they're here, by the names their
+  // pages have. The pages are Home's, and Home shows one couch.
   const here = useCurrentCouch(home)?.id === couchId;
   const hub = useCouchHub(here ? couchId : null).data;
-  const top = (hub?.rankings?.year ?? hub?.rankings?.all)?.[0];
+  const top = (hub?.rankings?.all.length ?? 0) > 1 ? (hub?.rankings?.year ?? hub?.rankings?.all)?.[0] : null;
+  // Whoever's won the most: somebody else, or you alone.
+  const won = hub?.trophies?.leader ?? (hub?.trophies?.titles && home ? { who: { userId: home.user.id, name: "You" }, titles: hub.trophies.titles } : null);
   const nav = useNav();
-  const openPage = (page: "rankings" | "trophies") => {
+  const openPage = (page: "rankings" | "trophies" | "numbers") => {
     closeCouchSheet();
     nav.push(`${paths.home}?page=${page}`);
   };
@@ -358,8 +361,9 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
           {/* What it's done together, once there's something: each opens its page over Home, which shows this couch. */}
           {here && (hub?.rankings || hub?.trophies) && (
             <Rows flat data="couch-pages" className="mt-3">
-              {hub.rankings && <ValueRow data="points" icon={Medal} title="Couch points" value={top?.total ? `${top.userId === home?.user.id ? "You lead" : `${top.name} leads`} with ${top.total}` : "Who joins in most"} onClick={() => openPage("rankings")} />}
-              {hub.trophies && <ValueRow data="trophies" icon={Trophy} title="Trophies" value={`${hub.trophies.titles} ${hub.trophies.titles === 1 ? "title" : "titles"}`} onClick={() => openPage("trophies")} />}
+              {hub.rankings && <ValueRow data="points" icon={Medal} title="Who joins in" value={top?.total ? `${top.userId === home?.user.id ? "You" : top.name}, the most` : null} onClick={() => openPage("rankings")} />}
+              {hub.trophies && <ValueRow data="trophies" icon={Trophy} title="Trophy shelf" value={won ? `${won.who.userId === home?.user.id ? "You’ve" : `${won.who.name} has`} won ${won.titles}` : null} onClick={() => openPage("trophies")} />}
+              <ValueRow data="numbers" icon={ChartColumn} title="By the numbers" onClick={() => openPage("numbers")} />
             </Rows>
           )}
           {plays.length > 0 && (
