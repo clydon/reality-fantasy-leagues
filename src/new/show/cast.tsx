@@ -381,7 +381,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
       )}
       {groups
         .filter(([, list]) => list.length)
-        .map(([name, list, colour], at) => (
+        .map(([name, list, colour]) => (
           <div key={name} className="mt-4 first:mt-1" data-group={name}>
             <div className="mb-2 flex items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
