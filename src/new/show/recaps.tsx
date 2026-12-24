@@ -107,7 +107,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
         title={busyNow ? `Getting ${label} ready` : `${label} ${about.length === 1 ? "isn’t" : "aren’t"} ready yet`}
         seasonId={seasonId}
         art={h.show.backdropUrl || h.show.artUrl}
-        note={busyNow ? "You don’t have to wait. We’ll tell you as each one comes in." : null}
+        note={busyNow ? "You don’t have to wait. We’ll tell you as each one comes in." : about.length === 1 ? "You don’t have to wait. It comes in by itself." : "You don’t have to wait. They come in by themselves."}
         data={{ "data-recaps": busyNow ? "asking" : "ask" }}
         foot={
           busyNow ? null : (

@@ -19,6 +19,16 @@ export interface NightVotes {
   got?: string[];
 }
 
+/** A night whose counts come to more votes than there were people to cast them counted a ballot for more than one person (Survivor 51's Episode
+ *  8: a vote for a pair was a vote for each of them). Then only the ballots with names are votes; anybody else counted got some, and that's all
+ *  that's said. `there`: how many people were still in it. */
+export function sane(v: NightVotes, there: number): NightVotes {
+  if (v.against.reduce((n, [, c]) => n + c, 0) <= there) return v;
+  const named = new Map<string, number>();
+  for (const [, to] of v.wrote) named.set(to, (named.get(to) ?? 0) + 1);
+  return { ...v, against: [...named], got: v.against.map(([n]) => n).filter((n) => !named.has(n)) };
+}
+
 /** A vote's moment, whichever vote it's of: "votedWithMajority", "evictionVoteVotedWithMajority". */
 const is = (type: string, what: string) => type.slice(-what.length).toLowerCase() === what.toLowerCase();
 

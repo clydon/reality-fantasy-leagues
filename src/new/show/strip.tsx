@@ -584,14 +584,16 @@ const TILE = "h-[34px] w-[26px] flex-none rounded-[2px]";
 /** One game's people for the night: its dot (always: the game, by its colour, deepened on the white plate), the faces as cast tiles
  *  (the lineup sheet's shape, small), an empty place dashed, and a padlock after a group that's locked while the rest isn't (`locks`).
  *  Locked faces read frozen (grey, dimmed): never confused with the live ones. `max`: tiles to draw, the empty places first. */
-function NightGroupTiles({ g, plate, max = Infinity, locks = true }: { g: NightGroup; plate: boolean; max?: number; locks?: boolean }) {
+function NightGroupTiles({ g, plate, max = Infinity, locks = true, dot = true }: { g: NightGroup; plate: boolean; max?: number; locks?: boolean; /** Its game's colour, where its name isn't beside it. */ dot?: boolean }) {
   const gaps = Math.min(g.open, max);
   const faces = g.faces.slice(0, Math.max(0, max - gaps));
   return (
     <span data-night-group={g.kind} data-locked={g.locked || undefined} className="flex flex-none items-center gap-[3px]">
-      <span className="grid w-3 flex-none place-items-start" aria-hidden>
-        <i className="size-2 rounded-full" style={{ background: dotColour(g, plate) }} />
-      </span>
+      {dot && (
+        <span className="grid w-3 flex-none place-items-start" aria-hidden>
+          <i className="size-2 rounded-full" style={{ background: dotColour(g, plate) }} />
+        </span>
+      )}
       {faces.map((f) => (
         <Face key={f.id} src={f.photo} name={f.name} className={`${TILE} text-detail ${g.locked && g.frozen ? "opacity-70 grayscale" : ""}`} />
       ))}
@@ -664,6 +666,8 @@ const NOTHING = "Nothing to do";
  *  estate in check... who's to know how many games could be going on"). Three games show three rows, as before; seven show two and
  *  the fold. */
 const PLATE_ROWS = 3;
+/** A row's faces, at most: past them a count, so how you stand keeps to a line or two beside them. */
+const FACES = 3;
 
 /**
  * One game's row on the plate: its name and your place in it, how that moved over the last one you saw; then your people beside how you stand
@@ -708,8 +712,8 @@ function NightRow({ g, stand, plate, all, onGo }: { g: NightGroup; /** Its first
         )}
       </span>
       <span className="mt-1.5 flex items-center gap-2.5">
-        <NightGroupTiles g={g} plate={plate} max={4} locks={false} />
-        {g.faces.length + g.open > 4 && <span className={`type-num -ml-1 flex-none text-num-row font-bold ${muted}`}>+{g.faces.length + g.open - 4}</span>}
+        {g.faces.length + g.open > 0 && <NightGroupTiles g={g} plate={plate} max={FACES} locks={false} dot={false} />}
+        {g.faces.length + g.open > FACES && <span className={`type-num -ml-1 flex-none text-num-row font-bold ${muted}`}>+{g.faces.length + g.open - FACES}</span>}
         {/* Never cut: a long line takes a second one (the alert strip's rule: grow, don't truncate). */}
         <span className="min-w-0 flex-1">
           <span data-plate-lead className="type-row block text-pretty leading-snug">{lead}</span>

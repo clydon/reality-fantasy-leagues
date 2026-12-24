@@ -8,6 +8,7 @@ import type { Lab } from "./tonight/data";
 import { ArtField, GlassBar, MarkDoor } from "./tonight/parts";
 import { markWords } from "./tonight/words";
 import { season } from "./every/pieces";
+import { FitLine } from "../ui/fit-line";
 
 export function CastHeader({ show, lab, back, menu, chip, line }: { show: ShowData; lab: Lab | null; back: { label: string; onClick: () => void }; menu?: ReactNode; chip?: ReactNode; line?: ReactNode }) {
   const people = show.words.people.toLowerCase();
@@ -18,12 +19,17 @@ export function CastHeader({ show, lab, back, menu, chip, line }: { show: ShowDa
   const at = show.seenThrough == null ? "Results as they come" : markWords(show.seenThrough, show.latestAired, show.header!.episodeCount ?? 0);
   return (
     <ArtField show={show} wash="side" className="nd-showbar pb-2">
-      <GlassBar title={chip ? undefined : season(show)} back={back} right={chip} menu={menu} />
+      <GlassBar title={season(show)} back={back} under={chip} menu={menu} />
       {line && <div className="px-4 pt-2">{line}</div>}
       <div className="px-4 pt-4" data-cast-head={lab ? all : undefined}>
         {lab ? (
           <>
-            <h1 className="type-title [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">{big}</h1>
+            {/* One line, whatever the show calls its people ("10 crew members"), so the faces start as high as they can. */}
+            <h1 className="type-title [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">
+              <FitLine two leading={0.86} sizes={[48, 44, 40, 36, 32]}>
+                {big}
+              </FitLine>
+            </h1>
             {show.readOnly ? (
               <p className="type-row flex min-h-11 items-center text-white/85">{at}</p>
             ) : (

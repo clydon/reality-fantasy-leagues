@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ChartColumn, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
 import { m, useReducedMotion } from "@/new/ui/motion";
 import { stagesOf } from "@/lib/game/score-stages";
+import { saysLess } from "@/lib/stats/plain";
 import { backstage, flagResult, refusal, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -537,6 +538,8 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
             <div className="-mx-4 -mt-2">
               <Plate mo={{ ...mo, units }} ctx={ctx} h={168} still foot={false} />
             </div>
+            {/* What its name leaves out, as the show's own rules say it. */}
+            {mo.kind === "event" && saysLess(mo.label, eventOf(sc, mo.type).full) && <p data-moment-full className="type-small -mt-2 text-muted-foreground">{eventOf(sc, mo.type).full}</p>}
             {mine.length > 0 && mo.units.length > mine.length && <p className="type-small -mt-2 text-muted-foreground">Also {whoOf(mo.units.filter((u) => !mine.includes(u)), call)}</p>}
             {units.some((u) => u.group) && <p className="type-small -mt-2 text-muted-foreground">{units.flatMap((u) => u.people).map(call).join(", ")}</p>}
             {/* More about it first, whatever's wrong after: their night, where it was opened off the page, and everyone's of it. */}

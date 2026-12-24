@@ -97,7 +97,10 @@ function LeaderPlate({ s, ctx, rank, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
         </span>
         <PlateLine from={top.length > 2 ? 22 : 26}>{top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "")}</PlateLine>
       </span>
-      <b className="type-num flex min-w-[64px] flex-none items-center justify-end pr-1.5 text-headline-card [word-spacing:.12em]">{numberOf(s, rank[0])}</b>
+      <b className="type-num flex min-w-[64px] flex-none items-center justify-end gap-1 pr-1.5 text-headline-card [word-spacing:.12em]">
+        {numberOf(s, rank[0])}
+        {top.length > 1 && <small className="type-small font-semibold not-italic text-plate-muted">each</small>}
+      </b>
       <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
     </button>
   );
@@ -310,7 +313,7 @@ function StatRow({ s, ctx, rank, on, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
       {!chart && (
         <b className="type-num flex flex-none items-center gap-1 pl-2 pr-1.5 text-num-lead [word-spacing:.12em]">
           {numberOf(s, rank[0])}
-          {flat && <small className="type-small font-semibold text-muted-foreground">each</small>}
+          {top.length > 1 && <small className="type-small font-semibold not-italic text-muted-foreground">each</small>}
         </b>
       )}
       <ChevronRight className="mr-3 size-4 flex-none self-center text-muted-foreground" aria-hidden />

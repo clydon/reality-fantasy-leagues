@@ -18,11 +18,20 @@ const MOST = 14;
 
 export function WhoVoted({ rows, moments, ctx, onFace, onOpen }: { rows: VotedFor[]; /** The vote's own counts, where they scored something. */ moments: Moment[]; ctx: Ctx; onFace: (name: string) => void; onOpen: (m: Moment) => void }) {
   const [worth, setWorth] = useState(false);
+  // Whoever got some with nothing more known of them, all in one line at the end; anybody sent home has a place of their own.
+  const told = rows.filter((r) => r.out || r.votes || r.by.length);
+  const some = rows.filter((r) => !told.includes(r));
   return (
     <div data-who-voted className="overflow-hidden rounded-[4px] bg-card">
-      {rows.map((r) => (
+      {told.map((r) => (
         <Row key={r.name} r={r} ctx={ctx} onFace={onFace} />
       ))}
+      {some.length > 0 && (
+        <section data-got-votes className="border-t border-border p-3">
+          <span className="type-small block text-muted-foreground">Got votes too</span>
+          <Faces names={some.map((r) => r.name)} ctx={ctx} onFace={onFace} />
+        </section>
+      )}
       {ctx.night && moments.length > 0 && (
         <div className="border-t border-border">
           <button type="button" data-vote-worth aria-expanded={worth} onClick={() => setWorth(!worth)} className="nd-press flex min-h-12 w-full items-center gap-2 px-3 text-left">
@@ -55,23 +64,30 @@ function Row({ r, ctx, onFace }: { r: VotedFor; ctx: Ctx; onFace: (name: string)
       </button>
       <span className="min-w-0 flex-1">
         <span className="type-small block text-muted-foreground">{r.stayed ? `${votes(r.votes)}, and stayed` : r.by.length ? `${votes(r.votes)}, from` : votes(r.votes)}</span>
-        <span className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1.5">
-          {shown.map((name) => (
-            <button key={name} type="button" data-voter={name} onClick={() => onFace(name)} className="nd-press w-10 text-center">
-              <Pic name={name} ctx={ctx} size={40} />
-              <span className="mt-0.5 block text-badge font-semibold leading-tight">
-                <FitName px={11}>{ctx.call(name)}</FitName>
-              </span>
-            </button>
-          ))}
-          {more > 0 && (
-            <span data-voter-more={more} className="grid h-10 min-w-10 place-items-center rounded-[2px] bg-secondary px-1.5">
-              <b className="type-num text-num-row">{r.by.length ? `+${more}` : "?"}</b>
-            </span>
-          )}
-        </span>
-        {r.unnamed > 0 && <span className="type-small mt-1 block text-muted-foreground">{r.by.length ? `${r.unnamed} more ${r.unnamed === 1 ? "isn’t" : "aren’t"} known` : "Nobody says who"}</span>}
+        <Faces names={shown} ctx={ctx} onFace={onFace} more={r.by.length ? more : 0} />
       </span>
     </section>
+  );
+}
+
+/** People small, each by name; `more`: that many whose names aren't known. */
+function Faces({ names, ctx, onFace, more = 0 }: { names: string[]; ctx: Ctx; onFace: (name: string) => void; more?: number }) {
+  if (!names.length) return null;
+  return (
+    <span className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1.5">
+      {names.map((name) => (
+        <button key={name} type="button" data-voter={name} onClick={() => onFace(name)} className="nd-press w-10 text-center">
+          <Pic name={name} ctx={ctx} size={40} />
+          <span className="mt-0.5 block text-badge font-semibold leading-tight">
+            <FitName px={11}>{ctx.call(name)}</FitName>
+          </span>
+        </button>
+      ))}
+      {more > 0 && (
+        <span data-voter-more={more} className="grid h-10 min-w-10 place-items-center rounded-[2px] bg-secondary px-1.5">
+          <b className="type-num text-num-row">{`+${more}`}</b>
+        </span>
+      )}
+    </span>
   );
 }

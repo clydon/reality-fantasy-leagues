@@ -58,7 +58,7 @@ export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: Sh
   useTurning(n, { strip, lit, head, titles });
   return (
     <ArtField show={show} wash="side" className={`nd-showbar pb-4 ${slides ? "will-change-transform" : ""}`}>
-      <GlassBar title={chip ? undefined : title} back={to} right={chip} menu={menu} />
+      <GlassBar title={title} back={to} under={chip} menu={menu} />
       {line && <div className="px-4 pt-2">{line}</div>}
       <div ref={strip} className="relative mt-3 min-h-[66px]">
         {lab ? <SeasonStrip show={show} lab={lab} now={now} slim={{ at: n, onOpen: (k) => (turning.current ? turning.current.go(k - 1) : pick(k)) }} /> : <HeldStrip />}

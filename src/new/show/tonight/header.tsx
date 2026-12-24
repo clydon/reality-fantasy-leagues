@@ -73,7 +73,7 @@ export function TonightHeader({
     // and the strip's boxes shorten, so the strip, Due and the one action stay in the first view).
     // `nd-showbar`: the show's header on every tab, which the Tune in bumper folds into (and lifts off, going back) and a tab move morphs.
     <ArtField show={show} wash="side" className="nd-showbar flex min-h-[min(calc(100svh-300px),560px)] flex-col pb-3">
-      <GlassBar title={chip ? undefined : title} back={back} right={chip} menu={menu} />
+      <GlassBar title={title} back={back} under={chip} menu={menu} />
       {line && <div className="px-4 pt-2">{line}</div>}
       <div key={`answer${play}`} className="px-4 pt-4" data-a2-answer>
         {a ? (

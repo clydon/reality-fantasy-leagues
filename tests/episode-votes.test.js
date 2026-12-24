@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { votedFor } = jiti("../src/new/show/record/votes.ts");
-const { votesFromResults } = jiti("../src/lib/stats/vote-names.ts");
+const { sane, votesFromResults } = jiti("../src/lib/stats/vote-names.ts");
 
 const vote = (o) => ({ ep: 8, against: [], wrote: [], out: [], ...o });
 
@@ -69,4 +69,16 @@ test("a murder beside a banishment is not the vote's; two sent by votes, or vote
   assert.equal(votesFromResults(5, [fact(5, "Ben", "", "Voted Out"), fact(5, "Joe", "", "Voted Out"), ...with2]), null);
   assert.equal(votesFromResults(5, [fact(5, "Ben", "", "Voted Out"), fact(5, "Zed", "votesNegated"), ...with2]), null);
   assert.equal(votesFromResults(5, [fact(5, "Ben", "", "Voted Out")]), null);
+});
+
+test("counts that come to more than the people there counted a ballot twice: only the named ones are votes", () => {
+  // Survivor 51's Episode 8, as its pages have it: a vote for a pair was a vote for each of them. Twelve were there.
+  const night = vote({ against: [["Kilby", 1], ["Devin", 8], ["Jelly", 8], ["Carter", 1], ["Cristian", 1], ["Kristin", 1]], out: ["Kristin", "Kilby"], wrote: [["Devin", "Kristin"], ["Jelly", "Cristian"], ...["Lewis", "Maggie", "Mike", "Thien", "Carter", "Cristian", "Eric", "Kristin", "Sharonda"].map((n) => [n, "Devin"])] });
+  const v = sane(night, 12);
+  assert.deepEqual(v.got, ["Kilby", "Jelly", "Carter"]);
+  const rows = votedFor(v);
+  assert.equal(rows.reduce((n, r) => n + r.votes, 0), 11);
+  assert.deepEqual(rows.map((r) => [r.name, r.votes, r.out, r.stayed]), [["Kristin", 1, true, false], ["Kilby", 0, true, false], ["Devin", 9, false, true], ["Cristian", 1, false, false], ["Carter", 0, false, true], ["Jelly", 0, false, true]]);
+  // A night whose counts could be ballots is left as its pages have it.
+  assert.equal(sane(vote({ against: [["Ann", 5], ["Bea", 4]] }), 9).against.length, 2);
 });

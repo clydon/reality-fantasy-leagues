@@ -361,8 +361,7 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
         .map(([name, list, colour]) => (
           <div key={name} className="mt-4 first:mt-1" data-group={name}>
             <div className="mb-2 flex items-center gap-2">
-              {/* As Tonight's own faces are headed (tonight/sections.tsx Roster): their colour as a rule, their name, how many. */}
-              {colour && <i className="h-[3px] w-5 rounded-[1px]" style={{ background: colour }} aria-hidden />}
+              {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>

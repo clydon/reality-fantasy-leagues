@@ -48,9 +48,11 @@ export function ArtField({ show, className = "", wash = "default", children, pos
 
 /** Back to Home and the show's menu, on dark glass over the art (the show bar's own). `back` and `menu` are the real bar's (Tonight:
  *  the Tune in's way back and the show's gear and ⋯ menu, show-space.tsx); without them, the lab's stand-ins. */
-export function GlassBar({ right, title, back, menu }: { right?: ReactNode; title?: string; back?: { label: string; onClick: () => void }; menu?: ReactNode }) {
+/** `under`: said right under the bar (a show being got ready), so the show's name keeps its place. */
+export function GlassBar({ right, title, back, menu, under }: { right?: ReactNode; title?: string; back?: { label: string; onClick: () => void }; menu?: ReactNode; under?: ReactNode }) {
   const nav = useNav();
   return (
+    <>
     <div className="relative z-10 flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
       <button type="button" data-back onClick={back?.onClick ?? (() => nav.back(paths.home))} className="nd-press flex h-11 max-w-[46%] flex-none items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
         <ChevronLeft className="size-5 flex-none" aria-hidden />
@@ -81,6 +83,8 @@ export function GlassBar({ right, title, back, menu }: { right?: ReactNode; titl
         )}
       </span>
     </div>
+    {under && <div className="relative z-10 flex min-h-11 items-center px-4 pt-1 text-row font-semibold text-white [text-shadow:0_1px_8px_rgba(0,0,0,.6)]">{under}</div>}
+    </>
   );
 }
 

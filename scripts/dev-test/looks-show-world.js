@@ -137,7 +137,10 @@ async function crewGames(pool, { seasonId, format, users, couchId, through, seen
   const [showSlug] = (await pool.query("SELECT s.slug, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId])).rows;
   const people = ["alex", "riley", "jordan", "sam"];
   const Cap = (w) => w[0].toUpperCase() + w.slice(1);
-  const HOLD = { alex: [0, 1, 3, 5, 7], riley: [1, 2, 4, 6, 8], jordan: [0, 2, 3, 6, 9], sam: [1, 3, 4, 5, 8] };
+  const HOLD = { alex: [0, 1, 3, 5, 7], riley: [1, 2, 4, 6, 8], jordan: [0, 2, 3, 6, 8], sam: [1, 3, 4, 5, 8] };
+  // (Nobody on the show who shares a name with somebody on the couch: "behind Alex" would be either.)
+  const others = cast.map((c, i) => i).filter((i) => !people.includes(cast[i].name.split(" ")[0].toLowerCase()));
+  for (const w of people) HOLD[w] = HOLD[w].map((i) => others[i]);
   const ids = [];
   for (const [slug, name, base] of [["zt-nd-crew-league", "Charter League", "fantasy"], ["zt-nd-crew-cup", "Galley Cup", "bestball"]]) {
     const state = JSON.parse(

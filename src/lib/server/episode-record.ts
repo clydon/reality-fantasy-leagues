@@ -3,7 +3,7 @@ import { secretEvents } from "@/lib/game/cast-stats";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState } from "@/lib/game/types";
-import { votesFromResults, type NightVotes } from "@/lib/stats/vote-names";
+import { sane, votesFromResults, type NightVotes } from "@/lib/stats/vote-names";
 import { toldLines } from "@/new/show/record/moments";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
@@ -183,9 +183,10 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
   const names = view.facts.castaways.map((c) => c.name);
   const last = facts.reduce((n, f) => Math.max(n, f.ep), 0);
   const ballots = await ballotsIn(seasonId, Math.min(through, last), view.facts, new Map(names.map((n, i) => [n, i])));
+  const there = (ep: number) => names.length - facts.filter((f) => f.kind === "elimination" && f.ep < ep).length;
   const listed = ballots
     .filter((v) => v.against.length || v.wrote.length)
-    .map((v): RecordVotes => ({ ep: v.ep, against: v.against.map(([who, n]) => [names[who], n]), wrote: v.wrote.map(([by, to]) => [names[by], names[to]]), out: v.out.map((x) => names[x]) }));
+    .map((v): RecordVotes => sane({ ep: v.ep, against: v.against.map(([who, n]) => [names[who], n]), wrote: v.wrote.map(([by, to]) => [names[by], names[to]]), out: v.out.map((x) => names[x]) }, there(v.ep)));
   const named = new Set(listed.filter((v) => v.wrote.length).map((v) => v.ep));
   const worked = [...new Set(facts.map((f) => f.ep))].filter((ep) => !named.has(ep)).flatMap((ep) => votesFromResults(ep, facts) ?? []);
   return {
