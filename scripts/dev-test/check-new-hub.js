@@ -496,7 +496,8 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       } else if (key === "numbers") {
         await page.locator(`${body} [data-accolades]`).waitFor({ timeout: 20_000 });
         const accRows = await page.$$eval(`${body} [data-accolade-row]`, (els) => els.map((e) => ({ key: e.dataset.accoladeRow, faces: e.querySelector("[data-faces]")?.dataset.faces ?? null, text: e.textContent })));
-        check(accRows.length === nowHub.accolades.length + 1 && accRows[0].key === "wins" && /riley/.test(accRows[0].text), "By the numbers: who's won the most, then the couch's own", JSON.stringify(accRows.map((r) => r.key)));
+        // (And whoever leads something they do here and isn't up there yet: did-….)
+        check(accRows.filter((r) => !r.key.startsWith("did-")).length === nowHub.accolades.length + 1 && accRows[0].key === "wins" && /riley/.test(accRows[0].text), "By the numbers: who's won the most, then the couch's own", JSON.stringify(accRows.map((r) => r.key)));
         check(
           nowHub.accolades.every((a) => {
             const row = accRows.find((x) => x.key === a.key);

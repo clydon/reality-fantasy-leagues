@@ -515,6 +515,33 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   const shelf = usePushedPage("trophies");
   const nav = useNav();
   const showOf = (name: string) => shows.find((s) => s.show.name === name && s.show.artUrl);
+  const accolade = (a: Accolade) => (
+    <StandOut
+      key={a.key}
+      data={a.key}
+      me={me}
+      board={a.board}
+      onClick={showOf(a.who) && a.key === "watched" ? () => nav.push(paths.show(showOf(a.who)!.seasonId)) : undefined}
+      mark={
+        alone ? null : a.tied ? (
+          <Pair two={a.tied} face={(p) => <Avatar id={p.userId} name={p.name} size={24} />} />
+        ) : a.userId ? (
+          <Mine you={a.userId === me}>
+            <Avatar id={a.userId} name={a.who} size={36} />
+          </Mine>
+        ) : showOf(a.who) ? (
+          <ShowArt seasonId={`acc-${a.key}`} artUrl={showOf(a.who)!.show.artUrl} name={a.who} bare className="size-9 flex-none rounded-[3px]" />
+        ) : (
+          <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
+            <Tv className="size-[18px]" aria-hidden />
+          </span>
+        )
+      }
+      who={alone ? undefined : a.tied ? whoLeads(a.tied, me).who : you(a.userId, a.who)}
+      what={countsOf(alone && a.key === "shows" ? { ...a, rest: undefined } : a, me)}
+      n={a.n}
+    />
+  );
   const people = hub?.rankings?.all.length ?? 0;
   const on = now.length === 1 ? now[0].s.show.name.replace(/^The /, "") : "your shows";
   return (
@@ -544,33 +571,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               n={top[0].won}
             />
           )}
-          {(accolades ?? []).map((a) => (
-            <StandOut
-              key={a.key}
-              data={a.key}
-              me={me}
-              board={a.board}
-              onClick={showOf(a.who) && a.key === "watched" ? () => nav.push(paths.show(showOf(a.who)!.seasonId)) : undefined}
-              mark={
-                alone ? null : a.tied ? (
-                  <Pair two={a.tied} face={(p) => <Avatar id={p.userId} name={p.name} size={24} />} />
-                ) : a.userId ? (
-                  <Mine you={a.userId === me}>
-                    <Avatar id={a.userId} name={a.who} size={36} />
-                  </Mine>
-                ) : showOf(a.who) ? (
-                  <ShowArt seasonId={`acc-${a.key}`} artUrl={showOf(a.who)!.show.artUrl} name={a.who} bare className="size-9 flex-none rounded-[3px]" />
-                ) : (
-                  <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
-                    <Tv className="size-[18px]" aria-hidden />
-                  </span>
-                )
-              }
-              who={alone ? undefined : a.tied ? whoLeads(a.tied, me).who : you(a.userId, a.who)}
-              what={countsOf(alone && a.key === "shows" ? { ...a, rest: undefined } : a, me)}
-              n={a.n}
-            />
-          ))}
+          {(accolades ?? []).filter((a) => a.key !== "watched").map(accolade)}
           {did.map(({ kind, board: [top, ...others] }) => (
             <StandOut
               key={kind}
@@ -587,6 +588,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               n={top.n}
             />
           ))}
+          {(accolades ?? []).filter((a) => a.key === "watched").map(accolade)}
         </div>
       ) : (
         <p className="type-small px-4 text-muted-foreground">Who has won most, who’s on a run, who says the most: it lands here once there’s something to say.</p>
