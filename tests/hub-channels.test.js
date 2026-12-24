@@ -589,9 +589,31 @@ test("two teams: one poster for a game they're both in, my own team's; a league 
   const alone = make({ sports: sportsOf({ teams: [], leagues: [nfl({ fans: [{ id: "riley", name: "Riley", you: false }] })], matches: [say(raw("g", "NYJ", "NE", at(2))), say(raw("k", "KC", "CHI", at(5)))] }) });
   const c = the(alone, `league:${NFL}`);
   assert.deepEqual([c.full, c.head, c.under, c.act.title, c.games.length], ["NFL, Week 11", "2 games, from Thursday", "Week 11", "See the games", 2]);
-  assert.deepEqual([lineOf(alone, c).title, lineOf(alone, c).under, alone.leagues], ["Riley follows it too", "2 of you on the couch", []], "said there, so not again in a line");
+  assert.deepEqual([lineOf(alone, c).title, lineOf(alone, c).under, alone.leagues], ["Riley follows it too", "Both of you on the couch", []], "said there, so not again in a line");
+  const four = make({ people: ["riley", "casey", "sam"].map((x) => member(x)), sports: alone.sports });
+  assert.equal(lineOf(four, the(four, `league:${NFL}`)).under, "2 of the 4 of you on the couch", "never as if the two of us were all of it");
   const off = make({ shows: [show("s")], sports: sportsOf({ teams: [], leagues: [nfl({ on: false, week: null, back: "2027-08-05" })] }) });
   assert.deepEqual([order(off), off.leagues[0].line], [["s"], "Back August 5"]);
+});
+
+test("a league whose week's picks I'm in: they're the way back once every one's in, never the yellow; and who else has picked, before who follows it", () => {
+  const go = (picks, o = {}) => {
+    const h = make({ people: [member("riley")], sports: sportsOf({ teams: [], leagues: [nfl({ fans: [{ id: "riley", name: "Riley", you: false }] })], matches: [say(raw("g", "NYJ", "NE", at(2)))], picks: [...(o.first ?? []), { league: NFL, label: "Week 10", href: "/show/s/game/n", mine: true, in: 0, of: 16, who: [], ...picks }] }) });
+    const c = the(h, `league:${NFL}`);
+    const l = lineOf(h, c);
+    return { act: [c.act.title, c.act.line, c.act.due, c.act.href], line: [l.title, l.under, l.href ?? null] };
+  };
+  const all = go({ in: 16, who: ["riley"] });
+  assert.deepEqual(all.act, ["See your picks", "Week 10, all 16 in", false, "/show/s/game/n"]);
+  assert.deepEqual(all.line, ["Riley has picked too", "See who they took in Week 10", "/show/s/game/n"]);
+  assert.deepEqual([go({ in: 14 }).act[1], go({ in: 2, of: 2 }).act[1], ...go({ in: 1, of: 1 }).act.slice(0, 2)], ["Week 10, 14 of 16 in", "Week 10, both in", "See your pick", "Week 10, it’s in"]);
+  assert.equal(go({ in: 1, few: true }).act[0], "See the games", "one tapped by itself is nothing begun");
+  assert.deepEqual(go({ in: 0, who: ["riley"] }).line.slice(0, 1), ["Riley has picked"], "not \"too\" till I have");
+  assert.equal(go({ in: 16, who: ["gone"] }).line[0], "Riley follows it too", "nobody else on the couch has");
+  // A couch's I'm not in: who has, and nothing of mine. Christmas's as well as the week's: the one that's over first; mine before one that isn't.
+  assert.deepEqual([go({ mine: false, who: ["riley"] }).line[0], go({ mine: false, who: ["riley"] }).act[0]], ["Riley has picked", "See the games"]);
+  const xmas = (o) => [{ league: NFL, label: "Christmas", href: "/x", mine: true, in: 3, of: 3, who: [], ...o }];
+  assert.deepEqual([go({ in: 16 }, { first: xmas() }).act[1], go({ in: 16 }, { first: xmas({ mine: false, in: 0 }) }).act[1], go({ in: 16 }, { first: xmas({ league: "basketball/nba" }) }).act[1]], ["Christmas, all 3 in", "Week 10, all 16 in", "Week 10, all 16 in"]);
 });
 
 test("a sport's due move is on the team its game is on, else my own in its league, else the league; while its game's on, the fifth line has it", () => {

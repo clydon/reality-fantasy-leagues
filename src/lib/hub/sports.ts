@@ -109,6 +109,21 @@ export interface Sports {
   seen: (id: string) => boolean;
   /** Each game of mine's league, and the games it's on. */
   plays: Map<string, { league: string; events: string[] }>;
+  /** This couch's picks of a week (or a day) still going, the one that's over first first. */
+  picks?: Picks[];
+}
+/** The picks of a week, as the home read has them (server/sports/picks-in.ts): how many of its games I've picked, and who else has any. */
+export interface Picks {
+  league: string;
+  /** "Week 16", and its page. */
+  label: string;
+  href: string;
+  /** I'm in it. */
+  mine: boolean;
+  in: number;
+  of: number;
+  few?: true;
+  who: string[];
 }
 
 interface Base {
@@ -155,6 +170,8 @@ export interface LeagueChannel extends Base {
   art: League["art"];
   /** The first three of its games that are on, else that are next: its picture. */
   games: Match[];
+  /** Who else on the couch has picked in the week's picks; null where nobody has. */
+  pickers: { who: Person[]; mine: boolean; label: string; href: string } | null;
   /** Its games that are on, and held. */
   held: string[];
 }
@@ -265,6 +282,8 @@ export interface SportCtx {
   /** Whether a move is on this one game, and it's still to come. */
   on: (m: Move, match: Match | null) => boolean;
   standing: (league: string) => Base["standing"];
+  /** Somebody on the couch, by who they are. */
+  person: (id: string) => Person | undefined;
   hrefs: { matchup: (league: string, event: string) => string; league: (league: string) => string };
 }
 
@@ -359,8 +378,15 @@ function toCome(pre: Match[], weekly: boolean, more: boolean, now: number): stri
   return `${count(pre.length, more)}, from ${d === 0 ? hourOf(a.at) : day}`;
 }
 
+/** The week's picks here: mine before one of the couch's I'm not in, then (a week's and a day's) the one that's over first. */
+const picksOn = (league: string, s: Sports): Picks | null => ((xs) => xs.find((p) => p.mine) ?? xs[0] ?? null)((s.picks ?? []).filter((p) => p.league === league));
+
+const inWords = ({ in: n, of }: Picks) => (n < of ? `${n} of ${of} in` : of === 1 ? "it’s in" : of === 2 ? "both in" : `all ${of} in`);
+
 function leagueChannel(l: League, s: Sports, moves: Move[], x: SportCtx): LeagueChannel | null {
   const { now } = x;
+  const picks = picksOn(l.league, s);
+  const others = picks?.who.flatMap((id) => x.person(id) ?? []) ?? [];
   const { week, on, since, pre } = gamesOf(l, s, new Set());
   const weekly = l.weeks.length > 0;
   const told = toldOf(l.league, s, new Set(), now);
@@ -374,7 +400,9 @@ function leagueChannel(l: League, s: Sports, moves: Move[], x: SportCtx): League
     // (A week isn't counted till all of its days are here.)
     head: on.length ? `${count(on.length, false)} on now` : pre.length && !(coming && weekly) ? cap(toCome(pre, weekly, false, now)) : since.length ? `${count(since.length, false)} started earlier` : told.length ? "All over for now" : (week ?? "In season"),
     under: coming && weekly ? null : on.length && pre.length ? toCome(pre, weekly, true, now) : (week ?? (pre.length > 1 && !pre[0].tbd ? `The first at ${hourOf(pre[0].at)}` : null)),
-    act: moveAct(moves, x, null) ?? { kind: "matchup", due: false, title: "See the games", line: watchers.length ? `${names(watchers)} ${watchers.length > 1 ? "are" : "is"} watching one` : on.length ? "Who’s playing now, and what’s next" : "Who plays who, and when", href: x.hrefs.league(l.league) },
+    pickers: picks && others.length ? { who: others, mine: picks.in > 0, label: picks.label, href: picks.href } : null,
+    // (Every one that can be is in: the way back to them, never the yellow. One tapped by itself is nothing begun, so it isn't said.)
+    act: moveAct(moves, x, null) ?? (picks?.in && !picks.few ? { kind: "matchup", due: false, title: `See your ${picks.of === 1 ? "pick" : "picks"}`, line: `${picks.label}, ${inWords(picks)}`, href: picks.href } : null) ?? { kind: "matchup", due: false, title: "See the games", line: watchers.length ? `${names(watchers)} ${watchers.length > 1 ? "are" : "is"} watching one` : on.length ? "Who’s playing now, and what’s next" : "Who plays who, and when", href: x.hrefs.league(l.league) },
     live: false, lit: calls || watchers.length > 0,
     tag: on.length ? `${on.length} on now` : pre.length ? soonTag({ ...pre[0], tbd: true }, now) : week ?? "In season",
     standing: x.standing(l.league), fans: l.fans, watchers,

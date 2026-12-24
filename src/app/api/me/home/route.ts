@@ -33,6 +33,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
 import { onNewHome } from "@/lib/hub/whose";
 import { isTurnPicks } from "@/lib/sports/play-name";
+import { picksIn } from "@/lib/server/sports/picks-in";
 import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
@@ -160,6 +161,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const callIds = new Set([...couchGamesAll, ...myGamesAll].filter((g) => g.liveCall).map((g) => g.leagueId));
   const couchGames = couchGamesAll.filter((g) => !g.liveCall);
   const myGames = myGamesAll.filter((g) => !g.liveCall);
+  // The week's picks, yours and your couches' in a league of yours: how many you've made, and who else has (sports/picks-in.ts).
+  const picksRead = picksIn(user.id, [...myGames, ...couchGames].filter((g) => !g.archived && isTurnPicks(g)), new Set(myGames.map((g) => g.leagueId)), leagues).catch((e) => (console.error("[home] picks:", e), []));
   const query = new URL(req.url).searchParams;
   const asked = query.get("first");
   const first =
@@ -412,6 +415,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks
     // none of its sports reads (the scores strip's, the league cards', the spoiler shield's: BACKLOG 475, "only use calls we need").
     sports: fan || shows.some((s) => s.show.kind === "sport"),
+    ...((picks) => (picks.length ? { picks } : {}))(await picksRead),
     ...(sport ? { first: sport } : {}),
   };
   const res = NextResponse.json(body);
