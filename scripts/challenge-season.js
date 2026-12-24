@@ -39,6 +39,52 @@ async function page(source, key) {
 }
 const pages = async (key) => ({ wikipedia: await page("wikipedia", key), "fan-wiki": await page("fan-wiki", key) });
 
+/** Asked of the fan wiki once and kept, 50 at a time: `titles` to { url, width, height }, or null where it hasn't one. */
+async function pictures(kind, titles) {
+  const p = path.join(DIR, `${kind}.json`);
+  const have = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : {};
+  const want = [...new Set(titles)].filter((t) => !(t in have));
+  for (let i = 0; i < want.length; i += 50) {
+    const some = want.slice(i, i + 50);
+    const ask = kind === "files" ? "prop=imageinfo&iiprop=url|size" : "redirects=1&prop=pageimages&piprop=original&pilimit=50";
+    const { query } = await (await fetch(`https://thechallenge.fandom.com/api.php?action=query&${ask}&format=json&formatversion=2&titles=${encodeURIComponent(some.join("|"))}`, UA)).json();
+    const of = new Map(query.pages.map((x) => [x.title, x.imageinfo?.[0] ?? (x.original ? { ...x.original, url: x.original.source } : null)]));
+    const via = new Map([...(query.normalized ?? []), ...(query.redirects ?? [])].map((x) => [x.from, x.to]));
+    for (const t of some) {
+      let at = t;
+      for (let hops = 0; via.has(at) && hops < 3; hops++) at = via.get(at);
+      const x = of.get(at);
+      have[t] = x ? { url: x.url, width: x.width, height: x.height } : null;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  if (want.length) fs.writeFileSync(p, JSON.stringify(have, null, 1));
+  return have;
+}
+/** Big enough for a face on somebody's own page. */
+const clear = (x) => x && Math.min(x.width, x.height) >= 150;
+const sized = (x) => (x.width <= 400 ? x.url : x.url.replace(/\/revision\/latest(?=\?|$)/, "/revision/latest/scale-to-width-down/400"));
+
+/** The season's own portrait of each of its cast, else the one on their own page: { by full name: address }. */
+async function faces(fanWiki, cast) {
+  const out = new Map();
+  if (!fanWiki) return out;
+  const listed = Wiki.facesOf(fanWiki);
+  const EXT = ["jpg", "png", "jpeg"];
+  // (Two seasons' portraits go by a shorter name than their icons do.)
+  const named = (x) => [x.file, x.file.replace(/(Gauntlet|Inferno)3$/, (m) => `${m[0]}3`)].flatMap((n) => EXT.map((e) => `File:${n}.${e}`));
+  const files = await pictures("files", listed.flatMap((x) => [...named(x), `File:${x.icon}`]));
+  const own = await pictures("pages", listed.map((x) => x.who));
+  const who = Season.placed(listed.map((x) => x.who), cast);
+  for (const x of listed) {
+    const c = who.get(x.who);
+    // The small one is a face still, where there's no other.
+    const hit = named(x).map((f) => files[f]).find(clear) || (clear(own[x.who]) ? own[x.who] : null) || files[`File:${x.icon}`];
+    if (c && hit) out.set(c.name, sized(hit));
+  }
+  return out;
+}
+
 async function build(file, key, { make, photo }) {
   const ps = await pages(key);
   const read = Season.factsOf(ps);
@@ -49,9 +95,12 @@ async function build(file, key, { make, photo }) {
   const f = structuredClone(file);
   const credits = f.cast?.credits?.length ? f.cast.credits : await make.creditsOf(f);
   const people = Season.libraryCast(read, Season.genderIndex(all.filter(Boolean)));
-  // The season's own credits, then the whole show's: the same people come back for years.
+  // Their faces from the one place that has everybody's: a season with only some would say who mattered. Then the season's credits, and the whole show's.
+  const face = await faces(ps["fan-wiki"], people);
   const shown = await make.photosOf(f, people.map((c) => c.name));
   const cast = people.map((c) => {
+    const its = face.get(c.name);
+    if (its) return { ...c, photoUrl: its, photoFrom: "The Challenge Wiki" };
     const p = photo(c.name, credits) || (c.goesBy.includes(" ") && photo(c.goesBy, credits)) || shown.get(c.name) || null;
     return { ...c, photoUrl: p || "", photoFrom: !p ? "" : /tvmaze/.test(p) ? "TVmaze" : "TMDB" };
   });

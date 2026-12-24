@@ -64,10 +64,14 @@ function placed(names, cast) {
     again = false;
     for (const n of names.filter((x) => !at.has(x))) {
       const free = left();
-      const first = (c) => plain(c.name).split(' ')[0];
-      const near = free.filter((c) => plain(c.name).split(' ').some((w) => w.length > 4 && apart(w, plain(n)) <= 2));
-      // (A whole name given another way: "John 'Johnny Bananas' Devenanzio".)
       const words = plain(n).split(' ');
+      const first = (c) => plain(c.name).split(' ')[0];
+      // One word a letter or two out, or a whole name spelt another way by its first ("Tyrie Ballard", "Tyri Ballard-Brown").
+      const near = free.filter((c) => {
+        const theirs = plain(c.name).split(' ');
+        return words.length === 1 ? theirs.some((w) => w.length > 4 && apart(w, words[0]) <= 2) : apart(theirs[0], words[0]) <= 1 && words.slice(1).some((w) => w.length > 4 && theirs.includes(w));
+      });
+      // (A whole name given another way: "John 'Johnny Bananas' Devenanzio".)
       const family = words.length > 1 && words[words.length - 1].length > 2 ? free.filter((c) => plain(c.name).split(' ').pop() === words[words.length - 1]) : [];
       const one = Wiki.personFor(n, free) || (family.length === 1 ? family[0] : null) || (near.length === 1 ? near[0] : null) || (free.filter((c) => first(c) === plain(n).split(' ')[0]).length === 1 ? free.find((c) => first(c) === plain(n).split(' ')[0]) : null);
       if (one) {

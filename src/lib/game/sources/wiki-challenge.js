@@ -11,6 +11,7 @@
 //                    and of a pair: `partner` (it was the other one's doing), `one` (one of them left and the other stayed)
 //   guideOf(page)    a row a daily: { from, to, challenge, winners, sentIn, game, won, out }, as the cells' words
 //   castOf(page)     [{ name, side, from, finish, gender }]
+//   facesOf(page)    the fan wiki's face of each of them, by the name of their own page and of the picture
 //   sidesOf(page)    who was on which team each week, where the page charts it
 //   agree(a, b)      two charts of one season side by side: how much they both say, and where they differ
 //
@@ -83,7 +84,7 @@ const TITLES = {
   AS2: ['The Challenge: All Stars season 2', 'The Challenge: All Stars 2'],
   AS3: ['The Challenge: All Stars season 3', 'The Challenge: All Stars 3'],
   AS4: ['The Challenge: All Stars season 4', 'The Challenge: All Stars 4'],
-  AS5: ['The Challenge: All Stars season 5', 'The Challenge: All Stars 5'],
+  AS5: ['The Challenge: All Stars season 5', 'The Challenge All Stars: Rivals'],
   USA1: ['The Challenge: USA season 1', 'The Challenge: USA 1'],
   USA2: ['The Challenge: USA season 2', 'The Challenge: USA 2'],
   WC: ['The Challenge: World Championship'],
@@ -340,6 +341,20 @@ function castOf(page) {
   return out;
 }
 
+const unescaped = (s) => s.replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+/**
+ * Everybody the fan wiki's cast table has a face for: [{ who: their own page's title, file: the season's portrait of them, icon }]. The table's own are cut to
+ * 90 pixels; the picture each was cut from is there under the same name without "Icon", for most seasons.
+ */
+function facesOf(page) {
+  const out = [];
+  for (const m of htmlOf(page).matchAll(/<a href="\/wiki\/[^"]+" title="([^"]+)"[^>]*><img [^>]*data-image-name="(([^"]*?)[ _]?Icon[^".]*\.\w+)"/gi)) {
+    const who = unescaped(m[1]);
+    if (!out.some((x) => x.who === who)) out.push({ who, file: unescaped(m[3]).replace(/ /g, '_'), icon: unescaped(m[2]) });
+  }
+  return out;
+}
+
 /** Which of the cast a page's short name is: the whole name, the nickname in quotes, or the one person whose name has every word of it. */
 function personFor(short, cast) {
   const s = plain(short);
@@ -405,4 +420,4 @@ function agree(one, two) {
   return out;
 }
 
-module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, guideOf, castOf, personFor, folded, agree };
+module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, guideOf, castOf, facesOf, personFor, folded, agree };
