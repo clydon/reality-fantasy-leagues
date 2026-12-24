@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, ChevronRight, Clock, Gauge, ListChecks, Plus, Sparkles, X } from "lucide-react";
-import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
+import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, cap, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { momentsFor, WAY_POINTS } from "@/lib/game/formats/rulebook-moments.js";
 import { pickScores } from "@/lib/game/formats/rulebook-scores.js";
 import { diffBlocks, opLines } from "@/lib/game/formats/rulebook-patch.js";
@@ -1314,7 +1314,7 @@ function PhaseSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
           data="groups"
           label={q.groups}
           value={item.groups === undefined ? "same" : groups ? str(groups.type) : "none"}
-          options={[["same", "The same as before", ""], ["none", "Each on their own", "Nobody's in a group from then on."], ...opts("groupType").filter(([v]) => v !== "none")]}
+          options={[["same", "The same as before", ""], ["none", "Each on their own", "Nobody's in a group from then on."], ...opts("groupType").filter(([v]) => v !== "none").map(([v, l, h]): [string, string, string] => [v, cap(l.replace(/^Yes, into /, "")), h])]}
           onChange={(v) => set("groups", v === "same" ? undefined : v === "none" ? null : { type: v, singular: str(groups?.singular) || (v === "couples" ? "pair" : "team"), change: str(groups?.change) || "never" })}
         />
         {groups && (

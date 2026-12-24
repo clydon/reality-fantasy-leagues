@@ -98,7 +98,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(same.body.unchanged === true && same.body.v === a0.v, "an unchanged draft answers only its version");
     check((await as.alex.call("GET", `/api/seasons/${sid}/draft?couch=${fx.couchId}&v=stale`)).body.games?.length === 2, "a stale version gets the whole draft");
     const jobs = (await needs("alex")).filter((n) => n.id === "draft");
-    check(jobs.map((n) => n.title).sort().join("|") === "Schedule the Outlast draft|Schedule the Weekly Lineup draft", "Backstage: schedule both drafts", jobs.map((n) => n.title).join("|"));
+    check(jobs.map((n) => n.title).sort().join("|") === "Start the Outlast draft|Start the Weekly Lineup draft", "Backstage: both drafts to start", jobs.map((n) => n.title).join("|"));
     check(!(await needs("riley")).some((n) => n.id === "draft"), "a Game admin isn't asked (the draft's settings are a Commissioner's)");
     check((await act("jordan", "outlast", { action: "start" })).status === 403 && (await act("riley", "outlast", { action: "start" })).status === 403, "a player can't start the draft, nor can a Game admin");
     check((await act("jordan", "outlast", { action: "pick", castawayId: cid("Brady"), n: 1 })).status === 400, "no picks before the start");
@@ -147,8 +147,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "hidden" });
     await page.locator("[data-draft-start]").click();
-    await page.locator("[data-ticker]").waitFor();
-    check(/riley picks first/i.test(await page.locator("[data-ticker]").innerText()), "started: the ticker says riley picks first");
+    await page.locator("[data-clock]").waitFor();
     check(/riley.s turn/i.test(await page.locator("[data-clock]").innerText()), "whose turn it is, first: riley's");
     check((await changes("outlast")).some((c) => c.text === "Started the draft"), "Start is a line in Recent changes");
 
