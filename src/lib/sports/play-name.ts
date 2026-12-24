@@ -2,6 +2,7 @@
 // wherever it's offered, no jargon a non-fan has to learn ("Call it", "Pick'em", "squares", "a draft"), and never its maker's name (the
 // faces say who's in). A game typed as a question keeps its question ("More than 44 points?"). Pure.
 
+import { isNamedDay } from "./big-days";
 import { surname } from "./matchup-game";
 
 export interface Nameable {
@@ -16,11 +17,15 @@ export interface Nameable {
   name: string;
 }
 
+/** One turn of a league: a week of it, or a day by its date or its name. */
+const A_TURN = (what: string) => /^Week \d+$/.test(what) || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what) || isNamedDay(what);
+
 export function playName(g: Nameable): string {
   if (g.picked) return "Who wins";
   const what = g.on?.what ?? null;
-  // A week's sheet by its week, before, during and after ("This week's picks" on one screen was "Week 12 picks" on the next: lane 6 part 63).
-  if (g.sport && !g.event && what && /^Week \d+$/.test(what)) return `${what} picks`;
+  // A week's sheet by its week, before, during and after ("This week's picks" on one screen was "Week 12 picks" on the next: lane 6 part 63), and
+  // a day's by its day ("Christmas picks"). The picks alone: a one-week draft and a confidence pool were each "Week 16 picks" too.
+  if (g.sport && !g.event && what && A_TURN(what) && /pick'?em/i.test(g.gameName || g.name)) return `${what} picks`;
   // A show's game by its own name ("Lineup League"), never its kind ("Weekly Lineup"): one name a game (the census's first answer).
   if (!g.sport) return g.name.trim() || g.gameName;
   const kind = (g.gameName || g.name).replace(/\s*·.*$/, "");
@@ -39,7 +44,7 @@ export function sportsGameName(g: { name: string; gameName?: string; on: { what:
   const kind = g.name.replace(/\s*·.*$/, "");
   const what = g.on?.what ?? null;
   const name = playName({ picked: /^call it$/i.test(kind) ? "call" : null, sport: true, event: g.event ?? null, on: g.on, gameName: g.gameName ?? kind, name: g.name });
-  if (!what || /^Week \d+$/.test(what) || name === what) return name;
+  if (!what || name === what || name === `${what} picks`) return name;
   return `${name} · ${what}`;
 }
 

@@ -20,6 +20,15 @@ test("a week's sheet has one name, its week's, before, during and after", () => 
   assert.equal(sportsGameName({ name: "Pick'em · Week 12", on: { what: "Week 12" } }), "Week 12 picks");
 });
 
+test("only the picks are a week's or a day's picks: what else is played that week keeps its own name, and the week after it", () => {
+  const said = (name, what) => [playName(g({ on: { what }, gameName: name.split(" · ")[0], name })), sportsGameName({ name, on: { what } })];
+  assert.deepEqual(said("A draft · Week 16", "Week 16"), ["A draft", "A draft · Week 16"]);
+  assert.deepEqual(said("Confidence pool · Week 16", "Week 16"), ["Confidence pool", "Confidence pool · Week 16"]);
+  // A day by its name where it has one, else its date; never "Day 63".
+  assert.deepEqual(said("Pick'em · Christmas", "Christmas"), ["Christmas picks", "Christmas picks"]);
+  assert.deepEqual(said("Pick'em · Sat, Dec 26", "Sat, Dec 26"), ["Sat, Dec 26 picks", "Sat, Dec 26 picks"]);
+});
+
 test("no jargon: a draft builds a team, squares are a score grid, a team's Pick'em is its games", () => {
   // Lane 6 part 28: a draft by its kind as its page titles it, never "Build a team".
   assert.equal(playName(g({ event: "1", gameName: "Game-night draft", name: "Draft" })), "Game-night draft");
