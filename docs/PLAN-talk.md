@@ -1,8 +1,7 @@
 # Plan: talk as one conversation
 
-> **Status (2026-12-23, evening): slices 1 and 2 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Their checks that need no server pass; **types, eslint, the
-> unit set and the browser checks are still to run** (the machine was the basketball's until 10:30 PM), and slice 2 still wants the late-line fix joined in (2d7bbeb20: `nightLines` takes its `heard` already). BACKLOG 850 to 859, migration
-> **0510**. Slice 3 is next, and is the first anybody sees.
+> **Status (2026-12-23, evening): slices 1 and 2 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
+> **Checked: "What's been checked", under the slices.** Left before they're whole: a package built from the last commit, for Chat's new words and three checks' last runs. BACKLOG 850 to 859, migration **0510**. Slice 3 is next, and is the first anybody sees.
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
 
@@ -93,7 +92,7 @@ What it does beyond the list above, and what was decided:
 - **"Show them anyway" still works** (`unfold=`, on the reads and on an emoji, edit or delete of what it showed), never past the last episode out. It goes with slice 4.
 - **A ghost** (`late-join.ts`) has no Chat, as today, and still hears a watch along as their own clock reaches it, as today: the table above says never, but nothing past their moment comes that way.
 - **A call's question** (`callLines`) is the one thing that doesn't ask: it's its game's name, told wherever the game is. The line it left in the room is held as any other.
-- **Words** (impeccable clarify): "Riley and Casey talked after Ep 6 aired", "It opens when you've seen it"; "Riley talked about Zetas at Omegas", "Since it started"; Home's "Riley said something" for one thing or ten; Watch from says who, not how many lines.
+- **Words** (impeccable clarify, then polish on the page): "Riley and Casey talked after Ep 6 aired", "Opens once you've seen Ep 6", "Show it anyway (may spoil Ep 6)" (it said "Show them" when it counted messages); "Riley talked about Zetas at Omegas", "Since it started"; Home's "Riley said something" for one thing or ten; Watch from says who, not how many lines.
 - **What it costs** is in HOSTING.md, by `scripts/dev-test/said-cost.js`.
 
 **2. Every line knows its place. Written.** 0510; `writeLine(db, line)` in `src/lib/server/said-write.ts`, the only insert, used by `sayAt`, `postCouchChat` and `postRoom`; the watch along reading and writing `chat_messages`; the 13 and the 42 filled in.
@@ -136,6 +135,25 @@ somebody who shares where they are is behind you: wait until they have, or show 
 hear). An answer to a line that hasn't been sent yet: the lost signal's key stands for it.
 
 **6. Notes, Ask and polls folded in.** "Leave a note" and "Ask riley" become a line with a name on it, seen by the couch as any other. **Notes already in `episode_notes` are never copied and stay between the two people;** the table's read until none waits. A poll becomes a line with answers to tap.
+
+### What's been checked of 1 and 2 (2026-12-23)
+
+Types clean; eslint clean; the unit set whole but for one test, put right since (`kept-shapes`: what phones kept of Chat and the watch along's card had changed shape, so their numbers in `kept-pages.ts` moved to 2 and the old copies are let go).
+With no server: `check-said-doors.js`, `check-line-places.js`, `check-backup-restore.js`, `check-room-versions.js`, `check-said-same.js` on production's copy.
+
+On the built package (37b6402a6) with no dev server, `scripts/dev-test/serve-routes.js --pages=`: the routes from this checkout with their stand-ins, the pages as they're shipped. **All pass:** `check-late-line.js`, `check-here.js`, `check-talk.js`; the API
+halves of `check-new-watch-along.js` and `check-new-sharing.js`, and the league room in `check-sports-couch.js`. Looked at, at 390: Chat for somebody caught up and somebody behind, a league's held row, Home's "said something" (Channels), Watch from.
+
+**To run once more, on a package from the last commit:**
+
+- `check-new-chat.js`: everything passed but what waits for the new words ("Opens once you've seen Ep 4", "Show it anyway") and two assertions since put right.
+- `check-new-streaming.js`: the same words, then By the numbers' First to finish after them.
+- `check-new-watch-along.js`'s browser half: passed as far as its own clock being set; then a tap on Set, and in the next run the start itself, didn't take in time with the PC out of memory. Look at whether a tap on Set just after starting is lost for a person too (the page
+  holds taps while a write is on its way).
+- `check-night-asks.js`: its one expectation the late-line fix turned round (a friend's line behind you now comes) is rewritten and hasn't been run.
+
+**Fails that aren't the talk's,** seen on the way: `check-sports-couch.js` (the Eagles' schedule has 4 games for 7, meetings, Pick'em on the rest of a season, a computer player's pick, "sports live by default", and its browser half looks for a card Home hasn't had since the redesign);
+`check-new-sharing.js`'s Settings row; `check-new-streaming.js`'s "Drops in 3 days", said as 4 in the evening.
 
 ## Agreed with the lost signal (branch `watch-along-build`, docs/PLAN-lost-signal.md)
 

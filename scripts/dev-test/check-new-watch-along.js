@@ -661,7 +661,12 @@ const MIN = 60_000;
         await b.pg.locator('[data-watch-nudge="time"]').click();
         await b.sheet().locator("[data-watch-time]").fill(value);
         await b.sheet().getByRole("button", { name: "Set" }).click();
-        await b.sheet().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+        // A tap as the page is still writing its start doesn't take: again, as anybody would.
+        if (!(await b.sheet().waitFor({ state: "detached", timeout: 5000 }).then(() => true, () => false))) {
+          console.log(`note  Set (${value}) pressed again`);
+          await b.sheet().getByRole("button", { name: "Set" }).click();
+          await b.sheet().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+        }
       };
 
       // Episode 6 back to three days off for sam's and riley's own time (alex's live night comes last).
