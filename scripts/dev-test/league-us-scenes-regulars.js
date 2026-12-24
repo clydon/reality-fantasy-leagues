@@ -25,12 +25,17 @@ module.exports = (t) => {
     await openFriend(page, riley);
     await whole(page, "regulars-4-pair");
     await back(page);
+    // Alex's own team plays on Monday, and against riley's the Sunday after: this week's first.
+    await page.click("[data-start-a-game]");
+    await page.waitForSelector("[data-start-by-length]");
+    ok(/^Tomorrow$/.test(await words(page, '[data-length="night"]')) && /Patriots at Chiefs/.test(await words(page, '[data-covers="night"]')), "Start a game opens on this week's own, before next week's rivalry", `${await words(page, '[data-length="night"]')}: ${await words(page, '[data-covers="night"]')}`);
+    await page.keyboard.press("Escape");
+    await settle(page);
     await start(page, "regulars-5");
     // One that's on: what's left of it can be played.
     await page.click("[data-start-a-game]");
     await page.waitForSelector("[data-start-by-length]");
     await page.click('[data-length="night"]');
-    ok(/^Tonight$|^Tomorrow$|^Monday$/.test(await words(page, '[data-length="night"]')), "Start a game opens on one of this week's", await words(page, '[data-length="night"]'));
     await page.click("[data-start-another]");
     await page.waitForSelector("[data-choose-game]");
     await page.locator("[data-choose]").first().click();

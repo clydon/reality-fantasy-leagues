@@ -29,7 +29,7 @@ export interface SheetLine {
   cells: ReactNode[];
 }
 
-/** The column the names stand in: enough for the longest of them whole, and a score. */
+/** The column the names stand in: enough for the longest of them whole, and a score. On the narrowest phone four columns close up before it does. */
 const NAME = 158;
 const CELL = 52;
 
@@ -39,7 +39,7 @@ function Head({ h, mark }: { h: SheetHead; mark: boolean }) {
   const inside = (
     <>
       <Seat id={h.id} name={h.name} you={h.you} size={34} />
-      <span className={`mt-1.5 flex max-w-full items-center text-detail ${h.you ? "font-extrabold" : "font-semibold"}`}>
+      <span className={`mt-1.5 flex max-w-full items-center text-detail @max-[340px]:text-badge ${h.you ? "font-extrabold" : "font-semibold"}`}>
         <span className="truncate">{h.name}</span>
         {mark && h.onOpen && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground @max-[340px]:hidden" aria-hidden />}
       </span>
@@ -63,7 +63,7 @@ function Head({ h, mark }: { h: SheetHead; mark: boolean }) {
 export function Everybodys({ what, heads, lines, data }: { what: string; heads: SheetHead[]; lines: SheetLine[]; data?: string }) {
   const n = heads.length;
   const slides = n > 4;
-  const cell = slides ? `${CELL}px` : `clamp(44px, calc((100cqw - ${NAME}px) / ${Math.max(1, n)}), 72px)`;
+  const cell = slides ? `${CELL}px` : `clamp(36px, calc((100cqw - ${NAME}px) / ${Math.max(1, n)}), 72px)`;
   // Where the columns slide, the names stay put over them.
   const stay = `min-w-0 flex-1 ${slides ? "sticky left-0 z-[1] bg-card pl-3.5 pr-2" : "pr-2"}`;
   return (
