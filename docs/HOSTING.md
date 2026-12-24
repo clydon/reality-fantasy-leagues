@@ -2150,6 +2150,8 @@ never handles it: the user does the reset and the pasting.
   per season (a primary-key lookup, for the job, waivers and the bot's plan), and the plan reads 'bot_usual' once. Our
   usual runs: who went home at the episode's end, full results 1 h and 12 h after, trivia, bingo. Nothing else new polls
   or runs on a schedule.
+- **"If you like", put away (0511 `put_away`, 2026-12-24):** a row of about 80 bytes a tap on its ×, a week at most for trivia and one an episode for calls; not backed up. Its read (`/likes`) is five small ones as the Games tab opens, kept a minute.
+- **A sports game's next week (2026-12-24, sport-pace-clock.ts `openNextWeeks`):** the hourly sports job readies each game whose last week is over and next isn't made, once a week a game.
 - **Reminders about questions, bets, trivia and calls (2026-12-23, `db/sheet-dues.js`):** the hourly job reads these through the app's own TypeScript,
   loaded with jiti (a dev dependency: the job's `npm ci` installs it), about 195 MB and 7 s, only in an hour when a game that asks questions airs within
   a day; each person in one is then a few reads. If that code won't load there (a module that needs Next, a missing package), or one person's read

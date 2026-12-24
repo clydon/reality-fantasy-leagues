@@ -48,6 +48,8 @@ import { toast } from "../ui/toast";
 import { has } from "@/lib/game/game-page/compile";
 import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
+import { MovesRun, usePageRun } from "./moves-run";
+import { RemindSheet } from "./remind";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
@@ -155,6 +157,7 @@ const oneSpan = (g: GameView, sport: boolean): GameView => (sport && g.from !== 
 
 function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameView; onBack: () => void }) {
   const g = useMemo(() => oneSpan(asStored, !!show.header?.sportsLeague), [asStored, show.header?.sportsLeague]);
+  usePageRun(show, g);
   const seasonId = show.header?.seasonId ?? g.leagueId;
   const couchId = show.couch?.id ?? null;
   const nav = useNav();
@@ -859,6 +862,13 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}
+      {/* What's due in your other games, once this one's made (moves-run.tsx usePageRun), and the reminder's ask after the last. */}
+      {show.header && show.header.show.kind !== "sport" && !show.readOnly && (
+        <>
+          <MovesRun show={show} />
+          <RemindSheet show={show} />
+        </>
+      )}
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
       {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
           whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}

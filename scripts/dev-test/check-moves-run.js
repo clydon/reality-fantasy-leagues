@@ -171,7 +171,7 @@ async function main() {
       // (The one question that may follow, once ever and only now: a reminder next time, under what's done. It's put away like any sheet.)
       const nudge = p.locator("[data-remind-later]:visible");
       if (await nudge.count()) {
-        ok(/All set/.test(await p.locator('[role="dialog"]:visible').last().innerText()), "the reminder's question says what's done first");
+        ok(/All set/i.test(await p.locator('[role="dialog"]:visible').last().innerText()), "the reminder's question says what's done first");
         await nudge.click();
         await p.waitForTimeout(700);
       }

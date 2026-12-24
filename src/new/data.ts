@@ -72,6 +72,7 @@ import type { EpisodeCalls } from "@/lib/server/calls";
 import type { GameQuestions } from "@/lib/server/answers";
 import type { SeasonPolls } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
+import type { Like } from "@/lib/server/likes";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
@@ -136,6 +137,7 @@ export type { Poll, PollOption, SeasonPolls } from "@/lib/server/polls";
 export type { BingoDidIt, BingoMate, BingoPerson, EpisodeBingo } from "@/lib/server/bingo";
 export type { BingoSquare, LineCount, Truth } from "@/lib/game/bingo";
 export type { BingoMove } from "@/lib/game/game-view";
+export type { Like } from "@/lib/server/likes";
 export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
@@ -1510,6 +1512,21 @@ export const waivers = {
   freeAgency: (leagueId: string, addId: string, dropId: string) => send(`/api/leagues/${leagueId}/waivers/free-agency`, "POST", { addId, dropId }),
 };
 
+/** "If you like" on a show (GET /api/seasons/[id]/likes): this week's trivia and the next episode's calls, where there's one of yours to do. */
+export function useLikes(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "likes", seasonId, couchId],
+    queryFn: () => get<{ likes: Like[] }>(seasonUrl(seasonId, "/likes", couchQuery(couchId))),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+export const likesApi = {
+  /** One put away for its round or its episode, on every phone of yours, or brought back. */
+  away: (seasonId: string, what: string, on: boolean) => post<{ ok: true }>(seasonUrl(seasonId, "/likes", {}), { what, on }),
+};
+
 // ---- the drafts (step 7): the draft room and the blind draft ----
 
 /** How often the open draft room asks again: every 4 s while a turn-based draft is live, 15 s while one waits to start
@@ -2623,6 +2640,7 @@ export function useAfterCalls() {
   return useCallback(
     (c: EpisodeCalls, couchId: string | null) => {
       client.setQueryData(["new-design", "calls", c.seasonId, couchId, c.episode], c);
+      void client.invalidateQueries({ queryKey: ["new-design", "likes", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "pool", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "episodes", c.seasonId] });
@@ -2889,6 +2907,7 @@ export function useAfterTrivia() {
     (seasonId: string, couchId: string | null, round: TriviaRound) => {
       client.setQueryData(["new-design", "trivia", seasonId, couchId], round);
       void client.invalidateQueries({ queryKey: ["new-design", "my-trivia"] });
+      void client.invalidateQueries({ queryKey: ["new-design", "likes", seasonId] });
     },
     [client]
   );

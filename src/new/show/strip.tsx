@@ -9,7 +9,7 @@ import { paths } from "../routes";
 import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "./draft-words";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
-import { dueTitle } from "@/lib/game/due-words.js";
+import { dueTitle, missedMove } from "@/lib/game/due-words.js";
 import { pickAsk } from "@/lib/game/move-words.js";
 import { ownName } from "../games";
 import { openCall } from "./calls";
@@ -91,7 +91,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   if (n == null && watching != null) {
     const groups = nightGroups(show, watching, new Set()).map((g) => ({ ...g, locked: true, open: 0 }));
     if (!groups.length) return null;
-    return { tone: "locked", tag: epName(show.words, watching, "tag"), ...(missedWords(show, watching, groups) ?? { title: "Locked in", line: "You're watching it" }), open: { tab: groups[0].tab, leagueId: groups[0].leagueId }, night: { groups, episode: watching, onAir: !!up?.live && up.number === watching, name: epName(show.words, watching, "long") } };
+    return { tone: "locked", tag: epName(show.words, watching, "tag"), ...(missedWords(show, watching, groups, "watching") ?? { title: "Locked in", line: "You're watching it" }), open: { tab: groups[0].tab, leagueId: groups[0].leagueId }, night: { groups, episode: watching, onAir: !!up?.live && up.number === watching, name: epName(show.words, watching, "long") } };
   }
   if (n != null && (!up || (up.live ? up.number === n : up.number > n))) {
     // The episode's own moves lead (they're the ones before you start watching); anything else due (a replacement owed) after them.
@@ -201,13 +201,14 @@ function todoOf(show: ShowData, ms: Move[]): StripState["todo"] {
 }
 
 /** A night closed to you with nothing of yours in: what happened, which game, and what's next. No blame, and nothing to tap that can't be done. */
-export function missedWords(show: ShowData, n: number, groups: NightGroup[]): { title: string; line: string } | null {
+export function missedWords(show: ShowData, n: number, groups: NightGroup[], by: "air" | "watching" = "air"): { title: string; line: string } | null {
   const missed = groups.filter(missedIn);
   if (!missed.length) return null;
   const ep = epName(show.words, n, "short");
-  const next = `your next ${missed.every((g) => g.kind === "pick") ? "pick" : "lineup"} opens after ${ep}'s results`;
-  if (missed.length > 1) return { title: `Nothing went in for ${missed.length} games`, line: `They closed at airtime · ${next}` };
-  return { title: `No ${missed[0].kind} for ${ep}`, line: `${missed[0].name} closed at airtime · ${next}` };
+  const end = show.header?.episodeCount;
+  const kind = missed.every((g) => g.kind === "pick") ? "pick" : "lineup";
+  const said = missedMove({ kind, ep, name: missed.length > 1 ? "They" : missed[0].name, by, last: !!end && n >= end });
+  return missed.length > 1 ? { title: `Nothing went in for ${missed.length} games`, line: said.line } : said;
 }
 
 /** Whether revealing episode `n` would lock a move of yours still to make: one for it open until you've watched it (a late one, or a seat's at

@@ -19,6 +19,7 @@ import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";
 import { gameDoor, toTheMove } from "@/new/sports/door";
 import { wonWords } from "./ended";
+import { missedHere } from "./missed";
 import { readyQuestions } from "./questions";
 import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
 import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
@@ -688,10 +689,12 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const place = many ?? (how && playing.length > 1 && game!.leagueId !== due ? `${game!.name}: ${how.replace(/^You’re/, "you’re")}` : how);
   // Mine's done and the next one's to come: who else is ready.
   const going = near != null && w.left === 0 ? w.home?.progress.find((p) => p.of > 1) : undefined;
+  // On now, and one of mine closed with nothing in it: said once, quietly, till the next opens.
+  const missed = live && w.home ? missedHere(w.home, x.due.map((y) => y.m), x.read ? x.games : undefined, x.you) : null;
   const set = going ? `${going.done} of ${going.of} ${going.label}` : null;
   const under =
     starter ? (w.finishedAt ? `You finished it ${finishedWords(w.finishedAt, now)}` : null)
-    : live ? (w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
+    : live ? (missed ? [missed.title, missed.line].filter(Boolean).join(". ") : w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
     : w.old && w.left > 0 ? `From ${w.year}, any night is its night`
     : w.out === 0 ? nextLine
     : w.over && w.left === 0 ? (w.finishedAt ? `Finished ${finishedWords(w.finishedAt, now)}, all ${eps(w, w.total)}` : null)

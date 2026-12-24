@@ -263,7 +263,7 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
       <>
         {ahead && row(ahead, waiversAt(behind), { "data-waiver-ahead": behind.length })}
         {/* What's optional is one line, the Games tab's own, put away with a tap. */}
-        <IfYouLike show={show} className="mx-4 border-b border-border" />
+        <IfYouLike show={show} swapsOnly className="mx-4 border-b border-border" />
       </>
     );
   }
