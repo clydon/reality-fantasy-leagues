@@ -19,6 +19,15 @@
 .ch-sweep { height: 96px; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
 
+/* Add, in the row (row.tsx): only its edge is in sight while there's more to slide to, with the plus in that; a card at the end, the plus in its middle and its word
+   under it. */
+.ch-plus { transform: translateX(-21px) scale(0.78); }
+.ch-word { opacity: 0; }
+[data-add][data-card] .ch-plus { transform: none; }
+[data-add][data-card] .ch-word { opacity: 1; }
+[data-add][data-turns] .ch-plus { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+[data-add][data-turns] .ch-word { transition: opacity 0.2s ease; }
+
 /* On a short phone the words ride up the picture: they bring their own shade. */
 .ch-shade { display: none; }
 @media (max-height: 739px) {
@@ -118,7 +127,7 @@
   .ch-rise { animation: ch-fade 0.2s both; }
   .ch-seal { display: none; }
   .ch-unseal { animation: none; }
-  .ch-t { transition: none !important; }
+  .ch-t, .ch-plus, .ch-word { transition: none !important; }
   .ch-land { display: none; }
   .ch-before { transform: none; }
 }
