@@ -3329,6 +3329,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 - **890** After a release every kept card is made again, and until the warming has run (about a minute after the start) whoever opens the app makes theirs: on December 24, 12:41 AM, somebody's Home was given up on after 9 s. The new release could start beside the old one on another port, make the cards and the recent people's first looks (cards.ts, ask-ahead.ts), and only then take over (Caddy's upstream, a reload); then the old one stops. To settle: whether both fit on the server (952 MB: 5.6 and later take 235 to 330 MB each) and whether cards made by the new one put the old one's out while it still answers (a card is kept by the build that made it). [M · server]
 
+### A league's Games tab: found on the way (899 to 901; 2026-12-24, branch `league-games`; docs/design-round/league-games-spec.md, 9)
+
+- **899** A football game picked twice, alone and on the week's sheet, counts twice in Your picks and on a friend's own page (`src/new/sports/results.tsx:126 to 137`). Help me choose's record (`src/lib/server/sports/pick-record.ts`) counts it once, but takes the two as equals and counts a quarter's "Who wins" as the game's: on the user's couch it says 7 of 12 and 10 of 19 where it's 9 of 15 and 10 of 18. Have both count as `src/lib/sports/couch-picks.ts` does: a game once, the week's sheet over a single, the whole game's winner alone. [S · with the table]
+- **900** Joining one game on one matchup puts a team's whole season on your list of what you watch: the game is made on that team's season, and `couch-joins.ts:839` follows it (`follows.ts:19` followLeagueProgress; its row's `following` is on by default). That's the eighteen "shows" the user saw on a friend's list. Keep the mark and leave `following` off for a sport joined that way; settle what to do about the rows there already. [S · server; ask before touching anybody's list]
+- **901** The scoring lab's still page can't be built since 5.7: `new.css` opens with an `@import` (`src/app/(new)/new.css:3`) that isn't found from `globals.css`'s folder, where `scripts/dev-test/scoring-lab-static.js` compiles the two together. `league-games-static.js` takes the line out; do the same. [S · a check]
+
 ### The row of posters on Home (880)
 
 - **880** A slide of the thumb along the row makes the page work about twice as long on its styles as it did (0.9 s to 1.7 in the thumb drill, the processor four times slower; 19 in 20 frames in 117 to 131 ms, 82 to 105 before).
@@ -5316,3 +5322,5 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **822** done (2026-12-23, branch sports-one-line): the couch's own sheet is folded as a friend's is, by the same functions (couch/where.ts foldSports, and followedBy for whose teams):
   "What you play together", which was "Seasons together", has a line a show, then a line a league with the teams somebody there follows and what they play, by kind, the most played first.
   Home's read says each season's league. "since" under the couch's name is a show or isn't said, and the switcher's line under another couch names the league.
+- **897, 898** done (2026-12-24, branch league-games, on the user's own phone at 12:43 AM): a league's Results went from Z to A by name, and every past week's opened at once ("15 more results"). One cause: a game that's over was asked for its next
+  start alone, so it stood as one with no time (`src/new/sports/your-games.tsx`; now `src/lib/sports/matchup-order.ts` startOf). Newest first, and the newest game day alone open: on the user's games, Monday's one where it was fourteen. tests/sports-matchup-order.test.js.

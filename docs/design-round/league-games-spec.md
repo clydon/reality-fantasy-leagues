@@ -37,8 +37,8 @@ Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a na
 
 - **"9 of 15"** is right picks of the games that were decided. A tie counts for nobody and isn't in either number, so it says **Tie** under the pick: sixteen games and "of 15" has its reason beside it.
 - **A real game counts once**, however many of our games asked it. Riley's sixteen one at a time and the same sixteen in her sheet are sixteen.
-- **Two different picks on one game:** the week's sheet is what counts and what shows; the other stays on its own game's page. With no sheet among them, it counts as neither (as `pick-record.ts` has it).
-- **Only who wins.** An over/under, a player's yards, a bet: those stand on that game's own page and in the list of what we play. The user's "11 of 25" becomes "10 of 23": two of the 25 were a total and a passer.
+- **Two different picks on one game:** the week's sheet is what counts and what shows; the other stays on its own game's page. With no sheet among them, or two sheets that differ, it counts as neither. It isn't rare: three of sixteen, in the week that couldn't be found.
+- **Only who wins.** An over/under, a player's yards, a bet: those stand on that game's own page and in the list of what we play. The user's own "11 of 25" becomes **10 of 18** (counted on the December 22 copy; the drawings' made-up couch goes to 10 of 23, and this line said that was the user's too, wrongly, till 4:30 AM). The other seven were three over/unders, a passer, a 1st half, a 4th quarter and a total: one right.
 - **This week leads from its first final:** its column comes first and the order goes by it (most right, then fewest wrong), last week's settling who's level. Till then last week leads: on a Thursday at 12:43 AM that's what there is to ask about. Somebody who picked nine isn't above somebody who picked fifteen on percentage; percentages are one tap in, each with its count beside it.
 - **Nothing picked** is an empty place once the week's games have begun (a nought reads as a bad week), and "not yet" while they still could.
 - **The bright number** is the best of that week. Not a tick: a tick only means right. **Nobody's lit over the season**, where one of you may have picked twice as many: 10 of 23 lit over 9 of 15 told both readers the wrong one was ahead.
@@ -50,7 +50,7 @@ Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a na
 ## 4. What may be seen
 
 - A friend's pick once its game has started, by the clock, from the server. Until then: "picked 10", never what.
-- **A game started "Just me"** (nobody else may join, and only its maker in it) is never in anybody else's table. A game anybody could have joined is, though nobody did: that's Riley's week.
+- **A game started "Just me"** (nobody else may join, and only its maker in it) is in nobody's table, its maker's own line included, so the couch's numbers are the same on every phone. A game anybody could have joined is, though nobody did: that's Riley's week.
 - **Held scores** hold every number made from them: the column is the app's still hatch, no tick, nothing faded, and the season counts only what's been shown. What people picked still shows: a pick isn't a result. One button shows the lot, one eye shows one.
 - Somebody not playing isn't in the table, and isn't nagged.
 
@@ -175,62 +175,43 @@ One card, the same on the league, on Home and on the Games page (`parts.tsx` Nig
 
 **What's built and what isn't.** The app's own watch along has the couch's points already (`midgame.ts`; `call-points.ts` works out each bank), so "Mo won, 340 points" is there to be read for the couch. A **room friends join with four letters** is a page of its own at Cloudflare that never reaches the app (docs/RELEASE-ROOMS.md on `rooms`). For Lena to be on the card, the host's phone would have to send the room's last table to the app as it ends, and "I'm in" would have to open a room for that game. That's a step of its own, after rooms are live.
 
-## 9. What's wrong in the app today (found on the way, not touched)
+## 9. What's wrong in the app today (found on the way; BACKLOG 897 to 901)
+
+The first two are mended on this branch (4:45 AM): one line, `matchup-order.ts` startOf. On the user's own games the tab opened on fourteen results from Z to A, and opens on Monday's one now.
 
 | Where | What |
 |---|---|
 | `src/new/sports/your-games.tsx:132, 168, 175` | **Past weeks' results come Z to A.** A game that's over is given no start (`r.t.next` is null once it's played), so every one of them sorts as "never", ties are broken by name, and the list is turned round: Vikings, Steelers, Ravens. The user's own picture shows it. The read has the start already (`mine.ts` `GameTimes.at`), so it's `r.t.next ?? r.t.at` |
 | `src/new/sports/your-games.tsx:438` | The same missing start makes "the newest game day" every past week at once, so the tab opens on all of them ("11 more results") where it means to open on one day |
-| `src/new/sports/results.tsx:126 to 137` | A game picked twice (alone, and in the week's sheet) counts twice: a friend's own page says 17 of 30 right for sixteen games. `pick-record.ts` already counts it once for Help me choose |
+| `src/new/sports/results.tsx:126 to 137` | A game picked twice (alone, and in the week's sheet) counts twice: a friend's own page says 17 of 30 right for sixteen games. `pick-record.ts` counts it once for Help me choose, but takes a sheet and a single as equals and a quarter's "Who wins" as the game's: on the user's couch it says 7 of 12 and 10 of 19 where the table says 9 of 15 and 10 of 18. Both should ask the read in section 10 |
 | `src/lib/server/couch-joins.ts:839` with `follows.ts:19` | Joining one game on one matchup puts that team's whole season on your list of what you watch |
 | `scripts/dev-test/scoring-lab-static.js` | Since 5.7 its still page can't be built: `new.css` opens with an `@import` of its own (`new.css:3`) that isn't found from `globals.css`'s folder. `league-games-static.js` takes the line out |
 
 ## 10. What the server answers
 
-One new read. The rest is what the tab asks for already.
+**The read is built (4:45 AM, December 24), and nothing in the app asks for it yet.** `GET /api/sports/couch/picks?couch=&league=` is the first screen; with `&round=2026-12-16`, a round by its first day (a daily league's own night), it's that week opened, for its sheet and for you and a friend. `src/lib/server/sports/couch-picks.ts` asks, `src/lib/sports/couch-picks.ts` decides what may be said, `tests/sports-couch-picks.test.js` takes each rule away.
 
-| The lab's shape (`model.ts`) | The read |
+| The lab's shape (`model.ts`) | Where it is now |
 |---|---|
-| `people`, `picks`, `games`, `rounds` | **new:** `GET /api/sports/couch/picks?couch=&league=`: each person's side on each real game this season, one a game (section 3's rule for two), and how many of the week that's due each of you has still to pick; with each game's sides, start, final, winner and closing line. Beside `couchPickRecord` (`server/sports/pick-record.ts`), whose joins it shares |
-| `due` | Home's moves (`useHome`), as the show's plate has them |
+| `cols`, `rounds`, `tally()`, `inOrder()`, `leftOf()` | the table: `cols`, each person's count a column and a round, in their order, `left`. No picks and no results go with it: the counts are the server's |
+| `due` | the table's `due`: the round, how many it has to pick, how many you have left, when the next one starts |
+| `games`, `picks`, `teams`, `gamesOf()`, `pairOf()`, `cameOf()` | a round's `games` (its state, its score and winner once they may be said, who was favored), `picks`, `teams` (letters and names; the phone's list has the colours). `before` and `after` are the arrows |
+| `ended` | a round's `ours`: the couch's other games that ended in it. How each went is in words the phone has already (`useGlances`) |
+| `held` | gone: a held game says `held` and nothing else |
 | `nights` | the week's read, who's said they're watching (`useSetWatching`'s), and the night's banks (`midgame.ts`) |
 | `playing` | today's: your games (`useLeagueGames`), the couch's to join (`useCouchToJoin`), each one's words (`useGlances`) |
-| `ended` | today's finished games (`useLeagueGames`), each by the round it was in, with its own words for how it went |
-| `held` | the phone's own rule, as now (`useGameScores`): the read sends finals, the phone holds what's made from them |
 
-**How heavy.** Tried on this PC against the real tables, on the couch in section 1: one trip, about 25 ms once warm, 40 rows, 3.5 KB. The live server takes about 3.2 times that. Twelve people who've picked every game since September are 2,880 rows; unpacking that many
-from their sheets took 20 ms here (made-up rows, not a real couch).
-Graded by section 3's rules it gives the numbers in the drawings: Riley 9 of 15 and a tie, You 10 of 23.
-It changes only when a game starts, ends or somebody picks, so it can be kept a minute, and asked once for the tab, the week, the pair and the season. The games' own facts (sides, start, final, line) are `sports_events` rows by id, a second small read or a join.
+Not in it yet: the closing line's splits (favorites, underdogs, your own team), and a series as a column.
 
-```sql
--- $1 the couch, $2 the league, $3 now, $4 whoever's asking
-WITH said AS (
-  SELECT m.user_id, e.event_id,
-         CASE jsonb_typeof(a.answer) WHEN 'string' THEN a.answer #>> '{}'
-              WHEN 'object' THEN COALESCE(a.answer -> e.event_id ->> 'answer', a.answer ->> e.event_id) END AS side,
-         jsonb_typeof(a.answer) = 'object' AS sheet
-    FROM leagues l /* LEAGUE_SEASON_JOIN: s, ss */
-    JOIN season_events e ON e.season_id = ss.id AND e.league = $2
-    JOIN game_answers a ON a.league_id = l.id AND a.episode = e.episode AND a.question = 'winner'
-    JOIN league_memberships m ON m.league_id = a.league_id AND m.player_id = a.player_id
-    JOIN couch_members cm ON cm.couch_id = l.couch_id AND cm.user_id = m.user_id
-   WHERE l.couch_id = $1 AND l.deleted_at IS NULL
-     AND (e.starts_at <= $3 OR m.user_id = $4)                                              -- a friend's once it's started
-     AND (m.user_id = $4 OR COALESCE((l.state->'settings'->>'allowLateJoiners')::boolean, true)
-          OR (SELECT count(*) FROM league_memberships o WHERE o.league_id = l.id AND o.player_id IS NOT NULL) > 1))  -- not a game made Just me
-SELECT user_id, event_id, max(side) FILTER (WHERE sheet) AS sheet, array_agg(DISTINCT side) AS sides
-  FROM said WHERE side IS NOT NULL GROUP BY 1, 2;
--- the pick is `sheet`, else the one side in `sides`; two sides and no sheet: neither
-```
+**What it never says**, each with a test that fails when its guard is taken out (38 taken out one at a time, 38 caught): a friend's pick on a game that hasn't begun by the server's clock, nor which game it's on; which ones somebody has left (how many, yes); anything of a game made Just me; anything to somebody not on the couch, or of somebody who's left it, or who watches the league privately; a right, a wrong, a tie or that it's over, on a game whose score the reader holds, in any count, the season's and the order they stand in included. Held is the phone's own rule (`hide.ts` gameScoreFor) with the league's own switch first (`show_follows.results`, as `guard.ts` has it); where two of a league's seasons disagree, the one that waits. The tests ask it one way: two couches alike but for the thing nobody's to be told, and the whole answer has to be the same to the letter.
 
-Not tried with it: a game whose own rule shows picks later than its start (a sealed sheet), computer players in a seat, and a season older than this one (`show_seasons` would bound it).
+**How heavy.** One question to the database, whichever's asked; the league's calendar and hold window beside it, kept two minutes. A request is two trips in a row, the sign-in's and this one. On the user's own couch (the December 22 copy, on this PC): the table 12 to 25 ms (it was busy), a week the same, 1.2 and 7 KB. Twelve people who've picked every game since September: about 70 ms and 15 KB. The settings of a game carry its show's rulebook, 27 KB, so they're opened once a game: opening them for each thing asked was three quarters of the time.
 
-**Its three rules, on the server:** a pick only once its game has started, or it's yours; nothing from a game its maker started just for themselves; nothing from a deleted game.
+It changes only when a game starts, ends or somebody picks, and it's each reader's own (what they hold is theirs), so it's never kept at the edge.
 
 ## 11. What to build first
 
-1. **The read, and the table with a friend's page.** It answers the user's own question and changes nothing else: How we're doing goes in over today's tab.
+1. **The table with a friend's page,** on the read above. It answers the user's own question and changes nothing else: How we're doing goes in over today's tab.
 2. **What's on**, one list under three headings, and one Start a game button; the tiles, Rivals and Results come out.
 3. **The week's page and the season's**, taking over Your picks.
 4. **The night's card** on the league, then Home and the Games page; the line the morning after. The room's table is a step after it.
