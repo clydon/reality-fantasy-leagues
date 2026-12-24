@@ -60,7 +60,7 @@ export interface StripState {
    *  that offers the strip's move (the reveal's end, round e3f). */
   act?: string;
   /** The move alone, and what's due after it, for the Games tab, where the strip is open with its button (ToDo). */
-  todo?: { verb: string; game: string; leagueId: string; rest: { verb: string; game: string }[] };
+  todo?: { verb: string; game: string; leagueId: string; /** What the open plate says over its button, where the strip's own line doesn't say which game. */ line?: string; rest: { verb: string; game: string }[] };
   /** The plate's: by when what's on it is yours ("by 8 PM tonight"). */
   by?: string;
   /** Your own-pace catch-up, all set: a tap opens Your moves at that episode (the moves list is the next episode's). */
@@ -195,9 +195,17 @@ const moreLine = (show: ShowData, line: string | null, k: number) => (k > 0 && !
 function todoOf(show: ShowData, ms: Move[]): StripState["todo"] {
   const all = dueMoves(show, ms);
   const lead = all.find((m) => m.kind === "draftTurn") ?? all[0];
-  const named = (id: string) => show.games.find((g) => g.leagueId === id);
-  const say = (m: DueMove) => ({ verb: dueTitle(m.title), game: ownName(named(m.leagueId) ?? { name: "", gameName: "" }) });
-  return { ...say(lead), leagueId: lead.leagueId, rest: all.filter((m) => m !== lead).map(say) };
+  const [first, ...rest] = restOf(show, [ms[all.indexOf(lead)], ...ms.filter((_, i) => all[i] !== lead)]);
+  return { ...first, leagueId: lead.leagueId, rest };
+}
+/** Due moves, each by its verb and its game. */
+const restOf = (show: ShowData, ms: Move[]) => dueMoves(show, ms).map((m) => ({ verb: dueTitle(m.title), game: ownName(show.games.find((g) => g.leagueId === m.leagueId) ?? { name: "", gameName: "" }) }));
+/** What a game at your own pace asks of you for the episode you're on, in Home's words for it where Home has it. */
+function paceSay(show: ShowData, g: GameView): { verb: string; game: string } {
+  const m = show.moves.find((x) => x.leagueId === g.leagueId && isRequired(x) && x.kind !== "pickup");
+  if (m) return restOf(show, [m])[0];
+  const w = moveWordOf(g);
+  return { verb: w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : g.lineup && !g.pick ? "Set your lineup" : "Pick who stays", game: ownName(g) };
 }
 
 /** A night closed to you with nothing of yours in: what happened, which game, and what's next. No blame, and nothing to tap that can't be done. */
@@ -271,8 +279,10 @@ export function stripState(show: ShowData): StripState | null {
     return { tone: a.has ? "soon" : "due", tag: epName(show.words, a.episode, "tag"), title: `${epName(show.words, a.episode, "short")} ${what} · locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"}`, line: isPick ? (a.has ? "Your pick is in" : "No pick yet") : a.has ? "Your lineup carries over" : "Nothing set yet", href: paths.gamePage(show.header?.seasonId ?? "", ahead.leagueId) };
   }
   if (night && !(draftFirst && night.tone === "set")) return night;
-  // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first.
-  const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week);
+  // Your own-pace games' moves for the episode you're on: before anything due live (it's what you play next), soonest episode first; for one episode, in the
+  // order a run of them goes (moves-run-store.ts), which is Home's and the list's under it: the plate opened the pool while the first dot was another game's.
+  const nth = ((order) => (g: GameView) => ((i) => (i < 0 ? Infinity : i))(order.indexOf(g.leagueId)))(runSteps(show).map((s) => s.leagueId));
+  const mine = behind.filter((g) => !movedIn(g)).sort((a, b) => a.catchUp!.week - b.catchUp!.week || (nth(a) === nth(b) ? 0 : nth(a) - nth(b)));
   // A seat behind has its own week's move even while a later episode airs (E3: the Fan at Ep 5 read "Locked for Ep 7").
   if (mine.length) {
     const g = mine[0];
@@ -283,12 +293,14 @@ export function stripState(show: ShowData): StripState | null {
     const more = mine.length + open.length + paceDue.length - 1;
     // A game of questions' move (round e3b, the reveal: its bets or answers, seen since movedIn reads its sheet), in its own words: its
     // sheet over the screen you're on, in a moves run (never the game page beside its Reveal: the user, 2026-12-19).
-    const w = moveWordOf(g);
-    const sheetMove = w === "bets" || w === "answers";
+    const sheetMove = ["bets", "answers"].includes(moveWordOf(g) ?? "");
+    const say = paceSay(show, g);
     return {
       tone: "due",
       tag: epName(show.words, g.catchUp!.week, "tag"),
-      title: `${w === "bets" ? "Place your bets" : w === "answers" ? "Answer your questions" : lineup ? "Set your lineup" : "Pick who stays"}${moreIn(show, more)}`,
+      title: `${say.verb}${moreIn(show, more)}`,
+      // Open, on the Games tab: which game, and what follows it (it said "Pick who stays, until you start watching" with four due, and no name).
+      ...(isSport(show) ? {} : { todo: { ...say, leagueId: g.leagueId, ...(playing.filter((x) => !x.over).length > 1 ? { line: `${say.game} · until you start watching` } : {}), rest: [...mine.slice(1).map((x) => paceSay(show, x)), ...restOf(show, open), ...paceDue.map((x) => ({ verb: dueTitle(x.m.title), game: ownName(x.g) }))] } }),
       // One lock phrase everywhere (round e3r §8): revealing it is starting to watch it.
       line: moreLine(show, "Until you start watching", more),
       ...(sheetMove ? {} : { open: { tab: lineup ? "lineup" : "pool", leagueId: g.leagueId } }),
@@ -424,7 +436,12 @@ export function MovesStrip({ show, tab, night = true, jobs = true }: { show: Sho
   return (
     <>
       <PlayerStrip show={show} tab={tab} night={night} />
-      {jobs && <RunnerJobs show={show} />}
+      {jobs && (
+        // (On the Games tab the plate's on the page's own edges, and so is what's under it.)
+        <div className={tab === "games" ? "px-1" : undefined}>
+          <RunnerJobs show={show} />
+        </div>
+      )}
     </>
   );
 }
@@ -501,7 +518,7 @@ function PlayerStrip({ show, tab, night }: { show: ShowData; tab?: string; night
   // you've got (the user, 2026-11-18: keep the vertical real estate in check).
   const faces = s.night && s.night.groups.length <= 3 && tab !== "games" ? s.night.groups : null;
   return (
-    <section className={`px-3 pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-strip-settled={settled || undefined}>
+    <section className={`${tab === "games" ? "px-4" : "px-3"} pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-strip-settled={settled || undefined}>
       <button
         type="button"
         onClick={go}
@@ -531,9 +548,9 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
   const then = thenWords(s.todo?.rest ?? []);
   // A move that waits for you to start watching has its count in the line: the button and what follows say that.
   const cap = / · locks (.*)$/.exec(s.title)?.[1].replace(/ /g, " ");
-  const line = s.night && s.todo ? [s.todo.game, `before you watch ${s.night.name ?? s.tag}${cap ? `, by ${cap}` : ""}`].filter(Boolean).join(" · ") : s.line?.replace(/ · \d+ more moves?$/, "");
+  const line = s.todo?.line ?? (s.night && s.todo ? [s.todo.game, `before you watch ${s.night.name ?? s.tag}${cap ? `, by ${cap}` : ""}`].filter(Boolean).join(" · ") : s.line?.replace(/ · \d+ more moves?$/, ""));
   return (
-    <section className="px-3 pt-3" data-strip="due" data-todo>
+    <section className="px-4 pt-3" data-strip="due" data-todo>
       <div className="overflow-hidden rounded-[3px] bg-plate pb-3 text-plate-foreground shadow-plate">
         <div className="flex min-h-[44px] items-stretch">
           <StripTag s={s} quiet />
@@ -547,7 +564,7 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
           <Btn tone="must" wide data-todo-go onClick={go}>
             {verb}
           </Btn>
-          {then && <p data-todo-then className="type-row mt-2.5 text-pretty">{then}</p>}
+          {then && <p data-todo-then className="mt-2.5 text-pretty text-body-small text-plate-muted">{then}</p>}
         </div>
       </div>
     </section>
