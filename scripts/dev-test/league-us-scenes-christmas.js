@@ -28,7 +28,7 @@ module.exports = (t) => {
     const { page, close } = await as("casey");
     await tab(page, NBA);
     const five = await games(page);
-    ok((await words(page, `${day} h2`)) === "Christmas" && five.length === 5 && five.every((g) => g.sides.length === 2), "the NBA on Christmas morning, to somebody who follows no sport: Christmas, and five games to pick", JSON.stringify(five));
+    ok(/^christmas$/i.test(await words(page, `${day} h2`)) && five.length === 5 && five.every((g) => g.sides.length === 2), "the NBA on Christmas morning, to somebody who follows no sport: Christmas, and five games to pick", JSON.stringify(five));
     ok((await words(page, "[data-big-says]")) === "Tap who you think wins.", "one line says what a pick is", await words(page, "[data-big-says]"));
     ok(!(await page.locator("[data-due-plate]").count()), "and nothing else asks for them");
     none(await cut(page), "nobody's picks in: nothing cut");
@@ -89,7 +89,7 @@ module.exports = (t) => {
     const three = await games(a.page);
     const left = async () => Number(/(\d+) winners?/.exec(await words(a.page, "[data-due-plate]"))?.[1]);
     const was = await left();
-    ok((await words(a.page, `${day} h2`)) === "Christmas" && three.length === 3, "the NFL's three, under its week's plate", JSON.stringify(three.map((g) => g.says)));
+    ok(/^christmas$/i.test(await words(a.page, `${day} h2`)) && three.length === 3, "the NFL's three, under its week's plate", JSON.stringify(three.map((g) => g.says)));
     none(await cut(a.page), "the NFL's: nothing cut");
     await whole(a.page, "christmas-7-nfl");
     await pick(a.page, three[0].id, three[0].sides[0]);

@@ -450,27 +450,7 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
     <section data-play-join className="pb-1">
       <PartHead>Join in</PartHead>
       <div className="mt-1.5 flex flex-col gap-3">
-        {seasons.map((x) => (
-          <div key={x.seasonId} data-play-show={x.seasonId}>
-            {/* The show leads by its own art, at a matchup's mass (PFD R2: shows first to the eye too). */}
-            <div className="relative h-[100px] overflow-hidden rounded-[2px]">
-              <ShowArt seasonId={`play-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
-              <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
-              <b className="type-caption absolute bottom-2.5 left-3.5 right-3.5 truncate text-[24px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
-            </div>
-            {/* A show game opens its page, where you join it in place (BACKLOG 558: never a sheet on this sheet). */}
-            <div>
-              {x.games
-                .filter((g) => !g.sport && takes(g))
-                .map((g) =>
-                  row(g, () => {
-                    close();
-                    if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
-                  })
-                )}
-            </div>
-          </div>
-        ))}
+        {/* The day itself first: it's today's, and under a show's games it read as one more of them. */}
         {days.length > 0 && (
           <div data-play-days>
             {days.map((g) =>
@@ -492,6 +472,27 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
             )}
           </div>
         )}
+        {seasons.map((x) => (
+          <div key={x.seasonId} data-play-show={x.seasonId}>
+            {/* The show leads by its own art, at a matchup's mass (PFD R2: shows first to the eye too). */}
+            <div className="relative h-[100px] overflow-hidden rounded-[2px]">
+              <ShowArt seasonId={`play-${x.seasonId}`} artUrl={x.artUrl} name={x.name} bare className="absolute inset-0 size-full" />
+              <span aria-hidden className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,.82),rgba(6,8,12,.2)_75%)]" />
+              <b className="type-caption absolute bottom-2.5 left-3.5 right-3.5 truncate text-[24px] leading-none text-white">{x.name.replace(/\s*\([^)]*\)\s*$/, "")}</b>
+            </div>
+            {/* A show game opens its page, where you join it in place (BACKLOG 558: never a sheet on this sheet). */}
+            <div>
+              {x.games
+                .filter((g) => !g.sport && takes(g))
+                .map((g) =>
+                  row(g, () => {
+                    close();
+                    if (g.seasonId) nav.push(paths.gamePage(g.seasonId, g.leagueId));
+                  })
+                )}
+            </div>
+          </div>
+        ))}
         {shielded && !sportsOpen && (
           <button type="button" data-play-sports onClick={() => setSportsOpen(true)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-y border-border text-left">
             <b className="flex-1 text-row font-semibold">Sports</b>

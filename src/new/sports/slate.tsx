@@ -652,18 +652,14 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
         </span>
         {yours && <span aria-hidden data-slate-rule className={`absolute inset-x-0 top-0 z-[1] h-[3px] ${won ? "bg-good" : "bg-white"}`} />}
         <span className={`relative flex h-full flex-col justify-center ${away ? `items-end pl-9 text-right ${bare ? "max-[359px]:pl-2.5" : ""} pr-[50px]` : `items-start pr-9 text-left ${bare ? "max-[359px]:pr-2.5" : ""} pl-[50px]`} ${lost ? "opacity-60" : ""}`}>
-          <span className="type-caption flex max-w-full items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
+          {/* Whole on the narrowest phone: a long one runs over the logo, up to the row's edge, and steps down from there ("TIMBERWOLV", at 320). */}
+          <span className={`type-caption flex ${bare ? "max-w-full" : "max-w-[calc(100%+26px)]"} items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]`}>
             {won && !away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
-            {bare ? (
-              // Whole on the narrowest phone, beside a score.
-              <span className="min-w-0 flex-1">
-                <FitName px={19} least={13}>
-                  {s?.short ?? q.name}
-                </FitName>
-              </span>
-            ) : (
-              (s?.short ?? q.name)
-            )}
+            <span className="min-w-0 flex-1">
+              <FitName px={19} least={13}>
+                {s?.short ?? q.name}
+              </FitName>
+            </span>
             {won && away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
           </span>
           {/* Its insight before kickoff: the record and each team's chance to win, from the line (the user, 2026-12-19). */}
@@ -717,6 +713,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
       )}
     </Bug>
   );
+  const said = (p: Picker) => (p.you ? "You" : p.name);
   const face = (list: Picker[], side: "away" | "home") => (
     <span className={`flex min-w-0 items-center gap-1.5 ${side === "home" ? "justify-end" : ""}`}>
       <span className="flex flex-none gap-0.5">
@@ -726,10 +723,14 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           </span>
         ))}
       </span>
-      {/* (Two names don't fit beside two faces on the narrowest phone, and the faces say who.) */}
-      <span className={`min-w-0 truncate ${list.length > 1 ? "max-[359px]:hidden" : ""}`}>
-        {list.length > 2 ? `${list[0].you ? "You" : list[0].name} +${list.length - 1}` : list.map((p) => (p.you ? "You" : p.name)).join(" · ")}
-      </span>
+      {/* Two names on one line, or one over the other where they don't fit it ("Sam · R…", at 360). On the narrowest phone neither does, and the faces say who. */}
+      {list.length === 2 ? (
+        <span className="min-w-0 text-left leading-[15px] max-[359px]:hidden">
+          <span className="inline-block max-w-full truncate align-bottom">{said(list[0])},</span> <span className="inline-block max-w-full truncate align-bottom">{said(list[1])}</span>
+        </span>
+      ) : (
+        <span className={`min-w-0 truncate ${list.length > 1 ? "max-[359px]:hidden" : ""}`}>{list.length > 2 ? `${said(list[0])} +${list.length - 1}` : list.length ? said(list[0]) : null}</span>
+      )}
     </span>
   );
   const awayP = pickers.get(awayQ.id) ?? [];

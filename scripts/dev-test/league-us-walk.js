@@ -164,6 +164,12 @@ const cut = (page) =>
       const slides = e.closest("[class*='overflow-x-auto']");
       const text = e.children.length ? "" : e.textContent.trim();
       if (text && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1) out.push(`cut: "${text}"`);
+      // (Or by whatever it's in: a team's name that ran out of its row.)
+      const box = text && !slides && ((n) => {
+        while (n && n !== up && getComputedStyle(n).overflowX === "visible") n = n.parentElement;
+        return n && n !== up ? n.getBoundingClientRect() : null;
+      })(e.parentElement);
+      if (box && box.width > 2 && (r.right > box.right + 1 || r.left < box.left - 1)) out.push(`cut by its box: "${text}"`);
       if (text && !slides && (r.right > innerWidth + 1 || r.left < -1)) out.push(`past the edge: "${text}"`);
       if (e.matches("button, a[href]") && !e.matches("[tabindex='-1']") && !slides && (r.height < 40 || r.width < 36)) out.push(`small: ${Math.round(r.width)} by ${Math.round(r.height)} "${(e.getAttribute("aria-label") ?? e.textContent).trim().slice(0, 40)}"`);
     }
