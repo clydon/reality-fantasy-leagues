@@ -234,6 +234,8 @@ function check(ok, label, detail) {
         // game, Together or At your own pace; the strict way isn't offered, nothing is marked Recommended).
         await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
         await a.page.locator('[data-gallery-lead="pool"], [data-gallery-base="pool"]').first().click();
+        // How moves lock is a line among the game's choices, opened with a tap.
+        await a.page.locator('[data-setup-row="pace"]').first().click();
         const paceBox = a.page.locator("[data-gallery-lock]");
         await paceBox.waitFor();
         await paceBox.scrollIntoViewIfNeeded();
