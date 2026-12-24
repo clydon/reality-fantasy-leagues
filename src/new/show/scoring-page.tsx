@@ -6,6 +6,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import type { GameView } from "@/lib/game/game-view";
 import { ordered, type Receipt, type ReceiptGroup, type ReceiptLine, type ReceiptPerson, type ScoringMoment, type ScoringRead } from "@/lib/game/scoring-page";
 import { folded, moreWords, noteWords, pts, whyWords } from "@/lib/game/scoring-words";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { epName } from "@/lib/game/show-words";
 import { useGameScoring } from "../data";
 import { NavLink } from "../nav";
