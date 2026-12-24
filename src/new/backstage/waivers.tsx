@@ -227,7 +227,7 @@ export function WaiverJob({ seasonId, couchId, g, must, said }: { seasonId: stri
 }
 
 /** The open week: who's picked (never what), Pick for them, Run now (tier 2: a preview first), then the window's Change or Turn off. */
-function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: string; g: WaiverAdminGame }) {
+export function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: string; g: WaiverAdminGame }) {
   const [opening, setOpening] = useState(false);
   const [helping, setHelping] = useState<{ playerId: string; name: string } | null>(null);
   // Run now's preview (tier 2): false closed, null while it's asked.
@@ -335,7 +335,7 @@ export function WaiverRule({ seasonId, couchId, g }: { seasonId: string; couchId
     g.over && !p
       ? "This game is over: no more waiver windows."
       : p?.phase === "open"
-      ? `${p.window ? "A window is open" : "Waivers are open"}: who's picked is at the top.`
+      ? `${p.window ? "A window is open" : "Replacements are open"}${g.owing ? ": who’s chosen is at the top" : ", and nobody has anybody to replace"}.`
       : p
         ? `Free agency is open, after Episode ${p.episode}${p.until ? `, until ${airTime(Date.parse(p.until))}` : ""}.`
         : g.how.starts

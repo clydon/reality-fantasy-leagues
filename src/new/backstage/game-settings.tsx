@@ -10,7 +10,7 @@ import { JobRow, RUNNER_JOBS, toReplace } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
 import { FactRow, RowBox, Rows, RowsHead, ToggleRow, Under, UnderRows, ValueRow } from "../settings/rows";
-import { Stepper, WaiverJob, WaiverRule, waiverRuleShort } from "./waivers";
+import { Stepper, WaiverJob, WaiverRule, waiverRuleShort, WaiverWeek } from "./waivers";
 import { Choice, Choices } from "../manage/choice";
 import { NewMoments, newMomentsValue } from "../manage/moments";
 import { dayWord } from "./changes";
@@ -267,13 +267,13 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
           You help run it: who&rsquo;s let in, who gets replaced, and shutting an episode early. The rest is {runner}&rsquo;s to change.
         </p>
       )}
-      {(jobs.length > 0 || window_) && (
+      {(jobs.length > 0 || (window_ && waivers?.owing)) && (
         <Rows data="needs">
           <div data-manage-jobs>
             {jobs.map((n, i) => (
               <JobRow key={`${n.id}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} must={i === 0} here />
             ))}
-            {window_ && waivers && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} said={waivers.owing ? toReplace(waivers.owing) : "Nobody has anybody to replace"} />}
+            {window_ && waivers?.owing && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} said={toReplace(waivers.owing)} />}
           </div>
         </Rows>
       )}
@@ -332,7 +332,9 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
           {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how it works. */}
           {g.waivers && (
             <SettingLine {...row("waivers")} icon={ArrowLeftRight} label="Replacements" value={waivers ? waiverRuleShort(waivers) : "…"}>
-              {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
+              {/* (A week open with nobody to replace is no job of anybody's: it's in here, with what runs it.) */}
+            {waivers && window_ && !waivers.owing && <WaiverWeek seasonId={seasonId} couchId={couchId} g={waivers} />}
+            {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
             </SettingLine>
           )}
           {/* Settings Round 3b (A17): when the show adds a moment mid-season, and the moments this game has gained. */}
