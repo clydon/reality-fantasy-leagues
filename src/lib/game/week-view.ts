@@ -1,7 +1,6 @@
 import { telling } from "./episode-view";
 import { TOLD_LATER, TOLD_LATER_KEY } from "./told-later";
-import { isPlace, momentNamer } from "./moment-names";
-import { plainStat } from "@/lib/stats/plain";
+import { isPlace, momentNamer, plainMoment } from "./moment-names";
 import StateLogic from "./state-logic.js";
 import type { LeagueState } from "./types";
 import * as Seq from "./sequence/index.js";
@@ -176,7 +175,7 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
       // (Where they came that week is no thing they've done so many times.)
       if (p === 0 && place(ev.type)) continue;
       // The moment in the show's words (the Started card's reason is the same string), one entry a moment and its count.
-      const label = later ? TOLD_LATER : plainStat(nameOf(ev.type));
+      const label = later ? TOLD_LATER : plainMoment(nameOf(ev.type));
       const key = later ? TOLD_LATER_KEY : ev.type;
       let at = keys.indexOf(key);
       if (at < 0) {

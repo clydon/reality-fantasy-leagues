@@ -43,6 +43,9 @@ export function momentNamer(state: LeagueState): (type: string) => string {
   return (type) => names.get(type) ?? type;
 }
 
+/** One night of a moment in plain words, by its name: "Got votes and stayed", "Struggled to complete a detour" (stats/plain.ts). */
+export const plainMoment = (label: string) => plainStat(label.replace(/^received votes at .+ and survived$/i, "Got votes and stayed").replace(/^zero votes at .+$/i, "Got no votes"));
+
 /** What somebody came where in, by the name of a result that says it ("Place in the Pit Stop", "First in the Pit Stop": "in the Pit Stop"). A game has
  *  its rules' names for its results and not the rules themselves. */
 const placedIn = (label: string) => /^place (in|at|on) (.+)$/i.exec(label);
@@ -62,7 +65,7 @@ export function nightSays(state: LeagueState): (evs: readonly { type: string; un
       if (!label) return e.type;
       const at = placedIn(label);
       if (at) return e.units && !told.has(at[2].toLowerCase()) ? `${nth(e.units)} ${at[1]} ${at[2]}` : null;
-      return scoredAt(label) && e.units != null ? `Scored ${Math.round(e.units * 10) / 10}` : plainStat(label.replace(/^received votes at .+ and survived$/i, "Got votes and stayed").replace(/^zero votes at .+$/i, "Got no votes"));
+      return scoredAt(label) && e.units != null ? `Scored ${Math.round(e.units * 10) / 10}` : plainMoment(label);
     });
   };
 }
