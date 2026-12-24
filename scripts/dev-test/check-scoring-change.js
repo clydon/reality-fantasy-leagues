@@ -122,6 +122,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const [r, j, m, a] = [await bell("riley"), await bell("jordan"), await bell("sam"), await bell("alex")];
     check(r.length === 1 && j.length === 1 && m.length === 1 && !a.length, "riley, jordan and sam are each told once, and alex isn't", [r, j, m, a].map((x) => x.length).join(" "));
     check(/^\S*alex changed the points in /i.test(r[0]?.title) && r[0].body.includes(`${one.label}: `) && /Every episode was counted again/.test(r[0].body), "in plain words: who, what, and that it's counted again", JSON.stringify(r[0]));
+    const row = (await (await as.riley.page.request.get(`${as.riley.BASE}/api/me/notifications`)).json()).notes.find((n) => / changed the points in /.test(n.title));
+    check(row?.who?.userId === fx.users.alex && /page=scoring/.test(row.link), "in riley's bell it's alex's face, and it opens the game's Scoring", JSON.stringify(row));
     const samNow = (await call("sam", "GET")).body.scoring.changed.total;
     check(samNow.was === samNow.now ? /your points are the same/.test(m[0].body) : m[0].body.includes(`not ${String(Math.floor(Math.abs(samNow.was)))}`), "sam's own numbers, at Episode 3", JSON.stringify([m[0], samNow]));
     check(![r, j, m].flat().some((x) => /[–—-] |ladder|rulebook|moment/i.test(`${x.title} ${x.body}`)), "no words of ours, no dashes");
