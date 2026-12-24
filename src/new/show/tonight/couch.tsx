@@ -32,7 +32,7 @@ export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: 
       <div className="mt-3 rounded-[4px] bg-card px-3.5">
         {!show.readOnly && <Night show={show} lab={lab} n={n} />}
         <div className="py-3.5">
-          <EpisodeGifStrip target={target} ep={show.words.ep} />
+          <EpisodeGifStrip target={target} ep={show.words.ep} onCard />
         </div>
       </div>
       {/* The night's bingo: the couch's results for the episode, one quiet row (your own card for the next one is the watch along's). */}
@@ -76,7 +76,7 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
       })}
       {/* The way in, said by what's in it. */}
       <span className="flex min-h-11 items-center gap-1 text-body-small font-bold">
-        {left > 0 ? `${left} more` : `Everything from Episode ${n}`}
+        {left > 0 ? `${left} more on Episode ${n}’s page` : `Episode ${n}’s page`}
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
       </span>
     </NavLink>

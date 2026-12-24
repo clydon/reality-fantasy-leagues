@@ -93,11 +93,11 @@ function SaidLine({ l, small, lit, unsay }: { l: EpisodeLine; small?: boolean; l
   );
 }
 
-/** Lines, and what each was answered with tucked under it: three that stand for the rest, and the rest a tap away. `all`: none of them folded. */
-function Lines({ said, lit, unsay, all }: { said: SaidHere[]; lit?: string | null; unsay?: Unsay; all?: boolean }) {
+/** Lines, and what each was answered with tucked under it: `few` that stand for the rest, and the rest a tap away. `all`: none of them folded. */
+function Lines({ said, lit, unsay, all, few = 3 }: { said: SaidHere[]; lit?: string | null; unsay?: Unsay; all?: boolean; few?: number }) {
   const me = useMe();
   const [opened, setOpened] = useState(false);
-  const shown = opened || all ? said : threeOf(said, me.id);
+  const shown = opened || all ? said : threeOf(said, me.id, few);
   const more = said.length - shown.length;
   return (
     <>
@@ -130,7 +130,8 @@ export function WithTalk({ said, unsay, children }: { said: SaidHere[] | undefin
     <div data-talk-at={said.length}>
       {children}
       <div className="bg-card px-4 pb-2 pt-1.5">
-        <Lines said={said} unsay={unsay} />
+        {/* Two, so what else happened stays on the first screen of a busy night. */}
+        <Lines said={said} unsay={unsay} few={2} />
       </div>
     </div>
   );
@@ -156,11 +157,12 @@ export function OnTheWay({ told, moments, at, ctx, onOpen, unsay }: { told: Told
   const more = groups.length - shown.length;
   return (
     <section data-on-the-way={groups.length} className="px-4 pt-8">
-      <h2 className="type-section mb-3">Said on the way</h2>
+      <h2 className="type-section mb-3">Said while watching</h2>
       <div className="flex flex-col gap-2">
         {shown.map((g) => (
           <div key={g.key} data-burst={g.key} className="rounded-[4px] bg-card px-3.5 pb-2">
-            {g.mo ? <Line mo={g.mo} ctx={ctx} onOpen={() => onOpen(g.mo!)} first /> : <p className="type-small pb-0.5 pt-3 text-muted-foreground">{minutesIn(g.at)}</p>}
+            <p className="type-small pb-0.5 pt-3 text-muted-foreground">{minutesIn(g.at)}</p>
+            {g.mo && <Line mo={g.mo} ctx={ctx} onOpen={() => onOpen(g.mo!)} first />}
             <Lines said={g.said} unsay={unsay} />
           </div>
         ))}
@@ -243,8 +245,8 @@ export function EpisodeBox({ show, n, mark, say, onHeight }: { show: ShowData; n
   const behind = behindYou(people, n, mark);
   return (
     <Composer
-      // (As long as fits beside GIF and Send on the smallest phone: cut off, it's the number that goes.)
-      placeholder={show.solo ? `Note on Episode ${n}` : `Talk about Episode ${n}`}
+      // What it says lands under "How was it?"; and it fits beside GIF and Send on the smallest phone.
+      placeholder={`How was Episode ${n}?`}
       onSend={async (text) => void (await say(text))}
       onGif={() => openGif(gifTarget(show, n))}
       keep={`${show.header!.seasonId}:${n}`}

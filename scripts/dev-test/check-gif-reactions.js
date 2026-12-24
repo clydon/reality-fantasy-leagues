@@ -243,7 +243,7 @@ function check(ok, what, detail = "") {
       await row.waitFor({ timeout: 60_000 });
       await pg.waitForTimeout(600);
       const rowText = (await row.innerText()).replace(/\s+/g, " ");
-      check((await row.locator('[aria-label="Your GIF: change it"]').count()) === 1 && /3 of 4 on the couch reacted/.test(rowText) && (await gifIn(row)) === G.omg.url, "Tonight: Episode 5's GIFs, his picture first, 3 of 4 on the couch reacted", rowText);
+      check((await row.locator('[aria-label="Your GIF: change it"]').count()) === 1 && /3 of 4 on the couch sent a GIF/.test(rowText) && (await gifIn(row)) === G.omg.url, "Tonight: Episode 5's GIFs, his picture first, 3 of 4 on the couch reacted", rowText);
       await row.scrollIntoViewIfNeeded();
       await X1.shot("tonight-row");
       await X1.wide("Tonight");
@@ -315,7 +315,7 @@ function check(ok, what, detail = "") {
       await srow.waitFor({ timeout: 30_000 });
       await S.pg.waitForTimeout(800);
       const srowText = (await srow.innerText()).replace(/\s+/g, " ");
-      check((await srow.locator("[data-gif-add]").count()) === 1 && /1 of 4 on the couch reacted · no GIF from you yet/.test(srowText), "sam's Tonight: Episode 3's, 1 of 4 on the couch reacted, a place for his", srowText);
+      check((await srow.locator("[data-gif-add]").count()) === 1 && /1 of 4 on the couch sent a GIF · none from you yet/.test(srowText), "sam's Tonight: Episode 3's, 1 of 4 on the couch sent one, a place for his", srowText);
       check((await S.pg.locator('[data-gif-strip="4"], [data-gif-strip="5"]').count()) === 0, "nothing for 4 or 5");
       await srow.scrollIntoViewIfNeeded();
       await S.shot("tonight-row");

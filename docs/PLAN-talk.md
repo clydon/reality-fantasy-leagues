@@ -131,19 +131,19 @@ What was built, and decided:
 
 - **The rules are `src/lib/game/told-night.ts`** (tests/told-night.test.js); the page's pieces `src/new/show/record/talk.tsx`; Tonight's card `src/new/show/tonight/couch.tsx`. The read and the write are `/api/seasons/[id]/talk/[n]` (`server/episode-talk.ts`), the words from
   `said.ts` `episodeLines` alone. One read an episode, asked for with the page's own and kept on the phone as they are; nothing polls (2 trips, 8 queries: HOSTING.md).
-- **Where a line goes.** Who left and who won hold what was said as they did, in one piece with it. The rest comes straight under them, "Said on the way", by its minute, or under what happened then where the page has no row for that (it's on somebody's face).
+- **Where a line goes.** Who left and who won hold what was said as they did, in one piece with it. The rest comes straight under them, "Said while watching", by its minute, or under what happened then where the page has no row for that (it's on somebody's face).
   **Under the news and not over it,** where this plan had it first: with nothing scored, which is most nights, the page would open on grey cards and who left would be below them.
-- **A busy night** stands three of those open, the ones with most in a line, over your team; "9 more" opens the rest. A moment shows three lines, one of yours that was answered always among them.
+- **A busy night** stands three of those open, the ones with most in a line, over your team; "9 more" opens the rest. A moment shows three lines (who left and who won, two), one of yours that was answered always among them.
 - **A line said up to half a minute before something was scored is about it:** people shout, then score.
 - **A call says no minute of its own.** What decides it is the same tap that scores the moment.
 - **Only what says it's on the episode is on its page.** What was typed in Chat is held to an episode we reckon, and the 42 old lines are too: they stay in Chat, by their date.
 - **"How was it?"** has everyone's GIFs, yours first, and what's been said since; the foot's GIF row and "Talk about Episode N" are gone. A line said from the box lands there, and the page goes to it. A tap on your own offers "Take it back".
-- **The box** is Chat's own, over the tab bar on every episode you've seen; its GIF button is your GIF for the episode. On one a friend has got to and no further, it says "Don't give away Episode 11. Sam hasn't seen it": only of somebody who shares where they are. Words not sent are
+- **The box** is Chat's own, over the tab bar on every episode you've seen. It asks "How was Episode 11?", so it's plain that it lands under "How was it?" (a cold reader couldn't tell where it went); its GIF button is your GIF for the episode. On one a friend has got to and no further, it says "Don't give away Episode 11. Sam hasn't seen it": only of somebody who shares where they are. Words not sent are
   there on coming back. The bar for a fix stands on it; Fix takes its place.
 - **What's said from it is in the show's Chat too,** by its date, till slice 4, and tells the couch as Chat does.
 - **One you haven't seen** says "Riley and Casey talked about Episode 11. It's here when you've seen it", or nothing.
 - **Tonight's "Episode N on the couch" is one card:** two lines with who and how far in, whose moment it was, the GIFs, and the way in. It hasn't the drawing's picture along its top: Last time's card is right over it, with the same one.
-- **On your own** the page keeps what you noted, and the box says "Note on Episode N".
+- **On your own** the page keeps what you noted, and the box is the same.
 - A sport keeps its page and its Discuss. The night a castaway's story opens over itself (game-sheets.tsx) has no talk on it.
 - To look at it: `scripts/dev-test/talk-night.js` (a made-up couch on Survivor 51's Episode 11: few, busy, plain, empty; its pictures, and its check).
 
