@@ -139,7 +139,8 @@ export function Worth({ mo, ctx, flat, className = "" }: { mo: Moment; ctx: Ctx;
     <span data-worth className={`flex-none whitespace-nowrap ${flat ? "flex items-baseline gap-1.5" : "text-right"} ${className}`}>
       <span className={flat ? "" : "block leading-none"}>
         <Num v={each} className="type-num text-num" />
-        {many && <span className="type-small opacity-85"> each</span>}
+        {/* On a plate, the one number up there says what it counts; under it, they all do. */}
+        {(many || flat) && <span className="type-small opacity-85">{`${flat ? ` ${Math.abs(each) === 1 ? "point" : "points"}` : ""}${many ? " each" : ""}`}</span>}
       </span>
       {!!paid && same && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>to you</b>}
       {!!paid && !same && <b className={`type-small font-bold ${flat ? "" : "mt-0.5 block leading-none"}`}>{signed(paid)} to you</b>}

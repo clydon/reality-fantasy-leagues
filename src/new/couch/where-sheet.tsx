@@ -40,7 +40,7 @@ function Open({ couchId, seasonId, openReveal, onOpenChange }: { couchId: string
   };
   const failed = show.error && !show.people;
   return (
-    <Sheet open onOpenChange={onOpenChange} title="Where everyone is" subtitle={show.header ? seasonLabel({ show: show.header.show, seasonNumber: show.header.seasonNumber }) : undefined}>
+    <Sheet open onOpenChange={onOpenChange} title="Where everyone is" subtitle={show.header ? `${seasonLabel({ show: show.header.show, seasonNumber: show.header.seasonNumber })} · the last one each of you has seen` : undefined}>
       {failed ? (
         // Tapped while the show's read is still on its way (or it failed): say so, never an empty sheet.
         <p data-where-sheet="error" className="type-row py-4 font-normal text-muted-foreground">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { spanName } from "@/lib/game/spans";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 import { openStartGame } from "../couch/start-game";
@@ -33,8 +33,8 @@ const dateOf = (iso: string | null | undefined) => (iso ? new Date(iso).toLocale
 const placeOf = (you: NonNullable<ArchivedGame["you"]>) => `${you.rank.startsWith("T") ? "Tied " : ""}${ordinal(you.place)}`;
 /** First for you, alone or shared, in a game somebody won. */
 const youWon = (a: ArchivedGame) => !!a.you && a.you.place === 1 && !a.level && !a.nobody;
-/** Your number at the end: nothing where the game isn't won on one (a win on 0 points is won some other way). */
-const yours = (a: ArchivedGame) => (a.you && !a.nobody && (a.you.total !== 0 || a.you.place !== 1) ? pts(a.you.total) : null);
+/** Your number at the end, in the game's own measure: nothing where it isn't won on one (a win on 0 points is won some other way). */
+const yours = (a: ArchivedGame) => (a.you && !a.nobody ? (a.yourEnd ?? (a.you.total !== 0 || a.you.place !== 1 ? pts(a.you.total) : null)) : null);
 /** What became of it: who won; together, the whole line; nobody else in it, what you ended on. */
 const saidOf = (a: ArchivedGame) => a.wonTogether ?? (a.players === 1 && a.you && !a.nobody ? pts(a.you.total) : resultWords(a));
 const howOf = (a: ArchivedGame) => (a.wonTogether || a.players === 1 ? null : byWords(a.wonBy));
@@ -89,10 +89,10 @@ function Against({ people }: { people: People }) {
   const [open, setOpen] = useState(false);
   const most = Math.max(1, ...people.map((p) => p.above + p.level + p.below));
   return (
-    <div className="mt-4 px-4">
+    <div className="mt-6 px-4">
       <button type="button" data-record-fold aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-12 w-full items-center gap-2 border-y border-border text-left">
         <span className="type-row min-w-0 flex-1">You against each of them</span>
-        <span className="type-num text-num-row text-muted-foreground">{people.length}</span>
+        <span className="type-small text-muted-foreground">{`${people.length} ${people.length === 1 ? "person" : "people"}`}</span>
         <ChevronDown className={`size-5 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
       {open && (
@@ -181,15 +181,17 @@ function WonCard({ a, show, again }: { a: ArchivedGame; show: ShowData; again: A
           </span>
           {span && <small className="type-small block text-muted-foreground">{span}</small>}
         </span>
+        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </div>
       {(a.you || again) && (
-        <div className="pointer-events-none flex min-h-12 items-center gap-2.5 border-t border-foreground/10 pl-3.5 pr-1.5">
+        <div className="pointer-events-none flex min-h-14 items-center gap-2.5 border-t border-foreground/10 py-1.5 pl-3.5 pr-1.5">
           {a.you && !a.nobody && a.players > 1 ? (
             // Where you came, unless the card has just said you won it.
             <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
               {!(won && one) && (
                 <span className="type-row">
                   You {won ? "shared" : "came"} <b className={`type-num ml-0.5 text-num ${won ? "text-good" : ""}`}>{won ? "1st" : placeOf(a.you)}</b>
+                  <span className="font-normal text-muted-foreground"> of {a.players}</span>
                 </span>
               )}
               {yours(a) && <small className="type-small text-muted-foreground">{won && one ? `With ${yours(a)}` : yours(a)}</small>}
@@ -206,7 +208,10 @@ function WonCard({ a, show, again }: { a: ArchivedGame; show: ShowData; again: A
               className="nd-press type-row pointer-events-auto relative flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-2.5"
             >
               <RotateCcw className="size-4 flex-none" aria-hidden />
-              Run it back
+              <span className="text-left leading-tight">
+                Run it back
+                <small className="type-small block font-normal text-muted-foreground">{again.on}</small>
+              </span>
             </button>
           )}
         </div>
@@ -333,7 +338,6 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
                     <Winners me={{ id: me?.id ?? "", name: "You" }} wins={t.firsts} people={t.people} />
                   </>
                 )}
-                <Against people={t.people} />
               </section>
             )}
             {kinds.length > 1 && (all.data?.pages[0]?.record?.games.length ?? 0) > 5 && <Kinds kinds={kinds} chosen={kind} onChoose={setKind} />}
@@ -368,6 +372,8 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
                 </button>
               </div>
             )}
+            {/* Who won what is the page; how you've done against each of them is after it. */}
+            {t && t.played > 0 && t.people.length > 0 && <Against people={t.people} />}
           </>
         )}
       </div>

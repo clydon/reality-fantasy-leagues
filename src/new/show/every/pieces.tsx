@@ -202,6 +202,20 @@ export function useOpenStats(): (seasonId: string) => void {
     nav.push(paths.show(seasonId, "cast"));
   };
 }
+/** Which side of Castaways it's on, for the page and its top alike: a link's ?view=, else the last one used on this phone, which is read on the
+ *  phone (the server's render shows Faces). A link's side holds until you turn it yourself: Back to here finds the side you left. */
+export function useCastView(seasonId: string): [CastView, (v: CastView) => void] {
+  const asked = useSearchParams().get("view");
+  const [seat, setSeat] = useSeat(sideKey(seasonId, asked));
+  const kept = useSyncExternalStore(() => () => {}, readView, () => "faces" as CastView);
+  return [
+    seat.side ?? (asked === "stats" || asked === "faces" ? asked : kept),
+    (v) => {
+      setSeat({ side: v });
+      keepView(v);
+    },
+  ];
+}
 /** Where the tab's side is remembered, by what its link asked for. */
 export const sideKey = (seasonId: string, asked: string | null = null) => `${seasonId}:side:${asked}`;
 export const readBy = (): "totals" | "episode" => (stored(BY) === "episode" ? "episode" : "totals");

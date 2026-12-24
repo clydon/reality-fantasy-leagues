@@ -104,22 +104,22 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
   return (
     <>
       <ReadyCard
-        title={busyNow ? `Getting ${label} ready` : `${label} ${about.length === 1 ? "isn’t" : "aren’t"} ready yet`}
+        title={busyNow ? `Looking up ${label}` : `What happened in ${label} isn’t in yet`}
         seasonId={seasonId}
         art={h.show.backdropUrl || h.show.artUrl}
-        note={busyNow ? "You don’t have to wait. We’ll tell you as each one comes in." : about.length === 1 ? "You don’t have to wait. It comes in by itself." : "You don’t have to wait. They come in by themselves."}
+        note={busyNow ? "You don’t have to wait. We’ll tell you as each one comes in." : "You don’t have to wait. It comes in by itself."}
         data={{ "data-recaps": busyNow ? "asking" : "ask" }}
         foot={
           busyNow ? null : (
             <>
               {!away && (
-                <Btn tone="must" wide data-recaps-ask disabled={busy || !state.data} onClick={ask}>
+                <Btn wide data-recaps-ask disabled={busy || !state.data} onClick={ask}>
                   {busy ? "Asking…" : !blank.length && !missing.length ? "Try again" : about.length > 1 ? `Get all ${about.length} now` : "Get it now"}
                 </Btn>
               )}
               {blank.length > 0 && (
-                <button type="button" data-recaps-paste onClick={() => setPaste(true)} className="nd-press type-row flex min-h-11 items-center underline decoration-1 underline-offset-4">
-                  {away ? "Ask ChatGPT yourself, free" : "Or ask ChatGPT yourself, free"}
+                <button type="button" data-recaps-paste onClick={() => setPaste(true)} className="nd-press type-small flex min-h-11 items-center text-muted-foreground underline decoration-border underline-offset-4">
+                  Or look it up yourself with ChatGPT, free
                 </button>
               )}
               {!blank.length && away && <p className="type-small text-muted-foreground">Try again in a little while.</p>}
@@ -128,9 +128,9 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
         }
       >
         <Slate step="aired" state="done" index={0} title={about.length === 1 ? "It aired" : "They aired"} />
-        {(blank.length > 0 || asking || words === "done") && show.header?.show.kind !== "sport" && <Slate step="words" state={words} index={1} title="What happened" when="Not yet" />}
+        {(blank.length > 0 || asking || words === "done") && show.header?.show.kind !== "sport" && <Slate step="words" state={words} index={1} title="What happened" when="To come" />}
         {(missing.length > 0 || asked.length > 0) && (
-          <Slate step="results" state={who} index={2} title="Who did what" count={asked.length ? `${done.length} of ${asked.length}` : null} when="Not yet" progress={nowOn?.share ?? null}>
+          <Slate step="results" state={who} index={2} title="Who did what" count={asked.length ? `${done.length} of ${asked.length}` : null} when="To come" progress={nowOn?.share ?? null}>
             {asked.length > 0 && (
               <div data-results-progress>
                 <ol data-results-count={done.length} className="flex flex-wrap gap-1.5">

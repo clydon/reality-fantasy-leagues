@@ -35,7 +35,7 @@ import { epName } from "@/lib/game/show-words";
 
 const TITLE: Record<FillStep, (w: FillState["words"]) => string> = {
   rules: () => "How it's played",
-  scores: () => "What scores",
+  scores: () => "What earns points",
   cast: (w) => `The ${w.people.toLowerCase()}`,
   episodes: (w) => `${w.episodes}`,
 };
@@ -209,7 +209,12 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
   const photos = f.cast.faces.filter((x) => x.photo).length;
   return (
     <div data-call-sheet={f.status} data-step={f.step ?? ""} style={{ "--show": colour } as CSSProperties} className="flex flex-col gap-3.5">
-      <p className="flex items-center gap-2 text-body font-semibold" aria-live="polite">
+      {going && (
+        <p data-browse={browse || undefined} className="type-body leading-snug">
+          You don&rsquo;t have to wait. We&rsquo;ll tell you when it&rsquo;s all in{browse ? `, ${restWords(f.resultsLeft, f.words, f.episodes.length)}` : ""}.
+        </p>
+      )}
+      <p className="flex items-center gap-2 text-row font-semibold" aria-live="polite">
         {going && <i className="nd-tally size-2 flex-none rounded-full bg-live" aria-hidden />}
         <span data-call-line>
           {line}
@@ -223,7 +228,7 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
           state={s.state}
           index={i}
           title={TITLE[s.key](f.words)}
-          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : null}
+          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : null}
           progress={s.state === "working" && s.key === f.step ? p.step : null}
         >
           {s.key === "cast" && s.state !== "next" ? (
@@ -240,15 +245,10 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
           ) : null}
         </Slate>
       ))}
-      {going && (
-        <p data-browse={browse || undefined} className="type-small text-muted-foreground">
-          You don&rsquo;t have to wait. We&rsquo;ll tell you when it&rsquo;s all in{browse ? `, ${restWords(f.resultsLeft, f.words, f.episodes.length)}` : ""}.
-        </p>
-      )}
       {f.status === "stuck" && f.message && <p className="text-detail font-semibold leading-snug text-live">{f.message}</p>}
       {pasteable && onPaste && (
         <Btn tone={f.away ? "must" : "optional"} wide {...pasteData} onClick={onPaste}>
-          {f.away ? "Ask ChatGPT yourself, free" : "Or ask ChatGPT yourself, free"}
+          {f.away ? "Look it up yourself with ChatGPT, free" : "Or look it up yourself with ChatGPT, free"}
         </Btn>
       )}
     </div>
@@ -323,7 +323,7 @@ export function GettingReadySheet({ seasonId }: { seasonId: string }) {
   const paste = useFillPaste(f);
   return (
     <>
-      <Sheet open={open && !!f} onOpenChange={(o) => !o && openGettingReady(null)} title="Getting it ready" subtitle={f?.label}>
+      <Sheet open={open && !!f} onOpenChange={(o) => !o && openGettingReady(null)} title="Looking it up" subtitle={f?.label}>
         {f && (
           <div data-getting-ready-sheet>
             <CallSheet f={f} onPaste={paste.open} />
@@ -362,13 +362,12 @@ export function RetryButton({ seasonId }: { seasonId: string }) {
   );
 }
 
-/** The show header's chip while it's getting ready: the tally light and the step ("Getting ready · The cast"). */
+/** The show header's chip while it's being looked up: the tally light and what's being got ("Looking up the cast"). */
 export function ReadyChip({ f }: { f: FillState }) {
-  const short = f.status === "stuck" ? "Stopped partway" : f.step === "episodes" && f.episodes.length ? `${f.words.episodes} ${litOf(f)}/${f.episodes.length}` : f.step ? TITLE[f.step](f.words) : "Almost there";
   return (
     <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
       <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />
-      Getting ready · {short}
+      {f.status === "stuck" ? "Stopped partway" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what earns points" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
     </button>
   );
 }
@@ -387,13 +386,13 @@ export function ReadyLine({ f }: { f: FillState }) {
 
 /** The cast's tab while the cast is coming: the call sheet itself, where the faces will be. */
 export function CastComing({ f }: { f: FillState }) {
-  return <Coming f={f} title={`Getting the ${f.words.people.toLowerCase()} ready`} data={{ "data-cast-coming": f.status }} paste="data-cast-coming-paste" />;
+  return <Coming f={f} title={`Looking up the ${f.words.people.toLowerCase()}`} data={{ "data-cast-coming": f.status }} paste="data-cast-coming-paste" />;
 }
 
 /** The Episodes tab while they're being looked up: the same. */
 export function EpisodesComing({ f }: { f: FillState }) {
   const n = f.episodes.length;
-  return <Coming f={f} title={`Getting ${n === 1 ? epName(f.words, 1, "long") : `${n} ${f.words.episodes.toLowerCase()}`} ready`} data={{ "data-episodes-coming": f.status }} paste="data-episodes-coming-paste" />;
+  return <Coming f={f} title={`Looking up ${n === 1 ? epName(f.words, 1, "long") : `${n} ${f.words.episodes.toLowerCase()}`}`} data={{ "data-episodes-coming": f.status }} paste="data-episodes-coming-paste" />;
 }
 
 function Coming({ f, title, data, paste: attr }: { f: FillState; title: string; data: Record<`data-${string}`, string>; paste: `data-${string}` }) {
@@ -428,7 +427,7 @@ export function NoSignal({ seasonId }: { seasonId: string }) {
       </span>
       <span data-ready-tag className="type-caption absolute left-[9px] top-[9px] flex items-center gap-1.5 bg-plate py-1 pl-[7px] pr-3 text-xs text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
         <i className="nd-tally size-2 rounded-full bg-live" aria-hidden />
-        Getting ready
+        Looking it up
       </span>
     </>
   );

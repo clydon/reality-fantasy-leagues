@@ -17,16 +17,26 @@ export interface NightVotes {
   out: string[];
   /** Got votes and stayed; how many, and whose, the results don't say. */
   got?: string[];
+  /** Voted for together: whoever's named on the ballots, and the one who came with them. */
+  pairs?: [string, string][];
 }
 
 /** A night whose counts come to more votes than there were people to cast them counted a ballot for more than one person (Survivor 51's Episode
- *  8: a vote for a pair was a vote for each of them). Then only the ballots with names are votes; anybody else counted got some, and that's all
- *  that's said. `there`: how many people were still in it. */
+ *  8: a vote for a pair was a vote for each of them). Then only the ballots with names are votes. Somebody counted as often as one person on them,
+ *  who went the same way that night, is that person's other half; anybody else counted got some, and that's all that's said. `there`: how many
+ *  people were still in it. */
 export function sane(v: NightVotes, there: number): NightVotes {
   if (v.against.reduce((n, [, c]) => n + c, 0) <= there) return v;
   const named = new Map<string, number>();
   for (const [, to] of v.wrote) named.set(to, (named.get(to) ?? 0) + 1);
-  return { ...v, against: [...named], got: v.against.map(([n]) => n).filter((n) => !named.has(n)) };
+  const pairs: [string, string][] = [];
+  const got: string[] = [];
+  for (const [who, n] of v.against.filter(([x]) => !named.has(x))) {
+    const like = v.against.filter(([x, c]) => named.has(x) && c === n && v.out.includes(x) === v.out.includes(who) && !pairs.some(([p]) => p === x));
+    if (like.length === 1) pairs.push([like[0][0], who]);
+    else got.push(who);
+  }
+  return { ...v, against: [...named], ...(pairs.length ? { pairs } : {}), got };
 }
 
 /** A vote's moment, whichever vote it's of: "votedWithMajority", "evictionVoteVotedWithMajority". */

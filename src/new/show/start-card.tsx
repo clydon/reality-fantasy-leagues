@@ -17,7 +17,7 @@ import { paceReveal } from "./pace-plate";
 import { useOpenReveal } from "./reveal";
 import { showLabel } from "./react";
 import { StepGuard } from "./step-through";
-import { NightPlate, openAsk, type StripState } from "./strip";
+import { NightPlate, openAsk, unsetIn, type StripState } from "./strip";
 import { askGroups, nightGroups, verbed, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
 import { resultsAsk, SeenItCard } from "./seen-it";
@@ -335,26 +335,16 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   for (const g of play) {
     const mine = night.filter((x) => x.leagueId === g.leagueId);
     if (mine.length) {
-      groups.push(...mine);
-      // Behind in a game played together, this week locked and a later lineup still open (E3, BACKLOG 448): its deadline under it, to the
-      // game page (whose row asks before showing who's still in).
-      if (g.ahead) {
-        const a = g.ahead;
-        groups.push({
-          key: `ahead-${g.leagueId}`,
-          leagueId: g.leagueId,
-          name: `${epName(show.words, a.episode, "short")} lineup`,
-          colour: gameMark(g.leagueId, g.name).color,
-          tab: "lineup",
-          kind: "none",
-          faces: [],
-          open: 0,
-          due: false,
-          locked: false,
-          note: a.locksAt ? `${a.has ? "Your lineup’s in. Change it" : "Set it"} by ${lockTime(Date.parse(a.locksAt))}` : `${a.has ? "Your lineup’s in. Change it" : "Set it"} before it airs`,
-          go: () => open.game(g.leagueId),
-        });
-      }
+      // Behind in a game played together, this week locked and a later lineup or pick still open (E3, BACKLOG 448): said in its own row, by when,
+      // to the game page (whose row asks before showing who's still in).
+      const a = g.ahead;
+      const later = !a ? null : g.lineup || !g.pick ? { is: "lineup", verb: "Set" } : { is: "pick", verb: "Pick" };
+      const by = !a ? "" : a.locksAt ? `by ${lockTime(Date.parse(a.locksAt))}` : "before it airs";
+      groups.push(
+        ...(a && later
+          ? mine.map((x, i) => (i ? x : { ...x, ahead: { must: !a.has, verb: later.verb, at: a.locksAt, words: a.has ? `${epName(show.words, a.episode, "short")}’s ${later.is} is in. Change it ${by}` : `${later.verb === "Set" ? "Set your lineup" : "Pick"} for ${epName(show.words, a.episode, "short")} ${by}` }, go: () => open.game(g.leagueId) }))
+          : mine)
+      );
       continue;
     }
     const team = (g.you?.team ?? []).map((id) => g.cast.find((c) => c.id === id)).filter((c): c is GameView["cast"][number] => !!c && !c.knocked);
@@ -377,12 +367,13 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
     });
   }
   const movesOnly = groups.filter((g) => g.kind !== "none");
-  const unset = groups.some((g) => g.kind !== "none" && !g.locked && (g.due || g.open > 0));
+  const unset = groups.some(unsetIn);
   // Nothing asked of you isn't something done: no tick (strip.tsx "clear").
   const tone = unset ? "due" : !movesOnly.length ? "clear" : movesOnly.every((g) => g.locked) ? "locked" : "set";
   const up = show.upNext;
   // By when, while it's still to air; after that it waits for you to start, which is what the plate's name says.
-  const by = sit.kind === "early" && up?.airAt && !(show.play ?? []).every((g) => g.ownPace) ? `by ${lockTime(Date.parse(up.airAt))}` : undefined;
+  const later = groups.find((g) => g.ahead?.must)?.ahead?.at;
+  const by = sit.kind === "early" && up?.airAt && !(show.play ?? []).every((g) => g.ownPace) ? `by ${lockTime(Date.parse(up.airAt))}` : later ? `by ${lockTime(Date.parse(later))}` : undefined;
   return { tone, by, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
 }
 

@@ -1,8 +1,8 @@
 "use client";
 
-// Whatever the app is still getting, in one look and under one name wherever it's met (docs/design-round/looks-show.md, 6): "Getting Episode 15
-// ready", a slate for each part (the call sheet's, getting-ready.tsx: what's in is stamped, what's being got has its light, what's to come says
-// when), that nobody has to wait, and one way to have it sooner, "Get it now". Tonight's results on their way, an episode's page before they're in,
+// Whatever the app is still getting, in one look and under one name wherever it's met (docs/design-round/looks-show.md, 6): "Looking up Episode
+// 15", that nobody has to wait, a slate for each part (the call sheet's, getting-ready.tsx: what's in is stamped, what's being got has its light, what's to come says
+// when), and one way to have it sooner, "Get it now", for whoever wants it. Tonight's results on their way, an episode's page before they're in,
 // a show being got ready on its cast and its episodes, episodes nobody has looked up yet: all of them are this.
 import type { CSSProperties, ReactNode } from "react";
 import { epName } from "@/lib/game/show-words";
@@ -20,8 +20,9 @@ export function ReadyCard({ title, seasonId, art, children, note = "You don’t 
   return (
     <section data-getting-ready {...data} style={{ "--show": colour } as CSSProperties} className={`px-4 ${className}`}>
       <h2 className="type-section [text-wrap:balance]">{title}</h2>
-      <div className="mt-3 flex flex-col gap-2">{children}</div>
-      {note && <p className="type-small mt-3 text-muted-foreground">{note}</p>}
+      {/* What there is to do about it, before anything that could be done: nothing. */}
+      {note && <p data-no-wait className="type-body mt-2 leading-snug">{note}</p>}
+      <div className="mt-4 flex flex-col gap-2">{children}</div>
       {foot && <div className="mt-3 flex flex-col items-start gap-1">{foot}</div>}
     </section>
   );
@@ -36,7 +37,7 @@ export function ResultsComing({ show, n, stage, airAt, finalAt, ask, className }
   const leaves = h.show.kind === "competition" || !!show.episodes?.episodes.some((e) => e.out?.length);
   return (
     <ReadyCard
-      title={`Getting ${epName(show.words, n, "long")} ready`}
+      title={`Looking up ${epName(show.words, n, "long")}`}
       seasonId={h.seasonId}
       art={h.show.backdropUrl || h.show.artUrl}
       className={className}

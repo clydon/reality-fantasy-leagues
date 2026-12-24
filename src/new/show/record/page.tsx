@@ -42,7 +42,7 @@ import { stripState } from "../strip";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
 import { useArrival, useHeldOrder, useLanding } from "./landing";
-import { ended, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment, type ResultsRecord } from "./moments";
+import { ended, eventOf, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment, type ResultsRecord } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
 import { useFirstReads } from "./ahead";
@@ -253,6 +253,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   const votes = moments.filter((x) => isVote(sc, x));
   // Who voted for whom, where the pages say.
   const voted = useMemo(() => votedFor(ctx.rec.votes?.find((v) => v.ep === ep)), [ctx.rec, ep]);
+  const cancelled = moments.some((x) => /cancell?ed votes/i.test(eventOf(sc, x.type).full));
   const { ends, won, moved, lead, elsewhere, all } = useMemo(() => {
     const ends = together(parts.find((p) => p.id === "left")?.moments ?? []);
     const won = moments.filter((x) => isOutcome(sc, x));
@@ -314,7 +315,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
       <div className="flex flex-col gap-0.5">
         {lead.map((x, i) => (
           <WithTalk key={x.key} said={told.at.get(x.key)} unsay={unsay}>
-            <Plate mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : 196} big={!i} onOpen={() => open(x)} />
+            <Plate mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : x.kind === "event" ? 128 : 196} big={!i && x.kind !== "event"} onOpen={() => open(x)} />
           </WithTalk>
         ))}
         {nobody && <p data-nobody-left className="type-row flex min-h-[52px] items-center bg-card px-4 text-muted-foreground">Nobody left this episode</p>}
@@ -354,7 +355,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
             <h2 className="type-section">The vote</h2>
             {voted && <span className="type-small text-muted-foreground">{`${voted.reduce((n, r) => n + r.votes, 0)} votes`}</span>}
           </div>
-          {voted ? <WhoVoted rows={voted} moments={votes} ctx={ctx} onFace={setPerson} onOpen={open} /> : <VoteBoard moments={votes} ctx={ctx} onOpen={open} />}
+          {voted ? <WhoVoted rows={voted} moments={votes} ctx={ctx} cancelled={cancelled} onFace={setPerson} onOpen={open} /> : <VoteBoard moments={votes} ctx={ctx} onOpen={open} />}
         </section>
       )}
       {/* Only who left in so far (early results): they're above, and nobody else has a night yet. */}
@@ -366,15 +367,19 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
                 <h2 className="type-section">Your team</h2>
                 <span className="flex min-w-0 items-baseline gap-2">
                   <span className="type-small min-w-0 text-right text-muted-foreground">{ctx.rec.game!.name}</span>
-                  <b data-your-total>
+                  <b data-your-total className="flex-none">
                     <Num v={night!.total} className="type-num text-num-lead" />
                   </b>
+                  <span className="type-small flex-none text-muted-foreground">{Math.abs(night!.total) === 1 ? "point" : "points"}</span>
                 </span>
               </div>
               <div className={board}>{yours.map(card)}</div>
             </>
           )}
-          <h2 className={`type-section mb-3 ${read.yours.length ? "mt-7" : ""}`}>{read.yours.length ? "Everyone else" : "Everyone"}</h2>
+          <div className={`mb-3 flex items-baseline justify-between gap-3 ${read.yours.length ? "mt-7" : ""}`}>
+            <h2 className="type-section">{read.yours.length ? "Everyone else" : "Everyone"}</h2>
+            {night && <span className="type-small text-right text-muted-foreground">Points in {ctx.rec.game!.name}</span>}
+          </div>
           <div className={board}>
             {others.slice(0, top).map(card)}
             <UnderTheFold>{others.slice(top).map((name, i) => card(name, i + top))}</UnderTheFold>

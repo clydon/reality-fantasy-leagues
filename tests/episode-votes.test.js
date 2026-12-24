@@ -75,10 +75,11 @@ test("counts that come to more than the people there counted a ballot twice: onl
   // Survivor 51's Episode 8, as its pages have it: a vote for a pair was a vote for each of them. Twelve were there.
   const night = vote({ against: [["Kilby", 1], ["Devin", 8], ["Jelly", 8], ["Carter", 1], ["Cristian", 1], ["Kristin", 1]], out: ["Kristin", "Kilby"], wrote: [["Devin", "Kristin"], ["Jelly", "Cristian"], ...["Lewis", "Maggie", "Mike", "Thien", "Carter", "Cristian", "Eric", "Kristin", "Sharonda"].map((n) => [n, "Devin"])] });
   const v = sane(night, 12);
-  assert.deepEqual(v.got, ["Kilby", "Jelly", "Carter"]);
+  // Whoever was counted as often as somebody named, and went the same way, was up for it with them.
+  assert.deepEqual([v.got, v.pairs], [[], [["Kristin", "Kilby"], ["Devin", "Jelly"], ["Cristian", "Carter"]]]);
   const rows = votedFor(v);
   assert.equal(rows.reduce((n, r) => n + r.votes, 0), 11);
-  assert.deepEqual(rows.map((r) => [r.name, r.votes, r.out, r.stayed]), [["Kristin", 1, true, false], ["Kilby", 0, true, false], ["Devin", 9, false, true], ["Cristian", 1, false, false], ["Carter", 0, false, true], ["Jelly", 0, false, true]]);
+  assert.deepEqual(rows.map((r) => [r.name, r.mate, r.votes, r.out, r.stayed]), [["Kristin", "Kilby", 1, true, false], ["Devin", "Jelly", 9, false, true], ["Cristian", "Carter", 1, false, false]]);
   // A night whose counts could be ballots is left as its pages have it.
   assert.equal(sane(vote({ against: [["Ann", 5], ["Bea", 4]] }), 9).against.length, 2);
 });

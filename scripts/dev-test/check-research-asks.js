@@ -178,7 +178,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check((await page.locator("[data-no-stats] [data-cast]").count()) === 6 && (await page.locator("[data-no-stats] img").count()) === 6, "the Cast tab with nothing counted: the six faces, with photos");
       check((await page.getByText("Nothing to show yet").count()) === 0, "not \"Nothing to show yet\"");
       await page.locator("[data-recaps]").waitFor({ timeout: 10_000 });
-      check(/aren.t ready yet/i.test(await page.locator("[data-recaps]").innerText()) && (await page.locator("[data-recaps-ask]").count()) === 1, "its card: they aren't ready yet, and one button gets them");
+      check(/isn.t in yet/i.test(await page.locator("[data-recaps]").innerText()) && (await page.locator("[data-recaps-ask]").count()) === 1, "its card: what isn't in yet, and one button gets it");
       check((await wide(page)) <= width, "the Cast tab fits the screen");
       await shot(page, "2-cast-nothing-counted");
     }

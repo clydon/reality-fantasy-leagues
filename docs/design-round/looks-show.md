@@ -28,41 +28,43 @@ the sentence says, or the page's order changes until it does.
 | Their stats | "Who's done the most of anything on the show." |
 | Where everyone is | "How far each of us has got, so nobody spoils it." |
 | A draft in turns | "We take turns picking, and it says whose turn it is." |
-| Getting ready | "It's still looking this up, and you don't have to wait." |
+| Looking it up | "It's still looking this up, and you don't have to wait." |
 | Finished games | "Who won each of our games, and by how much." |
 
 "Episodes you've watched" and "Where everyone is" had one sentence between them, so they're one sheet with one name.
 
 ## The screens
 
-**1. Tonight, partway, with a few games** (`show/strip.tsx` NightRow, `show/tonight/standing.ts`). A game's row is its name with your place at the end,
-your picks' faces, then the move if one is due, else your points and the gap ("16.5 points · 3 behind Jordan"), with ▲ or ▼ and how many places your last
-episode moved you. Who's still in is said only where it's what the game counts. "Locked" is said once, over the rows.
+**1. Tonight, partway, with a few games** (`show/strip.tsx` NightRow, `show/tonight/standing.ts`). A game's row is its name with your place and out of how
+many, your picks' faces, then the move if one is due, else your points and the gap ("16.5 points · 3 behind Jordan"), with ▲ or ▼ and how many places your
+last episode moved you. A later episode's lineup or pick, open while this one's is shut, is said in its own game's row and counted as due until it's in. With
+nothing left to do it's "Your games", "Nothing to do", as of the episode you've seen; "Locked" is gone.
 
 **2. An episode's page** (`show/record/`). The title, then what happened in words (three lines, the rest where it stands), who left, then the vote: each
 person who got votes with how many and the faces who cast them, whoever it sent home first (`votes.ts`, `who-voted.tsx`); someone with more votes than that
 who stayed says so. Where no page lists the ballots (Big Brother), the results settle it by the rulebook's own rule: voting with the majority is voting for who
 went home (`lib/stats/vote-names.ts`). What each vote was worth is folded under it. The row for it at the foot is gone.
 
-**3. The cast, and every stat** (`cast-header.tsx`, `cast.tsx`, `every/home.tsx`, `lib/stats/plain.ts`). Tonight's own top with how many are left. Faces
-and Stats, and one word for the filter ("Everyone"), whose chips open under it. A stat's row is the leader's face, the stat in plain words, their name lit,
+**3. The cast, and every stat** (`cast-header.tsx`, `cast.tsx`, `every/home.tsx`, `lib/stats/plain.ts`). Tonight's own top saying what's under it: "10 of 21
+still in", or "Who's done the most". Faces and Stats, and one word for the filter ("Everyone"), whose chips open under it. Each face has its points in a game
+you play, as an episode's cards do. A stat's row is the leader's face, the stat in plain words, their name lit,
 the number big, whoever's next beside it. A rulebook's sentence becomes what a person says by rules about English, never about a show; the whole sentence is
 on the stat's own page. What nobody has done yet is one line at the end that says how many.
 
 **4. Where everybody is** (`watching/ladder.tsx`, `where-you-are.tsx`, `where-save.ts`, `where-words.ts`). One sheet for "Episodes you've watched", "Where
-everyone is" and "Seen up to which?": the season strip stood up, an episode a row, everybody's face on the one they're up to. A tap moves your face there and
+everyone is" and "Seen up to which?": the season strip stood up, an episode a row, everybody's face and name on the one they're up to, the names leading. A tap moves your face there and
 the foot says what that shows or hides before the button that saves it. On a season you play, going on is its reveal, and there's no going back.
 
-**5. A draft in turns** (`draft-turn.tsx`, `draft.tsx`). Whose turn is the page's biggest thing; under it how many picks until yours, as a number and as the
+**5. A draft in turns** (`draft-turn.tsx`, `draft.tsx`). Whose turn is the page's biggest thing ("Riley's turn"); under it how many picks until yours, as a number and as the
 faces before you. One number on each photo: their points so far; before a season starts, their age under the name. "Queue" is "Starred".
 
 **6. Getting ready, and what isn't in** (`coming.tsx`, `slate.tsx`, `getting-ready.tsx`, `recaps.tsx`). One look, the call sheet's slates (the user's own
-pick), one name, "Getting Episode 15 ready", and one action, "Get it now": a season just added, an episode's results or the rest of them, a write-up. What's in
-is stamped, what's being got has its light, what's to come says when, and that nobody has to wait.
+pick), one name, "Looking up Episode 15", and one action, "Get it now", which nobody needs: a season just added, an episode's results or the rest of them, a
+write-up. That nobody has to wait comes first; then what's in is stamped, what's being got has its light, and what's to come says when.
 
 **8. Finished games** (`finished.tsx`, `finished-words.ts`). How many you won leads, then who on the couch won the rest. A game that ran longer than an episode
 is a card in its winner's colour: their face, "Riley won", by how much, your place and points, and Run it back where there's a next season or episodes left.
-An episode's own game is a line. You against each of them, and the kinds, are folded.
+An episode's own game is a line. You against each of them, after the games, and the kinds are folded.
 
 ## Checks
 

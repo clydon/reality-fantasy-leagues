@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { startTransition, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight, Ellipsis, Search, Users } from "lucide-react";
 import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, type GameView, type PastSeason, type SeasonStats } from "../data";
@@ -26,7 +26,8 @@ import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
 import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
-import { keepView, readView, sideKey, useSeat, type CastView } from "./every/pieces";
+import { keepView, useCastView, type CastView } from "./every/pieces";
+import { allOf, isPoints, rankOf } from "@/lib/stats/every";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 
@@ -67,18 +68,13 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   // Getting it ready (getting-ready.tsx): while the cast is coming, its frames instead of "No cast yet".
   const filling = show.readOnly ? null : (show.header?.filling ?? null);
   const fillState = useFill(seasonId, !!filling).data;
-  // Faces · Stats: a link's ?view=, else the last one used on this phone (docs/PLAN-player-stats.md decision 3: Faces first, remembered),
-  // which is read on the phone; the server's render shows Faces.
-  const asked = params.get("view");
-  // A link's side holds until you turn it yourself: Back to here finds the side you left.
-  const [seat, setSeat] = useSeat(sideKey(seasonId, asked));
-  const stored = useSyncExternalStore(() => () => {}, readView, () => "faces" as CastView);
+  // Faces · Stats (docs/PLAN-player-stats.md decision 3: Faces first, remembered).
+  const [side, setSide] = useCastView(seasonId);
   const [chosen, setChosen] = useState<CastView | null>(null);
-  const view = chosen ?? seat.side ?? (asked === "stats" || asked === "faces" ? asked : stored);
+  const view = chosen ?? side;
   const setView = (v: CastView) => {
     setChosen(v);
-    setSeat({ side: v });
-    keepView(v);
+    setSide(v);
   };
   // Back's own name for this tab is the side it was on (every/pieces.tsx nameOf).
   useEffect(() => keepView(view), [view]);
@@ -97,6 +93,12 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
   const [filtering, setFiltering] = useState(false);
+  // In a game that scores by what they do, its points on each face, as an episode's cards and a draft have them.
+  const worth = useMemo(() => {
+    const book = every.ctx?.book;
+    const stat = book?.all.find(isPoints);
+    return book && stat ? { label: stat.label, by: new Map(rankOf(stat, book.people, allOf(book.mark)).map((r) => [r.name, r.v])) } : null;
+  }, [every.ctx]);
   // Before anything's counted a face opens who they are (the castaway's sheet); after, their whole season.
   const drill = useGameDrill(show);
   // A chip shows whoever counts as its value: Nonbinary under Man and Woman too (the user, 2026-11-16).
@@ -158,7 +160,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       {view === "faces" ? (
         <section data-explorer className="mx-4 mt-3 pb-4">
           {filtering && <PropertyChips d={all} chosen={only} onChoose={setOnly} />}
-          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
+          <FaceWall d={all} people={filtered(all.cast)} worth={worth} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
         </section>
       ) : every.ctx ? (
         <StatsHome ctx={every.ctx} />
@@ -343,7 +345,7 @@ function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: Chosen
   );
 }
 
-export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; people: CastStat[]; onTap: (c: CastStat) => void; picking?: string | null; bare?: boolean }) {
+export function FaceWall({ d, people, onTap, picking, bare, worth }: { d: SeasonStats; people: CastStat[]; onTap: (c: CastStat) => void; picking?: string | null; bare?: boolean; /** A number on each face, and what it counts, said once over them. */ worth?: { label: string; by: Map<string, number> } | null }) {
   const inNow = people.filter((c) => c.out === null);
   const by = groupingProperty(d);
   const groups: [string, CastStat[], string | null][] = d.groups.length
@@ -358,12 +360,13 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
     <div data-face-wall>
       {groups
         .filter(([, list]) => list.length)
-        .map(([name, list, colour]) => (
+        .map(([name, list, colour], at) => (
           <div key={name} className="mt-4 first:mt-1" data-group={name}>
             <div className="mb-2 flex items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
+              {!at && worth && <small data-wall-points className="type-small ml-auto min-w-0 text-right text-muted-foreground">{worth.label}</small>}
             </div>
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
               {list.map((c) => {
@@ -371,7 +374,15 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;
                 const body = (
                   <>
-                    <Face src={c.photo} name={c.first} out={out} className={`mb-1 aspect-[4/5] w-full rounded-[3px] ${out ? "opacity-60" : ""}`} />
+                    <span className="relative mb-1 block overflow-hidden rounded-[3px]">
+                      <Face src={c.photo} name={c.first} out={out} className={`aspect-[4/5] w-full ${out ? "opacity-60" : ""}`} />
+                      {worth && (
+                        <>
+                          <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.85))]" />
+                          <b data-worth={worth.by.get(c.name) ?? 0} className={`type-num absolute bottom-1 right-1.5 text-num leading-none ${out ? "text-white/70" : "text-white"}`}>{plain(worth.by.get(c.name) ?? 0)}</b>
+                        </>
+                      )}
+                    </span>
                     <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
                       <FitName px={14}>{c.first}</FitName>
                     </b>
@@ -402,6 +413,8 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
   );
 }
 
+/** A season's total on a face: "13.5", "−2". */
+const plain = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n * 10) / 10)}`;
 /** "+2", "−1", "0": a moment's points as the standings write them. */
 const pts = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
 

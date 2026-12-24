@@ -149,7 +149,9 @@ export function StatList({
   const recent = lately.map((k) => all.find((s) => s.key === k)).filter((s): s is Stat => !!s && !skip.includes(s) && s.key !== on).slice(0, 3);
   const row = (s: Stat) => <StatRow key={s.key} s={s} ctx={ctx} rank={ranks.get(s.key) ?? []} on={s.key === on} onOpen={() => onStat(s.key)} />;
   const has = (s: Stat) => s.unit === "faces" || (ranks.get(s.key)?.length ?? 0) > 0;
-  const some = parts.filter((p) => p.stats.some(has));
+  // What leads the page is said there, once; a search still finds it.
+  const said = (s: Stat) => !!onTable && skip.includes(s);
+  const some = parts.filter((p) => p.stats.some((s) => has(s) && !said(s)));
   const jump = (el: HTMLElement, id: string) =>
     el
       .closest("[data-stat-list]")!
@@ -159,7 +161,7 @@ export function StatList({
     <div data-stat-list>
       {onTable && !q && (
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="type-section">Every stat</h2>
+          <h2 className="type-section">{skip.length ? "Everything else" : "Every stat"}</h2>
           <button type="button" data-as-table onClick={onTable} className="nd-press type-row flex h-11 items-center gap-2 rounded-[3px] px-3 outline-1 -outline-offset-1 outline-edge">
             <Table2 className="size-[18px]" aria-hidden />
             As a table
@@ -224,7 +226,7 @@ export function StatList({
         <>
           {some.map((p) => (
             <PartOfList key={p.id} id={p.id} label={p.label}>
-              {p.stats.filter(has).map(row)}
+              {p.stats.filter((s) => has(s) && !said(s)).map(row)}
             </PartOfList>
           ))}
           <NobodyYet stats={all.filter((s) => !has(s))} row={row} />
@@ -288,7 +290,8 @@ function StatRow({ s, ctx, rank, on, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
   const flat = !chart && top.length === rank.length && rank.length > 2;
   const faces = chart ? ctx.book.people.slice().sort((a, b) => b.last - a.last) : top;
   const who = chart ? "Every vote" : flat ? `${rank.length} people` : top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "");
-  const next = chart || flat || top.length > 1 ? "" : nextFew(s, rank, 24 - who.length);
+  // ("then": a name beside a name read as somebody who had to do with it.)
+  const next = chart || flat || top.length > 1 ? "" : nextFew(s, rank, 20 - who.length);
   return (
     <button type="button" data-stat={s.key} aria-current={on ? "true" : undefined} onClick={onOpen} className={`${cls} min-h-[68px]`}>
       <span className="flex w-[68px] flex-none" aria-hidden>
@@ -307,7 +310,7 @@ function StatRow({ s, ctx, rank, on, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
           <b data-lead className="type-caption min-w-0 text-num leading-none">
             <FitLine two className="name-gap" sizes={[22, 20, 18, 16]}>{who}</FitLine>
           </b>
-          {next && <span className="type-small flex-none whitespace-nowrap leading-none text-muted-foreground">{next}</span>}
+          {next && <span className="type-small flex-none whitespace-nowrap leading-none text-muted-foreground">then {next}</span>}
         </span>
       </span>
       {!chart && (

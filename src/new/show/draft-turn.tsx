@@ -1,6 +1,6 @@
 "use client";
 
-// Whose turn it is in a draft, as the biggest thing on its page (docs/design-round/looks-show.md, 5): their face and "You're up" or "Riley's up",
+// Whose turn it is in a draft, as the biggest thing on its page (docs/design-round/looks-show.md, 5): their face and "Your turn" or "Riley's turn",
 // then how long till yours, as a number and as the faces before you in the order, and who was just taken. On your turn it's the room's one lit plate.
 import type { ReactNode } from "react";
 import type { DraftFace, DraftGame, DraftSeat } from "../data";
@@ -43,8 +43,11 @@ export function TurnCard({ game, tone, kick, line, until, last, note, children }
               const s = id ? seatOf(id) : null;
               const you = !!s?.you;
               return id ? (
-                <li key={`${id}-${i}`} className={`rounded-[3px] ${you ? "shadow-[0_0_0_2px_var(--foreground)]" : i ? "opacity-80" : ""}`}>
-                  <Avatar id={s?.userId ?? id} name={s?.name ?? "?"} size={30} />
+                <li key={`${id}-${i}`} className="flex w-9 flex-col items-center gap-1">
+                  <span className={`rounded-[3px] ${you ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}>
+                    <Avatar id={s?.userId ?? id} name={s?.name ?? "?"} size={30} />
+                  </span>
+                  <small className={`block w-full truncate text-center text-badge font-semibold leading-none ${you ? "" : "text-plate-muted"}`}>{you ? "You" : first(s?.name ?? "")}</small>
                 </li>
               ) : (
                 <li key="gap" className="type-num text-num-row text-plate-muted">
@@ -67,5 +70,5 @@ export function TurnCard({ game, tone, kick, line, until, last, note, children }
   );
 }
 
-/** "Riley's up", as it's said of the person. */
-export const upWords = (name: string) => `${first(name)}’${/s$/i.test(first(name)) ? "" : "s"} up`;
+/** "Riley's turn"; `again`: two in a row, as the order turns round. */
+export const turnWords = (name: string, again = false) => `${first(name)}’${/s$/i.test(first(name)) ? "" : "s"} turn${again ? " again" : ""}`;

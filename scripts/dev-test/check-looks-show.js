@@ -138,9 +138,9 @@ const go = async (page, url, ready) => {
         check((await first(page, "[data-a2-couch], [data-couch-line]")).seen > 0, "Tonight's first screen: where my friends are up to");
         const rows = await page.locator("[data-plate-row]").allInnerTexts();
         const stood = rows.map((t) => t.replace(/\s+/g, " ")).filter((t) => /points/.test(t));
-        check(stood.length === 2 && stood.every((t) => /\d(st|nd|rd|th) /.test(t) && /[\d.]+ points · [\d.]+ (behind|ahead of) [A-Z]/.test(t)), "each game: your place, your points, the gap to somebody", rows.map((t) => t.replace(/\s+/g, " ")));
+        check(stood.length === 2 && stood.every((t) => /\d(st|nd|rd|th) of 4/.test(t) && /[\d.]+ points · [\d.]+ (behind|ahead of) [A-Z]/.test(t)), "each game: your place, your points, the gap to somebody", rows.map((t) => t.replace(/\s+/g, " ")));
         check(!rows.some((t) => /still in/.test(t)), "still in isn't said on a show nobody leaves", rows);
-        check(/Your games\s+Nothing to do/.test(await page.locator("[data-night-plate]").innerText()), "nothing to do, said", await page.locator("[data-night-plate]").innerText());
+        check(/After Ep 2[\s\S]*Your games\s+Nothing to do/i.test(await page.locator("[data-night-plate]").innerText()), "nothing to do, said", await page.locator("[data-night-plate]").innerText());
         await gone(page, "Tonight's games", /\bLocked\b/, "[data-night-plate]");
         await whole(page, "Tonight", "[data-night-plate]");
       });
@@ -171,7 +171,8 @@ const go = async (page, url, ready) => {
           const faces = await first(page, "[data-explorer] [data-cast]");
           check(faces.whole >= 4 && faces.top < H * 0.52, `${k}'s cast, first screen: the faces`, faces);
           const head = await page.locator("[data-cast-head] h1").innerText();
-          check(k === "survivor" ? /^\d+ left$/i.test(head) : /\d+ /.test(head), `${k}'s cast: how many, first`, head);
+          check(k === "survivor" ? /^\d+ of \d+ still in$/i.test(head) : /^\d+ /.test(head), `${k}'s cast: how many, first`, head);
+          if (k !== "race") check(/^Points in /.test(await page.locator("[data-wall-points]").innerText()) && (await page.locator("[data-worth]").count()) >= 10, `${k}'s cast: a number on each face, and what it counts`);
           await whole(page, `${k}'s cast`, "[data-explorer]");
         });
 
@@ -180,7 +181,7 @@ const go = async (page, url, ready) => {
         await as("zt_nd_alex", async (page) => {
           await go(page, `${show(k)}/cast?view=stats`, '[data-every-stat="home"]');
           // "Who's done the most of anything on the show."
-          check((await first(page, "[data-leader], [data-stat]")).whole >= 3, `${k}'s stats, first screen: who leads what`);
+          check(/^Who.s done the most$/i.test(await page.locator("[data-cast-head] h1").innerText()) && (await first(page, "[data-leader], [data-stat]")).whole >= 3, `${k}'s stats, first screen: who's done the most, and of what`);
           const names = await page.locator("[data-stat] .type-small").allInnerTexts();
           check(names.every((n) => n.length <= 60), `${k}'s stats: names you'd say out loud`, names.filter((n) => n.length > 60));
           await gone(page, `${k}'s stats`, /None recorded/, "[data-every-stat='home']");
@@ -216,11 +217,11 @@ const go = async (page, url, ready) => {
         // "It's still looking this up, and you don't have to wait."
         const card = await first(page, "[data-getting-ready]");
         const text = await page.locator("[data-getting-ready]").first().innerText();
-        check(card.seen > 0 && /Getting Episode 15 ready/i.test(text) && /You don.t have to wait/.test(text), "an episode's results on their way, first screen: what's coming, and that nobody has to wait", { card, text });
+        check(card.seen > 0 && /(Looking up Episode 15|What happened in Episode 15 isn.t in yet)/i.test(text) && /You don.t have to wait/.test(text), "an episode's results on their way, first screen: what's coming, and that nobody has to wait", { card, text });
         await whole(page, "an episode on its way", "main, body");
         await go(page, `${show("ready")}/cast`, "[data-getting-ready]");
         const t2 = await page.locator("[data-getting-ready]").first().innerText();
-        check((await first(page, "[data-getting-ready]")).seen > 0 && /Getting .* ready/i.test(t2) && /You don.t have to wait/.test(t2), "a show just added says it the same way", t2);
+        check((await first(page, "[data-getting-ready]")).seen > 0 && /Looking up the chefs/i.test(t2) && /You don.t have to wait/.test(t2), "a show just added says it the same way", t2);
         await whole(page, "a show just added", "main, body");
       });
 
@@ -228,13 +229,13 @@ const go = async (page, url, ready) => {
       const draft = require("./draft-fixture");
       const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
       try {
-        for (const [live, whose] of [[6, "You"], [8, "Riley"]]) {
+        for (const [live, whose] of [[6, "Your"], [8, "Riley"]]) {
           const fx = await draft.up(pool, { live });
           await as("zt_dr_alex", async (page) => {
             await go(page, `/show/${fx.seasonId}/draft`, "[data-clock]");
             // "We take turns picking, and it says whose turn it is."
             const kick = await page.locator("[data-clock-kick]").innerText();
-            check(new RegExp(`^${whose}.{0,5}up$`, "i").test(kick.trim()), `a draft: ${whose === "You" ? "you're" : "Riley's"} up`, kick);
+            check(new RegExp(`^${whose}.{0,3} turn( again)?$`, "i").test(kick.trim()), `a draft: ${whose === "Your" ? "your" : "Riley's"} turn`, kick);
             const [turn, others] = await page.evaluate(() => {
               const k = document.querySelector("[data-clock-kick] *") ?? document.querySelector("[data-clock-kick]");
               const size = (e) => parseFloat(getComputedStyle(e).fontSize);
@@ -243,7 +244,7 @@ const go = async (page, url, ready) => {
             check(turn > others, "whose turn it is is the biggest thing on the page", { turn, others });
             if (whose === "Riley") check((await page.locator("[data-until]").getAttribute("data-until")) === "1", "and how many picks until yours", await page.locator("[data-until]").getAttribute("data-until"));
             await gone(page, "the draft", /\bqueued?\b/i, "[data-draft]");
-            await whole(page, `a draft, ${whose === "You" ? "yours" : "theirs"}`, "[data-draft]");
+            await whole(page, `a draft, ${whose === "Your" ? "yours" : "theirs"}`, "[data-draft]");
           });
         }
       } finally {

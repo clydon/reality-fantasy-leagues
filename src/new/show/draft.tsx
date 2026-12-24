@@ -20,7 +20,7 @@ import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { TurnCard, upWords } from "./draft-turn";
+import { TurnCard, turnWords } from "./draft-turn";
 import { first } from "./moves";
 import { draftRoomPage } from "./draft-words";
 import { AuctionOpening } from "./auction-opening";
@@ -393,7 +393,7 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
           onClick={onStar}
           className="absolute -right-1 -top-1 grid size-11 place-items-center"
         >
-          <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-chyron-line text-chyron-foreground" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
+          <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-foreground text-background" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
             <Star className="size-[14px]" fill={starred ? "currentColor" : "none"} aria-hidden />
           </span>
         </button>
@@ -840,13 +840,15 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         <TurnCard
           game={game}
           tone={mine ? "you" : slow ? "away" : "quiet"}
-          kick={mine ? "You’re up" : upWords(onClock)}
+          kick={mine ? (game.picks.at(-1)?.playerId === clock.playerId ? "Your turn again" : "Your turn") : turnWords(onClock, game.picks.at(-1)?.playerId === clock.playerId)}
           line={[
-            `Pick ${clock.n}, round ${clock.round}`,
+            mine ? "Tap whoever you want" : null,
+            `pick ${clock.n} of ${game.turns.length}`,
             slow ? (clock.nudged ? "nudged, waiting for them" : timeUp ? "time’s up, waiting for them" : `their turn since ${timeOf(since!)}`) : ends != null ? (timeUp ? "time’s up" : `${calm(ends, now)} left`) : null,
           ]
             .filter(Boolean)
-            .join(" · ")}
+            .join(" · ")
+            .replace(/^./, (c) => c.toUpperCase())}
           until={until}
           note={!mine && until < 0 && game.you ? "Your team is full" : null}
           last={lastLine ? { face: lastPick?.castawayId ? (faces.get(lastPick.castawayId) ?? null) : null, words: lastLine } : null}
@@ -1064,7 +1066,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           ) : (
             <>
               <span className="flex-1">
-                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
+                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "Your turn"}</small>
                 <b className="text-base">{view === "board" ? "Tap" : "Choose"} a {sport ? "player" : show.words.person.toLowerCase()}</b>
               </span>
               {/* On Picks or Queue there's nobody to tap: the way to them (the check). */}

@@ -7,15 +7,17 @@ import type { ShowData } from "../screens/show-space";
 import type { Lab } from "./tonight/data";
 import { ArtField, GlassBar, MarkDoor } from "./tonight/parts";
 import { markWords } from "./tonight/words";
-import { season } from "./every/pieces";
+import { season, useCastView } from "./every/pieces";
 import { FitLine } from "../ui/fit-line";
 
 export function CastHeader({ show, lab, back, menu, chip, line }: { show: ShowData; lab: Lab | null; back: { label: string; onClick: () => void }; menu?: ReactNode; chip?: ReactNode; line?: ReactNode }) {
   const people = show.words.people.toLowerCase();
   const all = lab?.cast.length ?? 0;
   const left = lab?.stillIn.length ?? 0;
-  // Everybody's still in, or it's over: how many there are. Nobody known yet: who they'll be.
-  const big = !all ? `The ${people}` : lab!.stage !== "complete" && left < all ? `${left} left` : `${all} ${people}`;
+  const [view] = useCastView(show.header!.seasonId);
+  const counted = !!show.episodes?.episodes.some((e) => e.status === "seen");
+  // What's under it, in its own words. Everybody's still in, or it's over: how many there are. Nobody known yet: who they'll be.
+  const big = !all ? `The ${people}` : view === "stats" && counted ? "Who’s done the most" : lab!.stage !== "complete" && left < all ? `${left} of ${all} still in` : `${all} ${people}`;
   const at = show.seenThrough == null ? "Results as they come" : markWords(show.seenThrough, show.latestAired, show.header!.episodeCount ?? 0);
   return (
     <ArtField show={show} wash="side" className="nd-showbar pb-2">
@@ -31,7 +33,7 @@ export function CastHeader({ show, lab, back, menu, chip, line }: { show: ShowDa
                 {big}
               </FitLine>
             </h1>
-            {show.readOnly ? (
+            {!all ? null : show.readOnly ? (
               <p className="type-row flex min-h-11 items-center text-white/85">{at}</p>
             ) : (
               <span data-cast-where className="block">

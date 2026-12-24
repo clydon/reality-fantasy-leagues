@@ -19,6 +19,10 @@ test("the plate's line: what's left, else what's true, never All set over a pick
   assert.equal(say(row({ locked: true }), row({ kind: "none" })), "Nothing went in for Pool Party");
   assert.equal(say(row({ locked: true }), row({ kind: "lineup", locked: true, name: "Rivals" })), "Nothing went in for 2 games");
   assert.equal(say(row({ kind: "none" })), "Nothing to do");
+  // Behind, this week shut and a later one still open: nothing to do once it's in, one to set until it is.
+  const later = (must) => row({ kind: "lineup", faces: [riley], locked: true, ahead: { words: "Ep 5’s lineup", must, verb: "Set", at: null } });
+  assert.equal(say(later(false)), "Nothing to do");
+  assert.equal(say(later(true)), "1 to set");
 });
 
 test("questions, bets, calls and a twist are on the list for their episode", () => {

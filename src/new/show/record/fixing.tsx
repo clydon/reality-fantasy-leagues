@@ -6,7 +6,7 @@
 // it's fixed, never yellow.
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { create } from "zustand";
-import { ExternalLink, PencilLine, Plus, X } from "lucide-react";
+import { ExternalLink, Plus, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "@/new/ui/motion";
 import { chatLink } from "@/lib/ai-brief";
 import { resultFixes, useAfterResults, type FixView, type OpinionView } from "../../data";
@@ -40,9 +40,9 @@ export function FixButton() {
     return () => window.removeEventListener("keydown", key);
   }, [on, setOn]);
   return (
-    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press type-row flex h-11 min-w-[78px] flex-none items-center justify-center gap-1.5 rounded-[3px] border font-bold ${on ? "border-white bg-white px-3 text-background" : "border-white/45 bg-[rgba(16,14,21,.6)] pl-2.5 pr-3.5 text-white"}`}>
-      {!on && <PencilLine className="size-[18px]" aria-hidden />}
-      {on ? "Done" : "Fix"}
+    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press flex h-11 flex-none items-center justify-center ${on ? "type-row min-w-[78px] rounded-[3px] bg-white px-3 font-bold text-background" : "type-small font-semibold text-white/85 underline decoration-white/40 underline-offset-4"}`}>
+      {/* Asked, not told: "Fix" beside a title read as the episode being broken. */}
+      {on ? "Done" : "Something wrong?"}
     </button>
   );
 }

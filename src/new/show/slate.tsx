@@ -20,7 +20,7 @@ function SlateMark({ state, count, when }: { state: StepState; count?: string | 
     return (
       <span className="flex flex-none items-center gap-2 text-detail font-bold tabular-nums text-plate-muted">
         {count}
-        <span className="nd-stamp grid size-6 place-items-center rounded-[3px] bg-plate-foreground text-plate" aria-label="In">
+        <span className="nd-slate-stamp grid size-6 place-items-center rounded-[3px] bg-plate-foreground text-plate" aria-label="In">
           <Check className="size-4" strokeWidth={3} aria-hidden />
         </span>
       </span>

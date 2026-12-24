@@ -149,7 +149,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.locator("[data-draft-start]").click();
     await page.locator("[data-ticker]").waitFor();
     check(/riley picks first/i.test(await page.locator("[data-ticker]").innerText()), "started: the ticker says riley picks first");
-    check(/riley.s up/i.test(await page.locator("[data-clock]").innerText()), "whose turn it is, first: riley's up");
+    check(/riley.s turn/i.test(await page.locator("[data-clock]").innerText()), "whose turn it is, first: riley's");
     check((await changes("outlast")).some((c) => c.text === "Started the draft"), "Start is a line in Recent changes");
 
     await page.locator("[data-pick-for]").click();
@@ -234,7 +234,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const rp = rb.page;
     await rp.goto(`${BASE}/show/${sid}/draft?game=${L.outlast}`, { waitUntil: "networkidle" });
     await rp.locator('[data-clock="away"]').waitFor();
-    check(/sam.s up/i.test(await rp.locator("[data-clock]").innerText()) && /time.s up/i.test(await rp.locator("[data-clock]").innerText()), "riley (a Game admin) sees: sam's up, time's up");
+    check(/sam.s turn/i.test(await rp.locator("[data-clock]").innerText()) && /time.s up/i.test(await rp.locator("[data-clock]").innerText()), "riley (a Game admin) sees: sam's turn, time's up");
     check(await rp.locator("[data-nudge]").isVisible(), "with Nudge and Pick for sam");
     await shot(rp, "06-riley-nudge");
     await fits(rp, "the room, for whoever runs it");

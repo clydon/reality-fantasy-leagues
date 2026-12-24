@@ -92,9 +92,10 @@ export function Ladder({
             className={`flex min-h-[60px] min-w-0 flex-1 items-center gap-3 py-1.5 pl-2 text-left ${can ? "nd-press" : ""}`}
           >
             {box}
+            {/* Who's there, then which one it is: the faces are what's looked for. With nobody on it, only which. */}
             <span className="min-w-0 flex-1">
-              <b className={`type-row block leading-snug ${n <= seen ? "" : "text-foreground/85"}`}>{title}</b>
-              <small className={`type-small block ${names ? "text-foreground/85" : "text-muted-foreground"}`}>{names ?? line}</small>
+              <b className={`type-row block leading-snug ${names ? "" : "font-normal"} ${n <= seen || names ? "" : "text-foreground/85"}`}>{names ?? title}</b>
+              {(names || line) && <small className="type-small block text-pretty text-muted-foreground">{names ? [title, n === aired && n > 0 ? "the latest" : line].filter(Boolean).join(n === aired ? ", " : " · ") : line}</small>}
             </span>
           </Row>
           {here.length > 0 &&
@@ -152,8 +153,8 @@ export function Ladder({
         const can = !!onChange && (!fixed || (n >= named && n <= upTo && upTo > named));
         return row(
           n,
-          title ?? (outs.length ? `${outs.map((c) => calledOf(c)).join(" and ")} left` : (day ?? nameOf(s, n))),
-          fixed && n > upTo && n > named ? "Results aren’t in yet" : ((title || outs.length ? day : null) ?? nameOf(s, n)),
+          nameOf(s, n),
+          fixed && n > upTo && n > named ? "Results aren’t in yet" : (title ?? (outs.length ? `${outs.map((c) => calledOf(c)).join(" and ")} left` : day)),
           <Box n={n} mine={n === seen} seen={n <= seen} photo={outs[0]?.photo ?? null} name={outs[0]?.name} />,
           can
         );
@@ -161,7 +162,10 @@ export function Ladder({
       {(toAir || more > 0) && (
         <div data-ledger-next={toAir?.number} className="flex min-h-[52px] items-center gap-3 border-t border-border py-1.5 pl-2 text-muted-foreground">
           <span className="type-num w-11 flex-none text-center text-num">{toAir?.number ?? ""}</span>
-          <span className="type-row min-w-0 flex-1 font-normal">{[toAir ? (dayOf(toAir.airAt) ?? "Date to come") : null, more > 0 ? `${toAir ? "then " : ""}${more} more to come` : null].filter(Boolean).join(", ")}</span>
+          <span className="min-w-0 flex-1">
+            {toAir && <span className="type-row block font-normal">{nameOf(s, toAir.number)}</span>}
+            <small className="type-small block">{[toAir ? (dayOf(toAir.airAt) ?? "Date to come") : null, more > 0 ? `${toAir ? "then " : ""}${more} more` : null].filter(Boolean).join(", ")}</small>
+          </span>
         </div>
       )}
     </div>
