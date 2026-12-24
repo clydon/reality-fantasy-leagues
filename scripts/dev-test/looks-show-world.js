@@ -16,6 +16,10 @@
 //       --keep: the Survivor couch is up already (episodes-lab-world.js --stage=after); only the other shows are made again
 //   BASE=http://localhost:3151 node scripts/dev-test/episodes-lab-shots.js --set=looks-partway --who=sam --world=.ui-atlas/looks/world-crew.json
 //   TRY_HOST=localhost TRY_CLOCK=.ui-atlas/ti/clock.json bash scripts/server/try-release.sh up <package> 3151
+//   node scripts/dev-test/looks-show-world.js finished --source=restore_<...>
+//       in place of all of it, Survivor 51 over (tonight-lab-world.js --stage=complete): its five games finished, the season ended at its real
+//       last episode, and Survivor 52 to come, so there's something to run them back on. To keep the other shows up beside it, give it a
+//       database of its own (AUTH_DATABASE_URL=... in front; try-release.sh's TRY_DB=restore_<name> serves it) and its own clock file.
 //   node scripts/dev-test/looks-show-world.js down
 //
 // Reads only a show's own tables from --source (real-season.js), never a person's. Refuses a crew season with a result past Ep 4: nobody on this
@@ -45,11 +49,12 @@ const SHOWS = {
 };
 
 (async () => {
-  if (!["up", "down"].includes(args[0])) throw new Error("up or down");
+  if (!["up", "finished", "down"].includes(args[0])) throw new Error("up, finished or down");
   const lab = (...a) => execFileSync(process.execPath, a, { stdio: "inherit" });
   if (args[0] === "down") return lab(path.join(__dirname, "tonight-lab-world.js"), "down");
   const source = arg("source", null);
   if (!source) throw new Error("--source=restore_<name>");
+  if (args[0] === "finished") return finished(lab, source);
   if (!args.includes("--keep")) lab(path.join(__dirname, "episodes-lab-world.js"), "up", "--stage=after", `--source=${source}`);
   // The rest is written on the world's clock too.
   process.env.GYS_CLOCK_FILE = path.join(".ui-atlas", "ti", "clock.json");
@@ -102,6 +107,23 @@ const SHOWS = {
   process.exit(1);
 });
 
+/** Survivor 51 as it ended, and the next season listed. */
+async function finished(lab, source) {
+  lab(path.join(__dirname, "tonight-lab-world.js"), "up", "--stage=complete", `--source=${source}`);
+  const pool = new Pool({ connectionString: DB });
+  try {
+    const { rows } = await pool.query("SELECT ss.id, ss.show_id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'zt-nd-survivor' AND ss.season_number = 51");
+    const last = (await pool.query("SELECT max(episode_number) AS n FROM season_decisions WHERE season_id = $1 AND status = 'accepted'", [rows[0].id])).rows[0].n;
+    await pool.query("UPDATE show_seasons SET episode_count = $2, status = 'completed' WHERE id = $1", [rows[0].id, last]);
+    await pool.query("DELETE FROM season_episodes WHERE season_id = $1 AND number > $2", [rows[0].id, last]);
+    await pool.query("INSERT INTO show_seasons (show_id, season_number, status, episode_count, premiere_date) VALUES ($1, 52, 'upcoming', $2, '2027-02-24') ON CONFLICT DO NOTHING", [rows[0].show_id, last]);
+    await pool.query("UPDATE shows SET name = regexp_replace(name, '^ZT ', '') WHERE slug LIKE 'zt-nd-%'");
+    console.log(`[looks-show-world] finished: Survivor 51 ended with Episode ${last}, 52 to come; .ui-atlas/ti/world.json`);
+  } finally {
+    await pool.end();
+  }
+}
+
 /** Two games on the crew: everybody may have anybody, five each, by hand so the four don't hold the same five. The season's own accepted moments score. */
 async function crewGames(pool, { seasonId, format, users, couchId, through, seen, episodes }) {
   const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
@@ -114,6 +136,7 @@ async function crewGames(pool, { seasonId, format, users, couchId, through, seen
   const book = (await pool.query("SELECT data FROM show_formats WHERE id = $1", [format])).rows[0].data;
   const [showSlug] = (await pool.query("SELECT s.slug, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId])).rows;
   const people = ["alex", "riley", "jordan", "sam"];
+  const Cap = (w) => w[0].toUpperCase() + w.slice(1);
   const HOLD = { alex: [0, 1, 3, 5, 7], riley: [1, 2, 4, 6, 8], jordan: [0, 2, 3, 6, 9], sam: [1, 3, 4, 5, 8] };
   const ids = [];
   for (const [slug, name, base] of [["zt-nd-crew-league", "Charter League", "fantasy"], ["zt-nd-crew-cup", "Galley Cup", "bestball"]]) {
@@ -122,7 +145,7 @@ async function crewGames(pool, { seasonId, format, users, couchId, through, seen
         buildDemoState(
           {
             id: "zt-nd", showId: showSlug.slug, showName: "ZT Below Deck", seasonName: "ZT Below Deck 13", episodeCount: episodes, scoringEvents: [],
-            players: people.map((key) => ({ key, name: key, color: "#888" })),
+            players: people.map((key) => ({ key, name: Cap(key), color: "#888" })),
             // (Nobody leaves: they'd go after the last one.)
             castaways: cast.map((c, i) => ({ key: `k${i}`, name: c.name, placement: i + 1, photoUrl: c.photo_url, groupKey: null, exitEpisode: 99, exitMethod: "" })),
           },
@@ -135,7 +158,7 @@ async function crewGames(pool, { seasonId, format, users, couchId, through, seen
     const eventPoints = Object.fromEntries((book.events ?? []).map((e) => [e.id, e.defaultPoints ?? 0]));
     Object.assign(state.settings, { showId: showSlug.slug, showFormat: format, showFormatData: { ...book, id: format }, wikiSeason: showSlug.season_number, ownershipMode: "shared", eventPoints });
     S.migrateLeagueState(state);
-    const pid = (who) => state.players.find((p) => p.name === who).id;
+    const pid = (who) => state.players.find((p) => p.name === Cap(who)).id;
     state.castaways.forEach((c, i) => {
       c.ownerIds = people.filter((w) => HOLD[w].includes(i)).map(pid);
       c.seasonCastId = cast[i].id;
