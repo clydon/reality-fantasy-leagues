@@ -81,7 +81,7 @@ Thien An Nguyen on the desk. [M · redesign]
 **840 to 849. Should each of these screens exist, and where?** (2026-12-23; [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) has the verdicts, how often each is opened, and the reasons; drawn: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj). **Answered December 23:** 843 and 846 yes, 841 yes to its aim; **840, 842, 844, 845 and 847 not picked on 2026-12-23** ("I'm not sold on more drastic changes") and still open: bring one back when something new speaks for it (the page has changed, somebody trips over it, a neighbouring piece makes it cheap).
 - **840. (Not picked on 2026-12-23.) Tonight stops at last time:** what's under the recap card is whole on Episodes and Castaways; trivia to Games; one row for the talk (the talk round's). [M · redesign]
 - **841. (Yes to the aim: Josie's "what to do, what's due, and where to go"; branch `games-due`.) A show's Games tab is a line a game,** the one that needs you open; three or fewer stay cards; "Quick ones for Episode 9" unfolded. Takes PERSONA-PASS 16. [M · redesign]
-- **842. (Not picked on 2026-12-23.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Where everyone is are one sheet. Takes PERSONA-PASS 20. [M · redesign]
+- **842. (Not picked on 2026-12-23.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Who's seen what are one sheet. Takes PERSONA-PASS 20. [M · redesign]
 - **843. (Yes, "especially 4 for consistency and predictability"; **built 2026-12-23 on `one-face`**, live once the user has looked at it: https://claude.ai/artifact/LGLHgc6xC9XBLRPELEdJ22; the five shows drawn: https://claude.ai/artifact/Vj4oCnfpTR6iQEQ7hUaChq; the first: https://claude.ai/artifact/HPkW364WLvwMoh4MaZyQJX, [one-face.md](design-round/one-face.md).) A face opens the same card everywhere,** opened on what was tapped; an athlete's too, with their position's line. Takes PERSONA-PASS 15 and 21. [L · redesign]
   - **Left over from it:** (a) The Amazing Race 39 is on the site as 26 people where its rulebook has 13 teams of two (`cast.unit: "pairs"`): each a row like "Erin & Javi" with both in `bio.two`, and the card, the wall and every list show the two of them. [S · the library's import]
   - (b) A race keeps who came first and last each leg, not everybody's place. With the whole order kept (`decides: "fullOrder"`), the card counts "Place each leg" (`castCard`'s `places`, drawn and tested, nothing gives it yet). [M · results]
@@ -234,6 +234,10 @@ release, while about 19 cards were made. Two causes:
   Each change was a change to every game still to play, so to every season with one that week and every card on it. It never showed on a copy because ESPN hadn't happened to change while anyone watched. **Mended:** a line whose numbers haven't moved stays as it was kept (sports/matchup.ts `storeEvents`; check-finals.js proves it by the
   season's version). The hourly job needs it as much as the server: it goes live there with the push to master. **Close this once a morning's first Home and the night's `moved` lines are clean.**
 
+  **The morning of December 24, not clean:** the lines are (none all night, then rosters and finals, never `slates`), and nobody had anything to make at the switch to a release (890 worked). But the first Home, at 10:30 AM, 55 minutes after release 5.12, took about 10 s: 5 of its 35 cards and 7 of the couch page's 41 were
+  to make, "its season moved" (home 6.3 s, 5.2 of it those; the couch's page 6.6). A minute and a half later the same two took 0.33 and 0.38. A season had moved while nobody was on, by the library's import (9:38 to 9:41) or the hourly job, and whoever looks first pays. **Next:** the server makes a card again in the quiet, a
+  minute or two after whatever moved it; the sports part joins the warm-up beside a release (19 of 19 to make: "no such part", 3.8 s); an import puts out only the cards of seasons it changed for somebody. The bar: well under 2 s.
+
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
 
@@ -248,8 +252,11 @@ where it is (Help, under your picture). **Already gone from the code:** "Nothing
 draft points stood 3 low). A team game somebody plays on is read again by the first hourly job past half an hour and past an hour and a half (finals.ts `SOON_MS`), then a day later as before. A mend reaches people as one always has: the tables follow, and nobody's sent
 anything, so somebody holding the score hears nothing. The job runs GitHub's copy of the code, so it starts with the push to master, not the release. Whoever won is still told at the final, and a close one can still turn over within the two hours after.
 
-**747. A few checks still ask for what's gone** (2026-12-23): check-new-shell.js looks for a show's poster on a couch's Home (posters are for somebody on their own now); check-small-print.js's signed-out half looks for the new front page, which
-is switched off. [XS, with the new Home] And check-sports-finals.js's "the desk's Inbox lists it" fails by itself since December: the Inbox looks back 30 days, and the NFL week it plays (9) is older than that. [XS]
+**747. A few checks still ask for what's gone** (2026-12-23; most mended 2026-12-24 on branch `lean`). **Mended:** check-new-shell.js (its last edits not run yet), check-make-game.js (it goes in by the matchup's own door; passes), check-auction-sport.js (it
+tapped twice in half a second, which counts as one tap; passes), check-sports-finals.js's Inbox line (not run yet), and check-small-print.js on master. **Left, failing alike on 5.9:** check-flashes.js's `hub-show` (a poster on a couch's Home) and the loading words it counts as a flash on Home and
+Settings; check-every-screen.js's `welcome`, `welcome-guide-end`, `games-your-moves`, `reveal-sam` and `toast-quiet`. **Not known yet whether it's the check or the app** (first run in a while, on a loaded PC, server and code the same as 5.9's): check-seen-already.js (the start screen's X, and Undo after
+"I've already seen it", which stayed on `?page=reveal`), check-call-prompts.js (three first answers at once: one got a 409), check-midgame-people.js (10 calls of 11), check-sport-live.js's `way in`. Run each on a quiet PC before mending. [S]
+**The hourly job goes red once a day, at 4:14 AM:** its sweep of the old live-preview server (reminders-waivers.yml) gets a 402, Vercel being paused. Everything before it has run. Take the step out, or let it fail quietly. [XS]
 
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
@@ -261,10 +268,10 @@ Level: Home 4.2 to 4.5, Tonight 4.5 to 4.6, a show's Games 3.6 to 3.3, the Games
 now brings the couch's games and an invite link too. Ask for the link when somebody goes to send it. The old design's code going should take the script down. A matchup and the Schedule weren't measured (they go on asking, so never stood still). [S]
 **Weighed (2026-12-23, `page-scripts.js`):** the old design going does it. The game's page is 1,871 KB on 4.4, 2,029 on 5.5 and 1,906 with the old design out (a matchup 1,864, 1,957 and 1,835). The couch's games and the link are asked for only where Send it to someone is on the page: by whoever
 is alone in a game, the person this was timed as among them. Time it once more once the old design is out.
+**The next look** (2026-12-24): the script is 1,507 KB on `lean`, under 4.4's 1,871, but the page hasn't been timed again: `page-speed.js` on two copies of a backup needs a quiet PC.
 
-**883. Every signed-in page brings 1.5 MB of script it mostly isn't using** (2026-12-23, `page-scripts.js`, on the package with the old design out). Of a page's 1.9 MB (zipped), its own part is about 90 KB; 1,477 are the signed-in layout's (`(in)/layout.tsx`): twelve sheets nobody has opened, Start a game,
-a sport's live view and the game engine with them. On a phone that's kept nothing it's most of the wait before anything is drawn. Bring each sheet once the page is quiet, or as it's opened. What opens one (`openCouchSheet` and the like) sits in the sheet's own file, so each wants splitting in two first; do the largest
-first and weigh after each. After the old design is out: the same files. [M · one sheet at a time]
+~~**883. Every signed-in page brings 1.5 MB of script it mostly isn't using**~~ **done** (2026-12-24, branch `lean`; docs/PLAN-speed.md, step 10): Home 1,933 KB to 1,450, a game's page 1,930 to 1,507, a matchup 1,858 to 1,374, a show's tabs 1,843 to 1,570. Start a game, a sport's live view, Make a game,
+a game's settings and a show's watch along come once the page is quiet, or as they're opened (`check-later.js`). Left: the game rules' schema and words, 310 KB before zipping, on every page. [S]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
@@ -564,7 +571,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - "6 replacements due 8 PM tonight · See who" opens the game's settings, not the six who owe one. The job carries how many, not who: it needs their names from backstage.ts (the speed lane's), then a list. [S · looked at in part 21]
   - The order in Draft settings is faces with no names; the page behind it has both. [XS]
   - (Done, part 21.) A large phone text (200%) still cuts what a full-width button says. One given its own height (`h-12`) still does. [XS]
-  - Where everyone is says "Watching Episode 6 now" for anyone whose watch along is open, before it airs too; Tonight waits for it to be out. The fixture put them there; a real one can be early by minutes. [XS]
+  - Who's seen what says "Watching Episode 6 now" for anyone whose watch along is open, before it airs too; Tonight waits for it to be out. The fixture put them there; a real one can be early by minutes. [XS]
   - A cut after a night nobody went home, set to skip it: the next one is still said for its own window. The engine agrees. Not shot. [XS]
   - Not shot: twelve on a couch where several watch together (one clock for all of them); more than twelve.
 - **Part 19 done (session 69): the twist as a move, timed drafts, level places, one person in a game, and light, 320 px and 200% text on the cards and the page** (decisions.md "Lane 7, part 19"; no cell of the
@@ -1885,7 +1892,7 @@ shown (617). Left, none blocking release 2:
   tap your castaway, tap a face) had nothing to tap. Those steps are marked `player` and skipped where the Join tab shows; alex takes
   21 of 21, casey 15 with 6 skipped and none failing. h all 12; route l can't run in this lane's world (its season is
   undefined: "/show/undefined/tonight"), so it needs its world brought up before it checks anything.
-- **Ways to play it on a sport's tile** and on a Run it back game (617's last item): still not shown; decide once a sport's catalog is
+- **Ways to play it on a sport's tile** and on a Play it again game (617's last item): still not shown; decide once a sport's catalog is
   cut.
 [gallery follow-ups · redesign, release 2]
 
@@ -1908,7 +1915,7 @@ play it, Find a game by name, Call the finale early (engine, words, Start a game
   first), so the sentence reads "before the last three episodes" on a game of three. Say "before it starts" when the lock is the
   game's first (describe.js knows the span, not the finale; the gallery's input does).
 - **The nudge's frame** hid under the tab bar in an element shot (gallery-pass-shots.js now centres it; reshoot).
-- **Ways to play it on a sport's tile** and on a Run it back game: not shown (sports keep their own catalog; again opens as it
+- **Ways to play it on a sport's tile** and on a Play it again game: not shown (sports keep their own catalog; again opens as it
   was). Decide whether a sport's tiles get the same once its catalog is cut.
 
 **616. Busy buttons: what's left after the main flows** (the redesign lane, session 45, 2026-12-21; decisions.md "Busy buttons"; the
@@ -3389,6 +3396,16 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **910** The watch along's Stats tab shows both teams' season averages before kickoff to somebody who holds scores, where the matchup's own page holds the same numbers. Hold them there too. [S · spoilers]
 - **911** The options sheet of a season with one game can't say that its team's season has a Scores switch of its own. [XS · words]
 
+### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 926; 912 to 919 are the coming-back lane's)
+
+- **920** Ten people picking on one game in the same second wait on each other for good, and with them everything else that needs the database: `sports/calls.ts`, `asks.ts` and `own.ts` each hold a connection while they wait their turn and then ask for a second one, and there are ten in all. Nobody's near ten today. The week's picks had the same and wait outside now (`sports/week-picks.ts`): do the same for the three, and look at every other `pg_advisory_lock` that asks the pool for more inside it. Before any room or public game with many people. [S · server]
+- **921** New Blood has four people out twice, once in the wrong episode. Right: two in Episode 2 and two in Episode 4 (names in the library's notes, never here). A desk correction, or its library file. [XS · data]
+- **922** What a league's Games tab still wants: an off-season that's more than one line over an empty page; the big days by name (Christmas, the Super Bowl, a series between two teams); a watch along with a game on it as a card in the three places the design gives it. With 899 and 900. [S · design]
+- **923** is part of 742 (what a show library import puts out, and the sports part of Home after a restart; branch `quiet-cards`).
+- **924** The terms page is a stand-in that says so (`src/app/(new)/terms/page.tsx`). It wants real words before anybody pays or plays from outside the couch, with the small print's (who we aren't, whose pictures they are). [S · words, waits on the user]
+- **925** Somebody with a week's Pick'em and a one-game pick on the same matchup sees one or the other on its Schedule card by chance: `myGames` in `src/lib/server/sports/mine.ts` reads with no ORDER BY. The week's sheet should win. [XS · server]
+- **926** A team's logo that's still on its way leaves nothing in its place on a league's Games tab: a week's games and you-and-a-friend show a tick on an empty square, and a wrong pick (greyed, no tick) looks like no pick at all. The team's letters on its color until the picture's there, as TeamMark has elsewhere. [XS · look]
+
 ### What the readers' test found (2026-12-24; 891 to 893)
 
 - **891** A source counts somebody as at Tribal who wasn't. `src/lib/game/sources/wiki-survivor.js` reads the wikis' "Immune" and "None" in the vote table as being there, and `survivor-r.js` counts any row in its vote table, so in Survivor 51 Episode 11 three sources "agree" that Devin, sent back to camp before the vote, was safe at Tribal with no votes against (worth a point by the show's rules). Take "was there" only from a vote cast, a vote received, or a page that says so; else it's unknown. A test with that episode's own tables. [S · results]
@@ -3401,6 +3418,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
   people's first looks before it's live ([DEPLOY.md](DEPLOY.md), "What the release does", step 3; src/lib/server/ahead.ts). On this PC, both held to the server's size, the first Home asked for the moment the new release answered: **30.9 s without it, 7.2 with it**, 32 of 35 cards to make and none. Of those 7.2, Home's own work is 2.4:
   the rest is the new server loading its code for the first time, which nothing here touches. [Next, if it's still felt: it loads its own code before Caddy sends it anyone. S]
 
+### A league's Games tab: found on the way (899 to 901; 2026-12-24, branch `league-games`; docs/design-round/league-games-spec.md, 9)
+
+- **899** A football game picked twice, alone and on the week's sheet, counts twice in Your picks and on a friend's own page (`src/new/sports/results.tsx:126 to 137`). Help me choose's record (`src/lib/server/sports/pick-record.ts`) counts it once, but takes the two as equals and counts a quarter's "Who wins" as the game's: on the user's couch it says 7 of 12 and 10 of 19 where it's 9 of 15 and 10 of 18. Have both count as `src/lib/sports/couch-picks.ts` does: a game once, the week's sheet over a single, the whole game's winner alone. [S · with the table]
+- **900** Joining one game on one matchup puts a team's whole season on your list of what you watch: the game is made on that team's season, and `couch-joins.ts:839` follows it (`follows.ts:19` followLeagueProgress; its row's `following` is on by default). That's the eighteen "shows" the user saw on a friend's list. Keep the mark and leave `following` off for a sport joined that way; settle what to do about the rows there already. [S · server; ask before touching anybody's list]
+- **901** The scoring lab's still page can't be built since 5.7: `new.css` opens with an `@import` (`src/app/(new)/new.css:3`) that isn't found from `globals.css`'s folder, where `scripts/dev-test/scoring-lab-static.js` compiles the two together. `league-games-static.js` takes the line out; do the same. [S · a check]
+
 ### Talk as one conversation (2026-12-23, branch `talk-round`; 850 to 859)
 
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
@@ -3409,7 +3432,7 @@ server `scripts/dev-test/talk-lab-static.js`.
 - **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be released; 3 too (the episode's page with what was said on it, Tonight's one card), waiting for the user's look; 4 is next: the one Chat, then answering, the notes. [L]
 - **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
 - **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
-- **859** (the watch along's: watch-along.tsx) Two places where what arrives a moment late moves a button from under a thumb: the start (who's here and what locks come in over Streaming and Join live), and "Your clock" (its question about ads comes in, and Set moves up). check-new-watch-along.js misses the start about one time in five and taps again; a person would too. Hold their places from the start. And while an episode is on air, a night planned for an earlier one isn't on Tonight (tonight.tsx NextEpisode). [S]
+- **859** (tonight.tsx NextEpisode) While an episode is on air, a night planned for an earlier one isn't on Tonight. (The rest of 859, buttons moving on the watch along's start and on Your clock as late reads came in, is fixed on `lost-signal`: the ways in stand at the phone's foot, check-start-still.js.) [S]
 - **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
 - **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
 - **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]

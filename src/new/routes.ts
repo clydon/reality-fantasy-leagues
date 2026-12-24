@@ -31,7 +31,7 @@
 // "/" is Home or the front page (next.config.ts), and the older design's addresses go to these (src/lib/old-addresses.ts).
 
 /** The first parts of the app's own addresses. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/reset-password"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/terms", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -92,6 +92,8 @@ export const paths = {
   matchup: (league: string, event: string) => `/league/${league}/game/${encodeURIComponent(event)}`,
   /** The Games tab at one game's table, on an episode (Weekly Lineup's view of it): a game's line on Tonight or an episode page. */
   game: (seasonId: string, leagueId: string, ep?: number | null) => `/show/${seasonId}/games?game=${encodeURIComponent(leagueId)}${ep ? `&ep=${ep}` : ""}`,
+  /** A game's Scoring page, over the game. */
+  scoring: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}?page=scoring&game=${leagueId}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */
   watch: (seasonId: string, ep?: number | null, plan?: string | null) => `/show/${seasonId}/tonight?page=watch${ep ? `&ep=${ep}` : ""}${plan ? `&plan=${plan}` : ""}`,
   /** The show's Tonight with the reveal of episode `ep` open (reveal.tsx reads a link's `ep` first): from anywhere on the show. It asks
@@ -134,6 +136,8 @@ export const paths = {
   join: (code: string) => `/join/${code}`,
   /** What this is, and where its pictures and scores come from: open to anyone. In the app the same page is behind Help. */
   about: "/about",
+  /** The terms, open to anyone: a stand-in until they're written. */
+  terms: "/terms",
   /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */
   joinGame: (code: string, leagueId: string) => `/join/${code}?game=${leagueId}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,

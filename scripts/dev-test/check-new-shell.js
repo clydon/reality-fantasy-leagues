@@ -119,11 +119,10 @@ function recordTransitions() {
     check(new URL(page.url()).pathname === "/home", `"/" goes to /home`, page.url());
 
     // ---- the hub ----
-    // The show's card on Your shows: the link holding its art (Up next and the status line link there too, and since step 11
-    // the guide's card for its next episode).
-    const card = page.locator(`[data-poster="${sid}"] a[href="/show/${sid}/tonight"]:has([data-art])`);
+    // Up next's card, the way in from a couch's Home (the posters are for somebody on their own).
+    const card = page.locator(`[data-upnext] a[data-upnext-open][href^="/show/${sid}"]`);
     await card.first().waitFor({ timeout: 30_000 });
-    check((await card.count()) === 1, "the hub lists the couch's show once, as a card");
+    check((await card.count()) === 1, "the couch's show is Up next, once");
     check((await page.locator("[data-you-door]").count()) === 1 && (await page.locator("[data-gear]").count()) === 0, "one door to everything about you: your picture, no gear");
     await page.evaluate(() => (window.__vt.length = 0));
     await snap("home");
@@ -147,9 +146,8 @@ function recordTransitions() {
       check(vts.length === 0, "hub → show: the Tune in bumper, the page swapping under it with no view transition", JSON.stringify(vts));
     }
     await page.getByRole("heading", { level: 1 }).first().waitFor();
-    // "in 3 days" by the database's date (the fixture's), "in 4" by the browser's once it's past midnight UTC.
-    check(await page.getByText(/^Ep 6 · in \d days$/).first().isVisible(), "the show bar's calm clock: Ep 6 · in N days");
-    const tabs = (await page.locator("nav[aria-label=Show] a").allTextContents()).map((t) => t.replace(/\d+$/, ""));
+    check(await page.getByText(/^Ep 6 · \w{3} \d+(:\d\d)? [AP]M/).first().isVisible(), "the next episode and when: Ep 6 · its day and time");
+    const tabs = (await page.locator("nav[aria-label=Show] a").allTextContents()).map((t) => t.replace(/\d+\D*$/, ""));
     // The people's tab takes the show's own word (show words): the fixture's show calls them Castaways.
     check(tabs.join(",") === "Tonight,Episodes,Games,Castaways,Chat", "five tabs on a couch's show", tabs.join(","));
     // The moves due in this show's games, as the home counts them (how many depends on the day the fixture runs, and
@@ -161,17 +159,18 @@ function recordTransitions() {
     const space = await (await page.request.get(`${BASE}/api/seasons/${sid}/space?couch=${fx.couchId}`)).json();
     const here = new Set(space.games.filter((g) => g.yourRole).map((g) => g.leagueId));
     const due = home.moves.filter((m) => here.has(m.leagueId)).length;
-    const badge = (await page.locator("nav[aria-label=Show] a", { hasText: "Tonight" }).innerText()).replace(/\s+/g, "");
-    check(due > 0 && badge === `Tonight${due}`, `Tonight's badge counts alex's ${due} moves due in this couch's games`, JSON.stringify(badge));
     await snap("tonight");
 
     // ---- tabs slide sideways ----
     await page.locator("nav[aria-label=Show] a", { hasText: "Episodes" }).click();
     await page.waitForURL(`**/show/${sid}/episodes`);
     await moved("Tonight → Episodes", "left", "nd-tabind");
-    // The tab's content can still be coming in once the move has played: wait for the chip, don't just look once.
-    const chip = await page.getByText("you're up to Ep 5").first().waitFor({ timeout: 8000 }).then(() => true, () => false);
-    check(chip, "the guard chip says where you are (Ep 5)");
+    // (Not said on Tonight itself, where they are.)
+    const badge = Number((await page.locator("nav[aria-label=Show] a", { hasText: "Tonight" }).textContent()).replace(/\D+/g, ""));
+    check(due > 0 && badge === due, `Tonight's badge counts alex's ${due} moves due in this couch's games`, badge);
+    // The tab's content can still be coming in once the move has played: wait for it, don't just look once.
+    const last = await page.getByRole("heading", { name: "Episode 5" }).first().waitFor({ timeout: 8000 }).then(() => true, () => false);
+    check(last, "Episodes opens on the last one alex has seen (5)");
     await snap("episodes");
     await page.locator("nav[aria-label=Show] a", { hasText: "Cast" }).click();
     await page.waitForURL(`**/show/${sid}/cast`);
@@ -251,6 +250,9 @@ function recordTransitions() {
     await page.goto(BASE + "/start/1", { waitUntil: "networkidle" });
     // First run (step 9 part 2) wants a show picked before Next.
     await page.locator("[data-show-wall] [data-pick]").first().click();
+    // One that's aired asks how far they are first; Next waits for that.
+    const far = page.locator("[data-how-far]");
+    if (await far.waitFor({ timeout: 4000 }).then(() => true, () => false)) await far.locator("button[data-far], [data-far-ok]").first().click();
     await page.locator("[data-next]").click();
     await page.waitForURL("**/start/2");
     await moved("first run 1 → 2", "push");

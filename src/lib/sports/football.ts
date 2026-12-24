@@ -199,24 +199,29 @@ export const FOOTBALL_LEADERS: SportLeaders = {
       label: "Scoring",
       cols: [perGame(FOOTBALL_STATS, TDS, { short: "TD/G", label: "Touchdowns a game" }), { id: "TD", short: "TD", label: "Touchdowns", of: TDS, better: "higher", digits: 0 }, GAMES],
       qualify: { of: TDS, n: 1, words: `a touchdown, ${RATE_GAMES}+ games` },
+      lead: { of: { GP: 1 }, a: 0.7 },
     },
     {
       key: "rushing",
       label: "Rushing",
       cols: [perGame(FOOTBALL_STATS, "RYDS", { short: "YDS/G", label: "Rushing yards a game" }), total(FOOTBALL_STATS, "RATT"), total(FOOTBALL_STATS, "RTD")],
       qualify: { of: { RATT: 1 }, n: 20, words: "at least 20 carries" },
+      // (The NFL's own bars for its leaders: 6.25 carries, 1.875 catches, 14 throws a game.)
+      lead: { of: { RATT: 1 }, a: 6.25 },
     },
     {
       key: "receiving",
       label: "Receiving",
       cols: [perGame(FOOTBALL_STATS, "RECYDS", { short: "YDS/G", label: "Receiving yards a game" }), total(FOOTBALL_STATS, "REC"), total(FOOTBALL_STATS, "RECTD")],
       qualify: { of: { REC: 1 }, n: 10, words: "at least 10 catches" },
+      lead: { of: { REC: 1 }, a: 1.875 },
     },
     {
       key: "passing",
       label: "Passing",
       cols: [perGame(FOOTBALL_STATS, "PYDS", { short: "YDS/G", label: "Passing yards a game" }), total(FOOTBALL_STATS, "PTD"), total(FOOTBALL_STATS, "INT")],
       qualify: { of: { PATT: 1 }, n: 50, words: "at least 50 throws" },
+      lead: { of: { PATT: 1 }, a: 14 },
     },
     {
       key: "defense",
@@ -231,6 +236,15 @@ export const FOOTBALL_LEADERS: SportLeaders = {
       qualify: { of: { FGA: 1 }, n: 5, words: "at least 5 kicks" },
     },
   ],
+  by: [
+    { key: "QB", label: "Quarterbacks", is: ["QB"], chip: "passing", say: "yards a game", whole: "passing yards a game" },
+    { key: "RB", label: "Running backs", is: ["RB", "FB", "HB"], chip: "rushing", say: "yards a game", whole: "rushing yards a game" },
+    { key: "WR", label: "Receivers", is: ["WR"], chip: "receiving", say: "yards a game", whole: "receiving yards a game" },
+    { key: "TE", label: "Tight ends", is: ["TE"], chip: "receiving", say: "yards a game", whole: "receiving yards a game" },
+    { key: "K", label: "Kickers", is: ["PK", "K"], chip: "kicking", say: "field goals" },
+    { key: "D", label: "Defense", is: ["DE", "DT", "NT", "DL", "EDGE", "LB", "OLB", "ILB", "MLB", "CB", "S", "SS", "FS", "DB"], chip: "defense", say: "tackles" },
+  ],
+  order: ["passing", "rushing", "receiving", "scoring", "defense", "kicking"],
 };
 
 const GROUPS: PositionGroup[] = [

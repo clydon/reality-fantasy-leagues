@@ -326,7 +326,7 @@ test("the Games tab's table: one shared place, the result on the view; the couch
   const r = rankingsOf([won, lost, versus], people, "ann", [], true);
   assert.deepEqual(r.h2h.map((h) => [h.userId, h.games]), [["bo", 1]], "only the game they played against each other");
   const t = trophiesOf([won, lost, versus], people, "ann");
-  // A versus game after a co-op one the couch won isn't anyone running it back (everyone "won" the co-op one).
+  // A versus game after a co-op one the couch won isn't anyone winning it again (everyone "won" the co-op one).
   assert.equal(t.plaques.find((x) => x.leagueId === "v").ranItBack, false);
   assert.ok(!t.records.some((x) => x.key === "ranItBack"));
   const plaque = (id) => t.plaques.find((p) => p.leagueId === id);

@@ -281,7 +281,7 @@ export async function planOptions(user: SessionUser, seasonId: string, couchIdIn
   };
 }
 
-/** "Wed 8:00 PM EDT", in the show's own zone (a refusal's words; a push says the reader's: push-events.ts readerClock). */
+/** "Wed 8:00 PM EDT", in the show's own zone (a refusal's words; a push says the reader's: push-events.ts readerWhen). */
 function clock(t: number, tz: string): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(t)).replace(", ", " ");
 }

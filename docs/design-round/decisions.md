@@ -1832,7 +1832,7 @@
   group is "Your team", not round 2's "On your own": every start is on the couch.
 - Also settled in the check, by the process's rules: starts are quiet rows on Games unless this week's is the plate; a rival's
   Start is a quiet text button; the focus ring, the marks' 11 px letters and the folds stay as the app has them elsewhere.
-- Rests on: docs/design-round/league-games-spec.md, -first-view.md, -shape.md, -check.md; docs/PLAN-sports-couch.md, B1 session 3.
+- Rests on: docs/design-round/league-games-spec-2026-11-22.md, league-games-first-view.md, -shape.md, -check.md; docs/PLAN-sports-couch.md, B1 session 3.
 
 ## 2026-11-22 · A league's Standings tab, with BACKLOG 254 (k) (sports-couch B1, session 4)
 - Decided by: Claude, on the user's "Continue" after B1 session 4's story https://claude.ai/artifact/9ydPz541VZbpKE5u8sZXvY, read as
@@ -6995,3 +6995,10 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - **Decided while planning, for the user to overrule:** a night you haven't seen says who and nothing else, not even that more has come; a line to everybody asks whether to wait for whoever's behind, only when somebody who shares where they are is; the app's guess at which show a line
   is about locks it and is never shown; "Show them anyway" goes, since a held night opens its episode.
 - The build: [PLAN-talk.md](../PLAN-talk.md).
+
+## 2026-12-24 · Two names: Play it again, Who's seen what
+
+- **"Run it back" is "Play it again"** (a finished game started again on the next season or the next stretch of this one: "Play it again on Survivor 52"), and **"Where everyone is" is "Who's seen what"** (the sheet with everybody on the
+  couch and how far each has watched). The looks pass proposed both; they go in with the user's yes to its four sets of pages (Dec 24, 9:13 AM), as the main session relayed it.
+- Changed everywhere they were said: the screens, what a screen reader says, the checks and tests, and the docs that say what the app has now. Files, functions and data attributes keep their names (`where-sheet.tsx`, `ranItBack`), and so do dated
+  records and the user's own words, so an older note may still use the first ones.

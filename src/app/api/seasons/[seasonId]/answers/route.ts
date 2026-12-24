@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { answerQuestions, gameQuestions } from "@/lib/server/answers";
 import { sportsFor } from "@/lib/server/sports";
+import { alsoElsewhere } from "@/lib/server/sports/week-picks";
 
 // A game's questions (step A4 of docs/PLAN-start-a-game-gpt.md; answers.ts), for one of your games on the season (`?league=`):
 //   GET   ?episode=n (optional, a past one's for how it went; else this week's): the questions, yours, how many have answered;
@@ -23,5 +24,9 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   const { seasonId } = await params;
   const user = await requireAuth(req);
   const body = (await req.json().catch(() => ({}))) as { episode?: unknown; answers?: unknown };
-  return NextResponse.json(await answerQuestions(user, seasonId, new URL(req.url).searchParams.get("league"), body, new Date(), sportsFor(req)));
+  const league = new URL(req.url).searchParams.get("league");
+  const said = await answerQuestions(user, seasonId, league, body, new Date(), sportsFor(req));
+  // Who wins a sport's game, said once: your other games on that couch that ask the same have it too (week-picks.ts). One that won't take it stays as it was.
+  if (said.questions.some((q) => q.answer === "side" && q.settle?.by === "final") && body.answers && typeof body.answers === "object") await alsoElsewhere(user, league!, body.answers as Record<string, unknown>).catch((e) => console.error("[picks] not carried over:", (e as Error).message));
+  return NextResponse.json(said);
 });

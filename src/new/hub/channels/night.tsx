@@ -8,7 +8,7 @@ import type { Watch } from "@/lib/hub/channels";
 import { hourOf } from "../../clock";
 import type { RedditComment } from "@/lib/server/reddit";
 import { useNightSaid, useNightThere } from "../../data";
-import { useNameCover, useRedditText } from "../../sports/live-view";
+import { useNameCover, useRedditText } from "../../ui/reddit-words";
 import { RedditBody } from "../../ui/live-chat";
 import type { NameCover } from "../../ui/name-cover";
 import { Sheet } from "../../ui/sheet";

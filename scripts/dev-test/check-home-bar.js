@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 // Dev-only: Home's top bar on narrow phones. The wordmark, the couch's name, Games, the bell and your picture (the one door to your settings) each
-// whole on the screen and none over another, on today's Home and the new one (Channels), for somebody on a couch and somebody on none.
+// whole on the screen and none over another, on the new Home and the older one, for somebody on a couch and somebody on none.
 //
 //   node --env-file=.env.local scripts/dev-test/check-home-bar.js [--who=zt_nd_alex] [--alone=zt_nd_casey] [--widths=320,360,375,390] [--out=<dir>]
 //
@@ -32,7 +32,7 @@ let bad = 0;
     if (!id) throw new Error(`nobody called ${who} here`);
     const was = await hubOf(id);
     try {
-      for (const hub of [null, "channels"]) {
+      for (const hub of [null, "today"]) {
         await setHub(id, hub);
         for (const w of arg("widths", "320,360,375,390").split(",").map(Number)) {
           const { page, close } = await open({ user: who, pass: "zt-pass-12345", width: w, height: 700, motion: "off", keep: true });
@@ -63,8 +63,8 @@ let bad = 0;
             got.couch?.[1] > got.games[0] && "Games is on the couch's name",
           ].filter(Boolean);
           if (wrong.length) bad++;
-          console.log(`${wrong.length ? "FAIL" : "PASS"}  ${who}, ${hub ?? "today's Home"}, ${w}${wrong.length ? `: ${wrong.join(", ")} ${JSON.stringify(got)}` : ""}`);
-          await page.screenshot({ path: path.join(OUT, `${who}-${hub ?? "home"}-${w}.png`), clip: { x: 0, y: 0, width: w, height: 90 } });
+          console.log(`${wrong.length ? "FAIL" : "PASS"}  ${who}, ${hub ? "the older Home" : "the new Home"}, ${w}${wrong.length ? `: ${wrong.join(", ")} ${JSON.stringify(got)}` : ""}`);
+          await page.screenshot({ path: path.join(OUT, `${who}-${hub ? "older" : "home"}-${w}.png`), clip: { x: 0, y: 0, width: w, height: 90 } });
           await close();
         }
       }

@@ -101,6 +101,11 @@ test("a Betting pool's row says your bets, then your bank, never one bet as the 
   const over = sportGlance(base({ final: true }, { over: true, seats, you: { points: 550, place: 2 } }));
   assert.equal(over.line, "Bank 550 · up 50 · tied 2nd");
   assert.equal(over.chip, "Bank 550");
+  // Played alone there are no places: it said "settling" for good (found on a copy, 2026-12-24, three weeks after its game).
+  const alone = (o) => sportGlance(base({ final: true }, { over: true, players: 1, seats: [], you: { points: 0, place: null }, bank: { start: 500, bets: 3, staked: 500 }, ...o })).line;
+  assert.equal(alone({}), "Bank 0 · down 500");
+  assert.equal(alone({ picks: [{ answer: "person", event: "bk", mine: "c1", outcome: "waiting", q: "top" }] }), "3 bets · 500 riding · settling", "a bet still to be told");
+  assert.equal(sportGlance(base({ final: true }, { over: true, seats: [] })).line, "3 bets · 250 riding · settling", "several of us, nobody placed yet");
   assert.equal(sportGlance(base({}, { bank: { start: 500, bets: 0, staked: 0 } })), null, "no bets before the start: the move says it");
   assert.equal(sportGlance(base({ final: true }, { bank: { start: 500, bets: 0, staked: 0 } })).line, "No bets");
 });

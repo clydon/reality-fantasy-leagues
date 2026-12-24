@@ -52,6 +52,9 @@ ten seconds.
    **So a migration before the switch only adds:** the release that's live runs on it for those two minutes.
 4. **Switches:** points `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
+   Before the switch it copies the last release's own page files (`.next/static`) in beside the new one's, so a page left open across a
+   release still finds the parts of the app it hasn't fetched yet (`src/new/later.tsx`). One release back, no more: about 9 MB a release on
+   the disk, 28 for the three.
 5. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
 
 ## Caddy's own file

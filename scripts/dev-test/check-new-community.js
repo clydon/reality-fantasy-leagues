@@ -315,10 +315,11 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await a.page.goto(`${a.BASE}/show/${sid}/backstage/results?ep=6`);
     await a.page.locator("[data-correction]").waitFor({ timeout: 20000 });
     await a.page.locator("[data-fill-state]").scrollIntoViewIfNeeded();
-    check((await a.page.locator("[data-filled='6']").innerText()).includes("2 sources agree"), "Results: Episode 6 filled in, 2 sources agree");
+    await a.page.locator('[data-row="came-from"]').click();
+    check((await a.page.locator("[data-filled='6']").innerText()).includes("2 agree"), "Results: Episode 6's came from two sources that agree");
     check(
-      (await a.page.locator("[data-question='6']").count()) === 1 && /being settled/.test(await a.page.locator("[data-question='6']").innerText()),
-      "Results: the card says Devin's idol is being settled (the tie-break run is off here: the admin decides)"
+      (await a.page.locator("[data-question='6']").count()) === 1 && /still being checked/.test(await a.page.locator("[data-question='6']").innerText()),
+      "Results: a line says Devin's idol is still being checked (the tie-break run is off here: the admin decides)"
     );
     await shot(a.page, "results-fill-state");
     await a.page.locator("[data-correction]").scrollIntoViewIfNeeded();
@@ -363,7 +364,7 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     check(!has(await ep6("lineup"), "Eric Macksoud:rewardWin") && (await pool.query("SELECT 1 FROM league_rulings WHERE decision_id = $1", [ericId])).rowCount === 0, "the correction applies in couch A's games again");
 
     // Who can fill them in, from Backstage (with the toast's Undo).
-    await a.page.locator("[data-who-fills]").click();
+    await a.page.locator('[data-row="who-fills"]').click();
     await a.page.locator("[data-anyone='false']").click();
     await toasted(a.page, /Only people who run games/);
     check((await pool.query("SELECT results_by_anyone FROM couches WHERE id = $1", [fx.couchId])).rows[0].results_by_anyone === false, "Who can fill them in: only people who run games");

@@ -71,7 +71,7 @@ function findChrome() {
 // after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
 // `beside: true`: a show's Episodes tab draws the episodes either side of the one it's on, for a swipe to bring in, as it does for people. A check
 // that isn't about the swipe has the one page to itself (the gys_beside=off cookie), so each thing on it is there once.
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1" } = {}) {
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1", worker = true } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -79,6 +79,8 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     deviceScaleFactor: 2,
     hasTouch: true,
     isMobile: width < 600,
+    // A release has a service worker, which asks in the page's place: page.route() sees none of it (`worker: false` for a check that holds a read back).
+    ...(worker ? {} : { serviceWorkers: "block" }),
     reducedMotion: motion === "reduce" ? "reduce" : "no-preference",
     ...(video ? { recordVideo: { dir: video, size: { width, height } } } : {}),
     ...(phone && fs.existsSync(phone) ? { storageState: phone } : {}),

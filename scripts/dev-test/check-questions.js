@@ -245,9 +245,9 @@ function check(ok, what, detail = "") {
     r = await setQs("riley", ["out"]);
     check(r.status === 403 || r.status === 404, "  refused for riley, who doesn't run it", `${r.status}`);
     check((await pool.query("SELECT 1 FROM league_changes WHERE league_id = $1 AND text LIKE '%questions:%'", [QS])).rowCount >= 2, "  each change is a line in Recent changes");
-    // Run it back on a Prediction Sheet asks what it asked (its questions, as far as the season's rules can ask them).
+    // Play it again on a Prediction Sheet asks what it asked (its questions, as far as the season's rules can ask them).
     const back = (await as.jordan.call("GET", `/api/seasons/${sid}/start${q}&again=${QS}`)).body;
-    check(back.again?.key === "questions" && back.again.gameName === "Prediction Sheet" && G.sameValue(back.again.questions, CHOSEN), "  Run it back's options: the same game, its three questions", JSON.stringify(back.again));
+    check(back.again?.key === "questions" && back.again.gameName === "Prediction Sheet" && G.sameValue(back.again.questions, CHOSEN), "  Play it again's options: the same game, its three questions", JSON.stringify(back.again));
 
     // ---------- Part 2: answering in the browser, before Episode 6 airs ----------
     if (!apiOnly) {

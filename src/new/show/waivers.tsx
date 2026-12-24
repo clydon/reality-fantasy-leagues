@@ -12,7 +12,7 @@ import { gameColour, ordinal } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { usePushedPage, PushedPage } from "../ui/page";

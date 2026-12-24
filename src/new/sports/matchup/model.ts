@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAnswerAsk, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useMatchup, useMatchupCouch, useMatchupGame, useWatching, type CouchAsk, type MatchupCouchGame, type MatchupGame, type PickMatchup } from "../../data";
+import { useAnswerAsk, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useMatchup, useMatchupCouch, useMatchupGame, useWatching, useWeekPick, type CouchAsk, type MatchupCouchGame, type MatchupGame, type PickMatchup } from "../../data";
 import { LEADER_STATS, gameAsks, type GameAsk } from "@/lib/sports/game-asks";
 import { useGameScore, useNow } from "../scores";
 import { useWeekPicks } from "../week-picks";
@@ -126,14 +126,17 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
 }
 
 /**
- * A side picked in a couch game on this matchup: the couch's Call it (its first tap starts it, a later one joins), or your week's
- * Pick'em (one sheet for the week: this game's pick in it). Resolves to what the screen says after ("Picked · 3 of 7 in your
- * Pick'em"), or nothing.
+ * A side picked in a couch game on this matchup. In a league by the week, on the couch's one sheet for that week and in every game of yours that asks the
+ * same, in one go (`all`: sports/week-picks.ts on the server). Else the couch's Call it (its first tap starts it, a later one joins), or your week's
+ * Pick'em (one sheet for the week: this game's pick in it).
  */
 export function usePickWriters(league: string, couchId: string | null) {
   const call = useGameCall(couchId, league);
   const week = useWeekPicks(league);
+  const { pick } = useWeekPick(couchId, league);
+  const weekly = !!useLeaguesNow([league])[0]?.data?.weeks.length;
   return {
+    all: weekly && couchId ? (event: string, side: string | null) => pick({ [event]: side }) : null,
     call: (event: string, home: string, side: string | null) => call({ event, team: home, side }),
     week: (event: string, side: string | null) => week.pick(event, side),
     weekSheet: (event: string) => week.sheetOf(event),

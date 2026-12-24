@@ -98,14 +98,14 @@ async function main() {
     check(marks.every((m) => m.l >= 0 && m.r <= WIDTH), `every chip and the day inside ${WIDTH} px`, marks);
     await feetOnTicks(b.page, true);
 
-    // The review of the three asks, finding 6: the Where everyone is line's row. With someone sharing a mark, it says so; settled that
+    // The review of the three asks, finding 6: the Who's seen what line's row. With someone sharing a mark, it says so; settled that
     // nobody does (the space's people served with no marks and no games), no row (it held an empty 20 px one on every couch show).
     const rowOf = () => b.page.evaluate(() => {
       const el = document.querySelector("[data-ruler-everyone]");
       return el ? { held: el.getAttribute("data-ruler-everyone"), text: el.textContent.trim() } : null;
     });
     const shared = await rowOf();
-    if (WORLD === "night") check(!!shared && shared.held === "" && /Where everyone is/.test(shared.text), "a couch sharing marks: the Where everyone is line", shared);
+    if (WORLD === "night") check(!!shared && shared.held === "" && /Who.s seen what/.test(shared.text), "a couch sharing marks: the Who's seen what line", shared);
     {
       const viewerId = w.users[w.viewer];
       const nobody = async (route) => {
@@ -122,7 +122,7 @@ async function main() {
         await b.page.reload({ waitUntil: "load" });
         await ready();
         const row = await rowOf();
-        check(row === null, "settled that nobody on the couch shares a mark: no Where everyone is row, held or said", row);
+        check(row === null, "settled that nobody on the couch shares a mark: no Who's seen what row, held or said", row);
       } finally {
         await b.page.unroute("**/api/seasons/*/space**", nobody);
         await b.page.unroute("**/api/screen**", alone);
@@ -133,7 +133,7 @@ async function main() {
 
     // Every visible chip, tapped at its left edge, centre and right edge, lands on its own door (the second review, 2026-12-18,
     // finding 5: the doors stood on the ticks while the chips moved apart, and the card's hidden chip kept one): yours on You last
-    // watched's, the card's on the card's, the next airing's on the ruler (Where everyone is). A door only for a chip with a number.
+    // watched's, the card's on the card's, the next airing's on the ruler (Who's seen what). A door only for a chip with a number.
     const hits = await b.page.evaluate(() => {
       const doorAt = (x, y) => {
         const hit = document.elementFromPoint(x, y);
@@ -152,7 +152,7 @@ async function main() {
     check(hits.taps.length && !wrong.length, "every visible chip, tapped at either edge or its centre, lands on its own door", wrong);
     const doorChips = hits.taps.filter((t) => t.where === "centre" && (t.chip === "you" || t.chip === "next" || (t.chip === "live" && t.door === "next"))).map((t) => t.chip === "live" ? "next" : t.chip);
     check(JSON.stringify([...hits.doors].sort()) === JSON.stringify([...doorChips].sort()), "a door for each chip with a number that opens a chapter, none for a chip without one", { doors: hits.doors, chips: doorChips });
-    // One real tap on yours: Tonight goes to You last watched (no sheet opens: the ruler's own door is Where everyone is).
+    // One real tap on yours: Tonight goes to You last watched (no sheet opens: the ruler's own door is Who's seen what).
     const yours = b.page.locator('[data-ruler-chip="you"]').first();
     if (await yours.count()) {
       const sheets = () => b.page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getBoundingClientRect().height > 0).map((d) => d.getAttribute("aria-label") ?? d.textContent.slice(0, 40)));

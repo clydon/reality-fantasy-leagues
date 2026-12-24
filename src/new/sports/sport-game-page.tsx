@@ -6,7 +6,8 @@ import { Check, CheckSquare, ChevronRight, Eye, EyeOff, Lock, Play, Star, X } fr
 import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type GameView } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
-import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
+import { useLiveGame, useSides } from "./live-game";
+import { useOpenSportLive } from "./live-open";
 import { liveClock } from "./matchup/hero";
 import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
 import { PlayPlate, TeamMark } from "./parts";

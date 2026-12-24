@@ -1,20 +1,23 @@
 "use client";
 
-import { Eye, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChangesPage } from "../backstage/changes";
-import { GameSettingsPage, SettingsList, useGameSettingsPage } from "../backstage/game-settings";
+import { SettingsList } from "../backstage/game-settings";
+import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
 import { ResultsPage } from "../backstage/results";
 import { RulesPage } from "../backstage/rules";
-import { EndGames } from "../backstage/settings";
+import { PutAway } from "../backstage/settings";
 import { useBackstage, useGameSettings } from "../data";
 import { useNav } from "../nav";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { paths, type BackstagePage } from "../routes";
-import { EmptyState } from "../ui/parts";
+import { openStartGame } from "../couch/start-game";
+import { Rows } from "../settings/rows";
+import { Btn, EmptyState } from "../ui/parts";
 import { ShowBar } from "../ui/show-bar";
-import { isTabOf, useShow, type ShowData } from "./show-space";
+import { isTabOf, useShow, type ShowData } from "../show/use-show";
 
 // What was Backstage (settings Round 3a retired it: docs/design-round/settings-r3-spec.md, "Retiring Backstage"). Its address
 // stays, so old links, pushes and the tour land somewhere true:
@@ -47,30 +50,11 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
   const toShow = { label: name.replace(/^The /, ""), to: paths.show(seasonId), accepts: isTabOf(seasonId) };
   const toGames = { label: "Games you run", to: paths.backstage(seasonId) };
   const fromGame = !!useSearchParams().get("game");
-  const runThis = (
-    <>
-      <KeyRound className="size-3.5" aria-hidden />
-      You run these
-    </>
-  );
-  const runOne = (
-    <>
-      <KeyRound className="size-3.5" aria-hidden />
-      You run this
-    </>
-  );
 
   if (page === "history") {
     return (
       <>
-        {bar(
-          "Recent changes",
-          toShow,
-          <>
-            <Eye className="size-3.5" aria-hidden />
-            Visible to the couch
-          </>
-        )}
+        {bar("Recent changes", toShow)}
         <ChangesPage seasonId={seasonId} show={show} />
       </>
     );
@@ -79,9 +63,24 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
     return (
       <>
         {bar("Games you run", toShow)}
-        <EmptyState icon={KeyRound} title="You don't run a game here" line="Whoever runs a game can make you a Helper or a Commissioner, from its Who's playing." />
-        {/* Every game you ran here archived: still the way to bring one back (asked only then: a player's ask is refused). */}
-        {show.couch && show.games.some((g) => g.archived && g.yourRole === "commissioner") && <EndGames seasonId={seasonId} couchId={show.couch.id} restoreOnly />}
+        <EmptyState
+          icon={KeyRound}
+          title="You don’t run a game here"
+          line="Start one and it’s yours to run, or somebody who runs one can make you a helper."
+          action={
+            show.couch && show.ready && !show.watchingPrivately ? (
+              <Btn wide onClick={() => openStartGame({ seasonId, couchId: show.couch!.id })}>
+                Start a game
+              </Btn>
+            ) : undefined
+          }
+        />
+        {/* Every game you ran here put away: still the way to bring one back (asked only then: a player's ask is refused). */}
+        {show.couch && show.games.some((g) => g.archived && g.yourRole === "commissioner") && (
+          <div className="px-4 pb-12">
+            <PutAway seasonId={seasonId} couchId={show.couch.id} />
+          </div>
+        )}
       </>
     );
   }
@@ -91,7 +90,7 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
     const back = fromGame ? { label: "Manage this game", to: paths.backstage(seasonId), accepts: () => true } : toGames;
     return (
       <>
-        {bar(TITLES[page], back, fromGame ? <>{runOne}</> : runThis)}
+        {bar(TITLES[page], back)}
         <Page seasonId={seasonId} show={show} />
         <GameSettingsPage seasonId={seasonId} show={show} />
       </>
@@ -99,7 +98,7 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
   }
   return (
     <>
-      {bar("Games you run", toShow, runThis)}
+      {bar("Games you run", toShow)}
       <GamesYouRun seasonId={seasonId} show={show} />
     </>
   );
@@ -111,23 +110,23 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const bs = useBackstage(seasonId, couchId, null, { enabled: show.runs.length > 0 });
   const data = useGameSettings(seasonId, couchId);
   const one = useGameSettingsPage();
-  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id));
-  if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
+  // (A week of replacements about to close is on its game's own row, with who still has to: said over the list too, it was said twice.)
+  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.waivers?.kind !== "closing");
+  if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-5 h-64 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   return (
-    <div data-games-you-run className="pb-12">
+    <div data-games-you-run className="flex flex-col gap-3.5 px-4 pb-12 pt-5">
       {jobs.length > 0 && (
-        <section data-runner-jobs className="mt-5 px-4">
-          <p className="type-caption pb-1 text-detail tracking-[0.05em] text-muted-foreground">Needs you</p>
-          <div className="rounded-[10px] bg-card px-3.5">
-            {jobs.map((n) => (
-              <JobRow key={`${n.id}-${n.leagueId ?? ""}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} />
+        <Rows data="needs">
+          <div data-runner-jobs>
+            {jobs.map((n, i) => (
+              <JobRow key={`${n.id}-${n.leagueId ?? ""}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} must={i === 0} />
             ))}
           </div>
-        </section>
+        </Rows>
       )}
-      <SettingsList seasonId={seasonId} couchId={couchId} games={data.data.games} show={show} onOpen={(id) => one.showWith({ game: id, from: "games" })} />
+      <SettingsList seasonId={seasonId} couchId={couchId} games={data.data.games} show={show} needs={new Set(jobs.flatMap((n) => n.leagueId ?? []))} onOpen={(id) => one.showWith({ game: id, from: "games" })} />
+      <PutAway seasonId={seasonId} couchId={couchId} />
       <GameSettingsPage seasonId={seasonId} show={show} />
-      <EndGames seasonId={seasonId} couchId={couchId} restoreOnly />
     </div>
   );
 }

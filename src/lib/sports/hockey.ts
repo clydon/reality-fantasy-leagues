@@ -89,9 +89,16 @@ export const HOCKEY_LEADERS: SportLeaders = {
   chips: [
     { key: "scoring", label: "Scoring", cols: [total(STATS, "PTS"), total(STATS, "G"), total(STATS, "A")] },
     { key: "shots", label: "Shots", cols: [total(STATS, "SOG"), total(STATS, "PPP"), total(STATS, "PM")] },
-    { key: "faceoffs", label: "Faceoffs", cols: [rateCol(STATS, "FO%"), total(STATS, "FW")], qualify: { of: { FW: 1, FL: 1 }, n: 100, words: "at least 100 faceoffs" } },
+    { key: "faceoffs", label: "Faceoffs", cols: [rateCol(STATS, "FO%"), total(STATS, "FW")], qualify: { of: { FW: 1, FL: 1 }, n: 100, words: "at least 100 faceoffs" }, lead: { of: { FW: 1, FL: 1 }, a: 5 } },
     { key: "goalies", label: "Goalies", cols: [total(STATS, "W"), rateCol(STATS, "SV%", { digits: 3 }), rateCol(STATS, "GAA", { digits: 2 })], qualify: { of: { SA: 1 }, n: 150, words: "at least 150 shots faced" } },
   ],
+  by: [
+    { key: "F", label: "Forwards", is: ["C", "LW", "RW", "W", "F"], chip: "scoring", say: "points" },
+    { key: "D", label: "Defense", is: ["D"], chip: "scoring", say: "points" },
+    { key: "G", label: "Goalies", is: ["G"], chip: "goalies", say: "wins" },
+  ],
+  order: ["scoring", "goalies", "shots", "faceoffs"],
+  titles: { goalies: "Goalie wins" },
 };
 
 const GROUPS: PositionGroup[] = [

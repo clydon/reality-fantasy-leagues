@@ -5,7 +5,7 @@ import type { Band } from "@/lib/game/moment-bands";
 import type { StatItem } from "@/lib/game/sports-stats";
 import { nth } from "@/lib/stats/every";
 import { shown, sortRows, valueOf, type StatsTable, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
-import { gameRow, plain, signed, type Count, type FaceCard, type From, type Moment, type Night, type StatRow } from "./model";
+import { gameRow, plain, signed, whoHas, type Count, type FaceCard, type From, type Moment, type Night, type StatRow } from "./model";
 
 /** One game of theirs, oldest first: its numbers by the sport's keys, or (a sport nobody ranks) as its box score says them. */
 export interface Played {
@@ -33,6 +33,8 @@ export interface AthleteIn {
   /** A game of theirs is under way or over, and its score is one you're not being told. */
   held: boolean;
   games: GameView[];
+  /** Who on the couch has him, first names, where none of your games is here to say it (a league's own pages: its players, a team's best). */
+  holders?: { name: string; you: boolean }[];
   from?: From;
 }
 
@@ -45,7 +47,7 @@ const oneOf = (words: string, n: number) => (n === 1 ? words.replace(/(ch|sh|ss|
 const sum = (of: Record<string, number>, stats: Record<string, number>) => Object.keys(of).reduce((t, k) => t + (stats[k] ?? 0) * of[k], 0);
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-export function athleteCard({ name, called, photo, colour, sub, standing, table, row, played, held, games, from = {} }: AthleteIn): FaceCard {
+export function athleteCard({ name, called, photo, colour, sub, standing, table, row, played, held, games, holders = [], from = {} }: AthleteIn): FaceCard {
   const weekly = played.length > 0 && played.every((g) => g.week !== null);
   const word = weekly ? "Week" : "Game";
   const names = table?.names ?? {};
@@ -145,7 +147,7 @@ export function athleteCard({ name, called, photo, colour, sub, standing, table,
     sub,
     standing,
     best: place && place <= 10 ? { label: lead!.label, number: shown(lead!, valueOf(lead!, row!)), say: `${nth(place)} in the league` } : null,
-    about: [],
+    about: holders.length ? [`${whoHas(holders.filter((h) => !h.you).map((h) => h.name), holders.some((h) => h.you), 0)}.`] : [],
     games: mine.length ? mine.map((g) => gameRow(g, name, (n) => `Wk ${n}`)) : null,
     ...(all ? {} : { none: "Nothing of theirs in a box score this season." }),
     nightsTitle: weekly ? "Week by week" : "Game by game",

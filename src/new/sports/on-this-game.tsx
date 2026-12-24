@@ -9,7 +9,8 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { GameCardOf } from "./sport-game-page";
 import { useGameScore } from "./scores";
-import { TeamHere, useLiveGame, useSides } from "./live-view";
+import { useLiveGame, useSides } from "./live-game";
+import { TeamHere } from "./team-here";
 import { WeekHere } from "./week-here";
 
 // A season-long game's page, opened from one of its games (`?on=<event>`: the watch along's card, the matchup's On this game): that game

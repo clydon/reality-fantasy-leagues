@@ -10,7 +10,7 @@ import { Check, ChevronRight, Users } from "lucide-react";
 import { hasNotStarted, readyOf, startWords, type ReadyDo } from "@/lib/game/coming";
 import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
-import { openWhere, episodesOf, type ShowData } from "../../screens/show-space";
+import { openWhere, episodesOf, type ShowData } from "../use-show";
 import { useCouchGames, watching, type JoinGame } from "../../data";
 import { useMe } from "../../session";
 import { useNav } from "../../nav";

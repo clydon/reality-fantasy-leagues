@@ -6,11 +6,12 @@ import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLea
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
+import { later, type Wait } from "../later";
+import { LaterWait } from "../ui/later-failed";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
-import { BoldSheet } from "./gallery-bold/bold-sheet";
 import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
 import { TeamMark } from "../sports/parts";
@@ -38,7 +39,7 @@ import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 //     own pace), a sport's, the episode on now;
 //   - without one (the hub's foot, Commercial break, Get the couch going with nothing to suggest): Pick the show first, from your
 //     shows still airing; one that isn't a game yet goes to Make it a game;
-//   - `again` (Run it back): the same game, its rules and name, reopened on its screen for the show's next season;
+//   - `again` (Play it again): the same game, its rules and name, reopened on its screen for the show's next season;
 //   - `practice` (the first-time tour's): the same sheet with a Practice strip, the show the tour practice-added first in Pick the
 //     show, and Start ending in the practice finish: nothing is started.
 // Starting it opens the game's own page.
@@ -77,8 +78,26 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const SERVER: Store = { target: null, n: 0 };
 
+/** The gallery and everything past it: not sent with every page (later.tsx). The kinds of game come with it, for its first look. */
+const BoldSheet = later(
+  "start",
+  () => Promise.all([import("./gallery-bold/bold-sheet"), import("@/lib/game/start-gallery/index.js")]).then(([m]) => m.BoldSheet),
+  StartWaiting
+);
+/** Till it's here: its own loading look (bold-sheet.tsx). */
+function StartWaiting({ open, onOpenChange, o, wait }: { open: boolean; onOpenChange: (o: boolean) => void; o?: { label: string; couch: { name: string } }; wait: Wait }) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={o ? `${o.label} · ${o.couch.name}` : undefined}>
+      <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3 pb-2">
+        <LaterWait wait={wait} block="h-72 rounded-[4px] bg-secondary" />
+      </div>
+    </Sheet>
+  );
+}
+
 /** Open Start a game: for a season, or Pick the show first. */
 export function openStartGame(target: StartTarget = {}) {
+  void BoldSheet.bring();
   store = { ...store, target: null };
   emit();
   setTimeout(() => {
@@ -129,7 +148,7 @@ export function StartGameSheets() {
 
 /**
  * Which Start a game a season gets: the gallery (docs/PLAN-start-a-game-redo.md B1; gallery-bold/) for every start: a season with
- * episodes still to air, one that's aired (at your own pace: where you are, or from the top), Run it back (the old game reopened on
+ * episodes still to air, one that's aired (at your own pace: where you are, or from the top), Play it again (the old game reopened on
  * its base's screen), a sport's season, the episode on now (Include it), and the first-time tour's practice. A show that isn't a
  * game yet says so, with Make it a game.
  */
@@ -143,7 +162,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   // Include it: from the episode on now (its results not in yet).
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
-  // A show's opens where you are (your own next episode, when you're behind); Run it back and the practice, where the options say.
+  // A show's opens where you are (your own next episode, when you're behind); Play it again and the practice, where the options say.
   const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || asked?.practice || plainStart() ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;

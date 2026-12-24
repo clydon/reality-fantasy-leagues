@@ -3,7 +3,8 @@
 // up at stage A3 (alex: two moves due, one of theirs behind; casey only watches).
 //   BASE=http://localhost:3035 node scripts/dev-test/check-hub-channels.js [--only=<words of a part>] [--shots=<dir>]
 //
-//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
+//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after; where the server
+//                 never answers it stays, and says when it's from
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
 //   door          the button under every show's name, on seven phones and with the text at twice its size: its words, 38 tall and 44 or more to a thumb, 14 px under
 //                 the name (10 on a short phone), clear of the words, there with the name from the first paint and never moved; it opens the show, a swipe
@@ -19,11 +20,11 @@
 //   where         everyone on it, and someone opened from there
 //   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
 //                 to say closes its room
-//   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
+//   ask           a question from the line and from Who's seen what: posted once however often it's tapped, in the show's chat; the way in
 //                 is the chat after
 //   on the couch  the GIFs, the words, what waits, and each one's way in
 //   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
-//                 opening their shelf; Couch points from the couch's name, the story so far from who's on a show; and no More
+//                 opening their shelf; Who joins in, the trophy shelf and By the numbers from the couch's name, the story so far from who's on a show; and no More
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
@@ -32,7 +33,8 @@
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
 //                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
-//   the switch    Settings turns it on and off, with Undo, and Home is the one it says from the first paint
+//   the switch    whoever has never touched it, or has no settings at all, has the new Home from the first paint, and from what the phone kept; Settings puts
+//                 the older one back and takes it off again, with Undo, and Home is the one it says from the first paint
 // Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
 // it changes. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -89,7 +91,8 @@ const tapTile = async (page, id) => {
 };
 const PARTS = {
   kept: async () => {
-    const { page, close } = await phone("alex");
+    // (A release's service worker asks in the page's place, where a read can't be held back: browser.js.)
+    const { page, close } = await phone("alex", { worker: false });
     try {
       await home(page);
       await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -109,6 +112,13 @@ const PARTS = {
       await page.waitForTimeout(5500);
       const after = await places();
       check(Object.keys(before).length > 3 && JSON.stringify(before) === JSON.stringify(after), "and nothing in the first view moves, or says another thing, when the server answers", { before, after });
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await page.route(/\/api\//, (r) => r.abort("failed").catch(() => {}));
+      await page.goto(`${BASE}/home`, { waitUntil: "load" });
+      const words = await page.locator("[data-toast]").first().innerText({ timeout: 8000 }).catch(() => "nothing");
+      // Its tries are over by then (one, two and four seconds apart).
+      await page.waitForTimeout(9000);
+      check(/Couldn.t update\. This is from/.test(words) && (await page.locator("[data-channels]").count()) === 1 && !/Couldn.t load your couch/.test(await page.evaluate(() => document.body.innerText)), "no answer at all: the page stays, and says when it's from", words);
     } finally {
       await close();
     }
@@ -170,9 +180,11 @@ const PARTS = {
         if (r.height > 2) words.push(r.top - top);
       }
       const hit = (dy) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest("[data-go]") === d;
+      const bar = p.querySelector("[data-act] .type-caption");
       const [name, up] = [s.querySelector(`[data-part="name"][data-of="${CSS.escape(p.dataset.channel)}"]`).firstElementChild, Array.from({ length: 41 }, (_, k) => k - 20).filter(hit).length === 41];
       const reach = [1, -1].reduce((t, way) => { let n = 0; while (n < 40 && hit(way * n)) n++; return t + n - 0.5; }, 0);
-      return { says: [...d.firstElementChild.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(""), tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg") };
+      return { says: [...d.firstElementChild.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(""), tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg"),
+        bar: bar && { says: bar.innerText, px: parseFloat(getComputedStyle(bar).fontSize), cut: bar.scrollWidth - bar.clientWidth } };
     });
     for (const [width, height, text] of [[390, 844], [412, 830], [390, 664], [360, 740], [360, 640], [375, 553], [320, 568], [390, 844, 2], [360, 640, 2]]) {
       if (text) process.env.TEXT = text;
@@ -195,6 +207,9 @@ const PARTS = {
         check(!wrong.length, `${width} by ${height}${text ? ", text at twice its size" : ""}: on all ${all.length}, ${[...new Set(all.map((s) => s.says))].join(", ")} under the name and clear of the words (${Math.min(...all.map((s) => Math.round(s.words - s.door[1])))} px at the least)`, wrong);
         // (At 320 a fifth line beside Ask is four lines, and the stage makes room for the one more.)
         if (!text) check(all.every((s) => Math.abs(s.over - Math.max(600, height - 46)) <= (width < 360 ? 24 : 1)), "and the stage is as tall as it was", all.map((s) => s.over));
+        // (Only words too long even at the smallest they go are cut.)
+        const bars = all.flatMap((s) => (s.bar ? [s.bar] : []));
+        if (!text) check(bars.length > 0 && bars.every((b) => b.cut <= 0 || b.px <= 14), `and the one thing to do is said whole (${bars.map((b) => `${b.says} at ${Math.round(b.px)}`).join(", ")})`, bars.filter((b) => b.cut > 0));
       } finally {
         await close();
       }
@@ -301,7 +316,9 @@ const PARTS = {
       const busy = events.filter((e) => /RunTask/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000;
       const seen = await page.evaluate(() => ({ wrote: window.__wrote, shift: window.__shift }));
       check((await channel(page)) === was, "a thumb along the row, three times there and back: the show it was on", await channel(page));
-      check(!seen.wrote.length, "and nothing on the page was written as it went", [seen.wrote.length, ...new Set(seen.wrote)].slice(0, 6));
+      // (But for Add's own mark, as it comes to be a card at the row's end, or stops being one.)
+      const wrote = seen.wrote.filter((w) => w !== "attributes data-card on BUTTON");
+      check(!wrote.length, "and nothing on the page was written as it went", [wrote.length, ...new Set(wrote)].slice(0, 6));
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
       if (args.includes("--selectors")) {
         const by = new Map();
@@ -450,8 +467,9 @@ const PARTS = {
       check((await on()) === row[row.indexOf(was) - 1], "and it still turns", await on());
       await page.emulateMedia({ reducedMotion: "no-preference" });
 
-      // Once a phone, the next one leans in.
+      // Once a phone, the next one leans in: for somebody new too, who's never had the tour.
       await page.context().clearCookies({ name: "gys_tour" });
+      await q("UPDATE user_settings SET tour_seen_at = NULL WHERE user_id = $1", [WORLD.users.alex]);
       await page.evaluate(() => localStorage.removeItem("gys.hub-lean"));
       const leans = async () => {
         await home(page);
@@ -471,6 +489,7 @@ const PARTS = {
       const once = await leans();
       check(once < -30 && once > -60, "the first time, the next show leans in and goes back", once);
       const twice = await leans();
+      await q("UPDATE user_settings SET tour_seen_at = now() WHERE user_id = $1", [WORLD.users.alex]);
       check(twice === 0, "once", twice);
     } finally {
       await close();
@@ -593,7 +612,7 @@ const PARTS = {
       await sheet(page).waitFor();
       await page.waitForTimeout(500);
       await shot(page, "where");
-      check((await page.locator("[data-who-row]").count()) === 3, "a tap on where everyone is: all of them");
+      check((await page.locator("[data-who-row]").count()) === 3, "a tap on who's seen what: all of them");
       await page.locator("[data-who-row]").last().tap();
       await page.waitForTimeout(900);
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
@@ -699,7 +718,7 @@ const PARTS = {
       await page.waitForTimeout(3200);
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
-      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Where everyone is: the two who are where I am can be asked");
+      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Who's seen what: the two who are where I am can be asked");
       await page.locator("[data-who-row] [data-ask]").first().tap();
       await page.locator("[data-ask-text]").waitFor({ timeout: 5000 });
       check(/what did you think of Episode 7\?$/.test(await page.locator("[data-ask-text]").inputValue()), "from there too, about that show");
@@ -785,10 +804,10 @@ const PARTS = {
       check((await page.locator("[data-more-couch]").count()) === 0, "there's no More");
       await page.evaluate(() => scrollTo(0, 0));
       await page.locator("[data-hub-couch]").tap();
-      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Couch points")).first();
+      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Who joins in")).first();
       await points.waitFor({ timeout: 10000 });
       await points.tap();
-      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Couch points, from the couch's name");
+      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Who joins in, from the couch's name");
     } finally {
       await close();
     }
@@ -832,7 +851,7 @@ const PARTS = {
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
       await page.waitForTimeout(400);
-      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Where everyone is has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
+      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Who's seen what has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
       await shot(page, "who-seen");
       await shut(page);
       // A show I play: one behind, it's the reveal's to move me, and it asks first.
@@ -926,7 +945,7 @@ const PARTS = {
       await page.waitForTimeout(1500);
       await page.locator("[data-where]").tap();
       await sheet(page).locator("[data-between]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Where everyone is, waiting");
+      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Who's seen what, waiting");
       await page.waitForTimeout(400);
       await shot(page, "note-between");
       await sheet(page).locator("[data-note-back]").tap();
@@ -1044,42 +1063,71 @@ const PARTS = {
   },
 
   "the switch": async () => {
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [WORLD.users.alex]);
+    const me = WORLD.users.alex;
+    const kept = async () => (await q("SELECT hub FROM user_settings WHERE user_id = $1", [me]))[0]?.hub;
+    const [{ was }] = await q("SELECT to_jsonb(s) AS was FROM user_settings s WHERE user_id = $1", [me]);
+    /** Their settings as they were, but for this. */
+    const back = async (hub) => (await q("DELETE FROM user_settings WHERE user_id = $1", [me]), await q("INSERT INTO user_settings SELECT * FROM jsonb_populate_record(NULL::user_settings, $1::jsonb)", [JSON.stringify({ ...was, hub })]));
     // On its own clock: Undo lets a tap go in its first moment (ui/toast.tsx), which on a stopped one never passes.
     const { page, close } = await phone("alex", { clock: false });
     try {
-      await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
-      await page.locator("[data-upnext]").waitFor({ timeout: 60000 });
-      check((await page.locator("[data-channels]").count()) === 0 && (await page.locator('[data-hub="focus"], [data-hub="grow"]').count()) === 1, "off for everybody: today's Home");
+      // Which of the two was ever on the page, from its first paint.
+      const seen = new Set();
+      await page.exposeFunction("__saw", (x) => seen.add(x));
+      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "older" : "new") : document.querySelector("[data-upnext]") ? "older" : "-")).observe(document, { childList: true, subtree: true }));
+      // The next page opens with nothing of Home kept on the phone. (The app keeps it once more as a page goes.)
+      await page.addInitScript(() => sessionStorage.getItem("zt-fresh") && (sessionStorage.removeItem("zt-fresh"), localStorage.removeItem("gys.kept-reads")));
+      const forget = () => page.evaluate(() => sessionStorage.setItem("zt-fresh", "1")).catch(() => {});
+      const first = async (which) => {
+        seen.clear();
+        await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
+        await page.locator(which === "new" ? "[data-channels]" : "[data-upnext]").waitFor({ timeout: 60000 });
+        await page.waitForTimeout(1500);
+        return [...seen].filter((x) => x !== "-").join() === which;
+      };
+      for (const [who, sql] of [["somebody who has never touched the switch", "UPDATE user_settings SET hub = NULL WHERE user_id = $1"], ["somebody with no settings at all", "DELETE FROM user_settings WHERE user_id = $1"]]) {
+        await q(sql, [me]);
+        await forget();
+        check(await first("new"), `${who}: the new Home from the first paint, and never the older one`, [...seen]);
+        check(await first("new"), "and again, from what the phone kept", [...seen]);
+      }
+      await back(null);
+
       await page.goto(`${BASE}/settings`, { waitUntil: "load", timeout: 180000 });
       const row = page.locator('[data-setting="hub"]');
-      await row.waitFor({ timeout: 60000 });
-      await row.scrollIntoViewIfNeeded();
-      check((await row.getAttribute("aria-checked")) === "false", "The new hub, on your page: off");
+      const ready = async () => (await row.waitFor({ timeout: 60000 }), await row.scrollIntoViewIfNeeded(), await page.waitForTimeout(500));
+      const on = () => row.getAttribute("aria-checked");
+      await ready();
+      check((await on()) === "true" && /Turn it off to get the old one back/.test(await row.innerText()), "The new Home, on their page: on, and how to get the old one", await row.innerText());
+      await shot(page, "settings");
       await row.tap();
       await page.waitForTimeout(900);
-      await shot(page, "settings");
-      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "on, and kept on the account");
-      const seen = [];
-      await page.exposeFunction("__saw", (x) => seen.push(x));
-      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "today" : "channels") : document.querySelector("[data-upnext]") ? "today" : "-")).observe(document, { childList: true, subtree: true }));
-      await home(page);
-      await page.waitForTimeout(1500);
-      check(!seen.includes("today") && !seen.includes("both"), "Home is Channels from the first paint", [...new Set(seen)]);
+      check((await on()) === "false" && (await kept()) === "today" && /You have the old one/.test(await row.innerText()), "off, and kept on the account", [await kept(), await row.innerText()]);
+      await shot(page, "settings-off");
+      check(await first("older"), "Home is the older one, from the first paint", [...seen]);
+      await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+      check(await first("new"), "turned on from another phone: the new one here from the first paint, whatever this one kept", [...seen]);
+      await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
       await page.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await row.waitFor();
-      await row.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
+      await ready();
+      await row.tap();
+      await page.waitForTimeout(900);
+      check((await on()) === "true" && (await kept()) === "channels", "on again", await kept());
+      check(await first("new"), "and Home is the new one from the first paint", [...seen]);
+      await page.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await ready();
       await row.tap();
       await page.getByRole("button", { name: "Undo" }).waitFor();
       await page.waitForTimeout(500);
       await page.getByRole("button", { name: "Undo" }).tap();
-      await page.waitForTimeout(300);
-      await page.waitForTimeout(1500);
-      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "off, and Undo puts it back");
+      await page.waitForTimeout(1800);
+      check((await on()) === "true" && (await kept()) === "channels", "off, and Undo puts it back", await kept());
+      // An app that's been open since before everybody had it says off as null.
+      const put = async (hub) => (await page.request.put(`${BASE}/api/me/profile`, { data: { hub }, headers: { origin: BASE } })).status();
+      check((await put(null)) === 200 && (await kept()) === "today" && (await put("other")) === 400, "off from an app opened before the release is off; a word it doesn't know isn't kept", await kept());
     } finally {
       await close();
-      await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [WORLD.users.alex]);
+      await back("channels");
     }
   },
 };

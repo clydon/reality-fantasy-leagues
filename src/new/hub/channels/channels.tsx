@@ -3,7 +3,7 @@
 // Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
 // posters under it changes the channel, by a tap; a swipe across the page goes to the one beside it. The page is always the same five lines, and what's true of
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
-// they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Home).
+// they say is lib/hub/channels.ts's; this draws it. Everybody's Home, but whoever has put the older one back in Settings (lib/hub/whose.ts).
 //
 // A swipe across the page and a tap on a poster make one journey (turn.ts), with nothing drawn on the way: the channel either
 // side is drawn already, words and all. What's drawn is kept as it was unless what it says did (memo), and the page under the row isn't touched at all.
@@ -22,8 +22,8 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
-import { useOpenTogether } from "../../show/watch-along";
-import { useOpenSportLive } from "../../sports/live-view";
+import { useOpenTogether } from "../../show/watch-open";
+import { useOpenSportLive } from "../../sports/live-open";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
 import { Wordmark } from "../../ui/bars";
@@ -56,7 +56,7 @@ const AFRESH_MS = 20 * 60_000;
 /** Who's been asked about what, while the app's open. */
 let askedNow: ReadonlySet<string> = new Set();
 
-/** Whether there's anything to put on: with no show anyone watches and no sport of mine, today's Home says how to start (screens/home.tsx). */
+/** Whether there's anything to put on: with no show anyone watches and no sport of mine, the older Home says how to start (screens/home.tsx). */
 export const hasChannels = (home: Home, couch: Couch | null) => {
   const on = new Set((couch?.members ?? []).flatMap((m) => Object.keys(m.at ?? {})));
   return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
@@ -136,7 +136,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const turned = useCallback((id: string) => (go(id), setAhead(null)), [go]);
   const turner = useTurn({ stage, ids, id: c?.id, onTurn: turned, onHeading: setAhead, still: lessMotion });
   useArrows(ids, into, go);
-  useLean(turner.lean, ids.length > 1 && home.user.tourSeen !== false);
+  useLean(turner.lean, ids.length > 1);
   /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
   const enter = useCallback(() => {
     const at = intoChan.current;
@@ -263,8 +263,8 @@ function useArrows(ids: string[], at: RefObject<string | undefined>, go: (id: st
 }
 
 const LEANT = "gys.hub-lean";
-/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never over the
- *  tour, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
+/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never under the
+ *  tour or anything else that's open, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
 function useLean(lean: () => void, may: boolean) {
   useEffect(() => {
     if (!may || lessMotion() || !matchMedia("(pointer: coarse)").matches || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(document.cookie)) return;
@@ -274,7 +274,7 @@ function useLean(lean: () => void, may: boolean) {
       return;
     }
     const t = setTimeout(() => {
-      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open]")) return;
+      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open], [role=dialog][data-tour]")) return;
       try {
         localStorage.setItem(LEANT, "1");
       } catch {
@@ -508,7 +508,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
+      aria-label={`Who’s seen what of ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
@@ -669,17 +669,23 @@ const GOOD = new Set<Act["kind"]>(["final", "end"]);
 
 function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */ seen: boolean }) {
   const faces = (a.kind === "watch" || a.kind === "join") && a.faces.length > 0;
-  // As large as it fits, whole: it's the one thing to do. Worked out from its letters (the condensed caps are under .45 of their height
-  // across), never measured: that lays the page out, as the show changes.
-  const room = 326 - (a.kind === "note" ? 36 : 0) - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
-  const size = Math.min(26, Math.floor(room / (a.title.length * 0.45)));
+  // As large as it fits, whole, on any phone, and never smaller than the line under it: it's the one thing to do. Worked out from its
+  // letters (the condensed caps are under .45 of their height across) and the phone's own width, never measured: that lays the page out, as
+  // the show changes. Under 360 the words have the face's room too: the line on where everyone is says who's seen it.
+  const beside = 64 + (a.kind === "note" ? 36 : 0) + (seen ? 104 : 52);
+  const face = !faces ? "" : `${a.kind === "join" && a.faces.length > 1 ? "[--face:72px]" : "[--face:46px]"} max-[359px]:[--face:0px]`;
+  const size = `clamp(14px, calc((min(100vw, var(--nd-col)) - ${beside}px - var(--face, 0px)) / ${(a.title.length * 0.45).toFixed(2)}), 26px)`;
   return (
     <>
       <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
       {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
       {a.kind === "note" && <Mail className="size-6 flex-none" strokeWidth={2.25} aria-hidden />}
-      {faces && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
-      <span className="min-w-0 flex-1 text-left">
+      {faces && (
+        <span className="flex-none max-[359px]:hidden">
+          <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />
+        </span>
+      )}
+      <span className={`min-w-0 flex-1 text-left ${face}`}>
         <b className="type-caption block truncate" style={{ fontSize: size }}>
           {a.title}
         </b>

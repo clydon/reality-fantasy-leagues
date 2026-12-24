@@ -1,4 +1,6 @@
 // Types for due-words.js (plain CommonJS so the hourly job can require it under bare node).
+/** What's asked, as what you do about it: "Who wins? · +3" is "Pick who wins"; anything else as it is. */
+export function asDoing(text: string): string;
 /** The move as an action, from its item's text: "Set your lineup". */
 export function dueTitle(text: string): string;
 /** What's missing, for the quiet line: "1 place empty"; null when the move says it all. */

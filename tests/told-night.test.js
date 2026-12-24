@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { minuteOf, threads, momentAt, tell, twoOf, threeOf, bestOf, behindYou, whoHears, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
+const { minuteOf, threads, momentAt, tell, twoOf, threeOf, bestOf, behindYou, giveAwayWords, gifGoes, whoHears, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
 
 const at = (m, s = 0) => (m * 60 + s) * 1000;
 let k = 0;
@@ -157,4 +157,26 @@ test("who hears it, where that isn't the couch as it stands", () => {
 test("who spoke, in the order they did; and a minute that can't be read as the time", () => {
   assert.deepEqual(talkers([line("b", 1, "x"), line("a", 2, "y"), line("b", 3, "z"), line(null, 4, "gone")]), ["b", "a"]);
   assert.deepEqual([at(0, 5), at(1), at(12), at(60), at(75), at(119, 40)].map(minutesIn), ["1 minute in", "1 minute in", "12 minutes in", "1 hr in", "1 hr 15 min in", "2 hr in"]);
+});
+
+test("the warning over a box, in words", () => {
+  const words = (b, names) => giveAwayWords(b, names).join(" ");
+  assert.equal(words({ episode: 11, names: ["Sam"], others: false }, "Sam"), "Don’t give away Episode 11. Sam hasn’t seen it");
+  assert.equal(words({ episode: 11, names: ["Sam", "Casey"], others: false }, "Sam and Casey"), "Don’t give away Episode 11. Sam and Casey haven’t seen it");
+  assert.equal(words({ episode: 11, names: ["Sam"], others: true }, "Sam"), "Don’t give away what comes next. Sam hasn’t seen Episode 11, and others may be further back");
+  assert.equal(words({ episode: 11, names: [], others: true }, ""), "Don’t give away what comes next. Some of you may not have seen it");
+});
+
+test("where a GIF goes, said as the box says it of words", () => {
+  const goes = (o) => gifGoes({ couch: { id: "c" }, solo: false, following: true, watchingPrivately: false, ...o });
+  assert.equal(goes({}), "the couch sees it once they’ve watched");
+  assert.equal(goes({ watchingPrivately: true }), "only you see it while you watch privately");
+  assert.equal(goes({ following: false }), "only you see it while this isn’t on your shows");
+  assert.equal(goes({ solo: true }), "it waits for whoever joins your couch");
+  assert.equal(goes({ couch: null, solo: true }), "just for you");
+  // It says the couch does wherever whoHears says nothing, and nowhere else.
+  for (const couch of [null, { id: "c" }]) for (const following of [true, false]) for (const watchingPrivately of [true, false]) for (const solo of couch ? [true, false] : [true]) {
+    const o = { couch, following, watchingPrivately, solo };
+    assert.equal(gifGoes(o).startsWith("the couch"), whoHears(o) === null, JSON.stringify(o));
+  }
 });

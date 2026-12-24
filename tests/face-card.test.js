@@ -127,6 +127,14 @@ test("a player's card: weeks for episodes, a bye said, a held score never", () =
   assert.deepEqual([held.top, held.total, held.moments], [null, null, []]);
 });
 
+test("a league's own pages have no game of yours to say whose he is, so his card does", () => {
+  const says = (...holders) => nfl({ holders }).about;
+  assert.deepEqual(says(), []);
+  assert.deepEqual(says({ name: "Alex", you: true }), ["On your team."]);
+  assert.deepEqual(says({ name: "Alex", you: true }, { name: "Riley", you: false }), ["On your team and Riley’s."]);
+  assert.deepEqual(says({ name: "Riley", you: false }), ["On Riley’s team."]);
+});
+
 test("a number the list only ranks by the game is counted on the card, its average beside it", () => {
   const only = { ...COLS[1], id: "YDS/G", short: "YDS/G", label: "Rushing yards a game", per: "game", digits: 1 };
   const c = nfl({ table: { ...TABLE, chips: [{ key: "rush", label: "Rushing", cols: [only] }] } });

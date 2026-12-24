@@ -67,15 +67,24 @@ export async function myGames(userId: string): Promise<MyGame[]> {
   const out = new Map<string, MyGame>();
   const games = new Map<string, number>();
   for (const r of inSpan) games.set(`${r.league_id}|${r.episode}`, (games.get(`${r.league_id}|${r.episode}`) ?? 0) + 1);
+  const sheets = new Map<string, boolean>();
+  const isSheet = (id: string) => {
+    if (!sheets.has(id)) {
+      const s = (states.get(id) as { settings?: { game?: { ask?: { each?: string }[] }; questions?: { each?: string }[] } } | undefined)?.settings;
+      sheets.set(id, (s?.game?.ask ?? s?.questions ?? []).some((q) => q?.each === "game"));
+    }
+    return sheets.get(id)!;
+  };
   for (const r of inSpan) {
     const teams = new Set<string>((Array.isArray(r.teams) ? r.teams : []).map((t: { id?: unknown }) => String(t?.id ?? "")).filter(Boolean));
     // An answer about each game is { event: side }: this game's pick (a week's Pick'em); any other, the side it names.
     const named = pickOn(picks.get(`${r.league_id}|${r.episode}`) ?? [], r.event_id, teams);
     const had = out.get(r.event_id);
     const n = games.get(`${r.league_id}|${r.episode}`) ?? 1;
-    // One row a game: the first game of yours on it, with a pick if any of them has one.
+    // One row a game: the first game of yours on it, with a pick if any of them has one; with none, the week's sheet that asks about it before a season
+    // league or a team's own Pick'em that has it too (taken for the sheet, the couch's picks were missing from its card).
     if (!had) out.set(r.event_id, { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, name: r.name, pick: named, games: n });
-    else if (!had.pick && named) Object.assign(had, { pick: named, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, name: r.name, games: n });
+    else if (!had.pick && (named || (n > 1 && isSheet(r.league_id) && !(had.games > 1 && isSheet(had.leagueId))))) Object.assign(had, { pick: named, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, name: r.name, games: n });
   }
   return [...out.values()];
 }

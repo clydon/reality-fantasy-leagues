@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { ChevronRight, Plus } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { episodeGifsApi, useAfterGif, useEpisodeGifs, type EpisodeGifLine, type GifHit } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
@@ -27,9 +28,13 @@ export type GifTarget = {
   /** "Survivor 51". */
   label: string;
   solo: boolean;
+  /** Where yours goes, in words (told-night.ts gifGoes); absent, by `solo` and the couch alone. */
+  goes?: string;
   /** Opened because you just said you watched it: the sheet says so. */
   just?: boolean;
 };
+
+const goesOf = (t: GifTarget) => t.goes ?? gifGoes({ couch: t.couchId, solo: t.solo, following: true, watchingPrivately: false });
 
 type Store = { target: GifTarget | null; n: number };
 let store: Store = { target: null, n: 0 };
@@ -106,7 +111,7 @@ function EpisodeGifSheet({ target, onOpenChange }: { target: GifTarget | null; o
       open={open}
       onOpenChange={onOpenChange}
       title={picking ? `How was ${target?.name ?? `Episode ${n}`}?` : `Your GIF for ${target?.name ?? `Episode ${n}`}`}
-      subtitle={target ? (picking ? `${target.label} · ${target.solo ? "a GIF just for you" : "the couch sees it once they've watched"}` : target.label) : undefined}
+      subtitle={target ? (picking ? `${target.label} · ${goesOf(target)}` : target.label) : undefined}
     >
       {v.isPending && open ? (
         <div aria-busy className="h-[260px] animate-pulse rounded-[4px] bg-secondary" />
@@ -256,7 +261,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3, onCard }: { target: GifT
       <p className="mt-2 text-detail text-muted-foreground">
         {target.solo
           ? d.mine
-            ? "Your reaction, just for you"
+            ? `Your GIF: ${goesOf(target)}`
             : "How was it? Any GIF you like"
           : `${count} of ${d.of} on the couch sent a GIF${d.mine ? "" : " · none from you yet"}${others.length > shown.length ? ` · ${others.length - shown.length} more` : ""}`}
       </p>
@@ -342,8 +347,8 @@ export function GifsBeat({ target }: { target: GifTarget }) {
     ? ""
     : target.solo
       ? d.mine
-        ? "Yours, just for you"
-        : "How was it? Any GIF you like, just for you"
+        ? `Your GIF: ${goesOf(target)}`
+        : `How was it? Any GIF you like: ${goesOf(target)}`
       : d.people.length
       ? `${d.people.length + (d.mine ? 1 : 0)} of ${d.of} on the couch${more > 0 ? ` · ${more} more on Tonight` : ""}`
       : d.mine

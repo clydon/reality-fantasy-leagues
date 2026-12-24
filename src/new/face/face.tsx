@@ -8,7 +8,7 @@ import { sportOf } from "@/lib/sports";
 import { hurtWord } from "@/lib/sports/lineup-words";
 import type { TableRow } from "@/lib/stats/table";
 import { lockTime } from "../clock";
-import { useEveryStat, useLeaguePlayers, usePlayerGames, usePlayerLog, useSeasonStats, type GameView } from "../data";
+import { useEveryStat, useLeaguePlayers, useLeagueRosters, usePlayerGames, usePlayerLog, useSeasonStats, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -117,10 +117,13 @@ export function AthleteFace({ league, who, show, seasonId = null, line = null, .
     if (seasonId && here.data) return [...here.data.games].reverse().map((g) => ({ week: null, at: g.at, opponent: g.opponent, home: null, stats: {}, items: g.items, episode: g.episode }));
     return log.data || table.data ? [] : null;
   }, [log.data, table.data, here.data, seasonId]);
-  const waiting = table.isPending || (!!id && log.isPending) || (!!seasonId && here.isPending) || (!!show && !show.play);
+  // Who on the couch has him, and whether he's hurt, wherever he was tapped. (Waited for once: without it the card is only short of a line.)
+  const rosters = useLeagueRosters(league, on);
+  const holders = !show && id ? rosters.data?.have[id] : undefined;
+  const waiting = table.isPending || (!!id && log.isPending) || (!!seasonId && here.isPending) || (!!show && !show.play) || (rosters.isLoading && !rosters.failureCount);
   const now = useNow(false);
   const team = row?.team ? week.find((g) => g.at && Date.parse(g.at) > now && g.sides.some((s) => s.id === row.team)) : undefined;
-  const hurt = hurtWord(who.hurt);
+  const hurt = hurtWord(who.hurt ?? (id ? rosters.data?.hurt[id]?.code : null));
   const card = useMemo(() => {
     if (waiting || !played) return null;
     const role = who.role ?? row?.sub ?? null;
@@ -139,10 +142,11 @@ export function AthleteFace({ league, who, show, seasonId = null, line = null, .
       played,
       held: !!log.data?.held,
       games: active(show?.play ?? null, from),
+      holders,
       from,
     });
     return line ? { ...made, about: [`${line}.`, ...made.about] } : made;
-  }, [league, line, waiting, played, name, who.role, who.number, who.last, who.photo, who.team, row, hurt, team, table.data, log.data, show, from]);
+  }, [league, line, waiting, played, name, who.role, who.number, who.last, who.photo, who.team, row, hurt, team, table.data, log.data, show, holders, from]);
   // An episode of the season is one of their weeks (or their last few games) here.
   const shown = useMemo((): From | undefined => {
     if (!from?.night || !played) return from;

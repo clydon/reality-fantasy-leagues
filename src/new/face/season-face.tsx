@@ -2,7 +2,7 @@
 
 // Somebody's card from a list that knows only which season it's on (a pick, a lineup, a question): the show's own reads found from there, and a
 // player's card where that season is a sport's.
-import { useShow } from "../screens/show-space";
+import { useShow } from "../show/use-show";
 import { useGameDrill } from "../show/game-sheets";
 import type { Choose } from "./card";
 import { AthleteFace, ShowFace, type AthleteWho } from "./face";

@@ -272,6 +272,33 @@ live has (a PC's timer makes each trip about 28):
 **The same answers:** `cards-proof.js --here` (new: no servers, one process) for every person on the copy at every mark, against release 5.4's package: the
 couch's part byte for byte (216), Home but for a field that release added and `plays` below (204), a show's Games against today's read (540).
 
+## Step 10: a page brings what it's for (2026-12-24, branch `lean`; BACKLOG 883)
+
+Every signed-in page fetched all of the app before it could be used: 1.9 MB of script (zipped), 1.5 of it the signed-in layout's, whatever the page was.
+`page-scripts.js` weighs a package's pages:
+
+| Page | Release 5.9 | After |
+|---|---|---|
+| Home | 1,933 KB | **1,450** |
+| A show's tabs | 1,843 KB | **1,570** |
+| A game's page | 1,930 KB | **1,507** |
+| A sport's matchup | 1,858 KB | **1,374** |
+
+- **Five parts come by themselves** (`src/new/later.tsx`): Start a game, a sport's live view, Make a game, a game's settings and a show's watch along. What opens each is a small file every page has
+  (`start-game.tsx`, `live-open.tsx`, `make-sheet.tsx`, `game-settings-page.tsx`, `watch-open.tsx`); what's heavy is behind it.
+- **When** (`ahead.tsx`): once the page's own answers are in and the phone has been quiet two seconds, one at a time, the likeliest first (a show's watch along from Tonight, a sport's live view from a league, Start a game anywhere
+  else). Not at all while the phone is saving data. Opened before then, its sheet is up at once and is itself when its code lands.
+- **It doesn't come** (no signal): "Couldn't load the watch along. Check your connection." with Try again, and the way back; it tries by itself when the signal's back, and Try again says it's trying. Ten seconds on its way: "Still loading.
+  Your connection is slow." (`ui/later-failed.tsx`, one look for all five.) A page left open across a release still finds its parts: deploy.sh keeps the last one's files.
+- **Timed** (`check-later.js`, its package beside 5.9's, turn about, a phone four times slower and 60 ms off, medians of four or five). Something to tap at: Home 6.8 s to 5.8, a game 7.1 to 6.2, Games 8.1 to 7.7, Tonight 9.6 to 9.3.
+  A part tapped once the page has settled is itself as soon as it was, with nothing fetched: Start a game 2.06 s to 2.03, a watch along 1.53 to 1.49, a sport's live view 0.36 to 0.39, Make a game 0.02 to 0.02, a game's settings 0.91 to 1.08.
+  Tapped the instant the page can be it's up to half a second later (Start a game 2.1 to 2.5), and level counted from asking for the page, or sooner; the watch along (10.6 to 11.0) and the live view (5.9 to 6.1) a little later.
+- **Every kind of button on eleven pages opens what it did** (`check-doors-open.js`: it taps them all on two packages and lays the two lists side by side).
+- **To hold to:** nothing every page has may import from `show/watch-along`, `sports/live-view`, `sports/make-game`, `gallery-bold/bold-sheet`, `backstage/game-settings` or `screens/show-space`, or the weight is back. `page-scripts.js` on two packages says so.
+- **Home had a show's screens in it** for the sake of what reads a show. That has a file of its own now (`show/use-show.ts`), and one show's page is fetched ahead from Home as one game's was.
+- **What decides it isn't the sheets' own size** but what only they bring: the couch's, trivia, bingo and polls are used by Home as well, so taking them off the layout saves nothing. The next to look at: the rulebook's
+  schema and the rules' words (`game-spec/schema.js`, `describe.js`: 310 KB before zipping) on every page.
+
 ## With release 3: what was proven (2026-12-22, on the merged code)
 
 | Check | What it says |

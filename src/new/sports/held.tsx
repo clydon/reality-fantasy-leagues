@@ -3,7 +3,7 @@
 import { useLeaguesNow, type WeekGame } from "../data";
 import { toast } from "../ui/toast";
 import { useLeagueWeek } from "./sheets";
-import { showScore, unshowScore, useFirstHeld, useGameScores, useMayHold, useNow } from "./scores";
+import { showScores, unshowScore, useFirstHeld, useGameScores, useMayHold, useNow } from "./scores";
 import { windowDays } from "@/lib/sports/hold";
 
 // The spoiler shield on a league's pages (BACKLOG 427; docs/design-round/spoiler-shield-journey.md): the games held from you now.
@@ -47,7 +47,6 @@ export function useHeldFrom(league: string, enabled = true): { from: string | nu
 /** Show these games' scores, kept with your account, with one take-back for them all (a reveal can't be unseen, only covered again). */
 export function showGames(games: WeekGame[], league: string) {
   if (!games.length) return;
-  games.forEach((g) => showScore(g.id, league));
-  const one = games.length === 1;
-  toast(one ? `${gameName(games[0])} shown` : `${games.length} games shown`, { undo: () => games.forEach((g) => unshowScore(g.id, league)), label: "Hide again" });
+  const words = games.length === 1 ? `${gameName(games[0])} shown` : `${games.length} games shown`;
+  void showScores(games.map((g) => g.id), league, { here: () => toast(words, { undo: () => games.forEach((g) => unshowScore(g.id, league)), label: "Hide again" }) });
 }

@@ -150,7 +150,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-settings-lock]").first().waitFor({ timeout: 15000 }).catch(() => {});
       const row = page.locator(`[data-settings-game] [data-settings-lock]`).first();
       // Settings Round 3b (BACKLOG 157): the lock row's value is its state by effect; it opens in place to the states it can take.
-      check((await page.locator('[data-lock-state="open"]').count()) >= 1 && /Open to everyone/.test(await row.innerText()), "Manage: Episode 6's picks, open to everyone");
+      check((await page.locator('[data-lock-state="open"]').count()) >= 1 && /Open to all/.test(await row.innerText()), "Manage: Episode 6's picks, open to everyone");
       await row.scrollIntoViewIfNeeded();
       await shot("settings-lock");
       await wide("Settings");

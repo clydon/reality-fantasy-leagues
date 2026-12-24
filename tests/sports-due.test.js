@@ -15,11 +15,16 @@ test("the league's move is the soonest to lock, and says when; a draft waiting o
   const total = { kind: "questions", text: "Make your picks (14 games)", leagueName: "Over/under · Week 9", deadline: sun };
   const draft = { kind: "draftTurn", text: "It's your turn to draft", leagueName: "Draft night" };
   assert.equal(leagueMove([]), null);
-  assert.deepEqual((({ title, line }) => [title, line])(leagueMove([pick, total])), ["Make your 14 picks", `by ${lockTime(Date.parse(sun))} · Over/under · Week 9 · +1 more`]);
-  assert.deepEqual((({ title, line }) => [title, line])(leagueMove([pick, total, draft])), ["It's your turn to draft", "Draft night · +2 more"]);
+  const said = (...a) => (({ title, line }) => [title, line])(leagueMove(...a));
+  assert.deepEqual(said([pick, total]), ["Make your 14 picks", `Over/under · Week 9 · by ${lockTime(Date.parse(sun))} · then 1 more`]);
+  assert.deepEqual(said([pick, total, draft]), ["Make your draft pick", "Draft night · then 2 more"]);
+  // A turn in a draft has no time of its own: its game's, and its game as the page names it.
+  assert.deepEqual(said([pick, draft], { next: (m) => (m === draft ? sun : null), name: (m) => (m === draft ? "A draft · Texans at Eagles" : m.leagueName) }), ["Make your draft pick", `A draft · Texans at Eagles · by ${lockTime(Date.parse(sun))} · then 1 more`]);
+  // One question is what you do about it, never the question and a bare number (answers.ts writes what it's worth after it).
+  assert.equal(leagueMove([{ text: "Who wins? · +1", leagueName: "Pick'em", deadline: sun }]).title, "Pick who wins");
   // A lineup is said without the episode a show would name; any other count goes under the move.
   assert.equal(leagueMove([{ text: "Fix your episode 10 lineup (2 to fix)", leagueName: "Season league", deadline: sun }]).title, "Fix your lineup");
-  assert.deepEqual((({ title, line }) => [title, line])(leagueMove([{ text: "Fill in your sheet (1 question)", leagueName: "Props" }])), ["Fill in your sheet", "1 question · Props"]);
+  assert.deepEqual(said([{ text: "Fill in your sheet (1 question)", leagueName: "Props" }]), ["Fill in your sheet", "Props · 1 question"]);
 });
 
 test("picks waiting in several games are one push", () => {

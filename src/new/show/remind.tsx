@@ -5,7 +5,7 @@ import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { enablePushOnThisDevice, notificationPermission } from "@/lib/push-client";
 import { useProfile, useSeasonWaivers } from "../data";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { useNow } from "../ui/bars";
 import { usePhone, type PhoneState } from "../settings/notify";

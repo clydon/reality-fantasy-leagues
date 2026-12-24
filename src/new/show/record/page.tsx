@@ -16,7 +16,7 @@ import { airedAt, dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useEpisodeTalk, useFill, useSayOnEpisode, useSeasonStats, type EpisodeTalk, type FixesRead, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
-import { openWhere, type ShowData } from "../../screens/show-space";
+import { openWhere, type ShowData } from "../use-show";
 import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
 import { useShown } from "../../ui/loaded";
@@ -34,7 +34,7 @@ import { rowReveal } from "../reveal-route";
 import type { Lab } from "../tonight/data";
 import { useTonightLab } from "../tonight/header";
 import { T } from "../tonight/motion";
-import { useOpenWatch } from "../watch-along";
+import { useOpenWatch } from "../watch-open";
 import { WatchOrSeen } from "../next-watch";
 import { stripState } from "../strip";
 import { Foot } from "./foot";
@@ -55,6 +55,7 @@ import { MomentSheet } from "./moment-sheet";
 import { useLinkAsk } from "./pick";
 import { StillIn } from "./still-in";
 import { EpisodeBox, HeldTalk, HowWasIt, OnTheWay, useTold, WithTalk } from "./talk";
+import { useWaitsFor } from "./waits-for";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
@@ -195,20 +196,6 @@ function EpisodePage({ seen, ...now }: Omit<PageProps, "beside"> & { seen: boole
   const later = useDeferredValue(now);
   const page = here ? now : later;
   return seen ? <SeenEpisode {...page} beside={beside} /> : <NotSeen {...page} beside={beside} />;
-}
-
-/** How long the page is held for what was said on it, once it's asked for. */
-const TALK_WAIT_MS = 3000;
-/** Whether a read is still worth holding the page for: on its way, and not for long. With no signal it's paused, and won't come. */
-function useWaitsFor(read: { isPending: boolean; fetchStatus: string }): boolean {
-  const [late, setLate] = useState(false);
-  const { isPending } = read;
-  useEffect(() => {
-    if (!isPending) return;
-    const t = setTimeout(() => setLate(true), TALK_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [isPending]);
-  return isPending && !late && read.fetchStatus !== "paused";
 }
 
 const SeenEpisode = memo(function SeenEpisode({ seasonId, show, n, last, row, lab: { mark, short }, season, beside }: PageProps) {
@@ -555,7 +542,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   const here = useOnScreen();
   const waits = out && !ro && !show.solo && !!show.couch;
   const held = useEpisodeTalk(seasonId, show.couch?.id ?? null, n, waits && here, false);
-  const told = !waits || !held.isPending;
+  const told = !useWaitsFor(held, waits && here);
   return (
     <>
     <div data-not-seen={hidden ? "hidden" : (row?.status ?? (out ? "aired" : "next"))} className="px-4 pt-8">

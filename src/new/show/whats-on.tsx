@@ -14,7 +14,7 @@ import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { gameColour, ordinal } from "../games";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn, Chip } from "../ui/parts";
@@ -156,7 +156,7 @@ const nextAfter = (show: ShowData, to: number) => {
 };
 
 /** Again on a finished game's page (Round 3): the same game, its people and rules, on what comes next; the wizard opens on its
- *  screen ready to Start (Run it back's path), never made for you. */
+ *  screen ready to Start (Play it again's path), never made for you. */
 export function AgainRow({ show, g }: { show: ShowData; g: GameView }) {
   const seasonId = show.header?.seasonId ?? "";
   const kind = kindOf(g.name);

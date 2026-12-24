@@ -925,11 +925,11 @@ const ROUTES = {
     ],
   },
   c: {
-    title: "The census's other screens: Players, a cast member's sheet, where everyone is, each game type's page, the bell, search, the show gallery, the story show, the watch along, a game's menu and rules, the draft, waivers, the couch",
+    title: "The census's other screens: Players, a cast member's sheet, who's seen what, each game type's page, the bell, search, the show gallery, the story show, the watch along, a game's menu and rules, the draft, waivers, the couch",
     steps: [
       { id: "cast", say: "Survivor, then Players", do: async (c) => { await showGames(c); await c.goto(`/show/${SHOW_GAMES.seasonId}/cast`); } },
       { id: "cast-sheet", say: "Tap the first castaway", do: (c) => c.tap(c.p.locator("main button:has(img)").first()) },
-      { id: "everyone", say: "Tonight, then Where everyone is", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(3000); await c.p.getByText(/Where everyone is/).first().click({ force: true }); await c.p.waitForTimeout(2500); } },
+      { id: "everyone", say: "Tonight, then Who's seen what", do: async (c) => { await c.goto(`/show/${SHOW_GAMES.seasonId}/tonight`); await c.p.waitForTimeout(3000); await c.p.getByText(/Who.s seen what/).first().click({ force: true }); await c.p.waitForTimeout(2500); } },
       { id: "person", say: "Tap the first person in it", do: (c) => c.tap(c.sheet().locator("button:has(img), button:has([data-person-tile])").first()) },
       { id: "pool-page", say: "The pool's page (a player's)", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.pool.leagueId}`) },
       { id: "draft-page", say: "The draft game's page (Outlast, one owner each)", do: (c) => c.goto(`/show/${SHOW_GAMES.seasonId}/game/${SHOW_GAMES.ask.leagueId}`) },

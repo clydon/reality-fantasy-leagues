@@ -43,9 +43,21 @@ export const Under = memo(function Under({ home, couch, hub, h, asking }: { home
       <NextUp home={home} couch={couch} className="mx-4 mt-12" quiet />
       {!couch && <PlayOnYourOwn home={home} />}
       </div>
+      <Foot />
     </Loaded>
   );
 });
+
+/** The page's foot, said quietly (the user, 2026-12-24: "a subtle small text footer ... so I can show people"): the front page, which answers anybody at
+ *  its own address, signed in or not; what this is; the terms. */
+const Foot = () => (
+  <footer data-foot className="mt-12 flex justify-center gap-2 text-detail text-muted-foreground">
+    {/* A plain link: the front page is a file of its own (src/lib/server/front.ts), so a whole load. */}
+    <a href={paths.welcome} className="nd-press flex min-h-11 items-center px-2.5">Game Your Show</a>
+    <NavLink href={paths.about} className="nd-press flex min-h-11 items-center px-2.5">About</NavLink>
+    <NavLink href={paths.terms} className="nd-press flex min-h-11 items-center px-2.5">Terms</NavLink>
+  </footer>
+);
 
 const UnderLoading = () => (
   <div aria-hidden className="animate-pulse px-4 pt-2 motion-reduce:animate-none">

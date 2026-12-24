@@ -1,5 +1,5 @@
 // Dev-only: the biggest couch on a local copy of production's backup, walked as each person on it at a phone's size before a release (docs/RELEASE-5.md):
-// Home as they have it and with Channels, Games, and for each show they follow Tonight, Games, Episodes, Cast; one game's page of every kind
+// Home, new and older, Games, and for each show they follow Tonight, Games, Episodes, Cast; one game's page of every kind
 // they play, one tab at a time; a league's three tabs, a matchup, and one game's page of every kind on it; then Start a game on their show, made with
 // its first move, and undone. A picture of each first view (and of the whole page), its words, and what's wrong with it: a page error, a console
 // error, an answer of 500, words like undefined or NaN, words cut short with no way to read them, anything wider than the phone, a picture that
@@ -100,12 +100,12 @@ const wrongs = () => {
 
       if (ONLY.includes("home")) {
         const [was] = await q("SELECT hub FROM user_settings WHERE user_id = $1", [u.id]);
-        for (const hub of ["channels", null]) {
+        for (const hub of [null, "today"]) {
           await q("INSERT INTO user_settings (user_id, hub) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET hub = $2", [u.id, hub]);
           // Once unseen: a phone opens on the Home it kept, and hears which one is theirs as it does.
           await p.goto(`${BASE}/home`, { waitUntil: "load" });
           await p.waitForTimeout(2500);
-          await go("/home", hub ? "home, channels" : "home");
+          await go("/home", hub ? "home, the older" : "home");
         }
         await q("UPDATE user_settings SET hub = $2 WHERE user_id = $1", [u.id, was?.hub ?? null]);
         await go("/home?page=break", "every game");

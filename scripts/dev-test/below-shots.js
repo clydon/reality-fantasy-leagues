@@ -2,7 +2,7 @@
 // Dev-only: Home below its first screen (docs/design-round/home-below.md), photographed at 390 on the world hub-i-world.js has up (H5, Q5, O5, S5, T5).
 //   BASE=http://localhost:3042 node scripts/dev-test/below-shots.js [--who=alex] [--q=page=guide&day=4] [--name=now] [--height=844] [--width=390] [--taps=<selector>,<selector>]
 //        [--views=3]    how many screens of it, one under the other
-//        [--off]        today's Home instead (their switch off), from its top
+//        [--off]        the older Home instead (their switch off), from its top
 //   --taps: tapped in turn once it's there (a day, a face), then the views. Written to .ui-atlas/below/<stage>-<who>-<name>-<n>.png and -whole.png
 //   (real show pictures: never committed). Prints the words, and what's wrong: wider than the phone, words cut, a picture that didn't load, a
 //   target under 44 px, page errors.
@@ -24,7 +24,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const pool = new Pool({ connectionString: url });
-  await pool.query("UPDATE user_settings SET hub = $2 WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users), args.includes("--off") ? null : "channels"]);
+  await pool.query("UPDATE user_settings SET hub = $2 WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users), args.includes("--off") ? "today" : "channels"]);
   await pool.end();
   const who = arg("who", Object.keys(WORLD.users)[0]);
   const H = Number(arg("height", "844"));

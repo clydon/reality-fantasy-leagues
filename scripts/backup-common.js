@@ -19,7 +19,7 @@ const LEAGUE_TABLES = [
   "blind_draft_picks", "episode_team_notes", "league_applied_decisions", "chat_messages", "chat_reactions",
   "chat_reads", "couch_chat_reads", "wiki_proposals", "wiki_proposal_items", "league_changes", "league_rulings", "couch_answers",
   "couch_moment_checks", "couch_moment_looks",
-  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes",
+  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes", "point_sets",
   "game_answers",
   // Kept beside a game's state (every route sends the state whole, so a secret can't be in it) and read into its score: who holds a
   // secret role, each episode's twist, the host's card, the couch's word, the line an over/under plays by, the bot's own calls, the votes
@@ -176,6 +176,7 @@ const LATER_TABLES = {
   show_cuts: { since: "0499", fill: null },
   episode_notes: { since: "0501", fill: null },
   library_imports: { since: "0503", fill: null },
+  point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },
 };
@@ -186,6 +187,8 @@ const REFILLS = {
   // any more (docs/PLAN-talk.md slice 2).
   "0510_lines_know_their_place.sql": ["chat_messages"],
   "0510_watch_lines.after.sql": ["chat_messages"],
+  // "What do you watch?" on, where nobody had turned it off.
+  "0512_everybodys_home.sql": ["app_settings"],
 };
 
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.

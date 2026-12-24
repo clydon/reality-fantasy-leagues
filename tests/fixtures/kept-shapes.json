@@ -5,15 +5,15 @@
   },
   "games": {
     "n": 3,
-    "shape": "b552253ab224"
+    "shape": "8392c64ee159"
   },
   "game": {
     "n": 3,
-    "shape": "75ccea23078c"
+    "shape": "2b1bc2349aa5"
   },
   "games-others": {
     "n": 3,
-    "shape": "4ffdd36acac5"
+    "shape": "fc9f7441aae5"
   },
   "episodes": {
     "n": 1,
@@ -37,7 +37,7 @@
   },
   "stats": {
     "n": 1,
-    "shape": "f76fbdec1378"
+    "shape": "098c1a92d38d"
   },
   "every-stat": {
     "n": 1,
@@ -148,8 +148,8 @@
     "shape": "f4e0c6fcacb6"
   },
   "couch-hub": {
-    "n": 2,
-    "shape": "efcd8a836a23"
+    "n": 3,
+    "shape": "8a656bae8167"
   },
   "on-now": {
     "n": 1,

@@ -89,6 +89,20 @@ const min = (m) => m * 60_000;
       check((await as.riley("DELETE", `${URL}/${c.id}?couch=${couch}&at=${min(44)}`)).status === 200, "and riley can take it out");
     }
   }
+
+  console.log("\n-- what riley answers watching privately, on the couch's --");
+  await q("UPDATE show_follows SET following = true, private = false WHERE user_id = $1 AND season_id = $2", [users.riley, season]);
+  const asked = await make("alex", { offer: ready.id, at: min(45), span: 5 });
+  const pick = ready.options[0] ?? (await read("alex", min(46))).json.people[0];
+  check((await as.jordan("POST", `${URL}/${asked.id}?couch=${couch}`, { answer: pick, at: min(46) })).status === 200, "jordan, watching with them, answers");
+  const seenBy = async (who) => (await read(who, min(60))).json.calls.find((x) => x.id === asked.id);
+  const before = [await seenBy("alex"), await seenBy("jordan")];
+  await q("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [users.riley, season]);
+  check((await as.riley("POST", `${URL}/${asked.id}?couch=${couch}`, { answer: pick, at: min(46) })).status === 200, "riley, privately, does too");
+  const after = [await seenBy("alex"), await seenBy("jordan")];
+  check(JSON.stringify(after) === JSON.stringify(before), "nobody else has it: not named, and not in the count", { before, after });
+  const theirs = await seenBy("riley");
+  check(theirs.count === before[0].count + 1, "it counts for riley, who has it", theirs);
   await open.close();
 })()
   .catch((e) => {

@@ -62,7 +62,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
 export const HOME_READS: Readonly<Record<string, number>> = {
   // 4: a move no longer carries the older design's address.
   home: 4,
-  "couch-hub": 2,
+  // 3: the couch's own stats have a number and what's left of their line, and the games behind everybody's wins (the looks pass).
+  "couch-hub": 3,
   "on-now": 1,
   "couch-teams": 1,
   "your-teams": 1,

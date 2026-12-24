@@ -21,7 +21,7 @@ import type { PageModel } from "@/lib/game/game-page/model";
 import { num } from "@/lib/game/glance";
 import { startWord } from "@/lib/sports/make-game";
 import { totalWords } from "@/lib/sports/game-line";
-import { useOpenSportLive } from "./live-view";
+import { useOpenSportLive } from "./live-open";
 import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";

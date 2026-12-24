@@ -56,7 +56,7 @@ const NOT_OURS = {
   "src/new/show/cast.tsx#FaceWall": "Compare's own wall, from a card: the next face goes beside the first",
   "src/new/show/every/people.tsx#PickPerson": "Compare's own list: the next face goes beside the first",
   "src/new/show/every/people.tsx#TwoPage": "side by side: a tap swaps who's on that side",
-  "src/new/hub/couch-pages.tsx#ByTheNumbers": ROW,
+  "src/new/hub/couch-pages.tsx#StatRow": ROW,
   "src/new/hub/couch-pages.tsx#ShowRecap": ROW,
   "src/new/show/episodes.tsx#SeenRow": ROW,
   "src/new/show/every/home.tsx#LeaderPlate": ROW,

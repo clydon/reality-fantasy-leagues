@@ -68,3 +68,6 @@ export function countsDown(plays: Play[], period: number): boolean {
     });
   return secs.length < 2 || secs[0] >= secs[secs.length - 1];
 }
+
+/** A count or points as the app writes them: "1,204", "12.5". */
+export const fmt = (n: number) => (Number.isInteger(n) ? n : Math.round(n * 10) / 10).toLocaleString("en-US");

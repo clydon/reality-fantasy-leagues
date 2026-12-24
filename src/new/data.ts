@@ -5,7 +5,8 @@ import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery,
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
-import { useMeMaybe } from "./session";
+import { keptAs, onNewHome, type HomeChoice } from "@/lib/hub/whose";
+import { useMeMaybe, type Me } from "./session";
 import { resolveFaces } from "@/lib/faces";
 import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
@@ -455,13 +456,13 @@ const FIRST_SPORT = ["new-design", "first-sport"] as const;
 export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "scores">>(FIRST_SPORT);
 
 /**
- * The home read. On Channels, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
+ * The home read. On the new Home, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
  * (lib/server/sports/first.ts): each part is put where its own hook looks, so the page goes up on this one read. What the phone has already
  * stays, and days that weren't all in their time are asked for again behind the page.
  */
-async function readHome(client: QueryClient, hub: string | null | undefined): Promise<Home> {
+async function readHome(client: QueryClient, newHome: boolean): Promise<Home> {
   const has = client.getQueryCache().findAll({ queryKey: ["new-design", "sports-schedule"] }).some((q) => q.queryKey.length > 4 && q.state.data !== undefined);
-  const { first, ...home } = await get<Home & { first?: FirstSport }>(`${homeUrl()}${hub === "channels" && !has ? `&first=${readCouch() ?? 1}` : ""}`);
+  const { first, ...home } = await get<Home & { first?: FirstSport }>(`${homeUrl()}${newHome && !has ? `&first=${readCouch() ?? 1}` : ""}`);
   if (first) {
     const put = (key: unknown[], data: unknown, fresh = true) => {
       if (client.getQueryData(["new-design", ...key]) === undefined) client.setQueryData(["new-design", ...key], data, fresh ? undefined : { updatedAt: 0 });
@@ -475,16 +476,22 @@ async function readHome(client: QueryClient, hub: string | null | undefined): Pr
   return home;
 }
 
+/** Which Home is theirs, as last heard: from a home read, or the switch in Settings, since the page opened; till then from the page itself, which knows
+ *  better than a Home this phone kept. */
+const theirHome = (was: { data: Home | undefined; dataUpdatedAt: number } | undefined, me: Me | null) => onNewHome(was?.data && was.dataUpdatedAt >= performance.timeOrigin ? was.data.user.hub : me?.hub);
+export function useNewHome(): boolean {
+  const me = useMeMaybe();
+  const { data, dataUpdatedAt } = useHome();
+  return theirHome({ data, dataUpdatedAt }, me);
+}
+
 export function useHome(enabled = true) {
   const client = useQueryClient();
   const me = useMeMaybe();
   const q = useQuery({
     queryKey: HOME_KEY,
-    queryFn: () => {
-      // The switch as it was last heard: from a home read (or Settings) since the page opened, else from the page itself.
-      const was = client.getQueryState<Home>(HOME_KEY);
-      return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
-    },
+    // (Off the signed-in pages, where nobody has been told whose it is, there's no Home to open: `me` null.)
+    queryFn: () => readHome(client, !!me && theirHome(client.getQueryState<Home>(HOME_KEY), me)),
     staleTime: 60_000,
     enabled,
   });
@@ -1098,6 +1105,27 @@ export function useLeaguePlayers(league: string | null, hide: string | null, ena
   });
 }
 
+/** One team's players by the numbers (its page's best), last season's before anyone's played. */
+export function useTeamPlayers(league: string, team: string, hide: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "team-players", league, team, hide],
+    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league)}&team=${encodeURIComponent(team)}&last=1${hide ? `&hide=${encodeURIComponent(hide)}` : ""}`),
+    staleTime: 10 * 60_000,
+    enabled,
+  });
+}
+
+/** Who on your couch has whom in a league, by athlete, and who's hurt (GET /api/sports/league/rosters; on no couch, your own games). */
+export function useLeagueRosters(league: string, enabled = true) {
+  const couch = useCurrentCouch(useHome().data)?.id ?? null;
+  return useQuery({
+    queryKey: ["new-design", "league-rosters", league, couch],
+    queryFn: () => get<LeagueRosters>(`/api/sports/league/rosters?league=${encodeURIComponent(league)}${couch ? `&couch=${couch}` : ""}`),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
 /** One player's games this season, oldest first (the person's page: form first). */
 export function usePlayerGames(league: string | null, athlete: string | null, hide: string | null) {
   return useQuery({
@@ -1654,8 +1682,6 @@ export const ourRules = {
   better: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", better: id }),
   remove: (seasonId: string, couchId: string, id: string, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "moment", remove: id, preview }),
   update: (seasonId: string, couchId: string, edit: string, take: boolean, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "update", edit, take, preview }),
-  points: (seasonId: string, couchId: string, leagueId: string, points: Record<string, number>, preview = false) =>
-    post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "points", leagueId, points, preview }),
 };
 
 // ---- What scores on the couch's own copy (docs/PLAN-rulebook-research.md, stage two; src/lib/server/our-scores.ts) ----
@@ -1759,7 +1785,7 @@ function useStoredCouch(): string | null {
  * before the home is in, and almost always the one the hub opens on. While the home is still coming, its hub, On now and teams are
  * asked for at once, under the keys the hub's sections read, so they wait on one round trip, not two. Once the home is in, nothing.
  */
-export function useEarlyCouchReads(home: Home | undefined, /** On Channels my teams come with the home read (readHome). */ channels = false) {
+export function useEarlyCouchReads(home: Home | undefined, /** There my teams come with the home read (readHome). */ newHome: boolean) {
   const stored = useStoredCouch();
   const early = home ? null : stored;
   useCouchHub(early);
@@ -1767,7 +1793,7 @@ export function useEarlyCouchReads(home: Home | undefined, /** On Channels my te
   // The sports reads the strip's week waits on (the couch's teams, your games), unless this phone knows nothing of yours is a sport
   // (the last home's `sports`, kept as a hint: someone with no sports asks neither).
   const maybeSports = sportsHint() !== false;
-  useCouchTeams(maybeSports && !channels ? early : null);
+  useCouchTeams(maybeSports && !newHome ? early : null);
   useMySportsGames(!!early && maybeSports);
   const sports = home?.sports;
   useEffect(() => {
@@ -1996,14 +2022,14 @@ function faceIn(h: Home, userId: string): PersonFace | null {
   return null;
 }
 
-/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what Channels opens on is asked for
+/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what the new one opens on is asked for
  *  there and then, so it's on the phone by the time they're back on Home. */
 export function useAfterHub() {
   const qc = useQueryClient();
   return useCallback(
-    (hub: "channels" | null, saved = false) => {
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub } } : h));
-      if (saved && hub) void qc.fetchQuery({ queryKey: HOME_KEY, queryFn: () => readHome(qc, hub) }).catch(() => {});
+    (newHome: boolean, saved = false) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub: keptAs(newHome) } } : h));
+      if (saved && newHome) void qc.fetchQuery({ queryKey: HOME_KEY, queryFn: () => readHome(qc, true) }).catch(() => {});
     },
     [qc]
   );
@@ -2022,7 +2048,7 @@ export const profileApi = {
     redditNamesHidden?: boolean;
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode } | { pause: boolean };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
-    hub?: "channels" | null;
+    hub?: HomeChoice;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
   /** Your picture, already made small (256 by 256). Answers its version. */
   picture: async (image: Blob): Promise<{ picture: number }> => {
@@ -2077,7 +2103,7 @@ export function useTourSeen() {
 export type { Note, ShowNotify } from "@/lib/server/notify-prefs";
 
 export function useNotes(enabled: boolean) {
-  return useQuery({ queryKey: ["new-design", "notes"], queryFn: () => get<{ notes: Note[]; readAt: string | null }>("/api/me/notifications"), enabled, staleTime: 0 });
+  return useQuery({ queryKey: ["new-design", "notes"], queryFn: () => get<{ notes: Note[]; readAt: string | null; asOf?: string }>("/api/me/notifications"), enabled, staleTime: 0 });
 }
 
 export function useShowNotify(seasonId: string, enabled: boolean) {
@@ -2085,18 +2111,21 @@ export function useShowNotify(seasonId: string, enabled: boolean) {
 }
 
 export const notesApi = {
-  /** You've looked: the bell's count starts again. */
-  read: () => post<{ ok: true }>("/api/me/notifications", { read: true }),
+  /** You've looked, as far as the list you looked at (`asOf`): the bell's count starts again. */
+  read: (asOf?: string) => post<{ ok: true }>("/api/me/notifications", { read: true, asOf }),
   /** One of a show's moments on or off for that show alone. */
   show: (seasonId: string, moment: MomentId, on: boolean) => sendJson<ShowNotify>(`/api/seasons/${seasonId}/notifications`, "PUT", { moment, on }),
 };
 
-/** After opening the bell: its count on the home read goes (the home reads again in the background). */
+/** After looking at the bell: its count on the home read is what's left (the home reads again in the background). */
 export function useAfterNotesRead() {
   const qc = useQueryClient();
-  return useCallback(() => {
-    qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, notes: { unread: 0 } } : h));
-  }, [qc]);
+  return useCallback(
+    (left = 0) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, notes: { unread: left } } : h));
+    },
+    [qc]
+  );
 }
 
 // ---- the way in (step 9 part 2; way-in.ts): first run's catalog, open signed out, and saving its shows ----
@@ -2379,6 +2408,8 @@ export function usePool(seasonId: string, enabled = true) {
 
 export const solo = {
   join: (seasonId: string) => post<{ leagueId: string; start: number }>(`/api/seasons/${seasonId}/pool`, { action: "join" }),
+  /** Yours, just joined: read on its own, so a face tapped before joining can be its first pick (show/solo.tsx). */
+  read: (seasonId: string) => getOne<PoolInfo>(`/api/seasons/${seasonId}/pool`),
   leave: (seasonId: string) => post<{ left: true }>(`/api/seasons/${seasonId}/pool`, { action: "leave" }),
   /** Who goes home? for the open episode; null takes it back. */
   call: (seasonId: string, castawayId: string | null) => post<{ call: string | null }>(`/api/seasons/${seasonId}/pool`, { action: "call", castawayId }),
@@ -2431,7 +2462,7 @@ export const make = {
 // or Game settings opens; nothing polls. ----
 
 /** What can start on a season for a couch (start-game.ts startOptions): the season games and whether each fits, why the rest
- *  don't, Run it back's game; `late` from the episode on now, else `start` a later listed one (Starts). */
+ *  don't, Play it again's game; `late` from the episode on now, else `start` a later listed one (Starts). */
 export function useStartOptions(seasonId: string | null, couchId: string | null, again: string | null, enabled = true, late = false, start: number | null = null) {
   return useQuery({
     queryKey: ["new-design", "start", seasonId, couchId, again, late, start],
@@ -2445,7 +2476,7 @@ export function useStartOptions(seasonId: string | null, couchId: string | null,
 
 /** Start a game (docs/PLAN-start-a-game-redo.md B1; start-spec.ts): startOptions plus the page the sheet checks and words games on.
  *  `wizard` is null only when the season can't start a game (`blocked`). `late`: from the episode on now; `start`: an aired episode
- *  to start from at your own pace; `again`: Run it back's game (its spec in `againSpec`). */
+ *  to start from at your own pace; `again`: Play it again's game (its spec in `againSpec`). */
 export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | "here" | null = null, again: string | null = null) {
   return useQuery({
     queryKey: ["new-design", "start-wizard", seasonId, couchId, late, start, again],
@@ -2749,6 +2780,19 @@ export function useGameScoring(leagueId: string, enabled: boolean) {
   });
 }
 
+/** Changing them, for whoever runs the game: what else it could be scored by, what a draft would do (nothing written), saving it, and
+ *  taking a change back (POST and DELETE on the same address). */
+export const usePointsSets = (leagueId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["new-design", "points", leagueId, "sets"], queryFn: () => getOne<import("@/lib/server/game-points").PointsSets>(`/api/leagues/${leagueId}/points?sets=1`), enabled, staleTime: 60_000, retry: 1 });
+type PointsDraft = import("@/lib/game/scoring-worth").PointsDraft;
+export const gamePoints = {
+  preview: async (leagueId: string, draft: PointsDraft) => (await post<{ effect: import("@/lib/game/scoring-worth").PointsEffect }>(`/api/leagues/${leagueId}/points`, { ...draft, preview: true })).effect,
+  save: (leagueId: string, draft: PointsDraft, keep: { name?: string; into?: string } = {}) => post<{ batch: string | null; named: string | null }>(`/api/leagues/${leagueId}/points`, { ...draft, ...keep }),
+  undo: (leagueId: string, batch: string) => send(`/api/leagues/${leagueId}/points?batch=${encodeURIComponent(batch)}`, "DELETE"),
+  rename: (id: string, name: string) => send(`/api/point-sets/${id}`, "PATCH", { name }),
+  remove: (id: string) => send(`/api/point-sets/${id}`, "DELETE"),
+};
+
 /** A group into one of your slots for an episode (PUT .../episodes/[epId]/group-slots/[playerId]; null empties it). */
 export const setGroupSlot = (leagueId: string, epId: string, playerId: string, slot: number, groupId: string | null) =>
   sendJson<unknown>(`/api/leagues/${leagueId}/episodes/${epId}/group-slots/${playerId}`, "PUT", { slot, groupId });
@@ -2782,6 +2826,7 @@ export function useAfterAnswers() {
       void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
+      void client.invalidateQueries({ queryKey: COUCH_PICKS });
     },
     [client]
   );
@@ -3081,6 +3126,7 @@ export type { GameTimes } from "@/lib/server/sports/mine";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
+import type { LeagueRosters } from "@/lib/sports/roster-book";
 import type { Situation } from "@/lib/sports/situation";
 import type { SportStarted } from "@/lib/server/sports/start";
 
@@ -3185,6 +3231,55 @@ export function usePickRecord(couchId: string | null, league: string) {
   });
 }
 import type { PickRecord } from "@/lib/sports/pick-record";
+/** What the couch picked on who wins in a league, for its Games tab (GET /api/sports/couch/picks: src/lib/server/sports/couch-picks.ts): a line a
+ *  person. Nothing polls: a pick of yours and a score shown read it again. */
+const COUCH_PICKS = ["new-design", "couch-picks"] as const;
+export function useCouchPicks(couchId: string | null, league: string) {
+  return useQuery({
+    queryKey: [...COUCH_PICKS, couchId, league],
+    queryFn: () => get<CouchTable>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}`),
+    enabled: !!couchId,
+    staleTime: 60_000,
+  });
+}
+/** One round of it opened, by its first day: everybody's picks, and what else we played. */
+export function useCouchRound(couchId: string | null, league: string, round: string | null) {
+  return useQuery({
+    queryKey: [...COUCH_PICKS, couchId, league, round],
+    queryFn: () => get<CouchRound>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}&round=${round}`),
+    enabled: !!couchId && !!round,
+    staleTime: 60_000,
+  });
+}
+/**
+ * Who wins, picked: on the couch's one sheet for that week, which your first pick puts you on, and in every other game of yours there that asks the same
+ * (POST /api/sports/couch/picks: src/lib/server/sports/week-picks.ts). `pick`: a side a game, null takes it back; what it wouldn't take is thrown in
+ * words. `open`: the sheet a game's week is on, to go to.
+ */
+export function useWeekPick(couchId: string | null, league: string) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const send = async (body: { picks: Record<string, string | null> } | { open: string }) => {
+      const r = await post<WeekPicked>(`/api/sports/couch/picks?couch=${couchId}`, { league, ...body });
+      for (const k of [COUCH_PICKS, ["new-design", "answers"], ["new-design", "matchup-couch", couchId, league], ["new-design", "calls", couchId, league], ["new-design", "my-sports-games"], couchKey(couchId, "games"), HOME_KEY]) void client.invalidateQueries({ queryKey: k });
+      if (r.refused.length) throw new Error(r.refused[0].why);
+      return r;
+    };
+    return { pick: (picks: Record<string, string | null>) => send({ picks }), open: (event: string) => send({ open: event }) };
+  }, [client, couchId, league]);
+}
+import type { WeekPicked } from "@/lib/server/sports/week-picks";
+
+/** How often each of us is right, by what we picked: asked as the season's page opens. */
+export function useCouchSeason(couchId: string | null, league: string, enabled = true) {
+  return useQuery({
+    queryKey: [...COUCH_PICKS, couchId, league, "season"],
+    queryFn: () => get<SeasonPicks>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}&season=1`),
+    enabled: enabled && !!couchId,
+    staleTime: 60_000,
+  });
+}
+import type { CouchRound, CouchTable, SeasonPicks } from "@/lib/sports/couch-picks";
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
 export type { CouchAsk } from "@/lib/server/sports/asks";
@@ -3640,6 +3735,7 @@ export function useCallPick(couchId: string | null, league: string) {
       });
       void client.invalidateQueries({ queryKey: HOME_KEY });
       void client.invalidateQueries({ queryKey: ["new-design", "mine"] });
+      void client.invalidateQueries({ queryKey: COUCH_PICKS });
       return r.game;
     },
     [client, couchId, league]
@@ -3810,6 +3906,7 @@ export function useGameCall(couchId: string | null, league: string) {
       void client.invalidateQueries({ queryKey: ["new-design", "calls", couchId, league] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
       void client.invalidateQueries({ queryKey: ["new-design", "my-sports-games"] });
+      void client.invalidateQueries({ queryKey: COUCH_PICKS });
       return r.game;
     },
     [client, couchId, league]
