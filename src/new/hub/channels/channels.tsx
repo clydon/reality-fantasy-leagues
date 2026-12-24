@@ -3,7 +3,7 @@
 // Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
 // posters under it changes the channel, by a tap; a swipe across the page goes to the one beside it. The page is always the same five lines, and what's true of
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
-// they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Home).
+// they say is lib/hub/channels.ts's; this draws it. Everybody's Home, but whoever has put the older one back in Settings (lib/hub/whose.ts).
 //
 // A swipe across the page and a tap on a poster make one journey (turn.ts), with nothing drawn on the way: the channel either
 // side is drawn already, words and all. What's drawn is kept as it was unless what it says did (memo), and the page under the row isn't touched at all.
@@ -56,7 +56,7 @@ const AFRESH_MS = 20 * 60_000;
 /** Who's been asked about what, while the app's open. */
 let askedNow: ReadonlySet<string> = new Set();
 
-/** Whether there's anything to put on: with no show anyone watches and no sport of mine, today's Home says how to start (screens/home.tsx). */
+/** Whether there's anything to put on: with no show anyone watches and no sport of mine, the older Home says how to start (screens/home.tsx). */
 export const hasChannels = (home: Home, couch: Couch | null) => {
   const on = new Set((couch?.members ?? []).flatMap((m) => Object.keys(m.at ?? {})));
   return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
@@ -136,7 +136,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const turned = useCallback((id: string) => (go(id), setAhead(null)), [go]);
   const turner = useTurn({ stage, ids, id: c?.id, onTurn: turned, onHeading: setAhead, still: lessMotion });
   useArrows(ids, into, go);
-  useLean(turner.lean, ids.length > 1 && home.user.tourSeen !== false);
+  useLean(turner.lean, ids.length > 1);
   /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
   const enter = useCallback(() => {
     const at = intoChan.current;
@@ -263,8 +263,8 @@ function useArrows(ids: string[], at: RefObject<string | undefined>, go: (id: st
 }
 
 const LEANT = "gys.hub-lean";
-/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never over the
- *  tour, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
+/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never under the
+ *  tour or anything else that's open, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
 function useLean(lean: () => void, may: boolean) {
   useEffect(() => {
     if (!may || lessMotion() || !matchMedia("(pointer: coarse)").matches || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(document.cookie)) return;
@@ -274,7 +274,7 @@ function useLean(lean: () => void, may: boolean) {
       return;
     }
     const t = setTimeout(() => {
-      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open]")) return;
+      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open], [role=dialog][data-tour]")) return;
       try {
         localStorage.setItem(LEANT, "1");
       } catch {

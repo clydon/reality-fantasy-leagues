@@ -131,9 +131,12 @@ const PARTS = {
     check(became(cold, "row").length === 1 && became(cold, "channel").length === 1 && /On now/.test(end.tags), "they come, and nothing changes place", [became(cold, "row"), became(cold, "channel"), end.tags]);
     const casey = await visit("casey");
     check(!casey.first && casey.seen[0].row && !/"holds"|"first"/.test(casey.home), "someone with no sport: nothing more in their home read", casey.home.slice(-200));
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+    await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
     const off = await visit("alex", null, "[data-scores-strip]");
-    check(!/first=/.test(off.url) && !off.first && off.home.length > 1000, "the switch off: today's Home asks for none of it and is sent none", off.url);
+    check(!/first=/.test(off.url) && !off.first && off.home.length > 1000, "the switch off: the older Home asks for none of it and is sent none", off.url);
+    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+    const never = await visit("alex");
+    check(never.first && never.seen[0].channel === NE, "somebody who has never touched the switch: up on the home read, on the game that's on", never.seen[0]);
     await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [me]);
     await q("DELETE FROM team_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
     await q("DELETE FROM league_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
@@ -359,12 +362,12 @@ const PARTS = {
   }],
 
   "the switch": ["G3", async () => {
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [world.users.alex]);
+    await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [world.users.alex]);
     const b = await phone("alex");
     try {
       await b.page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
       await b.page.locator("[data-scores-strip]").waitFor({ timeout: 60000 });
-      check((await b.page.locator("[data-channels]").count()) === 0 && (await b.page.locator("[data-league-card]").count()) === 1, "off: today's Home, its scores strip and its league's card");
+      check((await b.page.locator("[data-channels]").count()) === 0 && (await b.page.locator("[data-league-card]").count()) === 1, "off: the older Home, its scores strip and its league's card");
     } finally {
       await b.close();
       await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [world.users.alex]);

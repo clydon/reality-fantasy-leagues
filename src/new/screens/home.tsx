@@ -3,7 +3,7 @@
 import { clockFor } from "../clock";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
+import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, useNewHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
 import { useNav } from "../nav";
@@ -52,12 +52,13 @@ export function HomeScreen() {
   clockFor(false);
   const me = useMe();
   const { data: read, error, refetch } = useHome();
+  const newHome = useNewHome();
   // The tour's reveal step: Home as it is when results are waiting (tour/practice-shows.ts), for that step alone.
   const practiceReveal = usePracticeReveal();
   const home = useMemo(() => (read && practiceReveal ? withPracticeReveal(read, practiceReveal) : read), [read, practiceReveal]);
   const couch = useCurrentCouch(home);
   // The couch's reads alongside the home's, not after it (data.ts).
-  useEarlyCouchReads(read, me.hub === "channels");
+  useEarlyCouchReads(read, newHome);
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
   const shape = home && home.couches.length === 0 ? "solo" : asked === "grow" || asked === "focus" ? asked : asked === "new" || grows(couch, me.id) ? "grow" : "focus";
@@ -85,13 +86,13 @@ export function HomeScreen() {
     window.history.replaceState(window.history.state, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startAsked, ready]);
-  // Which Home is theirs (user_settings.hub, 0497: Settings, Home): Channels, one show filling the phone (docs/PLAN-hub.md), unless
-  // nobody here watches a show yet; the layout's own read says it before the home's is in, so neither shows in the other's place. A look
-  // asked for by address (`?hub=`) is today's.
+  // The new Home, Channels, one show filling the phone (docs/PLAN-hub.md), is everybody's but whoever has put the older one back in Settings
+  // (lib/hub/whose.ts), unless nobody here watches a show yet; the page's own read says it before the home's is in, so neither shows in the
+  // other's place. A look asked for by address (`?hub=`) is the older one's.
   // (Or nothing of theirs is on after all, a sport out of season and no show: known only once their sport's reads are in. Until they add one.)
   const [none, setNone] = useState<Home["shows"] | null>(null);
   const onNone = useCallback(() => setNone(read?.shows ?? null), [read]);
-  const channels = !error && !asked && !(none && none.length === home?.shows.length) && (home ? (home.user.hub ?? null) : (me.hub ?? null)) === "channels" && (!home || hasChannels(home, couch));
+  const channels = !error && !asked && !(none && none.length === home?.shows.length) && newHome && (!home || hasChannels(home, couch));
   if (channels)
     return (
       <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>

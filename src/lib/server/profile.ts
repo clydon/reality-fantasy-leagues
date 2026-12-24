@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
 import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
+import { HOME_CHOICES, keptAs } from "@/lib/hub/whose";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import type { OwnSwitches } from "@/lib/sports/hide";
 import { USERNAME_RULE } from "@/lib/usernames";
@@ -256,9 +257,9 @@ export async function saveSettings(
     sets.push(`hub_couch = $${args.length}`);
   }
   if ("hub" in body) {
-    // Which hub they see (0497): Channels, or null for today's Home.
-    if (body.hub !== null && body.hub !== "channels") throw new HttpError(400, "hub must be channels or null");
-    args.push(body.hub);
+    // Which Home they've asked for (lib/hub/whose.ts). An app opened before everybody had the new one says off as null.
+    if (body.hub !== null && !HOME_CHOICES.includes(body.hub as never)) throw new HttpError(400, "hub must be channels or today");
+    args.push(body.hub ?? keptAs(false));
     sets.push(`hub = $${args.length}`);
   }
   if ("sharing" in body) {
