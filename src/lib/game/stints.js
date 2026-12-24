@@ -39,4 +39,30 @@ function stintsOf(nights) {
   return { stints, doubts };
 }
 
-module.exports = { isReturn, stintsOf };
+/**
+ * The exits of one person's that can't stand with the others, by night: nobody leaves twice with no return between. The first stands and the
+ * later one doesn't, whichever came in first; but one somebody decided (`firm`) stands over one nobody did. Two decided both stay, for
+ * whoever decided them to put right.
+ */
+function outOfTurn(nights) {
+  let on = nights || [];
+  const left = [];
+  for (;;) {
+    const both = [];
+    let drop = null;
+    for (const d of stintsOf(on).doubts) {
+      if (d.what !== 'exit') continue;
+      const it = on.find((x) => x.n === d.n);
+      const before = [...on].reverse().find((x) => x.n < it.n && x.out && !both.includes(x.n));
+      if (!it.firm) drop = it.n;
+      else if (before && !before.firm) drop = before.n;
+      if (drop !== null) break;
+      both.push(it.n);
+    }
+    if (drop === null) return left;
+    left.push(drop);
+    on = on.map((x) => (x.n === drop ? { ...x, out: null } : x));
+  }
+}
+
+module.exports = { isReturn, stintsOf, outOfTurn };

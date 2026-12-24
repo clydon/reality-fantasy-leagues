@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const F = require("./fixtures/scoring-shapes.js");
-const { isReturn, stintsOf } = require("../src/lib/game/stints.js");
+const { isReturn, stintsOf, outOfTurn } = require("../src/lib/game/stints.js");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { gameView } = jiti("../src/lib/game/game-view.ts");
 const { episodesSeen, revealIn } = jiti("../src/lib/game/episode-view.ts");
@@ -320,4 +320,18 @@ test("where they wait is the rulebook's own words, until they're back or out of 
   const rows = [row(1, "elimination", "c1", { method: way }), row(2, "elimination", "c2", { method: way }), row(3, "event", "c1", { event_type: "edgeCameBack" }), row(3, "event", "c2", { event_type: "edgeOutForGood" })];
   const at = (seen) => { const s = seasonFacts({ settings: { rulebook: { data, reader: "research" } }, cast: CAST, withTribes: false, decisions: rows, seen }); return ["C1", "C2"].map((n) => waitsAt(s, s.castaways.find((c) => c.name === n))); };
   assert.deepEqual([1, 2, 3].map(at), [["the Edge", null], ["the Edge", "the Edge"], [null, null]]);
+});
+
+test("nobody leaves twice with nothing between: the earlier exit stands, one somebody decided stands over one nobody did", () => {
+  const turn = (...nights) => outOfTurn(nights.map(([n, what, firm]) => ({ n, out: what.includes("o") ? {} : null, back: what.includes("b"), firm: !!firm })));
+  assert.deepEqual(turn([2, "o"]), []);
+  assert.deepEqual(turn([2, "o"], [3, "o"]), [3]);
+  assert.deepEqual(turn([2, "o"], [3, "o"], [5, "o"]), [3, 5]);
+  assert.deepEqual(turn([2, "o"], [4, "b"], [5, "o"]), []);
+  assert.deepEqual(turn([2, "o"], [4, "b"], [5, "o"], [6, "o"]), [6]);
+  assert.deepEqual(turn([2, "o"], [4, "bo"]), [], "back and gone again in one night");
+  assert.deepEqual(turn([2, "o"], [3, "o", true]), [2], "3 was decided, 2 wasn't");
+  assert.deepEqual(turn([2, "o", true], [3, "o", true]), [], "both decided: theirs to put right");
+  assert.deepEqual(turn([2, "o", true], [3, "o", true], [4, "o"]), [4]);
+  assert.deepEqual(turn([2, "o"], [3, "o"], [5, "o", true]), [3, 2]);
 });

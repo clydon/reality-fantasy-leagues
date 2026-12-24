@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { heldChanges, type Touched } from "@/lib/game/result-fix";
-import { lockEpisode, submitIn, type SubmittedFact } from "./community-results";
+import { lockEpisode, placedBy, submitIn, turnExits, type SubmittedFact } from "./community-results";
 import type { WholeBefore } from "./desk-facts";
 import { HttpError } from "./http-error";
 
@@ -116,6 +116,8 @@ export async function writeFix(client: PoolClient, w: FixWrite): Promise<FixWrit
     await client.query(`UPDATE season_decisions SET status = 'rejected', fact_status = 'removed', ${DECIDED} WHERE id = ANY($1::uuid[])`, [remove, w.by]);
     await settleFlags(remove, "upheld");
   }
+  // Nobody leaves twice: an exit nobody decided, in another episode, gives way to this one, or goes in now what it waited behind is out.
+  await turnExits(w.seasonId, await placedBy(client, [...w.change.map((c) => c.id), ...addIds, ...remove]), client);
   return { researchId, addIds, list: befores.map(({ id, ...before }) => ({ id, before })), made, flags };
 }
 

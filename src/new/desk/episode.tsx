@@ -104,7 +104,8 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
   const reject = (f: EpisodeFact) => decide(f, { decide: "no" }, "Rejected · it stays out of every game");
 
   const waiting = e.facts.filter((f) => f.state === "wait");
-  const sure = waiting.filter((f) => !f.unknown);
+  const sure = waiting.filter((f) => !f.unknown && !f.twice);
+  const nameless = waiting.filter((f) => f.unknown);
   const disputed = e.facts.filter((f) => f.state === "disputed");
   const inGames = e.facts.filter((f) => f.state === "live" || f.state === "canon");
   const gone = e.facts.filter((f) => f.state === "gone");
@@ -166,7 +167,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             <div data-waiting-count className="flex items-center gap-4 rounded-[4px] bg-card p-3.5">
               <b className="type-num text-[44px] leading-none">{waiting.length}</b>
               <span className="text-body-small leading-snug">
-                {[sure.length && `${sure.length} waiting for a second look`, waiting.length - sure.length && `${waiting.length - sure.length} not in the cast: say who, with names shown`]
+                {[sure.length && `${sure.length} waiting for a second look`, nameless.length && `${nameless.length} not in the cast: say who, with names shown`, waiting.some((f) => f.twice) && "somebody leaving twice: say which"]
                   .filter(Boolean)
                   .map((t) => (
                     <span key={String(t)} className="block">
@@ -215,7 +216,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             </>
           )}
 
-          {/* Somebody who's left and does something after, with nothing to say they came back (docs/PLAN-returns.md): never guessed at. */}
+          {/* Somebody who's left twice, or left and does something after, with nothing to say they came back (docs/PLAN-returns.md): never guessed at. */}
           {e.returnsCheck.length > 0 && !hide && (
             <>
               <SubHead title="Who's in the game" aside={e.returnsCheck.length} />
@@ -224,7 +225,11 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
                   <li key={line}>{line}.</li>
                 ))}
               </ul>
-              <p className={NOTE}>Add the result that&apos;s missing (Came back into the game, in the episode they did) or correct the one that&apos;s wrong. Until then the games leave it out.</p>
+              <p className={NOTE}>
+                {e.comesBack
+                  ? "Add the result that's missing (Came back into the game, in the episode they did) or correct the one that's wrong. Until then the games leave it out."
+                  : "Nobody comes back on this show, so one of the two is wrong. Take that one out."}
+              </p>
             </>
           )}
 
@@ -352,7 +357,7 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
         open={sheet?.k === "all"}
         onClose={close}
         title={sure.length === 1 ? "Accept it?" : sure.length < waiting.length ? `Accept these ${sure.length}?` : `Accept all ${sure.length}?`}
-        subtitle={`Episode ${n} · ${e.season.name}${waiting.length > sure.length ? ` · ${hide ? (waiting.length - sure.length === 1 ? "one needs" : `${waiting.length - sure.length} need`) : `${shown(waiting.find((f) => f.unknown)!).split(" · ")[0]} needs`} a name first, so ${waiting.length - sure.length === 1 ? "it waits" : "they wait"}` : ""}`}
+        subtitle={`Episode ${n} · ${e.season.name}${nameless.length ? ` · ${hide ? (nameless.length === 1 ? "one needs" : `${nameless.length} need`) : `${shown(nameless[0]).split(" · ")[0]} needs`} a name first, so ${nameless.length === 1 ? "it waits" : "they wait"}` : ""}${waiting.some((f) => f.twice) ? " · somebody leaving twice is decided on its own" : ""}`}
         lines={[
           ...(hide ? [{ face: null, icon: "check" as const, label: plural(sure.length, "result waiting for a second look", "results waiting for a second look"), change: "Into every game" }] : sure.map((f) => moveOf(f, "Into every game"))),
           { face: null, icon: "people", label: `Its ${plural(e.games, "game")}`, change: "As each player reveals it" },

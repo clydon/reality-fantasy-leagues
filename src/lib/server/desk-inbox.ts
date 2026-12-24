@@ -141,11 +141,11 @@ async function disputes(): Promise<InboxItem[]> {
     .map((o) => o.item);
 }
 
-/** Somebody a season's results have leaving twice, or doing something after they'd gone, on a show that brings people back, with nothing to say
- *  they came back (return-doubts.ts): one item an episode, never who. */
+/** Somebody a season's results have leaving twice, or on a show that brings people back doing something after they'd gone, with nothing to say
+ *  they came back (return-doubts.ts): one item an episode, never who. An exit that's waiting is told of with what else is waiting. */
 async function returnsInDoubt(): Promise<InboxItem[]> {
   return (await returnDoubts()).flatMap((s) =>
-    [...new Set(s.doubts.map((d) => d.episode))].slice(0, 5).map((n) => ({
+    [...new Set(s.doubts.filter((d) => !d.held).map((d) => d.episode))].slice(0, 5).map((n) => ({
       kind: "stale" as const,
       title: `${s.season}, Episode ${n}: a result doesn't fit with who's in the game`,
       line: "The games leave it out till it's settled · on the episode's page",

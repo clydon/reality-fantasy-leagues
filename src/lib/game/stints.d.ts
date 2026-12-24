@@ -17,3 +17,6 @@ export interface Stint<X = unknown> {
 }
 /** One person's stints from their nights in order, and what couldn't be right: an exit while out, a return while in. */
 export function stintsOf<X = unknown>(nights: Night<X>[]): { stints: Stint<X>[]; doubts: { n: number; what: "exit" | "return" }[] };
+/** The nights whose exit can't stand with the others (nobody leaves twice with no return between): the later one, whichever came in first, unless
+ *  somebody decided it (`firm`) and nobody decided the one before it. */
+export function outOfTurn(nights: (Night & { firm?: boolean })[]): number[];
