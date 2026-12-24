@@ -230,6 +230,8 @@ const commands = {
       const e = f.episodes.find((x) => x.n === w.number);
       if (e && w.summary) e.recap = { headline: w.headline && w.headline.length <= 45 ? w.headline : null, summary: w.summary };
     }
+    // A clip show has nothing of its own to write up.
+    if (told) for (const e of f.episodes) if (!e.recap && out.season.nights.find((x) => x.n === e.n)?.kind === "recap") e.recap = { headline: null, summary: "A clip show of the season so far. Nobody went home." };
     save(key, f);
     if (!told) {
       const { ask } = await M.questions(f, ["recaps"]);
@@ -259,6 +261,8 @@ const commands = {
       const e = out.file.episodes.find((x) => x.n === w.number);
       if (e && w.summary) e.recap = { headline: w.headline && w.headline.length <= 45 ? w.headline : null, summary: w.summary };
     }
+    // One the reader found nothing about: its own results, in plain words.
+    if (told && out.made) for (const e of out.file.episodes) e.recap ??= C.plainWriteUp(out.file, e.n, out.made.nights.nights.find((x) => x.n === e.n)?.kind);
     const sexless = cast.filter((c) => !c.properties.gender).length;
     if (sexless) out.file.unknown.push(`Whether they're a man or a woman, for ${sexless}: no page lists them by it`);
     save(key, out.file);
@@ -344,7 +348,8 @@ const commands = {
         if (not.length) warn.push(`Not in the listings' credits: ${not.map((p) => p.name).join(", ")}`);
       } else warn.push("The listings credit nobody in it, so its cast isn't held against anything");
       const nophoto = people.filter((p) => !p.photoUrl).length;
-      if (nophoto) warn.push(`${nophoto} of ${people.length} have no photo`);
+      // Every face or none: a page with some of them says who mattered.
+      if (nophoto) (nophoto < people.length ? out : warn).push(`${nophoto} of ${people.length} have no photo${nophoto < people.length ? ", and the rest do: find them, or take them all out" : ""}`);
     }
     if (!f.show.art.poster) warn.push("No poster");
     if (!f.show.art.backdrop) warn.push("No wide picture");
@@ -357,6 +362,14 @@ const commands = {
       for (const d of r.differs) console.log(`  ≠ ${d.line}`);
     }
     for (const u of f.unknown) console.log(`  ? ${u}`);
+    // Made by program, and somebody comes back in it: not till its rules can say so (docs/SHOW-GAPS.md, row 1).
+    const howAt = path.join(dirOf(name), "answers", "how.json");
+    const back = fs.existsSync(howAt) ? (JSON.parse(fs.readFileSync(howAt, "utf8")).shape?.comesBack ?? 0) : 0;
+    if (back && !(f.season.rules?.blocks.twists ?? []).some((t) => t.type === "comeback")) out.push(`${back} come back into the game, and its rules don't say how`);
+    // Everybody leaves once or is there at the end, and somebody wins: what no reader notices.
+    const itself = require("./season-whole.js").heldAgainstItself(f);
+    out.push(...itself.wrong);
+    warn.push(...itself.odd);
     for (const w of warn) console.log(`  ~ ${w}`);
     for (const p of out) console.log(`  ! ${p}`);
     console.log(out.length ? `${name} can't go in yet` : `${name} can go in (${Math.round(fs.statSync(fileOf(name)).size / 1024)} KB)`);

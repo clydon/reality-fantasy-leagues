@@ -117,7 +117,9 @@ test("what happened is poured into the season's own questions, by the listing's 
   const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
   const read = Season.factsOf({ wikipedia, "fan-wiki": fan });
   const names = new Map(read.cast.map((c) => [c.name, Season.fullOf(c.name)]));
-  for (const x of [...read.facts, ...read.cells]) x.name = names.get(x.name);
+  const days = Season.daysOf({ wikipedia, "fan-wiki": fan }, read.cast);
+  for (const x of [...read.facts, ...read.cells, ...read.cast]) x.name = names.get(x.name);
+  read.days = days;
   // The listing has a launch special first, and a reunion last.
   const nights = { to: new Map([1, 2, 3, 4, 5, 6].map((n) => [n, n + 1])), nights: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ n, kind: n === 1 ? "recap" : n === 8 ? "reunion" : "played" })) };
   const blocks = Rules.rulesFor("15", { size: 6, teams: ["Blue", "Red"] });
@@ -131,6 +133,23 @@ test("what happened is poured into the season's own questions, by the listing's 
   assert.deepEqual([at(2)["Eli Spire"].leftTheGame, at(2)["Eli Spire"].exitMethod], ["yes", "Lost The Gauntlet"]);
   assert.deepEqual([at(2)["Ann Moat"].dailyChallengeGroupWon, at(2)["Ann Moat"].dailyChallengeWon, at(2)["Fay Weir"].eliminationWon, at(2)["Fay Weir"].nominationPicked], ["yes", "no", "yes", "yes"]);
   assert.equal(at(4)["Dee Hall"].exitMethod, "Medically removed");
+  // A week the guide has nobody's day in is not known, and never that nobody won it.
+  assert.equal("dailyChallengeGroupWon" in at(5)["Ann Moat"], false);
   assert.deepEqual([at(7)["Ann Moat"].exitMethod, at(7)["Fay Weir"].exitMethod], ["Winner", "Finalist"]);
   for (const k of Object.keys(Rules.SEASONS)) assert.deepEqual(blocksProblems(Rules.rulesFor(k, { size: 24 })), [], k);
+});
+
+test("a team's day is everybody's on it that week, though the chart marks only the three it chose", () => {
+  const cast = [["Ann Moat", "Red"], ["Ben Keep", "Red"], ["Cal Gate", "Blue"], ["Dee Hall", "Blue"]].map(([name, side]) => ({ name, side }));
+  // Ann changes sides after the second.
+  cast[0].weeks = [{ from: 1, to: 2, side: "Red" }, { from: 3, to: 3, side: "Blue" }];
+  const guide = (rows) => page(`<table><tr><th colspan="2">Episode</th><th colspan="2">Winners</th><th>Arena outcome</th></tr><tr><th>#</th><th>Challenge</th><th>Team</th><th>Tribunal</th><th>Eliminated</th></tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`);
+  const theirs = [["1", "Moat Swim", "Team Red", "Ben", "Eli"], ["1", "Moat Swim", "Team Red", "Ben", "Fay"], ["2", "Rope", "Team Blue", "Cal", ""], ["3", "Hoist", "Team Blue", "Dee", ""], ["4", "Final Challenge", "Team Red", "", ""]];
+  const days = Season.daysOf({ wikipedia: guide(theirs), "fan-wiki": guide(theirs.map((r) => (r[1] === "Rope" ? ["2", "Rope", "Team Red", "Ben", ""] : r))) }, cast);
+  // Said once each, the final left to itself; and the two pages differ on the second.
+  assert.deepEqual(days.map((d) => [d.from, d.side, d.how]), [[1, "Red", "agreed"], [2, "Blue", "split"], [3, "Blue", "agreed"]]);
+  assert.deepEqual([1, 3].map((n) => cast.filter((c) => Season.sideIn(c, n) === days.find((d) => d.from === n).side).map((c) => c.name)), [["Ann Moat", "Ben Keep"], ["Ann Moat", "Cal Gate", "Dee Hall"]]);
+  // A column a team, where that's how a page has them.
+  const teams = Wiki.teamsOf(page(`<table><tr><th>Round</th><th>Red Team</th><th>Blue Team</th></tr>${[["1", "Ann", "Cal"], ["2", "Ben", "Dee"], ["3", "Eli", "Fay"]].map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`));
+  assert.deepEqual([...teams], [["Ann", "Red Team"], ["Cal", "Blue Team"], ["Ben", "Red Team"], ["Dee", "Blue Team"], ["Eli", "Red Team"], ["Fay", "Blue Team"]]);
 });

@@ -14,6 +14,7 @@
 //   episodesOf(page) its own list of them: { n, title, date }
 //   facesOf(page)    the fan wiki's face of each of them, by the name of their own page and of the picture
 //   sidesOf(page)    who was on which team each week, where the page charts it
+//   teamsOf(page)    who's on each team, where it has them in columns
 //   agree(a, b)      two charts of one season side by side: how much they both say, and where they differ
 //
 // It says nothing yet of the show's own questions: those are its rulebook's (docs/SHOW-GAPS.md, row 2). Pure: `page` is the API's answer.
@@ -276,6 +277,21 @@ function sidesOf(page) {
   return null;
 }
 
+/** Who's on each team, where the page has a column a team and their short names under it: Map(short name → "Red Team"). */
+function teamsOf(page) {
+  for (const g of gridsIn(htmlOf(page))) {
+    const h = g.slice(0, 2).findIndex((r) => uniq(r.map(text)).filter((t) => /^team \S|\S team$/i.test(t)).length > 1);
+    if (h < 0) continue;
+    const at = g[h].map((c, i) => (/^team \S|\S team$/i.test(text(c)) ? i : -1)).filter((i) => i >= 0);
+    // (Pairs listed under their team take two columns each: the other tables say it plainly.)
+    if (uniq(at.map((i) => text(g[h][i]))).length !== at.length) continue;
+    const out = new Map();
+    for (const r of g.slice(h + 1)) for (const i of at) if (text(r[i])) out.set(text(r[i]), text(g[h][i]));
+    if (out.size >= at.length * 3) return out;
+  }
+  return null;
+}
+
 /** A row a daily, by its heads: `head` is every heading over a column, joined. */
 function guideOf(page) {
   const out = [];
@@ -442,4 +458,4 @@ function agree(one, two) {
   return out;
 }
 
-module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };
+module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, teamsOf, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };

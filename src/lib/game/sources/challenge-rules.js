@@ -10,19 +10,22 @@
 //   rulesFor(key, cast)          the season's blocks, or null for one that isn't here
 //   answersFor(read, map, n, asked)   Episode n's answers in the season's own questions, and the ones the pages can't settle
 
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
+const { sideIn } = require('./challenge-season.js');
+
 const TEAMS = (n, how = 'never') => ({ groups: { type: 'sides', singular: 'team', change: how }, teams: n });
 const PAIRS = { groups: { type: 'couples', singular: 'pair', change: 'never' } };
 
 /**
  * elimination: what the show calls it; null where nobody faces anybody and they're voted out (`inner`: by whom). named: how somebody comes to be in it.
- * alone: the daily is won by a person or a pair, though they're on teams. finale: groupWins (everybody left on the side that wins).
+ * byGender: the two teams are the men and the women. alone: the daily is won by a person or a pair, though they're on teams. finale: groupWins (everybody left on the side that wins).
  */
 const SEASONS = {
   5: { ...TEAMS(2), pairsWithin: true, alone: true, elimination: null, inner: 'The pairs with the most points on each team, the Inner Circle, vote another pair of their own team out.', finale: 'groupWins' },
-  6: { ...TEAMS(2), alone: true, elimination: null, inner: 'The three with the most points on each team, the Inner Circle, vote somebody of their own team out.', lifeSaver: true, finale: 'groupWins' },
+  6: { ...TEAMS(2), byGender: true, alone: true, elimination: null, inner: 'The three with the most points on each team, the Inner Circle, vote somebody of their own team out.', lifeSaver: true, finale: 'groupWins' },
   7: { ...TEAMS(2), elimination: 'The Gauntlet', named: 'The losing team votes one of its own into The Gauntlet, and that person calls out who they face.', finale: 'groupWins' },
   8: { ...TEAMS(2), elimination: 'The Inferno', named: 'Each team puts up two of its own, and the other team picks which of them goes in. Another challenge is for a Life Saver, which can change it.', lifeSaver: true, finale: 'groupWins' },
-  9: { ...TEAMS(2), elimination: null, inner: 'Each team has three leaders for the day. The winning leaders vote somebody of their team out; on the losing team, the rest vote out one of the leaders.', finale: 'groupWins' },
+  9: { ...TEAMS(2), byGender: true, elimination: null, inner: 'Each team has three leaders for the day. The winning leaders vote somebody of their team out; on the losing team, the rest vote out one of the leaders.', finale: 'groupWins' },
   10: { ...TEAMS(2), elimination: 'The Inferno', named: 'Each team picks somebody from the other team. Another challenge is for a Life Shield, which can change it.', lifeSaver: true, finale: 'groupWins' },
   11: { ...TEAMS(2), elimination: 'The Gauntlet', named: "The losing team's captain goes in, against somebody the team votes for.", finale: 'groupWins' },
   12: { ...PAIRS, elimination: 'Exile', named: 'The pair that wins sends one pair in, and the rest vote for the other. A second challenge can win one of them a pardon.', finale: 'firstToFinish' },
@@ -117,6 +120,10 @@ function answersFor(key, read, nights, n, asked, blocks) {
   const last = Math.max(...nights.nights.filter((x) => x.kind === 'played').map((x) => x.n));
   const wayOut = (id) => (blocks.waysOut.find((w) => w.id === id) || {}).name;
   const covered = read.cells.some((c) => c.finale ? n === last : to(c.from) <= n && n <= to(c.to));
+  // Whose day it was, on a show of teams, is the guide's to say.
+  const teamDays = s.groups && !s.alone && s.groups.type === 'sides';
+  const days = teamDays ? (read.days || []).filter((d) => to(d.from) === n) : [];
+  const sure = days.length > 0 && days.every((d) => d.how !== 'split');
   const people = {};
   const unsure = {};
   for (const name of asked.people) {
@@ -132,17 +139,22 @@ function answersFor(key, read, nights, n, asked, blocks) {
     const left = is('left');
     if (covered) {
       if (!end || n !== last) {
-        const sides = s.groups && !s.alone && s.groups.type === 'sides';
         // A pair's win is each of theirs, and asked both ways.
-        if (!sides) yes('dailyChallengeWon', !!is('daily'));
-        if (s.groups && !s.alone) yes('dailyChallengeGroupWon', !!is('daily'));
-        // Where nothing but a team ever wins one. The Inferno seasons have days on their own too, and the charts don't tell them apart.
-        if (sides && !s.lifeSaver) yes('dailyChallengeWon', false);
+        if (!teamDays) yes('dailyChallengeWon', !!is('daily'));
+        if (s.groups && !s.alone && !teamDays) yes('dailyChallengeGroupWon', !!is('daily'));
         if (s.elimination) {
           yes('nominationPicked', !!is('named') || !!is('elim'));
           yes('eliminationWon', !!is('elim') && is('elim').value === 'won');
         }
         if (s.lifeSaver) yes('wonLifeSaver', !!is('power'));
+      }
+      if (sure) {
+        const c = read.cast.find((x) => x.name === name) || {};
+        const on = days.map((d) => (!d.side ? false : sideIn(c, d.from) ? sideIn(c, d.from) === d.side : null));
+        if (on.includes(true)) got.dailyChallengeGroupWon = 'yes';
+        else if (!on.includes(null)) got.dailyChallengeGroupWon = 'no';
+        // Where nothing but a team ever wins one. The Inferno seasons have days on their own too, and no page tells them apart.
+        if (!s.lifeSaver) yes('dailyChallengeWon', days.some((d) => d.people.includes(name)));
       }
       yes('leftTheGame', !!left || !!end);
       if (end && end.value === 'won') got.exitMethod = wayOut('winner');

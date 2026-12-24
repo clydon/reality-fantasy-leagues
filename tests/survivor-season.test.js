@@ -4,6 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const S = require("../src/lib/game/sources/survivor-season.js");
+const { tablesFrom, SILENT } = require("../src/lib/game/sources/survivor-wiki-tables.js");
 const { blocks, aliases } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
 const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
 const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
@@ -54,6 +55,39 @@ test("everybody in the order they went, two in one night and the finale's too", 
   // The night's two councils counted the other way round in the data: the show's own numbers say who was first.
   const swapped = { ...TABLES, boot_mapping: TABLES.boot_mapping.map((b) => (b.castaway_id === id(7) && b.sog_id === 1 ? { ...b, sog_id: 2 } : b)).filter((b) => !(b.castaway_id === id(6) && b.sog_id === 2)) };
   assert.deepEqual(S.outOrder(S.seasonOf(swapped, 60, LISTING)).slice(0, 2), ["Hal Ford", "Gus Weir"]);
+});
+
+test("an exit both wikis have a night later is that night's: a cliffhanger isn't told early", () => {
+  const guide = (outs) => ({ parse: { text: `<table><tr><th>Episode</th><th>Reward</th><th>Immunity</th><th>Eliminated</th></tr>${Object.entries(outs).map(([n, who]) => `<tr><td>${n}</td><td>Red</td><td>Red</td><td>${who}</td></tr>`).join("")}</table>` } });
+  // The data has Eli going in its 4th; both guides leave that one open, and have Eli in the 5th.
+  const pages = { wikipedia: guide({ 2: "Fay", 4: "To be continued", 5: "Eli" }), "survivor-wiki": guide({ 2: "Fay", 4: "TBD", 5: "Eli" }) };
+  const dated = S.datedBy(s, pages);
+  assert.equal(dated.moved, 1);
+  assert.deepEqual([s, dated].map((x) => x.tables.castaways.find((c) => c.full_name === "Eli Hall").episode), [5, 6]);
+  // One of them alone moves nobody, and neither does a name on a night the listing has as two.
+  assert.equal(S.datedBy(s, { wikipedia: pages.wikipedia }).moved, 0);
+  assert.equal(S.datedBy(s, { wikipedia: guide({ 1: "Hal" }), "survivor-wiki": guide({ 1: "Hal" }) }).moved, 0);
+});
+
+test("who left and came back, council by council: from a place they wait, straight back in, or out for good", () => {
+  const stand = (sog, i, game_status) => ({ ...VS, episode: epOf[sog], sog_id: sog, castaway_id: id(i), tribe: "None", tribe_status: "Redemption", game_status });
+  const rows = [
+    // Gus waits a council there and is gone from it; Fay waits one, wins her way back for the next and goes again at it.
+    stand(3, 6, "Redemption Island"),
+    stand(4, 5, "Redemption Island"),
+    stand(5, 5, "In the game"),
+    // Eli, voted out at the fourth, is back the very next council.
+    stand(5, 4, "Returned"),
+  ];
+  const back = S.seasonOf({ ...TABLES, boot_mapping: [...TABLES.boot_mapping, ...rows], vote_history: [...vote_history, vote(5, 0, 5, { voted_out_id: id(5) })] }, 60, LISTING);
+  const stints = S.stintsOf(back);
+  assert.deepEqual([...stints.keys()].sort(), ["Eli Hall", "Fay Spire", "Gus Weir"]);
+  assert.deepEqual(stints.get("Gus Weir"), { outs: [2], backs: [], forGood: 3 });
+  assert.deepEqual(stints.get("Fay Spire"), { outs: [3, 6], backs: [6], forGood: null });
+  assert.deepEqual([stints.get("Eli Hall").outs[0], stints.get("Eli Hall").backs], [5, [6]]);
+  // Two of them came back, so a season like it waits for rules that say so; the ordinary one has none.
+  assert.equal(S.shapeOf(back).comesBack, 2);
+  assert.equal(S.stintsOf(s).size, 0);
 });
 
 test("a reunion only the listing has is left out, and the finale stays the finale", () => {
@@ -134,4 +168,58 @@ test("the tribes, the merge and who holds the idol, at an episode's end", () => 
   assert.deepEqual(S.topOf(s, 3).holdings, { changes: [{ who: "Dee Gate", name: "Hidden Immunity Idol", how: "found", other: null }], atEnd: [{ holder: "Dee Gate", name: "Hidden Immunity Idol" }] });
   assert.deepEqual(merge.holdings.changes.map((c) => [c.who, c.how, c.other]), [["Dee Gate", "gave", "Cal Keep"], ["Cal Keep", "given", "Dee Gate"], ["Cal Keep", "played", null]]);
   assert.deepEqual(merge.holdings.atEnd, []);
+});
+
+test("a season nobody keeps as data, read off Wikipedia's page into the same rows, and held against the other wiki", () => {
+  const row = (cells, tag = "td") => `<tr>${cells.map((c) => (Array.isArray(c) ? `<${tag} colspan="${c[1]}">${c[0]}</${tag}>` : `<${tag}>${c}</${tag}>`)).join("")}</tr>`;
+  const table = (head, rows) => `<table>${head.map((h) => row(h, "th")).join("")}${rows.map((r) => row(r)).join("")}</table>`;
+  const page = { parse: { text: [
+    table([["Contestant", "Original tribe", "Merged tribe", "Finish"]], [
+      ["Dee Gate<br>41, Moatville, WA", "Red", "", "1st voted out<br>Day 3"],
+      ["Cal Keep<br>33, Moatville, WA", "Blue", "Gold", "2nd voted out<br>1st jury member<br>Day 6"],
+      ["Ann Moat<br>30, Moatville, WA", "Red", "Gold", "Runner-up<br>Day 9"],
+      ['Robert "Ben" Tower<br>35, Moatville, WA', "Blue", "Gold", "Sole Survivor<br>Day 9"],
+    ]),
+    table([["Episode", "Episode Title", "Air date", "Reward", "Immunity", "Eliminated", "Finish"], ["No.", "Episode Title", "Air date", "Reward", "Immunity", "Eliminated", "Finish"]], [
+      ["1", '"One"', "13 February 2002", "Red", "Blue", "Dee", "1st voted out"],
+      ["2", '"Two"', "20 February 2002", "Ben [Everyone]", "Ann", "Cal", "2nd voted out"],
+      ["2", '"Two"', "20 February 2002", "Ben [Everyone]", "Ann", "Ben", "Sole Survivor"],
+    ]),
+    table([], [
+      [["", 2], "Original tribes", ["Merged tribe", 2]],
+      [["Episode #", 2], "1", "2", "2"],
+      [["Eliminated", 2], "Dee", "Tie", "Cal"],
+      [["Votes", 2], "2-0", "1-1", "1-0"],
+      [["Voter", 2], "Vote", "Vote", "Vote"],
+      // A marker, then the voter; and Dee, who votes for herself.
+      ["", "Ann", "Dee", "Cal", "Cal"],
+      ["", "Ben", "", "Cal", "None"],
+      ["", "Cal", "", "Ben", "None"],
+      [["Dee", 2], "Dee", "", ""],
+      [["Final vote", 4]],
+      [["Finalist", 2], "Ann", "Ben"],
+      ["Cal", "", "", "Ben"],
+    ]),
+  ].join("") } };
+  const t = tablesFrom(page, { version: "AU", season: 1, vs: "AU-1" });
+  const name = (id) => t.castaways.find((c) => c.castaway_id === id).full_name;
+  assert.deepEqual(t.castaways.map((c) => [c.full_name, c.age, c.episode, c.original_tribe, c.jury]), [["Dee Gate", 41, 1, "Red", false], ["Cal Keep", 33, 2, "Blue", true], ["Ann Moat", 30, 2, "Red", false], ["Ben Tower", 35, 2, "Blue", false]]);
+  // Two councils: the tie and the vote that broke it are one.
+  assert.deepEqual(t.vote_history.map((v) => [v.sog_id, name(v.castaway_id), v.vote ?? v.vote_event]), [[1, "Ann Moat", "Dee Gate"], [1, "Dee Gate", "Dee Gate"], [2, "Ann Moat", "Cal Keep"], [2, "Ben Tower", "Cal Keep"], [2, "Cal Keep", "Ben Tower"], [2, "Ann Moat", "Cal Keep"]]);
+  assert.deepEqual(t.jury_votes.map((v) => [name(v.finalist_id), v.vote]), [["Ann Moat", 0], ["Ben Tower", 1]]);
+  assert.deepEqual(t.episodes.map((e) => [e.episode_date, e.episode_label]), [["2002-02-13", "One"], ["2002-02-20", "Two"]]);
+  // The listing has the second a week later: the names say they're the same two.
+  const au = S.seasonOf(t, 1, [["2002-02-13", "One"], ["2002-02-27", "Two"]].map(([airdate, name], i) => ({ number: i + 1, type: "regular", airdate, name })), { version: "AU", before: 2 }, { id: "wikipedia", silent: SILENT });
+  assert.deepEqual(au.nights.map((x) => [x.n, x.was]), [[1, [1]], [2, [2]]]);
+  const shape = S.shapeOf(au);
+  assert.deepEqual([shape.tribes, shape.merge, shape.finalists, shape.places], [2, { episode: 2, left: 3 }, 2, false]);
+  // Nobody wrote down who came second or who sat out: the one isn't in its rules, the other isn't a no.
+  const rules = S.rulesFor(shape, blocks);
+  assert.deepEqual(blocksProblems(rules), []);
+  assert.equal(rules.segments.find((x) => x.id === "immunityChallenge").decides, "winner");
+  const got = S.episodeOf(au, 1, { wikipedia: page }, ctx);
+  assert.equal(got.people["Dee Gate"].leftTheGame, "yes");
+  assert.equal(got.people["Dee Gate"].votesReceived, 2);
+  assert.equal("satOutOfChallenge" in got.people["Ann Moat"], false);
+  assert.deepEqual(got.sources, ["wikipedia"]);
 });

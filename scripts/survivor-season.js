@@ -13,9 +13,11 @@ const os = require("os");
 const path = require("path");
 const S = require("../src/lib/game/sources/survivor-season.js");
 const Sources = require("../src/lib/game/sources/index.js");
+const WikiTables = require("../src/lib/game/sources/survivor-wiki-tables.js");
+const SurvivoR = require("../src/lib/game/sources/survivor-r.js");
 const { placed } = require("../src/lib/game/sources/challenge-season.js");
 const { fanPictures } = require("./fan-pictures.js");
-const { blocks: TODAY } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
+const { blocks: TODAY, aliases: OLD } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
 
 const DIR = process.env.SURVIVOR_SOURCES || path.join(os.homedir(), ".gys", "survivor-sources");
 const UA = { headers: { "user-agent": "Mozilla/5.0 (compatible; GameYourShow library; +https://www.gameyourshow.com)" } };
@@ -43,7 +45,15 @@ async function tables() {
   return all;
 }
 /** The two shows this makes, by how their listings call them. */
-const SHOWS = { survivor: { name: "Survivor", tv: 114, said: "the American one" }, "australian-survivor": { name: "Australian Survivor", tv: 6796, said: "Network 10's" } };
+const SHOWS = {
+  survivor: { name: "Survivor", tv: 114, said: "the American one" },
+  "australian-survivor": {
+    name: "Australian Survivor", tv: 6796, said: "Network 10's",
+    // The listing's own link goes to an entry for the 2002 one with nothing in it: this is the show's, whose first season is the listing's third. The
+    // host alone, on no season's words, for the wide picture.
+    tmdb: { id: 10957, before: 2, art: { poster: "https://image.tmdb.org/t/p/w500/ulldUEaQ3ntInsI7omFYVqd3Zp2.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/yRN4PlQqtgO3rxWukK0PqpLyG4K.jpg", logo: "https://image.tmdb.org/t/p/w500/3Tfn7MRV00p3bnCFabgOrOwljVQ.png" } },
+  },
+};
 const sourceShow = (show) => Sources.covers(Sources.SOURCES.find((x) => x.id === "survivoR"), { name: show.name });
 
 async function pages(n, show = SHOWS.survivor) {
@@ -64,6 +74,8 @@ const MISSING = {
   learnedOfAdvantage: {
     ask: "Who, if anybody, found out in private that ANOTHER player has a hidden immunity idol or an advantage: told by them or by somebody else, saw it, or worked it out on screen? Only the first time they learn of that one. Not what the whole tribe or everybody at Tribal Council learned at once.",
   },
+  // (The data has it of every season it has: asked only of the two it hasn't.)
+  satOutOfChallenge: { ask: "Who sat out a challenge this episode because their tribe had more people than the other? Not somebody who was hurt, and not a captain or a caller who had a part in it." },
   mutinied: { ask: "Who, if anybody, left their tribe for another one by their own choice (a mutiny)? Not a swap drawn by lot, and not a merge.", plain: true },
   exiled: {
     ask: "Who, if anybody, was sent away to Exile Island or a place like it (Ghost Island, the Island of the Idols, an exile with no other name) while still in the game, in that episode? Not a journey they came back from the same day, and not somebody voted out.",
@@ -122,6 +134,22 @@ function gapsQuestion(file, how, recaps, show = SHOWS.survivor) {
  * `make`: server/library/make.ts; `photo(name, credits)`: the listing's photo of somebody. Answers { file, shape, how, read }: `how` is each answer's
  * rest, [{ n, name, key, how, by }] ('agreed', 'outvoted', 'lone', 'split', 'none', 'reader').
  */
+/**
+ * The American show keeps the names its answers were stored under before there were rulebooks ("attendedTribal"), and the sources speak in those. A show
+ * made since goes by its rulebook's own ("tribalCouncilAttended", "Finalist"). { asked: the same questions in the old names, back(answer) }.
+ */
+function inOldWords(asked, blocks) {
+  const to = new Map(asked.checklist.map((c) => [c.key, OLD.questions[c.key] ?? c.key]));
+  const old = new Map([...to].map(([k, v]) => [v, k]));
+  const exits = blocks.waysOut.filter((w) => asked.exitMethods.includes(w.name)).map((w) => [OLD.exits[w.id] ?? w.name, w.name]);
+  const way = new Map([...asked.exitMethods.map((m) => [m, m]), ...exits]);
+  const renamed = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [old.get(k) ?? k, k === "exitMethod" && v ? (way.get(v) ?? v) : v]));
+  return {
+    asked: { ...asked, checklist: asked.checklist.map((c) => ({ ...c, key: to.get(c.key) })), exitMethods: [...way.keys()] },
+    back: (a) => ({ ...a, people: Object.fromEntries(Object.entries(a.people).map(([n, v]) => [n, renamed(v)])), unsure: Object.fromEntries(Object.entries(a.unsure).map(([n, v]) => [n, v.map((k) => old.get(k) ?? k)])) }),
+  };
+}
+
 const Pictures = fanPictures({ host: "survivor.fandom.com", dir: path.join(DIR, "pics") });
 /** The Survivor Wiki's portrait of each of these: the season's own ("S47 Name.jpg", "AUS14 Name.jpg"), else the one on their own page. */
 async function wikiFaces(cast, n, show, page) {
@@ -130,7 +158,9 @@ async function wikiFaces(cast, n, show, page) {
   // Somebody the wiki has under another name ("J.T. Thomas") is who the season's own page links to.
   const html = page?.parse ? (typeof page.parse.text === "string" ? page.parse.text : page.parse.text["*"]) : "";
   const linked = [...new Set([...html.matchAll(/<a href="\/wiki\/[^"]+" title="([^":]+)"/g)].map((m) => m[1].replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&")))];
-  const theirs = new Map(cast.map((c) => [c.name, [c.name]]));
+  // ("James Thomas Jr.", called J.T., is J.T. Thomas there.)
+  const family = (name) => name.replace(/,? (Jr|Sr|II|III)\.?$/i, "").split(" ").pop();
+  const theirs = new Map(cast.map((c) => [c.name, [c.name, ...(c.goesBy ? [`${c.goesBy} ${family(c.name)}`, c.goesBy] : [])]]));
   const words = (s) => s.normalize("NFD").replace(/[^A-Za-z ]/g, "").toLowerCase().split(" ").filter((w) => w.length > 2);
   for (const [title, c] of placed(linked.filter((t) => cast.some((c) => words(c.name).some((w) => words(t).includes(w)))), cast)) if (words(title).some((w) => words(c.name).includes(w))) theirs.get(c.name).push(title);
   const [have, own] = [await Pictures.files([...theirs.values()].flat().flatMap(files)), await Pictures.pages([...theirs.values()].flat())];
@@ -142,10 +172,18 @@ async function wikiFaces(cast, n, show, page) {
 }
 
 async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor }) {
-  const s = S.seasonOf(await tables(), n, file.season.episodes, sourceShow(show));
   const ps = await pages(n, show);
+  // Australia's first two are nobody's data: Wikipedia's page stands in for it, and the Survivor Wiki is what it's held against.
+  const of = sourceShow(show);
+  const from = of.before && n <= of.before ? { id: "wikipedia", silent: WikiTables.SILENT, url: urlsOf(["wikipedia"], n, show)[0] } : null;
+  const rows = from ? WikiTables.tablesFrom(ps.wikipedia, { version: of.version, season: n, vs: SurvivoR.vsOf(of, n) }) : await tables();
+  const s = S.datedBy(S.seasonOf(rows, n, file.season.episodes, of, from), ps);
   const shape = S.shapeOf(s, ps);
   const f = structuredClone(file);
+  if (show.tmdb) {
+    Object.assign(f.show, { tmdb: show.tmdb.id, art: show.tmdb.art });
+    f.season.tmdb = Math.max(0, n - show.tmdb.before);
+  }
   // The talk after the finale isn't an episode of the game: nobody can play it, and the last episode has to be the one it's won in.
   const reunion = new Set(s.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   leaveOut(f, reunion);
@@ -161,13 +199,14 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
     const found = await wikiFaces(bare, n, show, ps["survivor-wiki"]);
     for (const c of bare) if (found.has(c.name)) Object.assign(c, { photoUrl: found.get(c.name), photoFrom: "Survivor Wiki" });
   }
-  f.cast = { from: "chat", answer: { castaways: cast, sources: ["https://github.com/doehm/survivoR", "https://www.themoviedb.org"] }, credits };
+  f.cast = { from: "chat", answer: { castaways: cast, sources: [from ? from.url : "https://github.com/doehm/survivoR", "https://www.themoviedb.org"] }, credits };
   f.episodes = f.episodes.filter((e) => e.recap).map((e) => ({ ...e, readers: [] }));
   const how = [];
   const types = new Map();
   const read = await make.readAnswers(
     f,
-    (ep, asked) => {
+    (ep, askedNow) => {
+      const { asked, back } = inOldWords(askedNow, f.season.rules.blocks);
       for (const c of asked.checklist) types.set(c.key, c.type);
       const night = s.nights.find((x) => x.n === ep);
       const got = S.episodeOf(s, ep, ps, asked, asked.people);
@@ -198,9 +237,10 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
         unsure: Object.fromEntries(Object.entries(people).filter(([, v]) => v.__unsure).map(([k, v]) => [k, v.__unsure])),
         sources: urlsOf(got.sources, n, show),
       };
-      return { a: one, b: structuredClone(one) };
+      const said = back(one);
+      return { a: said, b: structuredClone(said) };
     },
-    FROM
+    from ? FROM.filter((x) => x !== "survivoR") : FROM
   );
   inOrder(read.file, S.outOrder(s));
   return { file: read.file, read, shape, how, season: s };

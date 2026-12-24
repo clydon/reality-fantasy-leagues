@@ -157,6 +157,8 @@ function factsOf(pages) {
   // What the charts call each of them, Wikipedia's first.
   const called = new Map();
   for (const x of charts) for (const [short, c] of x.where) if (!called.has(c.name)) called.set(c.name, short);
+  // Both of them say it: it's a name, and not one page's slip.
+  const sure = new Set([...called].filter(([name, short]) => charts.length > 1 && charts.every((x) => (x.where.get(short) || {}).name === name)).map(([name]) => name));
   // The side somebody began on, where the page charts it week by week and the cast's own tables don't say.
   const weekly = pages.wikipedia ? Wiki.sidesOf(pages.wikipedia) : null;
   const shorts = new Set(charts.flatMap((x) => [...x.where.keys()].map(plain)));
@@ -165,13 +167,53 @@ function factsOf(pages) {
     for (const x of weekly.rows) {
       const c = by.get(x.who);
       if (c && !c.side) c.side = x.at.find((t) => t && !/^(rnf|—?n\/a|unknown|ineligible)$/i.test(t)) || null;
+      if (c) c.weeks = weekly.columns.map(({ from, to, finale }, i) => ({ from, to, finale, side: x.at[i] })).filter((w) => w.side && !w.finale);
     }
   }
+  // Or in a table of its own, a column a team.
+  const teams = pages.wikipedia && !cast.some((c) => c.side) ? Wiki.teamsOf(pages.wikipedia) : null;
+  if (teams) for (const [short, c] of placed([...teams.keys()], cast)) c.side = teams.get(short);
   // A pair's own name, as the chart has it, for whoever is in one all season.
   const pairOf = new Map();
   for (const x of charts.slice(0, 1)) if (x.chart.unit === 'pair') for (const r of x.chart.rows) for (const short of two(r.who)) if (x.where.has(short)) pairOf.set(x.where.get(short).name, r.who.replace(' and ', ' & '));
-  return { cast, called, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
+  return { cast, called, sure, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
 }
+
+const sideKey = (t) => plain(t).replace(/^team | team$/g, '');
+/**
+ * Who won each day, by the pages' guides: [{ from, side, people, how }], a row a challenge. A team's win is everybody's on it, and most seasons' charts
+ * mark only the few who came out of it with something (the Tribunal, the day's leaders, whoever won the Life Saver): read alone, they say nobody else won,
+ * and in half the seasons that nobody ever did. `side` is as the cast has it; `people` where a day was won by them and not a team. Two pages that differ
+ * on a day leave it unsaid ('split').
+ */
+function daysOf(pages, cast) {
+  const sides = new Map(uniq(cast.map((c) => c.side).filter(Boolean)).map((s) => [sideKey(s), s]));
+  const read = Object.values(pages).map((p) =>
+    (p ? Wiki.guideOf(p) : [])
+      .filter((r) => !/^final\b/i.test(r.challenge || ''))
+      .map((r) => {
+        const side = r.winners.map((w) => sides.get(sideKey(w))).find(Boolean) || null;
+        return { from: r.from, what: plain(r.challenge), side, people: side ? [] : uniq(r.winners.flatMap((w) => w.split(/, | & | and /)).map((w) => Wiki.personFor(w, cast)).filter(Boolean).map((c) => c.name)) };
+      })
+  );
+  const out = [];
+  for (const row of read.find((x) => x.length) || []) {
+    if (!row.side && !row.people.length) continue;
+    const seen = out.find((x) => x.from === row.from && x.what === row.what && x.side === row.side);
+    if (seen) {
+      seen.people = uniq([...seen.people, ...row.people]);
+      continue;
+    }
+    const other = (read[1] || []).filter((x) => x !== row && x.what === row.what && x.side);
+    out.push({ ...row, how: !row.side || !other.length ? 'lone' : other.some((x) => x.side === row.side) ? 'agreed' : 'split' });
+  }
+  return out;
+}
+/** The side somebody stood on in one of the pages' own episodes. */
+const sideIn = (c, n) => {
+  const week = (c.weeks || []).filter((w) => w.from <= n && n <= w.to);
+  return (week[0] || {}).side || c.side || null;
+};
 
 /**
  * The listing's episodes beside the wiki's own, which leave out what wasn't the game: { to: Map(theirs → the listing's), nights: [{ n, was, kind }] }.
@@ -189,14 +231,33 @@ function nightsOf(pages, listing) {
   };
   const title = (s) => plain(s).replace(/^the /, '');
   for (const t of theirs) take(t, eps.find((e) => !taken.has(e.number) && title(e.name) === title(t.title)));
-  // What's left goes by its night, and only where that keeps them in order.
+  // ("Kickin' Things Off/Anxieties Run High": two of theirs, one of the listing's.)
+  for (const t of theirs) if (!to.has(t.n) && title(t.title).length > 7) take(t, eps.find((e) => !taken.has(e.number) && title(e.name).includes(title(t.title))));
+  // What's left goes by its night, and only where that keeps them in order. A night the listing has as one is both of theirs.
+  const between = (t) => [Math.max(0, ...[...to].filter(([n]) => n < t.n).map(([, x]) => x)), Math.min(Infinity, ...[...to].filter(([n]) => n > t.n).map(([, x]) => x))];
+  const talk = (e) => /reunion/i.test(e.name || '');
   for (const t of theirs) {
     if (to.has(t.n)) continue;
-    const [low, high] = [Math.max(0, ...[...to].filter(([n]) => n < t.n).map(([, x]) => x)), Math.min(Infinity, ...[...to].filter(([n]) => n > t.n).map(([, x]) => x))];
-    take(t, eps.find((e) => !taken.has(e.number) && e.number > low && e.number < high && e.airdate === t.date && !/reunion/i.test(e.name || '')) || eps.find((e) => !taken.has(e.number) && e.number > low && e.number < high && !/reunion/i.test(e.name || '')));
+    const [low, high] = between(t);
+    const night = eps.filter((e) => e.airdate === t.date && !talk(e));
+    take(t, night.find((e) => !taken.has(e.number) && e.number > low && e.number < high));
   }
-  const last = Math.max(0, ...to.values());
+  // Two dates that don't meet: as many of theirs left as there are of the listing's, and they're each other's in order.
+  for (const t of theirs) {
+    if (to.has(t.n) || eps.some((e) => e.airdate === t.date && !talk(e))) continue;
+    const [low, high] = between(t);
+    const open = eps.filter((e) => !taken.has(e.number) && e.number > low && e.number < high && !talk(e));
+    const mine = theirs.filter((x) => !to.has(x.n) && between(x).join() === [low, high].join());
+    if (open.length === mine.length) take(t, open[0]);
+  }
   const was = new Map([...to].map(([n, x]) => [x, n]));
+  // Two of theirs the listing has as one night: what happened in both is that night's.
+  for (const t of theirs)
+    if (!to.has(t.n)) {
+      const at = eps.find((e) => taken.has(e.number) && e.airdate === t.date) || eps.filter((e) => taken.has(e.number) && e.airdate <= t.date).pop();
+      if (at) to.set(t.n, at.number);
+    }
+  const last = Math.max(0, ...to.values());
   return { to, theirs, nights: eps.map((e) => ({ n: e.number, was: was.get(e.number) ?? null, kind: was.has(e.number) ? (/reunion/i.test(e.name || '') ? 'reunion' : 'played') : e.number > last ? 'reunion' : 'recap' })) };
 }
 
@@ -214,7 +275,7 @@ function libraryCast(read, genders = new Map()) {
       const name = fullOf(c.name);
       const said = nickOf(c.name) || read.called.get(c.name) || '';
       // (A page's own slip in somebody's name isn't what they're called.)
-      const short = said.length > 4 && plain(said) !== plain(name).split(' ')[0] && apart(plain(said), plain(name).split(' ')[0]) <= 2 ? '' : said;
+      const short = !read.sure.has(c.name) && said.length > 4 && plain(said) !== plain(name).split(' ')[0] && apart(plain(said), plain(name).split(' ')[0]) <= 2 ? '' : said;
       const gender = c.gender || genders.get(plain(name)) || null;
       return { name, goesBy: short && plain(short) !== plain(name).split(' ')[0] && plain(short) !== plain(name) ? short : '', photoUrl: '', photoFrom: '', startingGroup: c.side || '', properties: gender ? { gender, genderFrom: 'billed' } : {}, bio: {} };
     })
@@ -268,4 +329,4 @@ function againstGuide(pages, read) {
   return out;
 }
 
-module.exports = { castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };
+module.exports = { daysOf, sideIn, castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };
