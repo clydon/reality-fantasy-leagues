@@ -31,6 +31,9 @@ shows="SELECT s.id, min(ss.id::text)::uuid AS season FROM leagues l JOIN shows s
 named="UPDATE show_seasons SET called = btrim(left('Named ' || COALESCE(called, ''), 40)) WHERE id IN (SELECT season FROM ($shows) x LIMIT 2)"
 added="INSERT INTO show_seasons (show_id, season_number) SELECT id, 900 + (random() * 90)::int FROM ($shows) x"
 
+# The server's own memory (node is the container's first process): now, and the most it has been. Not the container's, which counts the files it has read.
+size() { MSYS_NO_PATHCONV=1 docker exec gys-quiet-home cat /proc/1/status | awk -v w="$1" '/^VmRSS/{r=$2} /^VmHWM/{h=$2} END{printf "     memory %s: %d MB, %d at most so far\n", w, r/1024, h/1024}'; }
+
 side() {
   local what="$1" tgz db="$3"; tgz="$(cygpath -w "$2")"
   echo "== $what"
@@ -43,6 +46,7 @@ side() {
     node:24-bookworm bash -c 'mkdir -p /app && tar -xzf /release.tgz -C /app && cd /app && exec node server.js' >/dev/null
   for _ in $(seq 400); do said | grep -q "first looks made ahead" && break; sleep 2; done
   said | grep -E "warmed after|first looks made ahead" | sed 's/^/     /'
+  size "after the start's own work"
   sleep 6 # what the start leaves is read once it's done
   for thing in hourly import; do
     if [ $thing = hourly ]; then sql "$db" "$hourly"; else sql "$db" "$named" "$added"; fi
@@ -50,14 +54,15 @@ side() {
     sleep 285
     echo "   after the $thing, a first Home:"
     node scripts/dev-test/first-looks.js look --db="$db" --base="http://127.0.0.1:$port" --days=14 | tail -4 | sed 's/^/     /'
+    size "after it"
   done
   echo "   a sport's Games tab, before a game and with one on:"
   node scripts/dev-test/first-looks.js tab --db="$db" --base="http://127.0.0.1:$port" | sed 's/^/     /'
   node scripts/dev-test/first-looks.js on --db="$db" >/dev/null
   sleep 120
   node scripts/dev-test/first-looks.js tab --db="$db" --base="http://127.0.0.1:$port" | sed 's/^/     /'
-  said | grep -E "\[cards\] (home|hub|sports|in the quiet|the first)|rror" | cut -c1-260 | sed 's/^/     /'
-  MSYS_NO_PATHCONV=1 docker exec gys-quiet-home sh -c 'cat /sys/fs/cgroup/memory.peak' | awk '{printf "     %d MB at most\n", $1/1048576}'
+  said | grep -E "\[cards\] (home|hub|sports|in the quiet|the first)|rror" | grep -v "ESPN didn" | cut -c1-260 | sed 's/^/     /'
+  size "at the end"
 }
 [ "$1" = - ] || side before "$1" "$2"
 [ "$3" = - ] || side after "$3" "$4"
