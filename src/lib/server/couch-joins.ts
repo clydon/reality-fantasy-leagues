@@ -750,7 +750,7 @@ const JOIN_UNDO_HOLD_MS = 12_000;
 
 /** Join a game on the couch: open, or let in. Underway: `start` (live or catch up) and `team` (the castaways picked; a game whose
  *  teams came out of a hat deals them instead, and `team` isn't read: GhostLogic.begin). */
-export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }) {
+export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }, o: { /** Nobody in it hears: a winner tapped, on the week's sheet by it (sports/week-picks.ts). */ quiet?: boolean } = {}) {
   const { game, state, join } = await gameOnCouch(user, couchId, leagueId);
   if (join.you?.playing) throw new HttpError(409, "You're already in it");
   if (join.ended) throw new HttpError(409, "That game's over");
@@ -783,7 +783,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
     await joinLeague(leagueId, user, async (c) => {
       await used(c);
       await recordChange(c, leagueId, null, plainChange(user.id, "member", ownSeat ? `${name} came back to ${joinedName(game)}` : `${name} joined ${joinedName(game)}`));
-    });
+    }, null, !o.quiet);
     const waits = back && own ? await startInStages(user, back.late, wants, team, own.id) : [];
     return { leagueId, seasonId: game.seasonId, start: null as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
   }
@@ -840,7 +840,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   );
   await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
-  notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
+  if (!o.quiet) notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start, catchingUp };
 }
 

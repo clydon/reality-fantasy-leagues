@@ -3,6 +3,7 @@
 //
 //   nobody's made one   a first pick makes the week's sheet and puts you in it; two first picks at the same instant make one; the friend's joins it
 //   one's been made     a week's Pick'em somebody started is that week's sheet, and nothing beside it is made
+//   no fuss             nobody's phone hears that somebody's on the sheet, and the Schedule's card goes by it
 //   the others          every other game of yours that asks the same has it, whichever page you picked on; one ranked by how sure, and a friend's, don't
 //   all at once         more picks in one second than the pool has connections: none waits for another's
 //   a night             a league with a game most nights: Christmas Day's five, never that week's forty-five
@@ -96,6 +97,11 @@ const ok = (yes, what, more) => {
   await pick(alex, { [week[7].id]: away(week[7]) });
   ok((await said(one.body.game.leagueId, "alex"))[0] === away(week[7]), "a game on that one alone follows a change of mind", await said(one.body.game.leagueId, "alex"));
 
+  // On both, a game's card on the Schedule is the week's sheet's, whichever of the two was there first.
+  const card = async (as, g) => (await as("GET", "/api/sports/mine")).body.games.find((x) => x.event === g.id);
+  const [older, newer] = [await card(riley, week[11]), await card(alex, week[7])];
+  ok([older, newer].every((c) => c?.leagueId === sheet && c.pick), "the Schedule goes by the week's sheet, with a game on that one alone started before it or after", { sheet, older, newer });
+
   // A game started or joined after comes with what's been picked: nothing asked again.
   const later = await start(alex, "Another head-to-head", { rank: "matchups", span: { from: ep, to: ep } });
   const has = (await said(later, "alex"))[0] ?? {};
@@ -103,6 +109,11 @@ const ok = (yes, what, more) => {
   ok(JSON.stringify(Object.entries(has).sort()) === JSON.stringify(Object.entries(onSheet).sort()) && Object.keys(has).length > 5, "a game started after has every pick already made", { has, onSheet });
   await riley("POST", `/api/couches/${W.couch}/games/${later}`, { action: "join" });
   ok((await said(later, "riley"))[0]?.[week[0].id] === away(week[0]), "and so has whoever joins it, their own", await said(later, "riley"));
+
+  // On the sheet by picking, nobody's phone is told of it; one joined by its button tells whoever's in it, as ever.
+  const told = async (g) => (await rows("SELECT 1 FROM notifications WHERE key LIKE $1", [`joined:${g}:%`])).length;
+  for (let i = 0; i < 20 && !(await told(later)); i++) await new Promise((r) => setTimeout(r, 500));
+  ok((await told(later)) > 0 && !(await told(sheet)), "somebody else picking is no news to anybody's phone", { later: await told(later), sheet: await told(sheet) });
 
   // Fourteen turns at once: more of them than the pool has connections, so none may hold one and wait for another's.
   const from = Date.now();

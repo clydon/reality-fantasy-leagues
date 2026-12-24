@@ -254,7 +254,8 @@ export async function pickWinners(user: SessionUser, couchId: string, body: { le
           const there = sheetFor(xs, e, w.many === 1);
           if (there?.player) continue;
           const quiet = await notTheirs(user.id, league, there?.seasonId ?? weeks.seasonId);
-          if (there) await joinGame(user, couchId, there.leagueId, {});
+          // (Joined by picking, as a game of public picks is: news on the tab, never a push to whoever picked before.)
+          if (there) await joinGame(user, couchId, there.leagueId, {}, { quiet: true });
           else await startSport(user, couchId, { seasonId: weeks.seasonId, game: "pickem", only: true, tell: false, ...(w.begun ? {} : { from: w.episode }) }, o);
           await quiet();
           xs = await asking(couchId, league, user.id, events);
