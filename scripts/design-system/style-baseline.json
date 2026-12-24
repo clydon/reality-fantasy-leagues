@@ -1325,11 +1325,6 @@
       "count": 2
     }
   },
-  "src/new/watching/search.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 5
-    }
-  },
   "src/new/watching/sheets.tsx": {
     "design-system/waited-write": {
       "count": 4
