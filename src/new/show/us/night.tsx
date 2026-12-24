@@ -46,7 +46,13 @@ export function UsNightOn({ show }: { show: ShowData }) {
   ) : null;
 }
 
-export function UsNight({ show, night }: { show: ShowData; night: NonNullable<ReturnType<typeof nightNow>> }) {
+/** Before it starts: at the head of What's on, from the morning of its day. */
+export function UsNightNext({ show }: { show: ShowData }) {
+  const night = nightNow(show, useNow(false));
+  return night && !night.on ? <UsNight show={show} night={night} /> : null;
+}
+
+function UsNight({ show, night }: { show: ShowData; night: NonNullable<ReturnType<typeof nightNow>> }) {
   const me = useMe().id;
   const now = useNow(false);
   const setPlans = useSetPlans();

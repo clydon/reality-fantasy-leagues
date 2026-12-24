@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
-import { bestOfNight, seasonOf } from "@/lib/game/show-season";
+import { seasonOf, wonNights } from "@/lib/game/show-season";
 import { columns, inOrder, ours, usIn } from "@/lib/game/show-us";
 import { AddedUp, WonEach } from "../../couch/us/season";
 import { Seat } from "../../couch/us/seat";
@@ -33,9 +33,12 @@ export interface SeasonIn {
   onEpisode: (n: number) => void;
 }
 export function SeasonPage({ open, onClose, ...x }: SeasonIn & { open: boolean; onClose: () => void }) {
+  // (Nothing's added up till it's been opened; then it stays, so it slides away whole.)
+  const [was, setWas] = useState(false);
+  if (open && !was) setWas(true);
   return (
     <PushedPage open={open} onClose={onClose} title="Our season" back="Games">
-      <Body {...x} />
+      {was && <Body {...x} />}
     </PushedPage>
   );
 }
@@ -51,7 +54,7 @@ function Body({ show, games, me, nameOf, nameFor, onPerson, onEpisode }: SeasonI
   const turn = (n: number) => ({ key: String(n), label: epName(show.words, n, "long"), short: String(n) });
   const byPlace = [...usIn(g)].sort((a, b) => a.place - b.place).map((r) => r.userId!);
   const faces = new Set(byPlace.length > FACES ? [...byPlace.slice(0, 3), me] : byPlace);
-  const nights = g.plays.episodes.filter((n) => n <= g.through).map((n) => ({ ...turn(n), who: bestOfNight(g, n).map((id) => ({ id, name: nameIn(id) })) }));
+  const nights = wonNights(g).map(({ n, who }) => ({ ...turn(n), who: who.map((id) => ({ id, name: nameIn(id) })) }));
   const won = nights.some((n) => n.who.length) && <WonEach title={`Who won each ${show.words.episode.toLowerCase()}`} turns={nights} level="You were level" onOpen={(k) => onEpisode(Number(k))} bare />;
   const way = (
     <NavLink href={paths.gamePage(show.header?.seasonId ?? "", g.leagueId)} data-season-open className={`${DOOR} justify-between border-t! font-semibold`}>

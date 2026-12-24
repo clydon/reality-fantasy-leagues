@@ -53,9 +53,11 @@ export function seasonOf(g: GameView): UsSeason | null {
   return make(what, race.unit === "Bank" ? race.floor : null, (id) => race.totals[id]?.slice(1, episodes.length + 1), (f) => f.value);
 }
 
-/** Who had the best of an episode in a game: more than one of us where they're level, nobody where you all are. */
-export function bestOfNight(g: GameView, n: number): string[] {
-  const design = glanceOf(g, { watcher: true }).design;
+/** Each episode of a game so far, and who had the best of it. */
+export const wonNights = (g: GameView): { n: number; who: string[] }[] => ((design) => g.plays.episodes.filter((n) => n <= g.through).map((n) => ({ n, who: bestOfNight(g, n, design) })))(glanceOf(g, { watcher: true }).design);
+/** Who had the best of an episode in a game: more than one of us where they're level, nobody where you all are. `design`: the game's own, where many are
+ *  asked for. */
+export function bestOfNight(g: GameView, n: number, design = glanceOf(g, { watcher: true }).design): string[] {
   const nights = usIn(g).flatMap((r) => ((x) => (x ? [{ id: r.userId!, x }] : []))(nightAt(g, design, r.playerId, n)));
   const worth = (x: Night) => (x.mark ? Number(x.mark === "right") : x.text === "Won" ? 1e9 : x.text === "Tied" ? 1 : Number(x.text.replace("−", "-").replace(/[+$,]/g, "")) || 0);
   const top = Math.max(...nights.map(({ x }) => worth(x)));

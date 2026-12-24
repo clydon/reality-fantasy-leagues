@@ -21,7 +21,7 @@ import { useCouchGames, useSeasonArchive, type ArchivedGame, type DraftGame, typ
 import { later, type Wait } from "../../later";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
-import { Avatar, useNow } from "../../ui/bars";
+import { Avatar } from "../../ui/bars";
 import { LaterWait } from "../../ui/later-failed";
 import { PushedPage, usePushedPage } from "../../ui/page";
 import { Sheet } from "../../ui/sheet";
@@ -35,7 +35,7 @@ import { ArchivePage } from "../finished";
 import { byWords, wonLine } from "../finished-words";
 import { askOf, resultOf, resultWords, startWords } from "../whats-on";
 import { EpisodePage } from "./episode";
-import { nightNow, UsNight } from "./night";
+import { UsNightNext } from "./night";
 import { OurGame } from "./our-game";
 import { PairPage } from "./pair";
 import { SeasonPage } from "./season";
@@ -62,7 +62,6 @@ const endedWords = (g: GameView) => ((end) => end.together ?? wonLine(resultWord
 
 export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** The couch's games you aren't in. */ others: GameView[]; drafts: DraftGame[]; /** What an episode comes with, whoever plays. */ extras: ReactNode }) {
   const nav = useNav();
-  const night = nightNow(show, useNow(false));
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.couch?.id ?? null;
   const onCouch = !!couchId && !show.solo;
@@ -200,7 +199,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       )}
       <WhatsOn
         title={over ? "What we played" : undefined}
-        lead={night && !night.on ? <UsNight show={show} night={night} /> : undefined}
+        lead={<UsNightNext show={show} />}
         groups={groups}
         onStart={!show.solo && show.ready ? () => setStartOpen(true) : undefined}
         foot={
