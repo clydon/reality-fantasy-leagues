@@ -97,7 +97,7 @@
   },
   "src/new/couch/gallery-bold/own-moments.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     }
   },
   "src/new/couch/gallery-bold/parts.tsx": {
@@ -149,11 +149,6 @@
     },
     "design-system/waited-write": {
       "count": 4
-    }
-  },
-  "src/new/couch/where-sheet.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
     }
   },
   "src/new/desk/act.tsx": {
@@ -587,7 +582,7 @@
   },
   "src/new/show/cast.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/show/chapters.tsx": {
@@ -690,9 +685,6 @@
     }
   },
   "src/new/show/getting-ready.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 5
-    },
     "design-system/waited-write": {
       "count": 2
     }
@@ -813,9 +805,6 @@
     }
   },
   "src/new/show/recaps.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
     "design-system/waited-write": {
       "count": 2
     }
@@ -940,14 +929,9 @@
       "count": 1
     }
   },
-  "src/new/show/strip.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
   "src/new/show/tonight.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 8
     }
   },
   "src/new/show/trivia.tsx": {
@@ -968,20 +952,20 @@
   },
   "src/new/show/watch-along.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 19
+      "count": 15
     },
     "design-system/waited-write": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/show/watch-overview.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 16
+      "count": 14
     }
   },
   "src/new/show/whats-on.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     },
     "design-system/waited-write": {
       "count": 1
@@ -1058,7 +1042,7 @@
   },
   "src/new/sports/live-view.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 6
+      "count": 5
     },
     "design-system/waited-write": {
       "count": 1
@@ -1307,10 +1291,7 @@
   },
   "src/new/ui/live-chat.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 12
-    },
-    "design-system/waited-write": {
-      "count": 1
+      "count": 8
     }
   },
   "src/new/ui/page.tsx": {
@@ -1350,7 +1331,7 @@
   },
   "src/new/watching/sheets.tsx": {
     "design-system/waited-write": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/watching/where.tsx": {
@@ -1392,7 +1373,7 @@
       "count": 2
     },
     "design-system/waited-write": {
-      "count": 2
+      "count": 1
     }
   }
 }
