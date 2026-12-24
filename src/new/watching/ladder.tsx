@@ -82,6 +82,8 @@ export function Ladder({
   const stays = (n: number) => all || picking || aired <= FEW || n === seen || n === named || n === named + 1 || at(n).length > 0;
   const rows: { from: number; to: number; run: boolean }[] = [];
   for (const n of order) {
+    // One you've seen with nobody on it and nothing to tap (on a season you play there's no going back) is only a line about nobody.
+    if (people.length > 0 && !picking && n < named && !can(n) && !at(n).length) continue;
     const last = rows.at(-1);
     if (last?.run && !stays(n)) last.from = n;
     else rows.push({ from: n, to: n, run: !stays(n) });

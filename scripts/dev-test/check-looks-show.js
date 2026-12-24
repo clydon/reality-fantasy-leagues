@@ -161,7 +161,8 @@ const go = async (page, url, ready) => {
             check(vote !== null && all !== null && vote < all, "the vote comes before everybody's night", { vote, all });
             const whys = await voted.locator("[data-voted-for]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
             check(whys.filter((t) => /idol cancelled \d+ votes?/.test(t)).length === 2 && !whys.some((t) => /didn.t count/.test(t)), "votes that didn't count say whose idol it was", whys);
-            check(/^[+−][\d.]+ for you$|^\d+ people$/.test(await page.locator("[data-vote-worth] .type-small").innerText()), "points from the vote, shut: what they came to", await page.locator("[data-vote-worth]").innerText());
+            // (Never a total of yours there: "+4.5 for you" over the team's "+3.5" read as one of them being wrong.)
+            check(/^\d+ people$/.test(await page.locator("[data-vote-worth] .type-small").innerText()), "points from the vote, shut: how many people", await page.locator("[data-vote-worth]").innerText());
             await gone(page, "the vote", /the majority/i, "[data-the-vote]");
           } else check((await page.locator("[data-the-vote]").count()) === 0, "no vote on a show without one");
           await whole(page, `${k} Ep ${ep}`, "[data-record]");
@@ -180,7 +181,8 @@ const go = async (page, url, ready) => {
             const worth = await page.locator("[data-worth]").allInnerTexts();
             check(/points in /i.test(await page.locator("[data-wall-points]").innerText()) && worth.length >= 10 && worth.every((t) => /^−?[\d.]+\s+points?$/.test(t.trim())), `${k}'s cast: each one's points, in words, and in which game`, worth.slice(0, 3));
             const marked = await page.locator("[data-face-wall] [data-group]").first().locator("[data-cast]").evaluateAll((els) => els.map((e) => !!e.querySelector("[data-yours]")));
-            check(marked[0] && marked.lastIndexOf(true) === marked.filter(Boolean).length - 1, `${k}'s cast: yours first, and marked`, marked);
+            const top = (await page.locator("[data-face-wall] [data-group]").first().locator("[data-worth]").evaluateAll((els) => els.map((e) => Number(e.dataset.worth))));
+            check(marked.some(Boolean) && top.every((n, i) => !i || n <= top[i - 1]), `${k}'s cast: the most points first, yours marked`, top);
           }
           await whole(page, `${k}'s cast`, "[data-explorer]");
         });
@@ -210,7 +212,7 @@ const go = async (page, url, ready) => {
           check((await page.locator(`${sheet} [data-where-group]`).count()) >= 1, `${name}: faces on the episodes they're up to`);
           // Two rounds of readers took big bare numbers for places in a league.
           const rows = (await page.locator(`${sheet} [data-ledger-row]`).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-          check(rows.length > 1 && rows.every((t) => /^ep \d+ \D/i.test(t)), `${name}: each row says which episode, never a bare number`, rows);
+          check(rows.length > 1 && rows.every((t) => /^[a-z]+ \d+ \D/i.test(t)), `${name}: each row says which episode (a race's are legs), never a bare number`, rows);
           check(/All caught up|\d+ to watch/.test(rows[0]) && rows.some((t) => /\d+ to watch/.test(t)) && !rows.some((t) => /behind/.test(t)), `${name}: the furthest first, and how many the rest have still to watch`, rows);
           if (door === "[data-mark-door]") {
             // A long season folds the runs nobody's on: a tap opens them.
@@ -252,7 +254,7 @@ const go = async (page, url, ready) => {
             const kick = await page.locator("[data-clock-kick]").innerText();
             check(new RegExp(`^${whose}.{0,3} turn$`, "i").test(kick.trim()), `a draft: ${whose === "Your" ? "your" : "Riley's"} turn`, kick);
             const said = await page.locator("[data-clock]").innerText();
-            check(/of 16 · no timer/i.test(said) && (whose === "Your" || /Two in a row, for going last/i.test(said)), "no timer, said; and why somebody picks twice", said.slice(0, 120));
+            check(/of 16 · no timer/i.test(said) && (whose === "Your" || /Riley went last, so picks twice/i.test(said)), "no timer, said; and why somebody picks twice", said.slice(0, 120));
             check(/^\d+ left$/.test(await page.locator("[data-draft-wall] [data-group] small").first().innerText()), "each group says how many are left");
             const [turn, others] = await page.evaluate(() => {
               const k = document.querySelector("[data-clock-kick] *") ?? document.querySelector("[data-clock-kick]");

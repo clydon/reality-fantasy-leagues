@@ -24,8 +24,8 @@ function rows(props) {
 
 test("whoever's furthest first, each episode by name, and how many the rest have still to watch: never behind", () => {
   const said = rows({ s: { aired: 4, total: 16 }, seen: 4, fixed: true, upTo: 4, people: [on("Sam", 2), on("Jordan", 3), on("Riley", 4)] });
-  assert.deepEqual(said.slice(0, 3), ["Ep 4 You and Riley All caught up", "Ep 3 Jordan 1 to watch", "Ep 2 Sam 2 to watch"]);
-  assert.match(said[3], /^Ep 1 Title 1 /);
+  // (Episode 1 has nobody on it, and on a season you play there's no going back to it.)
+  assert.deepEqual(said, ["Ep 4 You and Riley All caught up", "Ep 3 Jordan 1 to watch", "Ep 2 Sam 2 to watch"]);
   assert.ok(!said.some((x) => /behind/.test(x)));
 });
 
@@ -34,6 +34,12 @@ test("a long season folds the runs nobody's on, and keeps the next one of yours"
   assert.deepEqual(said.map((x) => /^(Ep \d+|Episodes \d+ to \d+)/.exec(x)[1]), ["Ep 15", "Episodes 12 to 14", "Ep 11", "Ep 10", "Ep 9", "Ep 8", "Episodes 1 to 7"]);
   // An episode past your mark says when it aired, never what it's called: a title can give it away.
   assert.doesNotMatch(said[4], /Title/);
+});
+
+test("alone on a season you play, or where you can go back, every episode's there with its name", () => {
+  const s = { aired: 4, total: 16 };
+  const names = [/^Ep 4 You All caught up$/, /^Ep 3 Title 3 /, /^Ep 2 Title 2 /, /^Ep 1 Title 1 /];
+  for (const said of [rows({ s, seen: 4, fixed: true, upTo: 4 }), rows({ s, seen: 4, people: [on("Riley", 4)] }).map((x) => x.replace("You and Riley", "You"))]) names.forEach((n, i) => assert.match(said[i], n));
 });
 
 test("a show being added has every episode to tap, from not started", () => {

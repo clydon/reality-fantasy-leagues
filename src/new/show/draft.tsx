@@ -824,7 +824,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           tone={mine ? "you" : slow ? "away" : "quiet"}
           kick={mine ? "Your turn" : turnWords(onClock)}
           line={[
-            mine ? "Tap whoever you want" : againWords(game)?.replace(/^./, (c) => c.toLowerCase()),
+            mine ? "Tap whoever you want" : againWords(game, onClock),
             `pick ${clock.n} of ${game.turns.length}`,
             slow ? (clock.nudged ? "nudged, waiting for them" : timeUp ? "time’s up, waiting for them" : `their turn since ${timeOf(since!)}`) : ends != null ? (timeUp ? "time’s up" : `${calm(ends, now)} left`) : "no timer",
           ]

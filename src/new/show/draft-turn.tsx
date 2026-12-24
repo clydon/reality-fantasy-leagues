@@ -32,7 +32,7 @@ export function TurnCard({ game, tone, kick, line, until, last, note, children }
               {kick}
             </FitLine>
           </b>
-          <span className="type-small mt-1.5 block text-plate-muted">{line}</span>
+          <span className="type-small mt-1.5 block text-pretty text-plate-muted">{line}</span>
         </span>
       </div>
       {until > 0 && (
@@ -75,7 +75,7 @@ export function TurnCard({ game, tone, kick, line, until, last, note, children }
 export const turnWords = (name: string) => `${first(name)}’${/s$/i.test(first(name)) ? "" : "s"} turn`;
 /** Two picks in a row, and why where the order says why: it turns round after each round, so whoever went last in it goes again. (A cold reader
  *  asked of "Riley's turn again": why does she get two?) Null when the last pick was somebody else's. */
-export function againWords(game: Pick<DraftGame, "made" | "picks" | "seats" | "turns">): string | null {
+export function againWords(game: Pick<DraftGame, "made" | "picks" | "seats" | "turns">, name: string): string | null {
   if (!game.made || game.picks.at(-1)?.playerId !== game.turns[game.made]) return null;
-  return game.made % game.seats.length === 0 ? "Two in a row, for going last" : "Two in a row";
+  return game.made % game.seats.length === 0 ? `${first(name)} went last, so picks twice` : `${first(name)} picks twice`;
 }

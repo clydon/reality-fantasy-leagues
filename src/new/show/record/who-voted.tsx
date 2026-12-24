@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { FitLine, FitName } from "../../ui/fit-line";
 import { Tag } from "../tonight/parts";
-import { paidOf, signed, sum, type Moment } from "./moments";
+import type { Moment } from "./moments";
 import { Pic, VoteBoard, type Ctx } from "./pieces";
 import { votesSaid, type VotedFor } from "./votes";
 
@@ -22,8 +22,7 @@ export function WhoVoted({ rows, moments, ctx, cancelled = false, saves = NONE, 
   const some = rows.filter((r) => !told.includes(r));
   // Somebody stayed with the most and nobody up for it played anything: it was played for them, so whose votes any idol cancelled isn't known.
   const known = rows.some((r) => r.stayed && r.votes && !saves.has(r.name) && !(r.mate && saves.has(r.mate))) ? NONE : saves;
-  // What it came to in your game: yours, else how many people it scored.
-  const paid = sum(moments.map((x) => paidOf(x, ctx.night, ctx.facts)));
+  // (How many it scored, not what it came to for you: "+4.5 for you" right over your team's "+3.5" read as one of them being wrong.)
   const people = new Set(moments.flatMap((x) => x.units.flatMap((u) => u.people))).size;
   return (
     <div data-who-voted className="overflow-hidden rounded-[4px] bg-card">
@@ -40,7 +39,7 @@ export function WhoVoted({ rows, moments, ctx, cancelled = false, saves = NONE, 
         <div className="border-t border-border">
           <button type="button" data-vote-worth aria-expanded={worth} onClick={() => setWorth(!worth)} className="nd-press flex min-h-12 w-full items-center gap-2 px-3 text-left">
             <span className="type-row flex-1">Points from the vote</span>
-            <span className="type-small text-muted-foreground">{paid ? `${signed(paid)} for you` : `${people} ${people === 1 ? "person" : "people"}`}</span>
+            <span className="type-small text-muted-foreground">{`${people} ${people === 1 ? "person" : "people"}`}</span>
             <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${worth ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {worth && <VoteBoard moments={moments} ctx={ctx} onOpen={onOpen} />}
@@ -79,7 +78,7 @@ function Row({ r, ctx, cancelled, saves, onFace }: { r: VotedFor; ctx: Ctx; canc
         </span>
       </button>
       <span className="min-w-0 flex-1">
-        <span className="type-row block">{r.by.length ? `${said}, from` : said}</span>
+        <span className="type-row block text-pretty">{r.by.length ? `${said}, from` : said}</span>
         <Faces names={shown} ctx={ctx} onFace={onFace} more={r.by.length ? more : 0} />
       </span>
     </section>

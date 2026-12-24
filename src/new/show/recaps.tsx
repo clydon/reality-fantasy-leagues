@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Copy } from "lucide-react";
 import { recaps, useRecaps, type AskedEpisode, type ResearchNow, type SeasonEpisodes } from "../data";
+import { airedAt, dayDiff, justAired } from "../clock";
 import type { ShowData } from "../screens/show-space";
 import { epName } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
@@ -97,9 +98,10 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
   const about = [...new Set([...(blank.length || asking ? out : []), ...missing, ...asked.map((a) => a.episode)])].sort((a, b) => a - b);
   const label = about.length ? episodesLabel(about, w) : w.episodes;
   const away = state.data?.available === false;
-  // Our bot asks two hours after an episode ends, and again within the day (episode-recaps.ts recapsDueAt): said while that's still to come.
-  const aired = about.length === 1 ? eps?.episodes.find((e) => e.number === about[0])?.airAt : null;
-  const fresh = !!aired && now - Date.parse(aired) < 30 * 3600_000;
+  // Our bot asks two hours after an episode ends, and again within the day (episode-recaps.ts recapsDueAt): when that day's up, while it isn't.
+  const airAt = about.length === 1 ? (eps?.episodes.find((e) => e.number === about[0])?.airAt ?? null) : null;
+  const by = airAt ? Date.parse(airAt) + 24 * 3600_000 : null;
+  const soon = by != null && now < by + 3 * 3600_000 ? (dayDiff(by, now) > 0 ? "tomorrow night" : "tonight") : null;
   // Its parts, as everywhere (coming.tsx): it aired, what happened in words, then who did what (its results, an episode at a time).
   const words = asking ? "working" : blank.length ? "next" : "done";
   const who = going.length ? "working" : !missing.length && !failed.length && (asked.length > 0 || words === "done") ? "done" : "next";
@@ -112,7 +114,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
         title={busyNow ? `Looking up ${label}` : `What happened in ${label} isn’t in yet`}
         seasonId={seasonId}
         art={h.show.backdropUrl || h.show.artUrl}
-        note={`You don’t have to wait. ${busyNow ? "We’ll tell you as each one comes in." : about.length > 1 ? "They come in by themselves." : fresh ? "It’s usually in by the next day." : "It comes in by itself."}`}
+        note={`You don’t have to wait. ${busyNow ? "We’ll tell you as each one comes in." : about.length > 1 ? "They come in by themselves." : soon ? `It’s usually in by ${soon}.` : "It comes in by itself."}`}
         data={{ "data-recaps": busyNow ? "asking" : "ask" }}
         foot={
           busyNow ? null : (
@@ -138,7 +140,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
           )
         }
       >
-        <Slate step="aired" state="done" index={0} title={about.length === 1 ? "It aired" : "They aired"} />
+        <Slate step="aired" state="done" index={0} title={about.length === 1 ? "It aired" : "They aired"} count={airAt ? (justAired(airAt, now) ? "Just now" : airedAt(Date.parse(airAt), now)) : null} />
         {(blank.length > 0 || asking || words === "done") && show.header?.show.kind !== "sport" && <Slate step="words" state={words} index={1} title="What happened" when="To come" />}
         {(missing.length > 0 || asked.length > 0) && (
           <Slate step="results" state={who} index={2} title="Who did what" count={asked.length ? `${done.length} of ${asked.length}` : null} when="To come" progress={nowOn?.share ?? null}>

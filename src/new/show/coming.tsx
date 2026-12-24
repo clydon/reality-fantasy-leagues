@@ -21,7 +21,7 @@ export function ReadyCard({ title, seasonId, art, children, note = "You don’t 
     <section data-getting-ready {...data} style={{ "--show": colour } as CSSProperties} className={`px-4 ${className}`}>
       <h2 className="type-section [text-wrap:balance]">{title}</h2>
       {/* What there is to do about it, before anything that could be done: nothing. */}
-      {note && <p data-no-wait className="type-body mt-2 leading-snug">{note}</p>}
+      {note && <p data-no-wait className="type-body mt-2 text-pretty leading-snug">{note}</p>}
       <div className="mt-4 flex flex-col gap-2">{children}</div>
       {foot && <div className="mt-3 flex flex-col items-start gap-1">{foot}</div>}
     </section>

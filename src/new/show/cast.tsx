@@ -348,10 +348,11 @@ function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: Chosen
   );
 }
 
-export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: SeasonStats; people: CastStat[]; onTap: (c: CastStat) => void; picking?: string | null; bare?: boolean; /** Yours, first in each group and marked, and the game they're in. */ team?: { game: string; names: Set<string> } | null; /** A number under each name, and what it counts, said once over them. */ worth?: { label: string; by: Map<string, number> } | null }) {
+export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: SeasonStats; people: CastStat[]; onTap: (c: CastStat) => void; picking?: string | null; bare?: boolean; /** Yours, marked, and the game they're in. */ team?: { game: string; names: Set<string> } | null; /** A number under each name, and what it counts, said once over them. */ worth?: { label: string; by: Map<string, number> } | null }) {
   const inNow = people.filter((c) => c.out === null);
   const mine = (c: CastStat) => !!team?.names.has(c.name);
   const had = people.filter(mine).length;
+  const left = inNow.filter(mine).length;
   const by = groupingProperty(d);
   const groups: [string, CastStat[], string | null][] = d.groups.length
     ? [...d.groups.map((g) => [g.name, inNow.filter((c) => c.group === g.name), g.colour] as [string, CastStat[], string]), ["Still in", inNow.filter((c) => !d.groups.some((g) => g.name === c.group)), null]]
@@ -363,6 +364,19 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
   groups.push(["Out", people.filter(goneHome).sort((p, q) => q.out! - p.out!), null]);
   return (
     <div data-face-wall>
+      {(worth || had > 0) && (
+        <p data-wall-points className="type-small mb-3 text-pretty text-muted-foreground">
+          {had > 0 && (
+            // Their mark, beside what it means.
+            <b data-wall-yours className="font-bold text-foreground">
+              <i aria-hidden className="mr-1.5 inline-block h-[3px] w-3.5 rounded-[1px] bg-white align-middle" />
+              {left && left < had ? `${left} of your ${had} still in` : `${had} yours`}
+            </b>
+          )}
+          {had > 0 && !worth?.label.endsWith(team!.game) && ` in ${team!.game}`}
+          {worth && (had > 0 ? ` · ${worth.label[0].toLowerCase()}${worth.label.slice(1)}` : worth.label)}
+        </p>
+      )}
       {groups
         .filter(([, list]) => list.length)
         .map(([name, list, colour], at) => (
@@ -371,17 +385,10 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
-              {!at && (worth || had > 0) && (
-                <small data-wall-points className="type-small ml-auto min-w-0 text-right text-muted-foreground">
-                  {had > 0 && <b data-wall-yours className="font-bold text-foreground">{`${had} yours`}</b>}
-                  {had > 0 && !worth?.label.endsWith(team!.game) && ` in ${team!.game}`}
-                  {worth && (had > 0 ? ` · ${worth.label[0].toLowerCase()}${worth.label.slice(1)}` : worth.label)}
-                </small>
-              )}
             </div>
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
-              {/* (Who's gone stays in the order they went, and the finalists the winner first.) */}
-              {(list.some((c) => c.out !== null) ? list : [...list].sort((p, q) => Number(mine(q)) - Number(mine(p)))).map((c) => {
+              {/* The most points first, else yours; who's gone stays in the order they went, and the finalists the winner first. */}
+              {(list.some((c) => c.out !== null) ? list : [...list].sort((p, q) => (worth ? (worth.by.get(q.name) ?? 0) - (worth.by.get(p.name) ?? 0) : Number(mine(q)) - Number(mine(p))))).map((c) => {
                 const out = goneHome(c);
                 const n = worth ? (worth.by.get(c.name) ?? 0) : null;
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;
