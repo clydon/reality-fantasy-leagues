@@ -112,7 +112,10 @@ export function stage(stops, told) {
     up.set(i, el);
     return el;
   };
+  /** (Where it was last drawn at: in a held part that isn't where the page is, beats.js.) */
+  let drawn = 0;
   function draw(y) {
+    drawn = y;
     if (!spans.length) return;
     const vh = view.h;
     let j = stops.length - 1;
@@ -168,7 +171,7 @@ export function stage(stops, told) {
     if (!reduce) el.classList.add("coming");
     setTimeout(() => (old.remove(), el.classList.remove("coming")), reduce ? 0 : 620);
     now = -1;
-    draw(scrollY);
+    draw(drawn);
   }
   /** Every world made again: somebody's named their own show. The one on the screen goes over what was there. */
   function again() {

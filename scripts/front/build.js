@@ -27,8 +27,8 @@ const read = (...p) => fs.readFileSync(path.join(SRC, ...p), "utf8").replaceAll(
 /** Where a page's `a/...` comes from: a picture made for it, or one the app has already. */
 const from = (f) => [path.join(MADE, f), path.join(ROOT, "public", "art", "faces", "animals-v1", path.basename(f)), path.join(ROOT, "src", "play", "fonts", path.basename(f))].find((p) => fs.existsSync(p));
 
-/** A try-out stands on the page that's live: its style goes over that one's (src/front2/try/pick.js). */
-const OVER = { try: "yours" };
+/** The try-out stands on the page as it was live before the round it's for: its style goes over that one's (src/front2/try/pick.js, try/was). */
+const OVER = { try: "try/was" };
 
 /** A page before it's put together: its words, its code, its style and the shows it knows. (scripts/front/live.js makes the one that's handed out of it.) */
 function parts(name) {
@@ -44,6 +44,7 @@ function parts(name) {
 /** One that's published by itself, as a document of its own: what it is, for whoever looks for it. */
 const WHOLE = {
   try: "The front page of Game Your Show for somebody who isn't signed in, to try on a phone: any TV show or sport becomes a game between friends. Letters at the foot of the screen flip five of its parts between how they are now and other ways they could be: the games, sports, the football game against bots, and playing at your own pace. Dark, big condensed lettering, posters and cast photos.",
+  yours: "The front page of Game Your Show for somebody who isn't signed in, to go through on a phone: any TV show or sport becomes a game between friends. One swipe is one page of its story: any show, what scores, five kinds of game and what can be changed about them, sports, a watch party for tonight's game, playing at your own pace, watching along with the comments. Dark, big condensed lettering, posters and cast photos.",
 };
 const whole = (html, about) => {
   const at = html.indexOf("<script>");
