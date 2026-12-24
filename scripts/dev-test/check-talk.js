@@ -28,6 +28,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
+const { sayOnNight } = require("./said-lines");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
@@ -80,11 +81,12 @@ const drawn = (p) =>
   const threadOf = async (id) => (await pool.query("SELECT thread_id FROM reddit_comments WHERE id = $1 ORDER BY at DESC LIMIT 1", [id])).rows[0]?.thread_id;
 
   /** Friends who spoke early on, for someone going back there: the counts between them. */
-  const early = (w) => pool.query(
-    `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, created_at)
-       SELECT $1, $2, x.m * 60000, u.id, $3, 'text', x.t, now() - interval '3 hours' FROM (VALUES (6, 'zt_nd_riley', 'Here we go'), (12, 'zt_nd_sam', 'Not him again'), (21, 'zt_nd_jordan', 'Called it')) AS x(m, who, t) JOIN "user" u ON u.username = x.who`,
-    [w.seasonId, w.episode, w.couchId]
-  );
+  const early = async (w) => {
+    for (const [m, who, text] of [[6, "zt_nd_riley", "Here we go"], [12, "zt_nd_sam", "Not him again"], [21, "zt_nd_jordan", "Called it"]]) {
+      const userId = (await pool.query('SELECT id FROM "user" WHERE username = $1', [who])).rows[0].id;
+      await sayOnNight(pool, { seasonId: w.seasonId, episode: w.episode, ms: m * 60000, userId, couchId: w.couchId, text, ago: "3 hours" });
+    }
+  };
   const enter = async (height, { how = "live", into = 44, more = [] } = {}) => {
     const w = again(`--into=${into}`, ...more);
     if (into > 44) await early(w);

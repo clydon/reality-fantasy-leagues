@@ -1022,7 +1022,7 @@ export async function wantsHere(user: SessionUser, seasonId: string, list: Game[
     ids.length
       ? pool.query("SELECT league_id, player_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
       : { rows: [] },
-    seasonSchedules([seasonId]).then((schedules) => seasonMarks(user.id, [seasonId], schedules, { readOnly: via.readOnly })),
+    seasonMarks(user.id, [seasonId], seasonSchedules([seasonId]), { readOnly: via.readOnly }),
   ]);
   const seat = new Map<string, Seat>();
   for (const r of seated.rows) if (r.player_id) seat.set(r.league_id, { playerId: r.player_id, marked: r.results_seen_through });
@@ -1086,8 +1086,8 @@ async function cardsHere(user: SessionUser, seasonId: string, list: Game[], via:
 
 /**
  * The Games tab through cards (seasonGames' answer, `running` as it asks): your games on the season, each served from its card's view
- * with the listing's fields put back, or read today's way (seasonGames with `only` set to them): those at their own pace first (the
- * listing readies a sport's such game before it reads your mark), then the others the cards say. The running read's choice made as
+ * with the listing's fields put back, or read today's way (seasonGames with `only` set to them): those at their own pace (a sport's
+ * first: the listing readies it before it reads your mark), then the others the cards say. The running read's choice made as
  * gamesHere's and seasonGames' are, from the card: a finished game with a span of its own left out by its stored state (a stage never),
  * then by its view (`over`, `to`).
  */
@@ -1099,9 +1099,12 @@ export async function seasonGamesViaCards(
   via: GamesVia
 ): Promise<{ seenThrough: number | null; games: GameView[] }> {
   const { list, paced } = await listedOnly(user, seasonId, couchId, o.only);
-  const first = paced.size ? await seasonViews(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
+  const own = paced.size ? seasonViews(user, seasonId, couchId, null, { running: o.running, only: paced }) : null;
+  own?.catch(() => {}); // awaited below
+  // A sport's first: its listing moves its seats on before your mark is read. A show's beside the cards.
+  if (list.some((g) => paced.has(g.leagueId) && g.on)) await own;
   const rest = list.filter((g) => !paced.has(g.leagueId));
-  const { seat, seen, carded } = await cardsHere(user, seasonId, rest, via, o.only ? "page" : "games");
+  const [first, { seat, seen, carded }] = await Promise.all([own, cardsHere(user, seasonId, rest, via, o.only ? "page" : "games")]);
   const todays = new Set(rest.filter((g) => seat.has(g.leagueId) && !carded.has(g.leagueId)).map((g) => g.leagueId));
   const then = todays.size ? await seasonViews(user, seasonId, couchId, null, { running: o.running, only: todays }) : null;
   const pairs = [...(first?.out ?? []), ...(then?.out ?? [])];

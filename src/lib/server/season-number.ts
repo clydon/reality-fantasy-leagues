@@ -90,7 +90,7 @@ export async function hubNumber(user: SessionUser): Promise<HubNumber | null> {
   );
   if (!mine.length) return null;
   const ids = mine.map((r) => r.id);
-  const seen = await seasonMarks(user.id, ids, await seasonSchedules(ids));
+  const seen = await seasonMarks(user.id, ids, seasonSchedules(ids));
   // Everything as it comes: up to the last results there are, which is what any mark past them reads.
   const marks = new Map([...seen].flatMap(([id, n]) => (n >= FROM ? [[id, Number.isFinite(n) ? n : 9999] as [string, number]] : [])));
   if (!marks.size) return null;

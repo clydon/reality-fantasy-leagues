@@ -332,7 +332,6 @@ export function Talk({
   cover,
   left,
   before,
-  after,
   empty,
   over,
   hidden = false,
@@ -349,9 +348,8 @@ export function Talk({
   list: React.RefObject<HTMLOListElement | null>;
   /** On the talk's edge, across from Reddit's word. */
   left?: React.ReactNode;
-  /** A row before everything (the thread's early part still coming in), one after it (messages further on), and what's said with nothing in it. */
+  /** A row before everything (the thread's early part still coming in), and what's said with nothing in it. */
   before?: React.ReactNode;
-  after?: React.ReactNode;
   empty?: React.ReactNode;
   /** Over the talk (a call that asks). */
   over?: React.ReactNode;
@@ -620,7 +618,6 @@ export function Talk({
               )
             )}
             {alone && !foot && empty}
-            {after}
             {footEl}
           </ol>
           {(away.below > 0 || away.above) && (

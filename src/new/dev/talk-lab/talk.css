@@ -1,0 +1,22 @@
+/* The talk lab (local development only): the line a tap brought you to, lit once. */
+@keyframes tl-lit {
+  0%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.tl-lit { position: relative; }
+.tl-lit::before {
+  content: "";
+  position: absolute;
+  inset: 0 -8px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  pointer-events: none;
+  animation: tl-lit 2.6s cubic-bezier(.16, 1, .3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-lit::before { animation: none; opacity: .7; }
+}
+/* Sizes past the house's steps: the watch along's clock, a show's name on Home, the phone's own lock screen. */
+.tl-34 { font-size: 34px; }
+.tl-52 { font-size: 52px; }
+.tl-84 { font-size: 84px; }

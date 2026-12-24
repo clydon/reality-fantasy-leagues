@@ -11,6 +11,7 @@ import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { RunBar, runClosed, runSaved } from "./moves-run-store";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 
@@ -42,7 +43,11 @@ export function openCall(target: CallTarget) {
 const close = () => {
   store = { ...store, target: null };
   emit();
+  // A run's step closed (moves-run-store.tsx): saved, the next one; else the run ends.
+  runClosed("calls");
 };
+/** Down without a save (a run's Skip). */
+export const closeCalls = close;
 
 /** The sheet's host, in the signed-in layout. */
 export function CallSheets() {
@@ -95,7 +100,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         ? `${target.label} · how the calls went`
         : target.label;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Call it · Episode ${target?.episode ?? ""}`} subtitle={subtitle}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={`Call it · Episode ${target?.episode ?? ""}`} subtitle={subtitle} bar={<RunBar sheet="calls" />}>
       {c.isPending && open ? (
         <div aria-busy className="h-[260px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !d || !target ? (
@@ -140,8 +145,10 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
     setSaving(true);
     try {
       after(await callsApi.call(target.seasonId, target.couchId, d.episode, Object.fromEntries(changed.map((q) => [q.key, picked[q.key] ?? null]))), target.couchId);
+      // In a run the run says "Saved" and what's next, and opens it.
+      const ran = runSaved();
       onDone();
-      toast(`Called it · change until ${until}`);
+      if (!ran) toast(`Called it · change until ${until}`);
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {

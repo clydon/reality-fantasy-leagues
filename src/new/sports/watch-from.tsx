@@ -40,8 +40,8 @@ export const AWAY_MS = 15 * 60_000;
 const NOT_YET = "That part of the game hasn't been played yet. Check the clock on your screen.";
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 
-/** What waits in the watch along at its moments, counted, never shown. */
-export type Waiting = { lines: number; faces: { id: string; name: string }[]; subs: string[]; games: number };
+/** What waits in the watch along at its moments, never shown. `said`: who's talked, by name; never how much. */
+export type Waiting = { said: { who: string; faces: { id: string; name: string }[] } | null; subs: string[]; games: number };
 
 export function WatchFrom(p: {
   league: string;
@@ -226,23 +226,21 @@ export function WatchFrom(p: {
           )}
         </div>
       </section>
-      {(w.lines > 0 || w.subs.length > 0 || w.games > 0) && (
+      {(w.said || w.subs.length > 0 || w.games > 0) && (
         <section data-watch-waiting className="mx-4 mt-5">
           <h3 className="type-label text-muted-foreground">Waiting at their moments</h3>
           <ul className="mt-1">
-            {w.lines > 0 && (
+            {w.said && (
               <li className="flex min-h-11 items-center gap-2.5 border-b border-border text-row last:border-b-0">
                 <span className="flex">
-                  {w.faces.slice(0, 3).map((f) => (
+                  {w.said.faces.map((f) => (
                     <span key={f.id} className="-ml-1 rounded-[4px] ring-2 ring-background first:ml-0">
                       <Avatar id={f.id} name={f.name} size={20} />
                     </span>
                   ))}
                 </span>
-                The couch
-                <em className="ml-auto text-detail not-italic text-muted-foreground">
-                  {w.lines} {w.lines === 1 ? "line" : "lines"}
-                </em>
+                <span className="min-w-0 truncate">{w.said.who}</span>
+                <em className="ml-auto flex-none text-detail not-italic text-muted-foreground">what they said</em>
               </li>
             )}
             {w.subs.length > 0 && (

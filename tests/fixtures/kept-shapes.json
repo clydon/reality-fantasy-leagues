@@ -5,15 +5,15 @@
   },
   "games": {
     "n": 3,
-    "shape": "2eeae85f421f"
+    "shape": "b552253ab224"
   },
   "game": {
     "n": 3,
-    "shape": "af1981d98423"
+    "shape": "75ccea23078c"
   },
   "games-others": {
     "n": 3,
-    "shape": "e2b044fc200b"
+    "shape": "4ffdd36acac5"
   },
   "episodes": {
     "n": 1,
@@ -25,11 +25,11 @@
   },
   "answers": {
     "n": 2,
-    "shape": "02031c75ae4d"
+    "shape": "68f082cfde07"
   },
   "waivers": {
     "n": 1,
-    "shape": "58efd4d910d2"
+    "shape": "080592a5d3a0"
   },
   "stats": {
     "n": 1,
@@ -46,6 +46,10 @@
   "shapes": {
     "n": 1,
     "shape": "c3f0ad09c969"
+  },
+  "episode-talk": {
+    "n": 1,
+    "shape": "f48c53438cbf"
   },
   "fixes": {
     "n": 1,
@@ -65,7 +69,7 @@
   },
   "how": {
     "n": 1,
-    "shape": "040a94339dd7"
+    "shape": "b57560f2b2f0"
   },
   "aired": {
     "n": 1,
@@ -88,8 +92,8 @@
     "shape": "100d4587a3c4"
   },
   "watch-card": {
-    "n": 1,
-    "shape": "f78602520b16"
+    "n": 2,
+    "shape": "0a06f1a34bcc"
   },
   "moment-votes": {
     "n": 1,
@@ -112,8 +116,8 @@
     "shape": "83747425df68"
   },
   "chat": {
-    "n": 1,
-    "shape": "ebd67ab12c62"
+    "n": 2,
+    "shape": "87455ea5b955"
   },
   "chat-badge": {
     "n": 1,
@@ -141,7 +145,7 @@
   },
   "couch-hub": {
     "n": 2,
-    "shape": "8084a55e3ebb"
+    "shape": "efcd8a836a23"
   },
   "on-now": {
     "n": 1,

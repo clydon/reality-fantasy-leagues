@@ -1,5 +1,6 @@
 import crypto from "crypto";
-import type { ChatMessage, ChatReaction } from "@/lib/game/types";
+import type { HeldBy } from "@/lib/game/said";
+import type { ChatReaction } from "@/lib/game/types";
 import type { Gif } from "@/lib/game/watch-along";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { authorName, messageText, withReactions } from "./chat";
@@ -7,6 +8,8 @@ import { requireCouch, type CouchRole } from "./couches";
 import { gifFrom, type GifSource } from "./gifs";
 import { pool, HttpError } from "./db";
 import { notifyLeagueChat } from "./push-events";
+import { countsByGame, earlierThan, leagueRoom, lineToChange, linesIn, placeIn, roomState, unreadIn, type OnGameNow, type Room, type SaidRow } from "./said";
+import { writeLine } from "./said-write";
 
 // A league's room (docs/PLAN-sports-couch.md B1 session 5; docs/design-round/league-chat-spec.md; migration 0314): the couch's
 // talk about a sports league, every message keyed by its couch and league (chat_messages.sports_league), a message about one real
@@ -14,15 +17,13 @@ import { notifyLeagueChat } from "./push-events";
 // a room message behaves as any other. Read as the season chat is (couch-chat.ts): the newest 300, a `v` fingerprint for the
 // 5-second poll, `before` for earlier messages, `since` once someone has read back.
 //
-// Not folded here: a sports game's score is hidden on the phone (sports/scores.tsx useGameScore), as every sports read is, so the
-// phone folds a thread's messages written after kickoff for anyone hiding scores; the push holds the words back for them.
+// Held on the server (said.ts leagueRoom), as its push always was: what's said in a game's thread once it's begun waits for anyone hiding
+// its score or watching it as if live, and for anyone behind on their own clock until they reach the moment it was said at. What waits
+// isn't sent, nor how many there are: only whose, and on which game (`held`).
 
 export const ROOM_WINDOW = 300;
 export const ROOM_PAGE = 100;
 const ROOM_SINCE_MAX = 1000;
-
-/** The columns a room message is sent with. */
-const COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call";
 
 export interface RoomScope {
   couchId: string;
@@ -72,6 +73,8 @@ export interface LapResult {
 export interface RoomChat {
   messages: RoomLine[];
   more: boolean;
+  /** The games with something that waits for you: whose, by name. */
+  held: HeldGame[];
   you: { userId: string; canPost: boolean; moderator: boolean };
   gifs?: boolean;
   v: string;
@@ -79,9 +82,21 @@ export interface RoomChat {
   here?: import("./sports/here").HereOn[];
 }
 
-type Row = Omit<ChatMessage, "reactions"> & { sports_event: string | null; sports_event_at: Date | null; sports_event_name: string | null; sports_moment: string | null; sports_call: string | null };
+/** A game whose talk waits for you. `who`: their names; `ids`: theirs, in the same order. */
+export interface HeldGame extends HeldBy {
+  ids: string[];
+  event: string;
+  name: string | null;
+  /** Its start. */
+  at: string | null;
+}
+
+type Row = Pick<SaidRow, "id" | "user_id" | "author_name" | "type" | "text" | "gif" | "created_at" | "edited_at" | "sports_event" | "sports_event_at" | "sports_event_name" | "sports_moment" | "sports_call">;
 
 const WHERE = "couch_id = $1 AND sports_league = $2 AND league_id IS NULL AND type = 'message'";
+
+/** The room as this person may have it. `on`: the game they've open on a clock of their own, and where it is. */
+export const roomAs = (userId: string, scope: Pick<RoomScope, "couchId" | "league">, on: OnGameNow | null = null): Promise<Room> => leagueRoom(userId, { couchId: scope.couchId, league: scope.league, where: WHERE }, on);
 
 async function linesOf(rows: Row[]): Promise<RoomLine[]> {
   const reacted = new Map((await withReactions(rows)).map((m) => [m.id, m.reactions]));
@@ -110,51 +125,31 @@ async function linesOf(rows: Row[]): Promise<RoomLine[]> {
   }));
 }
 
-/** A message of this room as a place to read from (its time), or the time the reader had for one deleted since. */
-async function anchorOf(scope: RoomScope, id: string | null | undefined, at?: string | null): Promise<{ at: Date; id: string } | null> {
-  if (!id || !isUuid(id)) return null;
-  const { rows } = await pool.query<{ created_at: Date; id: string }>(`SELECT created_at, id FROM chat_messages WHERE ${WHERE} AND id = $3`, [scope.couchId, scope.league, id]);
-  if (rows[0]) return { at: rows[0].created_at, id: rows[0].id };
-  const was = at ? new Date(at) : null;
-  return was && !Number.isNaN(was.getTime()) ? { at: was, id } : null;
-}
-
 /** The room as you may read it: the newest 300 (or everything since a message you've read back to). With `v`, { unchanged }. */
-export async function readRoom(user: SessionUser, scope: RoomScope, opts: { v?: string | null; since?: string | null; at?: string | null } = {}): Promise<RoomChat | { unchanged: true; v: string }> {
-  const { rows: fp } = await pool.query(
-    `SELECT md5(concat_ws('|',
-       (SELECT string_agg(id::text || ':' || coalesce(edited_at::text, ''), ',' ORDER BY id) FROM chat_messages WHERE ${WHERE}),
-       (SELECT string_agg(r.id::text, ',' ORDER BY r.id) FROM chat_reactions r JOIN chat_messages c ON c.id = r.message_id
-         WHERE c.couch_id = $1 AND c.sports_league = $2 AND c.league_id IS NULL)
-     )) AS v`,
-    [scope.couchId, scope.league]
-  );
-  const v = crypto.createHash("md5").update([fp[0].v, scope.role, scope.moderator].join("|")).digest("hex");
+export async function readRoom(user: SessionUser, scope: RoomScope, opts: { v?: string | null; since?: string | null; at?: string | null; on?: OnGameNow | null } = {}): Promise<RoomChat | { unchanged: true; v: string }> {
+  const room = await roomAs(user.id, scope, opts.on);
+  const { v: said, held: waits } = await roomState(room);
+  const held = waits.flatMap(({ event, name, at, who, ids, others, couch }): HeldGame[] => (event ? [{ event, name, at, who, ids, others, couch }] : []));
+  const v = crypto.createHash("md5").update([said, JSON.stringify(held), scope.role, scope.moderator].join("|")).digest("hex");
   if (opts.v === v) return { unchanged: true, v };
-  const anchor = await anchorOf(scope, opts.since, opts.at);
-  const { rows: got } = await pool.query<Row>(
-    `SELECT * FROM (SELECT ${COLUMNS} FROM chat_messages WHERE ${WHERE} ${anchor ? "AND (created_at, id) >= ($3, $4)" : ""}
-        ORDER BY created_at DESC, id DESC LIMIT ${anchor ? ROOM_SINCE_MAX : ROOM_WINDOW + 1}) recent ORDER BY created_at ASC, id ASC`,
-    [scope.couchId, scope.league, ...(anchor ? [anchor.at, anchor.id] : [])]
-  );
-  const rows = !anchor && got.length > ROOM_WINDOW ? got.slice(1) : got;
-  const first = rows[0];
-  const more = anchor
-    ? (await pool.query(`SELECT EXISTS (SELECT 1 FROM chat_messages WHERE ${WHERE} AND (created_at, id) < ($3, $4)) AS more`, [scope.couchId, scope.league, first?.created_at ?? anchor.at, first?.id ?? anchor.id])).rows[0].more
-    : got.length > ROOM_WINDOW;
-  return { messages: await linesOf(rows), more: !!more, you: { userId: user.id, canPost: scope.role !== "viewer", moderator: scope.moderator }, v };
+  const from = await placeIn(room, opts.since, opts.at);
+  const { rows, more } = await linesIn(room, { need: from ? ROOM_SINCE_MAX : ROOM_WINDOW, from });
+  return {
+    messages: await linesOf(rows),
+    more: from ? await earlierThan(room, rows[0] ? { at: rows[0].place, id: rows[0].id } : from) : more,
+    held,
+    you: { userId: user.id, canPost: scope.role !== "viewer", moderator: scope.moderator },
+    v,
+  };
 }
 
 /** The 100 before a message of this room, oldest first, and whether there are more (a tap for Earlier messages; never polled). */
-export async function readEarlierRoom(scope: RoomScope, opts: { before: string | null; at?: string | null }): Promise<{ messages: RoomLine[]; more: boolean }> {
-  const anchor = await anchorOf(scope, opts.before, opts.at);
-  if (!anchor) throw new HttpError(404, "That message isn't in this chat");
-  const { rows: got } = await pool.query<Row>(
-    `SELECT * FROM (SELECT ${COLUMNS} FROM chat_messages WHERE ${WHERE} AND (created_at, id) < ($3, $4)
-        ORDER BY created_at DESC, id DESC LIMIT ${ROOM_PAGE + 1}) page ORDER BY created_at ASC, id ASC`,
-    [scope.couchId, scope.league, anchor.at, anchor.id]
-  );
-  return { messages: await linesOf(got.length > ROOM_PAGE ? got.slice(1) : got), more: got.length > ROOM_PAGE };
+export async function readEarlierRoom(user: SessionUser, scope: RoomScope, opts: { before: string | null; at?: string | null }): Promise<{ messages: RoomLine[]; more: boolean }> {
+  const room = await roomAs(user.id, scope);
+  const before = await placeIn(room, opts.before, opts.at);
+  if (!before) throw new HttpError(404, "That message isn't in this chat");
+  const { rows, more } = await linesIn(room, { need: ROOM_PAGE, before });
+  return { messages: await linesOf(rows), more };
 }
 
 /**
@@ -184,13 +179,17 @@ export async function postRoom(
   // Said behind live (BACKLOG 306): the author's moment in the game (ms, never ahead of now), so replays place it there.
   const moment = event && typeof body.moment === "number" && Number.isFinite(body.moment) && body.moment > 1e12 && body.moment <= Date.now() + 60_000 ? Math.round(body.moment) : null;
   const name = authorName(user as { name: string; username?: string | null });
-  const { rows } = await pool.query<Row>(
-    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, gif, sports_moment)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9, $10) RETURNING ${COLUMNS}`,
-    [scope.couchId, scope.league, event, eventAt, eventName, user.id, name, text, gif ? JSON.stringify(gif) : null, moment]
-  );
-  if (!opts.quiet) notifyLeagueChat({ messageId: rows[0].id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
-  return (await linesOf(rows))[0];
+  const line = await writeLine(pool, {
+    user: user as { id: string; name: string; username?: string | null },
+    couchId: scope.couchId,
+    saidIn: "show",
+    episode: null,
+    text,
+    gif,
+    sport: { league: scope.league, event, eventAt, eventName, moment },
+  });
+  if (!opts.quiet) notifyLeagueChat({ messageId: line.id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
+  return (await linesOf([line]))[0];
 }
 
 /**
@@ -199,19 +198,19 @@ export async function postRoom(
  * thread the game's.
  */
 export async function postCall(o: { couchId: string; league: string; event: string; eventAt: string | null; eventName: string | null; userId: string; name: string; text: string; leagueId: string; moment: number | null }): Promise<void> {
-  await pool.query(
-    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, sports_moment, sports_call)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9, $10)`,
-    [o.couchId, o.league, o.event, o.eventAt, o.eventName, o.userId, o.name, messageText(o.text), o.moment, o.leagueId]
-  );
+  await writeLine(pool, {
+    user: { id: o.userId, name: o.name },
+    couchId: o.couchId,
+    saidIn: "show",
+    episode: null,
+    text: messageText(o.text),
+    sport: { league: o.league, event: o.event, eventAt: o.eventAt, eventName: o.eventName, moment: o.moment, call: o.leagueId },
+  });
 }
 
-/** A message of this room, for reacting, editing or removing; 404 when it isn't one. */
-export async function messageInRoom(scope: RoomScope, messageId: string): Promise<{ user_id: string | null; type: string }> {
-  if (!isUuid(messageId)) throw new HttpError(404, "Message not found");
-  const { rows } = await pool.query(`SELECT user_id, type FROM chat_messages WHERE ${WHERE} AND id = $3`, [scope.couchId, scope.league, messageId]);
-  if (!rows.length) throw new HttpError(404, "Message not found");
-  return rows[0];
+/** A message of this room, for reacting, editing or removing; 404 when it isn't one, or it waits for you. */
+export async function messageInRoom(user: SessionUser, scope: RoomScope, messageId: string): Promise<{ user_id: string | null; type: string }> {
+  return lineToChange(await roomAs(user.id, scope), messageId);
 }
 
 /** You've read the room up to `at` (forward only, never past now). */
@@ -225,30 +224,20 @@ export async function markRoomRead(userId: string, scope: RoomScope, at: unknown
   );
 }
 
-/** The room's newest few (This week's line, BACKLOG 254 r): read once, never polled; the phone picks the newest it may show. */
-export async function readLatest(scope: RoomScope, n = 20): Promise<RoomLine[]> {
-  const { rows } = await pool.query<Row>(`SELECT ${COLUMNS} FROM chat_messages WHERE ${WHERE} ORDER BY created_at DESC, id DESC LIMIT ${n}`, [scope.couchId, scope.league]);
-  return (await linesOf(rows)).reverse();
+/** The room's newest few you may read (This week's line, BACKLOG 254 r): read once, never polled. */
+export async function readLatest(user: SessionUser, scope: RoomScope, n = 20): Promise<RoomLine[]> {
+  return linesOf((await linesIn(await roomAs(user.id, scope), { need: n })).rows);
 }
 
-/** How many messages each game's thread has had in the last two weeks (a game row's link to its thread, BACKLOG 254 q): counts only,
- *  never a word of them, so nothing about a game shows. */
-export async function roomCounts(scope: RoomScope): Promise<Record<string, number>> {
-  const { rows } = await pool.query(
-    `SELECT sports_event, count(*)::int AS n FROM chat_messages WHERE ${WHERE} AND sports_event IS NOT NULL AND created_at > now() - interval '14 days'
-      GROUP BY sports_event`,
-    [scope.couchId, scope.league]
-  );
-  return Object.fromEntries(rows.map((r) => [r.sports_event as string, r.n as number]));
+/** How many messages you may read each game's thread has had in the last two weeks (a game row's link to its thread, BACKLOG 254 q). What
+ *  waits isn't counted: a number says how much there was to say. */
+export async function roomCounts(user: SessionUser, scope: RoomScope): Promise<Record<string, number>> {
+  return countsByGame(await roomAs(user.id, scope));
 }
 
-/** The Chat tab's badge: others' messages among the newest 300 that are newer than what you've read. */
-export async function roomUnread(userId: string, scope: RoomScope): Promise<{ unread: number }> {
-  const { rows } = await pool.query(
-    `SELECT count(*)::int AS unread FROM (SELECT user_id, created_at FROM chat_messages WHERE ${WHERE} ORDER BY created_at DESC LIMIT 300) recent
-      WHERE recent.user_id IS DISTINCT FROM $3
-        AND date_trunc('milliseconds', recent.created_at) > COALESCE((SELECT last_read_at FROM league_chat_reads WHERE couch_id = $1 AND league = $2 AND user_id = $3), '-infinity')`,
-    [scope.couchId, scope.league, userId]
-  );
-  return { unread: rows[0].unread as number };
+/** The Chat tab's badge: others' messages among the newest 300, yours to read, that are newer than what you've read. */
+export async function roomUnread(user: SessionUser, scope: RoomScope): Promise<{ unread: number }> {
+  return {
+    unread: await unreadIn(await roomAs(user.id, scope), (n) => [`(SELECT last_read_at FROM league_chat_reads WHERE couch_id = $1 AND league = $2 AND user_id = $${n})`, [user.id]]),
+  };
 }

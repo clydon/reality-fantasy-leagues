@@ -1,70 +1,58 @@
 "use client";
 
 // The row of posters (docs/design-round/hub-channels.md). A tap tunes to one; a thumb sliding the row tunes through them as it goes, the lit
-// edge travelling with it. Mine first, by what they need; past a gap, what only the others watch, their faces on it; at the end, the shelf
-// of finished ones. The row scrolls by itself (the browser's own scrolling): nothing here is drawn while it moves but the lit edge.
-import { memo, useCallback, useEffect, useRef } from "react";
+// edge travelling with it, and a flick is one show (slide.ts). The one it's on is always the first from the left. Mine first, by what they need;
+// past a gap, what only the others watch, their faces on it; at the end, the shelf of finished ones.
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import { Plus } from "lucide-react";
 import { isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
 import { names } from "@/lib/hub/words";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
+import { secondTap } from "../../ui/busy";
 import { openWatching } from "../../watching/sheets";
 import { EASE, Face, sized, useSince } from "./parts";
+import { useSlide } from "./slide";
 import { plainField } from "./stage";
 import { SportPoster } from "./team-picture";
 
-const TILE = 78;
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** How wide the row is from its last show to its end, by how many are finished: that poster, the finished (one, or a pile of them) and Add. */
+const END = ["140px + 0.5rem", "210px + 1.75rem", "252px + 1.75rem"];
 
 export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { row: Chan[]; /** Who's in one of them now, by show. */ here: Map<string, Person[]>; finished: Watch[]; i: number; go: (id: string, by: "tap" | "thumb") => void; /** The poster that's lit already: a second tap goes in. */ enter: () => void; onShelf: () => void; onThumb: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const thumb = useRef(false);
-  const rest = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const at = useRef(i);
-  const latest = useRef({ row, go, enter });
+  const ids = useMemo(() => row.map((c) => c.id), [row]);
+  const slide = useSlide({ row: box, ids, i, onThumb, onShow: (id) => go(id, "thumb") });
+  const latest = useRef({ go, enter });
   useEffect(() => {
-    at.current = i;
-    latest.current = { row, go, enter };
+    latest.current = { go, enter };
   });
-  // Changed from outside the row (a tap, the fifth line, the hub opening on another): the row goes with it.
-  const n = row.length;
-  useEffect(() => {
-    const el = box.current;
-    if (!el || thumb.current) return;
-    const max = el.scrollWidth - el.clientWidth;
-    el.scrollTo({ left: n > 1 ? (i / (n - 1)) * max : 0, behavior: still() ? "auto" : "smooth" });
-  }, [i, n]);
-  /** The slide's over once the row has stopped by itself and no finger's on it. */
-  const settle = () => {
-    if (rest.current) clearTimeout(rest.current);
-    rest.current = setTimeout(() => (thumb.current = false), 180);
-  };
-  const onScroll = () => {
-    const el = box.current;
-    if (!thumb.current || !el) return;
-    settle();
-    const { row, go } = latest.current;
-    const max = el.scrollWidth - el.clientWidth;
-    if (max < TILE) return;
-    const k = Math.round((Math.max(0, Math.min(max, el.scrollLeft)) / max) * (row.length - 1));
-    if (k === at.current) return;
-    at.current = k;
-    go(row[k].id, "thumb");
-  };
-  const down = () => {
-    if (rest.current) clearTimeout(rest.current);
-    thumb.current = true;
-    onThumb();
-  };
-  const onTile = useCallback((id: string) => {
-    thumb.current = false;
-    const { row, go, enter } = latest.current;
-    if (row[at.current]?.id === id) enter();
-    else go(id, "tap");
-  }, []);
+  const onTile = useCallback(
+    (id: string) => {
+      // The second of a double tap was for this one: by now the row has gone along under it.
+      if (secondTap()) return;
+      if (slide.on() === id) return latest.current.enter();
+      slide.tapped();
+      latest.current.go(id, "tap");
+    },
+    [slide]
+  );
   return (
-    <div ref={box} data-row data-your-shows onScroll={onScroll} onTouchStart={down} onTouchEnd={settle} onTouchCancel={settle} onWheel={(e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && down()} className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]">
+    <div
+      ref={box}
+      data-row
+      data-your-shows
+      onScroll={slide.scrolled}
+      onTouchStart={slide.down}
+      onTouchMove={slide.move}
+      onTouchEnd={slide.up}
+      onTouchCancel={slide.up}
+      onWheel={(e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && slide.wheel()}
+      // Room after its end for the last show to come to the left like any other, and no more.
+      style={{ paddingRight: `max(1rem, 100% - 1rem - (${END[Math.min(2, finished.length)]}))` }}
+      // (The margin: one come to by keyboard is whole wherever the row then comes to rest.)
+      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain pb-3 pl-4 pt-3 [scrollbar-width:none] [&>*]:scroll-mr-12"
+    >
       {row.map((c, k) => (
         <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
       ))}
@@ -140,7 +128,7 @@ const Tile = memo(function Tile({ c, here, on, by, gap, onTile }: { c: Chan; her
       // Come to by keyboard, it's brought whole into the row.
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })}
       onClick={() => onTile(c.id)}
-      className={`relative w-[70px] flex-none text-center ${gap ? "ml-3.5" : ""}`}
+      className={`relative w-[70px] flex-none snap-start snap-always text-center ${gap ? "ml-3.5" : ""}`}
     >
       {/* On: it throws its light on the shelf. Standing by: dim. */}
       {c.lit && w?.poster && (

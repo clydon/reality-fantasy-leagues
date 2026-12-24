@@ -16,6 +16,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const fakeReddit = require("./fake-reddit");
 const night = require("./couch-night");
+const { sayOnNight, NIGHT } = require("./said-lines");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("A local database only");
@@ -62,11 +63,11 @@ async function set(pool, w, into) {
   const friends = all.slice(1, 1 + Number(opt("friends", "3")));
   // --friends=0: nobody else has it open, or has said a word.
   if (!friends.length) await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [w.seasonId]);
-  await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = $2", [w.seasonId, next]);
+  await pool.query(`DELETE FROM chat_messages WHERE season_id = $1 AND episode = $2 AND ${NIGHT}`, [w.seasonId, next]);
   // --hush: the friends have said nothing for minutes.
   const lines = args.includes("--burst") ? BURST.map(([s, t]) => [s / 60, t]) : SAID;
   for (const [i, [m, text]] of (friends.length ? lines.filter(([m]) => !args.includes("--hush") || m < -3) : []).entries())
-    await pool.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, created_at) VALUES ($1, $2, $3, $4, $5, 'text', $6, now() - interval '2 hours')", [w.seasonId, next, Math.round((into + 1.5 + m) * MIN), friends[i % friends.length].id, w.couchId, text]);
+    await sayOnNight(pool, { seasonId: w.seasonId, episode: next, ms: Math.round((into + 1.5 + m) * MIN), userId: friends[i % friends.length].id, couchId: w.couchId, text, ago: "2 hours" });
   return { airAt, next };
 }
 

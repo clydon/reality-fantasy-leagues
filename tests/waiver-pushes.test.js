@@ -174,12 +174,10 @@ test("six hours before: owed with no claim, and not revealed; once each; not aft
   const lg = { id: "L1", name: "Couch Crew", state: s };
   assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 7 * HOUR, { log: quietLog }), 0);
   const sent = await WP.remindWaivers(pool, lg, PROCESS_AT - 5 * HOUR, { log: quietLog });
-  // Round e3m: Episode 3's week is a swap window, so a full team with its swap unused hears it too, as optional.
-  const swaps = [...pool.logged].filter((x) => x.includes("|waiverSwap|"));
-  assert.ok(swaps.length > 0, "a full team hears its swap window");
-  assert.equal(sent, 2 + swaps.length);
-  assert.deepEqual([...pool.logged].filter((x) => !x.includes("|waiverSwap|")).sort(), ["u-josie|L1|waiverReveal|3", "u-sam|L1|waiverPickup|3"]);
-  assert.ok(!swaps.some((x) => /u-(josie|sam)\|/.test(x)), "never on top of a reveal-first or a replacement owed");
+  // Episode 3's week is a swap window too, and a full team with its swap unused hears nothing: optional is never a push (2026-12-23).
+  assert.ok(W.isWindow(W.current(s)));
+  assert.equal(sent, 2);
+  assert.deepEqual([...pool.logged].sort(), ["u-josie|L1|waiverReveal|3", "u-sam|L1|waiverPickup|3"]);
   assert.equal(await WP.remindWaivers(pool, lg, PROCESS_AT - 4 * HOUR, { log: quietLog }), 0);
 
   // Sam's claim is in: nothing for Sam.
@@ -187,7 +185,7 @@ test("six hours before: owed with no claim, and not revealed; once each; not aft
   W.setClaimsIn(s2, W.current(s2), ["sam"]);
   const p2 = fakePool(s2);
   await WP.remindWaivers(p2, { id: "L1", name: "Couch Crew", state: s2 }, PROCESS_AT - 5 * HOUR, { log: quietLog });
-  assert.deepEqual([...p2.logged].filter((x) => !x.includes("|waiverSwap|")), ["u-josie|L1|waiverReveal|3"]);
+  assert.deepEqual([...p2.logged], ["u-josie|L1|waiverReveal|3"]);
 
   // Held after an undo: no time to remind about.
   W.current(s2).hold = true;

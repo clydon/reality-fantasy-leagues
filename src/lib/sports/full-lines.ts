@@ -11,8 +11,9 @@ export function fullLines(league: string, lines: Record<string, Stats>): Record<
   return sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines;
 }
 
-/** A line without them: what a player's own line says ("2 A", never "2 A · 2 PTS", nor a rate). */
+/** A line without them: what a player's own line says ("2 A", never "2 A · 2 PTS", nor a rate). Nor what's known only at the final (minutes,
+ *  time on ice, a win): they come in all at once and first in the sport's order, so a night of 27 points ended "29 MIN" (2026-12-23). */
 export function countedOnly(league: string | null, line: Stats): Stats {
-  const worked = new Set((league ? sportOf(league)?.stats : null)?.filter((s) => s.kind !== "count").map((s) => s.key) ?? []);
+  const worked = new Set((league ? sportOf(league)?.stats : null)?.filter((s) => s.kind !== "count" || s.known === "final").map((s) => s.key) ?? []);
   return Object.fromEntries(Object.entries(line).filter(([k]) => !worked.has(k)));
 }

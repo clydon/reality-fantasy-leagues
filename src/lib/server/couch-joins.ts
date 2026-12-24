@@ -27,6 +27,7 @@ import { games, seasonHeaders, type Game } from "./show-space";
 import type { SportsOn } from "@/lib/sports/game-title";
 import { sportsGameNames } from "./sports/game-names";
 import { epName } from "@/lib/game/show-words";
+import { callLines } from "./said";
 
 /** A game as its change lines name it: a show's by its own name ("Lineup League": one name a game), a sport's by its kind. */
 const joinedName = (g: { name: string; gameName: string; on: unknown }) => (g.on ? g.gameName : g.name.trim() || g.gameName);
@@ -406,16 +407,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
   ]);
   const sports = new Set(sportRows.map((r) => r.id as string));
   // A call's line in its game's chat (league-chat.ts postCall): which game it's on, and when it was made.
-  const callIds = list.filter((g) => g.liveCall).map((g) => g.leagueId);
-  const { rows: callRows } = callIds.length
-    ? await pool.query(
-        `SELECT DISTINCT ON (sports_call) sports_call, sports_league, sports_event, sports_event_name, user_id, author_name, text,
-                COALESCE(sports_moment, (EXTRACT(EPOCH FROM created_at) * 1000)::bigint) AS at
-           FROM chat_messages WHERE sports_call = ANY($1::uuid[]) ORDER BY sports_call, created_at`,
-        [callIds]
-      )
-    : { rows: [] as Record<string, unknown>[] };
-  const callLine = new Map(callRows.map((r) => [r.sports_call as string, { league: r.sports_league as string, event: r.sports_event as string, eventName: (r.sports_event_name as string | null) ?? null, by: r.author_name as string, byId: (r.user_id as string | null) ?? null, text: r.text as string, at: Number(r.at) }]));
+  const callLine = await callLines(list.filter((g) => g.liveCall).map((g) => g.leagueId));
   // A game of questions that knocks players out or ends early (step A11 part 2b of docs/PLAN-start-a-game-gpt.md) as it stands: walked
   // over its answers, so who may join (nobody new once someone's out: part 5c) and whether it's over read the walk. One answers read
   // per such game, side by side; any other game, its state as it is. Step A12 part 4b: a game in stages' stage on another season at your

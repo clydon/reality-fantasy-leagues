@@ -10,7 +10,7 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { ordinal } from "../../games";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
-import { useStatsPage } from "../../show/stats";
+import { useOpenStats } from "../../show/every/pieces";
 import { Sheet } from "../../ui/sheet";
 import { Between, type Leaving } from "./notes";
 import { Face } from "./parts";
@@ -32,7 +32,7 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
 
 /** Everyone on a show, furthest first; a tap opens them. Whoever's level with me can be asked; whoever's behind, left a note further on. */
 function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x: Leaving) => void; read: (x: Note) => void; h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking; seen: (w: Watch, n: number) => void }) {
-  const stats = useStatsPage();
+  const openStats = useOpenStats();
   const games = (hub?.games ?? []).filter((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line)).sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || (parseInt(a.chip ?? "", 10) || 99) - (parseInt(b.chip ?? "", 10) || 99));
   const me = w.mine;
   // My own row steps me on too, where the channel's bar does it on the spot.
@@ -95,7 +95,7 @@ function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x
           type="button"
           onClick={() => {
             close();
-            stats.openAt(null, w.id);
+            openStats(w.id);
           }}
           className="nd-press flex min-h-[60px] w-full items-center gap-3.5 border-t border-border text-left"
         >

@@ -5,7 +5,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
-import { canWrite, leftYou, lifeOf, questionsFor, somethings, type Asked, type Hub, type News, type Person, type Said } from "@/lib/hub/channels";
+import { canWrite, leftYou, lifeOf, questionsFor, SAID_SOMETHING, type Asked, type Hub, type News, type Person, type Said } from "@/lib/hub/channels";
 import { agoOf, cap, names } from "@/lib/hub/words";
 import { postToCouch } from "../../data";
 import { NavLink, useNav } from "../../nav";
@@ -192,7 +192,7 @@ export function Life({ h, asking }: { h: Hub; asking: Asking }) {
           {ahead.map((x) => (
             <NavLink key={x.key} href={paths.watch(x.w.id, x.w.mine! + 1)} data-ahead={x.p.id} className="nd-press flex min-h-[72px] items-center gap-3.5 px-4 py-2">
               <LockedFace p={x.p} page />
-              <Two title={<><b className="font-bold">{x.p.name}</b> {x.note ? leftYou(x.count) : somethings(x.count)}</>} line={`Watch ${x.w.name}, ${x.w.word} ${x.n} to ${x.note ? "read" : "see"} ${x.count > 1 ? "them" : "it"}`} />
+              <Two title={<><b className="font-bold">{x.p.name}</b> {x.note ? leftYou(x.count ?? 1) : SAID_SOMETHING}</>} line={`Watch ${x.w.name}, ${x.w.word} ${x.n} to ${x.note ? "read" : "see"} ${(x.count ?? 1) > 1 ? "them" : "it"}`} />
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </NavLink>
           ))}

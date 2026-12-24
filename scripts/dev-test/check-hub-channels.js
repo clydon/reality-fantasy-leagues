@@ -466,11 +466,16 @@ const PARTS = {
       await page.waitForTimeout(500);
       check(/\/home$/.test(page.url()) && (await page.locator("[data-channels]").count()) === 1, "and back closes it onto Home");
       await page.evaluate(() => scrollTo(0, 0));
-      for (const [what, sel] of [["Games", "[data-top-start]"], ["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
+      for (const [what, sel] of [["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();
         check(await sheet(page).waitFor({ timeout: 10000 }).then(() => true, () => false), `${what} opens`);
         await shut(page);
       }
+      // Games is a page of its own (release 5), and so is yours.
+      await page.locator("[data-top-start]").first().tap();
+      check(await page.waitForURL(/\/games$/, { timeout: 20000 }).then(() => true, () => false), "Games opens its page");
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 20000 });
       // Your picture is a door, not a sheet: your page, and back to the channel it was left on.
       await page.locator("[data-you-door]").tap();
       check(await page.locator("[data-me-card]").waitFor({ timeout: 30000 }).then(() => true, () => false), "your picture opens your page");
@@ -623,7 +628,7 @@ const PARTS = {
       check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
       check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
       check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
-      check(/Watch The Traitors, Episode 9 to see them/.test(words) && /sent 2 things/.test(words), "what waits: whose, where and how much");
+      check(/Watch The Traitors, Episode 9 to see it/.test(words) && /said something/.test(words) && !/sent \d+ things/.test(words), "what waits: whose and where, never how much");
       await life.scrollIntoViewIfNeeded();
       await shot(page, "couch");
       await life.locator("[data-ahead]").first().tap();

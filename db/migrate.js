@@ -12,6 +12,10 @@
 //   * the database is there but a migration fails -> exit 1, failing the build. Shipping code whose
 //     schema didn't apply is the thing worth preventing.
 //
+// A file named *.after.sql waits for the switch: what it does would show wrongly in the release still live while the others run. A deploy
+// (scripts/server/deploy.sh) runs `migrate.js --before`, which leaves them, and `migrate.js` once the new release answers. Everywhere else
+// there's nothing to wait for, and they run in their order with the rest.
+//
 // Concurrent builds (a preview and production deploying at once) take a Postgres advisory lock, so
 // the second waits rather than racing the first into a half-applied file.
 require("dotenv").config({ path: ".env.local" });
@@ -24,23 +28,23 @@ const { Pool } = require("pg");
 // than one file, and is released explicitly below.
 const MIGRATION_LOCK = 8145723;
 
-async function migrate(pool) {
+async function migrate(pool, { before = false } = {}) {
   await pool.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK]);
   try {
-    await applyAll(pool);
+    await applyAll(pool, before);
   } finally {
     await pool.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK]);
   }
 }
 
-async function applyAll(pool) {
+async function applyAll(pool, before) {
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     version TEXT PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`);
 
   const dir = path.join(__dirname, "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql") && !(before && f.endsWith(".after.sql"))).sort();
 
   for (const file of files) {
     const { rows } = await pool.query("SELECT 1 FROM schema_migrations WHERE version=$1", [file]);
@@ -70,7 +74,7 @@ if (require.main === module) {
     console.warn("[migrate] no AUTH_DATABASE_URL set — skipping migrations. (A deploy printing this has it unset.)");
   } else {
     const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
-    migrate(pool)
+    migrate(pool, { before: process.argv.includes("--before") })
       .then(() => console.log("[migrate] up to date"))
       .catch((e) => {
         console.error(e);

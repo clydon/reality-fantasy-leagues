@@ -76,5 +76,5 @@ test("nothing but its own module reads the table", () => {
     }
   };
   for (const d of ["src", "db", "scripts"]) walk(path.join(__dirname, "..", d));
-  assert.deepEqual(found.sort(), ["db/migrations/0501_episode_notes.sql", "scripts/backup-common.js", "scripts/backup-leagues.js", "scripts/dev-test/check-episode-notes.js", "scripts/dev-test/check-hub-channels.js", "src/lib/server/episode-notes.ts"]);
+  assert.deepEqual(found.sort(), ["db/migrations/0501_episode_notes.sql", "scripts/backup-common.js", "scripts/backup-leagues.js", "scripts/dev-test/backup-fixture.js", "scripts/dev-test/check-episode-notes.js", "scripts/dev-test/check-hub-channels.js", "src/lib/server/episode-notes.ts"]);
 });
