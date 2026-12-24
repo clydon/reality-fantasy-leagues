@@ -83,6 +83,17 @@ module.exports = (t) => {
     ok(new URL(page.url()).pathname === "/league/basketball/nba/games", "and opens where it's picked", page.url());
     await close();
 
+    // The sheet on its own page (what a result on the phone opens), to somebody on it: Christmas's there too, never a day's number.
+    const r = await as("riley");
+    const [own] = await rows("SELECT l.id, x.id AS season FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons x ON x.show_id = s.id AND x.season_number::text = l.settings->>'wikiSeason' WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.name = $2", [W.couch, "Pick'em · Christmas"]);
+    await r.page.goto(`${BASE}/show/${own.season}/game/${own.id}`);
+    await r.page.waitForSelector("[data-slate-pick]", { timeout: 60000 });
+    await r.page.waitForTimeout(1500);
+    const says = await words(r.page, "body");
+    ok(/\bNBA Christmas picks\b/i.test(says) && !/\bDay \d|week's/i.test(says), "on its own page it's Christmas picks too", says.slice(0, 400));
+    await whole(r.page, "christmas-8-sheet");
+    await r.close();
+
     // The NFL's three, which are the week's: picked here, they're off what's left of it.
     const a = await as("alex");
     await tab(a.page, NFL);
