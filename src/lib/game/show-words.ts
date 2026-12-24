@@ -63,6 +63,27 @@ export function epName(words: { episode: string; ep?: string; names?: Record<num
   return form === "long" ? `${words.episode} ${n}` : `${unit.length > 1 ? unit : words.episode} ${n}`;
 }
 
+/**
+ * Some of a show's episodes, so that one that isn't among them is never said: "Episode 4", "Episodes 11 and 12", "Episodes 7–11", "Episodes 8, 11 and 12",
+ * "Episodes 1–4, 8 and 11–12"; in more pieces than three, how many ("6 episodes").
+ */
+export function epList(words: { episode: string; episodes: string; ep?: string; names?: Record<number, GameLabel> | null }, ns: number[]): string {
+  const xs = [...new Set(ns)].sort((a, b) => a - b);
+  if (xs.length < 2) return xs.length ? epName(words, xs[0]) : words.episodes;
+  const runs: number[][] = [];
+  for (const n of xs) {
+    const last = runs.at(-1);
+    if (last && last.at(-1) === n - 1) last.push(n);
+    else runs.push([n]);
+  }
+  const said = (n: number) => (words.names ? epName(words, n, "short") : String(n));
+  const run = (r: number[]) => (r.length === 1 ? said(r[0]) : `${said(r[0])}${words.names ? " to " : "–"}${said(r.at(-1)!)}`);
+  const pieces = xs.length <= 3 && !(xs.length === 3 && runs.length === 1) ? xs.map(said) : runs.map(run);
+  if (pieces.length > 3) return epCount(words.episode, xs.length);
+  const list = pieces.length === 1 ? pieces[0] : `${pieces.slice(0, -1).join(", ")} and ${pieces.at(-1)}`;
+  return words.names ? list : `${words.episodes} ${list}`;
+}
+
 const TAB_ROOM = 11;
 // A sport's episodes, as a tab, are its schedule (a slate's weeks, days or rounds: BACKLOG 382; a team's games, the Games tab's twin).
 const CALENDAR = new Set(["Games", "Weeks", "Days", "Rounds"]);

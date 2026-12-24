@@ -67,8 +67,10 @@ async function main() {
       check((await count(p, "[data-doing-row][data-you] [data-doing-cell]")) === 3, "alex · and a place in each of them in the table");
       const once = await p.locator(lines).evaluateAll((xs) => xs.map((x) => x.dataset.ourGame ?? x.dataset.ownGame ?? x.dataset.on));
       check(new Set(once).size === once.length, "alex · no game is on the tab twice", once.join(" "));
-      const ended = await p.locator('[data-on-group="ended"]').locator(lines).count();
-      check(ended >= 2 && /won/i.test(await text(p, '[data-on-group="ended"]')), "alex · Episode 19's one-episode games, and who won each", await text(p, '[data-on-group="ended"]'));
+      // (Everybody's answers are different every run, since they go by the games' own ids: all three can end level.)
+      const results = await p.locator('[data-on-group="ended"]').locator(lines).allInnerTexts();
+      const ended = results.length;
+      check(ended >= 2 && results.every((t) => /\bwon\b|\btied\b|a tie|nobody scored/i.test(t)), "alex · Episode 19's one-episode games, and who won each", results.join(" | "));
       const door = await text(p, "[data-finished]");
       check(Number(/(\d+) finished games/.exec(door)?.[1]) + ended === 57, "alex · the row counts the rest of the 57 finished games", `${door}, and ${ended} over it`);
       check(!(await wide(p)), "alex · the tab fits the screen");
