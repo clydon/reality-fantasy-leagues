@@ -71,6 +71,7 @@ export async function seasonMarks(
   const ids = [...new Set(seasonIds)];
   const out = new Map<string, number>();
   if (!ids.length) return out;
+  void Promise.resolve(schedules).catch(() => {}); // awaited below, where a mark is worked out again
   const rows = await keptMarks(userId, ids);
   const now = Date.now();
   const missed: Kept[] = [];
