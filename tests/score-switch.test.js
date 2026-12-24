@@ -242,7 +242,7 @@ test("the database says what the phone does, and every door goes by it (a made-u
       await c.query("INSERT INTO chat_messages (couch_id, user_id, author_name, type, text, sports_league, sports_event, sports_event_at, created_at) VALUES ($1, $2, 'riley', 'message', 'what a finish', $3, 'zt-2', $4, $5)", [couch, RILEY, LEAGUE, start, line.created_at]);
       // (No stand-in and no ESPN: a league nobody has a calendar for is held three days.)
       const hears = () => requestSports.run(null, async () => (await gameReaders([ME], LEAGUE, { event: "zt-2", at: start })).get(ME).game(line));
-      const counted = async () => Number((await one(`SELECT count(*) AS n FROM ${LINES_COUNTED("$1", "$2::uuid")} x WHERE x.user_id = $3`, [ME, couch, RILEY])).n);
+      const counted = async () => Number((await one(`SELECT count(*) AS n FROM ${LINES_COUNTED("$1", "$2::uuid", ["$4", "$5"])} x WHERE x.user_id = $3`, [ME, couch, RILEY, [], []])).n);
       for (const [hides, mine, tells, why] of [
         [false, {}, true, "the account shows"],
         [true, {}, false, "the account waits"],

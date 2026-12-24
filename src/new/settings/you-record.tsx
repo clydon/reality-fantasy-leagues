@@ -1,7 +1,8 @@
 "use client";
 
-import { Grid3x3, Zap } from "lucide-react";
+import { Grid3x3, Trophy, Zap } from "lucide-react";
 import { againstEach, winsOf } from "@/lib/game/couch-standings";
+import { leagueName } from "@/lib/sports/matchup";
 import type { CouchHub } from "../data";
 import { AGAINST_HEAD, againstRows, Between, PeopleTable, Said, usualWords, whoLeads } from "../couch/people-table";
 import { PointsFrom } from "../couch/points-from";
@@ -45,8 +46,10 @@ export function RecordPage({ page, hub, me }: { page: Page; hub: CouchHub | unde
 function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const y = hub.you;
   // Played on your own there's no place to have, and it's still a game you finished.
-  const done = hub.games.filter((g) => g.ended && (g.rank || g.of < 2));
-  const on = hub.games.filter((g) => !g.ended);
+  const done = hub.games.filter((g) => !g.picks && g.ended && (g.rank || g.of < 2));
+  const on = hub.games.filter((g) => !g.picks && !g.ended);
+  // Picks on one game or one week of a sport: a line a league, since there are dozens and the league's Games tab is where each of them is.
+  const picks = [...new Set(hub.games.flatMap((g) => g.picks ?? []))].map((league) => ({ league, n: hub.games.filter((g) => g.picks === league).length })).sort((a, b) => b.n - a.n);
   const played = hub.played ?? [];
   // By season, the newest first, as the couch's own games are (couch-standings.ts playedOf); one that isn't among those (played alone, together) after them.
   const at = (label: string) => ((i) => (i < 0 ? played.length : i))(played.findIndex((g) => g.label === label));
@@ -92,6 +95,17 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
           <Rows data="now">
             {on.map((g) => (
               <GameRow key={g.leagueId} g={g} season />
+            ))}
+          </Rows>
+        </section>
+      )}
+
+      {picks.length > 0 && (
+        <section data-record-picks>
+          <RowsHead>Sports picks</RowsHead>
+          <Rows>
+            {picks.map(({ league, n }) => (
+              <ValueRow key={league} data={`picks-${league.split("/").pop()}`} icon={Trophy} title={leagueName(league)} line={`${n} ${n === 1 ? "pick" : "picks"} on games and weeks`} href={paths.league(league, "games")} />
             ))}
           </Rows>
         </section>

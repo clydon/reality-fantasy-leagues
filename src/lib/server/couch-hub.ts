@@ -59,6 +59,9 @@ export interface PlayingGame {
   label: string;
   /** A sport's one game's when ("Week 12"; BACKLOG 305), else null. */
   when: string | null;
+  /** A pick on one sports game or on one week of them, by its league ("football/nfl"): the league's own Games tab keeps those, so your record says
+   *  how many and never lists them. Absent on a season's game, a show's or a sport's. */
+  picks?: string;
   artUrl: string | null;
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
@@ -460,6 +463,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       // From the second episode it counts: before the first everyone's level.
       const was = me && g.from != null && g.through > g.from ? g.before?.find((r) => r.userId === user.id) : undefined;
       const moved = was ? was.place - me!.place : 0;
+      const league = headers.get(g.seasonId)?.sportsLeague;
+      const picks = league && (g.when || (g.span && g.span.from === g.span.to)) ? league : null;
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -468,6 +473,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         gameType: g.gameType,
         label: g.label,
         when: g.when ?? null,
+        ...(picks ? { picks } : {}),
         artUrl: g.artUrl,
         // A place only once the game has counted an episode you've seen: before its start everyone's level (no "Best 1st").
         // Nor before anyone has a point, where points are the measure (part 15: "1ST" on the show's poster for everyone in an over or under).
