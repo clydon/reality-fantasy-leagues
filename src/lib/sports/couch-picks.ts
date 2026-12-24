@@ -168,9 +168,9 @@ export interface RawPicks {
   /** The couch's other games whose last game is about this round; and when every other game of theirs has its last. */
   ours?: { id: string; season: string; name: string; type: string; who: string[]; games: string[]; first: string; last: string }[];
   lasts?: string[];
-  /** The couch's games that are the picks themselves, the reader's and those they could join: whether they're in each, whether it's over one turn, and its
-   *  games still to start in the next nine days. */
-  plain?: { id: string; season: string; mine: boolean; once: boolean; games: string[] }[];
+  /** The couch's games that are the picks themselves, the reader's and those they could join: whether they're in each, whether it's over one turn, its
+   *  games still to start in the next nine days, and who came for the game itself (game/types.ts Player). */
+  plain?: { id: string; season: string; mine: boolean; once: boolean; games: string[]; came?: string[] | null }[];
   /** The season opened: each person's own team in the league, by who they are. */
   own?: Record<string, string[] | null>;
 }
@@ -349,6 +349,7 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
   const rounds = [...new Map(seen.map((r) => [r.key, r])).values()].sort((a, b) => a.key.localeCompare(b.key)).map((r) => (open.has(r.key) ? { ...r, open: true as const } : r));
   const nth = new Map(rounds.map((r, i) => [r.key, i]));
   const due = dueOf(raw, told, c, k);
+  const came = new Set((raw.plain ?? []).filter((x) => due?.open.some((g) => x.games.includes(g.id))).flatMap((x) => x.came ?? []));
 
   const people = raw.people
     .map((p): TablePerson => {
@@ -360,9 +361,9 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
         const i = nth.get(g.week?.key ?? "");
         if (i !== undefined) add(line.rounds[i], pick, g);
       }
-      // (One of a week's alone, or only Christmas's, isn't a week begun on; and nobody owes the rest of a night.)
+      // (One of a week's alone, or only Christmas's, isn't a week begun on, but for somebody who came for the week's picks; and nobody owes the rest of a night.)
       const its = due?.all.filter((g) => has.has(g.id)) ?? [];
-      if (due && its.length && k.unit === "week" && !fewPicked(c.league, due.all.length, its.map((g) => g.at))) line.left = due.open.filter((g) => !has.has(g.id)).length;
+      if (due && its.length && k.unit === "week" && (came.has(p.id) || !fewPicked(c.league, due.all.length, its.map((g) => g.at)))) line.left = due.open.filter((g) => !has.has(g.id)).length;
       return line;
     })
     .filter((p) => p.you || theirs.has(p.id))

@@ -48,8 +48,8 @@ export async function joinLeague(
   user: SessionUser,
   afterJoin?: (client: PoolClient) => Promise<void>,
   seatPlayerId?: string | null,
-  /** False: nobody in it hears (joined by picking, as `picked` below is). */
-  tell = true
+  /** `tell` false: nobody in it hears (joined by picking, as `picked` below is). `came`: a sport's, they came for the game itself (types.ts Player). */
+  { tell = true, came = false }: { tell?: boolean; came?: boolean } = {}
 ): Promise<JoinLeagueResult> {
   const client = await pool.connect();
   try {
@@ -103,7 +103,9 @@ export async function joinLeague(
       // (its walk isn't in its state): the seat waits, inactive, as one joining after a finished draft does.
       // A game in stages has nobody out of it (its stages' knockouts are theirs): no walk to read.
       const someoneOut = StateLogic.StageLogic.on(state) ? false : StateLogic.GhostLogic.someoneOut((await asItStands(league.id, state)).state);
-      playerId = StateLogic.addPlayer(state, personName(user), { someoneOut }).id;
+      const made = StateLogic.addPlayer(state, personName(user), { someoneOut });
+      if (came) made.came = true;
+      playerId = made.id;
       if (StateLogic.GhostLogic.ownPace(state)) {
         const { seasonId } = await leagueSeason(league.id);
         const seen = seasonId ? await seenThrough(user.id, seasonId, client) : 0;

@@ -180,7 +180,7 @@ export function startFromSpec(
   couchId: string | null,
   body: StartBody,
   now = new Date(),
-  o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
+  o: { origin?: string; bot?: string; providers?: SportsProvider[]; /** A sport's, whose starter came for the game itself (types.ts Player). */ came?: boolean } = {}
 ): Promise<SpecStarted> {
   // Its reads of the season shared, up to the game being made (request-once.ts `wrote`).
   return inRequest(() => startOn(user, seasonId, couchId, body, now, o));
@@ -188,7 +188,7 @@ export function startFromSpec(
 
 type StartBody = { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown };
 
-async function startOn(user: SessionUser, seasonId: string, couchId: string | null, body: StartBody, now: Date, o: { origin?: string; bot?: string; providers?: SportsProvider[] }): Promise<SpecStarted> {
+async function startOn(user: SessionUser, seasonId: string, couchId: string | null, body: StartBody, now: Date, o: { origin?: string; bot?: string; providers?: SportsProvider[]; came?: boolean }): Promise<SpecStarted> {
   if (!isObj(body.spec)) throw new HttpError(400, "spec: the game to start");
   const late = body.late === true;
   const first = firstMoveOf(body.first);
@@ -340,7 +340,9 @@ async function startOn(user: SessionUser, seasonId: string, couchId: string | nu
     rulebookId: copy?.id ?? null,
     read,
     before: (s) => {
-      seat = StateLogic.addPlayer(s, starter).id;
+      const p = StateLogic.addPlayer(s, starter);
+      if (o.came) p.came = true;
+      seat = p.id;
       for (let i = 0; i < bots; i++) addBot(s, level);
     },
     after: async (s, client, id) => {

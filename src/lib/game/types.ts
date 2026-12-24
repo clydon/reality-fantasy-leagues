@@ -18,6 +18,9 @@ export interface Player {
   automated?: boolean;
   /** How sharp a computer player plays (bot-logic.js's LEVELS); absent means "solid". */
   botLevel?: "casual" | "solid" | "sharp";
+  /** A sport's: they came for this game itself (its link, its button, or they started it), rather than onto a week's picks by tapping one winner
+   *  somewhere (server/sports/week-picks.ts). One pick in, the rest of the week is still theirs to make (big-days.ts fewPicked is for the others). */
+  came?: true;
   /** A late joiner the league can't see yet (StateLogic.GhostLogic); cleared when the commissioner adds them. */
   ghost?: boolean;
   /** A late joiner's own season (StateLogic.GhostLogic). Kept after they're added to the league. */

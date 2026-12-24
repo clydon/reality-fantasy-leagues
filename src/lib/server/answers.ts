@@ -285,6 +285,8 @@ export interface GameQuestions {
   out: number | null;
   /** You can't score any more, as far as you've seen (seat-done.js: a head to head's playoffs too): its sheet is no move. */
   done: SeatDone | null;
+  /** You came for the game itself, never onto it by a winner tapped somewhere (types.ts Player): from your first pick the rest is yours to make. */
+  came?: true;
   /** Where the game ended early (a race won, one left; step A11 part 3: a co-op game's last life lost; part 4b: head to head's
    *  final played), as far as you've seen, else null: nothing after it is asked. */
   ended: number | null;
@@ -1013,6 +1015,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     untilWatching,
     out: StateLogic.KnockoutLogic.outOf(view, me),
     done: seatDone(view, me),
+    ...(h.state.players.some((p) => p.id === me && p.came) ? { came: true as const } : {}),
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
@@ -1433,9 +1436,10 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
-    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). So are Christmas's, picked by themselves. And a
-    // night's in a league with games most nights (its season cut by the day): the rest of the night is nobody's to do.
-    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || fewOf(open[0].games ?? [], mineOf(open[0]))) ? { one: true as const } : {}),
+    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). So are Christmas's, picked by themselves. Not for
+    // somebody who came for the week's picks (its link, its button). And a night's in a league with games most nights (its season cut by the day): the rest of
+    // the night is nobody's to do.
+    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || (!g.came && fewOf(open[0].games ?? [], mineOf(open[0])))) ? { one: true as const } : {}),
   };
 }
 

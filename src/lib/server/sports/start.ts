@@ -114,7 +114,7 @@ export function startSport(user: SessionUser, couchId: string | null, body: Reco
   return inRequest(() => startOne(user, couchId, body, opts));
 }
 
-type SportOpts = { providers?: SportsProvider[]; now?: Date; ask?: { spec: Record<string, unknown>; name: string } };
+type SportOpts = { providers?: SportsProvider[]; now?: Date; ask?: { spec: Record<string, unknown>; name: string }; /** Made by a winner tapped, not for the game itself (types.ts Player `came`). */ tapped?: boolean };
 
 async function startOne(user: SessionUser, couchId: string | null, body: Record<string, unknown>, opts: SportOpts): Promise<SportStarted> {
   const now = opts.now ?? new Date();
@@ -243,7 +243,7 @@ async function startOne(user: SessionUser, couchId: string | null, body: Record<
     // The maker's own pick, made with it (first-move.ts), as a show's start takes it.
     first: body.first,
     at: body.at,
-  }, now, { providers: opts.providers });
+  }, now, { providers: opts.providers, came: !opts.tapped });
   // A call (step 5): its line in the game's chat, a card everyone answers, once Start's Undo has passed and the call's still there.
   const event = Array.isArray(body.games) && typeof body.games[0] === "string" ? body.games[0] : null;
   if (make && call && said && couchId && event && !started.already) {

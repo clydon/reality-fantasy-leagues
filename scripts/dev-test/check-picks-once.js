@@ -138,6 +138,13 @@ const ok = (yes, what, more) => {
   const [one1] = [await asks(casey)];
   await pick(casey, { [week[10].id]: away(week[10]) });
   ok(!one1.length && (await asks(casey)).length === 1, "one pick puts nothing on Home; two put the rest of the week there", { one1, two: await asks(casey) });
+  // But somebody who came for the week's picks, by their link or their button, is asked for the rest from their first; and one taken back, they're still on it.
+  const sam = await phone("sam");
+  const came = await sam("POST", `/api/couches/${W.couch}/games/${sheet}`, { action: "join" });
+  await pick(sam, { [week[9].id]: away(week[9]) });
+  const rest = await asks(sam);
+  await pick(sam, { [week[9].id]: null });
+  ok(came.status === 200 && rest.length === 1 && (await rows("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [sheet, id.sam])).length === 1, "whoever came for the week's picks is asked for the rest from their first, and is still on it with none", { came, rest });
   const member = async (who) => (await rows("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [sheet, id[who]])).length;
   await pick(casey, { [week[9].id]: null });
   const still = await member("casey");

@@ -105,6 +105,9 @@ test("a friend who tapped one winner, or only Christmas's, isn't said to have th
   const games = [game("d", "2026-12-25T01:15:00Z"), game("x", "2026-12-25T18:00:00Z"), game("y", "2026-12-26T01:15:00Z"), game("e", "2026-12-27T18:00:00Z"), game("f", "2026-12-27T21:00:00Z")];
   const left = (...picked) => of(tableOf(couch({ games, slate: games.map((g) => g.id), picks: picked.map((id) => pick("riley", id, "A")) }), ctx(THURSDAY, 2)), "riley")?.left ?? null;
   assert.deepEqual([left("e"), left("x"), left("x", "y"), left("x", "e"), left("e", "f")], [null, null, null, 3, 3]);
+  // One who came for the week's picks (its link, its button) has the rest of it left from their first.
+  const came = (...who) => of(tableOf(couch({ games, slate: games.map((g) => g.id), picks: [pick("riley", "e", "A")], plain: [{ id: "wk", season: "s", mine: true, once: true, games: games.map((g) => g.id), came: who }] }), ctx(THURSDAY, 2)), "riley").left;
+  assert.deepEqual([came("riley"), came("alex"), came()], [4, null, null]);
 });
 
 test("the game that asks for what's due: yours before one to join, then the most of it; one game of it alone isn't the week's sheet", () => {
