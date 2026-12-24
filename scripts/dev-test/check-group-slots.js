@@ -9,7 +9,7 @@
 //   - Going into 6 (GET): the six pairs at 5's end are on offer; the slots are empty. jordan picks a pair that will hold, riley
 //     one that Episode 6 re-draws at its start; a second slot, someone else's slot, a group not on offer: refused. sam, behind
 //     (seen 3), is offered nothing (he hasn't seen the episode that showed the pairs).
-//   - The lock (Episode 6 starts): a pick is refused. Episode 6's research re-draws two pairs at its start; its accepted results
+//   - The lock: Episode 6 starts, and a slot stays open till its player locks in to watch; then a change is refused. Episode 6's research re-draws two pairs at its start; its accepted results
 //     give jordan's pair immunity (season_decisions, through the season sync, which settles the groups into the game).
 //   - jordan's slot held, scoring its pair's mean, and the table counting it (the engine's own scores less the slot's are what
 //     the game scored before it); riley's void (no points); Episode 7 offers the pairs after the swap: riley's slot dropped and
@@ -117,8 +117,12 @@ function check(ok, label, detail) {
 
     // ---------- The lock, then Episode 6: two pairs re-drawn at its start, immunity to jordan's ----------
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 4 WHERE id = $1", [sid]);
-    r = await as.riley.call("PUT", `${url(6, "riley", st)}?quiet`, { slot: 0, groupId: named(6, 7).id });
-    check(r.status === 400 && /started/.test(r.body?.error ?? ""), "Episode 6 has started: a pick is refused", `${r.status} ${JSON.stringify(r.body)}`);
+    r = await as.riley.call("PUT", url(6, "riley", st), { slot: 0, groupId: named(8, 9).id });
+    check(r.status === 200, "Episode 6 has started and riley hasn't watched it: her slot is still open (the game's pace)", `${r.status} ${JSON.stringify(r.body)}`);
+    r = await as.riley.call("POST", `/api/seasons/${sid}/lock-in`, { episode: 6 });
+    check(r.status === 200, "  she locks in to watch it", `${r.status} ${JSON.stringify(r.body)}`);
+    r = await as.riley.call("PUT", url(6, "riley", st), { slot: 0, groupId: named(6, 7).id });
+    check(r.status === 400 && !!r.body?.error, "  and a change is refused", `${r.status} ${JSON.stringify(r.body)}`);
     const after6 = [{ name: null, members: [N(6), N(7)] }, { name: null, members: [N(8), N(10)] }, { name: null, members: [N(9), N(11)] }, ...pairs(12, 17)];
     await store(6, section(after6, { changes: [{ kind: "swap", when: "start", from: 6, what: "Two pairs were re-drawn before the challenge.", sure: "high" }] }), [N(5)]);
     for (const [kind, name, method, eventType] of [["event", N(6), "", "tribeImmunity"], ["event", N(7), "", "tribeImmunity"], ["event", N(9), "", "idolFound"], ["elimination", N(5), "Voted Out", ""]]) {

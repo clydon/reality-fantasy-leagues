@@ -23,6 +23,9 @@ const REST_MS = 15 * 60_000;
 const FROM = 4;
 /** Seasons read at a time: the ones I moved in last. */
 const MOST = 4;
+/** When what a number is called last changed (lib/hub/number.ts): one kept from before that is made again, since a season that's over never
+ *  moves. Set it a little after the release that changes it. */
+const SAID_SINCE = "2026-12-24T18:00:00Z";
 
 interface Row {
   season_id: string;
@@ -96,12 +99,12 @@ export async function hubNumber(user: SessionUser): Promise<HubNumber | null> {
   if (!marks.size) return null;
   const { rows } = await pool.query<Row & { v: string }>(
     `SELECT x.id AS season_id, s.name, ss.season_number AS number, n.numbers, COALESCE(sv.v, 0)::text AS v,
-            (n.v IS NULL OR (n.v <> COALESCE(sv.v, 0) AND n.made_at < now() - make_interval(secs => $3))) AS stale
+            (n.v IS NULL OR ((n.v <> COALESCE(sv.v, 0) OR n.made_at < $4::timestamptz) AND n.made_at < now() - make_interval(secs => $3))) AS stale
        FROM unnest($1::uuid[], $2::int[]) AS x(id, mark)
        JOIN show_seasons ss ON ss.id = x.id JOIN shows s ON s.id = ss.show_id
        LEFT JOIN season_versions sv ON sv.season_id = x.id
        LEFT JOIN season_numbers n ON n.season_id = x.id AND n.mark = x.mark`,
-    [[...marks.keys()], [...marks.values()], REST_MS / 1000]
+    [[...marks.keys()], [...marks.values()], REST_MS / 1000, SAID_SINCE]
   );
   const todo = rows.filter((r) => r.stale).map((r) => ({ id: r.season_id, mark: marks.get(r.season_id)!, v: r.v }));
   if (todo.length) after(() => makeAll(todo));

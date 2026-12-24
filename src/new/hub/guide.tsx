@@ -22,7 +22,7 @@ import { usePracticeShows } from "../tour/practice-shows";
 import { ListingsCredit } from "../watching/search";
 import { openWatching } from "../watching/sheets";
 import { SportsGuide } from "../sports/guide";
-import { useHideSports } from "../sports/scores";
+import { useSeasonWaits } from "../sports/scores";
 import { guidePlans, guideShows, hides } from "./guide-shows";
 import { namesOf } from "./sections";
 import { StreamingRail } from "./streaming";
@@ -524,10 +524,10 @@ export function useGuideWeek(read: Home, couch: Couch | null) {
   const week = useMemo(() => guideWeek(shows, now, undefined, plans), [shows, now, plans]);
   // Asked only when a sport is among them (BACKLOG 475: the profile's read, on every hub with none).
   const anySport = useMemo(() => [...home.shows, ...(home.couchShows ?? [])].some((s) => s.show.kind === "sport"), [home]);
-  const hideSports = useHideSports(anySport);
+  const waits = useSeasonWaits(anySport);
   const quietSports = useMemo(
-    () => new Set(hideSports ? [...home.shows, ...(home.couchShows ?? [])].filter((s) => s.show.kind === "sport").map((s) => s.seasonId) : []),
-    [hideSports, home]
+    () => new Set([...home.shows, ...(home.couchShows ?? [])].filter((s) => s.show.kind === "sport" && waits({ seasonId: s.seasonId, league: s.sportsLeague ?? null })).map((s) => s.seasonId)),
+    [waits, home]
   );
   return { home, now, week, quietSports };
 }

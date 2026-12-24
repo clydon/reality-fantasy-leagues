@@ -174,10 +174,14 @@ export async function setFollow(userId: string, seasonId: string, change: Follow
     `INSERT INTO show_follows (user_id, season_id${[...cols, ...fixed].map((c) => `, ${c}`).join("")})
      VALUES ($1, $2${cols.map((_, i) => `, $${i + 3}`).join("")}${fixed.map((c) => `, ${set[c]}`).join("")})
      ON CONFLICT (user_id, season_id) DO UPDATE SET ${[...cols.map((c) => `${c} = EXCLUDED.${c}`), ...fixed.map((c) => `${c} = ${onUpdate[c] ?? set[c]}`)].join(", ")}, updated_at = now()
-     ${RETURNING}`,
+     ${RETURNING}, xmax = 0 AS made`,
     [userId, seasonId, ...cols.map(valueOf)]
   );
-  return rows[0] as Follow;
+  const { made, ...follow } = rows[0] as Follow & { made: boolean };
+  // Its scores set to wait, on a season they'd no row for: hidden from them again, as a row that's changed says by itself (0493), so what their phones
+  // kept from before goes.
+  if (made && follow.results === "wait") await pool.query("INSERT INTO user_hidden_again (user_id) VALUES ($1)", [userId]);
+  return follow;
 }
 
 /**

@@ -3371,12 +3371,17 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
+### Checks left behind by the screens (2026-12-24, after the old design came out; 905 to 907)
+
+- **905** `check-new-show.js` fails five steps, the same on 5.6 as on the branch after it, so none came with that branch. It expects: a lineup's button on a move row (`[data-move^="lineup-"]`), so "Tonight and your moves" stops there; "N of 4 lineups set · N of 4 picks made" on the next episode's page; one `[data-foot-games]` and somebody's exit when Ep 4's box on the strip is tapped; a Rules button on a game's table on the Games tab; and "N of 4" (`[data-progress]`) on Home's Up next. For each: read where the app says it now and look there, or drop the step if it's gone. [S · checks]
+- **906** `check-own-pace-start.js` passes its rules and today's Start a game (48), then stops: Manage this game, opened from Backstage's settings on the game at its own pace, doesn't show the line "How moves lock" the check waits for (`[data-setting-line="pace"]`). Look at what's on the page there, then the last steps (a made-for game with teams of its own), which nobody has run since the gallery changed. [S · checks]
+- **907** `check-arrivals.js` hasn't been run since the arrivals alert (5.1) and taking the old design out (5.6) were joined, and both changed the same files. It needs a development server for about five minutes, with 3 GB free: `visits.ts` ignores its settings in anything built. [XS · checks]
+
 ### Seen while the row of posters was made to browse (2026-12-24; 894 to 896)
 
 - **894** The Updating line (`.nd-updating::after`, `new.css`) goes on animating while it's hidden: the only thing on Home still styled again as a thumb moves the row. Let it run only while it's shown. [XS · speed]
 - **895** The first look at a couch just made opened Home on the show to watch, not the one with a move due (seen once on 5.8 and once after it; right on every later look). Find what it hadn't read yet. [S · Home]
 - **896** The row of posters on a real iPhone: it follows a change of show at the browser's own pace (86 px in 0.12 s, 347 in 0.28 in Chrome). If it feels sudden there, the row's own glide is the way; the browser's can't be given a length. [XS · look]
-- **908** Home's big number reads "9 Jury vote received" (the last place in Survivor 51, seen on the copy, 2026-12-24): the count is above one and the words are a single one's. Whatever puts a count beside a moment's name should use the moment's own words for many. A test with a count of 1 and of 9. [XS · words]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 

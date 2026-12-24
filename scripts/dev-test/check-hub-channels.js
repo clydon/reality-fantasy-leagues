@@ -5,6 +5,9 @@
 //
 //   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
+//   door          the button under every show's name, on seven phones and with the text at twice its size: its words, 38 tall and 44 or more to a thumb, 14 px under
+//                 the name (10 on a short phone), clear of the words, there with the name from the first paint and never moved; it opens the show, a swipe
+//                 begun on it is a swipe, once in the tab order and said with the show's name; the line that says how it stands is no link
 //   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the show stays, nothing on the page is written, and how many
 //                 frames came late (--where: what the page's own time went on)
 //   swipe         a thumb across the page above the row (real touches): each part at its own speed, on, back, caught, one a flick, the ends, the
@@ -144,6 +147,98 @@ const PARTS = {
       await page.goBack();
       await page.locator("[data-channels]").waitFor({ timeout: 30000 });
       check((await channel(page)) === ids["the-traitors"], "the phone's own back: the same channel");
+    } finally {
+      await close();
+    }
+  },
+
+  door: async () => {
+    /** Where the name ends, the button and what's first said stand, on the channel that's up: from the stage's top. */
+    const stands = (page) => page.evaluate(() => {
+      const s = document.querySelector("[data-stage]");
+      const [top, p, d] = [s.getBoundingClientRect().top, document.querySelector("[data-channel]"), document.querySelector("[data-door] [data-go]")];
+      const at = (e) => ((r) => [Math.round((r.top - top) * 10) / 10, Math.round((r.bottom - top) * 10) / 10])(e.getBoundingClientRect());
+      const r = d.getBoundingClientRect();
+      // The first of its words that can be seen.
+      const words = [];
+      for (let w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t; (t = w.nextNode()); ) {
+        if (!t.data.trim() || t.parentElement.closest(".sr-only")) continue;
+        const g = document.createRange();
+        g.selectNodeContents(t);
+        if (g.getBoundingClientRect().height > 2) words.push(g.getBoundingClientRect().top - top);
+      }
+      const hit = (dy) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest("[data-go]") === d;
+      const [name, up] = [s.querySelector(`[data-part="name"][data-of="${CSS.escape(p.dataset.channel)}"]`).firstElementChild, Array.from({ length: 41 }, (_, k) => k - 20).filter(hit).length === 41];
+      const reach = [1, -1].reduce((t, way) => { let n = 0; while (n < 40 && hit(way * n)) n++; return t + n - 0.5; }, 0);
+      return { says: d.innerText.trim(), said: d.textContent, tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg") };
+    });
+    for (const [width, height, text] of [[390, 844], [412, 830], [390, 664], [360, 740], [360, 640], [375, 553], [320, 568], [390, 844, 2], [360, 640, 2]]) {
+      if (text) process.env.TEXT = text;
+      const { page, close } = await phone("alex", { width, height, motion: "reduce" });
+      delete process.env.TEXT;
+      try {
+        await home(page);
+        await page.waitForTimeout(1300);
+        const [wrong, all] = [[], []];
+        for (const id of (await order(page)).filter((x) => x !== "finished")) {
+          await page.evaluate((id) => ((t) => t.hasAttribute("aria-current") || t.click())(document.querySelector(`[data-tile="${CSS.escape(id)}"]`)), id);
+          await page.waitForFunction((id) => document.querySelector("[data-channel]").dataset.channel === id, id, { timeout: 8000 });
+          await page.waitForTimeout(450);
+          const s = await stands(page);
+          all.push(s);
+          const under = Math.round((s.door[0] - s.name[1]) * 10) / 10;
+          if (s.left !== 16 || !s.right || Math.abs(under - (height < 740 ? 10 : 14)) > 0.6 || (text ? s.tall < 38 : s.tall !== 38) || s.reach < 44 || s.words - s.door[1] < 6 || s.link || !/^Go to \S/.test(s.says)) wrong.push({ id: id.slice(0, 30), under, ...s });
+        }
+        check(!wrong.length, `${width} by ${height}${text ? ", text at twice its size" : ""}: on all ${all.length}, ${[...new Set(all.map((s) => s.says))].join(", ")} under the name and clear of the words (${Math.min(...all.map((s) => Math.round(s.words - s.door[1])))} px at the least)`, wrong);
+        if (!text) check(all.every((s) => s.over === Math.max(600, height - 46)), "and the stage is as tall as it was", all.map((s) => s.over));
+      } finally {
+        await close();
+      }
+    }
+    const { page, close } = await phone("alex");
+    try {
+      // There with the name, and where it stays.
+      await page.addInitScript(() => {
+        window.__door = [];
+        const look = () => {
+          const [d, n] = [document.querySelector("[data-door] [data-go]"), document.querySelector('[data-picture="on"] [data-part="name"]')];
+          const at = d && n && [d.getBoundingClientRect(), n.firstElementChild.getBoundingClientRect()].map((r) => Math.round(r.top * 2) / 2).join();
+          if ((d || n) && window.__door.at(-1) !== at) window.__door.push(at ?? "one without the other");
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const places = await page.evaluate(() => window.__door);
+      check(places.length === 1 && /,/.test(places[0]), "it's there with the name from the first paint, and neither moves after", places);
+      // By keyboard: once, and with the show's name.
+      await page.locator("[data-top-start]").focus();
+      const stops = [];
+      for (let k = 0; k < 9; k++) {
+        await page.keyboard.press("Tab");
+        stops.push(await page.evaluate(() => ((e) => (e.closest("[data-go]") ? "go" : e.closest("[data-enter]") ? "picture" : e.closest("[data-row]") ? "row" : (e.getAttribute("aria-label") ?? e.innerText).slice(0, 20)))(document.activeElement)));
+      }
+      check(stops.filter((x) => x === "go").length === 1 && !stops.includes("picture"), "in the tab order once, the picture not at all", stops);
+      const said = await page.locator("[data-door] [data-go]").evaluate((e) => e.textContent);
+      check(/^Go to show, .+ \d+$/.test(said), `a screen reader hears which show ("${said}")`);
+      // Swiped from, tapped.
+      const f = await finger(page);
+      const row = await order(page);
+      const b = await page.locator("[data-door] [data-go]").boundingBox();
+      await f.drag([b.x + b.width - 12, b.y + 19], [b.x + b.width - 100, b.y + 23], { ms: 90, steps: 6 });
+      await page.waitForFunction(() => !("turning" in document.querySelector("[data-stage]").dataset), null, { timeout: 8000, polling: 60 });
+      await page.waitForTimeout(300);
+      check(/\/home$/.test(page.url()) && (await channel(page)) === row[1], "a swipe that begins on it turns the show, and isn't a tap on it", [page.url(), await channel(page)]);
+      await shot(page, "door");
+      await page.waitForTimeout(500);
+      await page.locator("[data-door] [data-go]").tap();
+      check(await page.waitForURL(/\/show\//, { timeout: 60000 }).then(() => page.url().includes(row[1]), () => false), "a tap opens the show", page.url());
+      await page.waitForTimeout(2500);
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 30000 });
+      check((await channel(page)) === row[1], "and back is Home, on that show");
     } finally {
       await close();
     }

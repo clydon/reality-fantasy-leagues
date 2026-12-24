@@ -25,7 +25,7 @@ import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/f
 import { OpenRow, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
 import { CallRow, FanCard, callEntries, useCallGames, type CallMatch } from "../sports/fan-call";
 import { joinable } from "../couch/join-game";
-import { begun, clockOf, dayOf, isOn, showScore, useGameScore, useGameScores, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { begun, clockOf, dayOf, isOn, showScore, useGameScore, useGameScores, useHideSportsKnown, useNow, useShownScores, useTeamWaits } from "../sports/scores";
 import { openSports, startOn } from "../sports/sheets";
 import { SeasonCallRow } from "../sports/season-call";
 import { asRow, versus, type StartWhen } from "../sports/team";
@@ -91,14 +91,14 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const now = useNow();
   const f = useTeamFollow(league, team, s && { short: s.team.short, leagueName: s.leagueName });
   const qc = useQueryClient();
-  const hide = useHideSports();
+  const hide = useTeamWaits(league, s.games);
   const known = useHideSportsKnown();
   const shown = useShownScores();
   const recordings = useSportsRecordings().data?.recordings;
   const sport = league.split("/")[0];
   const daily = DAILY.has(sport);
   const lnow = useLeaguesNow([league])[0]?.data ?? null;
-  // The results on this page are told unless you hide sports scores (or before that's known) and haven't asked for the season.
+  // The results on this page are told unless their scores wait for you (or before that's known) and you haven't asked for the season.
   const told = known && (!hide || shown.has(seasonKey(league, team)));
   const standings = useLeagueStandings(league, told).data?.standings ?? null;
   const [against, setAgainst] = useState<string | null>(firstAgainst);
@@ -107,11 +107,12 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const playDone = useCallback(() => setPlayReady(true), []);
 
   // A game held from you (scores hidden, watched as if live, or you're behind on your own clock) is here as one begun with nothing to tell: its
-  // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23).
+  // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23). Asked for, the season tells it all
+  // but those last two.
   const scores = useGameScores();
   const heldGame = (g: Game) => {
     const x = scores(asRow(g, league));
-    return x.started && !x.open && (x.recording || !!x.place || !told);
+    return x.started && !x.open && (x.recording || !!x.place || !known || !shown.has(seasonKey(league, team)));
   };
   const heldIds = s.games.filter(heldGame).map((g) => g.id).join();
   const games = useMemo(() => {

@@ -1,4 +1,5 @@
 import { addDays, localDate } from "@/lib/game/air-schedule.js";
+import type { ScoreSwitch } from "@/lib/sports/hide";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { scheduleOnly } from "@/lib/sports/week-parts";
 import { yourTeamPictures } from "../couch-pictures";
@@ -33,14 +34,14 @@ export interface FirstSport {
   pictures: Record<string, string>;
   /** Each sports game of mine that's on one real game: which. */
   on: Record<string, string>;
-  /** False for someone who shows sports scores (Settings): the page doesn't offer to show one that's on its way. */
-  holds: boolean;
+  /** When my scores show (score-switch.ts): the page doesn't offer to show one that doesn't wait for me and is on its way. */
+  scores: ScoreSwitch;
 }
 
 const DAY = 86_400_000;
 
 /** `games`: mine, as the home read has them. `tz`: the phone's, since its week starts on its own yesterday. */
-export async function firstSport(o: { userId: string; couchId: string | null; tz: string | null; games: Game[]; holds: boolean; now?: number }): Promise<FirstSport> {
+export async function firstSport(o: { userId: string; couchId: string | null; tz: string | null; games: Game[]; scores: ScoreSwitch; now?: number }): Promise<FirstSport> {
   const now = o.now ?? Date.now();
   const [from, to] = [now - DAY, now + 7 * DAY].map((t) => localDate(new Date(t), o.tz ?? "America/New_York"));
   const [follows, pictures, played] = await Promise.all([o.couchId ? couchFollows(o.userId, o.couchId) : yourFollows(o.userId), yourTeamPictures(o.userId), myOneGames(o.games)]);
@@ -61,7 +62,7 @@ export async function firstSport(o: { userId: string; couchId: string | null; tz
       )
     ),
   ]);
-  return { couchId: o.couchId, follows, leagues, from, to, week: scheduleOnly(week), fresh: kept.fresh, nows: nows.filter((n) => !!n), pictures, on: Object.fromEntries(played.flatMap((p) => (p.event ? [[p.leagueId, p.event]] : []))), holds: o.holds };
+  return { couchId: o.couchId, follows, leagues, from, to, week: scheduleOnly(week), fresh: kept.fresh, nows: nows.filter((n) => !!n), pictures, on: Object.fromEntries(played.flatMap((p) => (p.event ? [[p.leagueId, p.event]] : []))), scores: o.scores };
 }
 
 /** Each sports game of mine that isn't archived: its league, and the real game it's on where its span has just one (mine.ts myGameTimes says

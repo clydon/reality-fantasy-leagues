@@ -27,7 +27,7 @@ import {
 import { Sheet } from "../ui/sheet";
 import { Scorebug, type Bug, type Fan } from "../sports/scorebug";
 import { BoardMark, Rows, ValueRow } from "../settings/rows";
-import { seenBefore, useGameScores, useHideSports, useNow } from "../sports/scores";
+import { seenBefore, useAccountHides, useGameScores, useNow } from "../sports/scores";
 import { useWeekWithScores } from "../sports/week-scores";
 import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
 import type { MyGame } from "@/lib/server/sports/mine";
@@ -182,7 +182,7 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
  *  day's), and the way to its whole schedule: the tile's tap. */
 function AllScores({ open, onOpenChange, bugs, around, meId, now, total, live }: { open: boolean; onOpenChange: (o: boolean) => void; bugs: Bug[]; around: Bug[]; meId: string; now: number; total: string; live: number }) {
   const leagues = [...new Set([...bugs, ...around].map((b) => b.g.leagueName))];
-  const hidden = useHideSports();
+  const hidden = useAccountHides();
   const leagueOf = (l: string) => [...bugs, ...around].find((b) => b.g.leagueName === l)?.g.league ?? null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Scores" subtitle={live ? `${live} live · ${total}` : total}>
