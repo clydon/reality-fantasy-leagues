@@ -210,9 +210,9 @@ const check = (ok, words, more = "") => {
     await settled();
     check((await p.locator("[data-season-grid]").count()) === 1 && !!new URL(p.url()).searchParams.get("who"), "its stat's board leads to the stat, night by night, on them", at());
     await p.goto(`${BASE}/home?page=numbers`, { waitUntil: "load" });
-    const row = p.locator(`[data-numbers-show="${W.seasonId}"] [data-numbers-row]`).first();
+    const row = p.locator(`[data-numbers-show="${W.seasonId}"] [data-numbers-tile]`).first();
     await row.waitFor({ timeout: 20000 });
-    const rowKey = await row.getAttribute("data-numbers-row");
+    const rowKey = await row.getAttribute("data-numbers-tile");
     await row.click();
     await settled();
     check((await p.locator("[data-stat-page]").getAttribute("data-stat-page")) === rowKey && (await back()) === "By the numbers", "By the numbers opens the stat, and Back says so", await back());

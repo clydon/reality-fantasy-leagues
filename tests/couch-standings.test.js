@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { placePoints, rankingsOf, headToHead, trophiesOf, yourNumbers, accoladesOf, COUCH_POINTS, joinNames, leadWorthNaming } = jiti("../src/lib/game/couch-standings.ts");
+const { placePoints, rankingsOf, headToHead, trophiesOf, yourNumbers, accoladesOf, playedOf, winsOf, gamesBetween, COUCH_POINTS, joinNames, leadWorthNaming } = jiti("../src/lib/game/couch-standings.ts");
 const { resultsDue } = jiti("../src/lib/game/results-due.ts");
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const S = require("../src/lib/game/state-logic.js");
@@ -96,6 +96,32 @@ test("head to head stays the games: how often you finished above each of them", 
   assert.deepEqual(h2h.find((h) => h.name === "di"), { userId: "di", name: "di", games: 3, won: 2, lost: 1, tied: 0 }, "a game with nothing scored doesn't count");
   assert.deepEqual(h2h.find((h) => h.name === "bo"), { userId: "bo", name: "bo", games: 3, won: 1, lost: 2, tied: 0 });
   assert.deepEqual(h2h.map((h) => h.name), ["di", "bo", "cy"], "best record first, then by name");
+});
+
+test("the games behind the numbers: each opened head to head lists exactly the games its score counts, and wins are finished games only", () => {
+  const games = [
+    game({ leagueId: "now", seasonId: "s51", label: "Survivor 51", rows: rows(["ann", "bo", "cy", "di"]) }),
+    game({ leagueId: "a", seasonId: "s49", label: "Survivor 49", year: 2025, ended: true, rows: rows(["bo", "ann", "cy"]) }),
+    game({ leagueId: "b", seasonId: "s50", label: "Survivor 50", ended: true, rows: rows(["bo", "cy=ann"]) }),
+    // Two on one side never played each other.
+    game({ leagueId: "duo", seasonId: "s50", label: "Survivor 50", ended: true, rows: rows(["ann=bo", "cy=di"], { ann: { side: "x" }, bo: { side: "x" }, cy: { side: "y" }, di: { side: "y" } }) }),
+    game({ leagueId: "none", seasonId: "s52", label: "Survivor 52", through: 0, rows: rows(["ann", "bo"]) }),
+  ];
+  const played = playedOf(games, people);
+  assert.deepEqual(played.map((g) => g.leagueId), ["now", "b", "duo", "a"], "newest first, and nothing for a game that's scored nothing");
+  for (const h of headToHead(games, people, "ann")) {
+    const list = gamesBetween(played, "ann", h.userId);
+    assert.deepEqual([list.length, list.filter((g) => g.mine < g.theirs).length, list.filter((g) => g.mine > g.theirs).length], [h.games, h.won, h.lost], h.name);
+  }
+  assert.deepEqual(gamesBetween(played, "ann", "bo").map((g) => g.game.leagueId), ["now", "b", "a"], "never the one they played together");
+  const wins = winsOf(played, people);
+  assert.deepEqual(wins.map((w) => [w.name, w.place, w.won, w.of]), [["bo", 1, 3, 3], ["ann", 2, 1, 3], ["cy", 3, 0, 3], ["di", 3, 0, 1]], "the game still going counts for nobody");
+  assert.deepEqual([wins[0].usual, wins[0].best, wins[0].worst], [1, 1, 1]);
+  assert.deepEqual([wins[1].usual, wins[1].best, wins[1].worst], [2, 1, 2], "2nd twice, once alone and once level, and 1st once: usually 2nd");
+  const four = winsOf(["1", "2", "3", "4", "5"].map((id, i) => ({ leagueId: id, seasonId: id, name: "G", label: "S", span: null, ended: true, at: { ann: i === 4 ? 4 : 1, bo: i + 1 } })), people);
+  assert.equal(four[0].usual, 1, "four wins in five is usually 1st, whatever the fifth");
+  assert.deepEqual([four[1].usual, four[1].best, four[1].worst], [null, 1, 5], "a different place each time is usually nothing: from 1st to 5th");
+  assert.deepEqual(winsOf(played.filter((g) => !g.ended), people), [], "nothing over, no table");
 });
 
 test("the trophy shelf waits for a season to end, then titles, plaques, ran it back and the records", () => {

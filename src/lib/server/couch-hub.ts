@@ -3,7 +3,7 @@ import { hubNotes } from "./episode-notes";
 import StateLogic from "@/lib/game/state-logic.js";
 import { asItStands } from "./answer-points";
 import { repeatedReveals, revealedThrough, type AirTime } from "@/lib/game/chat-fold";
-import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
+import { accoladesOf, fieldOf, playedOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type PlayedGame, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
 import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
 import { ALL, hubCards, madeOf } from "./cards";
@@ -124,6 +124,9 @@ export interface CouchHub {
   couchId: string;
   rankings: Rankings | null;
   trophies: TrophyShelf | null;
+  /** The games you've all played against each other, with everybody's place as far as you've seen: who's won what, and what's behind a head to
+   *  head (couch-standings.ts winsOf, gamesBetween). */
+  played?: PlayedGame[];
   /** Every game of yours on the couch (Commercial break's "You're playing" is the ones still going; each poster's best). */
   games: PlayingGame[];
   accolades: Accolade[];
@@ -489,6 +492,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     couchId,
     rankings,
     trophies,
+    played: playedOf(standings, people),
     games: yours,
     accolades,
     you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
