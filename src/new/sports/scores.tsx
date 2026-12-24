@@ -40,20 +40,14 @@ export function setShownReread(f: typeof reread) {
   reread = f;
 }
 
-/** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
- *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
- *  your own pace (the asker): "no" shows nothing (false); "lock" shows it and counts it watched there. `quiet`: one of several, the
- *  last of which reads again. */
-export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean; quiet?: boolean } = {}): Promise<boolean> {
-  if (!o.asked && asker && league) {
-    const said = await asker(id, league).catch(() => "show" as const);
-    if (said === "no") return false;
-    return showScore(id, league, { asked: true, lockIn: said === "lock" });
-  }
-  dropped.delete(id);
-  noteSeen(id);
+/** Shown on this phone, for the visit: every screen that asks, at once. */
+function showHere(ids: string[]) {
   const s = new Set(read());
-  s.add(id);
+  for (const id of ids) {
+    dropped.delete(id);
+    noteSeen(id);
+    s.add(id);
+  }
   shown = s;
   try {
     sessionStorage.setItem(KEY, JSON.stringify([...s]));
@@ -61,26 +55,48 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
     /* private mode: kept in memory for the visit */
   }
   listeners.forEach((l) => l());
-  if (!league) return true;
-  // Kept going if the page is left, and asked once more if it didn't get through: reaching the end shows it, which is just when people close the
-  // app, and this phone then had the score while the server still hid what it settled (the live test of 12-22).
-  const tell = () => fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }), keepalive: true }).then((r) => r.ok || r.status < 500, () => false);
+}
+
+/** The server told of one shown. Kept going if the page is left, and asked once more if it didn't get through: reaching the end shows it, which is
+ *  just when people close the app, and this phone then had the score while the server still hid what it settled (the live test of 12-22). One taken back
+ *  before its turn came isn't told. */
+async function tellShown(id: string, league: string, lockIn = false): Promise<void> {
+  const tell = async () => dropped.has(id) || (await fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(lockIn ? { lockIn: true } : {}) }), keepalive: true }).then((r) => r.ok || r.status < 500, () => false));
   if (!(await tell())) await new Promise((r) => setTimeout(r, 2000)).then(tell);
-  if (!o.quiet) reread?.();
+}
+
+/** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
+ *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
+ *  your own pace (the asker): "no" shows nothing (false); "lock" shows it and counts it watched there. */
+export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean } = {}): Promise<boolean> {
+  if (!o.asked && asker && league) {
+    const said = await asker(id, league).catch(() => "show" as const);
+    if (said === "no") return false;
+    return showScore(id, league, { asked: true, lockIn: said === "lock" });
+  }
+  showHere([id]);
+  if (!league) return true;
+  await tellShown(id, league, o.lockIn);
+  reread?.();
   return true;
 }
 
-/** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
- *  "no" shows none; "lock" shows them all and counts them watched. */
-export async function showScores(ids: string[], league?: string, o: { later?: string[]; week?: string | null } = {}): Promise<boolean> {
+/** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow; a league's Show all, held.tsx), asked once,
+ *  on the first: "no" shows none; "lock" shows them all and counts them watched. All of them show here in one go (`here`: that moment); the server is told
+ *  of each after that, and what they change is read again once, not once a game. */
+export async function showScores(ids: string[], league?: string, o: { later?: string[]; week?: string | null; here?: () => void } = {}): Promise<boolean> {
   if (!ids.length) return false;
   // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games); a week's, by its name.
   const said = asker && league ? await asker(ids[0], league, ids.length, o.week ?? null).catch(() => "show" as const) : "show";
   if (said === "no") return false;
-  for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock", quiet: true });
+  showHere([...ids, ...(o.later ?? [])]);
+  o.here?.();
+  if (!league) return true;
+  // (One after another: each moves a season's mark as far as what's been shown before it lets it.)
+  for (const id of ids) await tellShown(id, league, said === "lock");
   // Lane 6 part 9 (the main session's call): a week's Show covers its games still to kick off, shown as they play (never locked in
   // ahead: the lock-in goes with a game begun).
-  for (const id of o.later ?? []) await showScore(id, league, { asked: true, quiet: true });
+  for (const id of o.later ?? []) await tellShown(id, league);
   reread?.();
   return true;
 }

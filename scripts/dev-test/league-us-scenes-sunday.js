@@ -56,9 +56,11 @@ module.exports = (t) => {
       await shot(page, "held-4-ask");
       await page.click("[data-show-all-yes]");
       const asked = Date.now();
+      const sent = [];
+      page.on("request", (r) => r.url().includes("/api/") && sent.push(`${r.method()} ${new URL(r.url()).pathname}`));
       await page.waitForFunction(() => [...document.querySelectorAll('[data-doing-cell="now"]')].map((c) => c.getAttribute("aria-label").split(": ").pop()).join() === "8 of 13,4 of 7", null, { timeout: 15000 }).catch(() => {});
       ok(!(await page.locator("[data-doing-show]").count()) && (await table(page)).map((p) => p.cells.now).join() === "8 of 13,4 of 7", "one button shows the lot, and goes", JSON.stringify(await table(page)));
-      console.log(`     the numbers followed in ${Date.now() - asked} ms`);
+      console.log(`     the numbers followed in ${Date.now() - asked} ms, with ${sent.length} requests (${sent.filter((x) => x === "POST /api/sports/shown").length} of them a game told)`);
       await whole(page, "held-5-shown");
     } finally {
       await close();
