@@ -2,14 +2,16 @@
 // Dev-only check of the parts of the app that aren't sent with every page (BACKLOG 883; src/new/later.tsx, src/new/ahead.tsx): Start a game, a sport's live view,
 // Make a game, a game's settings and a show's watch along, on a slow phone a way from the server (four times slower, 60 ms off, 1.5 MB a second).
 //
-//   node scripts/dev-test/check-later.js --ports=<before>,<after> [--times=5] [--event=<an NFL game's ESPN id>] [--only=pages,start,watch,live,make,settings,lost,sparing]
+//   node scripts/dev-test/check-later.js --ports=<before>,<after> [--times=5] [--event=<an NFL game's ESPN id>] [--only=pages,start,watch,live,make,settings,lost,slow,sparing]
 //        [--shots=<dir>] [--up=no] [--keep]
 //
 //   pages      Home, a show's Tonight and Games and a game's page: the script fetched by the load, and how long till there's something to tap
 //   start, watch, live, make, settings      from the tap to the part itself on screen: tapped the moment the page can be, and once it has settled (nothing fetched
 //              then: its code was there). Medians of --times, each on a new phone; before beside after. Settled, slower by more than a fifth and 150 ms fails; at once,
 //              so does a sheet up later, or a part that's itself later counted from asking for the page (its code comes after the page now, not before it)
-//   lost       (after alone) no signal once the page is there: each says it couldn't load, with Try again and a way back; signal back, Try again opens it
+//   lost       (after alone) no signal once the page is there: each says it couldn't load, with Try again and a way back. Tried again with none, it says so still;
+//              signal back, Try again opens it, and so does the signal by itself (the first of them)
+//   slow       (after alone) its code twelve seconds on its way: that's said, and it opens
 //   sparing    (after alone) a phone that's saving data fetches nothing by itself, and still opens Start a game
 //
 // Built packages (scripts/server/try-release.sh), both on this folder's database. Brings new-fixture.js up and takes it down; zt_nd rows only. The live view and
@@ -173,7 +175,7 @@ const shot = async (p, name) => {
       }
 
     if (on("lost"))
-      for (const [name, x] of Object.entries(parts).filter(([n]) => n !== "make")) {
+      for (const [i, [name, x]] of Object.entries(parts).filter(([n]) => n !== "make").entries()) {
         const b = await phone(AFTER, { quick: true });
         let lost = false;
         await b.p.route("**/_next/static/chunks/**", (r) => (lost ? r.abort() : r.continue()));
@@ -184,12 +186,34 @@ const shot = async (p, name) => {
         const told = await b.p.locator("[data-later-failed]").first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
         const words = told ? await b.p.locator("[data-later-failed]").first().innerText() : "";
         await shot(b.p, `${name}-lost`);
+        const again = b.p.locator("[data-later-failed] button").first();
+        if (told) await again.click();
+        await b.p.waitForTimeout(1500);
+        const still = told && (await again.isVisible());
         lost = false;
-        if (told) await b.p.locator("[data-later-failed] button").first().click();
+        if (still) await (i ? again.click() : b.p.evaluate(() => void window.dispatchEvent(new Event("online"))));
         const came = told && (await b.p.locator(x.is).first().waitFor({ timeout: 20_000 }).then(() => true, () => false));
-        say(told && /Try again/.test(words) && came, `${name} with no signal: "${words.replace(/\s+/g, " ")}", and Try again opens it once there is`, `told ${told}, came ${came}`);
+        say(told && /Try again/.test(words) && still && came, `${name} with no signal: "${words.replace(/s+/g, " ")}", still so tried again with none, and ${i ? "Try again" : "the signal's return"} opens it`, `told ${told}, still ${still}, came ${came}`);
         await b.close();
       }
+
+    if (on("slow")) {
+      const b = await phone(AFTER, { quick: true });
+      let slow = false;
+      await b.p.route("**/_next/static/chunks/**", async (r) => {
+        if (slow) await new Promise((ok) => setTimeout(ok, 12_000));
+        await r.continue();
+      });
+      await b.p.goto(b.base + parts.watch.page, { waitUntil: "load" });
+      await canTap(b.p, parts.watch);
+      slow = true;
+      await b.p.evaluate((t) => void (0, eval)(t), parts.watch.tap);
+      const said = await b.p.getByText("Still loading. Your connection is slow.").waitFor({ timeout: 14_000 }).then(() => true, () => false);
+      await shot(b.p, "watch-slow");
+      const came = await b.p.locator(parts.watch.is).first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+      say(said && came, "twelve seconds on its way: it says it's still loading, and then it's itself", `said ${said}, came ${came}`);
+      await b.close();
+    }
 
     if (on("sparing")) {
       const b = await phone(AFTER, { quick: true, sparing: true });
