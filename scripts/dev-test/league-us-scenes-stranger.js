@@ -3,6 +3,7 @@
 // to is short. On another checkout's source with --root. It leaves an account behind: give it a database of its own (a copy of friend-week-world.js's).
 "use strict";
 const TEATIME = "2026-12-24T17:30:00-05:00";
+const SHORT = { width: 390, height: 844 };
 
 module.exports = (t) => {
   const { W, NFL, PASS, BASE, api, rows, ok, words, cut, shot, whole, stranger: open } = t;
@@ -119,13 +120,34 @@ module.exports = (t) => {
       await say(page, n);
       await shot(page, `stranger-${n}`);
     }
+    // Games leads with the sport for them: what they're in, what's on next to pick, and that league's Start a game.
     await page.goto(`${BASE}/games`);
+    await page.waitForSelector("[data-games-sport] [data-big-day]", { timeout: 60000 }).catch(() => {});
     await settled(page);
-    await page.click("[data-games-page] button:has-text('Start a game')").catch(() => {});
-    await page.waitForTimeout(1500);
+    ok((await page.locator("[data-games-sport]").count()) === 1 && !(await page.locator("[data-games-more]").count()), "Games leads with the sport for somebody who watches no show");
+    ok(!/episode/i.test(await words(page, "[data-games-page]")), "and nothing on it speaks of episodes", await words(page, "[data-games-page]"));
+    await whole(page, "stranger-16-games-whole");
+    const nothingCut = async (where) => {
+      const bad = await page.evaluate(() => [...document.querySelectorAll("[data-games-page] *")].filter((e) => !e.children.length && e.textContent.trim() && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()));
+      ok(!bad.length && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)), `nothing cut ${where}`, bad.join(", "));
+    };
+    await nothingCut("at 390");
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 780 });
+      await page.waitForTimeout(700);
+      await nothingCut(`at ${width}`);
+      if (width === 320) await shot(page, "stranger-16-games-320");
+    }
+    await page.setViewportSize(SHORT);
+    await page.click("[data-games-start]");
+    await page.waitForSelector("[data-start-by-length]", { timeout: 30000 }).catch(() => {});
     await settled(page);
     await say(page, "16. Games, Start a game");
     await shot(page, "stranger-16-start");
+    await page.locator("[data-start-by-length] [data-start-kind]").first().click().catch(() => {});
+    await settled(page, 2500);
+    await say(page, "16. and the first kind there");
+    await shot(page, "stranger-16-start-kind");
     // All of them picked, by the page's own one tap for it, then Home and their notices.
     await page.goto(`${BASE}/show/${seasonId}/game/${leagueId}`);
     await settled(page);
@@ -145,6 +167,17 @@ module.exports = (t) => {
     const [kit] = seat;
     console.log("    ", JSON.stringify({ couches: (await rows("SELECT c.name FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1", [kit.id])).length, leagues: (await rows("SELECT league FROM league_follows WHERE user_id = $1", [kit.id])).map((r) => r.league), shows: (await rows("SELECT s.name, f.following, f.seen_through FROM show_follows f JOIN show_seasons x ON x.id = f.season_id JOIN shows s ON s.id = x.show_id WHERE f.user_id = $1", [kit.id])), told: (await rows(`SELECT u.username, n.title, n.body FROM notifications n JOIN "user" u ON u.id = n.user_id WHERE n.created_at > now() - interval '20 minutes'`)) }));
     console.log(`     went wrong on the page: ${[...new Set(wrong)].join(" / ") || "nothing"}`);
+    // Somebody with shows as well has the page they always had.
+    const both = await t.as("alex");
+    await both.page.goto(`${BASE}/games`);
+    await both.page.waitForSelector("[data-games-more]", { timeout: 60000 });
+    await settled(both.page);
+    ok(!(await both.page.locator("[data-games-sport]").count()), "somebody with shows and a sport has Games as it was");
+    await shot(both.page, "stranger-20-both");
+    await both.page.goto(`${BASE}/home`);
+    await settled(both.page, 2500);
+    await shot(both.page, "stranger-21-both-home");
+    await both.close();
     await close();
   }
   return { stranger: { at: TEATIME, what: "somebody new, from the link to a week's picks", go: stranger } };
