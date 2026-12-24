@@ -18,14 +18,14 @@ export function WatchAsk({ home }: { home: Home }) {
   const [open, setOpen] = useState(false);
   // The tour first, for somebody who hasn't had it: one thing at a time.
   const asked = home.user.tourSeen !== false ? (home.user.watchAsk ?? null) : null;
-  if (asked != null && by == null && !answeredHere()) {
+  if (asked != null && by == null && !answeredHere(home.user.id)) {
     setBy(asked);
     setOpen(true);
   }
   if (by == null) return null;
   const close = () => {
     setOpen(false);
-    answered();
+    answered(home.user.id);
   };
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()} title="What do you watch?" subtitle={by ? `${by} wants to know` : "Your couch wants to know"}>

@@ -486,11 +486,11 @@ export function useHome(enabled = true) {
 
 /** "What do you watch?" (hub/watch-ask.tsx, lib/server/watch-ask.ts), as the kept Home has it: `answered` takes the question off it at once, so it isn't
  *  put again by a page opened from the phone; `asked`: the couch I've just asked has nobody left to ask. */
-const ANSWERED = "gys.watchAsk";
+const ANSWERED = "gys.watchAsk:";
 /** Answered on this phone: a Home kept from before that may still say it's waiting. */
-export const answeredHere = () => {
+export const answeredHere = (me: string) => {
   try {
-    return localStorage.getItem(ANSWERED) === "1";
+    return localStorage.getItem(ANSWERED + me) === "1";
   } catch {
     return false;
   }
@@ -500,10 +500,10 @@ export function useWatchAsk() {
   return useMemo(() => {
     const put = (f: (h: Home) => Home) => client.setQueryData<Home>(HOME_KEY, (h) => h && f(h));
     return {
-      answered: () => {
+      answered: (me: string) => {
         put((h) => ({ ...h, user: { ...h.user, watchAsk: undefined } }));
         try {
-          localStorage.setItem(ANSWERED, "1");
+          localStorage.setItem(ANSWERED + me, "1");
         } catch {
           // storage off: the server's word, a moment later
         }
