@@ -1,0 +1,76 @@
+"use client";
+
+// The vote on an episode's page (docs/design-round/looks-show.md, 2): whoever got votes as a face with how many, and beside it the faces of who
+// voted for them, each with its name. Who it sent home is first, grey with the red word, as everywhere on the page. A face opens that person's
+// night. What the vote was worth in your game is one tap under it, with its number.
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { FitLine, FitName } from "../../ui/fit-line";
+import { Tag } from "../tonight/parts";
+import type { Moment } from "./moments";
+import { Pic, VoteBoard, type Ctx } from "./pieces";
+import type { VotedFor } from "./votes";
+
+const votes = (n: number) => `${n} ${n === 1 ? "vote" : "votes"}`;
+/** A crowd: the names stay readable, the last place says how many more. */
+const MOST = 14;
+
+export function WhoVoted({ rows, moments, ctx, onFace, onOpen }: { rows: VotedFor[]; /** The vote's own counts, where they scored something. */ moments: Moment[]; ctx: Ctx; onFace: (name: string) => void; onOpen: (m: Moment) => void }) {
+  const [worth, setWorth] = useState(false);
+  return (
+    <div data-who-voted className="overflow-hidden rounded-[4px] bg-card">
+      {rows.map((r) => (
+        <Row key={r.name} r={r} ctx={ctx} onFace={onFace} />
+      ))}
+      {ctx.night && moments.length > 0 && (
+        <div className="border-t border-border">
+          <button type="button" data-vote-worth aria-expanded={worth} onClick={() => setWorth(!worth)} className="nd-press flex min-h-12 w-full items-center gap-2 px-3 text-left">
+            <span className="type-row flex-1">What it was worth</span>
+            <b className="type-num text-num-row text-muted-foreground">{moments.length}</b>
+            <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${worth ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {worth && <VoteBoard moments={moments} ctx={ctx} onOpen={onOpen} />}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Row({ r, ctx, onFace }: { r: VotedFor; ctx: Ctx; onFace: (name: string) => void }) {
+  const shown = r.by.length > MOST ? r.by.slice(0, MOST - 1) : r.by;
+  const more = r.votes - shown.length;
+  return (
+    <section data-voted-for={r.name} aria-label={`${ctx.call(r.name)}: ${votes(r.votes)}${r.by.length ? `, from ${r.by.map(ctx.call).join(", ")}` : ""}${r.out ? ". Voted out" : ""}`} className="flex gap-3 border-t border-border p-3 first:border-t-0">
+      <button type="button" onClick={() => onFace(r.name)} aria-label={`${ctx.call(r.name)}: their night`} className="nd-press relative block h-[92px] w-[84px] flex-none overflow-hidden rounded-[3px] text-left text-white">
+        <Pic name={r.name} ctx={ctx} gone={r.out} className="!absolute inset-0 !rounded-none" />
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.9))]" />
+        {r.out && <Tag tone="live" className="absolute left-0 top-1.5">Out</Tag>}
+        <span className="absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1">
+          <b className="type-caption min-w-0 flex-1 text-row leading-none">
+            <FitLine two="first" leading={1} className="name-gap" sizes={[15, 14, 13, 12, 11]}>{ctx.call(r.name)}</FitLine>
+          </b>
+          <b className="type-num flex-none text-num-lead leading-none">{r.votes}</b>
+        </span>
+      </button>
+      <span className="min-w-0 flex-1">
+        <span className="type-small block text-muted-foreground">{r.by.length ? `${votes(r.votes)}, from` : votes(r.votes)}</span>
+        <span className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1.5">
+          {shown.map((name) => (
+            <button key={name} type="button" data-voter={name} onClick={() => onFace(name)} className="nd-press w-10 text-center">
+              <Pic name={name} ctx={ctx} size={40} />
+              <span className="mt-0.5 block text-badge font-semibold leading-tight">
+                <FitName px={11}>{ctx.call(name)}</FitName>
+              </span>
+            </button>
+          ))}
+          {more > 0 && (
+            <span data-voter-more={more} className="grid h-10 min-w-10 place-items-center rounded-[2px] bg-secondary px-1.5">
+              <b className="type-num text-num-row">{r.by.length ? `+${more}` : "?"}</b>
+            </span>
+          )}
+        </span>
+        {r.unnamed > 0 && <span className="type-small mt-1 block text-muted-foreground">{r.by.length ? `${r.unnamed} more ${r.unnamed === 1 ? "isn’t" : "aren’t"} known` : "Nobody says who"}</span>}
+      </span>
+    </section>
+  );
+}

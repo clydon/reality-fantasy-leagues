@@ -12,7 +12,7 @@ import { m } from "@/new/ui/motion";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { airedAt, dayDiff, lockTime } from "../../clock";
+import { dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useEpisodeTalk, useFill, useSayOnEpisode, useSeasonStats, type EpisodeTalk, type FixesRead, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
@@ -24,8 +24,8 @@ import { useNow } from "../../ui/bars";
 import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
 import { OnlyOnScreen, SwipePages, useOnScreen } from "../../ui/swipe-pages";
-import { openEpisodeAsk } from "../episode-ask";
 import { useGameDrill } from "../game-sheets";
+import { ResultsComing } from "../coming";
 import { EpisodesComing } from "../getting-ready";
 import { paceReveal, usePaceReveal } from "../pace-plate";
 import { RecapsCard } from "../recaps";
@@ -53,6 +53,9 @@ import { MomentSheet } from "./moment-sheet";
 import { useLinkAsk } from "./pick";
 import { NightSheet } from "./sheets";
 import { StillIn } from "./still-in";
+import { votedFor } from "./votes";
+import { WhatHappened } from "./what-happened";
+import { WhoVoted } from "./who-voted";
 import { EpisodeBox, HeldTalk, HowWasIt, OnTheWay, useTold, WithTalk } from "./talk";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
@@ -248,6 +251,8 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
 
   const { parts, moments } = read;
   const votes = moments.filter((x) => isVote(sc, x));
+  // Who voted for whom, where the pages say.
+  const voted = useMemo(() => votedFor(ctx.rec.votes?.find((v) => v.ep === ep)), [ctx.rec, ep]);
   const { ends, won, moved, lead, elsewhere, all } = useMemo(() => {
     const ends = together(parts.find((p) => p.id === "left")?.moments ?? []);
     const won = moments.filter((x) => isOutcome(sc, x));
@@ -296,13 +301,16 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   // Two rows of faces are as far down as any phone's first screen goes: the rest is drawn after it, where the page was drawn beside another.
   const top = Math.max(0, 6 - yours.length);
   const roGame = ro ? show.play?.find((g) => g.leagueId === show.readOnly!.leagueId) : undefined;
-  const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
+  // What the season's still getting, all of it at once where it can be; `or`: only this episode's results on their way.
+  const coming = (or: ReactNode = null) => (filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} or={or} /> : or);
   return (
     // With less motion asked for, an arrival is one short fade.
     <m.div data-record={ep} className="[&_button]:scroll-mb-[164px] [&_button]:scroll-mt-16" data-arrives={arrival.play || undefined} initial={arrival.fade ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: T.quick }}>
       {/* The desk's read-only look: whether the game that's open counted it. */}
       {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
-      {!moments.length && coming}
+      {/* The story in words first, then the night's own news. */}
+      {(moments.length > 0 || !!e.summary) && <WhatHappened ctx={ctx} e={e} ask={!ro && show.ready} />}
+      {!moments.length && <div data-record-empty>{coming(<ResultsComing show={show} n={ep} stage="waiting" airAt={e.airAt} finalAt={e.finalAt ?? null} ask={!ro && show.ready} />)}</div>}
       <div className="flex flex-col gap-0.5">
         {lead.map((x, i) => (
           <WithTalk key={x.key} said={told.at.get(x.key)} unsay={unsay}>
@@ -339,6 +347,16 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
           ))}
         </section>
       )}
+      {/* The vote says why who left did: under the news, before everybody's night. With no names known, how it went, as it's counted. */}
+      {(voted || votes.length > 0) && (
+        <section data-the-vote className="px-4 pt-8">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h2 className="type-section">The vote</h2>
+            {voted && <span className="type-small text-muted-foreground">{`${voted.reduce((n, r) => n + r.votes, 0)} votes`}</span>}
+          </div>
+          {voted ? <WhoVoted rows={voted} moments={votes} ctx={ctx} onFace={setPerson} onOpen={open} /> : <VoteBoard moments={votes} ctx={ctx} onOpen={open} />}
+        </section>
+      )}
       {/* Only who left in so far (early results): they're above, and nobody else has a night yet. */}
       {(read.yours.length > 0 || moments.some((x) => x.kind !== "elimination")) && (
         <section data-everyone className="px-4 pt-8">
@@ -363,24 +381,6 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
           </div>
         </section>
       )}
-      {votes.length > 0 && (
-        <UnderTheFold>
-          <section className="px-4 pt-8">
-            <h2 className="type-section mb-3">The vote</h2>
-            <VoteBoard moments={votes} ctx={ctx} onOpen={open} />
-          </section>
-        </UnderTheFold>
-      )}
-      {!moments.length && (
-        <div data-record-empty className="px-4 pt-8">
-          <b className="type-row block">No results for this episode yet</b>
-          {!ro && show.ready && (
-            <Btn wide className="mt-4" onClick={() => openEpisodeAsk(ep)}>
-              Get them
-            </Btn>
-          )}
-        </div>
-      )}
       <UnderTheFold>
         {!ro && <HowWasIt ctx={ctx} e={e} told={told} lit={lit} unsay={unsay} />}
         <div className="pt-8">
@@ -394,7 +394,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
           )}
           <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} last={last} beside={beside} />
         </div>
-        {!!moments.length && shown && coming}
+        {!!moments.length && shown && coming()}
       </UnderTheFold>
       {/* Room under the last row for the box, and the lower third on it. */}
       {!ro && <div aria-hidden style={{ height: 76 + (canSay ? box : 0) }} />}
@@ -500,7 +500,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
   const last = !!show.header?.episodeCount && n === show.header.episodeCount;
   const ahead = [last ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
   // Not watched yet, however far its results are: the next one to watch, and I've seen it beside it (partway-spec.md), never a yellow Reveal.
-  const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } = hidden
+  const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } | null = hidden
     ? {
         icon: Eye,
         big: "You haven’t seen this one",
@@ -508,7 +508,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
         ...(ro ? { act: { label: `Reveal Episode ${first}`, run: reveal } } : { watch: { n: first, seen: reveal } }),
       }
     : row?.status === "waiting"
-      ? { icon: Clock, big: "Waiting for results", small: row.airAt ? `Aired ${airedAt(Date.parse(row.airAt))}` : "It’s out", act: ro ? undefined : { label: "Get them", run: () => openEpisodeAsk(n) } }
+      ? null
       : up?.live
         ? { icon: Tv, big: "On now", small: progressLine(show), act: ro ? undefined : { label: "Watch along", run: () => openWatch(n) } }
         : out
@@ -519,7 +519,6 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
               watch: ro || !(show.following || show.plays) ? undefined : { n: mark + 1, seen: () => setAsking({ n: mark + 1, play: false }) },
             }
           : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${lockTime(at, now)}` : "Date to come", small: ahead || null };
-  const Icon = s.icon;
   // Who goes into it: the one after yours, or one nobody has seen. Further on, the ones between come first.
   const faces = n === mark + 1 || !out;
   // Whose words wait on it: asked for only by the page you're looking at, and what's under it waits for the answer, so nothing moves.
@@ -529,16 +528,18 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
   const told = !waits || !held.isPending;
   return (
     <>
-    <div data-not-seen={hidden ? "hidden" : (row?.status ?? (out ? "aired" : "next"))} className="px-4 pt-8">
-      <Icon className="size-8 text-muted-foreground" aria-hidden />
-      <h2 className="type-section mt-3">{s.big}</h2>
-      {s.small && <p className="type-row mt-1.5 text-muted-foreground">{s.small}</p>}
-      {s.act && (
+    {/* Its results are on their way: what's in and what's to come, as everywhere (show/coming.tsx). */}
+    {!s && row && <ResultsComing show={show} n={n} stage="waiting" airAt={row.airAt} finalAt={row.finalAt ?? null} ask={!ro} />}
+    <div data-not-seen={hidden ? "hidden" : (row?.status ?? (out ? "aired" : "next"))} className={`px-4 ${s ? "pt-8" : "pt-2"}`}>
+      {s && <s.icon className="size-8 text-muted-foreground" aria-hidden />}
+      {s && <h2 className="type-section mt-3">{s.big}</h2>}
+      {s?.small && <p className="type-row mt-1.5 text-muted-foreground">{s.small}</p>}
+      {s?.act && (
         <Btn wide tone={s.act.yellow ? "must" : "optional"} data-not-seen-act data-reveal-plate={hidden || undefined} className="mt-5" onClick={s.act.run}>
           {s.act.label}
         </Btn>
       )}
-      {s.watch && <WatchOrSeen show={show} n={s.watch.n} yellow={stripState(show)?.tone !== "due"} className="mt-5" seen={{ "data-not-seen-act": true, ...(hidden ? { "data-reveal-plate": true } : {}) }} busy={paced.busy} onSeen={s.watch.seen} />}
+      {s?.watch && <WatchOrSeen show={show} n={s.watch.n} yellow={stripState(show)?.tone !== "due"} className="mt-5" seen={{ "data-not-seen-act": true, ...(hidden ? { "data-reveal-plate": true } : {}) }} busy={paced.busy} onSeen={s.watch.seen} />}
       {out && !ro && knownMark(show) != null && (
         <button type="button" data-where-door onClick={() => openWhere(show, openReveal)} className="nd-press type-row mt-3 flex min-h-11 items-center font-semibold text-muted-foreground underline decoration-border underline-offset-4">
           {mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}

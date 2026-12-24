@@ -6,6 +6,7 @@ import type { LeagueState } from "@/lib/game/types";
 import { toldLines } from "@/new/show/record/moments";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
+import { ballotsIn } from "./every-stat";
 import { EVERYTHING, seenThrough } from "./guard";
 import { readStates } from "./league-states";
 import { frozenForChecks } from "./request-once";
@@ -66,6 +67,16 @@ export interface ResultsRecord {
   game: { id: string; name: string; nights: Record<number, RecordNight> } | null;
   /** Episodes the results say nobody left in. */
   nobody: number[];
+  /** Who voted for whom, on the nights the pages say (every-stat.ts ballotsIn). */
+  votes: RecordVotes[];
+}
+
+/** One night's votes by name: how many against each, each vote whose name is known, and who the vote sent home. */
+export interface RecordVotes {
+  ep: number;
+  against: [name: string, votes: number][];
+  wrote: [by: string, to: string][];
+  out: string[];
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -173,6 +184,9 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
   const told = (type: string, name: string) => !secret.has(type) || left.has(name);
   facts = facts.filter((f) => told(f.type, f.name));
   if (game) for (const n of Object.values(game.nights)) n.lines = toldLines(n.lines, told);
+  const names = view.facts.castaways.map((c) => c.name);
+  const last = facts.reduce((n, f) => Math.max(n, f.ep), 0);
+  const ballots = await ballotsIn(seasonId, Math.min(through, last), view.facts, new Map(names.map((n, i) => [n, i])));
   return {
     mark: seen === EVERYTHING ? rows.reduce((n, r) => Math.max(n, r.ep), 0) : seen,
     facts,
@@ -180,6 +194,9 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
     photos: Object.fromEntries(cast.map((c) => [c.name, publicMediaSrc(c.photo_url)])),
     game,
     nobody: rows.filter((r) => r.kind === "noexit").map((r) => r.ep),
+    votes: ballots
+      .filter((v) => v.against.length || v.wrote.length)
+      .map((v) => ({ ep: v.ep, against: v.against.map(([who, n]) => [names[who], n]), wrote: v.wrote.map(([by, to]) => [names[by], names[to]]), out: v.out.map((x) => names[x]) })),
   };
 }
 

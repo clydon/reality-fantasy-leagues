@@ -1,0 +1,30 @@
+// An episode's vote as it was cast (docs/design-round/looks-show.md, 2): everybody somebody voted for, with who did. Pure: tests/episode-votes.test.js.
+import type { RecordVotes } from "@/lib/server/episode-record";
+
+export interface VotedFor {
+  name: string;
+  /** How many voted for them: what the pages count, or the names they give where there are more of those. */
+  votes: number;
+  /** Who did, as far as the pages say. */
+  by: string[];
+  /** Votes nobody's name is given for. */
+  unnamed: number;
+  /** It sent them home. */
+  out: boolean;
+}
+
+/** Whoever got votes that night: who it sent home first, then the most. Null where the pages don't say who anybody voted for. */
+export function votedFor(v: RecordVotes | undefined): VotedFor[] | null {
+  if (!v?.wrote.length) return null;
+  const by = new Map<string, string[]>();
+  for (const [who, to] of v.wrote) if (!by.get(to)?.includes(who)) by.set(to, [...(by.get(to) ?? []), who]);
+  const counted = new Map(v.against);
+  return [...new Set([...by.keys(), ...v.against.filter(([, n]) => n > 0).map(([name]) => name)])]
+    .map((name) => {
+      const names = by.get(name) ?? [];
+      // (Two votes on one night: somebody's name is there once, and their count twice.)
+      const votes = Math.max(counted.get(name) ?? 0, names.length);
+      return { name, votes, by: names, unnamed: votes - names.length, out: v.out.includes(name) };
+    })
+    .sort((a, b) => Number(b.out) - Number(a.out) || b.votes - a.votes || a.name.localeCompare(b.name));
+}

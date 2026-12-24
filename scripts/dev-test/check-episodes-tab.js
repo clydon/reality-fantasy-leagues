@@ -297,7 +297,7 @@ async function swipes() {
       await has('[data-season-strip="slim"] [aria-current]', "the strip, on this episode");
       await has('[data-record] [data-moment*=":out:"]', "who left");
       await has("[data-everyone] [data-person]", "everyone's night");
-      await has("[data-foot-story]", "what happened, or the ask for it");
+      await has("[data-what-happened], [data-no-recap]", "what happened, or the ask for it");
       await has("[data-how-was-it] [data-gif-row]", "how was it, and the GIFs");
       await has("[data-composer]", "the box to say something about it");
       check((await page.locator("[data-ep-discuss]").count()) === 0, `${who}: no door to Chat from it`);

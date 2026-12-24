@@ -21,7 +21,7 @@ module.exports = {
     { name: "pages", at: ep(8), steps: [P(KRISTIN), `[data-record-night] ${M("idolPlayed")}`, "[data-pages]"] },
     { name: "tribe", at: ep(6), steps: [M("tribeImmunity", 6)] },
     { name: "season", at: ep(8), steps: [P(KRISTIN), '[data-door="season"]'] },
-    { name: "story", at: ep(8), steps: ["[data-foot-story]"] },
+    { name: "story", at: ep(8), steps: [(p) => p.locator("[data-foot-story]").click({ timeout: 4000 }).catch(() => {})] },
     { name: "games", at: ep(8), steps: ["[data-foot-games]"] },
   ],
   // The fix, up to sending it (nothing is sent; what happens after is check-episodes-tab.js --fix, with --shots). Named as the round's frames.
