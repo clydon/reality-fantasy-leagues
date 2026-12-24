@@ -345,8 +345,7 @@ function lateNight(shows) {
       // The Games tab's Start a game (docs/PLAN-start-a-game-redo.md B1: the gallery for every start; check-start-a-game.js checks
       // it whole): an Outlast started from its square, the toast, its page, its table on the Games tab.
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await page.locator("[data-start-row]").waitFor();
-      await page.locator("[data-start-row]").click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       check((await page.locator("[data-gallery-chip]").count()) >= 3 && /Choose a game/.test(await page.locator("[role=dialog]").last().innerText()), "the Games tab's Start a game: the gallery (Choose a game, its categories)");
       await shot("start-competition");
@@ -391,7 +390,7 @@ function lateNight(shows) {
 
       // a talk show from the Games tab (the ⋯ menu leaves Start a game to the tab and Tonight)
       await page.goto(`${BASE}/show/${late}/games`, { waitUntil: "load" });
-      await page.locator("[data-start-row], [data-play-start]").first().click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       check((await page.locator("[data-gallery-lead]").count()) >= 1, `a talk show: the gallery, its categories led by games that play (${await page.locator("[data-gallery-lead]").count()} leads)`);
       await shot("start-talk");

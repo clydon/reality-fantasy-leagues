@@ -457,9 +457,7 @@ const showFlows = {
     const p = await c.page("alex");
     const t0 = new Date();
     await p.goto(`${BASE}/show/${w.seasonId}/games`, { waitUntil: "load" });
-    await p.locator("[data-start-row]").first().waitFor({ timeout: 25000 });
-    const row = (await p.locator('[data-start-row="start"]').count()) ? p.locator('[data-start-row="start"]').first() : p.locator("[data-start-row]").first();
-    await row.click({ timeout: 10000 });
+    await require("./show-tab").start(p, { timeout: 25000 });
     await p.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await p.waitForTimeout(1500);
     // The first view's Survival pool (its "For now" tiles: fantasy, pool, overunder, sheet, bingo), else an Outlast where one's offered.

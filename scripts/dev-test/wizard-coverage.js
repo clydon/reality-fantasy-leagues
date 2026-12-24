@@ -91,7 +91,7 @@ async function main() {
     if (onSeason === pid && (await level()) === "gallery") return;
     await p.goto(`${BASE}/show/${seasonId[pid]}/games`, { waitUntil: "domcontentloaded" });
     await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-    await p.locator("[data-start-row], [data-play-start]").first().click({ timeout: 90000 });
+    await require("./show-tab").start(p, { timeout: 90000 });
     await p.locator("[data-gallery=gallery]").waitFor({ timeout: 90000 });
     onSeason = pid;
   };
