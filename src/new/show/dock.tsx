@@ -356,8 +356,8 @@ function MovesBody({
         label: was ? `Back to ${name(was)}` : "Take it back",
         undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
       });
-      // "Want a nudge?" waits till nothing's left to do: never between one move and the next.
-      if (!runSteps(show).some((s) => s.leagueId !== g.leagueId)) askAfterSave(["pick"]);
+      // "Want a nudge?" waits till nothing's left to do: the next game's move comes first (moves-run.tsx usePageRun).
+      if (!runSteps(show).some((s) => s.leagueId !== g.leagueId)) askAfterSave(["pick"], `All set for ${ep}`);
     } catch (e) {
       setPicks((x) => ({ ...x, [g.leagueId]: was ? [was] : [] }));
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -437,6 +437,8 @@ function MovesBody({
       if (place === "sheet") (onDone ?? closeMoves)();
       if (ran) return;
       const still = tabs.some((t) => t.kind !== "outlast" && open(t));
+      // On the game's own page with another game's move due: that one's about to rise, so nothing here says "All set".
+      if (place === "page" && !still && !sport && runSteps(show).some((s) => !play.some((g) => g.leagueId === s.leagueId))) return void toast("Saved");
       // In the window: what's left, by name, and when it locks (the check: "Something's still open" didn't say what).
       const left = tabs.find((t) => t.kind !== "outlast" && open(t));
       const leftWords = left ? (left.kind === "pool" ? "Pick who stays" : "Fill your lineup") : null;

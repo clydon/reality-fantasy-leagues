@@ -15,6 +15,15 @@ function dueNote(text) {
   return empty ? `${empty[1]} ${empty[1] === "1" ? "place" : "places"} empty` : m[1];
 }
 
+/**
+ * An episode closed with nothing of yours in it: what happened, and what's next. Never a blame, and nothing to tap that can't be done.
+ * `name`: the game's, left out on its own page. `by`: what closed it ("air", or "watching": you said you'd started). `last`: no episode after it.
+ */
+function missedMove({ kind, ep, name, by = "air", last = false }) {
+  const closed = `${name ? `${name} closed` : "Closed"} ${by === "watching" ? "when you started watching" : "at airtime"}`;
+  return { title: `No ${kind} for ${ep}`, line: last ? closed : `${closed} · your next ${kind} opens after ${ep}'s results` };
+}
+
 const part = (parts, type) => (parts.find((p) => p.type === type) || {}).value || "";
 function partsIn(t, tz) {
   return new Intl.DateTimeFormat("en-US", { timeZone: tz || undefined, weekday: "short", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).formatToParts(new Date(t));
@@ -36,4 +45,4 @@ function sayTime(t, now, tz) {
   return `${part(p, "weekday")}, ${part(p, "month")} ${part(p, "day")}, ${hour}`;
 }
 
-module.exports = { dueTitle, dueNote, sayTime };
+module.exports = { dueTitle, dueNote, missedMove, sayTime };

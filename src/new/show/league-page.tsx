@@ -7,6 +7,7 @@ import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
 import { epName } from "@/lib/game/show-words";
+import { missedMove } from "@/lib/game/due-words.js";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
@@ -17,6 +18,7 @@ import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
 import { episodesOf } from "../screens/show-space";
+import { runOn } from "./moves-run-store";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, moves as write, nudges, useAfterSave, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
 import { JoinStart } from "../couch/join-game";
@@ -749,7 +751,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
     ) : bankRows ? (
       // A bank's bets, one at a time (bet-flow.tsx): the same flow as the moves sheet's.
       <Panel due={n.state === "due"} data="bets">
-        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => {}} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => void runOn(show, wg.leagueId)} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
       </Panel>
     ) : ranking ? (
       // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.
@@ -937,7 +939,7 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false
 function lockWords(p: LeagueProps): string {
   const { wg, show } = p;
   const n = glanceOf(wg).now;
-  if (n.state === "locked" || wg.lineup?.locked) return "Locked";
+  if (n.state === "locked" || wg.lineup?.locked || (n.editor === "pick" && wg.pick?.open === false)) return "Locked";
   // Out of the playoffs, a lineup still theirs to look at counts for nothing (lane 7 part 12).
   if (wg.done) return "";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
@@ -1409,9 +1411,36 @@ function PickEntry(p: LeagueProps) {
     : pool && mine.length === 1
       ? `${ep} · your pick · ${mine[0]}`
       : `${ep} · your pick${P.each > 1 ? "s" : ""}`;
+  // Closed with nothing in: what happened and what's next, in the strip's words, and nothing else (it said "Change it until you start
+  // watching" over "Picks are closed for Episode 6": BACKLOG 868).
+  if (!P.open && !made && !wg.revealFirst) {
+    const end = show.header?.episodeCount;
+    const said = missedMove({ kind: "pick", ep, by: wg.watching === P.episode ? "watching" : "air", last: !!wg.ahead || (!!end && P.episode >= end) });
+    return (
+      <Panel data="pick">
+        <MineHead title={said.title} lock={null} />
+        <p data-pick-missed className="type-small mt-1 text-pretty text-muted-foreground">{said.line}</p>
+        {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
+      </Panel>
+    );
+  }
   return (
     <Panel due={n.state === "due"} data="pick">
-      <MineHead title={head} lock={lockWords(p)} due={n.state === "due"} dot={ask && n.state === "due"} />
+      <MineHead
+        title={head}
+        lock={
+          // In, and yours to change: "All set", as the lineup's head says it.
+          P.open && n.state === "set" && (!P.second || P.second.id) ? (
+            <>
+              <span data-pick-set className="text-foreground">All set</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
+            </>
+          ) : (
+            lockWords(p)
+          )
+        }
+        due={n.state === "due"}
+        dot={ask && n.state === "due"}
+      />
       {/* A seat behind, playing together: the pick open ahead of its locked week, picked without spoilers (E3's pool, 2026-12-09). */}
       {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {!P.finale && !pool && <p className="mt-1 text-detail text-muted-foreground">{rule}</p>}

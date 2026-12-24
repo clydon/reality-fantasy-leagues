@@ -33,7 +33,10 @@ test("a night closed with nothing in: what, which game, what's next", () => {
   const g = (o) => ({ kind: "pick", name: "Pool Party", faces: [], locked: true, open: 0, due: false, ...o });
   assert.equal(missedWords(show, 6, [g({ faces: [{}] }), g({ kind: "none", locked: false })]), null);
   assert.deepEqual(missedWords(show, 6, [g()]), { title: "No pick for Ep 6", line: "Pool Party closed at airtime · your next pick opens after Ep 6's results" });
-  assert.equal(missedWords(show, 6, [g(), g({ kind: "lineup", name: "Rivals" })]).title, "Nothing went in for 2 games");
+  assert.deepEqual(missedWords(show, 6, [g(), g({ kind: "lineup", name: "Rivals" })]), { title: "Nothing went in for 2 games", line: "They closed at airtime · your next lineup opens after Ep 6's results" });
+  // Closed because you said you'd started; and nothing opens after the last one.
+  assert.equal(missedWords(show, 6, [g()], "watching").line, "Pool Party closed when you started watching · your next pick opens after Ep 6's results");
+  assert.equal(missedWords({ ...show, header: { episodeCount: 6 } }, 6, [g()]).line, "Pool Party closed at airtime");
 });
 
 test("the last episode, for a column of games", () => {

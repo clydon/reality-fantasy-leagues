@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { glanceOf } from "@/lib/game/glance";
 import { epName } from "@/lib/game/show-words";
+import type { GameView } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
 import { closeCalls, openCall } from "./calls";
 import { closeMoves, openMove } from "./moves";
-import { RunBar, runClosed, setRun, setRunClosers, useRun } from "./moves-run-store";
+import { RunBar, runBack, runClosed, runOn, setRun, setRunClosers, stillMaking, useRun } from "./moves-run-store";
 import { closeQuestions, openSheet } from "./questions";
 import { askAfterSave } from "./remind";
 import { TwistSheet } from "./twist-sheet";
@@ -16,6 +18,19 @@ import { ReplaceSheet } from "./waivers";
 // two, and says how the run ended.
 // (Read when called, never as the module loads: these modules import each other, so one may not have finished loading yet.)
 setRunClosers({ moves: () => closeMoves(), questions: () => closeQuestions(), calls: () => closeCalls() });
+
+/** On a game's own page: its move made there brings the next game's; taken back, that goes. Read from the game as it stands, so every way of
+ *  making it on the page counts. A move that only closed (it aired, you said you'd started) brings nothing. */
+export function usePageRun(show: ShowData, g: GameView) {
+  const making = show.header?.show.kind !== "sport" && !show.readOnly && stillMaking(show, g);
+  const was = useRef(making);
+  useEffect(() => {
+    if (was.current === making) return;
+    was.current = making;
+    if (making) return runBack(g.leagueId);
+    if (glanceOf(g, { next: show.upNext?.number ?? null }).now.state !== "locked" && g.pick?.open !== false) runOn(show, g.leagueId);
+  }, [making, show, g]);
+}
 
 /** The run's host on the show's screens: opens each step's sheet, holds the gap, and says how it ended. */
 export function MovesRun({ show }: { show: ShowData }) {
