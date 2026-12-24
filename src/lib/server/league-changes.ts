@@ -14,6 +14,7 @@ import { deletedHere, restoreGame } from "./end-game";
 import { refused } from "./game-writes";
 import { undoRulebookChange } from "./ours";
 import { setLeagueRole } from "./roles";
+import { putSeatBack } from "./seat-back";
 import { shareCheck } from "./shared-seats";
 import { syncLeagueDecisions } from "./season-decisions";
 import { games } from "./show-space";
@@ -338,7 +339,7 @@ function freezes(undo: ChangeUndo): boolean {
 }
 
 /**
- * Someone taken out of a game (or who left it) comes back: their seat (reclaimed, or a new one if it went before the draft) and
+ * Someone taken out of a game (or who left it) comes back: their seat (reclaimed, or put back as it was if it went: seat-back.ts) and
  * membership. Recent changes' Undo, and the desk's Put back (docs/PLAN-desk-parity.md part 6b), at any time.
  */
 export async function restoreMember(s: LeagueState, client: PoolClient, leagueId: string, undo: MemberUndo): Promise<void> {
@@ -355,7 +356,7 @@ export async function restoreMember(s: LeagueState, client: PoolClient, leagueId
     if ("problem" in share) throw new HttpError(409, `Their team has changed since: ${share.problem.charAt(0).toLowerCase()}${share.problem.slice(1)}`);
     slot = share.slot;
   } else if (seat?.disabled && (!seat.disabledFromUserId || seat.disabledFromUserId === undo.userId)) StateLogic.reclaimPlayer(s, playerId);
-  else if (undo.removed || !seat) playerId = StateLogic.addPlayer(s, undo.name).id;
+  else if (undo.removed || !seat) playerId = putSeatBack(s, undo);
   else throw new HttpError(409, "Their seat has changed since");
   await client.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through, explainer_seen_at, seat_slot) VALUES ($1, $2, $3, $4, $5, now(), $6)", [
     leagueId,
