@@ -64,8 +64,8 @@ export function wayRules(blocks: RulebookBlocks, aliases?: Aliases): Record<stri
 
 /**
  * What belongs to a stage of the season somebody at `mark` hasn't come to: a part held in it, or begun with it, and a way out through such a part
- * ("Cut on day one of the final", to somebody in Episode 3). As How it works, which says nothing of a change before its night. The finale's own
- * parts are never here yet: whoever asks keeps one that has a result.
+ * ("Cut on day one of the final", to somebody in Episode 3). Nobody can have done any of it yet, so a list of what anybody's done leaves it out; the
+ * rules themselves list it (How it works). The finale's own parts are never here yet: whoever asks keeps one that has a result.
  */
 export function partsToCome(blocks: RulebookBlocks, phaseStarts: Record<string, number> | undefined, mark: number): (from: { segment?: string; wayOut?: string }) => boolean {
   const ranges = phaseRanges(blocks, phaseStarts);

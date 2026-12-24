@@ -104,15 +104,15 @@ function whoLine(blocks, count) {
 }
 
 /** How the groups change: "Tribes change at set points. Tribes end when Merged begins."; a season whose phases have groups of their own, in the
- *  order they come: "In teams, in pairs from Pairs, then each on their own from On their own." Null without groups. */
+ *  order they come: "In teams, then in pairs, then each on their own." (their names and when they begin are listed right by it). Null without groups. */
 function groupsLine(blocks) {
   const g = blocks && blocks.cast && blocks.cast.groups;
   const phases = list(blocks && blocks.season && blocks.season.phases);
   const own = phases.filter((p) => p && p.groups !== undefined);
   if (own.length) {
-    const kinds = own.map((p) => `${p.groups ? `in ${pluralOf(p.groups.singular)}` : 'each on their own'} from ${p.name}`);
-    const all = [g ? `in ${pluralOf(g.singular)}` : 'each on their own', ...kinds];
-    return `${cap(all.length > 2 ? `${all.slice(0, -1).join(', ')}, then ${all[all.length - 1]}` : all.join(', then '))}.`;
+    const said = (x) => (x ? `in ${pluralOf(x.singular)}` : 'each on their own');
+    const all = [said(g), ...own.map((p) => said(p.groups))];
+    return `${cap(all.filter((x, i) => x !== all[i - 1]).join(', then '))}.`;
   }
   if (!g) return null;
   const word = cap(pluralOf(g.singular));

@@ -110,7 +110,7 @@ function waysIn(book: SeasonFactsFor["book"]): [key: string, exit: string][] {
 
 /** Everything the season can count, by the show's own parts in its rulebook's order, named as the Episodes tab names it
  *  (show/record/moments.ts eventOf). A part nobody decides is one too (Below Deck's charter). One that belongs to a stage you haven't come to isn't
- *  told of yet, nor a way out through it ("Cut on day one of the final", to somebody in Episode 3), as How it works says nothing of it. */
+ *  listed yet, nor a way out through it ("Cut on day one of the final", to somebody in Episode 3): nobody can have any of it (part-rules.ts). */
 function partsOfSeason(f: SeasonFactsFor, has: Set<string>, later: ReturnType<typeof partsToCome>): PartRead[] {
   const { blocks, aliases } = f.book;
   const keyOf = (id: string) => aliases?.events?.[id] ?? id;

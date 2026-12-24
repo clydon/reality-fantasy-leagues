@@ -46,7 +46,7 @@ test("teams, then pairs, then each on their own, then a final over days (season 
   assert.deepEqual([1, 5, 6, 8, 9, 13, 16].map((n) => inAt(b, n)), ["team", "team", "pair", "pair", null, null, null]);
   assert.deepEqual([5, 6, 9, 16].map((n) => groupsEndAt(b, {}, n)), [false, false, true, true]);
   assert.equal(groupsAt(b, {}, 7).from, 6);
-  assert.equal(groupsLine(b), "In teams, in pairs from Pairs, then each on their own from On their own.");
+  assert.equal(groupsLine(b), "In teams, then in pairs, then each on their own.");
 });
 
 test("in pairs, who's with whom is recorded as a group's moves are; never where the rules don't say pairs", () => {
