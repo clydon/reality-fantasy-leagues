@@ -1,7 +1,8 @@
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
-import { hitOf, kindOf, pickSeason, sameShow, type TvSeason } from "@/lib/game/listing";
+import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
 import { listedSeason, termsOf } from "./add-show";
+import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
 import { pruneSteps } from "./visits";
@@ -65,6 +66,8 @@ export interface ListingsRun {
   /** Sport seasons looked at, episodes linked to their games, and people filled in from them (sports/season.ts linkSportSeasons);
    *  linked games' finals and lines kept (sports/matchup.ts refreshSportsEvents: scoreboards read, games kept). */
   sports?: { seasons: number; linked: number; people: number; days?: number; games?: number };
+  /** Whoever runs the site was told new shows are wanted, and why (library/fresh.ts). */
+  library?: string;
   errors?: string[];
 }
 
@@ -137,8 +140,9 @@ async function writeRows(rows: ListingRow[], read: string[], keepFrom: string): 
   }
 }
 
-/** A listing season's status by date, as seasonStatus says (listing.ts): no TVmaze call. A status set on the desk holds
- *  over the dates (status_held_at, 0422) until Setup's "Back to its listing's dates". */
+/** Every season's status by its dates and episodes, as seasonStatus says (listing.ts): no TVmaze call. A status set on the desk holds
+ *  over the dates (status_held_at, 0422) until Setup's "Back to its listing's dates". One with no listing only ever moves to finished, once its
+ *  last episode has aired: nothing else closes it (Survivor 51 read "on now" a week after its finale). */
 export async function statusesByDate(now: Date): Promise<number> {
   const status = `CASE WHEN premiere_date IS NULL OR premiere_date > $1::date THEN 'upcoming'
                        WHEN finale_date IS NOT NULL AND finale_date < $1::date THEN 'completed' ELSE 'airing' END`;
@@ -146,7 +150,14 @@ export async function statusesByDate(now: Date): Promise<number> {
     `UPDATE show_seasons SET status = ${status}, updated_at = now() WHERE listing_id IS NOT NULL AND status_held_at IS NULL AND status IS DISTINCT FROM ${status}`,
     [now.toISOString().slice(0, 10)]
   );
-  return rowCount ?? 0;
+  const { rows } = await pool.query<{ id: string; premiere: string | null; finale: string | null; last: Date }>(
+    `SELECT ss.id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere, to_char(ss.finale_date, 'YYYY-MM-DD') AS finale, e.air_at AS last
+       FROM show_seasons ss JOIN shows s ON s.id = ss.show_id JOIN season_episodes e ON e.season_id = ss.id AND e.number = ss.episode_count
+      WHERE ss.status = 'airing' AND ss.status_held_at IS NULL AND s.kind IS DISTINCT FROM 'sport' AND e.air_at IS NOT NULL`
+  );
+  const over = rows.filter((r) => seasonStatus({ premiereDate: r.premiere, endDate: r.finale, lastAt: r.last }, now) === "completed").map((r) => r.id);
+  if (over.length) await pool.query("UPDATE show_seasons SET status = 'completed', updated_at = now() WHERE id = ANY($1::uuid[])", [over]);
+  return (rowCount ?? 0) + over.length;
 }
 
 type OurSeason = { id: string; number: number; listingId: number | null; status: string; finale: string | null };
@@ -192,7 +203,10 @@ async function keepSeasons(base: string, now: Date, pace: () => Promise<void>, r
     // Its seasons come from the listings (its newest was made from one): a dated season after it is made too.
     const newest = seasons[seasons.length - 1];
     if (newest.listingId == null) continue;
-    const next = found.seasons.filter((t: TvSeason) => t.number > newest.number && !!t.premiereDate).sort((a, b) => a.number - b.number);
+    // One that's announced with no date yet too, once the one before it is over: it's coming, and its page says so.
+    const next = found.seasons
+      .filter((t: TvSeason) => t.number > newest.number && (!!t.premiereDate || (t.number === newest.number + 1 && newest.status === "completed")))
+      .sort((a, b) => a.number - b.number);
     for (const t of next) {
       await pace();
       const id = await listedSeason(show.id, found.show, t, base, now, null);
@@ -354,6 +368,11 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await pruneSportsCache();
   } catch (e) {
     note("sports cache", e);
+  }
+  try {
+    run.library = (await remindLibrary(now))?.why;
+  } catch (e) {
+    note("the library", e);
   }
   // Where people have been, past its thirty days (visits.ts).
   try {

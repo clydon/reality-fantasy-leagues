@@ -30,6 +30,7 @@ import { answerWords, verdictWords } from "./questions";
 import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason } from "./game-week";
 import { oneGame } from "./this-week";
 import { PriceEnd } from "./price-end";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The sheet family on a game's page and every tab (docs/PLAN-start-a-game-gpt.md U1, "Step 2 brief": the sheet family, once;
 // U0's canvas v58, boards R4 and R6, `make_person_sheet.js` and `make_hybrid.js`). Every name, square, episode, face and number is a
@@ -355,7 +356,7 @@ function NightLevel({ show, seasonId, d, sheet, open, onStep }: { show: ShowData
   const seen = (show.episodes?.episodes ?? []).filter((x) => x.status === "seen").map((x) => x.number).sort((a, b) => a - b);
   const at = seen.indexOf(d.episode);
   const e = show.episodes?.episodes.find((x) => x.number === d.episode && x.status === "seen") ?? null;
-  const season = show.header ? `${show.header.show.name}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null;
+  const season = show.header ? `${show.header.show.name}${seasonTail(show.header)}` : null;
   const step = (dir: 1 | -1) => {
     const to = seen[at + dir];
     if (to !== undefined) onStep(to);

@@ -43,7 +43,7 @@ export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
     .map((s) => ({
       seasonId: s.seasonId,
       name: plain(s.show.name),
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.show.artUrl,
       release: s.release,
       week: s.week ?? [],
@@ -59,7 +59,7 @@ export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
     .map((s) => ({
       seasonId: s.seasonId,
       name: plain(s.show.name),
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.show.artUrl,
       release: s.release,
       week: s.week ?? [],
@@ -82,7 +82,7 @@ export function guidePlans(home: Home, couch: Couch | null): GuidePlan[] {
       id: p.id,
       seasonId: p.seasonId,
       name: p.name,
-      seasonNumber: p.seasonNumber,
+      seasonNumber: p.seasonNumber, seasonCalled: p.seasonCalled,
       artUrl: p.artUrl,
       episode: p.episode,
       how: p.how,

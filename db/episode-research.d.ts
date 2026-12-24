@@ -192,3 +192,8 @@ export function resolveSeasonResearchContext(
   season: number,
   episodeNumber: number
 ): Promise<{ showName: string; season: number; episodeNumber: number; castNames: string[]; called: Record<string, string>; terms: { castaways: string; castaway: string }; format: { id: string; exitMethods: string[] } }>;
+
+/** The questions about each person a rulebook's checklist asks (never the name, the sources or the notes). */
+export function checklistKeys(format: unknown): string[];
+/** An answer about an episode with everything at its "don't know" value, an entry for each person asked about. */
+export function pasteSkeleton(ctx: unknown, bets: unknown[]): Record<string, unknown>;

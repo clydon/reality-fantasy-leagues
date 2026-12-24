@@ -19,8 +19,11 @@ export interface FillFacts {
   scored: boolean;
   /** People in the season's cast. */
   cast: number;
-  /** Games on the season: its cast is theirs (the desk's and whoever runs them), never ours to send. */
+  /** Games on the season: its cast is theirs (the desk's and whoever runs them), never ours to send. Before a season starts, only those with
+   *  somebody in them: one started before anybody was announced is waiting for its people. */
   games: number;
+  /** Days until it starts, for one that hasn't (Infinity: no date yet); null once it has. */
+  startsIn: number | null;
   /** Whoever added it wants the episodes looked up (Add's switch). */
   episodes: boolean;
   /** Aired episodes with no recap yet. */
@@ -28,6 +31,10 @@ export interface FillFacts {
   /** Aired episodes whose results are ours to look up and nobody has asked about (research-asks.ts). */
   resultsMissing: number;
 }
+
+/** Nobody's asked who's in a season that hasn't started until this many days before it does: shows say a few weeks ahead (Drag Race five,
+ *  The Traitors six), and until then there's nobody to find. */
+export const CAST_ASKED_FROM = 45;
 
 /** What a step does now: nothing (it's there, or isn't ours), something quick with no bot, or an ask of our bot. */
 export type StepAction = "skip" | "now" | "bot";
@@ -43,7 +50,7 @@ export function stepAction(step: FillStep, f: FillFacts): StepAction {
   }
   // What scores: once there's a rulebook and it hasn't been priced; a sport plays by its own rules.
   if (step === "scores") return sport || !f.hasRulebook || f.scored ? "skip" : "bot";
-  if (step === "cast") return sport || !f.setUp || f.cast > 0 || f.games > 0 || f.kind === "talk" ? "skip" : "bot";
+  if (step === "cast") return sport || !f.setUp || f.cast > 0 || f.games > 0 || f.kind === "talk" || (f.startsIn !== null && f.startsIn > CAST_ASKED_FROM) ? "skip" : "bot";
   if (!f.episodes) return "skip";
   if (f.recapsMissing > 0) return "bot";
   return f.resultsMissing > 0 ? "now" : "skip";

@@ -18,6 +18,7 @@
 // The prompts and parses are pure (tests/bingo-research.test.js); bingoContext, storeBank and hasBank read and write the database.
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
 const { kindOf, partWord } = require("../src/lib/game/formats/rulebook-schema.js");
 const { rulebookFor } = require("../src/lib/game/formats/blocks/index.js");
@@ -322,7 +323,7 @@ async function blocksOf(pool, seasonId) {
  */
 async function bingoContext(pool, seasonId, episode, { airAt = null, title, note } = {}) {
   const { rows: head } = await pool.query(
-    `SELECT s.name, s.listing, s.castaway_term, ss.season_number, ss.episode_count FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
+    `SELECT s.name, s.listing, s.castaway_term, ss.season_number, ss.called, ss.episode_count FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
   if (!head[0]) throw new Error("Season not found");
@@ -336,7 +337,7 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
     cast: cast.map((c) => c.name),
     called: calledIn(cast),
     showName: askedAs(head[0]),
-    season: head[0].season_number,
+    season: askedSeason(head[0]),
     kind: kindOf(blocks),
     part: partWord(blocks),
     premise: (blocks && blocks.premise) || null,

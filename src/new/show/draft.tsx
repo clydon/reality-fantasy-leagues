@@ -28,6 +28,7 @@ import { crowded, HelpSomeone, TeamRows, WaitingOn } from "./draft-people";
 import { andList } from "@/lib/game/modules";
 import { Segmented } from "../settings/controls";
 import { useCastNames } from "../sports/faces";
+import { CrowdPick, isCrowd } from "./crowd";
 import { Face } from "./parts";
 import { AthleteFace, ShowFace } from "../face/face";
 import { PlayerRow } from "../stats/pick-list";
@@ -37,6 +38,7 @@ import { useGameDrill } from "./game-sheets";
 import { startWord } from "@/lib/sports/make-game";
 import { sportOf } from "@/lib/sports";
 import { backupsOf } from "@/lib/sports/leaders";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
 // Tonight's move card, the dock and the show's ⋯ menu. Casual first: no timer unless the Commissioner sets one, nobody
@@ -159,7 +161,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   // cut), and its chips only what tells them apart.
   const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
-  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
   const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
@@ -258,7 +260,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
 // ---------- shared parts ----------
 
 /** "Survivor 51": the show and its season, for Go to. */
-const showName = (show: ShowData) => `${(show.header?.show.name ?? "the show").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
+const showName = (show: ShowData) => `${(show.header?.show.name ?? "the show").replace(/^The /, "")}${seasonTail(show.header)}`;
 const seatOf = (game: DraftGame, playerId: string | null | undefined): DraftSeat | undefined => game.seats.find((s) => s.playerId === playerId);
 const seatName = (game: DraftGame, playerId: string | null | undefined) => {
   const s = seatOf(game, playerId);
@@ -390,8 +392,24 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
   );
 }
 
+/** The queue's star at a name's end, where a cast is names (crowd.tsx). */
+const RowStar = ({ face, on, onStar }: { face: DraftFace; on: boolean; onStar: () => void }) => (
+  <button type="button" data-star={face.id} aria-pressed={on} aria-label={on ? `Take ${face.name} out of your queue` : `Queue ${face.name}`} onClick={onStar} className="grid size-11 place-items-center">
+    <Star className={`size-[18px] ${on ? "text-chyron-line" : "text-muted-foreground"}`} fill={on ? "currentColor" : "none"} aria-hidden />
+  </button>
+);
+
 /** Who's free, on a show: the wall by tribe (step 5), taken ones only when asked. */
-function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode }) {
+function Wall({ list, tribes, render, aside, crowd }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** A cast too big for faces (crowd.tsx): who's chosen, what a tap does, what's said of each, and the star. */ crowd: { on: string[]; onTap: (c: DraftFace) => void; line?: (c: DraftFace) => string | null; end?: (c: DraftFace) => ReactNode } }) {
+  if (isCrowd(list)) {
+    const of = new Map(list.map((c) => [c.id, c]));
+    return (
+      <div data-draft-wall className="px-4 pb-5 pt-3">
+        {aside && <div className="-mt-2 flex justify-end">{aside}</div>}
+        <CrowdPick people={list.map((c) => ({ id: c.id, name: c.name, line: crowd.line?.(c) ?? (tribes ? (c.tribe?.name ?? null) : null) }))} chosen={crowd.on} say={false} onTap={(id) => crowd.onTap(of.get(id)!)} end={crowd.end ? (id) => crowd.end!(of.get(id)!) : undefined} attrs={(id) => ({ "data-tile": id })} label="Who's free" />
+      </div>
+    );
+  }
   const groups: [string, string | null, DraftFace[]][] = [];
   for (const c of list) {
     const key = tribes ? (c.tribe?.name ?? "") : "";
@@ -925,6 +943,17 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               list={list}
               tribes
               render={tile}
+              crowd={{
+                on: selected ? [selected.id] : [],
+                onTap: tap,
+                line: (c) => (ownerOf(c.id) ? `Taken by ${seatName(game, ownerOf(c.id)!)}` : (c.tribe?.name ?? null)),
+                end: game.you
+                  ? (c) =>
+                      ownerOf(c.id) ? null : (
+                        <RowStar face={c} on={queue.includes(c.id)} onStar={() => void toggle(c.id, c.name)} />
+                      )
+                  : undefined,
+              }}
               aside={
                 game.made > 0 ? (
                   <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
@@ -1340,7 +1369,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
       ) : (
-        <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
+        <Wall list={game.cast} tribes crowd={{ on: shown, onTap: setLooking }} render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
       )}
       <DraftFaceSheet
         seasonId={seasonId}
@@ -1689,7 +1718,7 @@ function ShowAuction({ seasonId, show, game, onSettings, sport }: { seasonId: st
       {done ? null : sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => rows.some((r) => r.castawayId === c.id)} onTap={setLooking} />
       ) : (
-        <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} price={rows.find((r) => r.castawayId === c.id)?.bid} onTap={() => setLooking(c)} />} />
+        <Wall list={game.cast} tribes crowd={{ on: rows.map((x) => x.castawayId), onTap: setLooking, line: (c) => ((b) => (b === undefined ? (c.tribe?.name ?? null) : `$${b}`))(rows.find((x) => x.castawayId === c.id)?.bid) }} render={(c) => <WallTile key={c.id} face={c} price={rows.find((r) => r.castawayId === c.id)?.bid} onTap={() => setLooking(c)} />} />
       )}
 
       <DraftFaceSheet

@@ -30,6 +30,7 @@ import { verbLine } from "../games";
 import { isDanger } from "../hub/plate-rows";
 import { PlaceChip } from "../ui/place-chip";
 import { draftSoonWords, draftWhen } from "../show/draft-words";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold gallery, gallery-bold/, for every start), opened from anywhere signed in
 // with openStartGame:
@@ -160,7 +161,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
 }
 
 /** "Survivor 51". */
-const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(s)}`;
 
 type TeamGame = TeamSchedule["games"][number];
 /** A team's games on now or to come, in order: one held from you is on by the clock. One long past its start that nobody said was over is left out. */
@@ -518,7 +519,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
     if (listed.has(m.leagueId)) continue;
     const s = homeRead?.shows.find((x) => x.show.kind !== "sport" && x.games.some((g) => g.leagueId === m.leagueId));
     if (!s) continue;
-    const b = away.get(s.seasonId) ?? { seasonId: s.seasonId, name: `${s.show.name}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`, artUrl: s.show.artUrl, moves: [] };
+    const b = away.get(s.seasonId) ?? { seasonId: s.seasonId, name: `${s.show.name}${seasonTail(s)}`, artUrl: s.show.artUrl, moves: [] };
     if (!b.moves.some((x) => x.leagueId === m.leagueId)) b.moves.push(m);
     away.set(s.seasonId, b);
   }
@@ -528,7 +529,7 @@ function YourGames({ couchId, games, seasons, now }: { couchId: string; games: J
   const finished = [...new Set(mine.filter((g) => !g.sport && g.seasonId && !listedSeasons.has(g.seasonId)).map((g) => g.seasonId!))].map((id) => {
     const s = homeRead?.shows.find((x) => x.seasonId === id);
     const h = (hub?.games ?? []).find((x) => x.seasonId === id);
-    return { seasonId: id, name: s ? `${s.show.name}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}` : (h?.label ?? "Your show"), artUrl: s ? s.show.backdropUrl || s.show.artUrl : (h?.artUrl ?? null) };
+    return { seasonId: id, name: s ? `${s.show.name}${seasonTail(s)}` : (h?.label ?? "Your show"), artUrl: s ? s.show.backdropUrl || s.show.artUrl : (h?.artUrl ?? null) };
   });
   const shows = [
     ...[...seasons, ...finished].map((x) => {
@@ -837,7 +838,7 @@ function PickShowSheet({ open, couchId, practice, beside = false, onOpenChange }
           <b className="block truncate text-row font-semibold">{s.show.name}</b>
           <small className="block text-detail text-muted-foreground">
             {[
-              s.seasonNumber ? `Season ${s.seasonNumber}` : null,
+              s.seasonNumber ? seasonWord(s) : null,
               !ready ? "Make it a game" : null,
             ]
               .filter(Boolean)

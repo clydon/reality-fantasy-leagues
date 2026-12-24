@@ -40,10 +40,12 @@ import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, t
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
+import { alike } from "./crowd";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
 import { YourNight } from "./your-night";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -422,7 +424,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
     <>
       <Beats
         name={name}
-        season={show.header?.seasonNumber ?? null}
+        season={seasonWord(show.header) || null}
         n={n}
         airAt={airAt}
         // Its games, from the one before it in the run while its own are on the way: they come in where they stand.
@@ -593,7 +595,8 @@ function Beats({
   onEnd,
 }: {
   name: string;
-  season: number | null;
+  /** "Season 51", or what its network calls it. */
+  season: string | null;
   n: number;
   /** When it aired, and the games it covers, for its first card while its answer is on the way. */
   airAt?: string | null;
@@ -708,7 +711,7 @@ function Beats({
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
-              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ?? name} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
@@ -983,7 +986,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
         <Beats
           key={reveals[0].episode}
           name={name}
-          season={show.header?.seasonNumber ?? null}
+          season={seasonWord(show.header) || null}
           n={reveals[0].episode}
           r={paceBeats(reveals, night)}
           airAt={night?.airAt ?? null}
@@ -1005,7 +1008,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
 }
 
 /** The first-time tour's reveal: the last episode you revealed on a show you play, again, or a made-up one. */
-export type TourRevealPlay = { name: string; season: number | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
+export type TourRevealPlay = { name: string; season: string | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
 
 /**
  * The first-time tour's reveal (docs/PLAN-first-time-tour.md version 2), over Home: a replay (POST .../reveal with `replay`, which
@@ -1362,6 +1365,28 @@ function VoteCards({ r }: { r: SeasonReveal }) {
             </div>
           ))}
         </div>
+      </div>
+    );
+  }
+  // A night dozens go (Beast Games): how many, then who, yours first. Fourteen screens of plates say nothing.
+  if (r.out.length > 8) {
+    const how = alike(r.out);
+    const sorted = [...r.out].sort((a, b) => Number(!!b.mine) - Number(!!a.mine) || a.name.localeCompare(b.name));
+    const shown = sorted.length > 32 ? sorted.slice(0, 30) : sorted;
+    return (
+      <div data-out-crowd={r.out.length}>
+        <Kicker>Episode {r.episode}</Kicker>
+        <h2 className="type-caption text-headline italic leading-[.95]">{r.out.length} went home</h2>
+        {how && <p className="mt-1.5 text-body text-muted-foreground">{how}</p>}
+        <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
+          {shown.map((c) => (
+            <li key={c.id} data-out={c.name} className={`min-w-0 text-body-small leading-snug ${c.mine ? "font-extrabold" : "text-foreground/85"}`}>
+              {c.name}
+              {c.mine && <small className="block text-detail font-semibold text-muted-foreground">On your team</small>}
+            </li>
+          ))}
+        </ul>
+        {shown.length < sorted.length && <p className="mt-2 text-body-small text-muted-foreground">And {sorted.length - shown.length} more</p>}
       </div>
     );
   }
@@ -1793,7 +1818,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
 
 /** The card's words: who it's from, the headline, and its line. */
 function cardWords(r: SeasonReveal, show: ShowData, withOut: boolean) {
-  const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
+  const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
   const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, ${show.header?.sportsLeague ? epName(show.words, r.episode, "long") : `Episode ${r.episode}`}`]
     .filter(Boolean)
     .join(" · ");

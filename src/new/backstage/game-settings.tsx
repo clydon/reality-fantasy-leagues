@@ -24,6 +24,7 @@ import { kindOf, spanName } from "@/lib/game/spans";
 import { builtName, byMatchup, sportsTitle } from "@/lib/sports/game-title";
 import { startWord } from "@/lib/sports/make-game";
 import { EndGames, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions, useAfter, useServerUndo, useSettingsWrite } from "./settings";
+import { seasonWord } from "@/lib/game/season-name.js";
 
 // Settings Round 3a (docs/design-round/settings-r3-spec.md, -first-view.md, -shape.md) grew this page into **Manage this game**,
 // the one page a game's runner reaches from the game itself: its jobs, this episode's lock, How it plays, Who's playing, This
@@ -287,7 +288,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const length = sp.from === null ? `When ${sp.phase?.name ?? "its phase"} starts` : sp.endPhase ? `${E} ${sp.from} till ${sp.endPhase.name}${sp.to !== null ? ` · through ${E} ${sp.to}` : ""}` : sp.to === null ? (sp.playoffs ? `${E} ${sp.from} through ${sp.playoffs.final}` : `${E} ${sp.from} to the season's end`) : spanName(sp.from, sp.to, part);
   const L = g.lineup;
   const art = show.header?.show.backdropUrl ?? show.header?.show.artUrl ?? null;
-  const kicker = show.header ? `${(show.header.show.name ?? "").replace(/^The /, "")}${show.header.seasonNumber ? ` · Season ${show.header.seasonNumber}` : ""}` : "";
+  const kicker = show.header ? `${(show.header.show.name ?? "").replace(/^The /, "")}${show.header.seasonNumber ? ` · ${seasonWord(show.header)}` : ""}` : "";
   // A sport's game is titled as its page titles it (lane 6 part 29): kicked by what it's on ("Eagles at Jets · NFL Week 12"), never the
   // team season it's filed under ("Jets, 2026 season"), and named by its kind ("A draft"), never its built name in caps.
   const league = show.header?.sportsLeague ?? null;

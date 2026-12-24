@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Bot, BookOpen, Check, CheckCheck, ChevronRight, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
+import { BookOpen, Bot, Check, CheckCheck, ChevronRight, Download, Flag, LayoutGrid, Play, RotateCcw, Search, Sparkles, Trophy, Tv, User, Users, Zap } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { heardLabel } from "@/lib/early-access";
 import type { EarlyAccessTally } from "@/lib/server/early-access";
@@ -13,6 +13,7 @@ import { Btn, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { deskSend, useAfterDesk, useDesk, type ComingUp, type DeskSettings, type DeskLine, type CouchRow, type FoundItem, type GameRow, type Inbox, type InboxItem, type PeopleList, type PersonRow, type ReportRow, type ShowRow } from "./data";
+import { ImportsPage } from "./imports";
 import { LibraryPage } from "./library";
 import { NewShowFlow } from "./new-show";
 import { CouchPage, FactPage, SeasonPage } from "./pages";
@@ -45,7 +46,7 @@ import { VisitsPage } from "./visits";
 // refused by its own route. People, the library and New show (step 10 part 3) are pages a level down, from Find.
 
 type Tab = "inbox" | "find" | "settings";
-type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall";
+type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches" | "shows" | "ai" | "wall" | "imports";
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
@@ -82,6 +83,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (tab === "shows") return <ShowsPage />;
   if (tab === "ai") return <AiPage />;
   if (tab === "wall") return <WallPage />;
+  if (tab === "imports") return <ImportsPage />;
   if (tab === "new") return <NewShowFlow />;
   return <DeskTabs tab={tab ?? "inbox"} />;
 }
@@ -136,6 +138,7 @@ const TAGS: Record<InboxItem["kind"], [string, "must" | "quiet"]> = {
   show: ["Show", "quiet"],
   catchup: ["Scores", "must"],
   sports: ["Scores", "must"],
+  library: ["Import", "quiet"],
 };
 
 /**
@@ -447,6 +450,7 @@ function FindTab() {
               title="Reports"
               line={b ? <>{b.reports.open ? <Worth>{b.reports.open} open</Worth> : "None open"} · {b.reports.done} done</> : " "}
             />
+            <DeskRow href={paths.deskImports()} data="browse-imports" lead={<IconLead icon={Download} />} title="Imported shows" line="What was brought in whole, what’s coming, and when it’s time for more" />
             <DeskRow href={paths.deskAi()} data="browse-ai" lead={<IconLead icon={Sparkles} />} title="AI use" line="What our AI asks cost, by show and season" />
             <DeskRow href={paths.deskWall()} data="browse-wall" lead={<IconLead icon={LayoutGrid} />} title="The wall" line="Every kind of game, playing on a show you watch" />
           </div>

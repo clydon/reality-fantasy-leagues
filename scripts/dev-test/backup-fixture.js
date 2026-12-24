@@ -385,6 +385,7 @@ async function beside(pool, { one, me, ann, classic, roster, couch, season, book
     [season, ann, couch, book]
   );
   await q(`INSERT INTO season_fills (season_id, started_by, episodes, step) VALUES ($1, $2, false, 'cast')`, [season, ann]);
+  await q(`INSERT INTO library_imports (show_id, season_id, label, tvmaze_id, season_number, hash, made, added) SELECT show_id, id, 'zt: a season', 1, season_number, 'zt', '2026-01-01', '{"called": "zt"}' FROM show_seasons WHERE id = $1`, [season]);
   await q(`INSERT INTO research_asks (season_id, episode_number, asked_by) VALUES ($1, 1, $2)`, [season, ann]);
   await q(`INSERT INTO season_catchups (season_id, step) VALUES ($1, 'episodes')`, [season]);
   await q(`INSERT INTO catchup_episodes (season_id, episode_number, status) VALUES ($1, 1, 'held')`, [season]);

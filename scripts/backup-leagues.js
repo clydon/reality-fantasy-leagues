@@ -221,6 +221,7 @@ const GROUP_SLICES = {
   rulebook_notice_votes: "notice_id IN (SELECT id FROM rulebook_notices WHERE season_id = ANY($S::uuid[]))",
   show_setups: "season_id = ANY($S::uuid[])",
   season_fills: "season_id = ANY($S::uuid[])",
+  library_imports: "season_id = ANY($S::uuid[])",
   research_asks: "season_id = ANY($S::uuid[])",
   season_catchups: "season_id = ANY($S::uuid[])",
   catchup_episodes: "season_id = ANY($S::uuid[])",

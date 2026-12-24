@@ -1,6 +1,7 @@
 import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { whereWords } from "@/lib/sharing";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { leagueName, theLeague } from "@/lib/sports/matchup";
 import { sportsGameName } from "@/lib/sports/play-name";
 import type { Couch, CouchLeague, CouchShow, CouchTeam, Home, HomeShow, OnNow, Space, WatchingNow } from "../data";
@@ -20,7 +21,7 @@ type Season = HomeShow | CouchShow;
 export const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
 
 /** "Survivor 51", "The Traitors 5": the show as people say it, and its season. */
-export const seasonLabel = (s: Pick<Season, "show" | "seasonNumber">) => `${plainName(s.show.name)}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+export const seasonLabel = (s: Pick<Season, "show" | "seasonNumber" | "seasonCalled">) => `${plainName(s.show.name)}${seasonTail(s)}`;
 
 export interface PersonShow {
   seasonId: string;

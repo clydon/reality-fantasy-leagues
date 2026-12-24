@@ -460,7 +460,7 @@ export function ReadyChip({ f }: { f: FillState }) {
   return (
     <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="-my-1.5 -mx-[9px] flex items-center gap-1.5 px-[9px] py-1.5">
       <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />
-      Getting ready · {short}
+      <span className="text-balance text-center leading-tight">Getting ready · {short}</span>
     </button>
   );
 }

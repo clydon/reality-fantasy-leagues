@@ -37,6 +37,7 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { goneHome } from "../show/finish";
 import { useShow } from "../screens/show-space";
 import { useGameDrill } from "../show/game-sheets";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // More on the couch (the mock's refine.js and couchpages.js): rows on the hub, each opening a page pushed over it
 // (?page=), so the back gesture closes it. Real since step 8 (Hub I), from the couch's own games as you may see them
@@ -73,7 +74,7 @@ function storyShows(home: Home | undefined): HomeShow[] {
   const shows = statShows(home).filter((s) => !isSport(s));
   return [...shows.filter(partway), ...shows.filter((s) => !partway(s))];
 }
-const showLabel = (s: HomeShow) => `${s.show.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+const showLabel = (s: HomeShow) => `${s.show.name.replace(/^The /, "")}${seasonTail(s)}`;
 
 /** Where you stand in a table, in words: "You lead the couch", "You're tied 1st with riley", "You're 3rd · 12 back of riley". */
 function standing(rows: RankRow[], me: string): string | null {

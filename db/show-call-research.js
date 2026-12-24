@@ -14,6 +14,7 @@
 // The prompt and parse are pure (tests/show-call-research.test.js); aboutCalls and storeCalls read and write the database.
 const { objectIn } = require("../src/lib/game/game-words/read.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const FactsRun = require("./facts-research.js");
 const { listed, listedNote, whoIs } = require("../src/lib/game/formats/cast-listed.js");
 
@@ -185,7 +186,7 @@ const keyOf = (row) =>
  */
 async function aboutCalls(pool, seasonId, n) {
   const { rows } = await pool.query(
-    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id,
+    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, ss.called AS season_called, er.id AS research_id,
             er.payload->'castaways' AS castaways, er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
             (SELECT json_object_agg(sc.name, sc.goes_by) FROM season_cast sc WHERE sc.season_id = ss.id AND sc.goes_by IS NOT NULL) AS called
@@ -214,7 +215,7 @@ async function aboutCalls(pool, seasonId, n) {
   const asked = castaways.map((c) => c && c.name).filter((x) => typeof x === "string" && x);
   return {
     showName: askedAs(r),
-    season: r.season_number,
+    season: askedSeason({ season_number: r.season_number, called: r.season_called }),
     showId: r.show_id,
     episode: n,
     term: FactsRun.termOf(r),

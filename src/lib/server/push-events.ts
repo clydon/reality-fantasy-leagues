@@ -33,6 +33,7 @@ import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
 import { fixNotice, opinionAnswered, opinionAsked, whatOf, yoursWords, type Names, type SettledFix } from "@/lib/game/fix-words";
 import { someNamed } from "@/lib/game/people-named";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -57,8 +58,8 @@ const DEFAULT_TZ = "America/New_York";
 const episodePage = (seasonId: string, n: number, more = "") => `/show/${seasonId}/episodes?page=ep${n}${more}`;
 
 /** "Survivor 51": a season the way pushes name it. */
-export function seasonLabel(showName: string, seasonNumber: number | null | undefined): string {
-  return `${plain(showName).replace(/^The /, "")}${seasonNumber ? ` ${seasonNumber}` : ""}`;
+export function seasonLabel(r: { show_name: string; season_number: number | null; called: string | null }): string {
+  return `${plain(r.show_name).replace(/^The /, "")}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}`;
 }
 
 interface LeagueSeason {
@@ -74,7 +75,7 @@ interface LeagueSeason {
 /** The season a league plays, as pushes need it (null season: a league not in the catalog, which classic still has). */
 export async function leagueSeason(leagueId: string): Promise<LeagueSeason> {
   const { rows } = await pool.query(
-    `SELECT l.name, l.couch_id, ss.id AS season_id, ss.season_number, ss.air_tz, s.name AS show_name, s.kind
+    `SELECT l.name, l.couch_id, ss.id AS season_id, ss.season_number, ss.called, ss.air_tz, s.name AS show_name, s.kind
        FROM leagues l LEFT JOIN shows s ON s.slug = l.settings->>'showId'
        LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
       WHERE l.id = $1`,
@@ -83,7 +84,7 @@ export async function leagueSeason(leagueId: string): Promise<LeagueSeason> {
   const r = rows[0];
   return {
     seasonId: (r?.season_id as string) ?? null,
-    label: r?.show_name ? seasonLabel(r.show_name, r.season_number) : (r?.name ?? "your league"),
+    label: r?.show_name ? seasonLabel(r) : (r?.name ?? "your league"),
     leagueName: r?.name ?? "your league",
     couchId: (r?.couch_id as string) ?? null,
     airTz: (r?.air_tz as string) || DEFAULT_TZ,
@@ -94,10 +95,10 @@ export async function leagueSeason(leagueId: string): Promise<LeagueSeason> {
 /** A season's label and time zone. */
 export async function seasonInfo(seasonId: string): Promise<{ label: string; airTz: string; showId: string; sport: boolean } | null> {
   const { rows } = await pool.query(
-    "SELECT s.id AS show_id, s.name AS show_name, s.kind, ss.season_number, ss.air_tz FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+    "SELECT s.id AS show_id, s.name AS show_name, s.kind, ss.season_number, ss.called, ss.air_tz FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );
-  return rows[0] ? { label: seasonLabel(rows[0].show_name, rows[0].season_number), airTz: rows[0].air_tz || DEFAULT_TZ, showId: rows[0].show_id, sport: rows[0].kind === "sport" } : null;
+  return rows[0] ? { label: seasonLabel(rows[0]), airTz: rows[0].air_tz || DEFAULT_TZ, showId: rows[0].show_id, sport: rows[0].kind === "sport" } : null;
 }
 
 /** A team's season's game names (sports/game-names.ts), read only for a sport's season; null for a show. */
@@ -189,6 +190,29 @@ export function notifyDraftOpen(leagueId: string, state: LeagueState, actorUserI
   sendLater("draft open", async () => {
     const ls = await leagueSeason(leagueId);
     await sendOpened(pool, state, { id: leagueId, name: ls.leagueName, seasonId: ls.seasonId, sport: ls.sport }, { skip: (_, userId) => userId === actorUserId });
+  });
+}
+
+/** The people of a season that hasn't started are announced: whoever's in a game that was waiting to draft them hears, once, however many of
+ *  their games were ("The queens are announced" / "RuPaul's Drag Race 19 · Outlast can draft now"). Nobody else: the season's page shows them. */
+export function notifyCastIn(seasonId: string, leagueIds: string[]) {
+  sendLater("cast in", async () => {
+    const { rows } = await pool.query(
+      "SELECT s.name AS show_name, s.castaway_term, s.castaway_plural, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND ss.status = 'upcoming'",
+      [seasonId]
+    );
+    if (!rows[0]) return;
+    const { rows: games } = await pool.query<{ id: string; name: string; state: LeagueState }>("SELECT id, name, state FROM leagues WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL ORDER BY created_at", [leagueIds]);
+    const theirs = new Map<string, { id: string; name: string }[]>();
+    for (const g of games) {
+      if (StateLogic.gameOf(g.state).get?.by !== "draft" || StateLogic.isDraftStarted(g.state)) continue;
+      for (const u of await leagueMemberUserIds(g.id)) theirs.set(u, [...(theirs.get(u) ?? []), { id: g.id, name: g.name }]);
+    }
+    const w = showWords({ castaway: rows[0].castaway_term, people: rows[0].castaway_plural });
+    for (const [userId, gs] of theirs) {
+      const names = gs.length > 2 ? `Your ${gs.length} games` : gs.map((g) => g.name).join(" and ");
+      await sendPush(pool, [userId], "gameStarted", { title: `The ${w.people.toLowerCase()} are announced`, body: `${seasonLabel(rows[0])} · ${names} can draft now`, url: "/", next: gs.length === 1 ? `/show/${seasonId}/game/${gs[0].id}` : `/show/${seasonId}/games`, tag: `cast-${seasonId}`, key: `castin:${seasonId}`, seasonId } as Parameters<typeof sendPush>[3], { seasonId });
+    }
   });
 }
 
@@ -1371,11 +1395,11 @@ export function notifyBingoCall(o: { seasonId: string; episode: number; couchId:
 export function notifyResearched(o: { userId: string; seasonId: string; episode: number; askedAt: Date; ok: boolean; found: number | null }) {
   notifyAfter("researchDone", async () => {
     const { rows } = await pool.query(
-      "SELECT s.name AS show_name, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+      "SELECT s.name AS show_name, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
       [o.seasonId]
     );
     if (!rows[0]) return null;
-    const label = seasonLabel(rows[0].show_name, rows[0].season_number);
+    const label = seasonLabel(rows[0]);
     const w = showWords({ castaway: rows[0].castaway_term, people: rows[0].castaway_plural, episode: rows[0].episode_term });
     // The show's short word, number first ("Ep 12", "Game 4"), a team's game by its teams ("KC @ BUF"): a phone cuts the title
     // after a dozen letters or so.
@@ -1398,14 +1422,19 @@ export function notifyResearched(o: { userId: string; seasonId: string; episode:
 
 /** Getting it ready (season-fill.ts): it's done for a show someone added (its rules, cast and the aired episodes), told once, to whoever
  *  added it, in place of a notification an episode. `full`: how many of the `episodes` are in; the rest come in later, by themselves. */
+/** New shows wanted in the library (library/fresh.ts): whoever runs the site. */
+export function notifyLibrary(userIds: string[], m: { title: string; body: string; key: string }) {
+  notifyAfter("researchDone", async () => ({ userIds, message: { title: m.title, body: m.body, next: "/desk/imports", tag: "library", key: m.key } }));
+}
+
 export function notifyReady(o: { userId: string; seasonId: string; episodes: number; full: number }) {
   notifyAfter("researchDone", async () => {
     const { rows } = await pool.query(
-      "SELECT s.name AS show_name, s.episode_term, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+      "SELECT s.name AS show_name, s.episode_term, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
       [o.seasonId]
     );
     if (!rows[0]) return null;
-    const label = seasonLabel(rows[0].show_name, rows[0].season_number);
+    const label = seasonLabel(rows[0]);
     const w = showWords({ episode: rows[0].episode_term });
     const seen = ", each there once you've seen it";
     return {

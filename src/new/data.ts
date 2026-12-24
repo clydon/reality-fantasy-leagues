@@ -198,6 +198,8 @@ export interface GameRef {
 export interface SeasonHeader {
   seasonId: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   seasonName: string | null;
   status: string | null;
   episodeCount: number | null;
@@ -371,7 +373,7 @@ export interface Home {
 
 export interface Space extends SeasonHeader {
   couchId: string | null;
-  you: { following: boolean; private: boolean; seenThrough: number | null; plays?: boolean; keepUp?: KeepUp; seenIt?: number | null; notYet?: number | null; results?: "wait" | "now" | null };
+  you: { following: boolean; private: boolean; seenThrough: number | null; plays?: boolean; keepUp?: KeepUp; seenIt?: number | null; notYet?: number | null; results?: "wait" | "now" | null; watchOnly?: boolean };
   schedule: { release: string; dropAt: string | null; airTz: string; upNext: UpNext | null; latestAired: number } | null;
   games: GameRef[];
   /** `seen`: how far they are, where they share it (step 15 part 3's Where I am); never yours here (that's `you`). */
@@ -2157,7 +2159,7 @@ export const watching = {
   add: (body: ({ listing: number; season?: number } | { name: string }) & { seenThrough?: number; live?: boolean; private?: boolean }) => post<AddedShow>("/api/me/shows", body),
   /** Follow (or stop following) a season here, watch it privately, say where you are, answer the nudge, or how it keeps up.
    *  Kept alive past the page: Not yet and Seen it show at once and save behind (BACKLOG 111). */
-  follow: (seasonId: string, change: { following?: boolean; private?: boolean; seenThrough?: number; nudgeOff?: boolean; keepUp?: KeepUp; notYet?: number; results?: "wait" | "now" | null }) =>
+  follow: (seasonId: string, change: { following?: boolean; private?: boolean; seenThrough?: number; nudgeOff?: boolean; keepUp?: KeepUp; notYet?: number; results?: "wait" | "now" | null; watchOnly?: boolean }) =>
     sendJson<{ seenThrough: number; following: boolean; private: boolean; keepUp: KeepUp; notYet: number | null; results: "wait" | "now" | null }>(`/api/me/follows/${seasonId}`, "PUT", change, { keepalive: true }),
   /** Watch several seasons privately, or openly, in one write (a league's switch: every season of it you're on). */
   hide: (seasons: string[], priv: boolean) => sendJson<{ changed: number }>("/api/me/follows", "PUT", { seasons, private: priv }),

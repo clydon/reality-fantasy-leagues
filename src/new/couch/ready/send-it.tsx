@@ -6,6 +6,7 @@ import { ownName } from "../../games";
 import { paths } from "../../routes";
 import { Btn } from "../../ui/parts";
 import { toast } from "../../ui/toast";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Send it to someone (docs/design-round/first-card-shape.md): a game's link, in the phone's own share sheet, else copied, with the code
 // under it for somebody on the other end of a call. The link is the sender's couch code with the game on it (/join/CODE?game=), so it
@@ -32,7 +33,7 @@ export function SendGame({ couchId, leagueId, show, tone }: { couchId: string | 
   const g = games?.games.find((x) => x.leagueId === leagueId);
   if (!couchId || !g || g.mode === "locked" || g.ended) return null;
   const season = games?.seasons.find((s) => s.seasonId === g.seasonId);
-  return <SendIt tone={tone} what={{ couchId, leagueId, game: ownName(g), show: show ?? (season ? `${season.name.replace(/^The /, "")}${season.seasonNumber ? ` ${season.seasonNumber}` : ""}` : "it") }} />;
+  return <SendIt tone={tone} what={{ couchId, leagueId, game: ownName(g), show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
 }
 
 export function SendIt({ what, tone = "must", label = "Send it to someone", onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; onSent?: () => void }) {

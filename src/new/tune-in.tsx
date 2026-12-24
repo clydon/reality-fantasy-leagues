@@ -9,6 +9,7 @@ import { useCouchForSeason, useHome, useSeasonEpisodes, useSeasonGames, useSpace
 import { clearNav, markNav } from "./nav";
 import { navigating } from "./ui/sheet-history";
 import { fetchPage } from "./ahead";
+import { seasonWord } from "@/lib/game/season-name.js";
 
 // Tune in (the user, 2026-10-30; mocked and approved on a canvas first): going from the hub into a show plays a TV bumper.
 //   1. The tapped card gives, and its art blooms out of it to the whole phone, still the card's own picture; the hub sinks back.
@@ -229,7 +230,7 @@ export function TuneIn() {
   const name = show ? show.show.name.replace(/^The /, "") : "";
   const words = showWords(show?.show.terms, show?.gameNames);
   const line = show
-    ? [show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName, show.upNext ? epName(words, show.upNext.number, "tag") : null, show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null]
+    ? [show.seasonNumber ? seasonWord(show) : show.seasonName, show.upNext ? epName(words, show.upNext.number, "tag") : null, show.upNext?.airAt ? airTime(Date.parse(show.upNext.airAt)) : null]
         .filter(Boolean)
         .join(" · ")
     : "";

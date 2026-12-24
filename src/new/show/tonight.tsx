@@ -47,10 +47,12 @@ import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
+import { comingNow, ComingPage } from "./tonight/coming";
 import { TonightBody, useBodyReads } from "./tonight/body";
 import { useEpisodesAhead } from "./record/ahead";
 import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -88,6 +90,15 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
+  const now = useNow(false);
+  // Not started (tonight/coming.tsx): a page of its own until its first night, when this is it again.
+  if (!sit && comingNow(show, now))
+    return (
+      <>
+        <ComingPage show={show} lab={lab} open={open} />
+        {drill.sheets}
+      </>
+    );
   return (
     <>
       <BingoLink show={show} />
@@ -473,7 +484,7 @@ function FillItIn({ seasonId, show }: { seasonId: string; show: ShowData }) {
         check={checkFull}
         onUse={async (answer, opts) => thanks(await backstage.paste(seasonId, couchId, { episode: n, kind: "full", answer, ...opts }))}
         onTapped={thanks}
-        seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
+        seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
       />
     </section>
   );

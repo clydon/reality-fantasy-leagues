@@ -12,6 +12,7 @@ import { signupMode, waitingCount } from "./way-in";
 import { SIGNUP_MODES, type SignupMode } from "@/lib/signups";
 import { previewSwitch, previewUsage, type PreviewMonth, type PreviewSwitch } from "./previews";
 import { shareNow } from "./preview-allowance";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // The admin's desk (docs/PLAN-new-design.md step 6b part 2; the mock's community.js admin): results settle by
 // community, and the admin is the exception desk. Three tabs from the profile menu: Inbox (desk-inbox.ts: only what needs
@@ -123,7 +124,7 @@ export async function newCouchesAnyone(db: Db = pool): Promise<boolean> {
 
 export async function deskSettings(): Promise<DeskSettings> {
   const { rows: live } = await pool.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name,
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name,
             (SELECT count(*)::int FROM leagues l WHERE l.deleted_at IS NULL AND l.settings ? 'rulebook'
                 AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text) AS games
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -378,7 +379,7 @@ export const settingsLines = async () =>
 // ---------- shared by the Inbox (desk-inbox.ts) and Find ----------
 
 /** A season's name, as SQL over `show_seasons ss` joined to `shows s`. */
-export const SEASON_NAME = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
+export const SEASON_NAME = SEASON_NAME_SQL;
 const seasonName = SEASON_NAME;
 /** League `l` has people playing it and nobody running it (no Commissioner, no site admin among them). */
 export const STRANDED = `EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id)

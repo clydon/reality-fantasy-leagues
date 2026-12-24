@@ -33,6 +33,7 @@ import { plansLately, type PlanHow } from "./watch-plans";
 import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
 import { watchingNow, type WatchingNow } from "./watching-now";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The hub's couch, for More on the couch, your profile's numbers and the feed (docs/PLAN-new-design.md step 8; GET
 // /api/couches/[id]/hub): every game the couch plays, read as you may see it, turned into head to head, the trophy
@@ -703,7 +704,7 @@ async function feedFor(
   const headers = new Map([...heads, ...[...on].flatMap(([id, x]) => (x.header ? [[id, x.header] as const] : []))]);
   const label = (seasonId: string) => {
     const h = headers.get(seasonId);
-    return h ? `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}` : "";
+    return h ? `${h.show.name.replace(/^The /, "")}${seasonTail(h)}` : "";
   };
   const items: FeedItem[] = [];
   const shown = open.filter((m) => !m.held);
@@ -761,7 +762,7 @@ async function feedFor(
       name: (p.userId && member.get(p.userId)) || "",
       at: p.at,
       seasonId: p.seasonId,
-      label: `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+      label: `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`,
       episode: p.episode,
       how: p.how,
       startsAt: p.startsAt,
@@ -780,7 +781,7 @@ async function feedFor(
       name: member.get(c.user_id) ?? "",
       at: new Date(c.at).toISOString(),
       seasonId: c.season_id,
-      label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+      label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`,
       episode: c.episode,
     });
   }
@@ -795,7 +796,7 @@ async function feedFor(
       name: member.get(w.user_id) ?? "",
       at: new Date(w.created_at).toISOString(),
       seasonId: w.season_id,
-      label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+      label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`,
     });
   }
   return { feed: items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, FEED_SIZE), talk };

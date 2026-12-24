@@ -15,6 +15,7 @@ import { useWakeLock } from "../ui/keep-awake";
 import { called } from "@/lib/game/cast-name.js";
 import { AskAiSheet, BetaChip, checkFull, checkQuick, priceOf } from "./ask-ai";
 import { Corrections, CouchFlags, FillState, QuestionCard } from "./community";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Backstage › Results (the mock's backstage.js bsResults with refine.js's 5B and bot.js's ways, docs/PLAN-new-design.md
 // step 5), for whoever runs a game here. Two passes over one episode, both through Ask an AI (copy and paste, free):
@@ -44,7 +45,7 @@ export function ResultsPage({ seasonId, show }: { seasonId: string; show: ShowDa
   const [guard, setGuard] = useState<Guard | null>(null);
   const refresh = useAfterResults();
   const ways = useWays(seasonId, couchId);
-  const seasonName = show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season";
+  const seasonName = show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season";
   // A One tap that finishes after its sheet was closed: when it leaves the running list, the results it sent are read.
   const runningIds = (ways.data?.running ?? []).map((r) => r.id).join();
   const wasRunning = useRef(runningIds);

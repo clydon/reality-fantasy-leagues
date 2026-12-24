@@ -29,6 +29,7 @@ import { seasonMarks } from "@/lib/server/marks";
 import { ASK_COLUMNS } from "@/lib/server/watch-ask";
 import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
 import { leagueOf } from "@/new/couch/where";
 
@@ -373,7 +374,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         .filter((h) => !!h)
         .sort((a, b) => (b.premiereDate ?? "").localeCompare(a.premiereDate ?? ""))
         // (A sport's with its league, one row on the couch's sheet however many teams' seasons its games are on: couch/where.ts playedRows.)
-        .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`, status: h.status, ...((league) => (league ? { league } : {}))(leagueOf(h)) })),
+        .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`, status: h.status, ...((league) => (league ? { league } : {}))(leagueOf(h)) })),
     })),
     shows,
     // The couches' shows you don't follow (step 10's The couch is watching): who watches each is in the couch's members.

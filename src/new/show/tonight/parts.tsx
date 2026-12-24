@@ -24,7 +24,7 @@ export function useShowField(show: ShowData) {
 }
 
 /** The show's art behind a block, washed toward the ground as DESIGN.md says (.28, .58, .88, solid), so the type over it holds. */
-export function ArtField({ show, className = "", wash = "default", children, position }: { show: ShowData; className?: string; wash?: "default" | "low" | "side"; children?: ReactNode; position?: string }) {
+export function ArtField({ show, className = "", wash = "default", children, position }: { show: ShowData; className?: string; wash?: "default" | "low" | "side" | "title"; children?: ReactNode; position?: string }) {
   const h = show.header!;
   const field = useShowField(show);
   const art = h.show.backdropUrl || h.show.artUrl;
@@ -32,6 +32,8 @@ export function ArtField({ show, className = "", wash = "default", children, pos
     default: `linear-gradient(180deg, rgba(11,14,21,.28) 0%, rgba(11,14,21,.58) 45%, rgba(11,14,21,.88) 78%, var(--background) 100%)`,
     low: `linear-gradient(180deg, rgba(11,14,21,.1) 0%, rgba(11,14,21,.2) 40%, rgba(11,14,21,.82) 80%, var(--background) 100%)`,
     // (The top's own shade: the bar's title and your mark's line stay legible over a bright sky, past the side wash's end.)
+    // Type at the top (the bar's title) and at the foot over any art, a white poster's included, the art itself plain between them.
+    title: `linear-gradient(180deg, rgba(11,14,21,.62) 0%, rgba(11,14,21,.2) 34%, rgba(11,14,21,.45) 58%, rgba(11,14,21,.86) 86%, var(--background) 100%)`,
     side: `linear-gradient(180deg, rgba(11,14,21,.5) 0%, transparent 34%), linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
   };
   return (

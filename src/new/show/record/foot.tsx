@@ -28,6 +28,7 @@ import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
 import type { Ctx } from "./pieces";
 import { movesIn, playsWaivers, WaiverEpisodeRow } from "../waivers";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 function FootRow({ icon: Icon, small, children, ...rest }: { icon: typeof Play; small?: string | null; children: ReactNode } & ComponentProps<"button">) {
   return (
@@ -129,7 +130,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
       {plays && (
         <div className="px-4">
           <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
-          <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name} ${show.header!.seasonNumber ?? ""}`.trim()} />
+          <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name}${seasonTail(show.header)}`} />
         </div>
       )}
       <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react"
 import type { GameView } from "@/lib/game/game-view";
 import { ordered, type Receipt, type ReceiptGroup, type ReceiptLine, type ReceiptPerson, type ScoringMoment, type ScoringRead } from "@/lib/game/scoring-page";
 import { folded, moreWords, noteWords, pts, whyWords } from "@/lib/game/scoring-words";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { epName } from "@/lib/game/show-words";
 import { useGameScoring } from "../data";
 import { NavLink } from "../nav";
@@ -39,7 +40,7 @@ export function ScoringPage({ show, games, art }: { show: ShowData; games: GameV
   const asked = params.get("game");
   const g = games.find((x) => x.leagueId === asked) ?? games.find(hasScoring) ?? games[0];
   const ep = Number(params.get("ep")) || null;
-  const name = [(show.header?.show.name ?? "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
+  const name = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
   return (
     <PushedPage
       open={page.open}

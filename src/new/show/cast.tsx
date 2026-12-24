@@ -27,6 +27,7 @@ import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
 import { keepView, readView, sideKey, useSeat, type CastView } from "./every/pieces";
 import { useOpenReveal } from "./reveal";
+import { Crowd, isCrowd } from "./crowd";
 import { markWords } from "./tonight/words";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
@@ -405,6 +406,9 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
               <b className="type-caption text-[19px] leading-none">{name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>
+            {isCrowd(list) ? (
+              <Crowd people={list} first={60} onOpen={bare ? undefined : onTap} line={(c) => [mainValue(c.props, d.properties) ?? c.position ?? null, goneHome(c) ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ") || null} label={`All ${list.length}`} />
+            ) : (
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
               {list.map((c) => {
                 const out = goneHome(c);
@@ -436,6 +440,7 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                 );
               })}
             </div>
+            )}
           </div>
         ))}
     </div>

@@ -3431,6 +3431,32 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **801** Starting late in a game that's in stages (the show's next season's rules, a new draft at the merge): `/api/leagues/[id]/late-join` still says which stages you can start in and
   puts you in, and no screen asks it since December 23. So does starting from an episode in the middle: the couch's page offers the next one, or catching up from the game's first. No game on production is in stages yet (Dec 22). [S]
 
+### The show library (2026-12-23, branch `show-library`; 770 to 779; [PLAN-show-library.md](PLAN-show-library.md))
+- **771. A votes-twice episode and an exit nobody can explain.** Big Brother's double eviction: somebody who voted twice in one episode can't be written down. "Left, but how isn't
+  known" can't be said by a reader, so those people have no exit at all. Both are in how an episode's answer is kept.
+- **772. A crowd that leaves unnamed** (Beast Games 3: one night's exits, most of them named nowhere). A file can't say "and others we can't name", so the site would give too few and offer people
+  who've gone. The season is held until it can: [PLAN-returns.md](PLAN-returns.md), its last part. (A cast of 196 itself is done, 2026-12-23: names wherever people are read or chosen, with a field to
+  find one. Left: a game's page before its draft still lists all 196 under it, a row each.)
+- **773. "Who was picked first" where one is picked.** A segment that picks one person (`picks: 1`) still asks who was picked first. Harmless in what scores; a question
+  readers answer for nothing.
+- **774. A finale one person decides** has no choice of its own in a rulebook's `finale` (The Bachelor): the nearest is written in, with a line in `leftOut`.
+- **775. The Masked Singer's cast** is costumes: the cast question's `known` names are the panel, and its readers had to be told to leave them out.
+- **776. A long season's import.** Big Brother 28 (36 episodes, 246 results) takes 19 s with the database beside it, against Hell's Kitchen's 8; not timed with it 16 ms away, where 384
+  results take 99 s. Results are written one at a time by the code an
+  answer from our bot goes through; writing an episode's together would cut most of it.
+- **777. A coming season's picture** can be years old, with somebody in it who isn't: TMDB's first wide picture of the show. The library's files are chosen by hand
+  (`library.js set --backdrop=`); a show somebody adds by themselves still takes the first. The daily art sweep (`fillShowArt`) may fill a blank one again: check that before relying on it.
+
+- **778. Somebody who leaves, comes back and leaves again** is out from the first time in every game: the engine keeps one exit a person. What they do after it's read and scores, but they can't be picked
+  again, and **one who comes back and wins isn't the winner**. What the engine needs, what to settle with the user first and in what order: [PLAN-returns.md](PLAN-returns.md). In the library it's The Circle 8, Love Island USA 8,
+  Beast Games 3 and All Stars 11; no season on the site has such a rulebook today.
+- **779. A cast in the order they went out** says who went when. The library's are in order of name now where a season's begun (`library.js take cast`); the live site's own seasons,
+  whose casts our bot found, haven't been looked at.
+- **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** What it needs is built and its file is made (2026-12-24). Left: putting it on the site, steps 5 to 7 of
+  [PLAN-teams-of-two.md](PLAN-teams-of-two.md), on the user's word, with the library's second batch. [XS · cast]
+- **904** done (2026-12-24, branch `library-next`): every question our bot asks says a season as people do ("season 5" for January's Traitors, 6 in the listings), and what it's filed by stays the listing's number.
+  `scripts/dev-test/season-asked.js` builds all twelve on a copy. Has to be live before January 14, 2027.
+
 ### Sports
 
 **547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,

@@ -20,6 +20,7 @@ import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesShee
 import { catchingUpIn, movedIn } from "./pace-plate";
 import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
+import { CrowdPick, isCrowd } from "./crowd";
 import { dueTitle } from "@/lib/game/due-words.js";
 import { Face, IconBox } from "./parts";
 import { WhoMark } from "../face/card";
@@ -1833,6 +1834,18 @@ function PageFaces({ seasonId, g, choices, blocked, chosen, second = null, onTap
     else groups.push({ name, colour: c.tribe?.colour ?? null, cast: [c] });
   }
   const headed = groups.length > 1;
+  if (isCrowd(choices))
+    return (
+      <div data-page-faces>
+        <CrowdPick
+          people={choices.map((c) => ({ id: c.id, name: c.name, line: second === c.id ? "Also stays" : chosen.includes(c.id) ? "Your pick" : headed ? (c.tribe?.name ?? null) : null, off: blocked.has(c.id) ? `Used Ep ${blocked.get(c.id)!.episode}` : null }))}
+          chosen={second ? [...chosen, second] : chosen}
+          onTap={onTap}
+          attrs={(id, name) => ({ "data-pick": id, "data-answer-face": id, "data-answer-name": name })}
+          label="Your pick"
+        />
+      </div>
+    );
   return (
     <div data-page-faces className="grid gap-3">
       {groups.map((grp) => (

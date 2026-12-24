@@ -12,6 +12,7 @@ import { useCameFromAddress, useNav } from "../../nav";
 import { isShowTab, paths } from "../../routes";
 import { FitLine } from "../../ui/fit-line";
 import { tabLabel } from "../../ui/show-bar";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 /** What every page of it reads. */
 export interface Ctx {
@@ -29,7 +30,7 @@ export interface Ctx {
 }
 export const press = "nd-press text-left";
 
-export const season = (show: ShowData) => `${show.header!.show.name.replace(/^ZT\s+/, "")}${show.header!.seasonNumber ? ` ${show.header!.seasonNumber}` : ""}`;
+export const season = (show: ShowData) => `${show.header!.show.name.replace(/^ZT\s+/, "")}${seasonTail(show.header!)}`;
 
 // ---------- colour ----------
 

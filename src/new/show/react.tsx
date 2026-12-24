@@ -9,6 +9,7 @@ import { GifPicker } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import type { Gif } from "@/lib/game/watch-along";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // React with a GIF (docs/PLAN-gif-reactions.md; the user, 2026-11-01, in place of Rate it's stars, shelved that day), opened from
 // anywhere signed in with openGif: "How was Episode 5?", the GIF picker (anything you search for, KLIPY's: ui/gif-sheet.tsx), a
@@ -73,7 +74,7 @@ export function EpisodeGifSheets() {
 
 /** "Survivor 51": the show as the episode sheets name it (this one, Call it, bingo, polls). */
 export const showLabel = (show: ShowData) =>
-  show.header ? `${show.header.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : "";
+  show.header ? `${show.header.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(show.header)}` : "";
 
 // ---------- the sheet ----------
 

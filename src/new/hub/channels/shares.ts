@@ -85,6 +85,9 @@ const across = (line: string, p: Phone) => wide(p) / (line.length * 0.47);
 /** How tall a name stands, near enough. */
 export const tallOf = ({ the, lines, max }: Named, p: Phone) => (the ? THE : 0) + lines.reduce((t, l) => t + Math.min(max, across(l, p)) * LINE, 0);
 
+/** Whether a name is so much smaller than it would be on a tall phone that it stops short of the middle, where the person stands: in front of it, they'd hide how it ends. */
+export const stopsShort = (n: Named, p: Phone) => tallOf({ ...n, the: null }, p) < 0.72 * tallOf({ ...n, the: null, max: 118 }, p);
+
 /** A name in `most` px, its letters no larger than `max` (on one line, on two). Where that's too little for two lines it's on one, if that has its letters larger; and
  *  its small "The" comes down beside it where standing over it would cost it a fifth of its size. */
 function set(name: Pick<Named, "the" | "lines">, max: [number, number], most: number, p: Phone): Named {

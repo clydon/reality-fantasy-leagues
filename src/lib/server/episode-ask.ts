@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { askedAs } from "@/lib/game/show-asked.js";
+import { askedSeason } from "@/lib/game/season-name.js";
 import { researchFromPaste, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { buildQuestion, makeBook, planParts, toPayload, mendAddress } from "@/lib/game/formats/answer-codes.js";
 import { calledIn, type Called } from "@/lib/game/formats/cast-listed.js";
@@ -93,6 +94,8 @@ interface Season {
   /** Its name as ChatGPT is asked about it: with its country (show-asked.js). */
   askedAs: string;
   number: number;
+  /** Its number, or its name in quotes, as people say it (season-name.js). */
+  asked: number | string;
   kind: string;
   ready: boolean;
 }
@@ -100,12 +103,12 @@ interface Season {
 async function seasonOf(seasonId: string): Promise<Season> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const { rows } = await pool.query(
-    "SELECT ss.id, s.id AS show_id, s.slug, s.name, s.listing, ss.season_number, s.kind, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
+    "SELECT ss.id, s.id AS show_id, s.slug, s.name, s.listing, ss.season_number, ss.called, s.kind, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );
   const r = rows[0];
   if (!r) throw new HttpError(404, "Season not found");
-  return { id: r.id, showId: r.show_id, slug: r.slug, name: r.name, askedAs: askedAs(r as { name: string }), number: r.season_number, kind: r.kind, ready: r.ready };
+  return { id: r.id, showId: r.show_id, slug: r.slug, name: r.name, askedAs: askedAs(r as { name: string }), number: r.season_number, asked: askedSeason({ season_number: r.season_number, called: r.called }), kind: r.kind, ready: r.ready };
 }
 
 /** How far an episode's results are, from what's been sent for it: a moment someone added isn't all of them (season-decisions.ts, the same of a game's). */
@@ -300,7 +303,7 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
     show: s.season.askedAs,
     cast: book.questions.length ? [] : who.map((c) => c.name).slice(0, 40),
     called: ctx?.called ?? calledIn(who),
-    season: s.season.number,
+    season: s.season.asked,
     episode: s.n,
     origin: `${origin}/r`,
     pages: pagesFor(show, { season: s.season.number, episode: s.n }),

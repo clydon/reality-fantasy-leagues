@@ -9,6 +9,7 @@ import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, type SeasonSchedule 
 import { followsOf, games, seasonHeaders, type SeasonHeader } from "./show-space";
 import { sportsGameNames } from "./sports/game-names";
 import { epName } from "@/lib/game/show-words";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Planned nights (docs/PLAN-new-design.md step 11 part 3; the mock's watching.js inviteWatch and streaming.js plans;
 // db/migrations/0127): someone on a couch plans a watch along for an episode, the live airing or a shared start at a time
@@ -46,6 +47,8 @@ export interface WatchPlan {
   /** The show as people say it ("The Traitors"), its season and art, for a guide card of its own. */
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   /** "Traitors 5". */
   label: string;
@@ -102,7 +105,7 @@ const MAX_AHEAD_MS = 60 * 24 * 3600 * 1000;
 const EPISODES_OFFERED = 6;
 
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
-const labelOf = (h: SeasonHeader) => `${plain(h.show.name).replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+const labelOf = (h: SeasonHeader) => `${plain(h.show.name).replace(/^The /, "")}${seasonTail(h)}`;
 const nameOf = (user: SessionUser) => personName(user);
 
 /** When a plan starts and ends: the live airing follows the episode's air time if the schedule moves; a shared start is its own. */
@@ -182,6 +185,7 @@ async function plansOf(viewerId: string, rows: PlanRow[], now: Date, known: Know
       showId: h.show.id,
       name: plain(h.show.name),
       seasonNumber: h.seasonNumber ?? null,
+      seasonCalled: h.seasonCalled ?? null,
       artUrl: h.show.artUrl,
       label: labelOf(h),
       release: h.release,

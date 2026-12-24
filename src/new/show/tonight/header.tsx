@@ -19,6 +19,7 @@ import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
 import { facesShown } from "@/lib/game/people-named";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 const NO_TITLES: Record<number, string> = {};
 
@@ -65,7 +66,7 @@ export function TonightHeader({
   const { play } = useLook();
   const h = show.header!;
   const a = lab ? answerFor(show, lab, now) : null;
-  const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const title = `${h.show.name.replace(/^ZT\s+/, "")}${seasonTail(h)}`;
   return (
     // The art's room: at least the phone's height less Due, the one action and the tab bar (so on a tall phone the first view ends at
     // the one action, the art filling the rest), never less than its content (fix 1: on a short phone the art band is its content,

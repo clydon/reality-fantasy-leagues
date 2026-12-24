@@ -51,6 +51,7 @@ const { z } = require("zod");
 const { termsFor } = require("./wiki-sync.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/game/formats/cast-listed.js");
 // The show's game rules (docs/PLAN-show-formats.md): what the checklist asks, which contradictions to
 // flag, and which answers become which results are the format's. The run, the providers, the
@@ -73,6 +74,7 @@ const EpisodeFacts = require("../src/lib/game/formats/episode-facts.js");
 const Timeline = require("../src/lib/game/formats/format-timeline.js");
 const FormatTimelines = require("./format-timeline.js");
 const { researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
+const { comebackFromLeft } = require("../src/lib/game/formats/rulebook-roster.js");
 
 // ---------- the checklist ----------
 // Deliberately three-valued. `unknown` is not a failure state, it is the honest answer when the
@@ -480,7 +482,7 @@ const BetAnswers = z
 // Provider-neutral on purpose: it says "search" and never names a tool, because the three providers
 // expose search as three different mechanisms (a server tool, a grounding flag, a search parameter)
 // and none of them needs to be told what its own search is called.
-function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
+function buildPrompt({ showName, season, seasonAsked = season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
   // The season's word for its groups when the timeline says it (F3 part 2: the context's), else the show's own.
   const group = String(groupWord || terms.tribe || "tribe").toLowerCase();
   const groupOf = (n) => (format.hasGroups && castGroups[n] ? castGroups[n] : null);
@@ -508,7 +510,7 @@ function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, 
   ].join("\n");
 
   const user = [
-    `${showName} season ${season}, episode ${episodeNumber}.`,
+    `${showName} season ${seasonAsked}, episode ${episodeNumber}.`,
     "",
     `Research what happened in this episode and fill in the checklist for each of these ${castNames.length} ${terms.castaways}:`,
     "",
@@ -1598,7 +1600,7 @@ async function catalogEntry(pool, showSlug, season, label) {
   const { rows } = await pool.query(
     `SELECT s.id AS show_id, s.name AS show_name, s.listing, s.castaway_term, s.tribe_term,
             s.research_domains, s.wiki_api_url, s.format,
-            ss.id AS season_id, ss.name AS season_name
+            ss.id AS season_id, ss.name AS season_name, ss.called AS season_called
        FROM shows s LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number = $2
       WHERE s.slug = $1`,
     [showSlug, season]
@@ -1617,6 +1619,9 @@ async function catalogEntry(pool, showSlug, season, label) {
   const asking = await Rulebooks.seasonResearchRulebook(pool, rows[0].season_id, { formatId: rows[0].format });
   rows[0].rulebook_format = asking.format;
   rows[0].rulebook_asking = asking.rulebook;
+  // People who left can come back into it, by the rulebook that asks: nobody's dropped from the questions once they've gone (stillInGame).
+  const { rows: rb } = asking.format ? await pool.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [rows[0].season_id]) : { rows: [] };
+  rows[0].comes_back = comebackFromLeft(rb[0] && rb[0].blocks);
   // ...and the season's approved rule changes, which contextFrom layers on by episode.
   rows[0].rule_changes = await SeasonRuleChanges.approvedChanges(pool, rows[0].season_id);
   return rows[0];
@@ -1684,7 +1689,10 @@ function domainsFor(entry) {
 // research stored whole (the catch-up's answers aren't, nor what's entered by hand), who its accepted
 // results say left: The Traitors 5's last two episodes would have asked about three people who'd gone
 // (2026-12-22) -- matched by name the same forgiving way everything else here matches names.
-async function stillInGame(pool, showId, season, episodeNumber, castNames, called = {}) {
+// Where the show brings back people who left (`comesBack`: a second chance, a viewers' vote), everyone's still asked about, as
+// formats/rulebook-roster.js whoToAsk has it: whatever they did once they were back was lost (Love Island USA 8, 2026-12-23).
+async function stillInGame(pool, showId, season, episodeNumber, castNames, called = {}, comesBack = false) {
+  if (comesBack) return { active: castNames, skipped: [] };
   const gone = new Set();
   const { rows: ext } = await pool.query(
     "SELECT payload FROM wiki_extractions WHERE show_id=$1 AND season_number=$2 AND kind='episodes'",
@@ -1742,6 +1750,8 @@ function contextFrom(entry, showSlug, season, episodeNumber, castNames, called, 
     showSlug,
     showName: askedAs({ name: entry.show_name, listing: entry.listing }),
     season: Number(season),
+    // How the question says it: what people call the season, which isn't always the number it's filed by.
+    seasonAsked: askedSeason({ season_number: Number(season), called: entry.season_called }),
     seasonId: entry.season_id || null,
     seasonName: entry.season_name || null,
     episodeNumber,
@@ -1769,7 +1779,7 @@ async function resolveSeasonResearchContext(pool, showSlug, season, episodeNumbe
         "the checklist is one question per person, so it needs the list of people."
     );
   }
-  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called);
+  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called, entry.comes_back);
   const [castGroups, timeline] = await Promise.all([
     groupsGoingInto(pool, entry.season_id, episodeNumber),
     FormatTimelines.seasonFormatTimeline(pool, { showId: entry.show_id, season, cast: castNames, before: episodeNumber }),
@@ -1850,7 +1860,7 @@ async function resolveResearchContext(pool, leagueId, episodeNumber) {
         "cast in Admin > Shows & Seasons first, or enter the cast in the league."
     );
   }
-  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called);
+  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called, entry.comes_back);
   const [castGroups, timeline] = await Promise.all([
     groupsGoingInto(pool, entry.season_id, episodeNumber, castFrom === "league" ? league : null),
     FormatTimelines.seasonFormatTimeline(pool, { showId: entry.show_id, season, cast: castNames, before: episodeNumber }),

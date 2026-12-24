@@ -20,6 +20,8 @@ export interface GuideShow {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   release?: "weekly" | "nightly" | "binge";
   /** Its episodes airing around this week (the home read's `week`): when each starts and how long it runs. */
@@ -42,6 +44,8 @@ export interface GuidePlan {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   episode: number;
   how: "live" | "start";
@@ -59,6 +63,8 @@ export interface GuideCard {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   tie: GuideTie;
   faces: GuideFace[];
@@ -144,6 +150,7 @@ export function guideCards(shows: GuideShow[], now: number): GuideCard[] {
         seasonId: s.seasonId,
         name: s.names?.[numbers[0]]?.name ?? s.name,
         seasonNumber: s.names ? null : s.seasonNumber,
+        seasonCalled: s.names ? null : s.seasonCalled,
         line: s.names?.[numbers[0]]?.line ?? null,
         artUrl: s.artUrl,
         tie: s.tie,
@@ -181,7 +188,7 @@ export function withPlans(cards: GuideCard[], plans: GuidePlan[], now: number, s
       key: `plan:${p.id}`,
       seasonId: p.seasonId,
       name: p.name,
-      seasonNumber: p.seasonNumber,
+      seasonNumber: p.seasonNumber, seasonCalled: p.seasonCalled,
       artUrl: p.artUrl,
       tie: s?.tie ?? "couch",
       faces: p.faces,

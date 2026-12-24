@@ -198,4 +198,4 @@ export const DEFAULT_EPISODE_MINUTES: number;
 /** A trivia run waits at least this long (minutes) after its episode ends. */
 export const TRIVIA_AFTER_END: number;
 /** The schedule check's question: when the next episode airs, and how long it runs. */
-export function buildSchedulePrompt(showName: string, season: number, episode: number, airedAt: Date | null, tz: string): string;
+export function buildSchedulePrompt(showName: string, season: number | string, episode: number, airedAt: Date | null, tz: string): string;
