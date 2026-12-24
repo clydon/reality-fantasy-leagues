@@ -16,7 +16,7 @@ import { recapQuestion } from "../episode-recaps";
 import { seasonListing, showCast, showListing } from "../listings";
 import { makePrompt } from "../make-game";
 import { castFromListing } from "@/lib/game/make-game";
-import { artChoices, castAnchor, charactersOf, fillSeasonArt, fillShowArt } from "../show-art";
+import { artChoices, castAnchor, castPhotosFor, charactersOf, fillSeasonArt, fillShowArt } from "../show-art";
 import { layDown, putEpisode, type Laid } from "./import";
 import { inOneTx } from "./one-tx";
 
@@ -370,4 +370,12 @@ export const creditsOf = (file: SeasonFile) =>
     const at = await bare(db, file);
     if (file.show.tmdb) await db.query("UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2) WHERE id = $1", [at.showId, file.show.tmdb]);
     return (await castAnchor(at.seasonId)).credits;
+  }, never);
+
+/** A photo for each of these people, looked for as the site looks: this season's credits, then the whole show's (somebody on five seasons is credited in one). */
+export const photosOf = (file: SeasonFile, names: string[]) =>
+  inOneTx(async (db) => {
+    const at = await bare(db, file);
+    if (file.show.tmdb) await db.query("UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2) WHERE id = $1", [at.showId, file.show.tmdb]);
+    return castPhotosFor(at.seasonId, names);
   }, never);

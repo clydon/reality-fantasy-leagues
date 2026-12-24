@@ -18,6 +18,8 @@
 //   node scripts/library.js art <name>                         every wide picture of the show; then set <name> --backdrop=<one of them>
 //   node scripts/library.js survivor <n>                     a back season of Survivor whole, by program and with no reader (docs/PLAN-back-seasons.md);
 //                                                              what no source could say, by moment
+//   node scripts/library.js challenge <n|AS5|USA2|WC>          a back season of The Challenge as far as its two wikis go (docs/SURVEY-challenge.md): who's in it,
+//                                                              and what happened beside it in facts.json. No rules yet
 //   node scripts/library.js list                               every file, and how far it is
 //   node scripts/library.js front                              what the front page is made from (docs/FRONT-SHOWS.md): <library>/front/seasons.json, each
 //                                                              season's dates by its own episodes, and casts.json, who's in it with a photo each
@@ -230,6 +232,33 @@ const commands = {
       console.log(`  to one reader: ${write(key, "gaps.txt", require("./survivor-season.js").gapsQuestion(f, out.how, ask[0]?.text ?? ""))}, its answer to ${gapsAt}`);
     }
     if (wrong.length || out.read.open.length) process.exitCode = 1;
+  },
+
+  /**
+   * A back season of The Challenge as far as its wikis go (scripts/challenge-season.js): its cast, its episodes, and what happened beside the file, in
+   * facts.json. No rules, so it can't go in yet. Counts only, never a name with what happened to them.
+   */
+  async challenge() {
+    const C = require("./challenge-season.js");
+    const [tv, n] = C.listed(name);
+    const M = make();
+    const key = { 2100: "the-challenge", 54162: "the-challenge-all-stars", 60545: "the-challenge-usa", 67255: "the-challenge-world-championship" }[tv] + `-${n}`;
+    if (!fs.existsSync(fileOf(key)) || process.argv.includes("--again")) save(key, await M.begin(tv, n));
+    const { matchCredit } = server()(path.join(ROOT, "src/lib/game/show-art.ts"));
+    const out = await C.build(load(key), name, { make: M, photo: (who, credits) => matchCredit(who, credits)?.photo ?? null });
+    const cast = out.file.cast.answer.castaways;
+    const eps = out.file.season.episodes.filter((e) => e.number).length;
+    out.file.unknown = [...out.file.unknown.filter((u) => !/^(Its rules|Whether they're)/.test(u)), "Its rules and results: what happened is read (facts.json) and waits for the rulebook to say how it's played"];
+    const sexless = cast.filter((c) => !c.properties.gender).length;
+    if (sexless) out.file.unknown.push(`Whether they're a man or a woman, for ${sexless}: no page lists them by it`);
+    save(key, out.file);
+    fs.writeFileSync(path.join(dirOf(key), "facts.json"), JSON.stringify(out.facts, null, 1));
+    console.log(`${key}: ${cast.length} people, ${cast.filter((c) => c.photoUrl).length} with a photo; ${eps} episodes listed, ${out.read.last} on the charts; ${out.facts.facts.length} things that happened`);
+    console.log(`  both pages: ${out.facts.how.agreed} the same, ${out.facts.how.lone} on one only, ${out.facts.how.split} that differ; the week by week guide: ${out.guide.same} the same, ${out.guide.differ.length} it says another way`);
+    const kinds = {};
+    for (const x of out.facts.odd) kinds[x.what] = (kinds[x.what] ?? 0) + 1;
+    for (const [k, v] of Object.entries(kinds)) console.log(`  ! ${k} (${v})`);
+    if (eps < out.read.last) console.log(`  ! The listing has fewer episodes than the charts`);
   },
 
   async read() {
