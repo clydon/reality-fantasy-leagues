@@ -120,7 +120,11 @@ function answersFor(key, read, nights, n, asked, blocks) {
   const people = {};
   const unsure = {};
   for (const name of asked.people) {
-    const mine = read.facts.filter((f) => f.name === name && f.value !== null && (f.finale ? last : to(f.n)) === n);
+    const theirs = read.facts.filter((f) => f.name === name && f.value !== null);
+    // Nobody comes back in these seasons, so whoever a chart has out and then there again was voted out and saved (Battle of the Sexes): only the last
+    // time is their going.
+    const went = theirs.filter((f) => f.key === 'left').pop();
+    const mine = theirs.filter((f) => (f.finale ? last : to(f.n)) === n && (f.key !== 'left' || f === went));
     const is = (k) => mine.find((f) => f.key === k);
     const got = {};
     const yes = (k, on) => (got[k] = on ? 'yes' : 'no');

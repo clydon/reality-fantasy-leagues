@@ -106,3 +106,27 @@ test("a season's address is asked of either wiki", () => {
   assert.match(Wiki.urlOf("fan-wiki", "USA2"), /thechallenge\.fandom\.com.*USA%202/);
   assert.equal(Wiki.urlOf("wikipedia", "99"), null);
 });
+
+test("what happened is poured into the season's own questions, by the listing's numbers", () => {
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
+  const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
+  const read = Season.factsOf({ wikipedia, "fan-wiki": fan });
+  const names = new Map(read.cast.map((c) => [c.name, Season.fullOf(c.name)]));
+  for (const x of [...read.facts, ...read.cells]) x.name = names.get(x.name);
+  // The listing has a launch special first, and a reunion last.
+  const nights = { to: new Map([1, 2, 3, 4, 5, 6].map((n) => [n, n + 1])), nights: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ n, kind: n === 1 ? "recap" : n === 8 ? "reunion" : "played" })) };
+  const blocks = Rules.rulesFor("15", { size: 6, teams: ["Blue", "Red"] });
+  assert.deepEqual(blocksProblems(blocks), []);
+  assert.match(blocks.premise, /Two teams, Blue and Red, compete/);
+  const { data = null, ...rest } = compileRulebook(blocks, { id: "t", name: "t" });
+  const checklist = (data ?? rest.format ?? rest).research.checklist;
+  const people = [...names.values()];
+  const at = (n) => Rules.answersFor("15", read, nights, n, { people, checklist }, blocks).people;
+  assert.deepEqual(at(1)["Ann Moat"], {});
+  assert.deepEqual([at(2)["Eli Spire"].leftTheGame, at(2)["Eli Spire"].exitMethod], ["yes", "Lost The Gauntlet"]);
+  assert.deepEqual([at(2)["Ann Moat"].dailyChallengeGroupWon, at(2)["Ann Moat"].dailyChallengeWon, at(2)["Fay Weir"].eliminationWon, at(2)["Fay Weir"].nominationPicked], ["yes", "no", "yes", "yes"]);
+  assert.equal(at(4)["Dee Hall"].exitMethod, "Medically removed");
+  assert.deepEqual([at(7)["Ann Moat"].exitMethod, at(7)["Fay Weir"].exitMethod], ["Winner", "Finalist"]);
+  for (const k of Object.keys(Rules.SEASONS)) assert.deepEqual(blocksProblems(Rules.rulesFor(k, { size: 24 })), [], k);
+});
