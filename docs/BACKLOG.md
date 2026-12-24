@@ -3304,6 +3304,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
+### The row of posters on Home (880)
+
+- **880** A slide of the thumb along the row makes the page work about twice as long on its styles as it did (0.9 s to 1.7 in the thumb drill, the processor four times slower; 19 in 20 frames in 117 to 131 ms, 82 to 105 before).
+  The browser moves the row, so the row itself doesn't wait, but turn.ts's rule is that nothing may cost a frame under a thumb. A leaner version was begun and made the row jump back a show
+  (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
+
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)
 
 The engine plays each and nobody could press its next move, so no new game is offered one (`src/lib/game/start-gallery/no-screen.js`: take its line out, and its
