@@ -58,7 +58,7 @@ export function Slate({
         <div className="flex items-stretch [--tag-slant:6px]">
           <span aria-hidden className="tag-cut w-3.5 flex-none bg-[color-mix(in_srgb,var(--show)_45%,var(--card))]" />
           <div className="tag-tuck flex min-h-11 flex-1 items-center justify-between gap-2 bg-[color-mix(in_srgb,var(--plate)_9%,var(--card))] py-1.5 pl-3 pr-4 text-foreground/70 [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">
-            <b className="type-caption text-[19px] leading-none">{title}</b>
+            <b className="type-bar-title">{title}</b>
             <SlateMark state={state} count={count} when={when} />
           </div>
         </div>
@@ -78,7 +78,7 @@ export function Slate({
       <div className="flex items-stretch [--tag-slant:6px]">
         <span aria-hidden className="tag-cut w-3.5 flex-none bg-[var(--show)]" />
         <div className="tag-tuck relative flex min-h-11 flex-1 items-center justify-between gap-2 overflow-hidden bg-plate py-1.5 pl-3 pr-4 text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">
-          <b className="type-caption text-[19px] leading-none">{title}</b>
+          <b className="type-bar-title">{title}</b>
           <SlateMark state={state} count={count} />
           {/* The cue bar: along the plate's foot in the show's colour, an estimate while it works (never full until it's done). */}
           {cue != null && (
