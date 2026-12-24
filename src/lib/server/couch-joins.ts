@@ -204,6 +204,8 @@ export interface CouchSeason {
   next: number | null;
   aired: number;
   games: JoinGame[];
+  /** A sport's season: its league ("football/nfl"). Nobody's asked how far they are in one: a sport is live. Absent for a show. */
+  sportsLeague?: string;
 }
 
 /** What an invite opens on (GET /api/couches/invite/[code]): the couch, then its games. Open signed out (the code is the key). */
@@ -520,6 +522,7 @@ async function bySeason(list: JoinGame[]): Promise<CouchSeason[]> {
       next: next?.number ?? null,
       aired: latestAired(sched),
       games: list.filter((g) => g.seasonId === id),
+      ...(h.sportsLeague ? { sportsLeague: h.sportsLeague } : {}),
     });
   }
   return out.sort((a, b) => (a.next ?? 999) - (b.next ?? 999));

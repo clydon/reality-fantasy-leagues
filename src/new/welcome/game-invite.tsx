@@ -154,7 +154,8 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           )}
           {!playing && !closed && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
-              {from ? `It starts with Episode ${from}. ` : ""}Nothing past the episode you&rsquo;re on ever shows.{inv.onIt ? "" : ` You'll join ${inv.couch.name}, the group playing it.`}
+              {/* (A sport's live: there's no episode of it to be on.) */}
+              {[from && `It starts with Episode ${from}.`, !season.sportsLeague && "Nothing past the episode you\u2019re on ever shows.", !inv.onIt && `You\u2019ll join ${inv.couch.name}, the group playing it.`].filter(Boolean).join(" ")}
             </p>
           )}
         </div>
