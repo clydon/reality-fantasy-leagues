@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, PencilLine, Play } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { airedAt, airTime, dayOf } from "../clock";
 import { episodeMarks, knownMark, marksLine, namesLine, type Mark } from "../couch/where";
 import { useMe } from "../session";
@@ -104,7 +105,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const fillState = useFill(seasonId, !!filling).data;
   const catching = fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes");
   const looking = (n: number) => !!catching && fillState!.episodes.some((t) => t.number === n && (t.state === "waiting" || t.state === "asking"));
-  const gifFor = (n: number): GifTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo });
+  const gifFor = (n: number): GifTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) });
   // Each waiver week after the episode that opened it, in a newest-first list just above that episode's row: every week anyone
   // moved in (a quiet week says nothing), and the week still open while there's something for you to do in it.
   const weeks = (n: number) =>
@@ -508,7 +509,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       couchId={show.couch?.id ?? null}
       e={e}
       seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
-      target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo }}
+      target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo, goes: gifGoes(show) }}
       sheets={show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived).map((g) => ({ leagueId: g.leagueId, name: g.name }))}
       ep={show.words.ep}
       names={show.words.names}

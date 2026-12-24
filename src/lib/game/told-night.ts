@@ -194,6 +194,21 @@ export function behindYou(marks: { name: string; seen: number | null }[], episod
   return { episode: next, names: here.filter((m) => m.seen < next).map((m) => m.name), others };
 }
 
+/** The warning in words, its first part the loud one. `names`: the ones it names, joined (couch/where.ts namesLine). */
+export function giveAwayWords(b: { episode: number; names: string[]; others: boolean }, names: string): [string, string] {
+  if (!b.names.length) return ["Don’t give away what comes next.", "Some of you may not have seen it"];
+  const has = `${names} ${b.names.length === 1 ? "hasn’t" : "haven’t"} seen`;
+  return b.others ? ["Don’t give away what comes next.", `${has} Episode ${b.episode}, and others may be further back`] : [`Don’t give away Episode ${b.episode}.`, `${has} it`];
+}
+
+/** Where a GIF for an episode goes, to follow "Your GIF": the couch, once they've watched, or not (yet). */
+export function gifGoes(o: Parameters<typeof whoHears>[0]): string {
+  if (o.couch && !o.following) return "only you see it while this isn’t on your shows";
+  if (o.couch && o.watchingPrivately) return "only you see it while you watch privately";
+  if (o.solo) return o.couch ? "it waits for whoever joins your couch" : "just for you";
+  return "the couch sees it once they’ve watched";
+}
+
 /** Who hears what's said in the box, where it isn't the couch as it stands: the watch along's own words for it (watch-along.tsx). Null: the couch
  *  does. The server keeps to it (server/guard.ts keepsTo): what stays theirs is written on no couch. */
 export function whoHears(o: { couch: unknown; solo: boolean; following: boolean; watchingPrivately: boolean }): string | null {

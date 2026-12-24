@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { useGameDrill } from "./game-sheets";
 import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
@@ -306,7 +307,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
   // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
-  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
+  const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, goes: gifGoes(show), ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
   const gifRead = useEpisodeGifs(seasonId, couchId, n, !!r);
   // A watcher's next one is read while this one's on screen (it writes nothing), its GIFs with it.
   const ahead = show.plays || !r ? null : next;

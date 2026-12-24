@@ -45,6 +45,20 @@ They went through it again, and four more were mended before it went up:
 - **Said while the talk was slow to come, or hadn't, your words didn't show,** so they were said twice. The talk's asked for again.
 - **The scripts,** above; and one line kept to its writer here, though its old row says a couch, is kept to them going back.
 
+## Its second release: the rest of what was found
+
+Release 5.8 is live (2026-12-24, 1:08 AM). These follow it; no migration, nothing to run by hand, and `rollback.sh` is the way back.
+
+- **An episode's watch along, seen again, warns as its page does:** over its bar, "Don't give away Episode 11", with who hasn't seen it.
+- **No place waits long for what was said:** an episode you haven't seen and Tonight's card stop after three seconds, or at once with no signal, and it's there when it comes. Only the page of one you've seen did.
+- **Home's counts go by the mark Home itself uses:** in a game at your own pace behind the show's mark, a line on a later episode no longer moves Couch points or By the numbers.
+- **One of Home's ready questions, changed to say something else,** is held as a line typed now. It kept its episode, where anybody who'd seen that one read it. A line changed by somebody further on than its writer (an admin) is held to where they are.
+- **A sport's game whose score you've shown counts its talk at once,** not eight days on.
+- **A GIF says where it goes:** "only you see it while you watch privately", "it waits for whoever joins your couch". It said the couch, always.
+- **Somebody watching privately who answers a call** has it alone. It put their name, or one more in the count, in front of the couch.
+
+Checks: `check-said-counts.js` (new) and `check-own-questions.js` (its last part), each failing on 5.8's code; `talk-night.js check`, with a couch of one, a rewatch and a talk that's slow to come; `tests/told-night.test.js`.
+
 ## Checks
 
 `check-said-doors.js` both ways (every door shut, and each letting its word out with the guard taken away), with somebody watching privately, somebody hidden, somebody far behind, and the whole of Home's answer compared before and after fifty more lines;

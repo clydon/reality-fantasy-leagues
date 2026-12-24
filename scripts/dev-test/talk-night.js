@@ -352,6 +352,55 @@ async function checks(pool, dir) {
   await p.waitForTimeout(1500);
   check((await p.locator("[data-composer] textarea").inputValue()) === "Kept for ten", "back on 10: the words not sent are still there", await p.locator("[data-composer] textarea").inputValue());
 
+  // The same episode's watch along, seen again: the same warning over its bar; privately, whose it is.
+  const again = async () => {
+    await p.goto(`${S}/tonight?page=watch&ep=${EP - 1}`, { waitUntil: "load" });
+    await p.locator("[data-watch-start], [data-watch-bar] textarea, [data-watch-bar] input").first().waitFor({ timeout: 45_000 });
+    if (await p.locator("[data-watch-start]").count()) await p.locator("[data-watch-start]").first().click();
+    await p.locator("form[data-watch-bar]").waitFor({ timeout: 20_000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+  };
+  await again();
+  check(/Don.t give away Episode 11\. Sam hasn.t seen it/.test((await warned()) ?? ""), "Episode 10's watch along, seen again, says it over its bar", await warned());
+  const fits = await p.evaluate(() => { const [w, f] = [document.querySelector("[data-behind]"), document.querySelector("form[data-watch-bar]")].map((e) => e?.getBoundingClientRect()); return { gap: w && f ? Math.round(f.top - w.bottom) : null, foot: f ? Math.round(innerHeight - f.bottom) : null, wide: document.documentElement.scrollWidth }; });
+  check(fits.gap === 0 && fits.foot >= 0 && fits.wide === 390, "on the bar, and both on the phone", fits);
+  await p.screenshot({ path: path.join(dir, "again.png") });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: path.join(dir, "again-320.png") });
+  await p.setViewportSize({ width: 390, height: 844 });
+
+  // Where a GIF goes, said as it is.
+  const gifSheet = async () => {
+    await at(EP - 1);
+    await p.locator("[data-composer] button", { hasText: "GIF" }).first().click();
+    await p.waitForTimeout(900);
+    return (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+  };
+  const open = await gifSheet();
+  check(/the couch sees it once they.ve watched/.test(open), "a GIF for the couch: they see it once they've watched", open.slice(0, 200));
+  await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
+  const shut = await gifSheet();
+  check(/only you see it while you watch privately/.test(shut), "watching privately: only you", shut.slice(0, 200));
+  await p.screenshot({ path: path.join(dir, "gif-private.png") });
+  await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
+
+  // What was said is slow to come: Tonight's card isn't held for it past three seconds, and it's there when it comes.
+  let go = false;
+  await p.route(/\/api\/seasons\/[^/]+\/talk/, async (r) => {
+    while (!go) await new Promise((f) => setTimeout(f, 200));
+    await r.continue().catch(() => {});
+  });
+  await p.goto(`${S}/tonight`, { waitUntil: "load" });
+  const cardAt = Date.now();
+  await p.locator("[data-a2-on-couch]").waitFor({ timeout: 45_000 });
+  await p.locator("[data-night-talk]").waitFor({ timeout: 12_000 }).catch(() => {});
+  check((await p.locator("[data-night-talk]").count()) === 1, "Tonight's card with the talk not come: there's a way in within a few seconds", Date.now() - cardAt);
+  go = true;
+  await p.locator('[data-night-talk="2"]').waitFor({ timeout: 15_000 }).catch(() => {});
+  check((await p.locator('[data-night-talk="2"]').count()) === 1, "and what was said is there when it comes");
+  await p.unroute(/\/api\/seasons\/[^/]+\/talk/);
+
   // Tonight's one card, and the way in.
   await p.goto(`${S}/tonight`, { waitUntil: "load" });
   await p.locator("[data-night-talk]").waitFor({ timeout: 45_000 });
@@ -361,7 +410,9 @@ async function checks(pool, dir) {
   await p.locator("[data-night-talk]").click();
   await p.waitForURL(/\/episodes/, { timeout: 15_000 });
   check(true, "which opens the episode");
-  check(!b.errors.length, "no page errors (alex)", b.errors.slice(0, 4));
+  // (The send this failed itself, above, is said in the console.)
+  const wrong = b.errors.filter((e) => !(/ERR_FAILED/.test(e) && /\/talk\/11/.test(e)));
+  check(!wrong.length, "no page errors (alex)", wrong.slice(0, 4));
   await b.close();
 
   // Sam, a night behind.
@@ -372,9 +423,65 @@ async function checks(pool, dir) {
   check(/^Alex, Riley and others talked about Episode 11|^\w+(, \w+)? and (\w+|others) talked about Episode 11/.test(row) && /when you.ve seen it/.test(row), "Sam: who talked about 11, and nothing else", row);
   const all = await s.page.locator("body").innerText();
   check(!FEW.some(([, , text]) => all.includes(text)) && (await s.page.locator("[data-composer]").count()) === 0, "none of the words, and no box");
+  // Who's still in, under it, isn't held past three seconds for it either.
+  let come = false;
+  await s.page.route(/\/api\/seasons\/[^/]+\/talk/, async (r) => {
+    while (!come) await new Promise((f) => setTimeout(f, 200));
+    await r.continue().catch(() => {});
+  });
+  await s.page.goto(`${S}/episodes?page=ep${EP}`, { waitUntil: "load" });
+  await s.page.locator("[data-not-seen]").waitFor({ timeout: 45_000 });
+  await s.page.waitForTimeout(4500);
+  const under = await s.page.locator("[data-still-in]").count();
+  check(under === 1 && (await s.page.locator("[data-held-talk]").count()) === 0, "the talk not come: the page under it is there all the same", under);
+  come = true;
+  await s.page.locator("[data-held-talk]").waitFor({ timeout: 15_000 }).catch(() => {});
+  check((await s.page.locator("[data-held-talk]").count()) === 1, "and who talked about it when it comes");
   check(!s.errors.length, "no page errors (sam)", s.errors.slice(0, 4));
   await s.page.screenshot({ path: path.join(dir, "held.png") });
   await s.close();
+
+  // A couch of one: whoever's said something is heard by whoever joins, and the box and Tonight's row both say so.
+  const { rows: others } = await pool.query("SELECT to_jsonb(m) AS row FROM couch_members m WHERE couch_id = $1 AND user_id <> $2", [w.couchId, w.users.alex]);
+  await pool.query("DELETE FROM couch_members WHERE couch_id = $1 AND user_id <> $2", [w.couchId, w.users.alex]);
+  try {
+    await say(pool, w, "empty");
+    const alone = "Just you on this couch so far: what you say waits for whoever joins";
+    const o = await browse("alex");
+    const words = async (sel) => {
+      await o.page.locator(sel).first().waitFor({ timeout: 45_000 }).catch(() => {});
+      await o.page.waitForTimeout(800);
+      return (await o.page.locator(sel).first().innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    };
+    await o.page.goto(`${S}/tonight`, { waitUntil: "load" });
+    const row = await words('[data-night-talk="0"]');
+    check(row === `Say something about Episode ${EP} ${alone}`, "a couch of one, Tonight's row: say something, and who it waits for", row);
+    await o.page.locator('[data-night-talk="0"]').evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 300 })).catch(() => {});
+    await o.page.waitForTimeout(600);
+    await o.page.screenshot({ path: path.join(dir, "alone-tonight.png") });
+    for (const n of [EP, EP - 1]) {
+      await o.page.goto(`${S}/episodes?page=ep${n}`, { waitUntil: "load" });
+      const box = await words("[data-who-hears]");
+      check(box === alone && (await o.page.locator("[data-behind]").count()) === 0, `its box on Episode ${n} says the same, and warns of nobody`, box);
+    }
+    await o.page.locator("[data-composer] textarea").fill("Said to an empty couch");
+    await o.page.locator('[data-composer] button[aria-label="Send"]').click();
+    await o.page.locator("[data-how-was-it] [data-said]", { hasText: "Said to an empty couch" }).waitFor({ timeout: 15_000 }).catch(() => {});
+    await o.page.waitForTimeout(1200);
+    const kept = await pool.query("SELECT couch_id = $2 AS on_couch, said_in FROM chat_messages WHERE season_id = $1 AND text = 'Said to an empty couch'", [w.seasonId, w.couchId]);
+    check(kept.rows.length === 1 && kept.rows[0].on_couch === true && kept.rows[0].said_in === "episode", "what's said there is on the couch, so whoever joins has it", kept.rows);
+    await o.page.screenshot({ path: path.join(dir, "alone.png") });
+    await o.page.setViewportSize({ width: 320, height: 640 });
+    await o.page.waitForTimeout(400);
+    const at320 = await o.page.evaluate(() => ({ wide: document.documentElement.scrollWidth, box: document.querySelector("[data-composer]").getBoundingClientRect().height }));
+    check(at320.wide === 320 && at320.box < 200, "and at 320 it fits", at320);
+    await o.page.screenshot({ path: path.join(dir, "alone-320.png") });
+    check(!o.errors.length, "no page errors (alone)", o.errors.slice(0, 4));
+    await o.close();
+  } finally {
+    for (const { row } of others) await pool.query("INSERT INTO couch_members SELECT * FROM jsonb_populate_record(NULL::couch_members, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(row)]);
+    await say(pool, w, "few");
+  }
   return failed;
 }
 

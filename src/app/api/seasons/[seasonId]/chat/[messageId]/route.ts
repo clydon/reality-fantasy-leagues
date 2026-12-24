@@ -16,7 +16,7 @@ export const PATCH = apiRoute(async (req, { params }: { params: Promise<RoutePar
   const line = await messageInScope(user, scope, messageId, unfoldOf(req));
   mayChange(line, user.id, scope.moderator, "edit");
   const { text } = (await req.json().catch(() => ({}))) as { text?: string };
-  const m = await editInChat(scope, line, messageId, text);
+  const m = await editInChat(user, scope, line, messageId, text);
   return NextResponse.json({ message: { id: m.id, text: m.text, edited: true } });
 });
 

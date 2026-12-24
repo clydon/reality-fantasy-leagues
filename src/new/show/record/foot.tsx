@@ -5,6 +5,7 @@
 // isn't there.
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ChevronRight, FileText, Gamepad2, History, Play, RotateCcw } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { useCouchMoments, useEpisodeResults, useSeasonWaivers, useShowChange } from "../../data";
 import { paths } from "../../routes";
@@ -95,7 +96,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
   const calls = useCallsBefore(seasonId, couchId, n);
   const moves = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro);
   const waivers = moves.data?.games ?? [];
-  const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo };
+  const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) };
   const sheets = show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived);
   const lines = e.lines ?? [];
   const weeks = waivers.flatMap((w) => [
