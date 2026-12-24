@@ -2,6 +2,7 @@ import crypto from "crypto";
 import type { CouchPick } from "@/lib/game/couch-answers";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
+import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { inForceEdits } from "@db/rulebooks.js";
 import { isUuid, isSuperAdminUser, type SessionUser } from "./auth-helpers";

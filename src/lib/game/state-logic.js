@@ -5705,7 +5705,7 @@ class GroupSlotLogic {
     const lock = GroupSlotLogic.record(state, n - 1, at);
     const lockSure = !!lock && lock.end.sure;
     const played = r.played && !r.played.apart ? GroupSlotLogic.find(r.played.groups, pick, out, n) : null;
-    const follow = () => pick.members.filter(m => !(out.has(m) && out.get(m) < n));
+    const follow = () => pick.members.filter(m => !out(m, n));
     if(!played){
       const why = !r.played ? ["How this episode was played isn't known"] : r.played.apart ? ['It was played without groups'] : ["The group didn't play it as it was picked"];
       // Following the people: the pick's as it was offered, its size as it was (anyone not on the league's cast, or gone home
