@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { facesShown, someNamed, teamNamed, rowsShown } = jiti("../src/lib/game/people-named.ts");
+const { arrivedWords, facesShown, someNamed, teamNamed, rowsShown } = jiti("../src/lib/game/people-named.ts");
 const W = jiti("../src/lib/game/pool-words.ts");
 
 test("three are named, more are counted, all of them are everyone", () => {
@@ -15,6 +15,13 @@ test("three are named, more are counted, all of them are everyone", () => {
   assert.equal(someNamed(["You", "Sam", "Jo", "Theo"]), "You, Sam and 2 more");
   assert.equal(someNamed(["You", "Sam", "Jo", "Theo"], 4), "everyone");
   assert.equal(someNamed(["You", "Sam", "Jo", "Theo"], 4, "Everyone"), "Everyone");
+});
+
+test("somebody who's just joined: the game they came for, else what to ask them, and nobody here for a sport is asked what they're watching", () => {
+  assert.equal(arrivedWords("Kit", ["Week 16 picks"], true), "Kit’s in Week 16 picks.");
+  assert.equal(arrivedWords("Kit", ["Week 16 picks", "Pool Party"], false), "Kit’s in Week 16 picks and Pool Party.");
+  assert.equal(arrivedWords("Kit", [], true), "Say hi.");
+  assert.equal(arrivedWords("Kit", [], false), "Say hi, and ask them what they’re watching.");
 });
 
 test("a couch team is its people till there are four of them", () => {

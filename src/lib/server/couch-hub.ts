@@ -616,7 +616,8 @@ async function accoladesFor(user: SessionUser, couchId: string, people: Person[]
     people,
     follows: follows.flatMap((f) => {
       const h = headers.get(f.seasonId);
-      return h ? [{ userId: f.userId, showId: h.show.id, showName: h.show.name.replace(/^The /, "") }] : [];
+      // Shows alone: a sport's season is nobody's "show on your list", nor what most of you watch (one match between two teams is a season each).
+      return h && !h.sportsLeague ? [{ userId: f.userId, showId: h.show.id, showName: h.show.name.replace(/^The /, "") }] : [];
     }),
     messages: new Map(rows.map((r) => [r.user_id as string, r.n as number])),
     games: standings,

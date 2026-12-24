@@ -37,9 +37,9 @@ import { Welcome } from "./welcome";
 // page scrolls (eased in and out, slower for further; a shelf scrolls sideways to its card), and the spotlight comes on once
 // the target has arrived; a target on the same screen gets a glide instead. Back to the top at the end.
 //
-// It plays once an account (Home's read says `tourSeen`; finished or skipped, it's kept: data.ts useTourSeen), never while an
-// admin acts as someone or views as a player, never over a sheet or a pushed page; again from the menu behind your picture or
-// Settings (store.ts), or /home?tour=1. While it's up (and not stepped aside), Home underneath is inert and doesn't scroll by hand.
+// It never starts by itself: what somebody new needs is said where they need it (docs/PLAN-front-door.md part 2). It plays when it's asked for, from Help
+// under your picture (store.ts) or /home?tour=1, never over a sheet or a pushed page; and that it's been seen is kept (data.ts
+// useTourSeen). While it's up (and not stepped aside), Home underneath is inert and doesn't scroll by hand.
 
 const FIRST_BEAT = 500;
 const LIGHT_OFF = 260;

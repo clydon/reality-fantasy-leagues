@@ -3,6 +3,7 @@
 // faces say who's in). A game typed as a question keeps its question ("More than 44 points?"). Pure.
 
 import { isNamedDay } from "./big-days";
+import { leagueName } from "./matchup";
 import { surname } from "./matchup-game";
 
 export interface Nameable {
@@ -29,6 +30,14 @@ export function turnIn(name: string): string | null {
 
 /** The picks of one turn of a league: "Week 16 picks", "Christmas picks". */
 export const isTurnPicks = (g: Pick<Nameable, "on" | "gameName" | "name"> & { event?: string | null }): boolean => !g.event && !!g.on?.what && A_TURN(g.on.what) && /pick'?em/i.test(g.gameName || g.name);
+
+/** A turn's picks, to somebody who's never been here: what they're on and what there is to do, on the invitation, and what the message that brings it asks.
+ *  Null for any other game. (Said as a show's game they were "Answer questions each episode".) */
+export function picksAsked(g: Parameters<typeof isTurnPicks>[0] & { many?: { league: string; games: number } }): { of: string; line: string; message: string } | null {
+  if (!isTurnPicks(g) || !g.many) return null;
+  const league = leagueName(g.many.league);
+  return { of: `${league}, ${g.many.games} games`, line: "Tap who you think wins", message: `Pick the winners with me: ${league}, ${g.on!.what}.` };
+}
 
 export function playName(g: Nameable): string {
   if (g.picked) return "Who wins";

@@ -54,6 +54,9 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   than making it again. `CARDS_WARM=off` (a setting and a restart) turns the warm-up off; nothing else to set. The warm-up knows it's
   production because the database isn't on the server; if the database ever moves onto the server itself (localhost or a Unix socket),
   set `CARDS_WARM=on`.
+- **Cards between releases** (2026-12-24, not released yet; [PLAN-speed.md](PLAN-speed.md), step 11): what the hourly job, an import, a write or the clock puts out is made again by the server once
+  it's quiet, one card at a time, for people seen in the last 14 days: about 0.5 s of the core a card, never more than a twentieth of it over a night. `CARDS_QUIET=off` (a setting and a restart) turns it off;
+  `CARDS_WARM=off` turns off both. The job's knock is a step of its workflow file, so it starts with the push to master.
 - **Connections kept open** (`src/lib/server/pool.ts`, 2026-12-22, PLAN-speed step 1; not released yet): the server keeps an idle database
   connection 4 minutes instead of 10 seconds (up to 10 of them), with TCP keepalive after 30 quiet seconds. Neon suspends its compute after
   5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
@@ -358,6 +361,7 @@ scales up under load). So what matters is how often something wakes it, not how 
 | Waker | Awake time | CU-hours a month |
 |---|---|---|
 | Hourly GitHub job (when it runs) | ~6 min an hour | ~18 |
+| Stale cards made again in the quiet (2026-12-24, BACKLOG 742; branch `quiet-cards`, not released yet; `src/lib/server/cards-quiet.ts`) | mostly none of its own: its pass comes half a minute after a look, a write or the hourly job's knock, when the database is awake already, and lasts seconds. By itself it wakes it only as a card's own moment comes (a kickoff, an episode's start), twice an hour at most. **The knock is open** (`POST /api/moved`, no key: it says nothing and changes nothing), so it's heeded once in twenty minutes, the first of them counting and the rest not pushing it back: somebody knocking all night keeps the database up about 18 minutes of each hour, 0.8 cents an hour, and stops nothing | ~2 on a sports weekend, ~0 otherwise |
 | Bot research clock, after 2026-10-24 | each episode night's runs, plus a check-in every 6 h | ~3 per show airing |
 | Researched trivia runs (2026-10-26; in the default schedule) | one call a day before each episode (two ChatGPT asks, ~2 min), up to 3 tries | a few minutes per episode, ~0.1 per show airing |
 | Tie-break runs (new design, step 6c; off until switched on in desk › Settings) | one call a day after a dispute, up to 3 tries | a few minutes per disputed episode |
@@ -1222,6 +1226,14 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-24 1:20 PM ET, released under the standing word (aa60ed8ef, branch `release-514`, no migration): release 5.14, an invitation to a sport asks nothing, Christmas on two leagues' Games tabs, and Add melting into Home's row.** Answered 3 s after the restart, its cards made beside the live one in 55 s; nobody had been on for 40 minutes. 4,827 tests, none failing or skipped; walked as a stranger with a week's link (a new account, straight into the picks), then as each of the three.
+  - **A sport is live, so nobody's asked how far they are in one** (`src/new/welcome/places.ts`; the user, 12:45 PM: "It's incorrectly showing How Far Are You in NFL 2026 ... shouldn't they always be live? At least with sports"). The league is followed with no place in it; an invitation with nothing to ask lets somebody straight in; its line says what you'd do ("Pick who wins each game"); a couch's own invitation lists nothing that's been played out (it listed 28, a season each). A game's link still puts whoever joins on the couch, and now says so before it's sent; "Just this game" is being planned (branch `ways-in`).
+  - **Christmas** ([league-games-spec.md](design-round/league-games-spec.md); `src/lib/sports/big-days.ts`): the NBA's five as a sheet of their own, the NFL's three on Week 16's, one tap a game, on the day before and the day.
+  - Nobody's told when somebody walks onto a week's picks by tapping a winner, and nobody's reminded of a week for one tap (`pick-pushes.ts`); a winner tapped in a league you don't follow doesn't put it on Home.
+  - **Home:** the row of posters melts into the page at the phone's edge with Add's plus on its own, a whole card at the end (the user's pick of five: "Sure let's go with D"); a league you follow leads a day it plays, before a season that's over; one behind reads "1 episode to watch", never how long it's been out.
+  - About lost "What we can see" (the user: "We don't need this section"); Settings, Who sees what, still says it.
+  - The show library's importer takes a season's own rules, where each answer came from, and a reunion left out, for the back seasons; a card says "Played an advantage" where it was one.
+  - To go back: `rollback.sh` to 5.13.
 - **2026-12-24 11:23 AM ET, released on the user's word (9:13 AM: "The pages look much better, I approve"; 5076efb55, branch `release-513-all`, migrations 0509 and 0512, both only add): release 5.13, a league's Games tab as "Us", every page redrawn that hadn't been, but a show's, and the new Home for everybody.** Answered 3 s after the restart, its cards made beside the live one in 59 s; nobody had been on for 37 minutes. 4,795 tests, none failing or skipped; walked as each of the three on a copy of the couch (every page, then Us, then the foot and the couch's sheet), no errors.
   - **A league's Games tab is Us** ([league-games-spec.md](design-round/league-games-spec.md); the user's pick, 7:13 AM): how we're all doing on top, a line a person, last week and the season; you and a friend pick by pick; a week's games with everybody's pick; what's on; Start a game by how long it lasts. **A week's picks are always there with nobody starting them** (`week-picks.ts`: one sheet a couch, made by whoever picks first), and a pick on a matchup's page counts on it. It goes by who wins and nothing else.
   - **A league's pages** ([look-league-spec.md](design-round/look-league-spec.md)): the schedule, standings, the playoffs as a bracket, players by what they lead, a team's page, a draft, a lineup. A game you're hiding covers itself and never the page: the record, the place, the streak and the best players leave it out (tests/sports-team-held.test.js).

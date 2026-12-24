@@ -11,6 +11,10 @@ export function someNamed(xs: string[], of?: number, all = "everyone"): string {
   return xs.length < 3 ? xs.join(" and ") : `${xs[0]}, ${xs[1]} and ${xs[2]}`;
 }
 
+/** What's said of somebody who's just joined a couch, under their name: what they're in already, else what to ask them; somebody who's here for a sport and
+ *  watches no show isn't asked what they're watching. */
+export const arrivedWords = (who: string, games: string[], sport: boolean): string => (games.length ? `${who}’s in ${someNamed(games)}.` : sport ? "Say hi." : "Say hi, and ask them what they’re watching.");
+
 /** Faces standing together: up to `few` of them, past it three and how many more (lane 7 part 20, T10). Past four a stack is a texture. */
 export function facesShown<T>(xs: T[], few = 4): { faces: T[]; more: number } {
   return xs.length <= few ? { faces: xs, more: 0 } : { faces: xs.slice(0, 3), more: xs.length - 3 };

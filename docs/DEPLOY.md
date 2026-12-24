@@ -81,6 +81,7 @@ how to turn it off alone.
 | `journalctl -u gys-app \| grep play-wall` | Why the wall's replays stopped partway (Find › The wall). They're made again with a tap, and a release starts with none |
 | `journalctl -u gys-app \| grep "the first Home"` | After a release: how many cards whoever came first still waited for ("14 s on: 0 of 35 cards to make"). `journalctl -u gys-ahead` is what the new release did before it was live |
 | `journalctl -u gys-app \| grep "cards\] warmed"` | After a release: the cards it made stale made again before anyone looked, and how long it took (`CARDS_WARM=off` turns it off) |
+| `journalctl -u gys-app \| grep "in the quiet"` | Between releases: the cards that something moved while nobody was on, made again before anybody looked ([PLAN-speed.md](PLAN-speed.md), step 11). `CARDS_QUIET=off` (copy `off`, then `set-setting.ps1 CARDS_QUIET`) turns it off |
 
 Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journalctl -u gys-app` (the app) or `journalctl -u caddy`
 (every request, one JSON line). Kept 30 days, at most 1 GB.

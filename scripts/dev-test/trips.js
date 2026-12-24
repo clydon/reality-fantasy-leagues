@@ -6,6 +6,8 @@
 //   node scripts/dev-test/trips.js --db=restore_<name> [--path=/api/me/home] [--rtt=16] [--runs=3] [--long=60] [--answer=<file>]
 //     --path     a read's address (/api/me/home, /api/me/sports/mine, /api/couches/COUCH/hub: COUCH is their couch, SEASON the show they play
 //                the most on, GAME its biggest game; or a screen's, /api/screen?p=...)
+//     --post     a write instead: its body, or several with | between, sent in turn each run (--post='{...,"side":"TEAM"}|{...,"side":null}': a call made, then
+//                taken back). EVENT and TEAM are the next game to start in --league that their couch plays on, and its home team
 //     --port     the database's, where a proxy that waits is in front of it (first-looks.js lag: 16 ms a trip; then --rtt=0), which holds each
 //                connection as long as live's are held: ten at most (pool.ts), so many queries at once wait their turn, as --rtt's don't
 //     --cold     each run after a quiet spell: every connection closed first (pool.ts closes one after four quiet minutes)
@@ -26,7 +28,7 @@ if (!/^restore_\w+$/.test(opt("db", "")) || !/^(localhost|127\.0\.0\.1)$/.test(u
 url.pathname = `/${opt("db")}`;
 if (opt("port")) url.port = opt("port");
 const COLD = process.argv.includes("--cold");
-const { pool, get, cookieOf } = require("./route-here").on(url.toString());
+const { pool, get, send, cookieOf } = require("./route-here").on(url.toString());
 
 let log = null;
 /** Where in src/ or db/ a query was asked for: the nearest frames of the app's own, but the pool's. */
@@ -64,7 +66,15 @@ async function main() {
     const at = opt("path", "/api/me/home").replaceAll("COUCH", couch).replaceAll("SEASON", season?.id ?? "").replaceAll("GAME", season?.game ?? "");
     // A screen's call (/api/screen?p=...&p=...): each part once by itself first, since several modules loading at once under jiti trip over each other.
     for (const p of new URL(at, "http://localhost").searchParams.getAll("p")) await get(p, cookieOf(token));
-    const call = () => get(`${at}${at.includes("?") ? "&" : "?"}tz=America%2FNew_York`, cookieOf(token));
+    const next = opt("post") && (await one(
+      `SELECT e.event_id AS event, e.teams->1->>'id' AS team FROM season_events e JOIN show_seasons ss ON ss.id = e.season_id JOIN shows s ON s.id = ss.show_id
+        WHERE e.league = $2 AND e.starts_at > now() + interval '1 hour' AND EXISTS (SELECT 1 FROM leagues l WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text)
+        ORDER BY e.starts_at, 1 LIMIT 1`,
+      [couch, opt("league", "football/nfl")]
+    ));
+    const bodies = opt("post") ? opt("post").replaceAll("EVENT", next.event).replaceAll("TEAM", next.team).split("|").map((b) => JSON.parse(b)) : [null];
+    const ask = (body) => (body ? send("POST", at, cookieOf(token), body) : get(`${at}${at.includes("?") ? "&" : "?"}tz=America%2FNew_York`, cookieOf(token)));
+    const call = async () => { for (const b of bodies) await ask(b); };
     patch(pool);
     const connect = pool.connect.bind(pool);
     pool.connect = async (cb) => {
@@ -76,12 +86,12 @@ async function main() {
     };
     await call();
     await call();
-    for (let i = 1, runs = Number(opt("runs", "3")); i <= runs; i++) {
+    for (let i = 1, runs = Number(opt("runs", "3")) * bodies.length; i <= runs; i++) {
       if (COLD) while (pool.idleCount) await Promise.all([...Array(pool.idleCount)].map(() => pool.connect())).then((cs) => cs.forEach((c) => c.release(true)));
       log = [];
       const cpu = process.cpuUsage();
       const t0 = performance.now();
-      const res = await call();
+      const res = await ask(bodies[(i - 1) % bodies.length]);
       const took = performance.now() - t0;
       const { user: busy } = process.cpuUsage(cpu);
       const recs = log.sort((a, b) => a.start - b.start);
@@ -96,7 +106,7 @@ async function main() {
         out = Math.max(out, r.end);
       }
       console.log(`${opt("path", "/api/me/home").slice(0, 60)}: ${res.status}, ${Math.round(took)} ms, ${recs.length} queries in ${waves.length} waves, ${Math.round(busy / 1000)} ms of work here, ${Math.round(answer.length / 1024)} KB`);
-      if (i < runs) continue;
+      if (i <= runs - bodies.length) continue;
       if (opt("answer")) fs.writeFileSync(opt("answer"), JSON.stringify(JSON.parse(answer), null, 1));
       // What each wave waited on, last to finish first said: the chain is what to shorten.
       let was = t0;
