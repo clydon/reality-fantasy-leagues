@@ -57,17 +57,27 @@ export function counted<A extends unknown[]>(handler: (...a: A) => Response | Pr
 }
 
 // Its own key on the process: an older copy of `shared` (a reload under next dev) hasn't got it.
-const stir = ((globalThis as { __gysStirred?: { first: number | null; last: number } }).__gysStirred ??= { first: null, last: 0 });
-/** Something may have moved what a kept card says: somebody here (a look settles what's due), a write answered (a pick, a result, an import), or
- *  the hourly job's word that it has run (api/moved). Noted, never worked out: cards-quiet.ts asks the database what has, once it's quiet. */
+/** What has stirred since it was last taken: the first and the last of it (`first` null: nothing), and the hourly job's knock (null: none). */
+export interface Stirred {
+  first: number | null;
+  last: number;
+  knock: number | null;
+}
+const stir = ((globalThis as { __gysStirred?: Stirred }).__gysStirred ??= { first: null, last: 0, knock: null });
+/** Something may have moved what a kept card says: somebody here (a look settles what's due), or a write answered (a pick, a result, an import).
+ *  Noted, never worked out: cards-quiet.ts asks the database what has, once it's quiet. */
 export function stirred(now = Date.now()) {
   stir.first ??= now;
   stir.last = now;
 }
-/** When that began and last happened, since it was last taken; `first` null: nothing since. */
-export const stirredSince = (): Readonly<{ first: number | null; last: number }> => stir;
+/** The hourly job's word that it has run (api/moved). Apart from the rest: anybody can knock, so it's heeded a few times an hour at most (passDue). */
+export const knocked = (now = Date.now()) => void (stir.knock ??= now);
+export const stirredSince = (): Readonly<Stirred> => stir;
 /** Taken: whatever happens from here on is new. */
-export const takeStirred = () => void (stir.first = null);
+export const takeStirred = () => {
+  stir.first = null;
+  stir.knock = null;
+};
 
 /** Somebody signed in has asked for something (auth-helpers.ts): a person, where the bot's clock and a check of the site are requests too. */
 export const personHere = () => {

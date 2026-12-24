@@ -6,15 +6,15 @@ const path = require("path");
 process.env.AUTH_DATABASE_URL ??= "postgres://nobody@localhost:1/none";
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db"), "next/server": path.join(__dirname, "..", "db", "after-now.js") } });
 const { passDue, restsTill, keepsQuiet } = jiti("../src/lib/server/cards-warm-start.ts");
-const { stirred, stirredSince, takeStirred, personHere } = jiti("../src/lib/server/looks.ts");
+const { knocked, stirred, stirredSince, takeStirred, personHere } = jiti("../src/lib/server/looks.ts");
 const { fresh, leftOf, whyDue } = jiti("../src/lib/server/cards-quiet.ts");
 const { leaguesOf } = jiti("../src/lib/server/ask-ahead.ts");
 
 const S = 1000;
 const MIN = 60 * S;
 const now = Date.parse("2026-12-24T15:15:00Z");
-const rested = { restsTill: 0, next: null, woke: 0 };
-const quiet = { first: null, last: now - 10 * MIN };
+const rested = { restsTill: 0, next: null, woke: 0, heeded: 0 };
+const quiet = { first: null, last: now - 10 * MIN, knock: null };
 
 test("a pass half a minute after the last thing that stirred, and within two minutes of the first while it goes on", () => {
   assert.equal(passDue(now, rested, quiet), null, "nothing since the last one: the database isn't asked");
@@ -30,6 +30,25 @@ test("a card's moment wakes it, a few seconds on, and no more than twice an hour
   assert.equal(passDue(now, { ...rested, next: now - 6 * S }, quiet), "a moment");
   assert.equal(passDue(now, { ...rested, next: now - 6 * S, woke: now - 20 * MIN }, quiet), null, "each wakes a database that's asleep");
   assert.equal(passDue(now, { ...rested, next: now - 6 * S, woke: now - 31 * MIN }, quiet), "a moment");
+});
+
+test("the hourly job's knock is heeded, and somebody knocking all night three times an hour at most", () => {
+  const knock = (ago) => ({ ...quiet, knock: now - ago });
+  assert.equal(passDue(now, rested, knock(5 * S)), null);
+  assert.equal(passDue(now, rested, knock(31 * S)), "a knock", "the first of them counts: the rest don't push it back");
+  assert.equal(passDue(now, { ...rested, heeded: now - 5 * MIN }, knock(4 * MIN)), null);
+  assert.equal(passDue(now, { ...rested, heeded: now - 21 * MIN }, knock(15 * MIN)), "a knock", "one that came too soon waits its turn");
+  // A night of one a second, a look at the clock every five: how often there's a pass.
+  let k = { ...rested }, stir = { ...quiet }, passes = 0;
+  for (let t = now; t < now + 3600 * S; t += 5 * S) {
+    stir.knock ??= t;
+    if (passDue(t, k, stir)) {
+      passes++;
+      k = { ...k, heeded: t, restsTill: restsTill(t, 0) };
+      stir = { ...quiet };
+    }
+  }
+  assert.equal(passes, 3);
 });
 
 test("it rests a minute, or twenty times what it worked", () => {
@@ -54,9 +73,12 @@ test("what stirred is kept from the first of it till it's taken", () => {
   assert.equal(stirredSince().first, null);
   stirred(now);
   stirred(now + 5 * S);
-  assert.deepEqual({ ...stirredSince() }, { first: now, last: now + 5 * S });
+  knocked(now + 6 * S);
+  knocked(now + 7 * S);
+  assert.deepEqual({ ...stirredSince() }, { first: now, last: now + 5 * S, knock: now + 6 * S });
   takeStirred();
   assert.equal(stirredSince().first, null);
+  assert.equal(stirredSince().knock, null);
   personHere();
   assert.ok(stirredSince().first >= now, "somebody here: their look may settle a game");
   takeStirred();

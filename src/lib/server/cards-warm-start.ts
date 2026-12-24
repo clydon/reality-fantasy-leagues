@@ -1,5 +1,5 @@
 import { AHEAD } from "./ahead";
-import { looking, stirredSince, takeStirred, untilQuiet } from "./looks";
+import { looking, stirredSince, takeStirred, untilQuiet, type Stirred } from "./looks";
 
 // When the warm-up (cards-warm.ts) starts, from instrumentation.ts: small on purpose. A production build bundles instrumentation.ts apart
 // from the routes, so cards-warm.ts and everything it imports (the engine, a second copy) load in that bundle; loading it as the server
@@ -74,17 +74,23 @@ const REST_TIMES = 20;
 /** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. */
 const CLOCK_MS = 30 * 60_000;
 
-/** Where the keeping stands: when it may work next, when the next card's moment is, and when it last woke for one. */
+/** The least between two passes for a knock (api/moved), which anybody can give: the job's come an hour apart, and somebody knocking all night wakes the
+ *  database three times an hour, not without end. One that comes sooner waits its turn. */
+const KNOCK_MS = 20 * 60_000;
+
+/** Where the keeping stands: when it may work next, when the next card's moment is, when it last woke for one, and when it last heeded a knock. */
 export interface Keeping {
   restsTill: number;
   next: number | null;
   woke: number;
+  heeded: number;
 }
 
 /** Why there's to be a pass at `now`, or null: something stirred and it has settled (or gone on long enough), or a card's moment has come. */
-export function passDue(now: number, k: Keeping, stir: Readonly<{ first: number | null; last: number }>): "stirred" | "a moment" | null {
+export function passDue(now: number, k: Keeping, stir: Readonly<Stirred>): "stirred" | "a knock" | "a moment" | null {
   if (now < k.restsTill) return null;
   if (stir.first !== null && (now - stir.last >= SETTLED_MS || now - stir.first >= AT_MOST_MS)) return "stirred";
+  if (stir.knock !== null && now - stir.knock >= SETTLED_MS && now >= k.heeded + KNOCK_MS) return "a knock";
   // (A few seconds on, so what made it a moment has passed for everything that asks the time.)
   return k.next !== null && now >= k.next + 5000 && now >= k.woke + CLOCK_MS ? "a moment" : null;
 }
@@ -94,7 +100,7 @@ export const restsTill = (now: number, worked: number) => now + Math.max(REST_MS
 
 /** The passes, for as long as the server's up: a look at the clock every few seconds, in memory alone, and one pass at a time. */
 function keepQuiet() {
-  const k: Keeping = { restsTill: 0, next: null, woke: 0 };
+  const k: Keeping = { restsTill: 0, next: null, woke: 0, heeded: 0 };
   let busy = true;
   takeStirred();
   void (async () => {
@@ -110,6 +116,7 @@ function keepQuiet() {
     const why = passDue(Date.now(), k, stirredSince());
     if (!why || looking()) return;
     busy = true;
+    if (stirredSince().knock !== null) k.heeded = Date.now();
     takeStirred();
     let worked = 0;
     try {
