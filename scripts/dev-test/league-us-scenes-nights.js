@@ -60,6 +60,7 @@ module.exports = (t) => {
     await gone();
     const mark = async (who, at) => pool.query("INSERT INTO sports_watching (couch_id, game_id, user_id, league, created_at, starts_at) VALUES ($1, $2, $3, $4, $5, $6)", [W.couch, GAME, await id(who), NFL, at, KICKOFF]);
     try {
+      await pool.query(`UPDATE "user" SET name = 'Sam' WHERE username = 'zt_nd_sam'`);
       await mark("sam", "2026-12-24T23:00:00Z");
       await mark("casey", "2026-12-25T01:20:00Z");
       const a = await as("alex");
