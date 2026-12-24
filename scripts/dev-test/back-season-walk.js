@@ -3,7 +3,7 @@
 //
 //   TRY_DB=restore_<name> TRY_HOST=localhost bash scripts/server/try-release.sh up <release.tgz> 3134
 //   node scripts/dev-test/back-season-walk.js --db=restore_<name> --port=3134 --season=survivor:48 --shots=<dir> [--marks=0,1,7,end] [--game=outlast]
-//        [--pages=tonight,episodes,episode,cast,stats,person,games,how] [--add=<words typed in Add a show>|<more>]
+//        [--pages=tonight,episodes,episode,cast,stats,person,games,how] [--add=<words typed in Add a show>|<more>] [--draw=<a script run on that page: an idea drawn over the real screen>]
 //
 // A newcomer of its own (zt_back, with a couch of two) follows the season; at each mark every page is opened, and what's said is searched for what
 // it mustn't say: somebody out after where they are, named as gone. With --game, one is started at Episode 1 and caught up to each mark.
@@ -73,7 +73,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
       // Words that say somebody's gone, on the line that names them or the next.
       const lines = text.split("\n").map((x) => x.trim()).filter(Boolean);
       const later = out.filter((o) => o.n > mark && lines.some((l, i) => l.includes(o.name.split(" ")[0]) && /voted out|went home|lost fire|sole survivor|winner|runner/i.test(`${l} ${lines[i + 1] ?? ""}`)));
-      say(text.length > 120 && !/something went wrong|not found|undefined|NaN|\[object/i.test(text) && wide <= 0 && !broken, `${name}: ${text.length} letters${wide > 0 ? `, ${wide}px too wide` : ""}${broken ? `, ${broken} pictures that don't load` : ""}`);
+      say(text.length > 120 && !/something went wrong|not found|undefined|\[object/i.test(text) && !/NaN/.test(text) && wide <= 0 && !broken, `${name}: ${text.length} letters${wide > 0 ? `, ${wide}px too wide` : ""}${broken ? `, ${broken} pictures that don't load` : ""}`);
       if (later.length) say(false, `${name}: ${later.length} who left later may be given away (look at the picture)`);
       return text;
     };
@@ -95,6 +95,11 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
         const rows = await page.locator("[data-hit]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-hit")} (${e.getAttribute("data-hit-kind")})`));
         console.log(`  "${words}" finds ${rows.length}: ${rows.join(" | ")}`);
         if (!rows.length) continue;
+        if (arg("draw", "")) {
+          console.log(`  drawn: ${await page.evaluate(`(${fs.readFileSync(arg("draw", ""), "utf8")})(${JSON.stringify(words)})`)}`);
+          await settled();
+          await page.screenshot({ path: path.join(SHOTS, `add-${i}-drawn.png`) });
+        }
         await page.locator("[data-hit]").first().click();
         await settled();
         await page.screenshot({ path: path.join(SHOTS, `add-${i}-pick.png`) });

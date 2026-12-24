@@ -67,6 +67,9 @@ async function faces(fanWiki, cast) {
 async function played(f, key, ps, read, make, sources) {
   const nights = Season.nightsOf(ps, f.season.episodes);
   const cast = f.cast.answer.castaways;
+  // The men against the women: the pages say who's which, and never that it's a team.
+  if (Rules.SEASONS[key]?.byGender) for (const c of read.cast) c.side = c.side || ({ Man: "Men", Woman: "Women" }[cast.find((x) => x.name === Season.fullOf(c.name))?.properties.gender] ?? null);
+  for (const c of cast) if (!c.startingGroup) c.startingGroup = read.cast.find((x) => Season.fullOf(x.name) === c.name)?.side || "";
   const full = new Map(read.cast.map((c) => [Season.fullOf(c.name), c.name]));
   // A pair is a group of two by its own name, as a team is by its.
   for (const c of cast) if (!c.startingGroup && read.pairOf.has(full.get(c.name))) c.startingGroup = read.pairOf.get(full.get(c.name));
@@ -79,7 +82,8 @@ async function played(f, key, ps, read, make, sources) {
   else f.rules = { answer: blocks, sources };
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.
-  const mine = { ...read, facts: read.facts.map((x) => ({ ...x, name: Season.fullOf(x.name) })) };
+  const named = (x) => ({ ...x, name: Season.fullOf(x.name) });
+  const mine = { ...read, cast: read.cast.map(named), facts: read.facts.map(named), days: Season.daysOf(ps, read.cast).map((d) => ({ ...d, people: d.people.map(Season.fullOf) })) };
   const answers = await make.readAnswers(
     f,
     (n, asked) => {

@@ -22,14 +22,17 @@ const rowsOf = (t) => (Array.isArray(t) ? t : t && typeof t === 'object' ? Objec
 const uniq = (xs) => [...new Set(xs)];
 const first = (xs) => xs.reduce((m, x) => Math.min(m, x), Infinity);
 
-/** One season's rows of every table, by the listing's episode numbers. `show`: which country's, as survivor-r.js has them. */
-function seasonOf(tables, season, listing, show = { version: 'US' }) {
+/**
+ * One season's rows of every table, by the listing's episode numbers. `show`: which country's, as survivor-r.js has them. `from`: { id, silent } where the
+ * rows are another source's than survivoR's (survivor-wiki-tables.js): it isn't asked a second time as itself, and what it never says is left unsaid.
+ */
+function seasonOf(tables, season, listing, show = { version: 'US' }, from = null) {
   const vs = SurvivoR.vsOf(show, season);
   const t = Object.fromEntries(TABLES.map((k) => [k, rowsOf(tables[k]).filter((r) => r.version_season === vs)]));
   const ids = new Set(t.castaways.map((c) => c.castaway_id));
   t.castaway_details = rowsOf(tables.castaway_details).filter((c) => ids.has(c.castaway_id));
   const nights = nightsOf(t, listing);
-  return { season, show, tables: renumbered(t, nights), nights };
+  return { season, show, tables: renumbered(t, nights), nights, ...(from ? { from } : {}) };
 }
 
 /**
@@ -42,7 +45,13 @@ function nightsOf(t, listing) {
   const used = new Set();
   const out = eps.map((e) => ({ n: e.number, date: e.airdate, name: e.name, runtime: e.runtime || 0, was: [], kind: 'played' }));
   const byDate = (d) => t.episodes.filter((x) => x.episode_date === d).sort((a, b) => a.episode - b.episode);
-  for (const date of uniq(eps.map((e) => e.airdate))) {
+  // The two agree on what the episodes are and not on the days (a week off from the middle on): one for one, in order.
+  const theirsAll = [...t.episodes].sort((a, b) => a.episode - b.episode);
+  const titled = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const alike = eps.filter((e, i) => theirsAll[i] && titled(e.name) === titled(theirsAll[i].episode_label)).length;
+  const inStep = eps.length === theirsAll.length && alike * 4 >= eps.length * 3 && eps.some((e) => !theirsAll.some((x) => x.episode_date === e.airdate));
+  if (inStep) out.forEach((x, i) => (x.was.push(theirsAll[i].episode), used.add(theirsAll[i].episode)));
+  for (const date of inStep ? [] : uniq(eps.map((e) => e.airdate))) {
     const here = out.filter((x) => x.date === date);
     const theirs = byDate(date);
     // The listing's own reunion on the finale's night, which the data doesn't have.
@@ -62,7 +71,7 @@ function nightsOf(t, listing) {
   for (const x of out.filter((y) => !y.was.length && y.kind !== 'reunion')) if (spare.length && !out.some((y) => y !== x && y.date === x.date)) x.was.push(spare.shift().episode);
   for (const x of out) {
     const labels = x.was.map((w) => (t.episodes.find((e) => e.episode === w) || {}).episode_label || '');
-    if (labels.length && labels.every((l) => /reunion/i.test(l))) x.kind = 'reunion';
+    if (labels.length && labels.every((l) => /reunion/i.test(l) && !/finale/i.test(l))) x.kind = 'reunion';
     else if (labels.length && labels.every((l) => /recap/i.test(l))) x.kind = 'recap';
   }
   return out;
@@ -110,7 +119,7 @@ function castOf(s) {
         photoUrl: '',
         startingGroup: tribe,
         properties: gender ? { gender, genderFrom: 'billed' } : {},
-        bio: { hometown: [c.city, c.state].filter(Boolean).join(', '), residence: '', age: Number.isInteger(c.age) ? c.age : null, occupation: d.occupation || '', line: '', source: 'https://github.com/doehm/survivoR' },
+        bio: { hometown: [c.city, c.state].filter(Boolean).join(', '), residence: '', age: Number.isInteger(c.age) ? c.age : null, occupation: d.occupation || '', line: '', source: (s.from && s.from.url) || 'https://github.com/doehm/survivoR' },
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -141,6 +150,7 @@ function shapeOf(s, pages = {}) {
     fire: votes.some((v) => /^fire challenge/i.test(v.vote_event || '')) || castaways.some((c) => /fire/i.test(c.result || '')),
     shotInTheDark: votes.some((v) => /^shot in the dark/i.test(v.vote_event || '')) || (s.season >= 41 && (s.show || {}).version !== 'AU'),
     lostVotes: votes.some((v) => /^lost vote/i.test(v.vote_event_outcome || '')) || journeys.some((j) => j.lost_vote),
+    ...(s.from && s.from.silent.includes('individualChallengeFinish') ? { places: false } : {}),
     comesBack: [...stintsOf(s).values()].filter((x) => x.backs.length).length,
     given: moves.some((m) => ['Gave', 'Received'].includes(m.event)),
   };
@@ -236,6 +246,12 @@ function rulesFor(shape, base) {
       b.waysOut = b.waysOut.filter((x) => x.id !== 'lostFireMaking');
     }
   }
+  // Nobody wrote down who came second: a challenge is won, and that's all it asks.
+  if (h.places === false) {
+    const won = b.segments.find((x) => x.id === 'immunityChallenge');
+    won.decides = 'winner';
+    delete won.places;
+  }
   const off = new Set([...(h.idols ? [] : ['advantages']), ...(h.journeys ? [] : ['journeys']), ...(h.exile ? [] : ['exile'])]);
   b.twists = b.twists.filter((x) => !off.has(x.id));
   const adv = b.twists.find((x) => x.id === 'advantages');
@@ -249,7 +265,7 @@ function rulesFor(shape, base) {
   b.points = { ...b.points };
   for (const m of ADDED) if (b.customMoments.some((x) => x.id === m.id)) b.points[m.id] = m.points;
   // Words and prices for what isn't in it any more.
-  const gone = (id) => (off.has('advantages') && /^advantages|^learnedOf/.test(id)) || (off.has('journeys') && /^journeys/.test(id)) || (off.has('exile') && /^exile/.test(id)) || (!b.segments.some((x) => x.id === 'fireMaking') && /fireMaking/i.test(id));
+  const gone = (id) => (h.places === false && /^immunityChallenge(Second|Third|Place)/.test(id)) || (off.has('advantages') && /^advantages|^learnedOf/.test(id)) || (off.has('journeys') && /^journeys/.test(id)) || (off.has('exile') && /^exile/.test(id)) || (!b.segments.some((x) => x.id === 'fireMaking') && /fireMaking/i.test(id));
   for (const k of Object.keys(b.points)) if (gone(k)) delete b.points[k];
   for (const k of Object.keys(b.momentNotes || {})) if (gone(k)) delete b.momentNotes[k];
   for (const part of ['questions', 'checks', 'notes', 'sentences']) for (const k of Object.keys((b.research || {})[part] || {})) if (gone(k)) delete b.research[part][k];
@@ -334,11 +350,14 @@ function episodeOf(s, n, pages, ctx, people = stillIn(s, n)) {
   const ask = { show: s.show || { version: 'US' }, season: s.season, episode: n, people, called, checklist: ctx.checklist, episodeFields: ctx.episodeFields || [], exitMethods: ctx.exitMethods || [], hasMerge: true };
   const read = [];
   const own = SurvivoR.feed.read(s.tables, ask);
-  if (own.found) read.push({ id: 'survivoR', answer: own });
+  if (own.found) {
+    const quiet = new Set(s.from ? s.from.silent : []);
+    read.push({ id: s.from ? s.from.id : 'survivoR', answer: quiet.size ? { ...own, people: own.people.map((p) => Object.fromEntries(Object.entries(p).filter(([k]) => !quiet.has(k)))) } : own });
+  }
   // The wikis number their episodes as the dataset does; an hour of a split night isn't theirs to tell apart.
   if (night && night.was.length === 1 && night.from === undefined)
     for (const id of ['wikipedia', 'survivor-wiki']) {
-      if (!pages[id]) continue;
+      if (!pages[id] || (s.from && s.from.id === id)) continue;
       const a = Wikis.read({ page: pages[id] }, { ...ask, episode: night.was[0] });
       if (a.found) read.push({ id, answer: a });
     }
@@ -360,7 +379,7 @@ function episodeOf(s, n, pages, ctx, people = stillIn(s, n)) {
       }
       let got = settle(said);
       // Who left, and how, has to be settled: the wikis' tables list a finale's finalists by the vote that sent the others out.
-      if (got.how === 'split' && ['leftTheGame', 'exitMethod'].includes(key)) got = { value: said[0].value, by: [said[0].id], how: said[0].id === 'survivoR' ? 'lone' : 'split' };
+      if (got.how === 'split' && ['leftTheGame', 'exitMethod'].includes(key)) got = { value: said[0].value, by: [said[0].id], how: said[0].id === read[0].id ? 'lone' : 'split' };
       out.how.push({ name, key, how: got.how, by: got.by, ...(got.said ? { said: got.said } : {}) });
       if (got.how === 'split') not.push(key);
       else if (got.value != null) mine[key] = got.value;

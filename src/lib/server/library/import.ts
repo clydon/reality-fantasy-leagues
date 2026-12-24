@@ -173,7 +173,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   let seasonId: string | undefined = here[0]?.id;
   if (!seasonId) {
     seasonId = await listedSeason(showId, file.show.tv, file.season.tv, "", now, null, file.season.episodes);
-    await db.query("UPDATE show_seasons SET art_url = COALESCE($2, art_url), photos_checked_at = CASE WHEN $3 THEN now() END WHERE id = $1", [seasonId, file.season.art, !!file.cast]);
+    await db.query("UPDATE show_seasons SET art_url = COALESCE($2, art_url), photos_checked_at = CASE WHEN $3 THEN now() END, tmdb_season = COALESCE($4, tmdb_season) WHERE id = $1", [seasonId, file.season.art, !!file.cast, file.season.tmdb ?? null]);
     // The reunion isn't an episode of the game: the listing would add it, and the last one has to be the one it's won in.
     if (file.season.leftOut?.length) await db.query("UPDATE show_seasons SET count_held_at = now() WHERE id = $1", [seasonId]);
     added.season = true;

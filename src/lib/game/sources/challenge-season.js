@@ -167,13 +167,53 @@ function factsOf(pages) {
     for (const x of weekly.rows) {
       const c = by.get(x.who);
       if (c && !c.side) c.side = x.at.find((t) => t && !/^(rnf|—?n\/a|unknown|ineligible)$/i.test(t)) || null;
+      if (c) c.weeks = weekly.columns.map(({ from, to, finale }, i) => ({ from, to, finale, side: x.at[i] })).filter((w) => w.side && !w.finale);
     }
   }
+  // Or in a table of its own, a column a team.
+  const teams = pages.wikipedia && !cast.some((c) => c.side) ? Wiki.teamsOf(pages.wikipedia) : null;
+  if (teams) for (const [short, c] of placed([...teams.keys()], cast)) c.side = teams.get(short);
   // A pair's own name, as the chart has it, for whoever is in one all season.
   const pairOf = new Map();
   for (const x of charts.slice(0, 1)) if (x.chart.unit === 'pair') for (const r of x.chart.rows) for (const short of two(r.who)) if (x.where.has(short)) pairOf.set(x.where.get(short).name, r.who.replace(' and ', ' & '));
   return { cast, called, sure, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
 }
+
+const sideKey = (t) => plain(t).replace(/^team | team$/g, '');
+/**
+ * Who won each day, by the pages' guides: [{ from, side, people, how }], a row a challenge. A team's win is everybody's on it, and most seasons' charts
+ * mark only the few who came out of it with something (the Tribunal, the day's leaders, whoever won the Life Saver): read alone, they say nobody else won,
+ * and in half the seasons that nobody ever did. `side` is as the cast has it; `people` where a day was won by them and not a team. Two pages that differ
+ * on a day leave it unsaid ('split').
+ */
+function daysOf(pages, cast) {
+  const sides = new Map(uniq(cast.map((c) => c.side).filter(Boolean)).map((s) => [sideKey(s), s]));
+  const read = Object.values(pages).map((p) =>
+    (p ? Wiki.guideOf(p) : [])
+      .filter((r) => !/^final\b/i.test(r.challenge || ''))
+      .map((r) => {
+        const side = r.winners.map((w) => sides.get(sideKey(w))).find(Boolean) || null;
+        return { from: r.from, what: plain(r.challenge), side, people: side ? [] : uniq(r.winners.flatMap((w) => w.split(/, | & | and /)).map((w) => Wiki.personFor(w, cast)).filter(Boolean).map((c) => c.name)) };
+      })
+  );
+  const out = [];
+  for (const row of read.find((x) => x.length) || []) {
+    if (!row.side && !row.people.length) continue;
+    const seen = out.find((x) => x.from === row.from && x.what === row.what && x.side === row.side);
+    if (seen) {
+      seen.people = uniq([...seen.people, ...row.people]);
+      continue;
+    }
+    const other = (read[1] || []).filter((x) => x !== row && x.what === row.what && x.side);
+    out.push({ ...row, how: !row.side || !other.length ? 'lone' : other.some((x) => x.side === row.side) ? 'agreed' : 'split' });
+  }
+  return out;
+}
+/** The side somebody stood on in one of the pages' own episodes. */
+const sideIn = (c, n) => {
+  const week = (c.weeks || []).filter((w) => w.from <= n && n <= w.to);
+  return (week[0] || {}).side || c.side || null;
+};
 
 /**
  * The listing's episodes beside the wiki's own, which leave out what wasn't the game: { to: Map(theirs → the listing's), nights: [{ n, was, kind }] }.
@@ -289,4 +329,4 @@ function againstGuide(pages, read) {
   return out;
 }
 
-module.exports = { castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };
+module.exports = { daysOf, sideIn, castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };

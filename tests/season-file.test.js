@@ -28,6 +28,9 @@ test("a whole file has nothing wrong with it, and reads as people say it", () =>
 
 test("what can't be tried says why", () => {
   assert.match(F.fileProblems({ ...file(), v: 2 })[0], /version 2/);
+  // TMDB's own number for the season, where it counts them another way: a number, or none said.
+  assert.deepEqual(F.fileProblems({ ...file(), season: { ...file().season, tmdb: 0 } }), []);
+  assert.match(F.fileProblems({ ...file(), season: { ...file().season, tmdb: "3" } })[0], /season\.tmdb/);
   assert.match(F.fileProblems(null)[0], /isn't a season/);
   const e = file().episodes[0];
   const with_ = (x) => F.fileProblems(file({ episodes: [{ ...e, ...x }] })).join(" ");

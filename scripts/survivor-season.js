@@ -13,6 +13,8 @@ const os = require("os");
 const path = require("path");
 const S = require("../src/lib/game/sources/survivor-season.js");
 const Sources = require("../src/lib/game/sources/index.js");
+const WikiTables = require("../src/lib/game/sources/survivor-wiki-tables.js");
+const SurvivoR = require("../src/lib/game/sources/survivor-r.js");
 const { placed } = require("../src/lib/game/sources/challenge-season.js");
 const { fanPictures } = require("./fan-pictures.js");
 const { blocks: TODAY, aliases: OLD } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
@@ -43,7 +45,15 @@ async function tables() {
   return all;
 }
 /** The two shows this makes, by how their listings call them. */
-const SHOWS = { survivor: { name: "Survivor", tv: 114, said: "the American one" }, "australian-survivor": { name: "Australian Survivor", tv: 6796, said: "Network 10's" } };
+const SHOWS = {
+  survivor: { name: "Survivor", tv: 114, said: "the American one" },
+  "australian-survivor": {
+    name: "Australian Survivor", tv: 6796, said: "Network 10's",
+    // The listing's own link goes to an entry for the 2002 one with nothing in it: this is the show's, whose first season is the listing's third. The
+    // host alone, on no season's words, for the wide picture.
+    tmdb: { id: 10957, before: 2, art: { poster: "https://image.tmdb.org/t/p/w500/ulldUEaQ3ntInsI7omFYVqd3Zp2.jpg", backdrop: "https://image.tmdb.org/t/p/w1280/yRN4PlQqtgO3rxWukK0PqpLyG4K.jpg", logo: "https://image.tmdb.org/t/p/w500/3Tfn7MRV00p3bnCFabgOrOwljVQ.png" } },
+  },
+};
 const sourceShow = (show) => Sources.covers(Sources.SOURCES.find((x) => x.id === "survivoR"), { name: show.name });
 
 async function pages(n, show = SHOWS.survivor) {
@@ -64,6 +74,8 @@ const MISSING = {
   learnedOfAdvantage: {
     ask: "Who, if anybody, found out in private that ANOTHER player has a hidden immunity idol or an advantage: told by them or by somebody else, saw it, or worked it out on screen? Only the first time they learn of that one. Not what the whole tribe or everybody at Tribal Council learned at once.",
   },
+  // (The data has it of every season it has: asked only of the two it hasn't.)
+  satOutOfChallenge: { ask: "Who sat out a challenge this episode because their tribe had more people than the other? Not somebody who was hurt, and not a captain or a caller who had a part in it." },
   mutinied: { ask: "Who, if anybody, left their tribe for another one by their own choice (a mutiny)? Not a swap drawn by lot, and not a merge.", plain: true },
   exiled: {
     ask: "Who, if anybody, was sent away to Exile Island or a place like it (Ghost Island, the Island of the Idols, an exile with no other name) while still in the game, in that episode? Not a journey they came back from the same day, and not somebody voted out.",
@@ -161,9 +173,17 @@ async function wikiFaces(cast, n, show, page) {
 
 async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor }) {
   const ps = await pages(n, show);
-  const s = S.datedBy(S.seasonOf(await tables(), n, file.season.episodes, sourceShow(show)), ps);
+  // Australia's first two are nobody's data: Wikipedia's page stands in for it, and the Survivor Wiki is what it's held against.
+  const of = sourceShow(show);
+  const from = of.before && n <= of.before ? { id: "wikipedia", silent: WikiTables.SILENT, url: urlsOf(["wikipedia"], n, show)[0] } : null;
+  const rows = from ? WikiTables.tablesFrom(ps.wikipedia, { version: of.version, season: n, vs: SurvivoR.vsOf(of, n) }) : await tables();
+  const s = S.datedBy(S.seasonOf(rows, n, file.season.episodes, of, from), ps);
   const shape = S.shapeOf(s, ps);
   const f = structuredClone(file);
+  if (show.tmdb) {
+    Object.assign(f.show, { tmdb: show.tmdb.id, art: show.tmdb.art });
+    f.season.tmdb = Math.max(0, n - show.tmdb.before);
+  }
   // The talk after the finale isn't an episode of the game: nobody can play it, and the last episode has to be the one it's won in.
   const reunion = new Set(s.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   leaveOut(f, reunion);
@@ -179,7 +199,7 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
     const found = await wikiFaces(bare, n, show, ps["survivor-wiki"]);
     for (const c of bare) if (found.has(c.name)) Object.assign(c, { photoUrl: found.get(c.name), photoFrom: "Survivor Wiki" });
   }
-  f.cast = { from: "chat", answer: { castaways: cast, sources: ["https://github.com/doehm/survivoR", "https://www.themoviedb.org"] }, credits };
+  f.cast = { from: "chat", answer: { castaways: cast, sources: [from ? from.url : "https://github.com/doehm/survivoR", "https://www.themoviedb.org"] }, credits };
   f.episodes = f.episodes.filter((e) => e.recap).map((e) => ({ ...e, readers: [] }));
   const how = [];
   const types = new Map();
@@ -220,7 +240,7 @@ async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor 
       const said = back(one);
       return { a: said, b: structuredClone(said) };
     },
-    FROM
+    from ? FROM.filter((x) => x !== "survivoR") : FROM
   );
   inOrder(read.file, S.outOrder(s));
   return { file: read.file, read, shape, how, season: s };

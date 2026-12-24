@@ -5,6 +5,7 @@
 //
 //   wrong   somebody never leaves and isn't there at the end of a finished season; somebody leaves twice, or does something after they've gone, on a show
 //           with no way back; nobody won, where the show crowns somebody
+//           or something everybody plays for every episode is won by nobody all season: a no nobody said
 //   odd     a write-up that doesn't name somebody its episode's results say went: one of the two is mistaken, and a person says which
 //
 // It began with Survivor 48, where both wikis called one person by a name we didn't know, were read as "no", and outvoted the data that had them going:
@@ -50,6 +51,14 @@ function heldAgainstItself(file) {
     const went = people.filter((c) => c.leftTheGame === "yes").map((c) => cast.find((x) => x.name === c.name) || { name: c.name });
     const missed = went.filter((c) => ![c.goesBy, ...String(c.name).split(/[\s&]+/)].map(plain).some((w) => w && (told.includes(` ${w} `) || (w.length > 4 && told.replace(/ /g, "").includes(w.replace(/ /g, "")))))).length;
     if (missed) odd.push(`Episode ${e.n}: its write-up doesn't name ${missed} of the ${went.length} its results say went`);
+  }
+  // Every episode has a daily, and in most of them the file says each person there didn't win it: whoever wrote it down marked only the few who came
+  // out of it with something (The Challenge's Tribunal), and the rest were read as a no.
+  for (const seg of (blocks?.segments ?? []).filter((x) => x.often === "everyEpisode" && x.decidedBy === "result")) {
+    const said = eps.map((e) => (e.readers[0].answer.castaways || []).flatMap((c) => Object.entries(c).filter(([k]) => k.startsWith(seg.id) && /Won$/.test(k)).map(([, v]) => v))).filter((vs) => vs.length && vs.every((v) => v === "yes" || v === "no"));
+    const none = said.filter((vs) => !vs.includes("yes")).length;
+    // (A show on three nights a week has it in one of them.)
+    if (said.length > 3 && none * 2 > said.length) (none === said.length ? wrong : odd).push(`${seg.name}: nobody won it in ${none} of ${said.length} episodes`);
   }
   // Only a season that's over has an end to hold it to: everything listed has aired, and it's all in.
   const listed = file.season.episodes.filter((x) => x.number && (!x.type || x.type === "regular"));

@@ -27,10 +27,10 @@ const rowsOf = (table) => (Array.isArray(table) ? table : table && typeof table 
 /**
  * Whether somebody was at Tribal Council, from their rows of its votes and the votes against them. A row isn't being there (BACKLOG 891: sent back to
  * camp by a Safety Without Choice in Survivor 51's Episode 11, they counted as safe with no votes): a vote cast is, a vote received is, and so is a row
- * that says what happened to them at it (a shot in the dark, a rock drawn, no vote to cast). One that says they weren't (exiled, kidnapped, taken out of
+ * that says what happened to them at it (a shot in the dark, a rock drawn, no vote to cast). One that says they weren't (exiled, kidnapped, ill, taken out of
  * it) is a no. Anything else: undefined, not known.
  */
-const AWAY = /^(safety without (power|choice)|exiled|kidnapped)\b/i;
+const AWAY = /^(safety without (power|choice)|exiled|kidnapped|sick day)\b/i;
 function atTribal(mine, against) {
   if (against > 0 || mine.some((v) => v.vote)) return true;
   if (!mine.length || mine.every((v) => AWAY.test(v.vote_event || '') || /removed from tribal/i.test(v.vote_event_outcome || ''))) return false;

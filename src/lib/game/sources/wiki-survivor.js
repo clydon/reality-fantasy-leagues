@@ -113,20 +113,28 @@ function votesFor(grid, episode, people, called) {
     if (seen) seen.cols.push(c);
     else votes.push({ cell: outs[c], cols: [c], out: outs[c].text, count: counts && counts[c] && counts[c] !== counts[0] ? counts[c].text : '', cast: new Map(), seen: new Set() });
   }
+  // Everything left of the first episode's column is a row's label: the voter, after a marker or two of who's still in.
+  const from = Math.max(1, eps.findIndex((c) => c && /^\d+$/.test(c.text)));
   for (const row of grid.slice(grid.indexOf(outs) + 1)) {
-    // The voter is the row's first cell, or its second where the first is only a marker.
-    const first = namesIn(row[0] ? row[0].text : '', people, called);
-    const who = first.length === 1 ? first : namesIn(row[1] && row[1] !== row[0] ? row[1].text : '', people, called);
-    if (who.length !== 1) continue;
+    // The jury's own vote, drawn under the rest: a juror's row there says nothing of the first councils.
+    if (/^final vote/.test(label(row))) break;
+    const labels = uniq(row.slice(0, from));
+    const who = labels.map((c) => namesIn(c.text, people, called)).find((x) => x.length === 1);
+    if (!who) continue;
     for (const v of votes) {
       // A cell that isn't theirs alone (a note across the row) or that names themselves isn't a vote. Someone who casts two
       // votes in one episode has two rows all season, with every other cell spanning both: a cell counts once.
       const said = uniq(v.cols.map((c) => row[c]))
-        .filter((cell) => cell !== row[0] && cell !== row[1] && !v.seen.has(cell) && v.seen.add(cell))
-        .map((cell) => cell.text)
-        .filter((t) => t && !/^(—|–|-|·)$/.test(t) && !namesIn(t, people, called).includes(who[0]));
+        .filter((cell) => !labels.includes(cell) && !v.seen.has(cell) && v.seen.add(cell))
+        .map((cell) => ((v.jury ||= /^jury vote/i.test(cell.text)), cell.text))
+        .filter((t) => t && !/^(—|–|-|·)$/.test(t) && !(namesIn(t, people, called).includes(who[0]) && (v.self = { name: who[0], text: t })));
       if (said.length) v.cast.set(who[0], [...(v.cast.get(who[0]) || []), ...said]);
     }
+  }
+  // Somebody did vote for themselves, once or twice in all these years: only where the count has one more against them than everybody else cast.
+  for (const v of votes) {
+    const against = [...v.cast.values()].flat().filter((t) => v.self && namesIn(t, people, called).includes(v.self.name)).length;
+    if (v.self && !v.cast.has(v.self.name) && namesIn(v.out, people, called).includes(v.self.name) && Number((/^\d+/.exec(v.count) || [])[0]) === against + 1) v.cast.set(v.self.name, [v.self.text]);
   }
   // One vote that sent two people home is drawn as two columns with the same votes: it's one vote.
   const same = (a, b2) => a.count === b2.count && a.cast.size === b2.cast.size && [...a.cast].every(([k, v]) => JSON.stringify(v) === JSON.stringify(b2.cast.get(k)));
@@ -175,7 +183,12 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
     const side = cells.some((t, i) => !blank(t.replace(/\[[^\]]*\]|\([^)]*\)/g, '')) && !lists[i].length);
     return side || lists.some((n) => n.length > 1 && n.includes(name)) ? undefined : 'no';
   };
-  const cameAlong = (cells, name) => cells.some((t) => namesIn((/\[([^\]]*)\]/.exec(t) || [])[1] || '', people, called).includes(name));
+  // ("[Everyone]" is everybody but whoever won it.)
+  const cameAlong = (cells, name) =>
+    cells.some((t) => {
+      const along = (/\[([^\]]*)\]/.exec(t) || [])[1] || '';
+      return /^everyone$/i.test(along.trim()) ? !namesIn(t.replace(/\[[^\]]*\]/g, ''), people, called).includes(name) : namesIn(along, people, called).includes(name);
+    });
   const named = (cells) => cells.flatMap((t) => namesIn(t, people, called));
   const outNames = uniq(g.out.flatMap((t) => namesIn(t, people, called)));
   const repeats = [];
@@ -184,7 +197,7 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
   // Only a cell that names someone is a vote. An episode whose council had none ("None" all the way down) says nothing
   // about who was there.
   const anyVote = votes.some((v) => [...v.cast.values()].some((said) => said.some((t) => namesIn(t, people, called).length)));
-  const absent = /^(quit|evacuated|medevac|eliminated|removed|ejected|exiled)/i;
+  const absent = /^(quit|evacuated|medevac|eliminated|removed|ejected|exiled|sick day)/i;
 
   // Somebody the page never names by any word we know them by: it isn't saying they did nothing, it's saying nothing we can read. (Two pages that
   // had "Saiounia" where the app has Sai said no to the night she went, and outvoted the one that was right.)
@@ -193,10 +206,11 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
 
   const peopleOut = people.map((name) => {
     if (!onPage.has(name)) return { name };
-    const cast = votes.flatMap((v) => (v.cast.get(name) || []).filter((said) => !absent.test(said)).map((said) => ({ said, v })));
+    // (The jury's vote for a winner is drawn as one more column: it's nobody's vote to send home.)
+    const cast = votes.flatMap((v) => (v.jury ? [] : v.cast.get(name) || []).filter((said) => !absent.test(said)).map((said) => ({ said, v })));
     const targets = cast.flatMap((x) => namesIn(x.said, people, called));
     for (const other of targets.slice(1)) if (other !== targets[0]) repeats.push({ name, key: 'votedFor', value: other });
-    const against = votes.reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people, called).includes(name)).length, 0), 0);
+    const against = votes.filter((v) => !v.jury).reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people, called).includes(name)).length, 0), 0);
     // There by a vote cast or received, or a word that's only said of somebody at it (the fire, the rocks). No cell of theirs: they weren't.
     // "Immune", "None" and the like: not known.
     const there = targets.length || against || cast.some((x) => /^(won|lost|saved)\b/i.test(x.said)) ? true : cast.length ? undefined : false;
@@ -247,9 +261,9 @@ const titleOf = (season) => (season >= 41 ? `Survivor ${season}` : NAMED[season 
 // Australian Survivor by the listings' numbers, which count the two from before 2016: each wiki's own title for it.
 const AUSTRALIAN = {
   wikipedia: ['season 1', 'season 2', 'season 3', 'season 4', ': Champions vs. Contenders', ': Champions vs. Contenders II', ': All Stars', ': Brains vs. Brawn', ': Blood vs. Water', ': Heroes vs. Villains', ': Titans vs. Rebels', ': Brains vs. Brawn II', ': Australia vs. The World', ': Redemption', ': Rivals'],
-  fandom: ['(2002)', null, '(2016)', '(2017)', ': Champions v Contenders (2018)', ': Champions v Contenders (2019)', ': All Stars', ': Brains v Brawn (2021)', ': Blood v Water', ': Heroes v Villains', ': Titans v Rebels', ': Brains v Brawn II', ': Australia v The World', ': Redemption', ': Rivals'],
+  fandom: ['(2002)', 'Celebrity Survivor Australia', '(2016)', '(2017)', ': Champions v Contenders (2018)', ': Champions v Contenders (2019)', ': All Stars', ': Brains v Brawn (2021)', ': Blood v Water', ': Heroes v Villains', ': Titans v Rebels', ': Brains v Brawn II', ': Australia v The World', ': Redemption', ': Rivals'],
 };
-const australian = (list) => (season) => (list[season - 1] ? `Australian Survivor${list[season - 1].startsWith(':') ? '' : ' '}${list[season - 1]}` : null);
+const australian = (list) => (season) => (/^Celebrity/.test(list[season - 1]) ? list[season - 1] : list[season - 1] ? `Australian Survivor${list[season - 1].startsWith(':') ? '' : ' '}${list[season - 1]}` : null);
 
 const wikipedia = {
   id: 'wikipedia',
