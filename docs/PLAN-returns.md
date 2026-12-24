@@ -1,7 +1,8 @@
 # Plan: somebody who leaves and comes back
 
-> **Status (2026-12-24):** built on branch `returns`, steps 1 to 4, over looks-live (1fa217899); not released. It waits for the user's look at the story and their yes to the
-> five answers below ([the story](https://claude.ai/artifact/GAYJihhVUFRtuJ3iebiH4J), `story-returns.js`; built to the picks as written, on the main session's word). What was built, and where it differs from the plan, is under "As built". BACKLOG 778, 912 to 916.
+> **Status (2026-12-24):** built on branch `returns`, steps 1 to 4, over looks-live (1fa217899); not released. The user has seen
+> [the story](https://claude.ai/artifact/GAYJihhVUFRtuJ3iebiH4J) (`story-returns.js`) and said yes to all five answers below on December 24, 2026, at 5:38 PM. To go live December 25, joined onto
+> release 5.19. What was built, and where it differs from the plan, is under "As built". BACKLOG 778, 912 to 916.
 
 ## What happens today
 
@@ -35,7 +36,7 @@ The order they go settle on the first exit.
 - `remove`, `removeElimination` and a result put right on the desk take back a stint, not the person's whole past: replaying the decisions in order gives the same state.
 - A return with no `CameBack` result, or one with no exit before it, is a doubt for whoever runs the desk, never guessed at.
 
-## To settle with the user first (my answers, to say yes or no to)
+## Settled with the user (December 24, 2026, 5:38 PM: yes to all five, as written here)
 
 1. **A pool pick on somebody the night they went stays wrong,** though they come back later. They can be picked again from the episode after their return.
 2. **A drafted person who comes back is still yours** if you never replaced them. If you did, the replacement stays and they're free to claim.
