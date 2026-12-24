@@ -90,9 +90,9 @@ test("trivia and calls: what they're called, and three put away since you last d
 });
 
 test("Home, a pick that never went in: said once it's closed, and not to somebody it isn't true of", () => {
-  const home = (o = {}) => ({ show: { kind: "competition", terms: {} }, upNext: { number: 6, live: true }, latestAired: 6, seenThrough: 5, episodeCount: 13, progress: [{ leagueId: "P", episode: 6, label: "picked", people: [{ userId: "jo", done: false }, { userId: "al", done: true }] }], ...o });
+  const home = (o = {}) => ({ show: { kind: "competition", terms: {} }, games: [{ leagueId: "P", name: "Pool Party" }], upNext: { number: 6, live: true }, latestAired: 6, seenThrough: 5, episodeCount: 13, progress: [{ leagueId: "P", episode: 6, label: "picked", people: [{ userId: "jo", done: false }, { userId: "al", done: true }] }], ...o });
   const game = (o = {}) => [{ leagueId: "P", life: "on", ...o }];
-  assert.deepEqual(missedHere(home(), [], game(), "jo"), { title: "No pick for Ep 6", line: "The next opens after its results" });
+  assert.deepEqual(missedHere(home(), [], game(), "jo"), { title: "Pool Party: no pick for Ep 6", line: "The next opens after its results" });
   assert.equal(missedHere(home({ episodeCount: 6 }), [], game(), "jo").line, null, "nothing opens after the last");
   assert.equal(missedHere(home(), [], game(), "al"), null, "hers went in");
   assert.equal(missedHere(home(), [{ leagueId: "P" }], game(), "jo"), null, "still open to her");

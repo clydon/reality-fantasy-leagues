@@ -1420,7 +1420,8 @@ function PickEntry(p: LeagueProps) {
     return (
       <Panel data="pick">
         <MineHead title={said.title} lock={null} />
-        <p data-pick-missed className="type-small mt-1 text-pretty text-muted-foreground">{said.line}</p>
+        {/* (What it cost, in a pool: a night without a pick is one, whatever its lives and streaks make of it.) */}
+        <p data-pick-missed className="type-small mt-1 text-pretty text-muted-foreground">{(pool ? said.line.replace(/^([^·]+?)(?= ·|$)/, "$1, so it counts as a miss") : said.line).replace(/(\S) (\d)/g, "$1 $2")}</p>
         {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       </Panel>
     );

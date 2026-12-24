@@ -4,7 +4,7 @@
 // game's own page brings the next game's, and taking it back puts that away; a missed one there and on Home. `likes`: a swap, trivia and calls in
 // one line, each put away on its own.
 //
-//   BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-extra.js [--only=yellow,line,away,own,likes,small,big,slow]
+//   BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-extra.js [--only=yellow,line,away,own,likes,since,small,big,slow]
 //
 // Needs the app at BASE on the world's clock (as forgetful-walk.js). Frames in .ui-atlas/josie/extra/.
 const fs = require("fs");
@@ -131,6 +131,37 @@ const faults = (page) =>
     await shot(q, "own-6-missed-home");
     say(`missed, Home: ${await q.page.locator("[data-upnext-missed]").innerText().catch(() => "nothing said")}`, await faults(q.page));
     await q.close();
+  }
+  // The story's frames of what came after the yes, on either build: --only=since --tag=before|after.
+  if (only.includes("since")) {
+    const dir = path.join(World.DIR, `since-${(process.argv.find((a) => a.startsWith("--tag=")) ?? "--tag=after").slice(6)}`);
+    fs.mkdirSync(dir, { recursive: true });
+    const take = (p, name) => p.page.screenshot({ path: path.join(dir, `${name}.png`) });
+    let w = await world("two");
+    let p = await Walk.phone(w);
+    await p.go(`/show/${w.seasonId}/game/${w.leagues.W2}`);
+    await p.page.locator("[data-pick]:not([disabled]):visible").first().click();
+    await p.page.waitForTimeout(3200);
+    await take(p, "own-saved");
+    await p.close();
+    w = await world("missed");
+    p = await Walk.phone(w);
+    await p.go(`/show/${w.seasonId}/game/${w.leagues.W2}`);
+    await take(p, "own-missed");
+    await p.go("/home");
+    await take(p, "home-missed");
+    await p.close();
+    w = await world("swaps", 3, true);
+    p = await Walk.phone(w);
+    await p.go(Walk.WAYS(w).games);
+    await take(p, "likes");
+    const line = p.page.locator("[data-if-you-like=\"2\"], [data-if-you-like=\"3\"]").locator("button").first();
+    if (await line.count()) {
+      await line.click();
+      await p.page.waitForTimeout(900);
+      await take(p, "likes-list");
+    }
+    await p.close();
   }
   if (want("likes")) {
     const w = await world("swaps", 3, true);

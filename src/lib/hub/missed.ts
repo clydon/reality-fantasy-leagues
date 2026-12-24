@@ -4,7 +4,7 @@ import type { HomeShow, Move, PlayingGame } from "@/new/data";
 import { epName, showWords } from "@/lib/game/show-words";
 import { missedMove } from "@/lib/game/due-words.js";
 
-export function missedHere(show: Pick<HomeShow, "show" | "gameNames" | "progress" | "upNext" | "latestAired" | "seenThrough" | "episodeCount">, moves: Pick<Move, "leagueId">[], games: Pick<PlayingGame, "leagueId" | "out" | "life" | "archived">[] | undefined, me: string): { title: string; line: string | null } | null {
+export function missedHere(show: Pick<HomeShow, "show" | "games" | "gameNames" | "progress" | "upNext" | "latestAired" | "seenThrough" | "episodeCount">, moves: Pick<Move, "leagueId">[], games: Pick<PlayingGame, "leagueId" | "out" | "life" | "archived">[] | undefined, me: string): { title: string; line: string | null } | null {
   if (!games || show.show.kind === "sport" || show.seenThrough == null) return null;
   const out = show.upNext?.live ? Math.max(show.latestAired, show.upNext.number) : show.latestAired;
   const missed = show.progress.filter((p) => {
@@ -13,9 +13,11 @@ export function missedHere(show: Pick<HomeShow, "show" | "gameNames" | "progress
   });
   if (!missed.length) return null;
   const ep = missed[0].episode;
+  // Which game, by its own name: with three of them "No pick" alone read as all three.
+  const name = missed.length === 1 ? (show.games.find((g) => g.leagueId === missed[0].leagueId)?.name?.trim() ?? "") : "";
   const last = !!show.episodeCount && ep >= show.episodeCount;
   return {
-    title: missed.length > 1 ? `Nothing went in for ${missed.length} games` : missedMove({ kind: missed[0].label === "picked" ? "pick" : "lineup", ep: epName(showWords(show.show.terms, show.gameNames), ep, "short") }).title,
+    title: missed.length > 1 ? `Nothing went in for ${missed.length} games` : ((t) => (name ? `${name}: ${t.replace(/^N/, "n")}` : t))(missedMove({ kind: missed[0].label === "picked" ? "pick" : "lineup", ep: epName(showWords(show.show.terms, show.gameNames), ep, "short") }).title),
     line: last ? null : "The next opens after its results",
   };
 }

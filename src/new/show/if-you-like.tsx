@@ -47,7 +47,7 @@ export function likeWords(open: WaiverWeek[]): { what: string; why: string | nul
 /** Trivia and calls, in the line on their own, among others, and in the list. */
 export function likeSays(l: Pick<Like, "kind" | "episode">, words: ShowData["words"]): { what: string; short: string; title: string } {
   const ep = l.episode == null ? null : epName(words, l.episode, "short");
-  if (l.kind === "calls") return { what: `call what happens in ${ep}`, short: "your calls", title: `Call what happens in ${ep}` };
+  if (l.kind === "calls") return { what: `call what happens in ${ep}`, short: `calls for ${ep}`, title: `Call what happens in ${ep}` };
   return ep ? { what: `trivia on ${ep}`, short: `trivia on ${ep}`, title: `Trivia on ${ep}` } : { what: "this week’s trivia", short: "this week’s trivia", title: "This week’s trivia" };
 }
 
@@ -87,7 +87,7 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
       what: w.what,
       short: "a swap",
       title: "Swap a player",
-      line: [swaps.length === 1 ? swaps[0].name : `${swaps.length} games`, w.why, `until ${w.until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
+      line: [swaps.length < 3 ? listed(swaps.map((g) => g.name)) : `${swaps.length} games`, w.why, `until ${w.until}`.replace(/(\d) ([AP]M)/, "$1 $2")],
       href: `${paths.showPage(seasonId, "waivers")}${swaps.length === 1 ? `?game=${swaps[0].leagueId}` : ""}`,
       away: (on) => waivers.away(seasonId, swaps.map((g) => ({ leagueId: g.leagueId, periodId: g.period!.id })), on),
     });
@@ -144,10 +144,14 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
                 }}
                 className="nd-press min-h-14 min-w-0 flex-1 py-2.5 text-left"
               >
-                <b className="type-row block font-bold">{x.title}</b>
-                <small className="type-small mt-0.5 block text-pretty text-muted-foreground">{x.line.filter(Boolean).join(" · ")}</small>
+                <b className="type-row flex items-center gap-1 font-bold">
+                  <span className="min-w-0 text-pretty">{x.title}</span>
+                  <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+                </b>
+                <small className="type-small mt-0.5 block text-pretty text-muted-foreground">{x.line.filter(Boolean).join(" · ").replace(/^until/, "Open until")}</small>
               </button>
-              <Away items={[x]} />
+              {/* Said, not another ×: the sheet's own is right above them. */}
+              <Away items={[x]} said />
             </div>
           ))}
         </div>
@@ -157,7 +161,7 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
 }
 
 /** The ×: this one, or every one the line says, till each one's next. */
-function Away({ items }: { items: Item[] }) {
+function Away({ items, said = false }: { items: Item[]; said?: boolean }) {
   const after = useAfterCouch();
   const { state, run } = useAction();
   const away = async (on: boolean) => {
@@ -170,8 +174,8 @@ function Away({ items }: { items: Item[] }) {
     }
   };
   return (
-    <button type="button" data-like-away data-busy={state === "busy" || undefined} aria-label={items.length > 1 ? "Put these away" : `Put this away: ${items[0].title}`} aria-busy={state === "busy" || undefined} onClick={() => void run(() => away(true))} className="nd-press -mr-3 grid size-11 flex-none place-items-center text-muted-foreground">
-      <X className="size-[18px]" aria-hidden />
+    <button type="button" data-like-away data-busy={state === "busy" || undefined} aria-label={items.length > 1 ? "Put these away" : `Put this away: ${items[0].title}`} aria-busy={state === "busy" || undefined} onClick={() => void run(() => away(true))} className={`nd-press grid min-h-11 flex-none place-items-center text-muted-foreground ${said ? "type-small -mr-2 px-2 font-semibold" : "-mr-3 w-11"}`}>
+      {said ? "Put away" : <X className="size-[18px]" aria-hidden />}
     </button>
   );
 }
