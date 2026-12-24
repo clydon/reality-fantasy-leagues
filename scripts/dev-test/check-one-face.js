@@ -2,7 +2,7 @@
 // card comes up, whole name, the same parts in the same order, open on what was tapped; Back closes it and leaves you where you were. Then every
 // way of choosing somebody: the i opens their card without picking them, and the button in its foot picks. Then somebody two episodes behind,
 // somebody who only watches, an older link to a person's page, and a league's players. tests/one-face.test.js says no other face was missed;
-// this says the ones there are work.
+// this says the ones there are work. (Doors inside a game's own sheets: check-drill-doors.js.)
 //
 //   node scripts/dev-test/new-fixture.js up --art
 //   BASE=http://127.0.0.1:3136 node scripts/dev-test/check-one-face.js [--width=390] [--only=doors,choosing,behind,watcher,link,league]
@@ -149,15 +149,6 @@ const check = (ok, words, more = "") => {
           },
           tap: () => p.locator("[data-game-page] button:has(img[alt]):visible, [data-game-page] [data-door-cast]:visible").filter({ hasNot: p.locator("[data-avatar]") }),
         });
-      await door(p, "somebody's-season", {
-        go: async (t) => {
-          await page(G.lineup)(t);
-          await p.locator("[data-game-page] button", { hasText: "Your season" }).first().click();
-          await p.locator('[role="dialog"]').last().waitFor({ timeout: 15000 });
-          await t.settle(1200);
-        },
-        tap: () => p.locator('[role="dialog"] button:has(img)'),
-      });
       await door(p, "previously", { go: (t) => t.go("/home?page=previously", "[data-previously]"), tap: () => p.locator("[data-po-still] [data-door-cast]") });
 
       console.log("its own doors");

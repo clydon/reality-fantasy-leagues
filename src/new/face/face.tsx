@@ -39,8 +39,12 @@ interface Shown {
   onOpenChange: (open: boolean) => void;
 }
 
-/** Your games on it that are still going, and the one you came from whatever it's done. */
-const active = (games: GameView[] | null, from?: From) => (games ?? []).filter((g) => (!g.over && !g.archived) || g.leagueId === from?.game);
+/** Your games on it that are still going, and the one you came from whatever it's done; once they're all over, those: it's what the season came to. */
+const active = (games: GameView[] | null, from?: From) => {
+  const yours = (games ?? []).filter((g) => !g.archived || g.leagueId === from?.game);
+  const on = yours.filter((g) => !g.over || g.leagueId === from?.game);
+  return on.some((g) => !g.over) ? on : yours;
+};
 
 /** Somebody on a show. */
 export function ShowFace({ show, seasonId, name, photo = null, fixing, ...x }: Shown & { show: ShowData; seasonId: string; name: string; /** The face that was tapped, until the rest is in. */ photo?: string | null; fixing?: Acts["fixing"] }) {
