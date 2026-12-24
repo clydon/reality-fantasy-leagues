@@ -71,7 +71,9 @@ jobs:
       # so whoever opens the app first doesn't wait for it (BACKLOG 742). The route is open and says nothing back; no secret goes with it.
       - name: Tell the site
         if: ${{ !cancelled() }}
-        run: curl -fsS -m 20 -X POST https://www.gameyourshow.com/api/moved || echo "the site did not answer: the next look makes them"
+        # (A block: a colon and a space in a plain line is another key to YAML. This one was, from December 24, 3:08 to 6:25 PM, and GitHub ran none of the job.)
+        run: |
+          curl -fsS -m 20 -X POST https://www.gameyourshow.com/api/moved || echo "the site did not answer: the next look makes them"
 
       # Live previews' sweep (docs/PLAN-preview-release.md, step 7): any preview past its time goes, and any copy older than the
       # longest a preview lives, even one the registry never knew. The route is open (it only removes what's due) and does it at
