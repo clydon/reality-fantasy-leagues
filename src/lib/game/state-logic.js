@@ -597,7 +597,7 @@ class StintLogic {
       place: (c, k = Infinity) => {
         if(!gone(c, k)) return null;
         if(!returned) return typeof c.placementOrder === 'number' ? c.placementOrder : null;
-        // Somebody's come back: a place is where they stand among those out at that mark, so it moves up one for whoever went after
+        // Somebody's come back: a place is where they stand among those out at that mark, so it's one less (and they finished one lower) for whoever went after
         // somebody the night that somebody returns, and stays as it was at every mark before.
         if(!orders.has(k)) orders.set(k, StintLogic.order(state, x => exit(x, k)));
         const at = orders.get(k).indexOf(c.id);

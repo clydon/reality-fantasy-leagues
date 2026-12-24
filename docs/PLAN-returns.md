@@ -41,7 +41,7 @@ The order they go settle on the first exit.
 2. **A drafted person who comes back is still yours** if you never replaced them. If you did, the replacement stays and they're free to claim.
 3. **Outlast counts the nights they were in,** not the nights between. Their place is their last exit's.
 4. **"Who goes home first", "The order they go":** the first exit. **"Who wins", "Who makes the final":** where they end.
-5. **A place in the order they went** is the last exit's; whoever went between the two moves up one from that night on, and never in an episode somebody's already been shown.
+5. **A place in the order they went** is the last exit's; whoever went between the two drops one place from that night on (6th becomes 7th: one more person finished ahead of them), and never in an episode somebody's already been shown.
 
 ## In what order
 

@@ -137,7 +137,7 @@ ol b { display: block; }
     <li><b>Somebody you drafted is still yours if you never replaced them.</b> If you did, you keep the replacement and they're free for anybody to claim.</li>
     <li><b>Outlast goes by the last time they left.</b></li>
     <li><b>“Who goes home first” and “The order they go” use the first time they left.</b> “Who wins”, “Who makes the final” and “Who outlasts whom” use where they end up.</li>
-    <li><b>Whoever left in between moves up one place from that night on.</b> The older nights keep the place they gave at the time, so Gus reads 6th on Episode 5's own page and 7th in Outlast now.</li>
+    <li><b>Whoever left in between drops one place from that night on.</b> One more person finished ahead of them. Gus was 6th on the night they left, and is 7th once Cal is back. Episode 5's own page still says 6th.</li>
   </ol>
 </section>
 </main>
