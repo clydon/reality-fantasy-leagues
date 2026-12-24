@@ -70,6 +70,22 @@ test("whose people are whose: the lineup that played then who sat, a pool's pick
   assert.deepEqual(U.heldBy(g, row()), []);
 });
 
+test("who somebody ended with: whoever was still there at the end first and in colour, then the rest, the last to go first; the last six of a run of picks", () => {
+  const cast = [["w", { won: true, out: 13, knocked: false }], ["f", { out: 13, knocked: false }], ["a", { out: 12, knocked: true }], ["b", { out: 4, knocked: true }], ["c", { out: null, knocked: false }]].map(([id, x]) => ({ id, ...x }));
+  const g = { cast, through: 13 };
+  const said = (r, on = g) => U.heldAtEnd(on, { weeks: [], picks: [], team: [], ...r }).map((x) => `${x.id}${x.gone ? " grey" : ""}`).join(", ");
+  assert.equal(said({ team: ["b", "a", "f", "w"] }), "f, w, a grey, b grey", "a finalist is a place, never gone home");
+  assert.equal(said({ team: ["b", "a"] }), "a grey, b grey");
+  // A lineup's whole team, whoever sat: its bench is nothing to do with how it ended.
+  assert.equal(said({ team: ["a", "c", "b"], weeks: [{ episode: 13, started: [{ id: "c" }], bench: [{ id: "a" }, { id: "b" }] }] }), "c, a grey, b grey");
+  assert.equal(said({ weeks: [{ episode: 12, started: [{ id: "a" }], bench: [] }, { episode: 13, started: [{ id: "c" }], bench: [{ id: "b" }] }] }), "c, b grey", "no team kept: the lineup that played last");
+  const pick = (episode, castawayId) => ({ episode, castawayId });
+  assert.equal(said({ picks: [pick(1, "a"), ...Array.from({ length: 6 }, (_, i) => pick(i + 2, "c")), pick(13, "w"), pick(14, "b")] }), "c, c, c, c, c, w", "in the order they were made, and never one past where you are");
+  // Seen from an episode back it's as of there.
+  assert.equal(said({ team: ["a", "b"] }, { cast, through: 11 }), "a, b grey");
+  assert.equal(said({}), "");
+});
+
 test("a friend's games against bots are theirs, together; not one with two of us, not yours, not one with nobody else in it yet", () => {
   const riley = row({ playerId: "r", userId: "riley", name: "Riley", you: false });
   const sam = row({ playerId: "s", userId: "sam", name: "Sam", you: false });

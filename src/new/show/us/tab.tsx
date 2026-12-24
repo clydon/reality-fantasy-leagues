@@ -123,11 +123,13 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const up = new Set([...own, ...together].map((g) => g.leagueId));
   const ended = seen === null ? [] : (page0?.games ?? []).filter((a) => a.ended === seen && !!a.you && !up.has(a.leagueId));
   const counts = new Set(table.filter((g) => !g.over && g.through === seen).map((g) => g.leagueId));
+  // (What the numbers down its right side are: the last episode's, or what everybody finished on.)
+  const finals = new Set(together.filter((g) => g.over && counting(g)).map((g) => g.leagueId));
   const groups = [
     ...(["night", "few", "season"] as Length[])
       .map((long) => ({ long, xs: lines.filter((l) => l.long === long) }))
       .filter((g) => g.xs.length)
-      .map((g) => ({ key: g.long, label: label(g.long, g.xs), aside: seen !== null && g.xs.some((l) => counts.has(l.x.id)) ? epName(show.words, seen, "short") : undefined, lines: g.xs.map((l) => l.x) })),
+      .map((g) => ({ key: g.long, label: label(g.long, g.xs), aside: seen !== null && g.xs.some((l) => counts.has(l.x.id)) ? epName(show.words, seen, "short") : g.xs.some((l) => finals.has(l.x.id)) ? "Final" : undefined, lines: g.xs.map((l) => l.x) })),
     ...(ended.length ? [{ key: "ended", label: `Ended with ${epName(show.words, seen!, "short")}`, lines: ended.map((a): OnLine => ({ id: a.leagueId, name: quickName(a.name), says: a.wonTogether ?? wonLine(resultWords(a), byWords(a.wonBy)), href: paths.gamePage(seasonId, a.leagueId) })) }] : []),
   ];
   const finished = (page0?.record?.games ?? []).filter((r) => !up.has(r.leagueId) && !ended.some((a) => a.leagueId === r.leagueId)).length;

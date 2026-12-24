@@ -7,7 +7,7 @@
 import { Check, ChevronRight, X } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
 import { epName } from "@/lib/game/show-words";
-import { apartIn, bestFirst, heldBy, numberWords, soloPlace, type SoloPlace } from "@/lib/game/show-us";
+import { apartIn, bestFirst, heldAtEnd, heldBy, numberWords, soloPlace, type SoloPlace } from "@/lib/game/show-us";
 import type { GameView } from "../../data";
 import { ordinal } from "../../games";
 import { NavLink } from "../../nav";
@@ -32,7 +32,7 @@ export function ownLine(show: ShowData, g: GameView) {
   // (No place where the game has none to say: calls that only the finale settles, or nobody else in it.)
   const place = gl.you && l.chip ? soloPlace(g, { place: gl.you.place, out: gl.you.out }, ordinal) : null;
   const number = place && numberWords(gl, g);
-  return { place, n: gl.you?.place ?? 999, says: number || l.fact, cell: place && numberWords(gl, g, true), apart: number ? apartIn(l.fact) : null, night: l.over ? null : l.night, held: on.you ? heldBy(on, on.you) : [], on };
+  return { place, n: gl.you?.place ?? 999, says: number || l.fact, cell: place && numberWords(gl, g, true), apart: number ? apartIn(l.fact) : null, night: l.over ? null : l.night, held: !on.you ? [] : on.over ? heldAtEnd(on, on.you) : heldBy(on, on.you), on };
 }
 export type OwnLine = ReturnType<typeof ownLine>;
 

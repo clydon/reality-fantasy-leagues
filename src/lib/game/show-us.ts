@@ -265,8 +265,20 @@ export function heldBy(g: Pick<GameView, "cast" | "through">, r: Pick<TableRow, 
   const w = [...r.weeks].sort((a, b) => b.episode - a.episode)[0];
   if (w) return [...w.started.map((x) => ({ id: x.id })), ...w.bench.map((x) => ({ id: x.id, sat: true as const }))];
   if (r.picks.length) return r.picks.flatMap((p) => (p.episode <= g.through && p.castawayId ? [{ id: p.castawayId, ...(p.correct === false ? { gone: true as const } : {}) }] : []));
-  const left = (id: string) => ((c) => !!c && !c.won && c.knocked !== false && c.out != null && c.out <= g.through)(g.cast.find((c) => c.id === id));
-  return r.team.map((id) => ({ id, ...(left(id) ? { gone: true as const } : {}) }));
+  return r.team.map((id) => ({ id, ...(outBy(g, id) ? { gone: true as const } : {}) }));
+}
+/** The episode they left in, as far as this game's gone; null for whoever's still in it. (A finalist is a place, never gone home.) */
+const outBy = (g: Pick<GameView, "cast" | "through">, id: string): number | null => ((c) => (c && !c.won && c.knocked !== false && c.out != null && c.out <= g.through ? c.out : null))(g.cast.find((c) => c.id === id));
+/** How many of somebody's people there's room for on a line. */
+export const HANDS = 6;
+/** Whose people somebody ended with, once a game's over: their team, whoever was still there at the end first, then who'd gone, the last to go first; the
+ *  last of a pool's run of picks, in the order they were made. */
+export function heldAtEnd(g: Pick<GameView, "cast" | "through">, r: Pick<TableRow, "weeks" | "picks" | "team">): Held[] {
+  const as = (id: string): Held => ({ id, ...(outBy(g, id) !== null ? { gone: true as const } : {}) });
+  const w = [...r.weeks].sort((a, b) => b.episode - a.episode)[0];
+  const team = r.team.length ? r.team : w ? [...w.started, ...w.bench].map((x) => x.id) : [];
+  if (team.length) return [...team].sort((a, b) => (outBy(g, b) ?? 999) - (outBy(g, a) ?? 999)).slice(0, HANDS).map(as);
+  return r.picks.flatMap((p) => (p.episode <= g.through && p.castawayId ? [as(p.castawayId)] : [])).slice(-HANDS);
 }
 
 /** Friends' games with nobody else on the couch in them, whoever has the most first: said in a line a person, whatever they are. */

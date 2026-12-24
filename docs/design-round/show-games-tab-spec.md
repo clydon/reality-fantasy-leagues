@@ -315,6 +315,7 @@ The last three are mended in piece 0, below.
 - **How far apart is said of every game,** not only of the ones whose words already had it: a run says "1 behind Riley" beside its name, where the page has always said "4 episodes survived". Head to head keeps its own, the record and who's next.
 - **Your own line opens nothing yet.** It's All season's way in (piece 4), so it has no arrow till there's something behind it; the two doors under the table wait for pieces 3 and 4 the same way.
 - **A game you could still join** is said once, on its own line with Join, and never a second time with faces under it.
+- **A finished game keeps everybody's faces** (asked for on the day it was picked: "those faces are what's fun to look at"). The mock's What we played had none. They're the team each of you ended with, or the last six of a run of picks; in colour whoever was still there at the end or won the season, the rest grey, and nobody struck through, since by then it's nearly everybody. At the end of each line is what they finished on, under "Final". Your own list against bots does the same with its faces.
 - **A finished game's line** says who won and by how much ("You won by 44 points", "Sam won with 3 right in a row"), in the finished games' own words; all of you against the show, how that went.
 - **Under 330** "Seen Ep 4" takes two short lines: on one it ran into the first number.
 - **You and a friend with one game between you** says "You lead by 3 points"; with several, "You by 3 points" under each.

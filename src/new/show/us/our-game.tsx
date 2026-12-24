@@ -1,11 +1,12 @@
 "use client";
 
 // One of our games under What's on, with everybody's faces under its name (docs/design-round/show-games-tab-spec.md, 4, B): a line a person, yours first and
-// larger, whose they have and what the last episode gave them. All of it is the way to its page: nothing opens in between, so there's nothing to miss.
+// larger, whose they have and what the last episode gave them; once it's over, who they ended with and what they finished on. All of it is the way to its
+// page: nothing opens in between, so there's nothing to miss.
 
 import { ChevronRight } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
-import { apartFrom, apartOf, usIn } from "@/lib/game/show-us";
+import { apartFrom, apartOf, counting, usIn, type Night } from "@/lib/game/show-us";
 import { Seat } from "../../couch/us/seat";
 import type { GameView } from "../../data";
 import { NavLink } from "../../nav";
@@ -18,11 +19,16 @@ import { bestNight, lineOfSeat, nightNum, nightOf } from "./table";
 /** This many of us at most; past it, you and the best two, and how many more. */
 const MOST = 4;
 
-/** `ep`: the last episode you've seen. `says`: how it stands in words where nobody's faces are under it (it hasn't started, it's over). */
+/** What they finished on, bare ("160", "$140"), out of the table's words for it ("160 points"). */
+const finalOf = (cell: string | undefined): Night | null => ((m) => (m ? { text: m[0], mark: null, say: cell! } : null))(/[−-]?\$?\d[\d.,]*/.exec(cell ?? ""));
+
+/** `ep`: the last episode you've seen. `says`: how it stands in words that aren't how far apart you are: it hasn't started, or it's over. */
 export function OurGame({ show, g, name, me, ep, href, nameFor, says }: { show: ShowData; g: GameView; name: string; me: string; ep: number | null; href: string; nameFor: (id: string, was: string) => string; says: string | null }) {
-  const people = says === null ? [...usIn(g)].sort((a, b) => Number(b.userId === me) - Number(a.userId === me) || a.place - b.place).map((r) => ({ id: r.userId!, name: r.userId === me ? "You" : nameFor(r.userId!, r.name), you: r.userId === me })) : [];
+  const ended = g.over && counting(g);
+  const people = says === null || ended ? [...usIn(g)].sort((a, b) => Number(b.userId === me) - Number(a.userId === me) || a.place - b.place).map((r) => ({ id: r.userId!, name: r.userId === me ? "You" : nameFor(r.userId!, r.name), you: r.userId === me })) : [];
   const shown = people.length > MOST ? people.slice(0, MOST - 1) : people;
-  const nights = new Map(people.map((p) => [p.id, ep === null ? null : nightOf(g, p.id, ep)] as const));
+  const line = new Map(shown.map((p) => [p.id, lineOfSeat(show, g, p.id)] as const));
+  const nights = new Map(people.map((p) => [p.id, ended ? finalOf(line.get(p.id)?.cell || undefined) : ep === null ? null : nightOf(g, p.id, ep)] as const));
   const best = bestNight([...nights.values()]);
   const l = says === null ? gameLine(show, g, false) : null;
   const apart = () => ((gl) => apartOf(gl.design.value, gl.field.map((f) => ({ ...f, name: f.userId ? nameFor(f.userId, f.name) : f.name }))))(glanceOf(g));
@@ -41,7 +47,7 @@ export function OurGame({ show, g, name, me, ep, href, nameFor, says }: { show: 
       {people.length > 0 && (
         <span data-our-lines={shown.length} className="mt-2 grid gap-1">
           {shown.map((p) => {
-            const x = lineOfSeat(show, g, p.id);
+            const x = line.get(p.id);
             const night = nights.get(p.id) ?? null;
             return (
               <span key={p.id} data-our-line={p.id} className="flex items-center gap-2.5">

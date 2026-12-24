@@ -216,6 +216,9 @@ async function friends() {
   const g = await gamesOf(p);
   say(g);
   ok(g.length === 3 && g.every((x) => /\[\d+,\d+,\d+\]$/.test(x)), "our three games, everybody's faces under each", g);
+  // (A game preview's first screen waits for it, tools/gameplay-bench/preview/live.cjs.)
+  const ids = await p.page.locator('[id^="game-"]').evaluateAll((xs) => xs.map((x) => x.id));
+  ok(ids.length >= 3 && new Set(ids).size === ids.length, "each game's line has its own id, once", ids.join(" "));
   await shot(p, "friends-1");
   console.log(`     ${await whole(p, "friends-2-whole")} px long at 390`);
   ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
@@ -308,7 +311,12 @@ async function over() {
   const t = await tableOf(p);
   say(t);
   ok(/How we did/i.test(await p.words("[data-doing]")) && t.some((x) => /Won/.test(x)) && /What we played/i.test(await p.words("body")), "the season's over: how we did, and who won each", t);
-  say(await gamesOf(p));
+  const g = await gamesOf(p);
+  say(g);
+  // Everybody's people, as they ended: nobody struck through, and a number each.
+  ok(g.length === 3 && g.every((x) => /won/.test(x) && /\[\d+,\d+,\d+\]$/.test(x)), "each finished game keeps everybody's faces, and says who won and by how much", g);
+  const ended = await p.page.evaluate(() => ({ struck: document.querySelectorAll("[data-our-line] .bg-live").length, bright: [...document.querySelectorAll("[data-our-line] [data-hands] img")].filter((i) => !i.className.includes("grayscale")).length, nums: [...document.querySelectorAll("[data-our-line]")].map((l) => l.lastElementChild.innerText.trim()) }));
+  ok(!ended.struck && ended.bright > 0 && ended.nums.every((x) => /^\d/.test(x)), "in colour whoever was there at the end, nobody struck through, and what each finished on", ended);
   await whole(p, "over-1");
   await p.close();
 }
