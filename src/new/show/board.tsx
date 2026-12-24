@@ -352,7 +352,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const epWhole = (k: number) => epName({ ...show.words, ep: show.words.episode }, k, "short");
   const pace = mine ? paceMove(g, epWhole, { draftHref: paths.showPage(seasonId, "draft"), waiversHref: `${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}` }) : null;
   const at = nowGl.now.locks ? lockTime(Date.parse(nowGl.now.locks)) : null;
-  const until = now.ownPace ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "Locks" : "Change until"} ${at}` : null;
+  const until = now.ownPace || now.sheet?.late ? "Until you start watching" : at ? `${nowGl.now.state === "due" ? "Locks" : "Change until"} ${at}` : null;
   const rows = mine ? cardMoves(moves, nowGl.now, { name: (id) => castName(now.cast.find((c) => c.id === id), now), until, pace, own: !!now.ownPace, said: now.sheet?.of === 1 ? (now.sheet.called ?? null) : null, people: show.words.people.toLowerCase() }) : [];
 
   // The week you sit out: a lineup already in reads as playing.

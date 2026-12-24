@@ -28,9 +28,17 @@ function seatDone(state, playerId, seen) {
   return StateLogic.MatchupLogic.isOut(at, playerId) ? "playoffs" : null;
 }
 
-/** What a seat is asked to replace in `period` (WaiverLogic.replacementsOwed): nothing once it can't score any more. */
+/** What a seat is asked to replace in `period` (WaiverLogic.replacementsOwed): nothing once it can't score any more, and nothing when
+ *  nobody free fits a market or a cap (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player at 17
+ *  or more), which the claim route refuses by the same rule (BudgetLogic.moveProblem). `nobodyFree` says so to the page. */
 function askedToReplace(state, playerId, period, seen) {
-  return seatDone(state, playerId, seen) ? NONE : StateLogic.WaiverLogic.replacementsOwed(state, playerId, period);
+  if (seatDone(state, playerId, seen)) return NONE;
+  const owed = StateLogic.WaiverLogic.replacementsOwed(state, playerId, period);
+  if (!owed.count || !(StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null)) return owed;
+  const prices = StateLogic.PriceLogic.prices(state);
+  const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
+  const fits = owed.lossIds.some((lost) => free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, lost, typeof c === "string" ? c : c.id, prices)));
+  return fits ? owed : { ...NONE, nobodyFree: true };
 }
 
 module.exports = { seatDone, askedToReplace };

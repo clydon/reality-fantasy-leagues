@@ -301,6 +301,8 @@ export interface SheetMove {
   answered: number;
   /** The soonest of their locks, when it's known. */
   closesAt: string | null;
+  /** One still to answer is for an episode that has aired and you haven't watched: yours until you do. */
+  late?: true;
   /** A question waits until you've seen this episode (it says who's still in), or null. */
   behind: number | null;
   /** A draft's finale predictions, not a game of questions (nor, step C2 part 4c, a draft's own questions beside them). */
@@ -514,6 +516,9 @@ export interface GameView extends GameRefIn {
    *  that you haven't watched: its moves are still open to you (the lineup's and pick's episode is it) until you watch it or the
    *  next one airs (`until`, its air time; null: not known). Only while you're one behind (further back, you reveal first). */
   late: { episode: number; until: string | null } | null;
+  /** Further back than one behind with that window open: the episode it's on, the one to have watched before your move for it opens, and
+   *  whether a lineup or a pick stands for it already. Absent on an older card. */
+  lateNext?: { episode: number; after: number; has: boolean } | null;
   /** The episode you've said you're watching (the episode-night strip's Lock in: StateLogic.GhostLogic.lockIn) while you're one
    *  behind it: its moves closed for you, as watching closes them (no `late` for it). Null otherwise; optional: older readers omit it. */
   watching?: number | null;
@@ -615,6 +620,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const now = own?.now ?? Date.now();
   const window = playerId !== null && seen !== null ? StateLogic.GhostLogic.lateWindow(full, playerId, seen, now) : null;
   const late = window && seen === window.episode - 1 ? { episode: window.episode, until: window.until } : null;
+  const lateNext = window && !late ? { episode: window.episode, after: window.episode - 1, has: StateLogic.activeRosterLineupFor(full, window.epId, playerId!).length > 0 || !!StateLogic.pickEmPickFor(full, window.epId, playerId!) } : null;
   // A game over a span (settings.endEpisode) as it stood at its last episode, however far past it you are. Step A11 part 2b: a game
   // of questions' walk on your copy (answer-points.ts), so it ends, and knocks anyone out, only as far as you've seen; step C2 part
   // 4c, a draft's own questions' lines on it, so its table counts them as far as you've seen.
@@ -774,6 +780,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
       return l && last != null && l.episode <= last && seen !== null && seen >= last ? { ...l, locked: true } : l;
     })(),
     ahead,
+    lateNext,
     lineupDue: due0?.needs.length && !over0 ? { episode: due0.episode, needs: due0.needs } : null,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,

@@ -22,7 +22,7 @@ function league() {
 }
 
 // Just enough of pg's Pool for runReminders: one airing season, one league, one member.
-function fakePool(state) {
+function fakePool(state, seat = {}) {
   const logged = new Set();
   return {
     logged,
@@ -35,7 +35,7 @@ function fakePool(state) {
       }
       if (sql.includes("FROM leagues")) return { rows: [{ id: "L1", name: "Test League", state }] };
       if (sql.includes("FROM shows")) return { rows: [{ name: "Survivor", episode_term: null }] };
-      if (sql.includes("FROM league_memberships")) return { rows: [{ user_id: "u1", player_id: "p1" }] };
+      if (sql.includes("FROM league_memberships")) return { rows: [{ user_id: "u1", player_id: "p1", ...seat }] };
       if (sql.includes("INSERT INTO reminder_log")) {
         const key = params.join("|");
         if (logged.has(key)) return { rowCount: 0 };
@@ -109,4 +109,43 @@ test("results: the morning after is 9am at least six hours after airtime", () =>
   assert.equal(morningAfter(Air.zonedToUtc("2026-09-30", "20:00", tz), tz).getTime(), Air.zonedToUtc("2026-10-01", "09:00", tz).getTime());
   assert.equal(morningAfter(Air.zonedToUtc("2026-10-01", "05:00", tz), tz).getTime(), Air.zonedToUtc("2026-10-02", "09:00", tz).getTime());
   assert.equal(morningAfter(Air.zonedToUtc("2026-10-01", "01:00", tz), tz).getTime(), Air.zonedToUtc("2026-10-01", "09:00", tz).getTime());
+});
+
+test("someone behind isn't told a place is empty: that says one of theirs went home", async () => {
+  const now = new Date(EP2_AIRS.getTime() - 20 * HOUR);
+  assert.equal((await runReminders(fakePool(league(), { seen: 1 }), { now })).sent, 1);
+  assert.equal((await runReminders(fakePool(league(), { seen: 0 }), { now })).sent, 0);
+  // Somebody who sees results as they come in is never behind.
+  assert.equal((await runReminders(fakePool(league(), { seen: 0, immediate: true }), { now })).sent, 1);
+});
+
+test("behind at your own pace: one back hears to watch first, further back nothing (the walk, 2026-12-23)", async () => {
+  const now = new Date(EP2_AIRS.getTime() - 20 * HOUR);
+  const s = league();
+  s.settings.lockAtAir = false;
+  const say = [];
+  const log = console.log;
+  console.log = (l) => say.push(l);
+  try {
+    // (Nobody's lineup stands at all, so somebody behind is still asked for one.)
+    s.episodes.forEach((e) => (e.lineups = {}));
+    // Episode 1's own isn't in either: that one's said, and only that one.
+    await runReminders(fakePool(structuredClone(s), { seen: 0 }), { now, dry: true });
+    assert.equal(say.length, 1);
+    assert.match(say[0], /Ep 1 is out: set your lineup before you watch/);
+    say.length = 0;
+    // Episode 1's pick is in and Episode 2's isn't.
+    s.settings.leagueTypeId = "pickem";
+    s.episodes[0].picks = [{ playerId: "p1", castawayId: "a" }];
+    await runReminders(fakePool(structuredClone(s), { seen: 0 }), { now, dry: true });
+    assert.match(say.join(" | "), /Watch Ep 1, then pick who stays/);
+    say.length = 0;
+    const later = structuredClone(s);
+    later.episodes[1].events = [{ castawayId: "z", method: "Voted Out" }];
+    later.episodes.push({ id: "e3", number: 3, events: [], scoringEvents: [], bets: [], picks: [], lineups: {} });
+    await runReminders(fakePool(later, { seen: 0 }), { now: new Date(now.getTime() + 7 * 24 * HOUR), dry: true });
+    assert.ok(!/Ep 3|Watch Ep/.test(say.join(" | ")), say.join(" | "));
+  } finally {
+    console.log = log;
+  }
 });

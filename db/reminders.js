@@ -412,10 +412,25 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
   if (!win) return 0;
 
   let sent = 0;
-  const { rows: members } = await pool.query("SELECT user_id, player_id FROM league_memberships WHERE league_id=$1", [league.id]);
+  // Each at their own mark, as Home reads it (due-moves.ts): read without one, someone two behind was told "1 empty slot", which says one
+  // of theirs went home in an episode they haven't watched (the due check, 2026-12-23).
+  const { rows: members } = await pool.query(
+    `SELECT m.user_id, m.player_id, COALESCE(m.results_seen_through, f.seen_through, 0) AS seen, COALESCE(CASE WHEN f.results IS NOT NULL THEN f.results = 'now' END, us.show_results_immediately, false) AS immediate
+       FROM league_memberships m
+       LEFT JOIN show_follows f ON f.user_id = m.user_id AND f.season_id = $2
+       LEFT JOIN user_settings us ON us.user_id = m.user_id
+      WHERE m.league_id = $1`,
+    [league.id, season.id]
+  );
   for (const m of members) {
     if (!m.player_id) continue;
-    const due = actionItems(state, m.player_id).filter((it) => REMINDABLE.has(it.kind) && it.episode === ep.number);
+    // Behind at their own pace, the next one isn't theirs to make until they've watched the one before it (Home leaves it out: due-moves.ts):
+    // one behind hears to watch first; further back it waits for them, and nothing's said (the walk, 2026-12-23).
+    const G = StateLogic.GhostLogic;
+    const ownPace = !!G.playsOwnPace(state, m.player_id);
+    const back = m.immediate || G.isCatchingUp(state, m.player_id) || G.kicksOff(state) ? 0 : Math.max(0, ep.number - 1 - m.seen);
+    if (ownPace && back > 1) continue;
+    const due = actionItems(state, m.player_id, m.immediate || StateLogic.GhostLogic.isCatchingUp(state, m.player_id) ? null : m.seen).filter((it) => REMINDABLE.has(it.kind) && it.episode === ep.number);
     // Record first, push only what was newly recorded: a rerun can't repeat a reminder.
     const fresh = [];
     for (const it of due) {
@@ -433,8 +448,8 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
     if (!fresh.length) continue;
     // Everything still open, gathered with their other games on the show (sendQueued sends one push for them all). Someone at
     // their own pace locks as they watch, so their reminder says when it airs rather than when it locks.
-    const ownPace = !!StateLogic.GhostLogic.playsOwnPace(state, m.player_id);
-    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, kind: it.kind, episode: ep.number, ownPace }));
+    const weekly = (it) => it.kind === "lineup" || it.kind === "pick";
+    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, kind: it.kind, episode: ep.number, ownPace, ...(back && weekly(it) ? (ownPace ? { after: ep.number - 1 } : { page: true }) : {}) }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves }, now, opts);
     sent++;
@@ -476,6 +491,8 @@ async function sendOne(pool, r, now, opts) {
 async function sendQueued(pool, queue, now, opts) {
   let sent = 0;
   for (const r of queue.values()) {
+    // Told in the same run to set the one they're on: what comes after it can wait.
+    if (r.moves.every((m) => m.after) && [...queue.values()].some((x) => x.userId === r.userId && x.season.id === r.season.id && x.window === "late")) continue;
     try {
       sent += await sendOne(pool, r, now, opts);
     } catch (e) {
