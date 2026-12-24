@@ -1410,7 +1410,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               scoredAs.current.set(sent.key, (r as { id: string }).id);
               return refresh();
             },
-            (e: Error) => takenOut(e) || toast.quiet(e.message || "That result didn't go through"));
+            (e: Error) => takenOut(e) || toast.quiet(e.message || "That result didn't go through")
+          );
           toast("Scored. Goes to the couch when you’re back", { undo: () => void scoreAct.takeBack(`${UNSENT}${sent.key}`) });
           return `${UNSENT}${sent.key}`;
         }

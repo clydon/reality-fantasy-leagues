@@ -101,7 +101,7 @@ export interface NightRow {
   right: number;
   of: number;
   /** How many of theirs came late, tapped in time with no signal: why their points moved by themselves. */
-  late: number;
+  late?: number;
   /** 1 for the most, the same for two who are level on both; null without points, or while nobody has more than anyone. */
   place: number | null;
 }
