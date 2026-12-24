@@ -5,20 +5,20 @@
 //   BASE=http://localhost:3045 node scripts/dev-test/real-night.js [--worlds=.ui-atlas/real-game/world.json,...] [--behind=20] [--every=4] [--for=170]
 //        [--out=.ui-atlas/real-night] [--once]
 //
-//   Alex shows sports scores and is live; Sam hides them and is --behind minutes behind on their own clock from the start, running; Casey hides them, plays
+//   Alex shows sports scores and is live; Sam hides them and starts each from the tip-off once it's --behind minutes old, their clock running; Casey hides them, plays
 //   nothing and has no clock. Each round: Home, the league's Schedule and Games, the matchup, each game's page, and the live view (Alex and Sam).
 //   FAIL    a page error, an answer of 500 or more; Sam's or Casey's page with the score as it is now on it (ESPN's own summary says what that is, and
 //           what it was where Sam is), or, once it's over and Sam isn't there, "Final" beside it
 //   SLOW    a page whose reads took more than 5 s
 //   A line a round either way, and a picture of every page of the last round and of any that failed (real players' pictures: never committed).
 //
-// Needs the app at BASE on a local database, with the AI keys, push and the bot blank. Reads and looks only, but for Sam's place on the clock, which
-// the watch along would keep. zt_nd people only.
+// Needs the app at BASE on a local database, with the AI keys, push and the bot blank. Looks and the two starts of a watch along
+// only. zt_nd people only.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { open, api, BASE } = require("./browser");
+const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const WORLDS = arg("worlds", ".ui-atlas/real-game/world.json").split(",").map((f) => JSON.parse(fs.readFileSync(f, "utf8")));
@@ -56,31 +56,24 @@ async function truth(w) {
   }
   return null;
 }
-/** Whether a page's words have both of these scores close together, whichever way round. */
-const has = (words, [a, h]) => new RegExp(`(?<![\\d.])(${a}\\D{1,40}${h}|${h}\\D{1,40}${a})(?![\\d.])`).test(words);
+/** Where a page's words have both of these scores close together, whichever way round (not a team's wins and losses, a chance to win or a time). */
+const has = (words, [a, h]) => new RegExp(`(?<![\\d.])(${a}\\D{1,40}${h}|${h}\\D{1,40}${a})(?![\\d.])`).exec(words.replace(/\d+([WL%]|:\d\d)/g, "#"))?.[0] ?? null;
 
 (async () => {
   const people = {};
   for (const who of ["alex", "sam", "casey"]) {
     const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width: 390, height: 844, motion: "reduce" });
-    people[who] = { b, call: await api({ user: fixture.username(who), pass: fixture.PASSWORD }), errors: [] };
+    // Spaced: a built release turns away a run of sign-ins.
+    people[who] = { b, errors: [] };
+    await new Promise((r) => setTimeout(r, 12_000));
     b.page.on("pageerror", (e) => people[who].errors.push(`error: ${e.message.slice(0, 160)}`));
     b.page.on("response", (r) => r.status() >= 500 && people[who].errors.push(`${r.status()} ${new URL(r.url()).pathname}`));
   }
-  const placed = new Set();
+  const placed = new Map();
   const until = Date.now() + FOR;
   for (let round = 1; ; round++) {
     const began = Date.now();
     const truths = await Promise.all(WORLDS.map(truth));
-    // Sam's clock on each game, once it has gone on long enough for there to be somewhere to be.
-    for (const [i, w] of WORLDS.entries()) {
-      const t = truths[i];
-      if (placed.has(w.event) || !t?.first || Date.now() - BEHIND < t.first) continue;
-      const at = Date.now() - BEHIND;
-      const r = await people.sam.call.call("POST", "/api/sports/places", { game: w.event, league: w.league, place: { wall: Date.now(), moment: at, words: "Q1", mode: "synced", running: true }, clock: { mode: "synced", at, wall: Date.now(), running: true } });
-      placed.add(w.event);
-      say(r.status === 200 ? "note" : "FAIL", `Sam's clock set ${BEHIND / 60_000} minutes behind on ${w.event}: ${r.status}`);
-    }
     let pages = 0;
     const slow = [];
     for (const [who, p] of Object.entries(people)) {
@@ -94,22 +87,35 @@ const has = (words, [a, h]) => new RegExp(`(?<![\\d.])(${a}\\D{1,40}${h}|${h}\\D
           list.push([`live view ${w.event}`, `/league/${w.league}/game/${w.event}?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, w]);
         }
       }
-      for (const [name, to] of list) {
+      for (const [name, to, w] of list) {
         pages++;
         const t0 = Date.now();
         let last = t0;
         const seen = () => (last = Date.now());
         page.on("requestfinished", seen);
         await page.goto(BASE + to, { waitUntil: "load", timeout: 60_000 }).catch((e) => p.errors.push(`didn't open: ${e.message.slice(0, 80)}`));
-        // As it stays: nothing on it still loading, its words the same for a second. (A live page's clock never stands still: ten seconds of that is enough.)
+        // As it stays: nothing on it still loading (a live game's red dot pulses too, and isn't), its words the same for a second. (A live page's clock never stands still: ten seconds of that is enough.)
         let was = "";
         let since = Date.now();
         for (const end = Date.now() + 30_000; Date.now() < end; await page.waitForTimeout(250)) {
-          const at = await page.evaluate(() => `${document.querySelectorAll('[aria-busy="true"], .animate-pulse').length}|${document.body.innerText.replace(/\d+/g, "")}`).catch(() => "");
+          const at = await page.evaluate(() => `${[...document.querySelectorAll('[aria-busy="true"], .animate-pulse')].filter((e) => e.offsetHeight > 14).length}|${document.body.innerText.replace(/\d+/g, "")}`).catch(() => "");
           if (at !== was || !at.startsWith("0|")) (was = at), (since = Date.now());
           if (Date.now() - since > 1000 || (at.startsWith("0|") && Date.now() - t0 > 12_000)) break;
         }
-        if (Date.now() - t0 > 30_000) p.errors.push("still loading after 30 s");
+        // Into the watch along itself, as each would: Alex at live, Sam from the tip-off, once there's been BEHIND's worth of it to be behind.
+        if (name.startsWith("live view")) {
+          const t = truths[WORLDS.indexOf(w)];
+          const into = page.getByRole("button", { name: who === "alex" ? /^Jump to live/ : /^Watch from tip-off/ }).first();
+          if (t?.state === "in" && (who === "alex" || Date.now() - BEHIND > t.first) && (await into.isVisible().catch(() => false))) {
+            await into.click();
+            if (who === "sam") {
+              placed.set(w.event, Date.now() - t.first);
+              say("note", `Sam starts ${w.event} from the tip-off, ${Math.round((Date.now() - t.first) / 60_000)} minutes behind`);
+            }
+            await page.waitForTimeout(6000);
+          }
+        }
+        if (Date.now() - t0 > 40_000) p.errors.push("still loading after 40 s");
         page.off("requestfinished", seen);
         if (last - t0 > 5000) slow.push(`${who} ${name} ${((last - t0) / 1000).toFixed(1)} s`);
         const words = (await page.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
@@ -119,11 +125,11 @@ const has = (words, [a, h]) => new RegExp(`(?<![\\d.])(${a}\\D{1,40}${h}|${h}\\D
         if (who !== "alex")
           for (const [i, w] of WORLDS.entries()) {
             const t = truths[i];
-            if (!t || t.state === "pre" || Math.max(...t.now) < 8) continue;
-            const place = placed.has(w.event) && who === "sam" ? Date.now() - BEHIND : null;
+            if (!t || t.state === "pre" || Math.min(...t.now) < 10) continue; // under ten it's a Squares grid's digits
+            const place = who === "sam" && placed.has(w.event) ? Date.now() - placed.get(w.event) : null;
             const theirs = place ? t.at(place) : null;
             // A little of the last minute either side: the score moves as the page is read.
-            if (has(words, t.now) && !(theirs && t.now.join() === theirs.join())) wrong.push(`the score as it is now (${w.event}) is on ${who}'s page`);
+            if (has(words, t.now) && !(theirs && t.now.join() === theirs.join())) wrong.push(`the score as it is now (${w.event}) is on ${who}'s page: "${has(words, t.now)}"`);
             if (t.state === "post" && place && t.last && place < t.last && new RegExp(`Final[^·]*·?[^·]{0,30}${t.now[0]}`).test(words)) wrong.push(`${w.event} is said to be over, and Sam isn't there`);
           }
         for (const x of wrong) say("FAIL", `${who}, ${name}: ${x}`);
