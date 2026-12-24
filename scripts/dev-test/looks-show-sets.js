@@ -41,7 +41,7 @@ module.exports = {
   ],
   "looks-finished": [
     { name: "finished", at: tab("games"), steps: ["[data-archive-open]"], whole: "[role=dialog]:has([data-archive])" },
-    { name: "tonight", at: tab("tonight"), whole: true },
+    { name: "games", at: tab("games"), whole: true },
   ],
   "looks-watch": [
     { name: "tonight", at: tab("tonight"), whole: true },

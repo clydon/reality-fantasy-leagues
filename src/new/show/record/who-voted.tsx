@@ -40,7 +40,7 @@ function Row({ r, ctx, onFace }: { r: VotedFor; ctx: Ctx; onFace: (name: string)
   const shown = r.by.length > MOST ? r.by.slice(0, MOST - 1) : r.by;
   const more = r.votes - shown.length;
   return (
-    <section data-voted-for={r.name} aria-label={`${ctx.call(r.name)}: ${votes(r.votes)}${r.by.length ? `, from ${r.by.map(ctx.call).join(", ")}` : ""}${r.out ? ". Voted out" : ""}`} className="flex gap-3 border-t border-border p-3 first:border-t-0">
+    <section data-voted-for={r.name} aria-label={`${ctx.call(r.name)}: ${votes(r.votes)}${r.by.length ? `, from ${r.by.map(ctx.call).join(", ")}` : ""}${r.out ? ". Voted out" : r.stayed ? ". Stayed" : ""}`} className="flex gap-3 border-t border-border p-3 first:border-t-0">
       <button type="button" onClick={() => onFace(r.name)} aria-label={`${ctx.call(r.name)}: their night`} className="nd-press relative block h-[92px] w-[84px] flex-none overflow-hidden rounded-[3px] text-left text-white">
         <Pic name={r.name} ctx={ctx} gone={r.out} className="!absolute inset-0 !rounded-none" />
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.9))]" />
@@ -53,7 +53,7 @@ function Row({ r, ctx, onFace }: { r: VotedFor; ctx: Ctx; onFace: (name: string)
         </span>
       </button>
       <span className="min-w-0 flex-1">
-        <span className="type-small block text-muted-foreground">{r.by.length ? `${votes(r.votes)}, from` : votes(r.votes)}</span>
+        <span className="type-small block text-muted-foreground">{r.stayed ? `${votes(r.votes)}, and stayed` : r.by.length ? `${votes(r.votes)}, from` : votes(r.votes)}</span>
         <span className="mt-1.5 flex flex-wrap gap-x-2 gap-y-1.5">
           {shown.map((name) => (
             <button key={name} type="button" data-voter={name} onClick={() => onFace(name)} className="nd-press w-10 text-center">

@@ -11,6 +11,8 @@ export interface VotedFor {
   unnamed: number;
   /** It sent them home. */
   out: boolean;
+  /** More votes than whoever it did send home, and still there: they didn't count (an idol), which is the night's news. */
+  stayed: boolean;
 }
 
 /** Whoever got votes that night: who it sent home first, then the most. Null where the pages don't say who anybody voted for. */
@@ -19,12 +21,16 @@ export function votedFor(v: RecordVotes | undefined): VotedFor[] | null {
   const by = new Map<string, string[]>();
   for (const [who, to] of v.wrote) if (!by.get(to)?.includes(who)) by.set(to, [...(by.get(to) ?? []), who]);
   const counted = new Map(v.against);
-  return [...new Set([...by.keys(), ...v.against.filter(([, n]) => n > 0).map(([name]) => name)])]
+  const rows = [...new Set([...by.keys(), ...v.against.filter(([, n]) => n > 0).map(([name]) => name)])]
     .map((name) => {
       const names = by.get(name) ?? [];
       // (Two votes on one night: somebody's name is there once, and their count twice.)
       const votes = Math.max(counted.get(name) ?? 0, names.length);
       return { name, votes, by: names, unnamed: votes - names.length, out: v.out.includes(name) };
-    })
+    });
+  const sent = rows.filter((r) => r.out);
+  const most = Math.max(0, ...sent.map((r) => r.votes));
+  return rows
+    .map((r) => ({ ...r, stayed: !r.out && sent.length > 0 && r.votes > most }))
     .sort((a, b) => Number(b.out) - Number(a.out) || b.votes - a.votes || a.name.localeCompare(b.name));
 }

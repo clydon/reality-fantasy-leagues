@@ -20,6 +20,14 @@ test("someone sent home on fewer votes than another still leads", () => {
   assert.deepEqual(rows.map((r) => r.name), ["Bea", "Ann"]);
 });
 
+test("more votes than whoever went home, and still there: said, never left to look like a mistake", () => {
+  // Survivor 51's Episode 8: two idols, and the pair that left had a vote each.
+  const rows = votedFor(vote({ against: [["Devin", 8], ["Kristin", 1], ["Carter", 1]], out: ["Kristin"], wrote: [["Lu", "Devin"], ["Devin", "Kristin"], ["Bo", "Carter"]] }));
+  assert.deepEqual(rows.map((r) => [r.name, r.out, r.stayed]), [["Kristin", true, false], ["Devin", false, true], ["Carter", false, false]]);
+  // Nobody sent home by it: nobody stayed against the count either.
+  assert.equal(votedFor(vote({ against: [["Ann", 4]], wrote: [["Cy", "Ann"]] }))[0].stayed, false);
+});
+
 test("votes nobody's name is given for are counted, never guessed", () => {
   const [row] = votedFor(vote({ against: [["Ann", 4]], out: ["Ann"], wrote: [["Cy", "Ann"], ["Di", "Ann"]] }));
   assert.deepEqual([row.votes, row.by, row.unnamed], [4, ["Cy", "Di"], 2]);
