@@ -48,24 +48,50 @@ export function Group({ children, data, className = "" }: { children: ReactNode;
 
 /**
  * A setting as a row (mock .grow): its name, a line under it, its value right. `open` (true or false) makes it a row that opens in
- * place (▾, aria-expanded); `go` one that opens a level (›). Changed, it says so, with Undo beside it.
+ * place (▾, aria-expanded); `go` one that opens a level (›). Changed, it says so, with Undo beside it. `mark`: an icon in its tile, as
+ * your page's settings have (settings/rows.tsx), for the setup's own list; its value steps back as theirs does.
  */
-export function Row({ label, sub, value, open, go, onClick, data, changed, onUndo, control = false }: { label: ReactNode; sub?: ReactNode; value?: ReactNode; open?: boolean; go?: boolean; onClick?: () => void; data: string; changed?: boolean; onUndo?: () => void; control?: boolean }) {
+export function Row({ label, sub, value, open, go, onClick, data, changed, onUndo, control = false, mark }: { label: ReactNode; sub?: ReactNode; value?: ReactNode; open?: boolean; go?: boolean; onClick?: () => void; data: string; changed?: boolean; onUndo?: () => void; control?: boolean; mark?: ReactNode }) {
   // A value in words shrinks and wraps; a control (a stepper, a segment: `control`) keeps its own width.
   const plain = !control;
-  const inner = (
+  const named = (
+    <span className={`flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug ${mark ? "text-body font-medium" : "text-row font-bold"}`}>
+      {label}
+      {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
+    </span>
+  );
+  const under = sub && <span className={`mt-px block text-detail leading-snug text-muted-foreground ${mark ? "" : "font-medium"}`}>{sub}</span>;
+  const ends = (
+    <>
+      {open !== undefined && <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />}
+      {go && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
+    </>
+  );
+  const inner = mark ? (
+    // Its name and how it's set on one line; what else it could be under both, so three words at the right never fold it up small.
+    <>
+      <span aria-hidden className="grid size-8 flex-none place-items-center rounded-[5px] bg-foreground/[0.08]">
+        {mark}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 shrink-0 max-w-[60%]">{named}</span>
+          {value != null && plain && <span className="min-w-0 text-right text-row font-medium leading-snug text-muted-foreground">{value}</span>}
+        </span>
+        {under}
+      </span>
+      {value != null && !plain && <span className="flex-none font-bold">{value}</span>}
+      {ends}
+    </>
+  ) : (
     <>
       <span className="min-w-0 shrink">
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-row font-bold leading-snug">
-          {label}
-          {changed && <em className="type-kicker tag-slide rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">Changed</em>}
-        </span>
-        {sub && <span className="mt-px block text-detail font-medium leading-snug text-muted-foreground">{sub}</span>}
+        {named}
+        {under}
       </span>
       <span className={`ml-auto flex items-center gap-1 text-right font-bold leading-snug ${plain ? "min-w-0 max-w-[62%]" : "flex-none"}`}>
         {value != null && (plain ? <span className="min-w-0">{value}</span> : value)}
-        {open !== undefined && <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />}
-        {go && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
+        {ends}
       </span>
     </>
   );
