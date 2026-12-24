@@ -232,9 +232,8 @@ export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: numb
   // not session by session, so it's scored and settled once, on the last of them; the earlier ones are still being played for the
   // server (never the weekend's places on qualifying's episode, nor its lines twice).
   const lastOf = new Map<string, number>();
-  const raw = new Map<number, Record<string, Stats>>();
-  // L3 part 2f: a slate's episode's lines, each game's with its derived stats added up; the sport's rates (worked out on the sum).
-  const sums = new Map<number, Record<string, Stats>>();
+  // L3 part 2f: a slate's episode's games with lines, in the rows' order, added up once they're all here (weekLines); the sport's rates.
+  const weeks = new Map<number, WeekGames>();
   const rates = new Set<string>();
   const sportOfRows = rows.length ? sportOf(rows[0].league) : null;
   if (sportOfRows) for (const [k, d] of Object.entries(sportOfRows.categoryDefs())) if (d.parts) rates.add(k);
@@ -345,23 +344,17 @@ export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: numb
       if (!out.byGame.has(n)) out.byGame.set(n, new Map());
       const each = full(g.lines);
       out.byGame.get(n)!.set(event, each);
-      // The episode's counts added up: each game's with its derived stats worked out on it (a double-double, a defense's points
-      // allowed bracket: L3 part 2f), and a rate worked out on the counts' sum, never a sum of rates (its raw counts kept apart).
-      const sum = (raw.get(n) ?? raw.set(n, {}).get(n))!;
-      const counts = (sums.get(n) ?? sums.set(n, {}).get(n))!;
-      for (const [id, l] of Object.entries(g.lines)) {
-        const had = (sum[id] ??= {});
-        for (const [k, v] of Object.entries(l)) had[k] = (had[k] ?? 0) + v;
-        const got = (counts[id] ??= {});
-        for (const [k, v] of Object.entries(each[id] ?? {})) if (!rates.has(k)) got[k] = (got[k] ?? 0) + v;
-      }
-      const whole = full(sum);
-      out.lines.set(n, Object.fromEntries(Object.entries(counts).map(([id, l]) => [id, { ...l, ...Object.fromEntries(Object.entries(whole[id] ?? {}).filter(([k]) => rates.has(k))) }])));
+      const week = weeks.get(n) ?? weeks.set(n, { rows: [], games: [], kept: true, fullOf }).get(n)!;
+      week.rows.push(r);
+      week.games.push([g.lines, each]);
+      week.kept &&= !!kept && g === kept.whole;
       continue;
     }
     out.lines.set(n, full(g.lines));
     if (g.kind === "card") out.bouts.set(n, Object.fromEntries(Object.keys(g.lines).map((id) => [id, boutsOf(g.card, g.byBout, id)])));
   }
+  // In the order each week's first game with lines came, as they were set.
+  for (const [n, week] of weeks) out.lines.set(n, week.kept ? keptWeek(week.rows, whoIs(), () => weekLines(week, rates)) : weekLines(week, rates));
   for (const n of slateEps) if (!open.has(n)) out.done.add(n);
   if (playoffs) {
     // Its teams by name as linked (a bracket's faces: QuestionView.draw), and its first game's start.
@@ -369,6 +362,46 @@ export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: numb
     out.playoffs = { ...playoffsFacts(games), listing: { name: null, startsAt: playoffsStart(games), sides: [...teamNames].map(([id, name]) => ({ id, name })) } };
   }
   return out;
+}
+
+/** A slate's episode's games that have lines: each one's own row, its counts and those with its derived stats; `kept`, every one a kept final's. */
+interface WeekGames {
+  rows: object[];
+  games: [Record<string, Stats>, Record<string, Stats>][];
+  kept: boolean;
+  fullOf: (lines: Record<string, Stats>) => Record<string, Stats>;
+}
+
+/** An episode's counts added up: each game's with its derived stats worked out on it (a double-double, a defense's points allowed bracket: L3 part 2f),
+ *  and a rate worked out on the counts' sum, never a sum of rates (its raw counts kept apart). */
+function weekLines(week: WeekGames, rates: ReadonlySet<string>): Record<string, Stats> {
+  const sum: Record<string, Stats> = {};
+  const counts: Record<string, Stats> = {};
+  for (const [lines, each] of week.games)
+    for (const [id, l] of Object.entries(lines)) {
+      const had = (sum[id] ??= {});
+      for (const [k, v] of Object.entries(l)) had[k] = (had[k] ?? 0) + v;
+      const got = (counts[id] ??= {});
+      for (const [k, v] of Object.entries(each[id] ?? {})) if (!rates.has(k)) got[k] = (got[k] ?? 0) + v;
+    }
+  const whole = week.fullOf(sum);
+  return Object.fromEntries(Object.entries(counts).map(([id, l]) => [id, { ...l, ...Object.fromEntries(Object.entries(whole[id] ?? {}).filter(([k]) => rates.has(k))) }]));
+}
+
+/** Weeks of kept finals, each added up once for everyone named alike, and on the first of its rows as keptGame keeps a game's: every read of a sheet of
+ *  picks added up its whole season's box scores, every week of it, to say who won (109 of a read's 125 ms of work on a copy of production, 2026-12-24:
+ *  over a second of the live server's one core each time somebody looked). Good while every one of its rows is the one it was made of. */
+const keptWeeks = new WeakMap<object, Map<string, { rows: object[]; lines: Record<string, Stats> }>>();
+function keptWeek(rows: object[], who: string, make: () => Record<string, Stats>): Record<string, Stats> {
+  let byWho = keptWeeks.get(rows[0]);
+  if (!byWho) keptWeeks.set(rows[0], (byWho = new Map()));
+  const had = byWho.get(who);
+  if (had && had.rows.length === rows.length && had.rows.every((r, i) => r === rows[i])) return had.lines;
+  const lines = frozen(make());
+  byWho.delete(who);
+  byWho.set(who, { rows, lines });
+  if (byWho.size > KEPT_WHO) byWho.delete(byWho.keys().next().value!);
+  return lines;
 }
 
 /** A part whose call names players, in the league's own ids for them (its plays are renamed so). */

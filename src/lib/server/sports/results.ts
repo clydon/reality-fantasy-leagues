@@ -160,24 +160,26 @@ async function seasonsIn(userId: string, league: string): Promise<string[]> {
 }
 
 /** Each episode's games on a season (provider ids, in the order they start) and each game's start. */
-async function eventsOf(seasonId: string): Promise<{ byEp: Map<number, string[]>; at: Map<string, string | null>; raw: Map<string, { final: boolean; teams: unknown }> }> {
+const eventsOf = async (seasonId: string): Promise<SeasonEvents> => (await eventsFor([seasonId])).get(seasonId)!;
+
+/** The same for several seasons, in one read: the user's fourteen of the NFL's were fourteen, and five more each for their games' names (2026-12-24). */
+async function eventsFor(seasonIds: string[]): Promise<Map<string, SeasonEvents>> {
   const { rows } = await pool.query(
-    `SELECT e.episode, e.event_id, COALESCE(f.starts_at, e.starts_at) AS at, COALESCE(f.final, false) AS final, COALESCE(f.teams, e.teams) AS teams
+    `SELECT e.season_id, e.episode, e.event_id, COALESCE(f.starts_at, e.starts_at) AS at, COALESCE(f.final, false) AS final, COALESCE(f.teams, e.teams) AS teams
        FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-      WHERE e.season_id = $1 ORDER BY e.episode, at NULLS LAST, e.event_id`,
-    [seasonId]
+      WHERE e.season_id = ANY($1::uuid[]) ORDER BY e.season_id, e.episode, at NULLS LAST, e.event_id`,
+    [seasonIds]
   );
-  const byEp = new Map<number, string[]>();
-  const at = new Map<string, string | null>();
-  const raw = new Map<string, { final: boolean; teams: unknown }>();
+  const out = new Map<string, SeasonEvents>(seasonIds.map((id) => [id, { byEp: new Map(), at: new Map(), raw: new Map() }]));
   for (const r of rows) {
+    const { byEp, at, raw } = out.get(r.season_id)!;
     const list = byEp.get(r.episode) ?? [];
     if (!list.includes(r.event_id)) list.push(r.event_id);
     byEp.set(r.episode, list);
     at.set(r.event_id, r.at ? new Date(r.at).toISOString() : null);
     raw.set(r.event_id, { final: !!r.final, teams: r.teams });
   }
-  return { byEp, at, raw };
+  return out;
 }
 
 /** A game's sides, away first, named and coloured from the league's own list (its team ids are the provider's). */
@@ -195,7 +197,11 @@ export function gameOf(id: string, at: string | null, raw: { final: boolean; tea
 }
 
 /** The season's games as a result reads them (eventsOf). */
-export type SeasonEvents = Awaited<ReturnType<typeof eventsOf>>;
+export interface SeasonEvents {
+  byEp: Map<number, string[]>;
+  at: Map<string, string | null>;
+  raw: Map<string, { final: boolean; teams: unknown }>;
+}
 
 /**
  * One game's result for one seat at one mark, before what the read adds from its season (its games, when the last starts) and its
@@ -554,17 +560,15 @@ async function readToday(user: SessionUser, seasonId: string, seasonEvents: Seas
  * pace, read first, since today's read readies such a game before it reads your mark; a game in stages; Weekly Calls and Bingo.
  */
 async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw: Watch): Promise<{ events: SeasonEvents; results: SportResult[] }[]> {
-  const [listed, behind] = await Promise.all([
-    Promise.all(
-      seasons.map(async (seasonId) => {
-        const [list, events] = await Promise.all([games(user.id, { mine: true, seasonId }), eventsOf(seasonId)]);
-        // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
-        return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
-      })
-    ),
+  const [all, events, behind] = await Promise.all([
+    // Every game of yours, asked once for all of these seasons.
+    games(user.id, { mine: true }),
+    eventsFor(seasons),
     // Lane 6 part 64: and every game of a season with a game you're behind on, read at your moment (a card says it as it stands live).
     momentsIn(user.id),
   ]);
+  // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
+  const listed = seasons.map((seasonId) => ({ seasonId, events: events.get(seasonId)!, list: all.filter((g) => g.seasonId === seasonId && g.yourRole && !g.liveCall) }));
   const inFull = (seasonId: string, g: Game) => g.ownPace || behind.has(seasonId);
   const paced = await Promise.all(
     listed.map(({ seasonId, events, list }) => {
