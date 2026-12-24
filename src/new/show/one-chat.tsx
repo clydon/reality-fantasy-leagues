@@ -43,6 +43,8 @@ const whenOf = (iso: string) => {
 };
 /** The page's own ground and gutters under a bar of 66px, the show's tabs. */
 const TABS = 66;
+/** The box, empty and with nothing over it. */
+const BOX = 72;
 
 /** The couch's Chat, or a show's (`show`: its tab). */
 export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: ShowData; readOnly?: boolean }) {
@@ -55,7 +57,7 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
   const [gifOpen, setGifOpen] = useState(false);
   // Held for whoever's still to see it, unless you say it's nothing to do with the show: asked afresh each time.
   const [wait, setWait] = useState(true);
-  const [foot, setFoot] = useState(72);
+  const [foot, setFoot] = useState(BOX);
   const data = read.data && "items" in read.data ? read.data : null;
   const items = data?.items ?? [];
   const under = show ? TABS : 0;
@@ -92,6 +94,12 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
   // What's on screen has been looked at: the dots clear. Never by a row that waits, whose place is its episode's airing.
   const newest = items.reduce((at, x) => (x.kind !== "held" && x.at > at ? x.at : at), "");
   const looked = useRef("");
+  // Coming back, what was looked at has no dot: they stay while this is open, saying what's new since last time.
+  const seen = useRef(actions.seen);
+  useEffect(() => {
+    seen.current = actions.seen;
+  });
+  useEffect(() => () => void (looked.current && seen.current()), []);
   useEffect(() => {
     if (!newest || readOnly || !data?.you.canPost || looked.current === newest || document.visibilityState !== "visible") return;
     looked.current = newest;
@@ -110,7 +118,7 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
   const name = showOf(seasonId)?.name ?? null;
 
   return (
-    <div data-chat data-one-chat={seasonId ?? "all"} className="flex min-h-[calc(100dvh-var(--nd-top,0px))] flex-col" style={{ paddingBottom: `calc(${under + (data?.you.canPost ? foot : 0) + 12}px + env(safe-area-inset-bottom, 0px))` }}>
+    <div data-chat data-one-chat={seasonId ?? "all"} className="flex min-h-[calc(100dvh-var(--nd-top,0px))] flex-col" style={{ paddingBottom: `calc(${under + (!data || data.you.canPost ? foot : 0) + 12}px + env(safe-area-inset-bottom, 0px))` }}>
       <Top couch={couch} data={data} seasonId={seasonId} show={show} />
       {data ? (
         <div className="flex flex-1 flex-col justify-end gap-3 px-4 pt-3">
@@ -135,7 +143,7 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
             const starts = !(p?.kind === "line" && sameRun(spoken(p), spoken(x)));
             const about = show ? null : x.league ? (data.leagues.find((l) => l.league === x.league)?.name ?? null) : (showOf(x.seasonId)?.name ?? null);
             return (
-              <div key={x.key} className={starts ? "" : "-mt-2"}>
+              <div key={x.key} className={starts ? "-mt-2.5" : "-mt-3"}>
                 <Line
                   item={{ m: { ...x, at: x.sent }, starts, ends: !(n?.kind === "line" && sameRun(spoken(x), spoken(n))) }}
                   me={data.you.userId}
@@ -169,7 +177,16 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
           placeholder={show && name ? [`Say something about ${name}`, `About ${name}`, "Say something"] : "Say something"}
           onGif={data.gifs ? () => setGifOpen(true) : undefined}
           onSend={(text) => send(text)}
-          above={box && boxShow ? <Wait box={box} show={boxShow} wait={wait} onWait={setWait} /> : undefined}
+          above={
+            box && boxShow ? (
+              <Wait box={box} show={boxShow} wait={wait} onWait={setWait} />
+            ) : show?.watchingPrivately ? (
+              // Everywhere else what's said watching privately stays yours; here it's said to the couch, by name.
+              <p data-chat-private className="pb-2 text-body-small text-muted-foreground">
+                <b className="font-semibold text-foreground">The couch sees what you say here.</b> You watch {name ?? "this"} privately
+              </p>
+            ) : undefined
+          }
         />
       )}
       <MessageSheet m={open ? { ...open, at: open.sent } : null} chat={{ you: { userId: me.id, moderator: !!open?.can } }} onClose={() => setOpen(null)} actions={actions} />
@@ -188,10 +205,18 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
   );
 }
 
+/** The couch's Chat before its couch is known: the page as it'll stand, so nothing moves as it comes. */
+export const ChatWaiting = () => (
+  <div className="flex min-h-[calc(100dvh-var(--nd-top,0px))] flex-col" style={{ paddingBottom: `calc(${BOX + 12}px + env(safe-area-inset-bottom, 0px))` }}>
+    <Top couch={null} data={null} seasonId={null} />
+    <Waiting />
+  </div>
+);
+
 // ---------- the top ----------
 
 /** Whose Chat it is, and the row of posters: everything, or one show. */
-function Top({ couch, data, seasonId, show }: { couch: Couch; data: OneChat | null; seasonId: string | null; show?: ShowData }) {
+function Top({ couch, data, seasonId, show }: { /** Null while it isn't known. */ couch: Couch | null; data: OneChat | null; seasonId: string | null; show?: ShowData }) {
   const nav = useNav();
   const row = useRef<HTMLDivElement>(null);
   const has = !!data;
@@ -202,7 +227,9 @@ function Top({ couch, data, seasonId, show }: { couch: Couch; data: OneChat | nu
     if (r && on) r.scrollLeft = Math.max(0, on.offsetLeft - r.clientWidth / 2 + on.offsetWidth / 2);
   }, [has, seasonId]);
   const back = () => nav.back(paths.home, (p) => p.startsWith("/home"));
-  const others = couch.members.length - 4;
+  // Four of you, or all five; two where the phone's narrow, so what the page is has its room.
+  const people = couch?.members ?? [];
+  const faces = people.length === 5 ? 5 : 4;
   return (
     <header className="nd-showbar sticky top-[var(--nd-top,0px)] z-20 border-b border-border bg-panel-menu pt-[env(safe-area-inset-top,0px)]">
       <div className="flex h-14 items-center gap-2 pl-2 pr-4">
@@ -216,17 +243,20 @@ function Top({ couch, data, seasonId, show }: { couch: Couch; data: OneChat | nu
             {name ? `About ${name}` : "Every show, no spoilers"}
           </span>
         </span>
-        <button type="button" data-chat-people aria-label={`${couch.name}: who's on it`} onClick={() => openCouchSheet({ kind: "details", couchId: couch.id })} className="nd-press flex h-11 flex-none items-center">
-          {couch.members.slice(0, 4).map((m, i) => (
-            <span key={m.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--panel-menu)] ${i ? "-ml-1" : ""}`}>
-              <Avatar id={m.userId} name={m.name} size={26} />
-            </span>
-          ))}
-          {others > 0 && <span className="type-num ml-1.5 text-body-small text-muted-foreground">+{others}</span>}
-        </button>
+        {couch && (
+          <button type="button" data-chat-people aria-label={`${couch.name}: who's on it`} onClick={() => openCouchSheet({ kind: "details", couchId: couch.id })} className="nd-press flex h-11 min-w-11 flex-none items-center justify-end">
+            {people.slice(0, faces).map((m, i) => (
+              <span key={m.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--panel-menu)] ${i ? "-ml-1" : ""} ${i > 1 && people.length > 3 ? "max-[374px]:hidden" : ""}`}>
+                <Avatar id={m.userId} name={m.name} size={26} />
+              </span>
+            ))}
+            {people.length > faces && <span className="type-num ml-1.5 text-body-small text-muted-foreground max-[374px]:hidden">+{people.length - faces}</span>}
+            {people.length > 3 && <span className="type-num ml-1.5 hidden text-body-small text-muted-foreground max-[374px]:inline">+{people.length - 2}</span>}
+          </button>
+        )}
       </div>
       <nav aria-label="Shows" ref={row} data-chat-shows className="flex gap-2 overflow-x-auto px-4 pb-3 pt-1 [scrollbar-width:none]">
-        <NavLink href={paths.chat(couch.id)} replace data-chat-all aria-current={seasonId ? undefined : "page"} className={`nd-press type-row relative grid h-14 min-w-11 flex-none place-items-center rounded-[3px] px-3 text-body-small ${seasonId ? "bg-card" : "chosen"}`}>
+        <NavLink href={paths.chat(couch?.id)} replace data-chat-all aria-current={seasonId ? undefined : "page"} className={`nd-press type-row relative grid h-14 min-w-11 flex-none place-items-center rounded-[3px] px-3 text-body-small ${seasonId ? "bg-card" : "chosen"}`}>
           All
           {seasonId && data?.unread && <Dot />}
         </NavLink>

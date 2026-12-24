@@ -44,7 +44,8 @@ const TRAITORS = [
   ["alex", "14:41", "You say that about everybody's hands"],
   ["riley", "52:10", "I called this in week two and nobody listened", { emoji: { "👏": ["alex"] } }],
 ];
-/** What's said between: [who, how long since, words, { on: a show (none: to the couch), hold: the show it waits for }]. */
+/** What's said between: [who, how long since, words, { on: a show (none: to the couch), hold: the show it waits for }]. (Before slice 4 there was no
+ *  saying it to the couch: `--as=before` has them on a show.) */
 const SINCE = [
   ["riley", "3 days", "Still thinking about that vote", { on: "survivor" }],
   ["jordan", "50 hours", "Dinner at mine before the finale? I'll cook", {}],
@@ -71,6 +72,9 @@ async function up(pool) {
   const [show] = await q("INSERT INTO shows (slug, name, created_by) VALUES ($1, 'The Challenge', $2) RETURNING id", [QUIET, w.users.alex]);
   const [quiet] = await q("INSERT INTO show_seasons (show_id, season_number, status, premiere_date, air_time, air_tz, episode_count) VALUES ($1, 41, 'airing', current_date - 20, '20:00', 'America/New_York', 12) RETURNING id", [show.id]);
   await require("./fixture-art").borrow(pool, QUIET, "the-challenge");
+  await q("UPDATE shows SET terms = COALESCE((SELECT terms FROM shows WHERE slug = 'the-challenge'), terms) WHERE id = $1", [show.id]);
+  // The Home everybody has.
+  await q("UPDATE user_settings SET hub = NULL WHERE user_id = ANY($1::text[])", [Object.values(w.users)]);
   for (const [who, seen] of [["alex", 3], ["riley", 3]]) await follow(who, quiet.id, seen);
   w.quietSeasonId = quiet.id;
   return w;
@@ -128,7 +132,7 @@ async function say(pool, w, name) {
   await onNight(w.seasonId, EP - 1, TEN);
   await onNight(w.traitorsSeasonId, 3, TRAITORS.slice(0, 2));
   await onNight(w.traitorsSeasonId, 4, TRAITORS.slice(2));
-  if (name !== "busy") for (const [who, ago, text, more] of SINCE) await loose(who, ago, text, more);
+  if (name !== "busy") for (const [who, ago, text, more] of SINCE) await loose(who, ago, text, arg("as", "") === "before" ? { on: more.on ?? more.hold ?? "survivor" } : more);
   if (name === "sport") {
     for (const who of ["alex", "riley"]) {
       await q("INSERT INTO league_follows (user_id, league) VALUES ($1, $2) ON CONFLICT DO NOTHING", [w.users[who], LEAGUE]);
@@ -199,12 +203,22 @@ async function shots(pool, dir) {
   let b = null;
   for (const [name, who, page, shot, width = 390, height = 844] of LIST) {
     if (had?.name !== name) await say(pool, w, name);
+    let fresh = false;
     if (!b || had.who !== who || had.width !== width) {
       await b?.close();
       b = await browse(who, width, height);
+      fresh = true;
     }
     had = { name, who, width };
     const p = b.page;
+    // GIFs are on, as they are live (no key here to ask with, and none's asked for).
+    if (fresh)
+      await p.route(/\/api\/(couches|seasons)\/[^/]+\/chat(\?|$)/, async (r) => {
+        if (r.request().method() !== "GET") return r.continue();
+        const got = await r.fetch();
+        const body = await got.json().catch(() => null);
+        return body?.you ? r.fulfill({ response: got, json: { ...body, gifs: true } }) : r.fulfill({ response: got });
+      });
     await p.goto(`${BASE}${page}`, { waitUntil: "load" });
     await p.locator(page === "/home" ? "[data-door-chat], [data-top-start]" : as === "before" ? "[data-chat]" : "[data-one-chat] [data-chat-all]").first().waitFor({ timeout: 45_000 });
     if (page !== "/home" && as !== "before") await p.locator("[data-chat-loading]").waitFor({ state: "detached", timeout: 45_000 }).catch(() => {});

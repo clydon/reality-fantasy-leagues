@@ -992,6 +992,13 @@ export function useOneChatActions(couchId: string | null, seasonId: string | nul
     react: (id: string, emoji: string) => chatSend(at(id, "/react"), "POST", { emoji }).then(refresh),
     edit: (id: string, text: string) => chatSend(at(id), "PATCH", { text }).then(refresh),
     remove: (id: string) => chatSend(at(id), "DELETE").then(refresh),
+    /** Leaving it, looked at: no dot on it (or, the couch's own, on any) in what's kept, so none is there coming back. */
+    seen() {
+      const off = <T extends { unread: boolean }>(x: T, mine: boolean): T => (mine && x.unread ? { ...x, unread: false } : x);
+      client.setQueriesData<OneChatRead>({ queryKey: ["new-design", "one-chat", couchId] }, (d) =>
+        d && "shows" in d ? { ...d, unread: d.unread && !!seasonId, shows: d.shows.map((s) => off(s, !seasonId || s.seasonId === seasonId)), leagues: d.leagues.map((l) => off(l, !seasonId)) } : d
+      );
+    },
     async read(upTo: string) {
       await chatSend(oneChatUrl(couchId as string, seasonId, "/read"), "POST", { at: upTo });
       client.setQueriesData<{ unread: number; revealed?: string[] }>({ queryKey: seasonId ? ["new-design", "chat-badge", seasonId, couchId] : ["new-design", "chat-badge"] }, (d) => (d ? { ...d, unread: 0 } : d));
