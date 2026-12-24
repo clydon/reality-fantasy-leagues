@@ -18,6 +18,12 @@ export function pairedWith<T extends { name: string; group?: string | null }>(ca
   return mine && arePairs([...by.values()].map((people) => ({ people }))) ? (mine.find((c) => c.name !== name) ?? null) : null;
 }
 
+/** The two of them in the order the pair's name has them ("Brad & Adrienne" is Brad, then Adrienne), as they came where it names neither. */
+export function asNamed<T extends { first: string }>(group: string, people: readonly T[]): T[] {
+  const at = (p: T) => ((i) => (i < 0 ? group.length : i))(group.toLowerCase().indexOf(p.first.toLowerCase()));
+  return [...people].sort((a, b) => at(a) - at(b));
+}
+
 /** What a pair's tile says: the pair's own name where it has one ("Ann & Bo" is the two of them, and so is their team's name); somebody left without
  *  the other, their own. */
 export const pairName = (group: string, people: readonly string[]): string => (people.length > 1 ? group : (people[0] ?? group));

@@ -5,7 +5,7 @@
 // episode you haven't seen, and the night the pairs are made.
 import type { ReactNode } from "react";
 import { FitName } from "../ui/fit-line";
-import { pairName } from "@/lib/game/pairs";
+import { asNamed, pairName } from "@/lib/game/pairs";
 
 export interface PairOf {
   /** The pair, as the season names it. */
@@ -14,11 +14,12 @@ export interface PairOf {
 }
 
 export function PairTile({ pair, onOpen, aspect = "aspect-square", px = 13, sub }: { pair: PairOf; onOpen?: (name: string) => void; aspect?: string; /** The name's size, in pixels. */ px?: number; sub?: ReactNode }) {
-  const lines = pair.people.filter((p) => p.line).map((p) => (pair.people.length > 1 ? `${p.first} ${p.line}` : p.line));
+  const people = asNamed(pair.name, pair.people);
+  const lines = people.filter((p) => p.line).map((p) => (people.length > 1 ? `${p.first} ${p.line}` : p.line));
   return (
     <div data-pair={pair.name} className="min-w-0">
       <span className="flex overflow-hidden rounded-[3px] bg-secondary">
-        {pair.people.map((p) => {
+        {people.map((p) => {
           const face = (
             <>
               {p.photo ? (
@@ -43,7 +44,7 @@ export function PairTile({ pair, onOpen, aspect = "aspect-square", px = 13, sub 
         })}
       </span>
       <b className="mt-1 block text-detail font-semibold leading-tight">
-        <FitName px={px}>{pairName(pair.name, pair.people.map((p) => p.first))}</FitName>
+        <FitName px={px}>{pairName(pair.name, people.map((p) => p.first))}</FitName>
       </b>
       {(lines.length > 0 || sub) && <small className="type-small block leading-tight text-muted-foreground">{lines.length ? lines.join(" · ") : sub}</small>}
     </div>
