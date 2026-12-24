@@ -232,8 +232,11 @@ where it is (Help, under your picture). **Already gone from the code:** "Nothing
 draft points stood 3 low). A team game somebody plays on is read again by the first hourly job past half an hour and past an hour and a half (finals.ts `SOON_MS`), then a day later as before. A mend reaches people as one always has: the tables follow, and nobody's sent
 anything, so somebody holding the score hears nothing. The job runs GitHub's copy of the code, so it starts with the push to master, not the release. Whoever won is still told at the final, and a close one can still turn over within the two hours after.
 
-**747. A few checks still ask for what's gone** (2026-12-23): check-new-shell.js looks for a show's poster on a couch's Home (posters are for somebody on their own now); check-small-print.js's signed-out half looks for the new front page, which
-is switched off. [XS, with the new Home] And check-sports-finals.js's "the desk's Inbox lists it" fails by itself since December: the Inbox looks back 30 days, and the NFL week it plays (9) is older than that. [XS]
+**747. A few checks still ask for what's gone** (2026-12-23; most mended 2026-12-24 on branch `lean`). **Mended:** check-new-shell.js (its last edits not run yet), check-make-game.js (it goes in by the matchup's own door; passes), check-auction-sport.js (it
+tapped twice in half a second, which counts as one tap; passes), check-sports-finals.js's Inbox line (not run yet), and check-small-print.js on master. **Left, failing alike on 5.9:** check-flashes.js's `hub-show` (a poster on a couch's Home) and the loading words it counts as a flash on Home and
+Settings; check-every-screen.js's `welcome`, `welcome-guide-end`, `games-your-moves`, `reveal-sam` and `toast-quiet`. **Not known yet whether it's the check or the app** (first run in a while, on a loaded PC, server and code the same as 5.9's): check-seen-already.js (the start screen's X, and Undo after
+"I've already seen it", which stayed on `?page=reveal`), check-call-prompts.js (three first answers at once: one got a 409), check-midgame-people.js (10 calls of 11), check-sport-live.js's `way in`. Run each on a quiet PC before mending. [S]
+**The hourly job goes red once a day, at 4:14 AM:** its sweep of the old live-preview server (reminders-waivers.yml) gets a 402, Vercel being paused. Everything before it has run. Take the step out, or let it fail quietly. [XS]
 
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
@@ -245,6 +248,7 @@ Level: Home 4.2 to 4.5, Tonight 4.5 to 4.6, a show's Games 3.6 to 3.3, the Games
 now brings the couch's games and an invite link too. Ask for the link when somebody goes to send it. The old design's code going should take the script down. A matchup and the Schedule weren't measured (they go on asking, so never stood still). [S]
 **Weighed (2026-12-23, `page-scripts.js`):** the old design going does it. The game's page is 1,871 KB on 4.4, 2,029 on 5.5 and 1,906 with the old design out (a matchup 1,864, 1,957 and 1,835). The couch's games and the link are asked for only where Send it to someone is on the page: by whoever
 is alone in a game, the person this was timed as among them. Time it once more once the old design is out.
+**The next look** (2026-12-24): the script is 1,507 KB on `lean`, under 4.4's 1,871, but the page hasn't been timed again: `page-speed.js` on two copies of a backup needs a quiet PC.
 
 ~~**883. Every signed-in page brings 1.5 MB of script it mostly isn't using**~~ **done** (2026-12-24, branch `lean`; docs/PLAN-speed.md, step 10): Home 1,933 KB to 1,450, a game's page 1,930 to 1,507, a matchup 1,858 to 1,374, a show's tabs 1,843 to 1,570. Start a game, a sport's live view, Make a game,
 a game's settings and a show's watch along come once the page is quiet, or as they're opened (`check-later.js`). Left: the game rules' schema and words, 310 KB before zipping, on every page. [S]
