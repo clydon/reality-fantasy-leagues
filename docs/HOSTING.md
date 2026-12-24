@@ -1220,6 +1220,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-24 12:04 AM ET, released on the user's standing word (dfb280ec4, gys-dfb280ec4-x64, no migration): release 5.6, the old design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)), with the clean-up ([DEAD-CODE.md](DEAD-CODE.md)). Answered 3 s after it started, 29 s after the upload began; no error; 235 MB of memory a minute later, where 5.5 took 411. The package is **49 MB, where 5.5's was 105**: the embedding model and its runtime are gone from it. 4,445 tests pass, none failing; walked first as this same package beside 5.5's.
+  - **The leak it closes:** the old design's server handed anybody in a game everything in it, results they hadn't watched included, to whoever knew how to ask, and fourteen saves answered with the same. No screen showed it. Those routes are gone, and a save says only that it's saved.
+  - **Tried on this package:** three seasons played again, 74 games, 9,548 reads, every one the same as 5.5's; every page as each of the couch's three, 59 of 59, its words the same as 5.5's; 156 old addresses each landing on the page that does that job now; 34 saves; a page left open from 5.5 while the release changes under it, 9 of 9.
+  - **To watch for in the log:** `/was/` (an old address opened) and a 404 under `/api/` (a page still open from before).
+  - **Nothing of the database goes:** no column or table is dropped, so going back is `rollback.sh` alone.
+  - **A sign-in that has run out** now goes to /signin on every phone that still holds one. Before, a phone without the new design's cookie went to the front page; that cookie went with the old design.
+  - **Caddy's line is up too** (12:03 AM, `scripts/server/caddy.sh --go`, a reload): an `x-gys-ahead` header that comes from outside is dropped.
 - **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
   - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
     (`/was/…`); an /api address with no route answers in words with no database at all.
