@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { Pictogram } from "../../couch/gallery-bold/icons";
-import { bestOf, begun, clockOf, gameOf, gamesOf, inOrder, mayShow, pairOf, personOf, pickOf, ranked, tally, whenWord, winnerOf, youFirst, type RealGame, type World } from "./model";
+import { bestOf, begun, clockOf, gameOf, gamesOf, gone, inOrder, mayShow, pairOf, personOf, pickOf, ranked, tally, whenWord, winnerOf, youFirst, type RealGame, type World } from "./model";
 import { Count, Due, EndedList, Head, Held, Mark, NightCard, NightRow, PageBar, PlayList, Seat, Seats, ShowAll, Steps, type Doing } from "./parts";
 import { GameWords, Race, Said, SeasonBody, Sheet, SplitTable, stepsOf, WeeksWon } from "./pages";
 
@@ -93,9 +93,8 @@ export function OurTable({ w, doing }: Props) {
   // Three columns: "9" stands over "of 15", so a name keeps its room.
   const tight = w.cols.length > 2;
   const wide = (c: World["cols"][number]) => (tight ? (c.rounds ? 62 : 56) : 84);
-  // Where a tap on somebody goes: the latest round with something decided. A tap on a number goes to that number's own games.
-  const rounds = w.cols.filter((c) => c.rounds);
-  const latest = [...rounds].reverse().find((c) => order.some((p) => tally(w, p.id, c.rounds).of > 0 || tally(w, p.id, c.rounds).held > 0)) ?? null;
+  // Where a tap on somebody goes: the first round with something decided. A tap on a number goes to that number's own games.
+  const latest = w.cols.filter((c) => c.rounds).find((c) => order.some((p) => tally(w, p.id, c.rounds).of > 0 || tally(w, p.id, c.rounds).held > 0)) ?? null;
   const keyOf = (c: World["cols"][number]) => c.rounds?.[c.rounds.length - 1] ?? null;
   return (
     <section className="px-4 pt-8" data-table>
@@ -120,7 +119,7 @@ export function OurTable({ w, doing }: Props) {
               <button type="button" data-row={p.id} onClick={to(latest)} className="nd-press flex min-h-[62px] min-w-0 flex-1 items-center gap-3 pl-3.5 text-left">
                 <Seat p={p} size={36} />
                 <span className="min-w-0">
-                  <span className={`block truncate text-[17px] ${p.you ? "font-extrabold" : "font-semibold"}`}>{p.name}</span>
+                  <span className={`block truncate text-body ${p.you ? "font-extrabold" : "font-semibold"}`}>{p.name}</span>
                   {left > 0 && <span className="block truncate text-badge text-muted-foreground">{`${left} left to pick`}</span>}
                 </span>
               </button>
@@ -133,7 +132,7 @@ export function OurTable({ w, doing }: Props) {
                   <button key={c.key} type="button" data-cell={`${p.id}-${c.key}`} aria-label={`${p.name}, ${c.label}: ${held ? "hidden" : t.of ? `${t.right} of ${t.of}` : "not yet"}`} onClick={to(c)} className="nd-press flex flex-none items-center justify-end" style={{ width: wide(c) }}>
                     {held ? (
                       <Held className="h-6 w-11" />
-                    ) : tight && t.of ? (
+                    ) : !t.of && c.rounds && gone(w, c.rounds) ? null : tight && t.of ? (
                       <span className="flex flex-col items-end">
                         <b className={`type-num ${c.rounds ? "text-num-lead" : "text-num"} ${lit ? "" : "text-foreground/60"}`}>{t.right}</b>
                         <span className="mt-1 text-badge leading-none text-muted-foreground">{`of ${t.of}`}</span>
@@ -179,7 +178,7 @@ const NobodyYet = ({ w, doing }: Props) => (
     <Head>How we’re doing</Head>
     <div className="mt-4 flex items-center gap-3 rounded-[4px] bg-card px-3.5 py-3.5">
       <Seat p={personOf(w, w.you)} size={38} />
-      <span className="min-w-0 flex-1 text-[17px] font-semibold">Nobody’s picked yet</span>
+      <span className="min-w-0 flex-1 text-body font-semibold">Nobody’s picked yet</span>
       <button type="button" data-ask="friend" onClick={() => doing.go({ to: "ask", night: w.nights[0]?.id ?? "" })} className="nd-press h-11 flex-none rounded-[3px] px-3 text-row font-bold outline-1 -outline-offset-1 outline-edge">
         Ask a friend
       </button>
@@ -263,16 +262,19 @@ export function PairOnSheet({ w, who, round, doing }: Props & { who: string; rou
   ];
   return (
     <>
-      <PageBar back="Games" title={w.rounds.find((r) => r.key === round)?.label} onBack={doing.back} />
+      <PageBar back="Games" title={`You and ${p.name}`} onBack={doing.back} />
       <div className="px-4 pb-12 pt-4">
         <div className="rounded-[4px] bg-card px-3.5">
           <div className="flex items-end">
-            <span className="min-w-0 flex-1 pb-2.5 text-detail font-semibold text-muted-foreground">Picked right</span>
+            <span className="min-w-0 flex-1 pb-2.5">
+              <b className="type-head block">{w.rounds.find((r) => r.key === round)?.said}</b>
+              <span className="mt-1 block text-detail font-semibold text-muted-foreground">Picked right</span>
+            </span>
             {cols.map(({ p: q, t, best }) => (
               <span key={q.id} className="flex w-[72px] flex-none flex-col items-center pb-2.5 pt-3">
                 <Seat p={q} size={38} />
                 <b className="mt-1.5 text-detail">{q.name}</b>
-                <b className={`type-num mt-1.5 text-[30px] ${best ? "" : "text-foreground/60"}`}>{t.right}</b>
+                <b className={`type-num mt-1.5 text-headline-card ${best ? "" : "text-foreground/60"}`}>{t.right}</b>
                 <span className="text-badge leading-[1.5] text-muted-foreground">of {t.of}</span>
               </span>
             ))}
@@ -350,7 +352,7 @@ function DidRoom({ w, doing, who }: Props & { who?: string }) {
   const [at, setAt] = useState(steps[steps.length - 1]?.key ?? "");
   const i = steps.findIndex((r) => r.key === at);
   if (i < 0) return <p className="px-4 pt-8 text-row text-muted-foreground">Nobody’s picked yet.</p>;
-  const order = ranked(w, [at]).filter((x) => !who || x.p.you || x.p.id === who);
+  const order = ranked(w, [at]).filter((x) => (who ? x.p.you || x.p.id === who : x.t.picked > 0));
   const best = bestOf(w, [at]);
   const ids = youFirst(w, order.map((x) => x.p.id));
   const x = who ? pairOf(w, who, at) : null;
@@ -366,7 +368,7 @@ function DidRoom({ w, doing, who }: Props & { who?: string }) {
         {order.map(({ p, t }) => (
           <button key={p.id} type="button" data-row={p.id} disabled={!!p.you || !!who} onClick={() => doing.go({ to: "pair", who: p.id, round: at })} className="nd-press flex min-h-[62px] w-full items-center gap-3 border-t border-border px-3.5 text-left">
             <Seat p={p} size={38} />
-            <span className={`min-w-0 flex-1 text-[17px] ${p.you ? "font-extrabold" : "font-semibold"}`}>{p.name}</span>
+            <span className={`min-w-0 flex-1 text-body ${p.you ? "font-extrabold" : "font-semibold"}`}>{p.name}</span>
             {t.held && !t.of ? <Held className="h-6 w-11" /> : <Count n={t.right} of={t.of} best={t.right === best} right />}
             {!who && <ChevronRight className={`size-4 text-muted-foreground ${p.you ? "opacity-0" : ""}`} aria-hidden />}
           </button>

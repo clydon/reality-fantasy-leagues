@@ -57,6 +57,16 @@ test("most right first, then fewest wrong", () => {
   const w = world({ picks: [{ who: "you", game: "g1", side: "A" }, { who: "you", game: "g2", side: "D" }, { who: "riley", game: "g1", side: "A" }] });
   assert.deepStrictEqual(M.ranked(w, ["15"]).map((x) => x.p.id), ["riley", "you"]);
 });
+test("the table goes by its first column, then the next: this week from its first final, last week behind it", () => {
+  const cols = [{ key: "this", label: "This week", rounds: ["16"] }, { key: "last", label: "Last week", rounds: ["15"] }, { key: "season", label: "Season", rounds: null }];
+  // Nothing of this week's decided: last week's says it. One final, and this week's does.
+  assert.deepStrictEqual(M.inOrder(world({ cols })).map((p) => p.id), ["riley", "you"]);
+  const w = world({ cols, now: "2026-12-25T05:43:00Z" });
+  w.games = w.games.map((g) => (g.id === "next" ? { ...g, score: [24, 20] } : g));
+  assert.deepStrictEqual(M.inOrder(w).map((p) => p.id), ["you", "riley"]);
+  // Held, it's nobody's: the order doesn't give it away.
+  assert.deepStrictEqual(M.inOrder({ ...w, held: ["next"] }).map((p) => p.id), ["riley", "you"]);
+});
 test("somebody's lit only where they're clearly ahead: enough picks each, and not by one game's luck", () => {
   assert.strictEqual(M.aheadOf([{ id: "a", right: 7, of: 22 }, { id: "b", right: 15, of: 48 }]), null);
   assert.strictEqual(M.aheadOf([{ id: "a", right: 10, of: 23 }, { id: "b", right: 9, of: 15 }]), "b");

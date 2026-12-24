@@ -124,8 +124,8 @@ export function LeagueTop({ w }: { w: World }) {
           <MoreHorizontal className="size-5" aria-hidden />
         </span>
       </div>
-      <h1 className="type-caption truncate px-2 pt-2 text-[28px] leading-none">{w.league.name}</h1>
-      <p className="mt-1.5 h-[18px] truncate px-2 text-[13.5px] font-semibold text-foreground/80">{w.league.sub}</p>
+      <h1 className="type-caption truncate px-2 pt-2 text-headline-card leading-none">{w.league.name}</h1>
+      <p className="mt-1.5 h-[18px] truncate px-2 text-detail font-semibold text-foreground/80">{w.league.sub}</p>
     </header>
   );
 }
@@ -141,7 +141,7 @@ export function TabBar({ onTab }: { onTab: (name: string) => void }) {
       {TABS.map(([label, Icon]) => {
         const on = label === "Games";
         return (
-          <button key={label} type="button" aria-current={on ? "page" : undefined} onClick={() => onTab(label)} className={`flex flex-col items-center justify-center gap-[5px] text-[11.5px] font-semibold ${on ? "text-foreground" : "text-muted-foreground"}`}>
+          <button key={label} type="button" aria-current={on ? "page" : undefined} onClick={() => onTab(label)} className={`flex flex-col items-center justify-center gap-[5px] text-badge font-semibold ${on ? "text-foreground" : "text-muted-foreground"}`}>
             <Icon className={`size-5 ${on ? "-translate-y-0.5 text-chyron-line" : ""}`} aria-hidden />
             {label}
           </button>
@@ -229,30 +229,30 @@ export function Fields({ w, g, n, size, said }: { w: World; g: RealGame; n?: Nig
     return (
       <span className={`relative flex min-w-0 flex-1 overflow-hidden ${left ? "justify-start" : "justify-end"} items-end`} style={{ background: teamField(t.color, state) }}>
         {size !== "big" && (
-          <span aria-hidden className={`type-score absolute top-[14%] text-white/[0.13] ${left ? "left-3" : "right-3"}`} style={{ fontSize: size === "card" ? 44 : 30 }}>
+          <span aria-hidden className={`type-score absolute top-[14%] text-white/[0.13] ${left ? "left-3" : "right-3"}`} style={{ fontSize: size === "card" ? "10.4cqw" : 28 }}>
             {t.abbr}
           </span>
         )}
         <span className={`relative flex min-w-0 items-center gap-2 ${left ? "" : "flex-row-reverse"} ${size === "big" ? "px-4 pb-4" : size === "card" ? "px-3 pb-2.5" : "px-3 pb-2"}`}>
           {fans.map((p) => <Seat key={p.id} p={p} size={size === "big" ? 32 : 22} />)}
-          <b className={`type-caption min-w-0 truncate text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)] ${size === "big" ? "text-[32px]" : size === "card" ? "text-[21px]" : "text-[17px]"} ${state === "lost" ? "opacity-60" : ""}`}>{t.short}</b>
+          <b className={`type-caption min-w-0 truncate text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)] ${size === "big" ? "text-headline-card" : size === "card" ? "text-num" : "text-body"} ${state === "lost" ? "opacity-60" : ""}`}>{t.short}</b>
         </span>
       </span>
     );
   };
   return (
-    <span className="relative flex w-full" style={{ height: H }} aria-label={`${a.short} at ${h.short}`}>
+    <span className="@container relative flex w-full" style={{ height: H }} aria-label={`${a.short} at ${h.short}`}>
       {half(a, true)}
       {half(h, false)}
       <span aria-hidden className="absolute inset-y-0 left-1/2 w-20 -translate-x-1/2" style={{ background: `linear-gradient(90deg, transparent, color-mix(in oklab, ${teamField(a.color, "rest")} 50%, ${teamField(h.color, "rest")}) 50%, transparent)` }} />
       <span className={`absolute left-1/2 -translate-x-1/2 bg-background text-center shadow-[0_8px_20px_rgba(0,0,0,.45)] [clip-path:polygon(9px_0,100%_0,calc(100%_-_9px)_100%,0_100%)] ${size === "big" ? "top-7 min-w-[148px] px-6 py-3" : size === "card" ? "top-4 min-w-[104px] px-4 py-2" : "top-2.5 min-w-[78px] px-3 py-1.5"}`}>
         {score ? (
-          <span className={`type-score flex items-center justify-center gap-3 ${size === "big" ? "text-[38px]" : size === "card" ? "text-[25px]" : "text-[18px]"}`}>
+          <span className={`type-score flex items-center justify-center gap-3 ${size === "big" ? "text-headline" : size === "card" ? "text-num-lead" : "text-body"}`}>
             <span className={score[0] < score[1] ? "opacity-55" : ""}>{score[0]}</span>
             <span className={score[1] < score[0] ? "opacity-55" : ""}>{score[1]}</span>
           </span>
         ) : (
-          <span className={`type-num block whitespace-nowrap ${size === "big" ? "text-[34px]" : size === "card" ? "text-num" : "text-[16px]"}`}>{held ? "Started" : (/\d+(:\d+)? [AP]M/.exec(n?.when ?? "")?.[0] ?? "")}</span>
+          <span className={`type-num block whitespace-nowrap ${size === "big" ? "text-headline-card" : size === "card" ? "text-num" : "text-body"}`}>{held ? "Started" : (/\d+(:\d+)? [AP]M/.exec(n?.when ?? "")?.[0] ?? "")}</span>
         )}
         {size !== "strip" && <span className="mt-1 block whitespace-nowrap text-badge text-muted-foreground">{n?.state === "on" ? (held ? "Score hidden" : n.clock) : day}</span>}
       </span>
@@ -260,10 +260,10 @@ export function Fields({ w, g, n, size, said }: { w: World; g: RealGame; n?: Nig
   );
 }
 
-/** Who's in, in words a friend would use. */
+/** Who's in: by name, or how many once their faces are three. */
 export const inWords = (w: World, ids: string[]) => {
   if (!ids.length) return "Nobody’s in yet";
-  if (ids.length > 3) return `${["Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"][ids.length - 4] ?? ids.length} of you are in`;
+  if (ids.length > 2) return `${["Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"][ids.length - 3] ?? ids.length} of you`;
   const s = whoWords(w, ids);
   return `${s} ${ids.length === 1 && !ids.includes(w.you) ? "is" : "are"} in`;
 };
@@ -279,7 +279,7 @@ function SeriesRow({ w, n }: { w: World; n: Night }) {
       <ol className="mt-3 grid grid-cols-7 gap-1.5">
         {s.won.map((side, i) => (
           <li key={i} aria-label={`Game ${i + 1}: ${side ? w.teams[side].short : i === next ? "tonight" : "to come"}`} className={`grid h-10 place-items-center rounded-[3px] ${i === next ? "chosen" : side ? "" : "bg-foreground/[0.04]"}`}>
-            {side ? <Mark t={w.teams[side]} size="sm" /> : <b className={`type-num text-[18px] ${i === next ? "" : "text-muted-foreground"}`}>{i + 1}</b>}
+            {side ? <Mark t={w.teams[side]} size="sm" /> : <b className={`type-num text-body ${i === next ? "" : "text-muted-foreground"}`}>{i + 1}</b>}
           </li>
         ))}
       </ol>

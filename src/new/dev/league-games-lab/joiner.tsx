@@ -62,7 +62,7 @@ export function Joiner({ w: ours, step, onStep }: { w: World; step: Step; onStep
         <Bar />
         <div className="flex items-center gap-3 border-b border-border pb-4">
           <Seat p={personOf(w, "riley")} size={40} />
-          <b className="text-[17px]">Riley</b>
+          <b className="text-body">Riley</b>
         </div>
         <p className="mt-6 text-center text-detail text-muted-foreground">Friday 5:12 PM</p>
         <p className="mt-3 w-fit max-w-[280px] rounded-[14px] rounded-bl-[4px] bg-secondary px-3.5 py-2.5 text-body">We’re all here Sunday for the Super Bowl. Take some squares?</p>
@@ -103,6 +103,7 @@ export function Joiner({ w: ours, step, onStep }: { w: World; step: Step; onStep
     return (
       <div data-joiner="wins" className="relative grid min-h-dvh content-start gap-4 bg-[linear-gradient(180deg,#141b2b,#06080c)] px-4 pt-20">
         <p className="text-center">
+          {/* eslint-disable-next-line design-system/no-hand-typed-size -- the phone's own clock, not ours */}
           <b className="block text-[64px] font-semibold leading-none tracking-tight">8:04</b>
           <span className="mt-2 block text-row text-muted-foreground">Sunday, February 14</span>
         </p>

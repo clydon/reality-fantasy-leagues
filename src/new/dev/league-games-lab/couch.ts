@@ -204,7 +204,7 @@ function sunday(s: Season): World {
     week: 15,
     sub: "Week 15 · 2026",
     left: 6,
-    cols: [col("last", "Last week", ["14"]), col("this", "This week", ["15"]), SEASON],
+    cols: [col("this", "This week", ["15"]), col("last", "Last week", ["14"]), SEASON],
     due: { round: "15", by: "1 PM today" },
     nights: [{ id: "snf", game: g.id, when: "8:20 PM tonight", state: "before", in: ["riley", "mo"], code: "KQRM" }],
     playing: [
@@ -223,7 +223,7 @@ function tuesday(s: Season): World {
     now: "2026-12-22T10:00:00-05:00",
     week: 15,
     sub: "Week 15 · 2026",
-    cols: [col("last", "Last week", ["14"]), col("this", "This week", ["15"]), SEASON],
+    cols: [col("this", "This week", ["15"]), col("last", "Last week", ["14"]), SEASON],
     quiet: "Nothing to do. Week 16 starts Thursday at 8:15 PM.",
     nights: [{ id: "tnf", game: g.id, when: "Thursday 8:15 PM", state: "before", in: ["riley"], code: "KQRM" }],
     playing: [
@@ -242,7 +242,7 @@ function thanksgiving(s: Season): World {
     week: 12,
     sub: "Week 12 · 2026",
     left: 9,
-    cols: [col("last", "Last week", ["11"]), SEASON],
+    cols: [col("this", "This week", ["12"]), col("last", "Last week", ["11"]), SEASON],
     due: { round: "12", by: "1 PM today" },
     nights: [
       { id: "t1", game: one.id, occasion: "Thanksgiving", when: "1:00 PM", state: "before", in: ["mo", "sam"], code: "KQRM" },
@@ -296,7 +296,7 @@ function thursday(s: Season, over: boolean): World {
     sub: "Week 16 · 2026",
     left: over ? 6 : 15,
     made: over ? { [g.id]: [20, 24] } : {},
-    cols: over ? [col("last", "Last week", ["15"]), col("this", "This week", ["16"]), SEASON] : [col("last", "Last week", ["15"]), SEASON],
+    cols: over ? [col("this", "This week", ["16"]), col("last", "Last week", ["15"]), SEASON] : [col("last", "Last week", ["15"]), SEASON],
     due: { round: "16", by: over ? "1 PM today" : "1 PM tomorrow" },
     nights: over
       ? [

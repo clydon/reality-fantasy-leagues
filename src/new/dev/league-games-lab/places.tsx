@@ -1,8 +1,10 @@
 "use client";
 
-// The watch along's card in its three places (docs/design-round/league-games-spec.md): the league's Games tab, Home, and the Games page. One card; only what
-// stands round it is the page's own, and those pages are as they are today, so here they're a plain likeness round it.
+// The watch along's card in its three places (docs/design-round/league-games-spec.md): the league's Games tab, Home, and the Games page. One card; what stands
+// round it is the page's own, as it is today: a picture of it, cut where the card goes in (`pics`), or a plain likeness where there's no picture. Its button
+// is an outline here: both pages have a yellow of their own.
 
+import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { World } from "./model";
 import { NightCard, NightLine, type Doing } from "./parts";
@@ -19,21 +21,40 @@ export const Posters = () => (
   </div>
 );
 export type Place = "league" | "home" | "games";
+/** A page as it is today, over and under where the card goes, and the ground between. */
+export interface Pics {
+  home: { over: string; under: string; ground: string };
+  games: { over: string; under: string; ground: string };
+}
+/* eslint-disable @next/next/no-img-element -- pictures of the app's own pages, on the made-up couch */
+function Round({ name, at, children }: { name: Place; at: Pics["home"]; children: ReactNode }) {
+  return (
+    <div data-place={name}>
+      <img src={at.over} alt="" className="block w-full" />
+      <div className="px-4 py-3" style={{ background: at.ground }}>
+        {children}
+      </div>
+      <img src={at.under} alt="" className="block w-full" />
+    </div>
+  );
+}
+/* eslint-enable @next/next/no-img-element */
 
-export function HomeLike({ w, doing }: { w: World; doing: Doing }) {
-  const n = w.nights.find((x) => x.state !== "over") ?? w.nights[0];
-  const over = w.nights.find((x) => x.state === "over");
+/** The night itself: over once it's over, whatever's next. */
+const card = (w: World, doing: Doing) => {
+  const n = w.nights.find((x) => x.state === "over") ?? w.nights[0];
+  return n.state === "over" ? <div className="overflow-hidden rounded-[4px] bg-card"><NightLine w={w} n={n} go={doing.go} /></div> : <NightCard w={w} n={n} doing={doing} />;
+};
+export function HomeLike({ w, doing, pics }: { w: World; doing: Doing; pics?: Pics }) {
+  if (pics) return <Round name="home" at={pics.home}>{card(w, doing)}</Round>;
   return (
     <div data-place="home" className="pb-10">
       <div className="flex h-[250px] flex-col justify-end bg-[radial-gradient(120%_90%_at_70%_10%,#8a5230,#2a1a18_55%,#0b0e15)] px-4 pb-5">
-        <b className="type-title text-[40px]">Survivor</b>
+        <b className="type-title text-headline">Survivor</b>
         <span className="mt-2 text-row text-foreground/85">Episode 13, Wednesday 8 PM</span>
       </div>
       <Posters />
-      <div className="flex flex-col gap-3 px-4 pt-4">
-        {over && <div className="overflow-hidden rounded-[4px] bg-card"><NightLine w={w} n={over} go={doing.go} /></div>}
-        {n && n.state !== "over" && <NightCard w={w} n={n} doing={doing} yellow={n.state === "on"} />}
-      </div>
+      <div className="px-4 pt-4">{card(w, doing)}</div>
       <div className="mt-4 flex min-h-[52px] items-center gap-3 border-y border-border px-4">
         <b className="type-caption text-body">{w.league.name}</b>
         <span className="flex-1 truncate text-right text-body-small text-foreground/80">Week 16, five games to come</span>
@@ -42,9 +63,8 @@ export function HomeLike({ w, doing }: { w: World; doing: Doing }) {
     </div>
   );
 }
-export function GamesPageLike({ w, doing }: { w: World; doing: Doing }) {
-  const n = w.nights.find((x) => x.state !== "over");
-  const over = w.nights.find((x) => x.state === "over");
+export function GamesPageLike({ w, doing, pics }: { w: World; doing: Doing; pics?: Pics }) {
+  if (pics) return <Round name="games" at={pics.games}>{card(w, doing)}</Round>;
   const small = (name: string, under: string, line: string, end: string) => (
     <span key={name} className="flex h-[84px] w-[212px] flex-none flex-col justify-between rounded-[4px] bg-card p-3">
       <span>
@@ -66,10 +86,7 @@ export function GamesPageLike({ w, doing }: { w: World; doing: Doing }) {
         </span>
         <h1 className="type-bar-title">Games</h1>
       </header>
-      <div className="flex flex-col gap-3 px-4 pt-4">
-        {n && <NightCard w={w} n={n} doing={doing} yellow={n.state === "on"} />}
-        {over && <div className="overflow-hidden rounded-[4px] bg-card"><NightLine w={w} n={over} go={doing.go} /></div>}
-      </div>
+      <div className="px-4 pt-4">{card(w, doing)}</div>
       <div className="flex gap-2 overflow-hidden px-4 pt-3">
         {small("Lineup League", "Survivor", "3 points off Mo", "2nd")}
         {small("Fantasy football", "NFL", "You against Sam", "12 to 9")}

@@ -121,7 +121,7 @@ export interface World {
   rounds: Round[];
   games: RealGame[];
   picks: Pick[];
-  /** The table's columns, oldest first: the last round played, this one once something in it is decided, then the season (`rounds` null). */
+  /** The table's columns: the round that's going first, from the moment one of its games is over, then the one before, then the season (`rounds` null). */
   cols: Col[];
   /** What was counted before the games here (a daily league's earlier weeks). */
   before?: Record<string, { right: number; of: number }>;
@@ -192,8 +192,20 @@ export function ranked(w: World, rounds: string[] | null): { p: Person; t: Tally
     .map((p) => ({ p, t: tally(w, p.id, rounds) }))
     .sort((a, b) => b.t.right - a.t.right || a.t.of - a.t.right - (b.t.of - b.t.right) || a.p.name.localeCompare(b.p.name));
 }
-/** The table's order: the first column's, which is the last round everybody's finished. */
-export const inOrder = (w: World) => ranked(w, w.cols[0]?.rounds ?? null).map((x) => x.p);
+/** The table's order: by its first column, and where two of you are level there, by the next. What's held from you counts for nobody, so it says nothing. */
+export const inOrder = (w: World) =>
+  w.people
+    .map((p) => ({ p, ts: w.cols.map((c) => tally(w, p.id, c.rounds)) }))
+    .sort((a, b) => {
+      for (const [i, t] of a.ts.entries()) {
+        const by = b.ts[i].right - t.right || t.of - t.right - (b.ts[i].of - b.ts[i].right);
+        if (by) return by;
+      }
+      return a.p.name.localeCompare(b.p.name);
+    })
+    .map((x) => x.p);
+/** Every game of a round has begun: whoever hasn't picked won't. */
+export const gone = (w: World, rounds: string[]) => w.games.every((g) => !rounds.includes(g.round) || begun(w, g));
 /** The most right over some rounds, for the one number that stays bright. */
 export const bestOf = (w: World, rounds: string[] | null) => Math.max(0, ...w.people.map((p) => tally(w, p.id, rounds).right));
 

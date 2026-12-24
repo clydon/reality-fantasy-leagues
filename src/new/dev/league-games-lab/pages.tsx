@@ -8,7 +8,7 @@ import { ChevronDown, ChevronRight, Eye } from "lucide-react";
 import { toast } from "../../ui/toast";
 import { Btn } from "../../ui/parts";
 import { teamField } from "../../sports/team-field";
-import { aheadOf, begun, cameOf, clockOf, dayKey, dayOf, gameOf, gamesOf, mayShow, pairOf, personOf, pickOf, raceOf, ranked, share, shortDay, splitOf, SPLITS, tally, winnerOf, wonBy, youFirst, type RealGame, type World } from "./model";
+import { aheadOf, begun, cameOf, clockOf, dayKey, dayOf, gameOf, gamesOf, gone, mayShow, pairOf, personOf, pickOf, raceOf, ranked, share, shortDay, splitOf, SPLITS, tally, winnerOf, wonBy, youFirst, type RealGame, type World } from "./model";
 import { CAME_WORDS, Door, EndedList, Head, Held, Mark, PageBar, Seat, Steps, type Doing } from "./parts";
 
 // ---------- a game's own line ----------
@@ -23,10 +23,10 @@ export function GameWords({ w, g, doing, hour = true }: { w: World; g: RealGame;
     [g.home, g.score?.[1]],
   ] as const;
   return (
-    <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2">
+    <span className={`grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center ${held ? "gap-x-0.5" : "gap-x-2"}`}>
       {rows.map(([id, n], i) => (
         <span key={id} className={`contents ${won && won !== "tie" && won !== id ? "text-muted-foreground" : ""}`}>
-          <span className={`truncate text-body-small leading-[1.45] ${won === id ? "font-bold" : "font-medium"}`}>{w.teams[id].short}</span>
+          <span className={`col-start-1 truncate text-body-small leading-[1.45] @max-[340px]:text-detail ${won === id ? "font-bold" : "font-medium"}`}>{w.teams[id].short}</span>
           {held ? (
             i === 0 &&
             (doing ? (
@@ -64,11 +64,13 @@ export function Said({ w, who, g, size = "sm" }: { w: World; who: string; g: Rea
 // ---------- everybody's picks on one sheet ----------
 
 /** The heads of the sheet: each of you, and how many you got. You first, then the best, and a tap on a friend is you against them. */
-function SheetHeads({ w, round, who, doing, cell }: { w: World; round: string; who: string[]; doing: Doing; cell: number }) {
+function SheetHeads({ w, round, who, doing }: { w: World; round: string; who: string[]; doing: Doing }) {
   const best = Math.max(0, ...who.map((id) => tally(w, id, [round]).right));
+  // Nothing picked: not yet, while they still could; after that nothing at all, since a nought reads as a bad week.
+  const over = gone(w, [round]);
   return (
     <div className="flex items-end">
-      <span className="type-label min-w-0 flex-1 pb-2.5 !text-[11px] text-muted-foreground">Picked right</span>
+      <span className="min-w-0 flex-1 pb-2.5 text-detail font-semibold text-muted-foreground">Picked right</span>
       {who.map((id) => {
         const p = personOf(w, id);
         const t = tally(w, id, [round]);
@@ -77,19 +79,19 @@ function SheetHeads({ w, round, who, doing, cell }: { w: World; round: string; w
             <Seat p={p} size={34} />
             <span className={`mt-1.5 flex max-w-full items-center text-detail ${p.you ? "font-extrabold" : "font-semibold"}`}>
               <span className="truncate">{p.name}</span>
-              {!p.you && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground" aria-hidden />}
+              {!p.you && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground @max-[340px]:hidden" aria-hidden />}
             </span>
-            {t.held && !t.of ? <Held className="mt-1.5 h-[22px] w-8" /> : <b className={`type-num mt-1.5 text-num-lead ${t.right === best && t.of ? "" : "text-foreground/60"}`}>{t.of ? t.right : t.picked}</b>}
-            <span className="text-badge leading-[1.5] text-muted-foreground">{t.of ? `of ${t.of}` : t.held ? "hidden" : t.picked ? "picked" : "not yet"}</span>
+            {t.held && !t.of ? <Held className="mt-1.5 h-[22px] w-8" /> : t.picked ? <b className={`type-num mt-1.5 text-num-lead ${t.right === best && t.of ? "" : "text-foreground/60"}`}>{t.of ? t.right : t.picked}</b> : <span className="mt-1.5 h-[22px]" />}
+            <span className="text-badge leading-[1.5] text-muted-foreground">{t.of ? `of ${t.of}` : t.held ? "hidden" : t.picked ? "picked" : over ? "\u00a0" : "not yet"}</span>
           </>
         );
-        const cls = "flex flex-none flex-col items-center pb-2.5 pt-3";
+        const cls = "flex w-(--cell) flex-none flex-col items-center pb-2.5 pt-3";
         return p.you ? (
-          <span key={id} className={cls} style={{ width: cell }}>
+          <span key={id} className={cls}>
             {words}
           </span>
         ) : (
-          <button key={id} type="button" data-head={id} onClick={() => doing.go({ to: "pair", who: id, round })} className={`nd-press ${cls}`} style={{ width: cell }}>
+          <button key={id} type="button" data-head={id} onClick={() => doing.go({ to: "pair", who: id, round })} className={`nd-press ${cls}`}>
             {words}
           </button>
         );
@@ -100,8 +102,9 @@ function SheetHeads({ w, round, who, doing, cell }: { w: World; round: string; w
 export function Sheet({ w, round, doing, first, picked = true }: { w: World; round: string; doing: Doing; /** Only the first few, the rest a tap on. */ first?: number; picked?: boolean }) {
   const [all, setAll] = useState(false);
   const order = youFirst(w, ranked(w, [round]).map((x) => x.p.id));
-  // Past what the phone's width holds, you and whoever did best stand; the rest slide by.
-  const cell = order.length > 2 ? 52 : 72;
+  // A team's name is never cut short: it keeps 122 px at 390, and you share what's left. Past four of you, you and whoever did best stand; the rest slide by.
+  const n = order.length;
+  const cell = n > 4 ? "52px" : `clamp(44px, calc((100cqw - 158px) / ${n}), 72px)`;
   const games = gamesOf(w, round, picked);
   // The first few: the ones you didn't all agree on, which is what there is to see.
   const split = (g: RealGame) => new Set(w.picks.filter((p) => p.game === g.id && mayShow(w, p)).map((p) => p.side)).size > 1;
@@ -109,10 +112,9 @@ export function Sheet({ w, round, doing, first, picked = true }: { w: World; rou
   const shown = games.filter((g) => few.includes(g));
   /** What's said over a game: its day once it's been played, its day and its hour while it's to come. */
   const over = (g: RealGame) => (begun(w, g) ? (first || w.league.unit === "night" ? null : dayOf(g.at)) : `${dayOf(g.at).split(",")[0]}, ${clockOf(g.at)}`);
-  const width = order.length * cell;
   const body = (
-    <div style={{ minWidth: 118 + width + 28 }} className="px-3.5">
-      <SheetHeads w={w} round={round} who={order} doing={doing} cell={cell} />
+    <div style={{ ["--cell" as string]: cell, minWidth: n > 4 ? 158 + n * 52 : undefined }} className="px-3.5">
+      <SheetHeads w={w} round={round} who={order} doing={doing} />
       {shown.map((g, i) => {
         const says = over(g);
         return (
@@ -122,7 +124,7 @@ export function Sheet({ w, round, doing, first, picked = true }: { w: World; rou
               <GameWords w={w} g={g} doing={doing} hour={false} />
               <span className="w-2 flex-none" />
               {order.map((id) => (
-                <span key={id} className="relative z-0 grid flex-none place-items-center" style={{ width: cell }}>
+                <span key={id} className="grid w-(--cell) flex-none place-items-center">
                   <Said w={w} who={id} g={g} />
                 </span>
               ))}
@@ -133,8 +135,8 @@ export function Sheet({ w, round, doing, first, picked = true }: { w: World; rou
     </div>
   );
   return (
-    <div data-sheet={round} className="overflow-hidden rounded-[4px] bg-card">
-      <div className={order.length > 4 ? "overflow-x-auto [scrollbar-width:none]" : ""}>{body}</div>
+    <div data-sheet={round} className="@container overflow-hidden rounded-[4px] bg-card">
+      <div className={n > 4 ? "overflow-x-auto [scrollbar-width:none]" : ""}>{body}</div>
       {first && games.length > first && (
         <button type="button" data-sheet-all aria-expanded={all} onClick={() => setAll((x) => !x)} className="nd-press flex min-h-12 w-full items-center justify-center gap-1.5 border-t border-border text-row font-bold">
           {all ? "Fewer" : `All ${games.length} games`}
@@ -172,9 +174,11 @@ const BigCount = ({ w, id, rounds, best }: { w: World; id: string; rounds: strin
   const t = tally(w, id, rounds);
   return t.held && !t.of ? (
     <Held className="h-10 w-14" />
+  ) : !t.picked ? (
+    <span className="pt-3 text-detail text-muted-foreground">No picks</span>
   ) : (
     <span className="flex flex-col items-center">
-      <b className={`type-score text-[42px] ${best ? "" : "text-foreground/60"}`}>{t.right}</b>
+      <b className={`type-score text-headline ${best ? "" : "text-foreground/60"}`}>{t.right}</b>
       <span className="mt-1.5 text-detail text-muted-foreground">{`of ${t.of} right`}</span>
     </span>
   );
@@ -250,7 +254,7 @@ export function PairSeason({ w, them, onRound }: { w: World; them: string; onRou
   const said = race.rounds.length < 9;
   const bar = (n: number, of: number, mine: boolean) => (
     <span className={`flex flex-col items-center gap-1 ${of ? "" : "opacity-0"}`}>
-      {said && <b className={`type-num text-[15px] ${mine ? "" : "text-foreground/60"}`}>{n}</b>}
+      {said && <b className={`type-num text-num-row ${mine ? "" : "text-foreground/60"}`}>{n}</b>}
       <i className={`block rounded-[1px] ${said ? "w-3" : "w-[7px]"} ${mine ? "bg-foreground" : ""}`} style={{ height: Math.max(2, (n / top) * 64), ...(mine ? {} : { background: p.colour }) }} />
     </span>
   );
@@ -288,7 +292,7 @@ export function SplitTable({ w, who }: { w: World; who: string[] }) {
         <span className="min-w-0 flex-1 text-pretty text-body-small font-semibold leading-tight">{name}</span>
         {xs.map((x) => (
           <span key={x.id} className={cell}>
-            <b className={`type-num block text-[19px] ${!best || x.id === best ? "" : "text-foreground/60"}`}>{x.of ? `${share(x)}%` : ""}</b>
+            <b className={`type-num block text-num ${!best || x.id === best ? "" : "text-foreground/60"}`}>{x.of ? `${share(x)}%` : ""}</b>
             <span className="text-badge text-muted-foreground">{x.of ? `${x.right} of ${x.of}` : "none"}</span>
           </span>
         ))}
@@ -351,8 +355,11 @@ export function Race({ w }: { w: World }) {
   // The names at the lines' ends, each with room.
   const ends = pts.map((p) => ({ p, at: y(p.ys[p.ys.length - 1]) })).sort((a, b) => a.at - b.at);
   ends.forEach((e, i) => (e.at = i ? Math.max(e.at, ends[i - 1].at + 26) : Math.max(e.at, 14)));
-  const over = (ends[ends.length - 1]?.at ?? 0) - (H - 22);
-  if (over > 0) ends.forEach((e) => (e.at -= over));
+  // ...and the lot of them back up by half of what that moved them, so each stays near its line.
+  const last = ends[ends.length - 1];
+  const down = last ? (last.at - y(last.p.ys[last.p.ys.length - 1])) / 2 : 0;
+  const up = Math.max(down, (last?.at ?? 0) - (H - 22));
+  ends.forEach((e) => (e.at -= Math.min(up, Math.max(0, ends[0].at - 14))));
   return (
     <div data-race className="overflow-hidden rounded-[4px] bg-card">
       <p className="px-3.5 pb-2 pt-3 text-body-small font-semibold">Right picks, added up</p>
@@ -366,7 +373,7 @@ export function Race({ w }: { w: World }) {
       {ends.map((e) => (
         <span key={e.p.l.p.id} className="absolute right-3 flex -translate-y-1/2 items-center gap-2" style={{ top: `${(e.at / H) * 100}%` }}>
           <Seat p={e.p.l.p} size={20} />
-          <b className="type-num w-8 text-right text-[18px]">{e.p.l.at[e.p.l.at.length - 1]}</b>
+          <b className="type-num w-8 text-right text-body">{e.p.l.at[e.p.l.at.length - 1]}</b>
         </span>
       ))}
       </div>
@@ -454,7 +461,7 @@ function PickRow({ w, g, side, onPick }: { w: World; g: RealGame; side: string |
       <button key={id} type="button" data-side={id} disabled={shut} aria-pressed={on} aria-label={on ? `Your pick: ${t.short}. Tap to take it back` : `Pick ${t.short}`} onClick={() => onPick(on ? null : id)} className={`relative flex min-h-[62px] min-w-0 flex-1 items-center gap-2.5 px-3 ${left ? "text-left" : "flex-row-reverse text-right"}`} style={{ background: teamField(t.color, on ? "lit" : "rest"), opacity: side && !on ? 0.55 : 1, boxShadow: on ? "inset 0 3px 0 #fff" : undefined }}>
         <Mark t={t} size="sm" />
         <span className="min-w-0">
-          <b className="type-caption block truncate text-[18px] text-white">{t.short}</b>
+          <b className="type-caption block truncate text-body text-white">{t.short}</b>
           {on ? <span className="mt-1 block text-badge font-bold uppercase tracking-[.08em] text-white">Your pick</span> : g.fav?.team === id ? <span className="mt-1 block text-badge text-white/75">{`Favored by ${g.fav.by}`}</span> : null}
         </span>
       </button>

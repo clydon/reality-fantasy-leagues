@@ -5,7 +5,9 @@
 //   node scripts/dev-test/league-games-static.js         writes .ui-atlas/league-games/lab/{index.html,lab.js,lab.css,season.js}
 //   STORY=<its address> node scripts/dev-test/league-games-static.js --try   ...and .ui-atlas/league-games/try/: a page to tap through, its pictures beside it, to publish
 //
-// Today's tab, for the switcher: .ui-atlas/league-games/today.webp (league-looks-shots.js on friend-week-world.js's couch), left out where there's none.
+// Pictures of what's live, all left out where there are none, all in .ui-atlas/league-games/ and all of friend-week-world.js's couch: today's tab for the
+// switcher (today.webp), and Home and the Games page cut where the watch along's card goes in (home-top, home-rest, games-top, games-rest .webp, with the
+// ground between them in pics.json: { "home": "rgb(...)", "games": "rgb(...)" }).
 // Also a module: `const { build, serve } = require("./league-games-static"); const s = await serve(); s.url; s.close()` (league-games-shots.js uses it).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
@@ -19,13 +21,21 @@ const TRY_DIR = path.join(base, "try");
 const FONTS = (how) => `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=${how}">`;
 const MAIN = `import { createRoot } from "react-dom/client"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { Lab } from "@/new/dev/league-games-lab/lab";
   document.documentElement.classList.add("dark");
-  createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><Lab season={globalThis.__SEASON} today={globalThis.__TODAY} story={globalThis.__STORY} q={Object.fromEntries(new URLSearchParams(location.search))} /></QueryClientProvider>);`;
+  createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><Lab season={globalThis.__SEASON} today={globalThis.__TODAY} pics={globalThis.__PICS} story={globalThis.__STORY} q={Object.fromEntries(new URLSearchParams(location.search))} /></QueryClientProvider>);`;
 
+/** What's there of the pictures of what's live. */
+const PICS = ["home-top.webp", "home-rest.webp", "games-top.webp", "games-rest.webp"];
+const has = (f) => fs.existsSync(path.join(base, f));
+const pics = () => {
+  if (![...PICS, "pics.json"].every(has)) return null;
+  const ground = JSON.parse(fs.readFileSync(path.join(base, "pics.json"), "utf8"));
+  return Object.fromEntries(["home", "games"].map((k) => [k, { over: `${k}-top.webp`, under: `${k}-rest.webp`, ground: ground[k] }]));
+};
 /** Only what the lab draws: the weeks and nights its couch is on. */
 const seasonJs = () => {
   const s = JSON.parse(fs.readFileSync(path.join(base, "season.json"), "utf8"));
   s.nfl.games = s.nfl.games.filter((g) => Number(g.round) <= 16);
-  return `globalThis.__SEASON=${JSON.stringify(s)};globalThis.__TODAY=${fs.existsSync(path.join(base, "today.webp")) ? '"today.webp"' : "undefined"};globalThis.__STORY=${JSON.stringify(process.env.STORY || null)};`;
+  return `globalThis.__SEASON=${JSON.stringify(s)};globalThis.__TODAY=${fs.existsSync(path.join(base, "today.webp")) ? '"today.webp"' : "undefined"};globalThis.__PICS=${JSON.stringify(pics() ?? undefined)};globalThis.__STORY=${JSON.stringify(process.env.STORY || null)};`;
 };
 
 async function build({ tryIt = false } = {}) {
@@ -57,7 +67,7 @@ async function build({ tryIt = false } = {}) {
   const css = (await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css").replace(/^@import .*$/gm, "")}`, { from: globals, to: path.join(out, "lab.css") })).css;
   fs.writeFileSync(path.join(out, "lab.css"), css);
   fs.writeFileSync(path.join(out, "season.js"), seasonJs());
-  if (fs.existsSync(path.join(base, "today.webp"))) fs.copyFileSync(path.join(base, "today.webp"), path.join(out, "today.webp"));
+  for (const f of ["today.webp", ...PICS]) if (has(f)) fs.copyFileSync(path.join(base, f), path.join(out, f));
   fs.writeFileSync(
     path.join(out, "index.html"),
     `<!doctype html><html class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Games tab lab</title>
@@ -78,7 +88,7 @@ ${FONTS("block")}<link rel="stylesheet" href="lab.css"><style>:root{--font-archi
   const faces = [...new Set([...read("src/new/dev/league-games-lab/couch.ts").matchAll(/face: "([a-z-]+)"/g)].map((m) => m[1])), "penguin", "robot"];
   for (const f of new Set(faces)) put(`art/faces/animals-v1/${f}.svg`, fs.readFileSync(path.join(root, "public", "art", "faces", "animals-v1", `${f}.svg`)));
   for (const f of ["football-night-v1-wide.webp", "event-night-v1-wide.webp"]) put(`art/generated/league/${f}`, fs.readFileSync(path.join(root, "public", "art", "generated", "league", f)));
-  if (fs.existsSync(path.join(base, "today.webp"))) put("today.webp", fs.readFileSync(path.join(base, "today.webp")));
+  for (const f of ["today.webp", ...PICS]) if (has(f)) put(f, fs.readFileSync(path.join(base, f)));
   put(
     "index.html",
     `<!DOCTYPE html>

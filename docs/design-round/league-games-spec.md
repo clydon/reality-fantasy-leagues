@@ -39,7 +39,8 @@ Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a na
 - **A real game counts once**, however many of our games asked it. Riley's sixteen one at a time and the same sixteen in her sheet are sixteen.
 - **Two different picks on one game:** the week's sheet is what counts and what shows; the other stays on its own game's page. With no sheet among them, it counts as neither (as `pick-record.ts` has it).
 - **Only who wins.** An over/under, a player's yards, a bet: those stand on that game's own page and in the list of what we play. The user's "11 of 25" becomes "10 of 23": two of the 25 were a total and a passer.
-- **The order** is by last week: most right, then fewest wrong. Somebody who picked nine isn't above somebody who picked fifteen on percentage; percentages are one tap in, each with its count beside it.
+- **This week leads from its first final:** its column comes first and the order goes by it (most right, then fewest wrong), last week's settling who's level. Till then last week leads: on a Thursday at 12:43 AM that's what there is to ask about. Somebody who picked nine isn't above somebody who picked fifteen on percentage; percentages are one tap in, each with its count beside it.
+- **Nothing picked** is an empty place once the week's games have begun (a nought reads as a bad week), and "not yet" while they still could.
 - **The bright number** is the best of that week. Not a tick: a tick only means right. **Nobody's lit over the season**, where one of you may have picked twice as many: 10 of 23 lit over 9 of 15 told both readers the wrong one was ahead.
 - **How often each of you is right** (one tap in) lights somebody only where they're clearly ahead: five picks each at least, and five points in a hundred. Two and a half more in a hundred over 22 picks is luck.
 - **A line starts where somebody started.** Riley's first picks were week 15's, so there's no line along the bottom for 12 to 14.
@@ -130,7 +131,7 @@ Everything we play besides picks is **one line in one list**, under one of three
 |---|---|---|
 | **The owner, 12:43 AM Thursday** | 16 winners to pick, the first game at 8:15 PM tonight · Riley 9 of 15, You 5 of 9 | 0 to the number, 1 to the games |
 | **The one who forgets, Sunday 11:40** | "6 winners left to pick. The first game starts at 1 PM today" and the button | 1 |
-| **The regulars, Sunday** | that; last week, this week and the season in one table, and who hasn't finished picking; how the fantasy matchup stands | 0 |
+| **The regulars, Sunday** | that; this week, last week and the season in one table, and who hasn't finished picking; how the fantasy matchup stands | 0 |
 | **The regulars, Tuesday** | "Nothing to do. Week 16 starts Thursday at 8:15 PM." and the week's table | 0 |
 | **The data lover** | the table; then every number's games. All season: right picks added up, who won each week, favorites, underdogs, your own team | 1 |
 | **The one who drives by** | tonight's card: I'm in. A pick is a tap on Schedule as ever, and it counts | 1 |
@@ -139,7 +140,7 @@ Everything we play besides picks is **one line in one list**, under one of three
 | **A couch of one** | "Nobody's picked yet" · Ask a friend | |
 | **A couch of twelve** | the best four and you; All 12 of you | 1 |
 | **Out of season** | last season's table; "The season starts September 9"; the list empty; Start a game stays off | |
-| **The NBA's forty-five games a week** | columns Last night · This week · Season; a night's page lists only the games somebody picked | |
+| **The NBA's forty-five games a week** | columns Last night (Tonight, from its first final) · This week · Season; a night's page lists only the games somebody picked | |
 
 ### The big days
 
@@ -164,11 +165,11 @@ One card, the same on the league, on Home and on the Games page (`parts.tsx` Nig
 | | Says | Its button |
 |---|---|---|
 | **Before** | the two teams, the hour (and the day, where it isn't today), who's in | Who's watching? I'm in · Ask a friend, with four letters |
-| **While it's on** | the score (or that it's hidden), everybody's points | Watch along, the page's one yellow; the picks plate goes quiet |
+| **While it's on** | the score (or that it's hidden), everybody's points | Watch along: on the league, the page's one yellow, and the picks plate goes quiet; on Home and the Games page an outline, since each has a yellow of its own |
 | **Over** | one line: "Mo won, 340 points" | opens that game's page |
 
 - **On the league** it heads What's on, and leads the tab while the game's on.
-- **On Home** it stands under the row of shows, over the leagues' lines, on the day it's played, for whoever's in or follows either team. Not before, and nothing for somebody who does neither.
+- **On Home** it stands under the row of shows, over the leagues' lines (its top edge shows at the foot of the first screen), on the day it's played, for whoever's in or follows either team. Not before, and nothing for somebody who does neither. *The bigger version, not drawn:* on the night, that league's own channel says it in Home's five lines, and I'm in is the one thing it asks.
 - **On the Games page** it's first, over your games in a row.
 - The next morning the line stays on Home till noon, on the league till the week ends.
 
@@ -290,6 +291,7 @@ Everything somebody can do on the tab today keeps a place:
 - **The night's card:** the matchup's two fields meeting, the hour on the bug between. Three sizes: a line, 104 px on a card, 176 px on a big day.
 - **Room:** 32 px over each heading, 16 under. Two headings on the page.
 - **Motion:** only what a tap changes: the sheet rises, a pick lights its half. Nothing plays on arrival.
+- **A team's name is never cut short,** down to a phone 360 wide: it keeps its room and the columns of picks share what's left; past four of you they slide sideways under it.
 - **Words:** as said across a table. "You picked differently. You got 1, Riley got 3."
 - **States:** nothing due, due, some left; one person, two, five, twelve; nothing decided, some, all; held; on now; over; a tie; a name as long as Buccaneers.
 

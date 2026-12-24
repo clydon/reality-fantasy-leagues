@@ -14,7 +14,7 @@ import { WORLDS, type Season } from "./couch";
 import { AskSheet, StartSheet, type Kind } from "./start";
 import { begun, gamesOf, type Night, type Playing, type World } from "./model";
 import { Joiner, STEPS, type Step } from "./joiner";
-import { GamesPageLike, HomeLike, type Place } from "./places";
+import { GamesPageLike, HomeLike, type Pics, type Place } from "./places";
 import { LeagueTop, TabBar, type Doing, type Go } from "./parts";
 import { PairPage, PicksPage, SeasonPage, WeekPage } from "./pages";
 import { PairInRooms, PairOnSheet, RoomsTab, SheetTab, TableTab, type Room } from "./ways";
@@ -57,7 +57,7 @@ function withMine(w: World, m: Mine): World {
   };
 }
 
-export function Lab({ season, q, today, story }: { season: Season; q: Q; /** Today's tab, a picture of it on this same couch. */ today?: string; /** Where the round's story is. */ story?: string }) {
+export function Lab({ season, q, today, pics, story }: { season: Season; q: Q; /** Today's tab, a picture of it on this same couch. */ today?: string; /** Home and the Games page, the same. */ pics?: Pics; /** Where the round's story is. */ story?: string }) {
   const [way, setWay] = useState<Way>((q.way as Way) ?? "table");
   const [at, setAt] = useState(q.at ?? "tonight");
   const [step, setStep] = useState<Step>((q.step as Step) ?? "sent");
@@ -161,7 +161,7 @@ export function Lab({ season, q, today, story }: { season: Season; q: Q; /** Tod
               </option>
             ))}
           </select>
-          <select aria-label="Which moment" value={at} onChange={(e) => (setAt(e.target.value), setStep("sent"), setRoom("play"), reset())} className="h-10 min-w-0 flex-[1.3] rounded-[3px] bg-secondary px-2 text-row font-bold">
+          <select aria-label="Which moment" value={at} disabled={way === "today"} onChange={(e) => (setAt(e.target.value), setStep("sent"), setRoom("play"), reset())} className="h-10 min-w-0 flex-[1.3] rounded-[3px] bg-secondary px-2 text-row font-bold disabled:opacity-40">
             {WORLDS.map((x) => (
               <option key={x.key} value={x.key}>
                 {x.name}
@@ -215,7 +215,7 @@ export function Lab({ season, q, today, story }: { season: Season; q: Q; /** Tod
                 ))}
               </div>
             )}
-            {place === "home" ? <HomeLike w={w} doing={doing} /> : place === "games" ? <GamesPageLike w={w} doing={doing} /> : <><LeagueTop w={w} /><TableTab w={w} doing={doing} /></>}
+            {place === "home" ? <HomeLike w={w} doing={doing} pics={pics} /> : place === "games" ? <GamesPageLike w={w} doing={doing} pics={pics} /> : <><LeagueTop w={w} /><TableTab w={w} doing={doing} /></>}
           </>
         )}
         {shown === "tab" && (

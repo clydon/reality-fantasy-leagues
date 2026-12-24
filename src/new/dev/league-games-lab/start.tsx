@@ -127,12 +127,13 @@ export function AskSheet({ w, night, open, onOpenChange }: { w: World; night: Ni
     <Sheet open={open} onOpenChange={onOpenChange} title="Ask a friend" subtitle={g ? `${w.teams[g.away].short} at ${w.teams[g.home].short}, ${night!.when}` : undefined}>
       <div data-ask-sheet className="pb-3">
         <p className="grid place-items-center rounded-[4px] bg-background py-7">
+          {/* eslint-disable-next-line design-system/no-hand-typed-size -- four letters read out across a room, as the room's own page has them */}
           <b className="type-score text-[62px] tracking-[.12em]">{night?.code ?? "KQRM"}</b>
         </p>
         <p className="mt-4 text-center text-body">
           They type it at <b>gameyourshow.com</b>. No account.
         </p>
-        <Btn wide tone="ink" className="mt-4" onClick={() => onOpenChange(false)}>
+        <Btn wide tone="must" className="mt-4" onClick={() => onOpenChange(false)}>
           Send it
         </Btn>
       </div>
