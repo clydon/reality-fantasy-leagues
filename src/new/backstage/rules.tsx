@@ -10,7 +10,8 @@ import type { ShowData } from "../screens/show-space";
 import { HowItWorksPage } from "../show/how-it-works";
 import { GuardSheet } from "../ui/guards";
 import { usePushedPage } from "../ui/page";
-import { Btn, CaptionPlate, EmptyState } from "../ui/parts";
+import { paths } from "../routes";
+import { Btn, CaptionPlate, EmptyState, Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
@@ -18,8 +19,8 @@ import { Stepper } from "./waivers";
 
 // This season's rules (Backstage › Scoring rules until settings Round 3a; the mock's backstage.js bsRules with rulebook.js's rbBsHead, docs/PLAN-new-design.md steps 6a
 // and 6b part 3): which rulebook these games follow, or the couch's own copy (Customize the rulebook, Make it ours until settings Round 4: choose what counts, add moments
-// of your own for our AI to look for, the show's changes asked first, Follow it again), How it works, and each game's points as it counts
-// them, which a Commissioner can change (the season is scored again). Anything that can move standings is previewed
+// of your own for our AI to look for, the show's changes asked first, Follow it again), How it works, and the way to each game's
+// Scoring page, where a Commissioner changes what things are worth there (show/scoring-page.tsx). Anything that can move standings is previewed
 // first; every change has its Undo on the toast and in Recent changes.
 
 type Ours = OurRules;
@@ -109,22 +110,25 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
             <h2 className="type-caption text-[24px] leading-none">What counts</h2>
             <span className="text-detail text-muted-foreground">Your copy</span>
           </div>
-          <button
-            type="button"
-            data-what-counts
-            onClick={may(() => setSheet("counts"))}
-            className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left"
-          >
-            <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
-              <Check className="size-[18px]" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <b className="block text-row">
-                {ours.moments.filter((m) => m.counts).length} of {ours.moments.length} moments count
-              </b>
-              <small className="text-detail text-muted-foreground">Turn any of them off</small>
-            </span>
-          </button>
+          {/* Worth nothing is a number on the Scoring page now. This switch is only for what a couch turned off before that. */}
+          {ours.moments.some((m) => !m.counts) && (
+            <button
+              type="button"
+              data-what-counts
+              onClick={may(() => setSheet("counts"))}
+              className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left"
+            >
+              <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
+                <Check className="size-[18px]" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block text-row">
+                  {ours.moments.filter((m) => m.counts).length} of {ours.moments.length} moments count
+                </b>
+                <small className="text-detail text-muted-foreground">Turn any of them off</small>
+              </span>
+            </button>
+          )}
           {ours.own.map((m) => (
             <OwnMoment key={m.id} seasonId={seasonId} couchId={couchId} m={m} canChange={ours.canChange} canLook={ours.canLook} done={done} />
           ))}
@@ -158,10 +162,10 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
 
       <p className="mx-4 mt-6 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
         <Trophy className="mt-0.5 size-4 flex-none" aria-hidden />
-        {frozen ? "The points are frozen too, as they stand." : "Points are always the couch's to change, whichever rulebook you follow."}
+        {frozen ? "The points are frozen too, as they stand." : "What everything’s worth is each game’s own, on its Scoring page."}
       </p>
       {games.map((g) => (
-        <GamePoints key={g.leagueId} g={g} seasonId={seasonId} couchId={couchId} canChange={ours.canChange} done={done} />
+        <GameScoring key={g.leagueId} g={g} seasonId={seasonId} />
       ))}
 
       {sheet === "ours" && <OursSheet seasonId={seasonId} couchId={couchId} name={rulebook.name} onClose={() => setSheet(null)} done={done} />}
@@ -587,94 +591,19 @@ function AddMomentSheet({ seasonId, couchId, looks, onClose, done }: { seasonId:
   );
 }
 
-function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; seasonId: string; couchId: string; canChange: boolean; done: Done }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Record<string, number>>({});
-  const [confirming, setConfirming] = useState(false);
-  const items = (g.points ?? []).flatMap((grp) => grp.items.filter((i) => i.points !== undefined));
-  const changed = Object.fromEntries(Object.entries(draft).filter(([id, v]) => items.find((i) => i.id === id)?.points !== v));
-  const n = Object.keys(changed).length;
+/** What each game's scored by: one scored by what people do has its own page, where whoever runs it changes the points. */
+function GameScoring({ g, seasonId }: { g: GameRules; seasonId: string }) {
   return (
     <section data-points={g.gameName} className="mt-7 px-4">
       <div className="mb-3 flex items-center gap-3">
         <i className="h-8 w-1.5 flex-none rounded-[2px]" style={{ background: gameColour(g.gameName) }} aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="type-caption text-[24px] leading-none">{g.gameName}</h2>
-          <small className="text-detail text-muted-foreground">{g.points ? `${g.name}'s points` : g.name}</small>
+          <small className="text-detail text-muted-foreground">{g.name}</small>
         </div>
       </div>
       {g.points ? (
-        <>
-          {g.points.map((grp) => (
-            <div key={grp.id} className="mb-4">
-              <span className="type-label block border-b border-border pb-1.5 text-muted-foreground">{grp.label}</span>
-              {grp.items
-                .filter((i) => i.points !== undefined)
-                .map((i) => {
-                  const v = draft[i.id] ?? i.points!;
-                  return editing ? (
-                    <div key={i.id} data-points-item={i.id} className="border-b border-border py-1.5">
-                      <Stepper
-                        title={i.label}
-                        line={i.ai ? "Our AI looks for it" : i.league ? "Said on the episode's page" : changed[i.id] !== undefined ? `Was ${pts(i.points!)}` : undefined}
-                        value={pts(v)}
-                        onStep={(d) => setDraft((x) => ({ ...x, [i.id]: Math.max(-50, Math.min(50, v + d)) }))}
-                      />
-                    </div>
-                  ) : (
-                    <div key={i.id} data-points-item={i.id} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border py-1.5">
-                      <span className="text-row font-semibold">
-                        {i.label}
-                        {i.league && <small className="ml-2 rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold text-muted-foreground">{i.ai ? "Our AI looks for it" : "Said on the episode's page"}</small>}
-                      </span>
-                      <b className={`type-num flex-none text-num ${i.points! < 0 ? "text-muted-foreground" : ""}`}>{pts(i.points!)}</b>
-                    </div>
-                  );
-                })}
-            </div>
-          ))}
-          {canChange && !editing && (
-            <Btn data-change-points={g.leagueId} wide onClick={() => setEditing(true)}>
-              Change the points
-            </Btn>
-          )}
-          {editing && (
-            <div data-points-bar className="nd-fixed-x fixed bottom-0 z-30 border-t border-border bg-background/96 px-4 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-3 backdrop-blur-md">
-              <b className="block text-row">{n ? `${n} ${n === 1 ? "moment" : "moments"} changed` : "Tap − or + to change a moment's points"}</b>
-              <small className="block text-detail text-muted-foreground">For the whole season: every episode is scored again.</small>
-              <div className="mt-2 flex gap-2">
-                <Btn
-                  className="h-12 w-[34%]"
-                  onClick={() => {
-                    setDraft({});
-                    setEditing(false);
-                  }}
-                >
-                  Cancel
-                </Btn>
-                <Btn data-points-save tone="must" className="h-12 flex-1" disabled={!n} onClick={() => setConfirming(true)}>
-                  Save points
-                </Btn>
-              </div>
-            </div>
-          )}
-          {editing && <div className="h-36" aria-hidden />}
-          {confirming && (
-            <PreviewGuard
-              title="Change the points?"
-              subtitle={`${g.name || g.gameName}: every episode is scored again with the new points.`}
-              load={() => ourRules.points(seasonId, couchId, g.leagueId, changed, true)}
-              cta="Save points"
-              onClose={() => setConfirming(false)}
-              onConfirm={async () => {
-                const r = await ourRules.points(seasonId, couchId, g.leagueId, changed);
-                setDraft({});
-                setEditing(false);
-                await done(r.batch, "Points saved · the season is scored again");
-              }}
-            />
-          )}
-        </>
+        <Row title="Scoring" detail="What everything’s worth here, and changing it" href={paths.scoring(seasonId, g.leagueId)} />
       ) : (
         <ul className="flex flex-col gap-1.5">
           {g.lines.map((l) => (

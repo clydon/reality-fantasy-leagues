@@ -4,7 +4,6 @@ import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import type { PointGroup } from "@/lib/game/formats/rulebook-describe";
 import { castOf } from "@/lib/game/game-view";
-import { previewLines, type PreviewLine } from "@/lib/game/results-changes";
 import { gameRules } from "@/lib/game/game-rules";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
@@ -1108,65 +1107,6 @@ export async function anyLockedDown(leagueIds: string[]): Promise<boolean> {
     const s = states.get(id) as LeagueState | undefined;
     return !!s && StateLogic.GhostLogic.lockedDown(s);
   });
-}
-
-// ---- Scoring rules: a game's points ----
-
-/**
- * Change the points (step 6b part 3): Weekly Lineup's points for some of its moments, for the whole season (the engine
- * keeps one number per moment, so every episode is scored again). Commissioner only; `preview` says what moves first
- * (tier 2), then one batch with Undo.
- */
-export async function pointsWrite(
-  scope: BackstageScope,
-  leagueId: unknown,
-  body: { points?: unknown; preview?: boolean }
-): Promise<{ lines: PreviewLine[] } | { batch: string | null }> {
-  const game = gameIn(scope, leagueId, { commissioner: true });
-  const s0 = (await leagueStates([game.leagueId])).get(game.leagueId) as LeagueState | undefined;
-  if (!s0) throw new HttpError(404, "League not found");
-  // Step R1: a game that scores by moments (the spec's score.by), never a type compared by name.
-  if (StateLogic.piecesOf(s0).scores !== "moments") throw new HttpError(400, "Only Weekly Lineup scores by moment");
-  if (StateLogic.GhostLogic.lockedDown(s0)) throw new HttpError(409, FROZEN);
-  const known = new Set(StateLogic.formatOf(s0).events.map((e: { id: string }) => e.id));
-  const given = body.points && typeof body.points === "object" ? Object.entries(body.points as Record<string, unknown>) : [];
-  if (!given.length) throw new HttpError(400, "Nothing changed");
-  const points: Record<string, number> = {};
-  for (const [id, v] of given) {
-    const n = Number(v);
-    if (!known.has(id)) throw new HttpError(400, `"${id}" isn't one of this game's moments`);
-    if (!Number.isFinite(n) || n < -50 || n > 50) throw new HttpError(400, "Points are -50 to 50");
-    points[id] = StateLogic.roundPoints(n);
-  }
-  const apply = (s: LeagueState) => refused(StateLogic.updateSettings(s, "eventPoints", { ...(s.settings.eventPoints ?? {}), ...points }));
-  if (body.preview) {
-    const after = structuredClone(s0);
-    apply(after);
-    const { rows: seats } = await pool.query("SELECT player_id, user_id FROM league_memberships WHERE league_id = $1 AND player_id IS NOT NULL", [game.leagueId]);
-    const users = new Map(seats.map((r) => [r.player_id, r.user_id]));
-    return { lines: previewLines(s0, after, game.gameName, (p) => users.get(p) ?? null) };
-  }
-  const batch = crypto.randomUUID();
-  let changed = false;
-  const n = Object.keys(points).length;
-  // Points aren't a plain setting (settingsSetChange leaves them out): their own line, and an Undo that puts them back.
-  await withLeagueLock(game.leagueId, (s) => {
-    if (StateLogic.GhostLogic.lockedDown(s)) throw new HttpError(409, FROZEN);
-    apply(s);
-  }, (b, a) => {
-    if (JSON.stringify(b.settings.eventPoints ?? null) === JSON.stringify(a.settings.eventPoints ?? null)) return null;
-    changed = true;
-    return {
-      userId: scope.user.id,
-      kind: "rules.points",
-      tier: 2,
-      text: `Changed the points for ${n} ${n === 1 ? "moment" : "moments"}: the season is scored again`,
-      batch,
-      detail: { fields: ["eventPoints"] },
-      undo: { type: "settingsSet", before: { eventPoints: b.settings.eventPoints ?? null }, after: { eventPoints: a.settings.eventPoints ?? null } },
-    };
-  });
-  return { batch: changed ? batch : null };
 }
 
 // ---- Scoring rules: the read side ----

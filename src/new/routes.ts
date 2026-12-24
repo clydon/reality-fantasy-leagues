@@ -92,6 +92,8 @@ export const paths = {
   matchup: (league: string, event: string) => `/league/${league}/game/${encodeURIComponent(event)}`,
   /** The Games tab at one game's table, on an episode (Weekly Lineup's view of it): a game's line on Tonight or an episode page. */
   game: (seasonId: string, leagueId: string, ep?: number | null) => `/show/${seasonId}/games?game=${encodeURIComponent(leagueId)}${ep ? `&ep=${ep}` : ""}`,
+  /** A game's Scoring page, over the game. */
+  scoring: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}?page=scoring&game=${leagueId}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */
   watch: (seasonId: string, ep?: number | null, plan?: string | null) => `/show/${seasonId}/tonight?page=watch${ep ? `&ep=${ep}` : ""}${plan ? `&plan=${plan}` : ""}`,
   /** The show's Tonight with the reveal of episode `ep` open (reveal.tsx reads a link's `ep` first): from anywhere on the show. It asks

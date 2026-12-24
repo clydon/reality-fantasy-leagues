@@ -172,3 +172,12 @@ Big numbers 5, 6 and 6. Those are from before the fixes, and nobody has read it 
 - "Every 25 passing yards, +8.68": a receipt says what somebody did, "217 passing yards".
 - The button beside the set's name was "Switch points", which one more reader took as flipping everybody's scores, or trading points with somebody: "Pick another set".
 - One of your own could never be taken out. Saving a name didn't say it moved this game too. A setback in "What pays" sounded like money: "Earns points", "Costs points".
+
+## Release 2, where it stands (Dec 23, 11:30 PM)
+
+Written and committed on `scoring-round`, paused for room on the PC. Its small unit file passes (`tests/scoring-sets.test.js`, 11). **Not yet run:** types since the last three small edits, pictures, any browser, a real database, the proof on the backup.
+
+- **Settled:** a game holds only the numbers that aren’t the show’s (`lib/game/scoring-sets.ts`). When the desk changes what the show gives, a game that’s been scored keeps what it had (`holdPoints`, in `desk-rulebooks.ts pushRulebook`); one that hasn’t follows the show. The preview is at the reader’s own mark.
+- **Built:** changing, Pick another set, Reset, No negative points, Clear all, Save with a name (migration 0509, `server/point-sets.ts`), Undo, telling everybody once after the toast’s Undo has gone, and a line on the page for two weeks saying what was changed (`server/game-points.ts`, `new/show/scoring-change.tsx`). This season’s rules has a way to Scoring where Change the points was; What counts shows only where something’s off.
+- **Left, in order:** types; pictures (`scoring-page-static.js <out> --only=run-open,run-change,...`); impeccable, one batch; a browser check for changing, and `check-new-ours.js` / `check-new-backstage-ii.js` / `check-scoring-page.js` moved off the old screen; `real-leagues-same.js --backup= --ref=3f93bb9dd` and every game’s standings byte for byte; the unit set; the package on 3135; golden once; `RELEASE-SCORING-2.md`; the story.
+- **Noticed:** changing only something that tells a secret role, and seeing whose total would move, could hint at who has one. Totals already count it, so it isn’t new, but the preview makes it easy to ask.
