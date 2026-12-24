@@ -61,7 +61,7 @@ export function party(el) {
   const clock = timed([1600, 960, 800], draw);
   function measure() {
     const [w, high] = [scene.clientWidth, scene.clientHeight];
-    const [most, tile] = sizes();
+    const [most, alike] = sizes();
     // Whoever's on somebody else has their name over their head (over the crown, for whoever has it), and what they say over that, where there's room for it all;
     // a bit smaller, if that's all it takes.
     const fits = (b) => high - 22 - b * 2 - lobby.offsetHeight > 84;
@@ -74,16 +74,20 @@ export function party(el) {
     // (Where the answers will be, not where they are on their way in.)
     const lift = call.getBoundingClientRect().top - box.top;
     const seen = { yes: 0, no: 0 };
+    const many = (s) => pets.filter((x) => answer(x) === s).length;
+    const topOf = (b) => b.firstElementChild.getBoundingClientRect().bottom - b.getBoundingClientRect().top + 6;
+    // All of them alike, and no bigger than the fuller answer has room for with their names.
+    const tile = Math.min(alike, ...sides.map((b) => ((b.offsetHeight - topOf(b) - 14) / Math.max(1, Math.ceil(many(b.dataset.say) / 2)) - 15) / 1.17));
     to = pets.map((x) => {
       const s = answer(x);
       const b = sides[s === "yes" ? 0 : 1];
       const r = b.getBoundingClientRect();
-      const n = pets.filter((y) => answer(y) === s).length;
+      const n = many(s);
       const i = seen[s]++;
       const rows = Math.ceil(n / 2);
       const [cell, tall] = [tile * 1.32 + 5, tile * 1.17 + 15];
       const alone = i === n - 1 && n % 2;
-      const top = b.firstElementChild.getBoundingClientRect().bottom - r.top + 6;
+      const top = topOf(b);
       const y0 = r.top - box.top - lift + top + Math.max(0, (r.height - top - rows * tall) * 0.7);
       return { x: r.left - box.left + r.width / 2 + (alone ? 0 : (i % 2 ? 0.5 : -0.5) * cell) - 40, y: y0 + Math.floor(i / 2) * tall, k: tile / 80 };
     });
