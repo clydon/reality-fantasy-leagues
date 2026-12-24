@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: Home below its first screen (docs/design-round/home-below.md), photographed at 390 on the world hub-i-world.js has up (H5, Q5, O5, S5, T5).
 //   BASE=http://localhost:3042 node scripts/dev-test/below-shots.js [--who=alex] [--q=page=guide&day=4] [--name=now] [--height=844] [--width=390] [--taps=<selector>,<selector>]
 //        [--views=3]    how many screens of it, one under the other
