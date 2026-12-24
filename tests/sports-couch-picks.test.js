@@ -57,6 +57,8 @@ test("right, of how many: a tie is in neither number, and somebody's picks that 
   const w = roundOf(raw, ctx(THURSDAY, 2), "2026-12-16");
   assert.deepEqual(w.people.map((p) => p.id), ["me", "riley"], "opened, you're on the left");
   assert.equal(w.games.find((g) => g.id === "tie").winner, "tie");
+  const lined = (line) => roundOf(couch({ games: [game("a", "2026-12-18T01:15:00Z", [31, 21], { line })], picks: [pick("me", "a", "A")] }), ctx(THURSDAY, 2), "2026-12-16").games[0].fav;
+  assert.deepEqual([lined("aA -9.5"), lined("aB -155"), lined("EVEN"), lined(null)], [{ team: "aA", by: 9.5 }, { team: "aB", by: null }, null, null], "who was favored");
   assert.ok(!w.picks.some((p) => p.who === "me" && p.game === "c"), "two things said: neither is said");
 });
 
@@ -127,7 +129,7 @@ test("a friend's pick on a game to come: only that there's one, never which, nor
 // It's Friday; Thursday's game of the week is the one held. Whatever became of it, a reader holding it is told one thing.
 const FRIDAY = "2026-12-25T14:00:00Z";
 const START = "2026-12-25T01:15:00Z";
-const WENT = { "the away side won": game("d", START, [24, 20]), "the home side won": game("d", START, [20, 24]), "a tie": game("d", START, [20, 20]), "still on": game("d", START, null, { state: "in" }) };
+const WENT = { "the away side won": game("d", START, [24, 20], { line: "dA -3.5" }), "the home side won": game("d", START, [20, 24], { line: "dA -3.5" }), "a tie": game("d", START, [20, 20]), "still on": game("d", START, null, { state: "in", line: "dB -20.5" }) };
 const HELD_PICKS = [pick("me", "a", "A"), pick("riley", "a", "B"), pick("me", "d", "A"), pick("riley", "d", "B")];
 const wentAs = (how, reader, o = {}) => everything(couch({ games: [...WEEK15, WENT[how], game("e", "2026-12-27T18:00:00Z")], slate: ["d", "e"], picks: HELD_PICKS, reader }), ctx(FRIDAY, 2, o));
 const sameHoweverItWent = (reader, o, why) => {

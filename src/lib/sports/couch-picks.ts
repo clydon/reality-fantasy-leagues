@@ -83,7 +83,8 @@ export interface RoundGame {
   score: [number, number] | null;
   /** Who won, once that may be said: a side's id, or "tie". */
   winner: string | null;
-  /** Who was favored as it closed, and by how many (`by` null: a moneyline, hockey's and baseball's, says who alone); null for even or none. */
+  /** Who was favored as it closed, and by how many (`by` null: a moneyline, hockey's and baseball's, says who alone); null for even, none, or a
+   *  game held. */
   fav: { team: string; by: number | null } | null;
 }
 export interface RoundPick {
@@ -383,7 +384,8 @@ const gameOf = (g: Told): RoundGame => {
     state: off(g) ? "off" : !g.begun ? "to come" : g.held ? "held" : g.won ? "final" : "on",
     score: known ? [Number(away.score), Number(home.score)] : null,
     winner: g.won,
-    fav: favOf(g),
+    // (One first read while its game was on is the line as it stood then: how it was going.)
+    fav: g.held ? null : favOf(g),
   };
 };
 
