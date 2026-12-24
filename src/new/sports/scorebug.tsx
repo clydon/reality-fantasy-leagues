@@ -54,6 +54,9 @@ function useOnScreen<T extends Element>(on: boolean) {
 const SPORT = (league: string) => league.split("/")[0];
 const ORD = ["", "first", "second", "third", "fourth"];
 
+/** Who has it, in the room a row's bug has (a Thursday's read "Prime V…"): the whole name is in its spoken words, or its title. */
+export const onAir = (network: string) => ({ "Prime Video": "Prime", "NFL Network": "NFL Net", "NBA League Pass": "League Pass" })[network] ?? network;
+
 /** The period as a scorebug writes it: Q3, P2, OT, Half; ESPN's own words where the sport has no short form yet (A1b). */
 export function periodOf(league: string, period: number | null, half: boolean, detail: string | null): { short: string; words: string } {
   const sport = SPORT(league);
@@ -196,7 +199,7 @@ export function Scorebug({
         </b>
         {/* A long network ("NBA League Pass") stops at the column's edge rather than over the record (the NBA live test); the
             whole name is in the bug's spoken words. */}
-        {g.network && <small className={`${small} max-w-full overflow-hidden text-ellipsis`}>{g.network}</small>}
+        {g.network && <small className={`${small} max-w-full overflow-hidden text-ellipsis`}>{onAir(g.network)}</small>}
         {g.line && (
           <small data-bug-line className={`${small} ${tiny}`}>
             {g.line}

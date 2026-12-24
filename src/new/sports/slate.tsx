@@ -32,7 +32,7 @@ import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
-import { periodOf } from "./scorebug";
+import { onAir, periodOf } from "./scorebug";
 import { useListedGames } from "./week-picks";
 import { useLookOrNull } from "../show/people-look";
 
@@ -374,10 +374,10 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
             )}
           </div>
         ) : (
-          <p className="flex flex-wrap items-baseline gap-x-2 text-detail text-muted-foreground">
+          <p className="text-detail text-muted-foreground">
             {openGames.length ? (
               <span>
-                <b className="type-num text-num text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked
+                <b className="type-num text-num text-foreground">{games.filter((g) => sideOf(value[g.id])).length}</b> of <b className="type-num text-foreground">{games.length}</b> picked{!anyStarted && ", a point for each right"}
               </span>
             ) : (
               // While any begun game is held: no tally (it would move on Show) and never a held final counted "to come" (lane 6 part 11:
@@ -391,8 +391,11 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
                 </span>
               )
             )}
-            {nextLock && (unpicked.length ? <span className="font-semibold text-foreground">· {unpicked.length} left, first locks {dayOf(nextLock)} {clockOf(nextLock)}</span> : <span>· next locks {dayOf(nextLock)} {clockOf(nextLock)}</span>)}
-            {!anyStarted && <span>· +1 for each right</span>}
+            {nextLock && (
+              <span data-slate-lock className={`block ${unpicked.length ? "font-semibold text-foreground" : ""}`}>
+                {!unpicked.length ? "The next one locks" : unpicked.length === games.length ? "The first locks" : unpicked.length === 1 ? "1 left, and it locks" : `${unpicked.length} left, and the first locks`} {dayOf(nextLock).replace(/^To/, "to")} at {clockOf(nextLock)}
+              </span>
+            )}
           </p>
         )}
         {/* Scores held: said, with the way to see them, asked first (the checks: a bare Started read as broken). */}
@@ -708,7 +711,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           {bare && g.startsAt && <b className="text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{bugDay(g.startsAt)}</b>}
           <b className="type-num text-num-row">{g.startsAt ? clockOf(g.startsAt) : "TBD"}</b>
           {/* One line inside the bug, however long the network ("NBA League Pass" wrapped and ran past its edges: the NBA live test). */}
-          {!bare && w?.network && <span title={w.network} className="max-w-full truncate px-1.5 text-badge font-semibold text-muted-foreground">{w.network}</span>}
+          {!bare && w?.network && <span title={w.network} className="max-w-full truncate px-1.5 text-badge font-semibold text-muted-foreground">{onAir(w.network)}</span>}
         </>
       )}
     </Bug>
