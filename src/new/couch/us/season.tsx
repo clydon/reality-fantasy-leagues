@@ -2,6 +2,7 @@
 
 import { Fragment, type ReactNode } from "react";
 import { usePersonColour } from "../../ui/bars";
+import { useWidth } from "../../ui/use-width";
 import { Seat } from "./seat";
 import { aheadOf } from "@/lib/game/clearly-ahead";
 
@@ -26,7 +27,8 @@ export interface RaceLine {
   quiet?: boolean;
 }
 
-const [W, H] = [358, 200];
+/** A unit is a pixel, whatever the phone: drawn to a fixed width and shrunk, the numbers were too small on a narrow one and the faces ran together. */
+const H = 200;
 /** A face at the end of a line, and the room a thin line to it takes. */
 const [FACE, LEAD] = [20, 22];
 function Line({ l, x, y }: { l: RaceLine; x: (i: number) => number; y: (n: number) => number }) {
@@ -43,6 +45,7 @@ const said = (n: number) => (Math.round(n * 100) / 100).toLocaleString("en-US").
 /** Everybody's number added up, turn by turn, a line each; their face and their number at its end. `start`: what everybody had before the first turn, where
  *  that was something (a bank, lives): the lines begin there, on a turn of its own. `more`: under the lines, in the same panel. */
 export function AddedUp({ title, turns, lines, start = null, more }: { title: string; turns: Turn[]; lines: RaceLine[]; start?: number | null; more?: ReactNode }) {
+  const [box, W] = useWidth();
   const cols = start === null ? turns : [{ key: "start", label: "Start", short: "Start" }, ...turns];
   const drawn = start === null ? lines : lines.map((l) => ({ ...l, at: [start, ...l.at], from: 0 }));
   const all = drawn.flatMap((l) => l.at.slice(l.from));
@@ -65,7 +68,7 @@ export function AddedUp({ title, turns, lines, start = null, more }: { title: st
   return (
     <div data-added-up={lines.length} className="overflow-hidden rounded-[4px] bg-card">
       <h2 className="px-3.5 pb-2 pt-3 text-body-small font-semibold">{title}</h2>
-      <div className="relative">
+      <div ref={box} className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`So far: ${[...drawn].sort((a, b) => end(b) - end(a)).map((l) => `${l.name} ${said(end(l))}`).join(", ")}`}>
           {[...drawn].sort((a, b) => Number(!!a.you) - Number(!!b.you)).map((l) => (
             <Line key={l.id} l={l} x={x} y={y} />

@@ -14,7 +14,7 @@
 //   alone    ten games of hers against bots, three episodes in of eight: How you're doing, the plate and what follows it, every line's page and Back
 //   friend   the same couch, as a friend who plays none: one line for all ten, and their names
 //   alone1   one game against bots
-//   none     nobody plays yet
+//   none     nobody plays yet; `overnone`, the season's over and nobody did (a copy of `over` with its games taken away)
 //   start    Start a game, by how long, to the app's own card
 //   narrow   320, 360 and 412: nothing cut, nothing too small to tap
 //
@@ -515,6 +515,14 @@ async function widepages() {
     await p.close();
   }
 }
+async function overnone() {
+  const p = await as("overnone", "jordan");
+  await p.tab();
+  const said = await p.words("[data-nobody-plays]");
+  ok(/How we did/i.test(said) && /Nobody played/.test(said) && /of you watched it/.test(said), "it's over, seen, and nobody played: said as it was", said);
+  await shot(p, "overnone");
+  await p.close();
+}
 async function wide(couch) {
   for (const width of [320, 360, 412]) {
     const p = await as(couch, "jordan", width);
@@ -576,7 +584,7 @@ async function narrow() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], night: ["friends", night, "2026-12-23T19:02:00-05:00"], nighton: ["friends", nighton, "2026-12-23T20:24:00-05:00"], widepages: ["friends", widepages, "2026-12-23T19:02:00-05:00"], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
+  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], night: ["friends", night, "2026-12-23T19:02:00-05:00"], nighton: ["friends", nighton, "2026-12-23T20:24:00-05:00"], widepages: ["friends", widepages, "2026-12-23T19:02:00-05:00"], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over], overnone: ["overnone", overnone] };
   const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all);
   let kid = null, on = null, at = null;
   setTimeout(() => (console.log("out of time"), kid?.kill(), process.exit(1)), Number(arg("max-minutes", "12")) * 60000).unref();
