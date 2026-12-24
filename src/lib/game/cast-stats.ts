@@ -1,4 +1,5 @@
 import StateLogic from "./state-logic.js";
+import { awayOf, type Away } from "./away";
 import { applyDecision, inTurn, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
 import { voteExits, type GameFormat } from "./formats/index";
 import { momentsFor } from "./formats/rulebook-moments.js";
@@ -87,7 +88,7 @@ export interface CastStat {
   how: string | null;
   /** Somebody who's come back (docs/PLAN-returns.md), as far as you've seen: each time they were gone and back, the episode they left in,
    *  how, and the one they came back in. `out` and `how` are where they stand now. */
-  away?: { out: number; how: string | null; back: number }[];
+  away?: Away[];
   /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
    *  colour, never as going home. Absent for anyone in, or knocked out. */
   finish?: "won" | "final";
@@ -296,10 +297,6 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     return exit?.recorded ? exit.episode : null;
   };
 
-  const numberOf = new Map(state.episodes.map((e) => [e.id, e.number]));
-  const awayOf = (c: Castaway) =>
-    c.stints!.slice(0, -1).map((s, i) => ({ out: numberOf.get(s.out!)!, how: s.method, back: numberOf.get(c.stints![i + 1].from!)! }));
-
   // What each castaway did, episode by episode, as far as you may know it.
   type Did = { ep: number; type: string; units: number; points: number };
   const did = new Map<string, Did[]>(state.castaways.map((c) => [c.id, []]));
@@ -347,7 +344,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       out: left,
       ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
       how: left !== null ? c.exitMethod || null : null,
-      ...(c.stints ? { away: awayOf(c) } : {}),
+      ...(c.stints ? { away: awayOf(state, c) } : {}),
       ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
       role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,
       points: round(mine.reduce((a, d) => a + d.points, 0)),

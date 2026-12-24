@@ -12,6 +12,7 @@ import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste, researchItems
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { whoIsIn } from "@db/who-is-in.js";
+import { returnDoubts } from "./return-doubts";
 import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { feedsFor } from "@/lib/game/sources/index.js";
@@ -164,6 +165,8 @@ export interface DeskEpisode {
   facts: EpisodeFact[];
   /** Holdings (chunk 6b): where the episode's snapshot and the record of who holds what disagree, a line each. */
   holdingsCheck: string[];
+  /** Where people who've left come back: what it says of somebody that can't be right, a line each (return-doubts.ts). */
+  returnsCheck: string[];
   /** The catch-up's answer for this episode, held because it would change scores (chunk 6c): each game and who moves. */
   catchUp: { id: string; changes: string[]; games: { name: string; line: string }[] } | null;
   answers: EpisodeAnswer[];
@@ -561,6 +564,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     games: games[0].n,
     facts: view,
     holdingsCheck: aired ? await holdingsCheck(id, n) : [],
+    returnsCheck: ((await returnDoubts(id))[0]?.doubts ?? []).filter((d) => d.episode === n).map((d) => d.line),
     catchUp: await heldCatchUp(id, n),
     answers,
     choices: {

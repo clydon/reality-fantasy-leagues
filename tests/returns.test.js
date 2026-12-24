@@ -218,3 +218,74 @@ test("a season nobody comes back in keeps nothing of this", () => {
     assert.equal(JSON.stringify(s), was, `${sh[0]}: nothing moved`);
   }
 });
+
+// ---- the five answers, game by game (docs/PLAN-returns.md, "To settle with the user first") ----
+const ids = (list) => (list || []).map((c) => c.id ?? c);
+const through = (s, k, seat = "bo") => S.GhostLogic.viewFor(JSON.parse(JSON.stringify(s)), seat, k);
+
+test("a pool: a pick on them the night they went stays wrong; they can be picked from the episode after they're back", () => {
+  const picks = { 2: { ann: ["c3"], bo: ["c0"] }, 3: { ann: ["c0"], bo: ["c1"] }, 4: { ann: ["c1"], bo: ["c9"] }, 5: { ann: ["c3"], bo: ["c2"] }, 6: { ann: ["c2"], bo: ["c3"] }, 7: { ann: ["c3"], bo: ["c0"] } };
+  const [, spec] = shape("pool");
+  const s = F.league(S, G, T, spec, null, { pick: true, exits: EXITS, back: BACK, picks });
+  const right = (seat) => Object.fromEntries(S.PickEmLogic.history(s, seat).rows.map((r) => [r.episode, r.correct]));
+  assert.deepEqual([2, 5, 7].map((n) => right("ann")[n]), [false, true, true], "c3 went in 2, and that pick is wrong for good; back in 4, they're safe in 5 and win in 7");
+  assert.equal(right("bo")[4], false, "c9 went in 4 and was back before it ended: they went all the same");
+  const free = (k) => ids(S.PickEmLogic.eligibility(through(s, k), s.episodes[k].id, "bo").available);
+  assert.equal(free(3).includes("c3"), false, "on 3, c3 is gone: no pick for 4");
+  assert.equal(free(4).includes("c3"), true, "on 4, c3 is back: a pick for 5");
+});
+
+test("a drafted person who comes back is still yours if you never replaced them; if you did, they're free to claim", () => {
+  const s = outlast(), at = (k) => through(s, k, null);
+  // cy never replaced c6: theirs all along. bo replaced c3 with c12: c12 stays bo's, and c3 is anybody's.
+  const owners = (id, ks) => ks.map((k) => S.Core.ownersOf(at(k), id).join());
+  assert.deepEqual(owners("c6", [3, 4, 5]), ["cy", "cy", "cy"]);
+  assert.deepEqual(owners("c3", [1, 2, 4]), ["bo", "", ""]);
+  assert.deepEqual(owners("c12", [2, 4]), ["bo", "bo"]);
+  assert.deepEqual([3, 4, 6].map((k) => ids(S.availableFor(at(k), "ann", "replace")).includes("c3")), [false, true, true]);
+});
+
+test("a replacement is owed for each time they go, and never while they're in", () => {
+  const [, spec, own] = shape("outlast");
+  const s = play(["waivers", { ...spec, extras: { waivers: { ...G.fullSpec({ preset: "outlast" }).extras.waivers, replace: "always" } } }, own, { moves: MOVES }]);
+  // (The season isn't over at any of these marks.)
+  const lost = (k, pid) => [...S.WaiverLogic.replacementsOwed(through(s, k, null), pid, null).lossIds].sort();
+  assert.deepEqual([4, 5, 6].map((k) => lost(k, "di")), [[], ["c10"], ["c10", "c11", "c9"]], "c9 went in 4 and was back the same night; gone in 6, they're owed for");
+  assert.deepEqual([4, 5].map((k) => lost(k, "cy")), [["c6"], ["c6"]], "c6, gone in 4, was back and gone again in 5: one replacement, not two");
+  assert.deepEqual(lost(6, "bo"), [], "bo's c3 is somebody else's to pick up");
+});
+
+test("an Outlast: worth what everyone still in is worth once they're back, and at the end where they finished", () => {
+  const s = outlast();
+  const worth = (k, id) => { const v = through(s, k, null); return S.EliminationOrderScoringStrategy.castawayPoints(v, who(v, id)); };
+  assert.deepEqual([1, 2, 3, 4, 7].map((k) => worth(k, "c3")), [2, 2, 2, 3, 15], "2nd out while they're gone; back, as everyone in; and won");
+  assert.equal(worth(4, "c3"), worth(4, "c0"), "back in 4: the same as somebody who never left");
+  assert.equal(worth(5, "c6"), 3, "c6's place is their last exit's");
+  assert.deepEqual([4, 5, 6].map((k) => worth(k, "c10")), [3, 2, 1], "c10 went after c13; c13 is back in 6, so c10 is the first out");
+});
+
+test("a lineup: not carried into the episode after they go, nor back into one by itself; a whole team counts them the night they're back", () => {
+  const s = play(shape("lineup"));
+  assert.deepEqual([3, 4, 5, 6].map((n) => S.ActiveRosterLogic.carriesInto(s, "c6", "cy", n)), [true, true, false, false]);
+  const best = play(shape("best-ball"));
+  assert.deepEqual([4, 5, 6].map((n) => S.ActiveRosterLogic.teamFor(best, best.episodes[n - 1], "cy").includes("c6")), [true, true, false]);
+});
+
+test("the first exit settles who goes first and the order they go; where they end settles who wins, who makes the final and who outlasts whom", () => {
+  const facts = (k) => S.AnswerLogic.facts(through(outlast(), k, null));
+  const once = (settle, more = {}) => ({ id: "q", ask: "?", answer: "person", points: 1, settle, asked: "once", closes: "start", pick: 1, ...more });
+  const right = (q, k = 7) => G.verdictOf(q, 1, facts(k)).right;
+  assert.deepEqual(right(once({ by: "results", take: "out" })), ["c13"], "the first to go is the first to go, back since or not");
+  assert.deepEqual(right(once({ by: "results", take: "winner" })), ["c3"]);
+  assert.deepEqual(right(once({ by: "results", take: "top", place: 2 }, { pick: 2 })), ["c3", "c0"]);
+  const boots = right(once({ by: "results", take: "order" }, { answer: "order" }));
+  assert.deepEqual(boots.slice(0, 5), ["c13", "c3", "c6", "c9", "c10"], "each where they first went");
+  assert.equal(new Set(boots).size, boots.length, "and once");
+  // Every pair with c3 in it is theirs in the end; one their going had decided opens again when they're back.
+  const pairs = once({ by: "results", take: "outlast" }, { answer: "pairs", pairs: 7 });
+  const mine = (k) => Object.entries(G.verdictOf(pairs, 1, facts(k)).each).find(([key]) => key.split("|").includes("c3"));
+  const [key, end] = mine(7), other = key.split("|").find((x) => x !== "c3");
+  assert.deepEqual(end.right, ["c3"]);
+  assert.deepEqual(mine(3)[1].right, [other], "on 3, whoever's with them has outlasted them");
+  assert.equal(mine(4)[1].state, EXITS[4].some(([id]) => id === other) && !BACK[4].includes(other) ? "known" : "waiting", "on 4 they're back, and it isn't settled");
+});

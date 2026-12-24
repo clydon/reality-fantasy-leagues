@@ -215,6 +215,19 @@ export function EpisodePage({ id, n }: { id: string; n: number }) {
             </>
           )}
 
+          {/* Somebody who's left and does something after, with nothing to say they came back (docs/PLAN-returns.md): never guessed at. */}
+          {e.returnsCheck.length > 0 && !hide && (
+            <>
+              <SubHead title="Who's in the game" aside={e.returnsCheck.length} />
+              <ul data-returns-check className="flex flex-col gap-2 rounded-[4px] bg-card p-3.5 text-body-small leading-snug">
+                {e.returnsCheck.map((line) => (
+                  <li key={line}>{line}.</li>
+                ))}
+              </ul>
+              <p className={NOTE}>Add the result that&apos;s missing (Came back into the game, in the episode they did) or correct the one that&apos;s wrong. Until then the games leave it out.</p>
+            </>
+          )}
+
           {/* The catch-up (chunk 6c): its answer for this episode would change scores, so it waits for you. */}
           {e.catchUp && <CatchUpHeld path={`/seasons/${e.season.id}/catchup`} held={e.catchUp} hide={hide} after={after} />}
 

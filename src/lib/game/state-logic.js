@@ -10047,7 +10047,9 @@ class AnswerLogic {
         votesAgainst = agrees ? new Map() : null;
         if(agrees) rec.votes.forEach(v => { if(Array.isArray(v) && v[0] !== v[1]) votesAgainst.set(v[1], (votesAgainst.get(v[1]) || 0) + 1); });
       }
-      episodes.set(ep.number, { out, ways, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
+      // Who came back into the game in it and was still in at its end (docs/PLAN-returns.md).
+      const back = (ep.returns || []).map(r => r.castawayId).filter(id => !stints.gone(Core.getCastaway(state, id), ep.number));
+      episodes.set(ep.number, { out, ...(back.length ? { back } : {}), ways, events, who, in: stillIn, groups: new Map(group), roles: roleOf, points, votedOut, ...(votesAgainst === undefined ? {} : { votesAgainst }) });
     });
     const winner = seasonWinner(state);
     const ended = seasonEnded(state);
