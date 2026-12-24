@@ -170,9 +170,8 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
           if ((e.target as HTMLElement) === add.current) e.currentTarget.scrollTo({ left: e.currentTarget.scrollWidth, behavior: "instant" });
           else e.target.scrollIntoView({ inline: "nearest", block: "nearest" });
         }}
-        // The gaps are what's left when four posters and 60 px of a fifth (340) fill the row from its margin on: that one melts away, so there's plainly more. On a phone
-        // under 360 wide it's three and a fourth that ends where the phone does (280). (The scroll padding on the right is the part that melts.)
-        className="ch-row flex items-start touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[92px] gap-[max(4px,(100%_+_1rem_-_280px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none] min-[360px]:gap-[max(5px,(100%_+_1rem_-_340px)/4)]"
+        // (The scroll padding on the right is the part that melts: wider than a poster and its gap, so there's always one in it, and plainly more, on any phone.)
+        className="ch-row flex items-start gap-2 touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[92px] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]"
       >
         {row.map((c, k) => (
           <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />

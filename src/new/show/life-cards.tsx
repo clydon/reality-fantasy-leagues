@@ -268,17 +268,16 @@ export function EndCard({ show, wg, gl, archived }: { show: ShowData; wg: GameVi
     ...(season && !wg.coop ? [{ key: "line", label: "The season", node: <YourSeason show={show} wg={wg} gl={gl} who={season} inCard /> }] : []),
     ...(bests ? [{ key: "bests", label: "The season's bests", node: <SeasonBest show={show} wg={wg} gl={gl} champ={champ} inCard /> }] : []),
   ];
-  const STEP = 330 + 8;
   return (
     <section data-life-card={archived ? "archived" : "end"} aria-label="How it ended" aria-roledescription="carousel">
       <div
         ref={track}
         data-end-track
-        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / STEP))}
+        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / ((e.currentTarget.firstElementChild as HTMLElement).offsetWidth + 8)))}
         className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {cards.map((c, i) => (
-          <div key={c.key} data-end-card={c.key} role="group" aria-roledescription="slide" aria-label={`${c.label}, ${i + 1} of ${cards.length}`} className={`${cards.length > 1 ? "w-[330px]" : "w-full"} flex-none snap-start ${PANEL}`}>
+          <div key={c.key} data-end-card={c.key} role="group" aria-roledescription="slide" aria-label={`${c.label}, ${i + 1} of ${cards.length}`} className={`${cards.length > 1 ? "w-[calc(100%-28px)]" : "w-full"} flex-none snap-start ${PANEL}`}>
             {c.node}
           </div>
         ))}
