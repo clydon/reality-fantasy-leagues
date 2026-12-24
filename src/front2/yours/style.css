@@ -745,3 +745,5 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
   .y-diy { bottom: 46px; }
   .g-count p.cap > b { font-size: min(15vw, 20vh); margin-bottom: 26px; }
 }
+/* A phone with its address bar showing: a room's letters are a bit smaller, and whoever's in it has room to talk. */
+@media (min-height: 740px) and (max-height: 800px) and (max-width: 899px) { .p-code b { font-size: 18.5vw; } }
