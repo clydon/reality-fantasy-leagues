@@ -24,7 +24,7 @@
 //                 is the chat after
 //   on the couch  the GIFs, the words, what waits, and each one's way in
 //   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
-//                 opening their shelf; Couch points from the couch's name, the story so far from who's on a show; and no More
+//                 opening their shelf; Who joins in, the trophy shelf and By the numbers from the couch's name, the story so far from who's on a show; and no More
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
@@ -798,10 +798,10 @@ const PARTS = {
       check((await page.locator("[data-more-couch]").count()) === 0, "there's no More");
       await page.evaluate(() => scrollTo(0, 0));
       await page.locator("[data-hub-couch]").tap();
-      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Couch points")).first();
+      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Who joins in")).first();
       await points.waitFor({ timeout: 10000 });
       await points.tap();
-      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Couch points, from the couch's name");
+      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Who joins in, from the couch's name");
     } finally {
       await close();
     }
