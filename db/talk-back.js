@@ -15,6 +15,8 @@ const BACK = [
    SELECT id, season_id, episode, at_ms, user_id, couch_id, CASE WHEN gif IS NOT NULL THEN 'gif' WHEN said_in = 'note' THEN 'note' ELSE 'text' END, CASE WHEN gif IS NULL THEN text END, gif, created_at
      FROM chat_messages WHERE ${LINES} AND type = 'message' AND user_id IS NOT NULL
    ON CONFLICT (id) DO NOTHING`,
+  // Kept to its writer here (said watching privately, whatever they do now), it's on no couch there either: the old row still says one.
+  `UPDATE watch_reactions r SET couch_id = NULL FROM chat_messages c WHERE c.id = r.id AND c.couch_id IS NULL AND r.couch_id IS NOT NULL AND c.said_in IN ('watch', 'note')`,
   `UPDATE chat_messages SET type = 'system' WHERE ${LINES} AND type = 'message'`,
   // Both, so what's typed in Chat meanwhile is given its episode going up, as every older line was.
   "DELETE FROM schema_migrations WHERE version IN ('0510_lines_know_their_place.sql', '0510_watch_lines.after.sql')",
@@ -24,8 +26,8 @@ async function back(pool) {
   const db = await pool.connect();
   try {
     await db.query("BEGIN");
-    const [copied, away] = [await db.query(BACK[0]), await db.query(BACK[1])];
-    await db.query(BACK[2]);
+    const [copied, , away] = [await db.query(BACK[0]), await db.query(BACK[1]), await db.query(BACK[2])];
+    await db.query(BACK[3]);
     await db.query("COMMIT");
     return { copied: copied.rowCount, away: away.rowCount };
   } catch (e) {

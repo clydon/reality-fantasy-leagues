@@ -15,7 +15,8 @@ DNS, no change to Caddy's file. The user's yes: 2026-12-23, 10:45 PM, the news f
 **`bash scripts/server/talk-back.sh`.** The release before keeps what's said in a watch along in a table of its own, and would list these in the couch's Chat by their date. The script puts them back where that release looks, takes them out of Chat, switches,
 and does it once more for anything said between. `rollback.sh` refuses, and says so, while the release live is this one and the one before isn't.
 
-- **Going up again needs nothing:** the next deploy runs 0510's two files again, which brings the lines back, gives what was typed in Chat meanwhile its episode, and leaves out any line taken back meanwhile.
+- **It goes to the newest release from before this one,** however many have gone out since; with none left on the server it stops before touching anything. `deploy.sh` won't put a package from before this one over it either.
+- **Going up again is a deploy, never rollback.sh** (which says so), and needs nothing else: the next deploy runs 0510's two files again, which brings the lines back, gives what was typed in Chat meanwhile its episode, and leaves out any line taken back meanwhile.
 - **If deploy.sh itself goes back** (the new release didn't answer): nothing's been written yet, and the second file hasn't run. Nothing to do.
 - **By hand**, with the server's own settings: `node db/talk-back.js`, from this release's folder. Safe to run twice.
 - **Tried** on a copy of December 22's backup (`scripts/dev-test/check-talk-back.js`): 5.5's code lists 15 of 15 without it and none with it, its watch along has them, and this code answers as it did once it's up again.
@@ -37,7 +38,14 @@ They went through the branch for leaks. The guard, kept answers, unmarking, own 
 
 And: somebody who hides where they are is never named as having talked about an episode; and a line changed to say something new is held as one typed now would be.
 
+They went through it again, and four more were mended before it went up:
+
+- **A question typed in a watch along went out word for word,** to friends who hadn't started the episode, and was on Tonight before they did (live before this release). Now it's heard at its moment on their own clock, or once they've seen the episode; the push says who asked and on which episode. A ready question, which says nothing of what's happened, goes out as it did.
+- **Watching privately, or on a show that isn't on yours, a question or a call went to the whole couch, with your name** (live before too). It's yours alone, on no couch.
+- **Said while the talk was slow to come, or hadn't, your words didn't show,** so they were said twice. The talk's asked for again.
+- **The scripts,** above; and one line kept to its writer here, though its old row says a couch, is kept to them going back.
+
 ## Checks
 
 `check-said-doors.js` both ways (every door shut, and each letting its word out with the guard taken away), with somebody watching privately, somebody hidden, somebody far behind, and the whole of Home's answer compared before and after fifty more lines;
-`check-line-places.js`; `check-talk-back.js`; the unit set. In a browser: PLAN-talk.md, "What's been checked".
+`check-own-questions.js`; `check-line-places.js`; `check-talk-back.js`; `check-back-scripts.sh` (which release each script would put live, in a container); the unit set. In a browser: PLAN-talk.md, "What's been checked".

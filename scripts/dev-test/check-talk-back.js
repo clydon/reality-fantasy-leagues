@@ -96,11 +96,16 @@ else {
         (await q("INSERT INTO chat_messages (season_id, couch_id, episode, at_ms, user_id, author_name, type, text, gif, author_seen, said_in) VALUES ($1, $2, $3, 1000, $4, 'zt', 'message', $5, $6, $3, 'watch') RETURNING id", [l.season_id, l.couch_id, l.episode, l.user_id, gif ? "GIF" : "zt since", gif ? JSON.stringify({ id: "zt", url: "https://static.klipy.com/zt.gif", w: 1, h: 1, title: "zt" }) : null]))[0].id;
       const [since, gif] = [await say(false), await say(true)];
       ours.push(since, gif);
+      // One that's on no couch here, though its old row says one: said watching privately, by somebody who doesn't any more.
+      const [kept] = await q(`SELECT id FROM chat_messages WHERE ${NIGHT} AND couch_id IS NOT NULL AND author_name <> 'zt' ORDER BY id DESC LIMIT 1`);
+      const [{ couch_id: onCouch }] = await q("SELECT couch_id FROM watch_reactions WHERE id = $1", [kept.id]);
+      await q("UPDATE chat_messages SET couch_id = NULL WHERE id = $1", [kept.id]);
       const ids = new Set((await q(`SELECT id FROM chat_messages WHERE ${NIGHT}`)).map((r) => r.id));
       const listed = (a) => new Set(a.chat.flat().filter((x) => ids.has(x))).size;
       const now = await ask("");
       check(listed(now) === 0 && now.along.flat().includes(since), "this release: none of them in Chat, all of them in the watch along", listed(now));
       const bare = await ask(before);
+      check(bare.along.flat().includes(kept.id), "(and its watch along plays everybody one that's its writer's alone)");
       check(listed(bare) > 0, `the release before, with nothing done: ${listed(bare)} of ${ids.size} are listed in Chat (which is why there's a script)`);
 
       const n = await back(pool);
@@ -109,6 +114,7 @@ else {
       check(again.away === 0 && again.copied === 0, "run again, it does nothing more", again);
       const gone = await ask(before, { takeBack: { id: gif, user: l.user_id, season: l.season_id, episode: l.episode } });
       check(listed(gone) === 0, "the release before, after it: none in Chat", listed(gone));
+      check(!gone.along.flat().includes(kept.id), "nor is that one heard on a couch");
       check(gone.along.flat().includes(since) && !gone.along.flat().includes(gif), "and its watch along has what was said since, and not the one taken back there");
       check(gone.chat.reduce((k, x) => k + x.length, 0) === now.chat.reduce((k, x) => k + x.length, 0), "with everything else in Chat as it was");
 
@@ -123,6 +129,8 @@ else {
       await q("DELETE FROM chat_messages WHERE author_name = 'zt-55'");
       const up = await ask("");
       const without = (a) => JSON.stringify(a).replaceAll(`"${gif}",`, "").replaceAll(`,"${gif}"`, "").replaceAll(`"${gif}"`, "");
+      await q("UPDATE watch_reactions SET couch_id = $2 WHERE id = $1", [kept.id, onCouch]);
+      check((await q("SELECT couch_id FROM chat_messages WHERE id = $1", [kept.id]))[0].couch_id === null, "up again, that one's still its writer's alone");
       check(without(up) === without(now) && !up.along.flat().includes(gif), "then this release answers as it did, but for the one taken back", ["chat", "along"].map((k) => up[k].map((x, i) => [i, x.length, now[k][i].length]).filter(([, a, b]) => a !== b).slice(0, 6)));
     } finally {
       // Both tables: a line put away is in the old one too, and would come back with the next copy.

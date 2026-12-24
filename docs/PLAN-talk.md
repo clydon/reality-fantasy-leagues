@@ -164,6 +164,7 @@ hear). An answer to a line that hasn't been sent yet: the lost signal's key stan
 - **`said_in` show keeps the old lock too,** by when it was typed: its episode is a guess, and 0 when the app didn't know the show's dates.
 - **An edit that says something new** moves the line's episode up to where one typed now would go; one that says it's on an episode stays there. On a sport's game that's begun it takes the moment of the edit.
 - **Nobody who hides where they are is named as having talked about an episode** (`nightHeld`).
+- **A call's words go by the same rule** (`lib/game/show-calls.ts` `mayHear`): a question somebody typed is heard at its moment or once the episode's seen, and never pushed; a call made watching privately is on no couch.
 - **What's counted for somebody** (By the numbers, Couch points) leaves out what they may not read yet: `said.ts` `LINES_COUNTED`, the only way to count a couch's lines. So two people's tables can differ by a few points till they've both seen it.
 - **The box's warning** counts everybody it could reach (`told-night.ts` `behindYou`): the ones on the episodes between by name, anybody further back or hidden never.
 
