@@ -116,7 +116,11 @@ const under = (at) => async (p, w, go) => {
   await p.locator("[data-every-stat]").first().waitFor({ timeout: 30000 });
   await settle(p);
 };
-const person = (name) => under(`people/${encodeURIComponent(full(name))}`);
+const person = (name) => async (p, w, go) => {
+  await go(`${show(w)}/cast?who=${encodeURIComponent(full(name))}`);
+  await p.locator("[data-face-card]:visible").first().waitFor({ timeout: 30000 });
+  await settle(p);
+};
 const stat = (key, by = "totals") => under(`stats/${encodeURIComponent(key)}?by=${by}`);
 // One episode on the Episodes tab, and what a tap there opens (docs/PLAN-episodes-tab.md).
 const episode = async (p, w, go, n, more = "") => {
@@ -143,17 +147,16 @@ const PAGES = {
   numbers: (p, w, go) => wall(p, w, go, "Stats"),
   person: person("Johnny Bananas"),
   "person-2": person("Cara Maria"),
-  // Their sheet, as every other screen opens it: the story's door on their page.
+  // Every part of their card open.
   story: async (p, w, go) => {
     await PAGES.person(p, w, go);
-    await p.locator('[data-door="story"]').first().click({ timeout: 15000 });
-    await p.locator("[data-cast-sheet]:visible").first().waitFor({ timeout: 15000 });
+    for (const x of await p.locator("[data-face-card] [data-fold][aria-expanded=false]").all()) await x.click();
     await settle(p);
   },
   compare: async (p, w, go) => {
     await PAGES["person-2"](p, w, go);
-    await p.locator('[data-door="compare"]').first().click({ timeout: 15000 });
-    await p.locator("[data-pick-person]:visible").first().waitFor({ timeout: 15000 });
+    await p.locator("[data-compare]").first().click({ timeout: 15000 });
+    await p.locator("[data-face-wall]:visible, [data-pick-person]:visible").first().waitFor({ timeout: 15000 });
     await settle(p);
   },
   two: under(`people/${encodeURIComponent(full("Johnny Bananas"))}/with/${encodeURIComponent(full("Cara Maria"))}`),
@@ -163,7 +166,7 @@ const PAGES = {
   "stat-night": async (p, w, go) => {
     await PAGES["stat-episode"](p, w, go);
     await p.locator(`[data-grid-row="${full("Johnny Bananas")}"]`).first().click({ timeout: 15000 });
-    await p.locator("[data-spot]:visible").first().waitFor({ timeout: 15000 });
+    await p.locator("[data-face-card]:visible").first().waitFor({ timeout: 15000 });
     await settle(p);
   },
   "stat-votes": stat("votes:chart"),
@@ -186,7 +189,7 @@ const PAGES = {
   night: async (p, w, go) => {
     await episode(p, w, go, 5);
     await p.locator(`[data-everyone] [data-person="${full("Johnny Bananas")}"]`).first().click({ timeout: 15000 });
-    await p.locator("[data-record-night]").first().waitFor({ timeout: 15000 });
+    await p.locator("[data-face-card]").first().waitFor({ timeout: 15000 });
     await settle(p);
   },
   moment: (p, w, go) => moment(p, w, go),

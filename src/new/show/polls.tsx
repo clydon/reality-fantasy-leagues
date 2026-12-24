@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { called as first } from "@/lib/game/cast-name.js";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -146,26 +147,28 @@ function Options({ p, busy, onVote }: { p: Poll; busy: boolean; onVote: (key: st
         {p.options.map((o) => {
           const on = p.vote === o.key;
           return (
-            <button
-              key={o.key}
-              type="button"
-              aria-pressed={on}
-              disabled={busy}
-              data-poll-option={o.key}
-              data-poll-name={o.label}
-              onClick={() => onVote(o.key)}
-              className={`nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
-            >
-              <Face src={o.photo} name={o.label} className="aspect-square w-full rounded-[3px] text-[24px]" />
-              {on && (
-                <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
-                  <Check className="size-3" strokeWidth={3} aria-hidden />
-                </span>
-              )}
-              <b className="type-caption mt-1 block text-body-small">
-                <FitName px={14}>{first(o.label)}</FitName>
-              </b>
-            </button>
+            <div key={o.key} className="relative min-w-0">
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={busy}
+                data-poll-option={o.key}
+                data-poll-name={o.label}
+                onClick={() => onVote(o.key)}
+                className={`w-full nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
+              >
+                <Face src={o.photo} name={o.label} className="aspect-square w-full rounded-[3px] text-[24px]" />
+                {on && (
+                  <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
+                    <Check className="size-3" strokeWidth={3} aria-hidden />
+                  </span>
+                )}
+                <b className="type-caption mt-1 block text-body-small">
+                  <FitName px={14}>{first(o.label)}</FitName>
+                </b>
+              </button>
+              <Peek seasonId={p.seasonId} who={{ name: o.label, photo: o.photo ?? null }} called={first(o.label)} choose={{ label: on ? "Your vote" : `Vote for ${first(o.label)}`, off: on || busy, onChoose: () => onVote(o.key) }} />
+            </div>
           );
         })}
       </div>

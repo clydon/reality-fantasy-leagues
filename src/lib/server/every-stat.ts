@@ -6,6 +6,7 @@ import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { blockLabel } from "@/lib/game/formats/rulebook-schema.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sayPart, sayStat, type EveryStat, type PartRead, type VoteNight } from "@/lib/stats/every";
+import { holdsOf } from "@/lib/stats/holds";
 import { eventOf } from "@/new/show/record/moments";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
@@ -93,6 +94,7 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     votes,
     games: yourGames(yours, mark, at),
     turns,
+    holds: holdsOf(f.book.blocks, (id) => f.book.aliases?.events?.[id] ?? id),
   };
 }
 

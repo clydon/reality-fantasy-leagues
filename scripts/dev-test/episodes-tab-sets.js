@@ -7,7 +7,7 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
 const P = (name) => `[data-person="${name}"]`;
 const KRISTIN = "Kristin Flickinger";
 /** Kristin's idol to her Shot in the Dark, from her face. */
-const fix = [P(KRISTIN), `[data-record-night] ${M("idolPlayed")}`, '[data-fix="moment"]', '[data-moment-to="playedShotInTheDark"]'];
+const fix = [P(KRISTIN), `[data-face-card] ${M("idolPlayed")}`, '[data-fix="moment"]', '[data-moment-to="playedShotInTheDark"]'];
 const priced = (p) => p.locator("[data-places], [data-moves] p").first().waitFor({ timeout: 20000 }).catch(() => {});
 module.exports = {
   // The page, first view and whole. (complete)
@@ -17,8 +17,8 @@ module.exports = {
     { name: "ep3", at: ep(3), whole: true },
     { name: "ep13", at: ep(13), whole: true },
     { name: "night", at: ep(8), steps: [P(KRISTIN)] },
-    { name: "moment", at: ep(8), steps: [P(KRISTIN), `[data-record-night] ${M("idolPlayed")}`] },
-    { name: "pages", at: ep(8), steps: [P(KRISTIN), `[data-record-night] ${M("idolPlayed")}`, "[data-pages]"] },
+    { name: "moment", at: ep(8), steps: [P(KRISTIN), `[data-face-card] ${M("idolPlayed")}`] },
+    { name: "pages", at: ep(8), steps: [P(KRISTIN), `[data-face-card] ${M("idolPlayed")}`, "[data-pages]"] },
     { name: "tribe", at: ep(6), steps: [M("tribeImmunity", 6)] },
     { name: "season", at: ep(8), steps: [P(KRISTIN), '[data-door="season"]'] },
     { name: "story", at: ep(8), steps: ["[data-foot-story]"] },
@@ -35,7 +35,7 @@ module.exports = {
     { name: "f-mode", at: ep(8), steps: ["[data-fix-something]"] },
     { name: "f-another", at: ep(6), steps: [M("tribeImmunity", 6), '[data-fix="another"]'] },
     { name: "f-person", at: ep(12), steps: ['[data-moment^="12:rewardWin"]', '[data-fix="person"]', '[data-who="Devin Way"]', priced] },
-    { name: "f-remove", at: ep(8), steps: [P("Cristian Chavez"), `[data-record-night] ${M("wentOnJourney")}`, '[data-fix="remove"]', priced] },
+    { name: "f-remove", at: ep(8), steps: [P("Cristian Chavez"), `[data-face-card] ${M("wentOnJourney")}`, '[data-fix="remove"]', priced] },
     { name: "f-ask", at: ep(8), steps: [...fix.slice(0, 2), "[data-second]"] },
     { name: "f-note", at: ep(8), steps: [...fix.slice(0, 3), "[data-none]"] },
     { name: "f-where", at: ep(8), steps: [...fix.slice(0, 2), "[data-only-here]"] },
@@ -44,7 +44,7 @@ module.exports = {
     { name: "f-add", at: (s) => `${s}/episodes?page=ep8&add=1`, steps: [{ in: "[data-add-box]", type: "jelly idol" }] },
     { name: "f-add-sure", at: (s) => `${s}/episodes?page=ep8&add=1`, steps: [{ in: "[data-add-box]", type: "devin won immunity" }, '[data-replace="true"]', priced] },
     { name: "f-add-nothing", at: (s) => `${s}/episodes?page=ep8&add=1`, steps: [{ in: "[data-add-box]", type: "jelly cried" }] },
-    { name: "f-way", at: ep(8), steps: [P(KRISTIN), '[data-record-night] [data-moment*=":out:"]', '[data-fix="moment"]'] },
+    { name: "f-way", at: ep(8), steps: [P(KRISTIN), '[data-face-card] [data-moment$=":left"]', '[data-fix="moment"]'] },
     { name: "f-gap", at: ep(6), steps: ["[data-gap]"] },
     { name: "f-who-link", at: (s) => `${s}/cast?flag=8&who=${encodeURIComponent("Danny Kilby")}` },
   ],
@@ -61,7 +61,7 @@ module.exports = {
   around: [
     { name: "tonight", at: (s) => s, whole: true },
     { name: "games", at: (s) => `${s}/games`, whole: true },
-    { name: "fix-667", at: (s) => `${s}/episodes`, steps: ["[data-everyone] [data-person]", "[data-record-night] [data-moment] >> nth=1", '[data-fix="another"]', "[data-pick-who] [data-who]", priced] },
+    { name: "fix-667", at: (s) => `${s}/episodes`, steps: ["[data-everyone] [data-person]", "[data-face-card] [data-moment] >> nth=1", '[data-fix="another"]', "[data-pick-who] [data-who]", priced] },
   ],
   // Whatever world is up: the tab as it opens, whole.
   open: [{ name: "open", at: (s) => `${s}/episodes`, whole: true }],

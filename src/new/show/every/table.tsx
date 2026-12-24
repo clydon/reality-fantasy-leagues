@@ -5,19 +5,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown } from "lucide-react";
 import { isPoints, numberOf, topOf, type Person, type Stat } from "@/lib/stats/every";
-import { useNav } from "../../nav";
-import { paths } from "../../routes";
+import { openFace } from "../../face/open";
 import { FitName } from "../../ui/fit-line";
 import { useRanks } from "./home";
 import { Pic, SubBar, press, useGlide, useSeat, type Ctx } from "./pieces";
-import { Picker } from "./stat";
+import { AFTER, Picker } from "./stat";
 
 const COL = 72;
 const NAMES = 116;
 
 export function TablePage({ ctx }: { ctx: Ctx }) {
   const { book, seasonId } = ctx;
-  const nav = useNav();
   const ranks = useRanks(ctx);
   const parts = useMemo(() => book.parts.map((p) => ({ ...p, stats: p.stats.filter((s) => s.unit !== "faces" && p.id !== "waysOut" && (ranks.get(s.key)?.length ?? 0) > 0) })).filter((p) => p.stats.length), [book, ranks]);
   const cols = parts.flatMap((p) => p.stats);
@@ -53,7 +51,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
           <ChevronDown className="size-5" aria-hidden />
         </span>
       </button>
-      {picking && <Picker ctx={ctx} on={by.key} title="Sort by" parts={parts} onClose={() => setPicking(false)} onStat={(sort) => setSeat({ sort })} onPerson={(name) => nav.push(paths.person(seasonId, name))} />}
+      {picking && <Picker ctx={ctx} on={by.key} title="Sort by" parts={parts} onClose={() => setPicking(false)} onStat={(sort) => setSeat({ sort })} onPerson={(name) => setTimeout(() => openFace(seasonId, name), AFTER)} />}
       <div ref={box} data-table-scroll tabIndex={-1} className="min-h-0 flex-1 overflow-auto overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <table className="border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
@@ -83,7 +81,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
             {rows.map((p) => (
               <tr key={p.name} data-table-row={p.name}>
                 <th scope="row" className="sticky left-0 z-10 border-b border-border bg-background p-0 text-left shadow-[1px_0_0_var(--border)]" style={{ minWidth: NAMES, maxWidth: NAMES }}>
-                  <button type="button" onClick={() => nav.open(paths.person(seasonId, p.name))} className="nd-press flex h-11 w-full items-center gap-2 pl-4 pr-1">
+                  <button type="button" onClick={() => openFace(seasonId, p.name)} className="nd-press flex h-11 w-full items-center gap-2 pl-4 pr-1">
                     <Pic p={p} size={28} gone={p.grey} />
                     <span className="min-w-0 flex-1 text-left text-detail font-semibold">
                       <FitName px={13} least={10}>{p.first}</FitName>
@@ -102,7 +100,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
                         data-table-cell={`${p.name}:${s.key}`}
                         tabIndex={-1}
                         aria-label={`${p.first}, ${s.label}: ${r ? numberOf(s, r) : "none"}`}
-                        onClick={() => nav.open(paths.stat(seasonId, s.key, { who: p.name, sheet: true, ...(isPoints(s) ? { by: "episode" as const } : {}) }))}
+                        onClick={() => openFace(seasonId, p.name, isPoints(s) ? { game: s.key.slice("points:".length) } : { stat: s.key })}
                         className={`type-num flex h-full w-full items-center justify-end px-2 text-row ${r ? (lead ? "" : "font-normal text-foreground/70") : "text-muted-foreground/50"} ${lead ? "bg-secondary" : ""}`}
                       >
                         {r ? (s.unit === "share" ? `${r.v}/${r.tries}` : numberOf(s, r)) : "·"}

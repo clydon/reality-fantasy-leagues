@@ -229,7 +229,7 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     check(["Eric Macksoud", "Danny Kilby", "Devin Way", OUT6].every((x) => cards6.includes(x)), "who is it about: everyone with a result has a card", cards6.join());
     await shot(j.page, "wrong-who");
     await j.page.locator('[data-everyone] [data-person="Eric Macksoud"]').click();
-    await j.page.locator('[data-record-night="Eric Macksoud"] [data-moment]', { hasText: /reward/i }).first().click();
+    await j.page.locator('[data-face-card="Eric Macksoud"] [data-moment]', { hasText: /reward/i }).first().click();
     await j.page.locator('[data-moment-sheet="main"] [data-pages]').waitFor({ timeout: 20000 });
     await j.page.locator('[data-moment-sheet="main"]', { hasText: /1 source/ }).waitFor({ timeout: 20000 }).catch(() => {});
     const whatText = await j.page.locator('[role="dialog"]', { has: j.page.locator("[data-moment-sheet]") }).last().innerText();
@@ -406,8 +406,8 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await shot(j.page, "story-1-source");
     await j.page.locator("[data-story-flag='6']").click();
     // Where the results are: Episode 6 on the Episodes tab, his night open.
-    await j.page.locator('[data-record-night="Danny Kilby"] [data-moment]').first().waitFor({ timeout: 30000 });
-    const danny6 = await j.page.locator('[data-record-night="Danny Kilby"]').innerText();
+    await j.page.locator('[data-face-card="Danny Kilby"] [data-moment]').first().waitFor({ timeout: 30000 });
+    const danny6 = await j.page.locator('[data-face-card="Danny Kilby"]').innerText();
     check(/page=ep6/.test(j.page.url()) && danny6.toLowerCase().includes("immunity") && /Not right\? Tap it/i.test(danny6), "its flag opens Danny's results on Episode 6, to tap the one that's wrong", danny6);
     await shot(j.page, "story-flag");
 

@@ -2,12 +2,11 @@
 
 import { called as firstName } from "@/lib/game/cast-name.js";
 import { useMemo, useState, type ReactNode } from "react";
-import type { CastStat } from "@/lib/game/cast-stats";
-import type { SeasonStats } from "@/lib/server/season-stats";
 import { shown, sortRows, valueOf, type TableCol, type TableRow } from "@/lib/stats/table";
 import { useSeasonStats } from "../data";
 import { Face } from "../show/parts";
-import { Sheet } from "../ui/sheet";
+import { WhoMark } from "../face/card";
+import { SeasonFace } from "../face/season-face";
 import { FitName } from "../ui/fit-line";
 import { PickStatsSwitch } from "./pick-list";
 import { spanWords, StatTable, type Span } from "./stat-table";
@@ -87,6 +86,9 @@ export function ShowPick({
   const [span, setSpan] = useState<Span>(null);
   const ranged = useSeasonStats(seasonId, couchId, span, !!span);
   const [opened, setOpened] = useState<string | null>(null);
+  // Whose card it was last: drawn while it slides away.
+  const [last, setLast] = useState<string | null>(null);
+  if (opened && opened !== last) setLast(opened);
   const t = (span ? ranged.data : null) ?? d;
   const byName = useMemo(() => new Map((t?.table.rows ?? []).map((r) => [r.name.toLowerCase(), r])), [t]);
   if (!lead || !d || !t || !d.table.rows.length) return <>{plates}</>;
@@ -109,7 +111,8 @@ export function ShowPick({
   const keyOf = (c: ShowChoice) => (game ? c.id : c.name);
   const choiceOf = (key: string) => choices.find((c) => c.id === key || c.name.toLowerCase() === key.toLowerCase()) ?? null;
   const pickedName = choices.find((c) => picked.has(c.id))?.name ?? null;
-  const person = opened ? (d.cast.find((c) => c.name === opened) ?? null) : null;
+  const person = opened ? (choices.find((c) => c.name === opened) ?? d.cast.find((c) => c.name === opened) ?? null) : null;
+  const shownOf = choices.find((c) => c.name === last) ?? d.cast.find((c) => c.name === last) ?? null;
   const personChoice = person ? (choices.find((c) => c.name === person.name) ?? null) : null;
   return (
     <div data-show-pick>
@@ -132,25 +135,27 @@ export function ShowPick({
               const on = picked.has(c.id);
               const v = c.why ? null : valueOf(lead, rowOf(c));
               return (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-pick={c.id}
-                  data-answer-face={c.id}
-                  data-answer-name={c.name}
-                  disabled={!!c.why}
-                  onClick={() => onTap(c.id)}
-                  aria-pressed={on}
-                  aria-label={`${c.name}, ${shown(lead, v)} ${lead.label.toLowerCase()}`}
-                  className={`nd-press grid justify-items-center gap-1 rounded-[12px] px-1 pb-2.5 pt-2 text-center ${c.why ? "opacity-40" : ""} ${on ? "chosen" : ""}`}
-                >
-                  <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
-                  <b className="min-w-0 max-w-full text-[13.5px] font-bold">
-                    <FitName px={13.5}>{firstName(c.name)}</FitName>
-                  </b>
-                  {c.owner && <small data-pick-owner className={`-mt-1 max-w-full truncate text-[11.5px] font-semibold ${c.owner === "Yours" ? "text-foreground" : "text-muted-foreground"}`}>{c.owner}</small>}
-                  <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? (noStats ? "" : capOf(lead, v, shown)))}</small>
-                </button>
+                <div key={c.id} className="relative min-w-0">
+                  <button
+                    type="button"
+                    data-pick={c.id}
+                    data-answer-face={c.id}
+                    data-answer-name={c.name}
+                    disabled={!!c.why}
+                    onClick={() => onTap(c.id)}
+                    aria-pressed={on}
+                    aria-label={`${c.name}, ${shown(lead, v)} ${lead.label.toLowerCase()}`}
+                    className={`w-full nd-press grid justify-items-center gap-1 rounded-[12px] px-1 pb-2.5 pt-2 text-center ${c.why ? "opacity-40" : ""} ${on ? "chosen" : ""}`}
+                  >
+                    <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
+                    <b className="min-w-0 max-w-full text-[13.5px] font-bold">
+                      <FitName px={13.5}>{firstName(c.name)}</FitName>
+                    </b>
+                    {c.owner && <small data-pick-owner className={`-mt-1 max-w-full truncate text-[11.5px] font-semibold ${c.owner === "Yours" ? "text-foreground" : "text-muted-foreground"}`}>{c.owner}</small>}
+                    <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? (noStats ? "" : capOf(lead, v, shown)))}</small>
+                  </button>
+                  <WhoMark name={firstName(c.name)} onOpen={() => setOpened(c.name)} />
+                </div>
               );
             })}
           </div>
@@ -197,92 +202,19 @@ export function ShowPick({
           />
         </div>
       )}
-      <PersonSheet
-        d={t}
-        c={person}
-        lead={lead}
+      <SeasonFace
+        seasonId={seasonId}
+        who={shownOf ? { name: shownOf.name, photo: shownOf.photo } : null}
         open={!!person}
-        onClose={() => setOpened(null)}
-        foot={
-          personChoice && !personChoice.why ? (
-            <div data-person-foot className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">
-                <b className="type-caption name-gap block text-[20px]">{picked.has(personChoice.id) ? "Picked" : `${verb} ${firstName(personChoice.name)}`}</b>
-                <span className="block truncate text-detail text-muted-foreground">{pickName}</span>
-              </span>
-              <button
-                type="button"
-                data-person-pick
-                onClick={() => {
-                  if (!picked.has(personChoice.id)) onTap(personChoice.id);
-                  setOpened(null);
-                }}
-                className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground"
-              >
-                {picked.has(personChoice.id) ? "Back" : `${verb} ${firstName(personChoice.name)}`}
-              </button>
-            </div>
-          ) : null
+        onOpenChange={(o) => !o && setOpened(null)}
+        choose={
+          personChoice
+            ? personChoice.why
+              ? { label: personChoice.why, note: pickName, off: true }
+              : { label: picked.has(personChoice.id) ? (verb === "Answer" ? "Your answer" : "Your pick") : `${verb} ${firstName(personChoice.name)}`, note: pickName, off: picked.has(personChoice.id), onChoose: () => (onTap(personChoice.id), setOpened(null)) }
+            : undefined
         }
       />
     </div>
-  );
-}
-
-/** A castaway from a pick (the mock's t-person): who, each episode's moments, their number with its rank, the pick at the foot. */
-export function PersonSheet({ d, c, lead, open, onClose, foot, back = "Your pick" }: { d: SeasonStats; c: CastStat | null; lead: TableCol; open: boolean; onClose: () => void; foot: ReactNode; back?: string }) {
-  const names = d.table.names ?? {};
-  const row = c ? d.table.rows.find((r) => r.name === c.name) : null;
-  const ranked = row ? sortRows(d.table.rows.filter((r) => !r.left), null, lead) : [];
-  const at = row ? ranked.find((x) => x.row.name === row.name) : null;
-  const eps = Array.from({ length: d.through }, (_, i) => i + 1).filter((n) => !c?.out || n <= c.out);
-  return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={c?.name ?? ""} back={{ label: back, onClick: onClose }} foot={foot}>
-      {c && (
-        <div data-person-sheet={c.name} className="pb-4">
-          <div className="flex items-end gap-3.5">
-            <Face src={c.photo} name={c.first} className="h-[120px] w-[104px] flex-none rounded-[6px] bg-secondary" />
-            <div className="min-w-0 pb-1 text-[14.5px]">
-              {c.group && <span className="block">{c.group}</span>}
-              <b className="mt-1.5 block font-bold">{c.out ? `Out Ep ${c.out}` : "Still in"}</b>
-            </div>
-          </div>
-          <section className="pt-6">
-            <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
-              <span>Each episode</span>
-              <em className="text-detail font-semibold normal-case not-italic tracking-normal">through Ep {d.through}</em>
-            </h3>
-            {/* An episode a line, what they did in the rulebook's full words (docs/PLAN-watch-along-split.md W7: a show's words are
-                anything, so never its short names). */}
-            <ul className="mt-2" data-person-episodes>
-              {eps.slice(-10).map((n) => {
-                const what = c.events.filter((e) => e[0] === n).map((e) => names[e[1]]?.label ?? e[1]);
-                return (
-                  <li key={n} className="grid grid-cols-[44px_1fr] items-baseline gap-2 border-t border-border py-2 first:border-t-0">
-                    <small className="type-num text-detail text-muted-foreground">Ep {n}</small>
-                    <span className={`text-body-small leading-snug ${what.length ? "" : "text-muted-foreground"}`}>{what.length ? [...new Set(what)].join(" · ") : "Nothing counted"}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-          {row && (
-            <section className="pt-6">
-              <h3 className="flex items-baseline justify-between type-label text-muted-foreground">
-                <span>Their number</span>
-                <em className="text-detail font-semibold normal-case not-italic tracking-normal">of {ranked.length} still in</em>
-              </h3>
-              <div className="mt-1.5 flex min-h-12 items-center justify-between border-b border-border">
-                <span className="text-row">{lead.label}</span>
-                <span className="text-right">
-                  <b className="type-num block text-num">{shown(lead, valueOf(lead, row))}</b>
-                  {at?.rank && <small className="block text-detail text-muted-foreground">{at.rank === 1 ? (lead.better === "lower" ? "the fewest" : "the most") : `${at.rank} of ${ranked.length}`}</small>}
-                </span>
-              </div>
-            </section>
-          )}
-        </div>
-      )}
-    </Sheet>
   );
 }
