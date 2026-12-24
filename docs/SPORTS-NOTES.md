@@ -128,6 +128,8 @@ still can't start a sports game.
   still to play. Never cut only what's "being played": the watched game itself is final live for anyone far enough behind. Cut at
   `at` (final.ts gameAt over the kept plays: the sport's own walk); who may ask is moment-read.ts momentMarkOf. A live game without its
   plays can't be cut, so it's left out, never told whole.
+- **A final isn't ESPN's last word.** Counts are mended for an hour or so after it (a block, a rebound), and the NFL's midweek. The hourly job reads a final again about 30 and 90 minutes after it was seen over when
+  somebody plays on it, then a day on, then before that season's next game (finals.ts). A golf, race or tennis event waits its day: dozens of calls each.
 - **ESPN can refuse the server and answer a phone** (2026-12-21): espn-fetch.ts, lib/sports/direct.ts, HOSTING.md. A new read of a game
   on the phone goes through direct.ts `espn`, never a bare fetch.
 - **A player's roster news is on the face** (CastFace.hurt, a code): say it with lineup-words.ts hurtWord. His projection is already gone
