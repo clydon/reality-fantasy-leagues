@@ -19,7 +19,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src"),
 const { buildDemoState } = jiti("../../src/lib/game/demo-season-builder.ts");
 const { gameView } = jiti("../../src/lib/game/game-view.ts");
 const { scoringPage } = jiti("../../src/lib/game/scoring-page.ts");
-const { applyPoints, effectOf, standingsOf } = jiti("../../src/lib/game/scoring-sets.ts");
+const { applyPoints, effectOf, pointChanges, standingsOf } = jiti("../../src/lib/game/scoring-sets.ts");
 const { pointGroups } = jiti("../../src/lib/game/formats/rulebook-describe.js");
 const S = jiti("../../src/lib/game/state-logic.js");
 const { launch } = require("./browser");
@@ -215,7 +215,13 @@ async function main() {
   const mom = { id: "00000000-0000-4000-8000-000000000001", name: "Mom rules", base: "nominus", by: "You", mine: true, points: { rewardWin: 1.5, idolFound: 5 } };
   const alex = { id: "00000000-0000-4000-8000-000000000002", name: "Idols only", base: "clear", by: "Alex", mine: false, points: { idolFound: 4 } };
   const plus = '[data-points-step="0.5"]', minus = '[data-points-step="-0.5"]';
-  const was = (s, view, me) => ({ who: "Alex", at: new Date(Date.now() - 3600e3).toISOString(), things: [{ id: "idolFound", from: 3, to: 4 }, { id: "votedWithMajority", from: 0.5, to: 0 }], total: { was: 44, now: standingsOf(view).get(me)?.total } });
+  // Alex changed two of them from the show's: what it did is worked out, as the server would (game-points.ts lastChange).
+  const was = (s, view, me) => {
+    const before = JSON.parse(JSON.stringify(s));
+    applyPoints(before, { set: "show", points: {} }, null);
+    const old = S.spanView(S.GhostLogic.viewFor(before, me, null));
+    return { who: "Alex", at: new Date(Date.now() - 60e3).toISOString(), things: pointChanges(old, view), total: { was: standingsOf(old).get(me).total, now: standingsOf(view).get(me).total } };
+  };
   Object.assign(cases, {
     "run-open": [handed(s51, runs), "", "rewardWin"],
     "run-change": [handed(s51, runs), "", "rewardWin", [plus, plus]],
