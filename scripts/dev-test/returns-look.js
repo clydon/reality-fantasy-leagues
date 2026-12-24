@@ -3,6 +3,7 @@
 // voted out somewhere until they win their way back ("the Edge"). Everybody in them is made up, drawn faces and all.
 //
 //   node scripts/dev-test/returns-look.js [--shows=back,edge] [--pages=tonight,cast,...] [--out=.ui-atlas/returns] [--width=390] [--port=3171] [--keep] [--serve]
+//        [--root=<another checkout, for what it was before>]
 //
 // Alex has seen the night somebody comes back (Episode 6), Riley hasn't (5): every page drawn for both says what each may know. Heavy (the app and a browser):
 // through the turn queue. Writes <show>-<who>-<page>.png and .txt, and lists words over words (overlaps.js) and anything a page threw.
@@ -17,7 +18,7 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.
 const base = new URL(process.env.AUTH_DATABASE_URL || "postgres://none");
 if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(base.hostname)) throw new Error("a local server only");
 const dbAt = (db) => Object.assign(new URL(base.toString()), { pathname: `/${db}` }).toString();
-const NAME = "zt_returns_look";
+const NAME = arg("root") ? "zt_returns_was" : "zt_returns_look";
 process.env.AUTH_DATABASE_URL = dbAt(NAME);
 const PORT = Number(arg("port", "3171"));
 process.env.BASE = `http://127.0.0.1:${PORT}`;
@@ -105,7 +106,7 @@ async function main() {
     file.show.art = { poster: null, backdrop: null, logo: null };
     file.season.tv = { id: w.ids + 1, number: 1, episodeOrder: 9, premiereDate: day(3), endDate: day(59) };
     file.season.episodes = Array.from({ length: 9 }, (_, i) => ({ id: w.ids * 10 + i, season: 1, number: i + 1, type: "regular", name: ["First Night", "Loud", "Trust Me", "Everybody Knew", "Out of Road", "The Door Opens", "Seven", "Eight", "Nine"][i], airdate: day(3 + i * 7), airstamp: `${day(3 + i * 7)}T01:00:00Z`, runtime: 60 }));
-    file.rules.answer = { ...file.rules.answer, show: w.name, twists: [...(file.rules.answer.twists ?? []), w.twist] };
+    file.rules.answer = { ...file.rules.answer, show: w.name, twists: [...(file.rules.answer.twists ?? []), arg("root") ? JSON.parse(JSON.stringify({ ...w.twist, place: undefined })) : w.twist] };
     file.cast.answer.castaways = file.cast.answer.castaways.map((c) => ({ ...c, photoUrl: "" }));
     const put = await importSeason(file, { go: true });
     if (!put.kept) throw new Error(put.problems.join("; "));
@@ -130,7 +131,7 @@ async function main() {
     await q("UPDATE season_episodes SET air_at = now() + make_interval(days => (number - 7) * 7 + 3) WHERE season_id = $1", [sid]);
     await q("UPDATE show_seasons SET results_by = 'admin', status = 'airing' WHERE id = $1", [sid]);
     const put1 = (n, kind, name, method, type) =>
-      q(`INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, confidence, from_research, status, decided_at, created_at, sources) VALUES ($1, $2, false, $3, $4, $5, $6, 'high', false, 'accepted', clock_timestamp(), clock_timestamp(), '["https://example.com/a", "https://example.com/b"]'::jsonb)`, [sid, n, kind, name, method, type]);
+      q(`INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, method, event_type, confidence, from_research, status, decided_at, created_at, sources) VALUES ($1, $2, false, $3, $4, $5, $6, 'high', false, 'accepted', clock_timestamp(), clock_timestamp(), ARRAY['https://example.com/a', 'https://example.com/b'])`, [sid, n, kind, name, method, type]);
     for (let n = 1; n <= 6; n++) {
       for (const [what, i] of w.nights[n]) {
         if (what === "out") await put1(n, "elimination", CAST[i], V, "");

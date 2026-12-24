@@ -1315,6 +1315,23 @@ function Challenges({ r }: { r: SeasonReveal }) {
   );
 }
 
+/** One face the night turned on, a slide's own size (two or more: half each), with how it went for them on it and what's to say under their name. */
+function NightPlate({ c, two, tall = "max-h-[48dvh]", tag, data, children }: { c: { name: string; photo: string | null; tribe: { colour?: string | null } | null }; two: boolean; tall?: string; tag: ReactNode; data: Record<string, string>; children?: ReactNode }) {
+  return (
+    <div {...data} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+      <div className="relative">
+        <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : `aspect-square ${tall} text-[80px]`}`} />
+        {tag}
+      </div>
+      <div className="relative px-3 pb-3 pr-9 pt-2">
+        <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
+        {children}
+        <Wedge colour={c.tribe?.colour} wide />
+      </div>
+    </div>
+  );
+}
+
 /** Whoever came back into the game that night: their plate in colour, as who went home has theirs, and how long they were gone. */
 function BackCards({ r }: { r: SeasonReveal }) {
   const back = r.back!;
@@ -1324,18 +1341,10 @@ function BackCards({ r }: { r: SeasonReveal }) {
       <h2 className="type-caption mb-3 text-headline italic leading-[.95]">Back in the game</h2>
       <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
         {back.map((c) => (
-          <div key={c.id} data-back={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
-            <div className="relative">
-              <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[44dvh] text-[80px]"}`} />
-              <FateTag tone="good" big>Back</FateTag>
-            </div>
-            <div className="relative px-3 pb-3 pr-9 pt-2">
-              <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
-              <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
-              {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
-              <Wedge colour={c.tribe?.colour} wide />
-            </div>
-          </div>
+          <NightPlate key={c.id} c={c} two={two} tall="max-h-[44dvh]" data={{ "data-back": c.name }} tag={<FateTag tone="good" big>Back</FateTag>}>
+            <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
+            {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
+          </NightPlate>
         ))}
       </div>
     </div>
@@ -1423,21 +1432,21 @@ function VoteCards({ r }: { r: SeasonReveal }) {
   return (
     <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
       {r.out.map((c) => (
-        <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
-          <div className="relative">
-            <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
-            {/* Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag. */}
+        <NightPlate
+          key={c.id}
+          c={c}
+          two={two}
+          data={{ "data-out": c.name }}
+          tag={
+            // Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag.
             <span className={`type-caption absolute bottom-0 left-0 py-1.5 pl-3 pr-6 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
               {c.method ?? exitTag(c).word}
             </span>
-          </div>
-          <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
-            {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
-            {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
-            <Wedge colour={c.tribe?.colour} wide />
-          </div>
-        </div>
+          }
+        >
+          {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
+          {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
+        </NightPlate>
       ))}
     </div>
   );

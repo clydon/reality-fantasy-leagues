@@ -525,6 +525,21 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
   );
 }
 
+/** Somebody the night turned on, on a plate: their face, how it went for them, and the way to their card. */
+function PersonPlate({ c, tag, line, out, data, onOpen }: { c: { name: string; photo: string | null }; tag: ReactNode; line: string; out?: boolean; data: Record<string, string>; onOpen: () => void }) {
+  return (
+    <button type="button" {...data} onClick={onOpen} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
+      <Face src={c.photo} name={c.name} out={out} className="w-16 flex-none text-2xl" />
+      {tag}
+      <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
+        <b className="type-caption text-[19px]">{c.name}</b>
+        <small className="block text-detail text-plate-muted">{line}</small>
+      </span>
+      <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
+    </button>
+  );
+}
+
 /** A game's line on the episode page: it opens that game's table on the Games tab, on this episode (as Tonight's do). */
 export function GameLine({ l, href }: { l: GameNight; href: string }) {
   return (
@@ -588,27 +603,11 @@ function EpisodeBody({
       )}
       <div className="flex flex-col gap-2.5">
         {(e.back ?? []).map((c) => (
-          <button key={`back-${c.id}`} type="button" data-ep-back={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
-            <Face src={c.photo} name={c.name} className="w-16 flex-none text-2xl" />
-            <BackTag />
-            <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
-              <b className="type-caption text-[19px]">{c.name}</b>
-              <small className="block text-detail text-plate-muted">{c.left === e.number ? "Left and came back the same night" : `Back in the game, out since Ep ${c.left}`}</small>
-            </span>
-            <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
-          </button>
+          <PersonPlate key={`back-${c.id}`} data={{ "data-ep-back": c.name }} c={c} tag={<BackTag />} line={c.left === e.number ? "Left and came back the same night" : `Back in the game, out since Ep ${c.left}`} onOpen={() => open({ kind: "cast", name: c.name })} />
         ))}
+        {/* The finale (round e3o): a finalist by their place, the winner Won in the good colour; Out (red) only for a boot. */}
         {out.map((c) => (
-          <button key={c.id} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
-            <Face src={c.photo} name={c.name} out={c.knocked} className="w-16 flex-none text-2xl" />
-            {/* The finale (round e3o): a finalist by their place, the winner Won in the good colour; Out (red) only for a boot. */}
-            <ExitTag c={c} />
-            <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
-              <b className="type-caption text-[19px]">{c.name}</b>
-              <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
-            </span>
-            <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
-          </button>
+          <PersonPlate key={c.id} data={{ "data-door-cast": c.name }} c={c} out={c.knocked} tag={<ExitTag c={c} />} line={[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")} onOpen={() => open({ kind: "cast", name: c.name })} />
         ))}
         {out.length === 0 && <p className="text-row text-muted-foreground">Nobody went home this episode.</p>}
       </div>
