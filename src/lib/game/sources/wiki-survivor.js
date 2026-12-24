@@ -6,7 +6,7 @@
 //
 // Each season page has the same two tables, laid out a little differently:
 //   the episode guide   a row an episode: who won the reward (and who they took along), who won immunity, who went on a
-//                       journey (not read: the column mixes journeys with exile and visits), who went home
+//                       journey or was sent to Exile (where a column is for one of them alone), who went home
 //   the voting history  a column a vote, a row a voter: who each person voted for
 //
 // `read` answers what those two tables settle for one episode: who left and how, who was at Tribal, votes for and against
@@ -53,7 +53,8 @@ function namesIn(text, people, called = {}) {
 /** The grid whose head has every one of `marks` somewhere in its first rows. */
 const gridWith = (grids, marks) => grids.find((g) => marks.every((m) => g.slice(0, 8).some((row) => row.some((c) => c && m.test(c.text)))));
 
-/** The episode guide's rows for one episode: { reward, immunity, journey, out } as the cells' words. */
+/** The episode guide's rows for one episode: { reward, immunity, journey, exile, out } as the cells' words. A column of journeys or of exile is read only
+ *  where it's that alone (null: there's none, or one for both). */
 function guideFor(grid, episode) {
   if (!grid) return null;
   // The head can be two rows deep: a column's name is every head cell above it.
@@ -65,7 +66,7 @@ function guideFor(grid, episode) {
     for (let c = 0; c < width; c++) if (re.test(name(c)) && !(not && not.test(name(c)))) return c;
     return -1;
   };
-  const cols = { reward: col(/reward/), immunity: col(/immunity/), journey: col(/journey/), out: col(/eliminated.*player|eliminated/, /tribe$/), finish: col(/finish/) };
+  const cols = { reward: col(/reward/), immunity: col(/immunity/), journey: col(/journey/, /exil/), exile: col(/exil/, /journey/), out: col(/eliminated.*player|eliminated/, /tribe$/), finish: col(/finish/) };
   // Wikipedia splits Eliminated into Tribe and Player: the player's is the last column under it.
   for (let c = 0; c < width; c++) if (/eliminated/.test(name(c)) && /player/.test(name(c))) cols.out = c;
   const rows = grid.slice(head).filter((r) => r[0] && r[0].text === String(episode));
@@ -77,7 +78,7 @@ function guideFor(grid, episode) {
     const cell = cols.out < 0 ? null : r[cols.out];
     if (cell && !went.some((w) => w.cell === cell)) went.push({ cell, text: cell.text, finish: cols.finish < 0 || !r[cols.finish] ? '' : r[cols.finish].text });
   }
-  return { reward: take(cols.reward), immunity: take(cols.immunity), out: went.map((w) => w.text), went };
+  return { reward: take(cols.reward), immunity: take(cols.immunity), journey: cols.journey < 0 ? null : take(cols.journey), exile: cols.exile < 0 ? null : take(cols.exile), out: went.map((w) => w.text), went };
 }
 
 /** The voting history for one episode: its votes in order, each { out, count, cast: Map(voter name → [words]) }. */
@@ -159,6 +160,7 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
     return lists.some((n) => n.length > 1 && n.includes(name)) ? undefined : 'no';
   };
   const cameAlong = (cells, name) => cells.some((t) => namesIn((/\[([^\]]*)\]/.exec(t) || [])[1] || '', people, called).includes(name));
+  const named = (cells) => cells.flatMap((t) => namesIn(t, people, called));
   const outNames = uniq(g.out.flatMap((t) => namesIn(t, people, called)));
   const repeats = [];
   const unmatched = [];
@@ -181,13 +183,15 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
     const myVote = votes.find((v) => namesIn(v.out, people, called).includes(name));
     const all = {
       leftTheGame: yes(left),
-      exitMethod: left ? exitOf(`${mine ? `${mine.finish} ${mine.text}` : ''} ${myVote ? myVote.count : ''}`, exitMethods) : null,
+      exitMethod: left ? exitOf(`${mine ? `${mine.finish} ${mine.text}` : ''} ${myVote ? myVote.count : ''}`, exitMethods) || undefined : null,
       attendedTribal: anyVote && there !== undefined ? yes(there) : undefined,
       votesReceived: anyVote && there !== undefined ? (there ? against : null) : undefined,
       votedFor: anyVote ? targets[0] || null : undefined,
       wonIndividualImmunity: wonAlone(g.immunity, name),
       wonIndividualReward: wonAlone(g.reward, name),
       chosenForReward: yes(cameAlong(g.reward, name)),
+      wentOnJourney: g.journey ? yes(named(g.journey).includes(name)) : undefined,
+      exiled: g.exile ? yes(named(g.exile).includes(name)) : undefined,
     };
     return { name, ...Object.fromEntries(Object.entries(all).filter(([k, v]) => has.has(k) && v !== undefined)) };
   });
@@ -209,12 +213,20 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
 
 const api = (host, path, title) => `https://${host}${path}?action=parse&page=${encodeURIComponent(title)}&prop=text&format=json&formatversion=2&redirects=1&disableeditsection=1&disablelimitreport=1`;
 
+// Seasons 1 to 40 go by a name, and so do their pages on both wikis; from 41 on, by the number.
+const NAMED = [
+  'Borneo', 'The Australian Outback', 'Africa', 'Marquesas', 'Thailand', 'The Amazon', 'Pearl Islands', 'All-Stars', 'Vanuatu', 'Palau',
+  'Guatemala', 'Panama', 'Cook Islands', 'Fiji', 'China', 'Micronesia', 'Gabon', 'Tocantins', 'Samoa', 'Heroes vs. Villains',
+  'Nicaragua', 'Redemption Island', 'South Pacific', 'One World', 'Philippines', 'Caramoan', 'Blood vs. Water', 'Cagayan', 'San Juan del Sur', 'Worlds Apart',
+  'Cambodia', 'Kaoh Rong', 'Millennials vs. Gen X', 'Game Changers', 'Heroes vs. Healers vs. Hustlers', 'Ghost Island', 'David vs. Goliath', 'Edge of Extinction', 'Island of the Idols', 'Winners at War',
+];
+const titleOf = (season) => (season >= 41 ? `Survivor ${season}` : NAMED[season - 1] ? `Survivor: ${NAMED[season - 1]}` : null);
+
 const wikipedia = {
   id: 'wikipedia',
   name: 'Wikipedia',
   credit: "Wikipedia (en.wikipedia.org), its text under CC BY-SA 4.0: read through its API",
-  // Seasons titled by their number: 41 on. An earlier season's page has a name of its own.
-  shows: [{ name: /^survivor$/i, title: (season) => (season >= 41 ? `Survivor ${season}` : null) }],
+  shows: [{ name: /^survivor$/i, title: titleOf }],
   pages: ({ show, season }) => (show.title(season) ? [{ url: `https://en.wikipedia.org/wiki/${show.title(season).replace(/ /g, '_')}`, what: "the season's page: each episode's challenge winners, who went home, and the voting history" }] : []),
   feed: {
     tables: ({ show, season }) => (show.title(season) ? [{ name: 'page', url: api('en.wikipedia.org', '/w/api.php', show.title(season)) }] : []),
@@ -226,7 +238,7 @@ const fandom = {
   id: 'survivor-wiki',
   name: 'Survivor Wiki',
   credit: 'Survivor Wiki (survivor.fandom.com), its text under CC BY-SA: read through its API',
-  shows: [{ name: /^survivor$/i, title: (season) => (season >= 41 ? `Survivor ${season}` : null) }],
+  shows: [{ name: /^survivor$/i, title: titleOf }],
   // No page for ChatGPT: the wiki turns its reader away (tried 2026-12-14).
   feed: {
     tables: ({ show, season }) => (show.title(season) ? [{ name: 'page', url: api('survivor.fandom.com', '/api.php', show.title(season)) }] : []),
@@ -234,4 +246,11 @@ const fandom = {
   },
 };
 
-module.exports = { wikipedia, fandom, read, namesIn, guideFor, votesFor, exitOf };
+/** Whether a season's episode guide has a column for people sent to Exile: a season that had one. */
+function hasExile(page) {
+  const html = page && page.parse ? page.parse.text : '';
+  const guide = gridWith(gridsIn(typeof html === 'string' ? html : (html && html['*']) || ''), [/immunity/i, /reward/i, /eliminated/i]);
+  return !!guide && guide.slice(0, 2).some((row) => row.some((c) => c && /^exile/i.test(c.text)));
+}
+
+module.exports = { wikipedia, fandom, NAMED, hasExile, read, namesIn, guideFor, votesFor, exitOf };

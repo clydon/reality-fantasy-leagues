@@ -193,6 +193,15 @@ export interface Read {
   results: { n: number; by: Record<string, number>; agreed: number }[];
 }
 
+interface Asking {
+  castNames: string[];
+  format: { exitMethods?: string[]; research?: Partial<AskedNow>; data?: { exitMethods?: string[]; research?: Partial<AskedNow> } };
+}
+const askedNow = (ctx: Asking): AskedNow => {
+  const d = ctx.format.data ?? ctx.format;
+  return { people: ctx.castNames, checklist: d.research?.checklist ?? [], episodeFields: d.research?.episodeFields ?? [], exitMethods: d.exitMethods ?? [] };
+};
+
 const NOTES = new Set(["name", "sources", "confidence", "notableTwist"]);
 const same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
 const saidOf = (f: { kind: string; castawayName: string; method?: string | null; eventType?: string | null; units?: number | null }): Said => ({ kind: f.kind, name: f.castawayName, method: f.method ?? "", eventType: f.eventType ?? "", units: f.units ?? null });
@@ -205,7 +214,15 @@ const saidOf = (f: { kind: string; castawayName: string; method?: string | null;
  * A moment the rulebook leaves to the couch ("the league says": a bake that collapsed, somebody in tears) is one recaps mention by chance, so
  * where only one reader has it nobody's sent to look again: it's left as not known, and a couch that saw it says so.
  */
-export async function readAnswers(file: SeasonFile, answers: Map<number, Partial<Record<Reader, Compact>>>): Promise<Read> {
+export type Given = Partial<Record<Reader, Compact>>;
+/** What a season's questions are at one episode, for answers made by program as it's reached (who's in one follows from who left before it). */
+export interface AskedNow {
+  people: string[];
+  checklist: { key: string; type?: string }[];
+  episodeFields: { key: string }[];
+  exitMethods: string[];
+}
+export async function readAnswers(file: SeasonFile, answers: Map<number, Given> | ((n: number, asked: AskedNow) => Given | null), from: string[] = []): Promise<Read> {
   const out: Read = { file: structuredClone(file), open: [], problems: [], dropped: [], small: 0, results: [] };
   return inOneTx(async (db) => {
     const at = await layDown(db, { ...file, episodes: [] });
@@ -220,14 +237,15 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
     let halted = false;
     const couchSays = new Set(((rb[0]?.blocks?.customMoments ?? []) as { id: string; answeredBy?: string }[]).filter((m) => m.answeredBy === "league").map((m) => m.id));
     for (const n of airedIn(file)) {
-      const given = answers.get(n);
       const had = file.episodes.find((e) => e.n === n);
+      const own = typeof answers === "function" ? await resolveSeasonResearchContext(pool, at.slug, at.number, n) : null;
+      const given = typeof answers === "function" ? answers(n, askedNow(own as unknown as Asking)) : answers.get(n);
       if (!given?.a || !given?.b) {
         if (had?.readers.length) await putEpisode(db, at, had, file.made);
         else out.problems.push(`Episode ${n}: ${!given?.a && !given?.b ? "nobody has answered" : `reader ${given.a ? "b" : "a"} hasn't answered`}`);
         continue;
       }
-      const ctx = await resolveSeasonResearchContext(pool, at.slug, at.number, n);
+      const ctx = own ?? (await resolveSeasonResearchContext(pool, at.slug, at.number, n));
       const skeleton = pasteSkeleton(ctx, []) as Full;
       const full: Partial<Record<Reader, Full>> = {};
       const said = async (by: Reader): Promise<Said[]> => {
@@ -315,7 +333,7 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
         const agreed = new Set(held.agreed.map((x) => saidKey(x)));
         for (const s of held.alone) if (s.by === "c" && !agreed.has(saidKey(s))) out.problems.push(`Episode ${n}: the third reader says something neither of the first two did: ${s.name}, ${s.eventType || s.method || s.kind}`);
       }
-      const e = { n, recap: had?.recap ?? null, readers: READERS.filter((by) => full[by]).map((by) => ({ by, answer: full[by]! })) };
+      const e = { n, recap: had?.recap ?? null, readers: READERS.filter((by) => full[by]).map((by) => ({ by, answer: full[by]!, ...(from.length ? { from } : {}) })) };
       await putEpisode(db, at, e, file.made);
       out.file.episodes = [...out.file.episodes.filter((x) => x.n !== n), e].sort((p, q) => p.n - q.n);
     }

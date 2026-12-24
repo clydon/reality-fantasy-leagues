@@ -28,10 +28,11 @@ test("which sources cover a show, and the page ChatGPT reads first", () => {
   assert.deepEqual(Sources.sourcesFor({ name: "Australian Survivor" }).map((s) => s.id), ["survivoR"]);
   assert.deepEqual(Sources.sourcesFor({ name: "Below Deck" }), []);
   assert.deepEqual(Sources.pagesFor({ name: "Survivor" }, { season: 51, episode: 10 }).map((p) => p.url), ["https://en.wikipedia.org/wiki/Survivor_51", "https://www.truedorktimes.com/s51/boxscores/e10.htm"]);
-  // a feed's files can depend on the season; a season its wiki titles another way has none
+  // a feed's files can depend on the season, which goes by its name before 41
   const wp = Sources.SOURCES.find((x) => x.id === "wikipedia");
   assert.match(Sources.tablesOf(wp, { show: Sources.covers(wp, { name: "Survivor" }), season: 51 })[0].url, /en\.wikipedia\.org\/w\/api\.php\?action=parse&page=Survivor%2051/);
-  assert.deepEqual(Sources.tablesOf(wp, { show: Sources.covers(wp, { name: "Survivor" }), season: 12 }), []);
+  assert.match(Sources.tablesOf(wp, { show: Sources.covers(wp, { name: "Survivor" }), season: 12 })[0].url, /page=Survivor%3A%20Panama&/);
+  assert.deepEqual(Sources.tablesOf(wp, { show: Sources.covers(wp, { name: "Survivor" }), season: 0 }), []);
   assert.equal(Sources.tablesOf(Sources.SOURCES[0], {}).length, 8);
   assert.deepEqual(Sources.pagesFor({ name: "The Traitors" }, { season: 5, episode: 2 }), []);
   for (const s of Sources.SOURCES) assert.ok(s.id && s.name && s.credit && s.shows.length, s.id);
@@ -136,7 +137,9 @@ for (const [id, page] of [["Wikipedia", wikipediaPage], ["the Survivor Wiki", fa
     }
     // the second council's vote kept beside the first
     assert.deepEqual(a.repeats.find((r) => r.name === "Devin Way"), { name: "Devin Way", key: "votedFor", value: "Carter Krull" });
-    assert.ok(a.unanswered.includes("foundAdvantage") && a.unanswered.includes("wentOnJourney"));
+    assert.ok(a.unanswered.includes("foundAdvantage"));
+    // Who went on a journey, where the guide has a column for that alone: nobody did in this one.
+    assert.ok(a.people.every((p) => p.wentOnJourney === "no"));
   });
 
   test(`${id}: the finale's row is there all season and isn't an answer; nor is an episode before its page says who went`, () => {

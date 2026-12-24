@@ -16,6 +16,8 @@
 //   node scripts/library.js try <name> [--go]                  what an import would add here; --go puts it in this local database
 //   node scripts/library.js set <name> [--called="5"] [--show="Love Island USA"]   what its network calls the season; what people call the show
 //   node scripts/library.js art <name>                         every wide picture of the show; then set <name> --backdrop=<one of them>
+//   node scripts/library.js survivor <n>                     a back season of Survivor whole, by program and with no reader (docs/PLAN-back-seasons.md);
+//                                                              what no source could say, by moment
 //   node scripts/library.js list                               every file, and how far it is
 //   node scripts/library.js front                              what the front page is made from (docs/FRONT-SHOWS.md): <library>/front/seasons.json, each
 //                                                              season's dates by its own episodes, and casts.json, who's in it with a photo each
@@ -180,6 +182,54 @@ const commands = {
     if (what !== "recaps") await make().questions(f, []);
     save(name, f);
     console.log(`${what} is in. Next: node scripts/library.js ask ${name}`);
+  },
+
+  /** A back season of Survivor from its own sources (scripts/survivor-season.js). Again as often as you like: what a reader found (answers/gaps.json) stays. */
+  async survivor() {
+    const n = Number(name);
+    if (!Number.isInteger(n) || n < 1) throw new Error("Which season: survivor 48");
+    const key = `survivor-${n}`;
+    const M = make();
+    if (!fs.existsSync(fileOf(key)) || process.argv.includes("--again")) save(key, { ...(await M.begin(114, n)), ...(fs.existsSync(fileOf(key)) ? { season: { ...(await M.begin(114, n)).season, art: load(key).season.art } } : {}) });
+    const { matchCredit } = server()(path.join(ROOT, "src/lib/game/show-art.ts"));
+    const gapsAt = path.join(dirOf(key), "answers", "gaps.json");
+    const out = await require("./survivor-season.js").build(load(key), n, {
+      make: M,
+      photo: (who, credits) => matchCredit(who, credits)?.photo ?? null,
+      gaps: fs.existsSync(gapsAt) ? json(gapsAt) : null,
+    });
+    fs.mkdirSync(path.join(dirOf(key), "answers"), { recursive: true });
+    fs.writeFileSync(path.join(dirOf(key), "answers", "how.json"), JSON.stringify({ shape: out.shape, how: out.how }));
+    const f = out.file;
+    // Hints for a person reviewing one answer: a tie voted on twice has more votes than voters, and somebody swapped and voted out the same night is on no
+    // tribe at its end. Said once, in counts; anything else is wrong. Never by name: what's printed may be read by somebody who hasn't watched.
+    const hint = /votes? counted against people|'s Tribal but was still on/;
+    const wrong = [...new Set(out.read.problems.filter((p) => !hint.test(p)).map((p) => p.replace(/, reader [ab]/, "")))];
+    const kinds = {};
+    for (const p of wrong) for (const k of [p.replace(/^(Episode \d+): .*?: /, "$1: ")]) kinds[k] = (kinds[k] ?? 0) + 1;
+    for (const [k, v] of Object.entries(kinds)) console.log(`  ! ${k}${v > 1 ? ` (${v} of them)` : ""}`);
+    for (const o of out.read.open) console.log(`  ! Episode ${o.n}: ${o.field} still open`);
+    const tally = {};
+    for (const h of out.how) tally[h.how] = (tally[h.how] ?? 0) + 1;
+    console.log(`Survivor ${n}: ${f.cast.answer.castaways.length} people, ${f.cast.answer.castaways.filter((c) => c.photoUrl).length} with a photo; ${f.episodes.length} episodes; ${out.read.results.reduce((m, x) => m + x.agreed, 0)} results`);
+    console.log(`  answers: ${Object.entries(tally).map(([k, v]) => `${v} ${k}`).join(", ")}`);
+    if (out.shape.comesBack) console.log(`  ${out.shape.comesBack} came back into the game: held until the app can say that (docs/SHOW-GAPS.md, row 1)`);
+    // What nobody could say, counted by question: a line each, and never a no.
+    const blank = {};
+    for (const h of out.how) if (["none", "split"].includes(h.how)) (blank[h.key] ??= new Set()).add(h.n);
+    f.unknown = [...f.unknown.filter((u) => !/^(Not known|Episode)/.test(u)), ...Object.entries(blank).map(([k, eps]) => `Not known: ${k}, in ${eps.size} episode${eps.size === 1 ? "" : "s"}`)];
+    // Write-ups the reader made in the same go.
+    const told = fs.existsSync(gapsAt) ? json(gapsAt) : null;
+    for (const w of told?.episodes ?? []) {
+      const e = f.episodes.find((x) => x.n === w.number);
+      if (e && w.summary) e.recap = { headline: w.headline || null, summary: w.summary };
+    }
+    save(key, f);
+    if (!told) {
+      const { ask } = await M.questions(f, ["recaps"]);
+      console.log(`  to one reader: ${write(key, "gaps.txt", require("./survivor-season.js").gapsQuestion(f, out.how, ask[0]?.text ?? ""))}, its answer to ${gapsAt}`);
+    }
+    if (wrong.length || out.read.open.length) process.exitCode = 1;
   },
 
   async read() {

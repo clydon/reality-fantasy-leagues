@@ -6,7 +6,7 @@ import { castProperties, type RulebookBlocks } from "@/lib/game/formats/rulebook
 import { hitOf } from "@/lib/game/listing";
 import { canonical, fileLabel, fileProblems, heldTogether, saidKey, type FileEpisode, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
 import { checklistKeys, researchFromPaste } from "@db/episode-research.js";
-import { ensureSeasonRulebook } from "@db/rulebooks.js";
+import { ensureSeasonRulebook, saveChain } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { listedSeason, makeShow, showForListing } from "../add-show";
 import type { SessionUser } from "../auth-helpers";
@@ -222,6 +222,13 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   } else {
     if (!(await db.query("SELECT rulebook_id FROM show_seasons WHERE id = $1", [seasonId])).rows[0].rulebook_id && show.set_up_at) await ensureSeasonRulebook(pool, seasonId);
     if (file.rules) await rulesDiffer(db, seasonId, file, r);
+    // An old season wasn't played as the show is today: its own rules, on a season this file makes and no other.
+    if (file.season.rules && added.season && show.set_up_at) {
+      const own = await ensureSeasonRulebook(pool, seasonId);
+      const saved = own?.row ? await saveChain(pool, own.row.id, { blocks: file.season.rules as unknown as RulebookBlocks }) : null;
+      if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? [{ message: "there's no rulebook to say it in" }]).map((p) => `How this season was played: ${p.message}`));
+      r.adds.push("How it was played that season");
+    } else if (file.season.rules && !added.season) r.leaves.push("How it was played that season, as it is here");
   }
 
   // ---- who's in it ----
@@ -394,7 +401,7 @@ export async function putEpisode(db: PoolClient, s: Laid, e: FileEpisode, made: 
       covers: fullCovers(run as unknown as Parameters<typeof fullCovers>[0], run.submitted),
       facts: await factsOfRun(s.seasonId, run),
       payload: run.submitted,
-      provenance: { via: "library", run: "full", reader: x.by, made },
+      provenance: { via: "library", run: "full", reader: x.by, made, ...(x.from?.length ? { from: x.from } : {}) },
     });
   }
 }
