@@ -167,7 +167,9 @@ async function build() {
   // The app's styles in one go, each sheet a page brings with it included.
   const read = (f) => fs.readFileSync(f, "utf8").replace(/^@import "(\..*\.css)";\s*$/gm, (_, f2) => read(path.join(path.dirname(f), f2)));
   const from = path.join(ROOT, "src", "app", "globals.css");
-  const css = require("postcss")([require("@tailwindcss/postcss")()]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${read(path.join(ROOT, "src", "new", "hub", "channels", "channels.css"))}`, { from, to: path.join(ROOT, "page-here.css") });
+  // (Tailwind looks for the classes in use where it's run: another checkout's have to be named, or what only it has comes out unstyled.)
+  const theirs = ROOT === HERE ? "" : `\n@source "${ROOT.replace(/\\/g, "/")}/src/**/*.{ts,tsx}";`;
+  const css = require("postcss")([require("@tailwindcss/postcss")()]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${read(path.join(ROOT, "src", "new", "hub", "channels", "channels.css"))}${theirs}`, { from, to: path.join(ROOT, "page-here.css") });
   return { js: (await js).outputFiles[0].text, css: (await css).css };
 }
 
