@@ -124,7 +124,11 @@ test("one word for each way a show of mine can stand, on its poster and in its l
   const says = (o) => ((c) => [c.head, c.tag])(the(make({ shows: [show("s", o)] }), "s"));
   assert.deepEqual(says({ seenThrough: 4 }), ["3 episodes to watch", "3 to watch"]);
   assert.deepEqual(says({ seenThrough: 0 }), ["7 episodes to watch", "7 to watch"]);
-  assert.equal(says({ seenThrough: 6 })[1], "1 to watch");
+  // One of them is news the day it's out and the day after; from then on it's one to watch, never how long it's been out.
+  const one = (days, hour) => says({ seenThrough: 6, latestAt: at(days, hour) });
+  assert.deepEqual(one(-6), ["1 episode to watch", "1 to watch"]);
+  assert.deepEqual([one(-1, 20)[0], one(-1, 9)[0], one(0, 9)[0]], ["New from last night", "New from yesterday", "New today"]);
+  assert.equal(says({ seenThrough: 6, latestAt: null })[0], "1 episode to watch", "nobody knows when it came out");
   assert.deepEqual(says({}), ["You’re up to date", "Sun 8 PM"], "more to come, and when");
   assert.deepEqual(says({ upNext: null, episodeCount: null }), ["You’re up to date", "Up to date"], "more to come, nobody knows when");
   assert.deepEqual(says({ ...over, games: [game()], finishedAt: at(-2) }), ["You finished it", "Finished"], "the last one's out, and I've seen it");
