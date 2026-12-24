@@ -333,6 +333,21 @@ test("what never leaves the database (a made-up couch, rolled back)", { skip: !L
         for (const x of [half, total, bet]) await play(couchId, { sam: sheet({ a: "aA", b: "bB", c: "cA" }) }, { questions: [EACH], ...x });
         assert.equal(counts(await table("me"), "sam"), undefined, "nothing to say of him");
       }));
+    await t.test("what Home says of a week's picks: how many are mine and who else has any, never what they took; not one who keeps the league to themselves, nor a week that's over", () =>
+      trying(async () => {
+        const { picksIn } = jiti("../src/lib/server/sports/picks-in.ts");
+        const l = await play(couchId, { riley: sheet({ d: "dB" }), me: sheet({ d: "dA", e: "eA" }), sam: {} }, { questions: [EACH], episode: 16 });
+        const home = (who, o1 = {}) => picksIn(`zt_cp_${who}`, [{ leagueId: l, seasonId: season, couchId, span: { from: 16 }, on: { what: "Week 16" } }], new Set(o1.mine === false ? [] : [l]), new Set(o1.follows ?? []), { db: c, now: o1.now ?? at(THURSDAY) });
+        const [me] = await home("me");
+        assert.deepEqual([me.league, me.label, me.mine, me.in, me.of, me.few, me.who, me.last], [LEAGUE, "Week 16", true, 2, 3, undefined, ["zt_cp_riley"], "2026-12-27T18:00:00.000Z"]);
+        assert.ok(!/"d[AB]"|"eA"/.test(JSON.stringify(me)), "a side never leaves");
+        const [sam] = await home("sam");
+        assert.deepEqual([sam.in, [...sam.who].sort()], [0, ["zt_cp_me", "zt_cp_riley"]], "in it with none: who has");
+        assert.deepEqual([(await home("sam", { mine: false })).length, (await home("sam", { mine: false, follows: [LEAGUE] }))[0].mine], [0, false], "one I'm not in only where the league's mine");
+        await c.query("INSERT INTO show_follows (user_id, season_id, following, private) VALUES ('zt_cp_riley', $1, true, true) ON CONFLICT (user_id, season_id) DO UPDATE SET private = true", [season]);
+        assert.deepEqual([(await home("me"))[0].who, (await home("riley"))[0].in], [[], 1], "her own are still hers");
+        assert.deepEqual(await home("me", { now: at("2026-12-28T06:00:00Z") }), [], "its last game's over");
+      }));
     await t.test("anybody who isn't on the couch gets nothing", async () => {
       assert.equal(await table("out"), null);
       assert.equal(await week("out"), undefined);

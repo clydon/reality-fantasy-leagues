@@ -65,6 +65,7 @@ test("a day everybody knows: what a pick is, who else has picked, then how many 
   assert.equal(says({ mine: 2, others: ["Riley"] }), "You’ve picked 2 of 5. Riley has picked.");
   assert.equal(says({ mine: 5, others: ["Riley"] }), "All 5 picked. Change one until it starts.");
   assert.equal(says({ open: 0, mine: 5 }), null, "all of them begun: the rows say the rest");
+  assert.equal(says({ games: 1, open: 1, mine: 1, others: ["Riley"] }), "You’ve picked it. Change it until it starts. Riley has picked.", "a night with one game is never \"All 1\"");
 });
 
 test("a league nobody's ever made the list of: what's due by the phone's own", () => {
@@ -277,6 +278,18 @@ test("Start a game opens on one of this turn's games, yours against a friend's f
   assert.equal(first(tonight, next), "tonight", "none of ours is left this week: whatever's on tonight, never next week's");
   assert.equal(first(g("a", ["DET", "MIN"], false), next), "next", "nothing left this week: the same order over the next");
   assert.equal(first(), null);
+});
+
+test("what's next to play on, for somebody here only for a sport: the next day with any to start, theirs first, or what's on once today has none left", () => {
+  const { nextUp } = jiti("../src/lib/sports/us-start.ts");
+  const g = (id, at, mine = false) => ({ id, at, mine });
+  const o = { day: (at) => at.slice(0, 10), today: "2026-12-27", yours: (x) => x.mine, most: 2 };
+  const said = (up, live) => ((x) => [x.games.map((y) => y.id).join(), x.first?.id ?? null, x.all, x.live])(nextUp(up, live, o));
+  const [one, late, monday] = [g("one", "2026-12-27T18:00"), g("late", "2026-12-27T21:25", true), g("monday", "2026-12-28T01:15")];
+  assert.deepEqual(said([one, g("two", "2026-12-27T18:00"), late, monday], []), ["late,one", "one", 3, false], "today's three, two of them, mine first; it's called by the first to start");
+  assert.deepEqual(said([late, monday], [one]), ["late", "late", 1, false], "one's on, but there's one to come today to pick");
+  assert.deepEqual(said([monday], [one, late]), ["late,one", "one", 2, true], "none left to start today: what's on");
+  assert.deepEqual([said([monday], []), said([], [])], [["monday", "monday", 1, false], ["", null, 0, false]]);
 });
 
 test("a day is the reader's own, across a clock change too", () => {
