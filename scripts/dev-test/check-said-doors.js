@@ -229,6 +229,13 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     check((await nextOf(min(41, 30))).reactions.some((x) => x.id === said.zqxwatch), "at 41:30 it has");
     const cals = await jordan("GET", `${S}/watch/5/calls?${C}&at=${min(20)}`);
     check(cals.status === 200 && (cals.json.next?.ms ?? null) === null, "its calls say no minute either", cals.json?.next);
+    // What's been written since they last asked (`heard`), whatever its minute: one they'd passed, never one further on.
+    const had = r.json.asOf;
+    const late = [await watch("riley", min(12), "text", "ztlate at twelve, sent just now"), await watch("riley", min(41), "text", "zqxwatch again, sent just now")];
+    const since = async (heard) => (await jordan("GET", `${S}/watch/5?${C}&at=${min(20)}&since=${min(19)}${heard ? `&heard=${heard}` : ""}`)).json.reactions.map((x) => x.id);
+    check((await since(had)).includes(late[0]) && !(await since(null)).includes(late[0]), "a friend's line sent late, at a minute they'd passed: it comes as they next ask");
+    check(!(await since(had)).includes(late[1]) && !(await since(1)).includes(late[1]) && !(await since(1)).includes(said.zqxwatch), "and nothing further on comes that way, however long since they say they asked");
+    await q("DELETE FROM chat_messages WHERE id = ANY($1::uuid[])", [late]);
   }
 
   console.log("\n-- what a line says of itself --");
