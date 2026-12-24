@@ -16,7 +16,6 @@ import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { castName, faceIn } from "./moves";
 import { Face } from "./parts";
-import "./scoring-page.css";
 
 // Scoring (docs/design-round/scoring-spec.md, "Big numbers, as it's built"; the user, 2026-12-23: "Scoring I pick Big Numbers"): what's
 // worth how many points in this game, a bar a moment, the number on its slanted plate, best at the top and what costs you under it. A

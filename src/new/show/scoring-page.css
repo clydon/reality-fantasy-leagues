@@ -1,4 +1,4 @@
-/* Scoring (scoring-page.tsx; docs/design-round/scoring-spec.md, "Big numbers, as it's built"). The app's own tokens and type roles; what's
+/* Scoring (scoring-page.tsx, brought in by app/(new)/new.css; docs/design-round/scoring-spec.md, "Big numbers, as it's built"). The app's own tokens and type roles; what's
    here is this page's: the show's picture under its name, and the front page's slanted bars. A worth is told by its place, its number and
    the depth of its colour: three greens for what pays, one warm brown for what costs (never the red of somebody leaving). */
 .scp-top { position: relative; isolation: isolate; display: flex; min-height: 196px; flex-direction: column; justify-content: flex-end; overflow: hidden; padding: 64px 16px 14px; }

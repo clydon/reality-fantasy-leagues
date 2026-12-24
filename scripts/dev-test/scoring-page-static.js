@@ -121,7 +121,7 @@ async function build(to) {
   });
   const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
   const globals = path.join(root, "src", "app", "globals.css");
-  const css = await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css")}\n${read("src/new/show/scoring-page.css")}`, { from: globals, to: path.join(to, "page.css") });
+  const css = await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css").replace(/^@import .*$/gm, "")}\n${read("src/new/show/scoring-page.css")}`, { from: globals, to: path.join(to, "page.css") });
   fs.writeFileSync(path.join(to, "page.css"), css.css);
   fs.writeFileSync(path.join(to, "index.html"), `<!doctype html><html class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Scoring</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=block"><link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body><div class="nd" id="root"></div><script src="/page.js"></script></body></html>`);
