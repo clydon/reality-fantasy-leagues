@@ -6,7 +6,7 @@
 // nothing past your mark reaches it.
 import { useMemo } from "react";
 import { ChevronRight, CornerDownRight, MessageCircle } from "lucide-react";
-import { howMany, minutesIn, tell, twoOf, type Picked } from "@/lib/game/told-night";
+import { howMany, minutesIn, tell, twoOf, whoHears, type Picked } from "@/lib/game/told-night";
 import { useEpisodeTalk, type EpisodeLine } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow, usePersonColour } from "../../ui/bars";
@@ -58,12 +58,16 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
     return { two, left: all - two.reduce((x, p) => x + 1 + Math.min(1, p.said.answers.length), 0), minutes };
   }, [talk.data, me.id]);
   const href = `${paths.show(show.header!.seasonId, "episodes")}?page=ep${n}`;
+  const hears = whoHears(show);
   if (talk.isPending) return <div aria-busy className="h-[74px] animate-pulse border-b border-border" />;
   if (!two.length)
     return (
       <NavLink href={href} data-night-talk={0} className="nd-press flex min-h-[56px] items-center gap-3 border-b border-border">
         <MessageCircle className="size-5 flex-none text-muted-foreground" aria-hidden />
-        <span className="type-row min-w-0 flex-1">{show.solo ? `Note something about Episode ${n}` : `Say something about Episode ${n}`}</span>
+        <span className="min-w-0 flex-1 py-2">
+          <span className="type-row block">Say something about Episode {n}</span>
+          {hears && <span className="type-small block text-balance text-muted-foreground">{hears}</span>}
+        </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </NavLink>
     );

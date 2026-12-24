@@ -1304,9 +1304,13 @@ const shapesRead = (seasonId: string, episode: number) =>
     staleTime: 10 * 60_000,
   });
 export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
-/** What an episode's page can be drawn from: its shapes, and what was said on it (or that that couldn't be read), where the page has that (`talk`). */
-export const hasEpisode = (client: QueryClient, seasonId: string, couchId: string | null, episode: number, talk: boolean) =>
-  !!client.getQueryData(shapesRead(seasonId, episode).queryKey) && (!talk || (client.getQueryState(talkRead(seasonId, couchId, episode).queryKey)?.status ?? "pending") !== "pending");
+/** What an episode's page can be drawn from: its shapes, and what was said on it (or that that couldn't be read, or won't come with no signal), where
+ *  the page has that (`talk`). */
+export const hasEpisode = (client: QueryClient, seasonId: string, couchId: string | null, episode: number, talk: boolean) => {
+  if (!client.getQueryData(shapesRead(seasonId, episode).queryKey)) return false;
+  const said = talk ? client.getQueryState(talkRead(seasonId, couchId, episode).queryKey) : null;
+  return !talk || said?.fetchStatus === "paused" || (said?.status ?? "pending") !== "pending";
+};
 
 /** What's been said on an episode, for its page and Tonight's card (GET .../talk/[n]; server/episode-talk.ts): the lines and when what the couch
  *  scored happened; or, on one you haven't seen, only whose words wait. Read as the page opens; nothing polls. */

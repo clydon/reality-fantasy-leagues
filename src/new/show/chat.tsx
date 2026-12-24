@@ -317,7 +317,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
         if (item.kind === "fold") return <Fold key={item.key} fold={data.fold!} reveal={reveal} epWord={epWord} names={show.words.names} onShow={showThem} onReveal={revealAsk.ask} />;
         return <Line key={item.m.id} item={item} me={data.you.userId} couchId={couchId} onOpen={() => setOpen(item.m)} onReact={(e) => actions.react(item.m.id, e).catch((err) => toast.quiet(`Not sent: ${err.message}`))} />;
       })}
-      {data.you.canPost && <Composer placeholder={placeholder} onGif={data.gifs ? () => setGifOpen(true) : undefined} onSend={async (text) => {
+      {data.you.canPost && <Composer key={unfoldKey} keep={`chat:${couchId}:${seasonId}`} placeholder={placeholder} onGif={data.gifs ? () => setGifOpen(true) : undefined} onSend={async (text) => {
         atBottom.current = true;
         await actions.post(text);
       }} />}
@@ -479,6 +479,8 @@ function Fold({
 }
 
 const drafts = new Map<string, string>();
+/** Boxes on screen, by what they're about: one of them takes back words that weren't sent after its page had gone. */
+const boxes = new Map<string, (text: string) => void>();
 
 /** The field above the tab bar, lifted over the keyboard while you type. Enter sends; Shift+Enter is a new line. `above`: a line over
  *  the field (a league room's About chip: where the message goes). */
@@ -487,6 +489,15 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: 
   useEffect(() => {
     if (keep) drafts.set(keep, draft);
   }, [keep, draft]);
+  // Not sent: back in the box it was typed in, or there when that's next opened; before anything typed since.
+  useEffect(() => {
+    if (!keep) return;
+    const back = (text: string) => setDraft((d) => (d.trim() ? `${text}\n${d}` : text));
+    boxes.set(keep, back);
+    return () => {
+      if (boxes.get(keep) === back) boxes.delete(keep);
+    };
+  }, [keep]);
   const [busy, setBusy] = useState(false);
   const over = !!above;
   const field = useRef<HTMLTextAreaElement>(null);
@@ -529,7 +540,9 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: 
     try {
       await onSend(text);
     } catch (e) {
-      setDraft(text);
+      const back = keep ? boxes.get(keep) : (t: string) => setDraft((d) => (d.trim() ? `${t}\n${d}` : t));
+      if (back) back(text);
+      else drafts.set(keep!, [text, drafts.get(keep!)].filter(Boolean).join("\n"));
       toast.quiet(`Not sent: ${(e as Error).message}`);
     } finally {
       setBusy(false);

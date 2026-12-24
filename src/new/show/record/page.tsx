@@ -198,15 +198,30 @@ function EpisodePage({ seen, ...now }: Omit<PageProps, "beside"> & { seen: boole
   return seen ? <SeenEpisode {...page} beside={beside} /> : <NotSeen {...page} beside={beside} />;
 }
 
+/** How long the page is held for what was said on it, once it's asked for. */
+const TALK_WAIT_MS = 3000;
+/** Whether a read is still worth holding the page for: on its way, and not for long. With no signal it's paused, and won't come. */
+function useWaitsFor(read: { isPending: boolean; fetchStatus: string }): boolean {
+  const [late, setLate] = useState(false);
+  const { isPending } = read;
+  useEffect(() => {
+    if (!isPending) return;
+    const t = setTimeout(() => setLate(true), TALK_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [isPending]);
+  return isPending && !late && read.fetchStatus !== "paused";
+}
+
 const SeenEpisode = memo(function SeenEpisode({ seasonId, show, n, last, row, lab: { mark, short }, season, beside }: PageProps) {
   // (Asked for by the tab, for the one on screen, or beside.tsx, for the next.)
   const shapes = useEpisodeShapes(seasonId, n, false);
   const talk = useEpisodeTalk(seasonId, show.couch?.id ?? null, n, false);
+  const waits = useWaitsFor(talk);
   const { rec } = season;
   const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
   if (season.failed || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([season.again(), shapes.refetch()])} />;
-  // (Asked for with them; a page is drawn without it where it couldn't be read.)
-  if (!rec || !shapes.data || (talk.isPending && !show.readOnly)) return <Held />;
+  // (Asked for with them. The page is drawn without it where it couldn't be read, where there's no signal to read it by, and where it's slow.)
+  if (!rec || !shapes.data || (waits && !show.readOnly)) return <Held />;
   const ctx: Ctx = { seasonId, couchId: show.couch?.id ?? null, show, rec, facts: rec.facts, sc: shapes.data, ep: n, night: rec.game?.nights[n] ?? null, call: (name) => short[name] ?? called(name), play: false, fixes: season.fixes, fix: season.fix };
   return <Record ctx={ctx} e={e} turn={season.turns.find((t) => t.from === n)?.label ?? null} mark={mark} last={last} beside={beside} talk={show.readOnly ? undefined : talk.data} />;
 });

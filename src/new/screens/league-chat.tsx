@@ -351,6 +351,8 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
       })}
       {data.you.canPost && (
         <Composer
+          key={`${couchId}:${league}`}
+          keep={`room:${couchId}:${league}`}
           placeholder={about ? "Message about this game" : "Message the couch"}
           onGif={data.gifs ? () => setGifOpen(true) : undefined}
           above={
