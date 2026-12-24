@@ -23,7 +23,7 @@ import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
 import { waitsFor } from "./sports/places";
-import { sportsGameName } from "@/lib/sports/play-name";
+import { isTurnPicks, sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { accountsOn, stillToWatch } from "./still-to-watch";
 import { tableOf } from "@/lib/game/game-view";
@@ -32,7 +32,7 @@ import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
 import { fixNotice, opinionAnswered, opinionAsked, whatOf, yoursWords, type Names, type SettledFix } from "@/lib/game/fix-words";
-import { someNamed } from "@/lib/game/people-named";
+import { arrivedWords, someNamed } from "@/lib/game/people-named";
 import { planAsk } from "@/lib/game/plan-words";
 import { sayTime } from "@/lib/game/due-words.js";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -910,6 +910,15 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
 
 // ---------- joining ----------
 
+/** How long somebody's arrival on a couch waits, so the game they came for, which its link puts them in a moment later, is said with it: one person coming is
+ *  one notice, wherever they came to. */
+const ARRIVAL_MS = 20_000;
+type SeasonOfGame = Awaited<ReturnType<typeof leagueSeason>>;
+/** A sports game's name as its lists' names are worked out from it. */
+const sportsLeague = (ls: SeasonOfGame) => ({ name: ls.leagueName, gameName: ls.leagueName, on: / · (.+)$/.test(ls.leagueName) ? { what: ls.leagueName.replace(/^.* · /, "") } : null });
+/** A sports game by the one name every list gives it ("Week 12 picks", never "Pick'em · Week 12": the main session, lane 6 part 6). */
+const joinedAs = (ls: SeasonOfGame): string => (ls.sport ? sportsGameName({ name: ls.leagueName, on: sportsLeague(ls).on }) : ls.leagueName);
+
 /** Someone joined (or came back to) a league: everyone already in it, not the person joining. */
 export function notifyMemberJoined(leagueId: string, joinerUserId: string, joinerName: string, returning: boolean, hold?: { ms: number }) {
   notifyAfter("memberJoined", async () => {
@@ -921,9 +930,13 @@ export function notifyMemberJoined(leagueId: string, joinerUserId: string, joine
     }
     const userIds = await leagueMemberUserIds(leagueId, joinerUserId);
     if (!userIds.length) return null;
+    // Come to the couch this minute, by its code or this game's link: the couch's own notice says both.
+    const { rows: arriving } = await pool.query("SELECT 1 FROM leagues l JOIN couch_members m ON m.couch_id = l.couch_id AND m.user_id = $2 WHERE l.id = $1 AND m.via = 'couch' AND m.joined_at > now() - make_interval(secs => $3)", [leagueId, joinerUserId, (ARRIVAL_MS + (hold?.ms ?? 0)) / 1000]);
+    if (arriving.length) return null;
     const ls = await leagueSeason(leagueId);
-    // A sports game by the one name every list gives it ("Week 12 picks", never "Pick'em · Week 12": the main session, lane 6 part 6).
-    const gameName = ls.sport ? sportsGameName({ name: ls.leagueName, on: / · (.+)$/.test(ls.leagueName) ? { what: ls.leagueName.replace(/^.* · /, "") } : null }) : ls.leagueName;
+    // A week's picks are everybody's, and being on them is picking (sports/week-picks.ts): who's there is on the league's Games tab, never a push.
+    if (ls.sport && isTurnPicks(sportsLeague(ls))) return null;
+    const gameName = joinedAs(ls);
     // Each person as the app names them (person-name.ts: their first name, else their username), never a seat's own name, which is
     // often the username (release 1: "zt_nd_sam joined Week 15 picks.").
     const { rows: me } = await pool.query(`SELECT ${PERSON_NAME_SQL("u")} AS name FROM "user" u WHERE u.id = $1`, [joinerUserId]).catch(() => ({ rows: [] as { name: string }[] }));
@@ -1149,14 +1162,26 @@ export function notifyCouchDeleted(o: { userIds: string[]; couchId: string; name
 /** Someone joined a couch with its code (step 15 part 2): everyone already on it hears. */
 export function notifyCouchJoined(couchId: string, joinerUserId: string, joinerName: string) {
   notifyAfter("couchJoined", async () => {
-    const { rows } = await pool.query("SELECT c.name, cm.user_id FROM couches c JOIN couch_members cm ON cm.couch_id = c.id WHERE c.id = $1", [couchId]);
+    await new Promise((r) => setTimeout(r, ARRIVAL_MS));
+    const { rows } = await pool.query("SELECT c.name, cm.user_id, cm.joined_at FROM couches c JOIN couch_members cm ON cm.couch_id = c.id WHERE c.id = $1", [couchId]);
     const userIds = rows.map((r) => r.user_id as string).filter((id) => id !== joinerUserId);
-    if (!userIds.length) return null;
+    // (Off it again already: nobody's told.)
+    const they = rows.find((r) => r.user_id === joinerUserId);
+    if (!userIds.length || !they) return null;
+    const [{ rows: games }, { rows: likes }] = await Promise.all([
+      pool.query("SELECT m.league_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 AND l.couch_id = $2 AND l.deleted_at IS NULL AND m.created_at >= $3 ORDER BY m.created_at", [joinerUserId, couchId, they.joined_at]),
+      pool.query(
+        `SELECT EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1) AND NOT EXISTS (
+           SELECT 1 FROM show_follows f JOIN show_seasons x ON x.id = f.season_id JOIN shows s ON s.id = x.show_id WHERE f.user_id = $1 AND f.following AND s.kind <> 'sport') AS sport`,
+        [joinerUserId]
+      ),
+    ]);
+    const into = await Promise.all(games.map(async (g) => joinedAs(await leagueSeason(g.league_id as string))));
     return {
       userIds,
       message: {
         title: `${joinerName} joined ${rows[0].name}`,
-        body: "Say hi, and ask them what they're watching.",
+        body: arrivedWords(joinerName, into, likes[0].sport === true),
         next: "/home",
         tag: `couch-joined-${couchId}`,
         key: `couch-joined:${couchId}:${joinerUserId}`,
