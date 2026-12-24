@@ -74,7 +74,8 @@ export function fileProblems(raw: unknown): string[] {
   for (const [k, v] of Object.entries(art)) if (v != null && !HTTPS.test(String(v))) out.push(`art.${k} isn't an https address`);
   if (f.rules && !isObj(f.rules.answer)) out.push("rules.answer: how it's played");
   if (f.scores && !isObj(f.scores.answer)) out.push("scores.answer: what scores");
-  if (f.rules && !f.scores) out.push("It says how it's played and not what scores");
+  // (Rules made by program carry their own prices.)
+  if (f.rules && !f.scores && !(isObj(f.rules.answer) && isObj(f.rules.answer.points) && Object.keys(f.rules.answer.points).length)) out.push("It says how it's played and not what scores");
   if (f.cast && (f.cast.from === "chat" ? !isObj(f.cast.answer) : !Array.isArray(f.cast.answer))) out.push("cast.answer: who's in it");
   if (f.cast?.again && f.cast.from !== "chat") out.push("cast.again: only a cast somebody looked up is put in another's place");
   if (f.season.called != null && (typeof f.season.called !== "string" || !f.season.called.trim() || f.season.called.length > 40)) out.push("season.called: what its network calls it, 40 letters or fewer");

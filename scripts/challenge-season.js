@@ -74,7 +74,9 @@ async function played(f, key, ps, read, make, sources) {
   if (!blocks) return null;
   const off = new Set(nights.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   leaveOut(f, off);
-  f.season.rules = { blocks, phaseStarts: {} };
+  // The show itself is a game on the site already; one of its spin-offs is made one by its first season's rules.
+  if (f.show.tv.id === 2100) f.season.rules = { blocks, phaseStarts: {} };
+  else f.rules = { answer: blocks, sources };
   f.episodes = f.episodes.filter((e) => e.recap && !off.has(e.n)).map((e) => ({ ...e, readers: [] }));
   // By the names the file uses: nobody's is in quotes there.
   const mine = { ...read, facts: read.facts.map((x) => ({ ...x, name: Season.fullOf(x.name) })) };

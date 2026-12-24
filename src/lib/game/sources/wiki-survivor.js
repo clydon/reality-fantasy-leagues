@@ -31,6 +31,15 @@ const uniq = (cells) => [...new Set(cells.filter(Boolean))];
 /** A cell that says nothing: empty, a dash, "None", "TBD", or only those between its slashes and brackets ("TBD / (TBD)"). */
 const blank = (t) => !String(t || '').split(/[\/()\[\],]/).some((part) => part.trim() && !/^(—|–|-|none|tbd|tba|n\/a|·|no vote)$/i.test(part.trim()));
 
+/** Whether two words differ by one letter: changed, dropped or put in. */
+function oneOff(a, b) {
+  if (Math.abs(a.length - b.length) > 1 || Math.min(a.length, b.length) < 5) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y.slice(1) || x === y.slice(1) || x.slice(1) === y;
+}
+
 /** The people a cell names: the app's own names, by full name or what the show calls them (`called`: cast-listed.js), else by a first
  *  (or only) name one person has. */
 function namesIn(text, people, called = {}) {
@@ -44,7 +53,12 @@ function namesIn(text, people, called = {}) {
     // A wiki calls people by the name the show does: a first name, a nickname, sometimes a surname (Kilby). So: the whole
     // name, or any one word of it, when only one person on the list has it.
     const own = people.filter((p) => plain(called[p] || quotedName(p)) === part);
-    const hits = own.length === 1 ? own : people.filter((p) => plain(p) === part || plain(p).split(' ').includes(part) || plain(p).startsWith(`${part} `));
+    let hits = own.length === 1 ? own : people.filter((p) => plain(p) === part || plain(p).split(' ').includes(part) || plain(p).startsWith(`${part} `));
+    // The whole of a name the show cuts short ("Saiounia", called Sai), or one a letter out ("Kamila").
+    if (!hits.length && part.length >= 5) {
+      const words = (p) => [plain(called[p] || quotedName(p)), plain(p).split(' ')[0]].filter((w) => w && w.length >= 3);
+      hits = people.filter((p) => words(p).some((w) => part.startsWith(w) || oneOff(w, part)));
+    }
     if (hits.length === 1 && !found.includes(hits[0])) found.push(hits[0]);
   }
   return found;
@@ -172,7 +186,13 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
   const anyVote = votes.some((v) => [...v.cast.values()].some((said) => said.some((t) => namesIn(t, people, called).length)));
   const absent = /^(quit|evacuated|medevac|eliminated|removed|ejected|exiled)/i;
 
+  // Somebody the page never names by any word we know them by: it isn't saying they did nothing, it's saying nothing we can read. (Two pages that
+  // had "Saiounia" where the app has Sai said no to the night she went, and outvoted the one that was right.)
+  const words = [...(history || []).flatMap((row) => row.slice(0, 2)), ...(guide || []).flat()].filter(Boolean).map((c) => c.text);
+  const onPage = new Set(uniq(words).flatMap((t) => namesIn(t, people, called)));
+
   const peopleOut = people.map((name) => {
+    if (!onPage.has(name)) return { name };
     const cast = votes.flatMap((v) => (v.cast.get(name) || []).filter((said) => !absent.test(said)).map((said) => ({ said, v })));
     const targets = cast.flatMap((x) => namesIn(x.said, people, called));
     for (const other of targets.slice(1)) if (other !== targets[0]) repeats.push({ name, key: 'votedFor', value: other });
