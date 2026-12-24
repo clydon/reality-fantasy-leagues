@@ -45,7 +45,7 @@ export interface OnCard {
   n: number | null;
   plan: Night | null;
 }
-/** A league that day, in a line: the games of teams somebody here follows. */
+/** A league that day, in a line: the games of teams somebody here follows, or (`who` nobody) the league's own. */
 export interface OnLeague {
   key: string;
   at: number;
@@ -107,6 +107,7 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
   }
   for (const x of home.guideHidden ?? []) if (x.tvmazeId) exclude.ids.add(x.tvmazeId);
   const games = h.sports ? toCome(h.sports) : [];
+  const leaguesOfMine = new Set(h.sports ? [...h.sports.leagues.filter((l) => l.follows).map((l) => l.league), ...[...h.sports.plays.values()].map((p) => p.league)] : []);
   const daily = dailyStreaming(listings);
   const rest = alsoOn(listings.filter((l) => !OUT.test(l.type ?? "") && !daily.has(l.tvmazeId)), starts, exclude, now, 0);
   const person = (x: { userId: string; name: string }): Person => ({ id: x.userId, name: x.name, you: x.userId === h.you.id });
@@ -135,7 +136,8 @@ export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekLi
       .sort((a, b) => worth(b) - worth(a) || a.at - b.at)
       .slice(0, REST)
       .sort((a, b) => Number(a.binge) - Number(b.binge) || a.at - b.at);
-    const leagues = leaguesOn(games.filter((m) => m.at >= start && m.at < end), teams, h.you.id);
+    const thatDay = (m: Match) => m.at >= start && m.at < end;
+    const leagues = leaguesOn(games.filter(thatDay), teams, h.you.id, leaguesOfMine, (l) => (h.sports?.matches ?? []).filter((m) => m.league === l && thatDay(m)).length);
     const list = [...mine, ...all.map(ofTv), ...leagues].sort((a, b) => Number(anyTime(a)) - Number(anyTime(b)) || a.at - b.at || nameIn(a).localeCompare(nameIn(b)));
     if (!list.length) return [];
     const d = new Date(start);
@@ -159,16 +161,24 @@ function toCome({ matches, leagues }: Sports): Match[] {
 
 /** How many of a league's games are named: the league's own page has the rest. */
 const NAMED = 3;
-/** One line a league (where.ts foldSports), never one a team: the day's games of the teams somebody here follows, and who follows them. */
-function leaguesOn(matches: Match[], teams: FollowedHere[], me: string): OnLeague[] {
+/** One line a league (where.ts foldSports), never one a team: the day's games of the teams somebody here follows, and who follows them. A league that's
+ *  mine with no team of mine in it is all of its games, and so is a day with only a few on and none of ours (a Thursday night, Christmas): that's what
+ *  there is of it. `mine`: the leagues I follow, or play in; `inAll`: how many a league has that day, the ones that are over too. */
+function leaguesOn(matches: Match[], teams: FollowedHere[], me: string, mine: Set<string>, inAll: (league: string) => number): OnLeague[] {
   const followed = new Map(teams.map((t) => [`${t.league}|${t.id}`, t]));
   const theirs = (m: Match) => [m.away, m.home].flatMap((s) => followed.get(`${m.league}|${s.id}`) ?? []);
-  return foldSports(matches.filter((m) => theirs(m).length > 0), (m) => m.league).leagues.map(({ league, all }) => {
-    const games = [...all].sort((a, b) => a.at - b.at);
-    const fans = new Map(games.flatMap(theirs).flatMap((t) => t.followers).map((f) => [f.id, { id: f.id, name: f.name, you: f.id === me }]));
+  const myTeams = new Set(teams.filter((t) => t.followers.some((f) => f.id === me)).map((t) => t.league));
+  return foldSports(matches, (m) => m.league).leagues.flatMap(({ league, all }) => {
+    const ours = all.filter((m) => theirs(m).length > 0);
+    const whole = (mine.has(league) && !myTeams.has(league)) || (!ours.length && inAll(league) <= NAMED);
+    const games = [...(whole ? all : ours)].sort((a, b) => a.at - b.at);
+    if (!games.length) return [];
+    // (Of a whole league's, anybody's here before the rest.)
+    const named = games.length > NAMED ? [...games].sort((a, b) => Number(!!theirs(b).length) - Number(!!theirs(a).length)).slice(0, NAMED - 1).sort((a, b) => a.at - b.at) : games;
+    const fans = new Map((whole ? [] : games).flatMap(theirs).flatMap((t) => t.followers).map((f) => [f.id, { id: f.id, name: f.name, you: f.id === me }]));
     // (One alone has its hour beside it already.)
-    const said = games.slice(0, games.length > NAMED ? NAMED - 1 : NAMED).map((m) => (games.length === 1 && !m.tbd ? versus(m) : `${versus(m)}, ${m.tbd ? "time to come" : hourOf(m.at)}`));
-    return { key: league, at: games[0].at, league, games: games.length > said.length ? [...said, `${games.length - said.length} more games`] : said, who: [...fans.values()] };
+    const said = named.map((m) => (games.length === 1 && !m.tbd ? versus(m) : `${versus(m)}, ${m.tbd ? "time to come" : hourOf(m.at)}`));
+    return [{ key: league, at: games[0].at, league, games: games.length > said.length ? [...said, `${games.length - said.length} more games`] : said, who: [...fans.values()] }];
   });
 }
 
