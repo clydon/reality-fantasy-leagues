@@ -68,7 +68,7 @@ function partsOf(w) {
     settings: { page: `${show}/game/${w.leagues.lineup}`, can: "[data-options]", tap: push(`page=game-settings&game=${w.leagues.lineup}`), up: '[role=dialog][aria-hidden="false"]', is: "[data-setting-line], [data-settings-game]" },
     ...(EVENT
       ? {
-          live: { page: `/league/${LEAGUE}/game/${EVENT}`, can: "[data-stats-more], [data-matchup-more]", tap: push(`page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
+          live: { page: `/league/${LEAGUE}/game/${EVENT}`, can: "[data-matchup-back]", tap: push(`page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
           make: { page: `/league/${LEAGUE}/game/${EVENT}?page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`, first: "[data-watch-other], [data-play]", can: "[data-make-door]", tap: `document.querySelector("[data-make-door]").click()`, up: "[role=dialog]:has([data-make-game], [data-make-held], .animate-pulse)", is: "[data-make-game], [data-make-held]" },
         }
       : {}),
