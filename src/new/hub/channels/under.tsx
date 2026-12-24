@@ -9,7 +9,7 @@ import { ChevronRight } from "lucide-react";
 import { gamesOf, type Hub } from "@/lib/hub/channels";
 import { hasNew, peopleOn } from "@/lib/hub/below";
 import { useHubNumber, type Couch, type CouchHub, type Home } from "../../data";
-import { NavLink } from "../../nav";
+import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Loaded } from "../../ui/loaded";
 import { PlaceChip } from "../../ui/place-chip";
