@@ -46,7 +46,9 @@ const look = () => {
     if (!t.data.trim() || e.closest(SKIP) || !seen(e)) continue;
     const r = document.createRange();
     r.selectNodeContents(t);
-    for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2) lines.push({ words: t.data.trim().slice(0, 34), of: e, top: b.top, bottom: b.bottom, left: b.left, right: b.right });
+    // (What's been said longest fades out at the top of its box, and is gone over it.)
+    const talk = e.closest(".y-talk")?.getBoundingClientRect();
+    for (const b of r.getClientRects()) if (b.width > 2 && b.height > 2 && !(talk && b.top + b.height / 2 < talk.top + talk.height * 0.12)) lines.push({ words: t.data.trim().slice(0, 34), of: e, top: b.top, bottom: b.bottom, left: b.left, right: b.right });
   }
   const wrong = new Set();
   const free = part.dataset.part === "end";
@@ -146,7 +148,7 @@ const look = () => {
         const leagues = page.locator(".m-leagues button");
         for (let k = 1; k <= (await leagues.count()); k++) {
           const which = k < (await leagues.count()) ? await leagues.nth(k).textContent() : "picked";
-          await (which === "picked" ? page.locator(".m-half.a").last() : leagues.nth(k)).click();
+          await (which === "picked" ? page.locator(".m-half.a .m-mark").last() : leagues.nth(k)).click({ timeout: 4000 }).catch((e) => s.wrong.push(`${which} takes no tap: ${e.message.split("\n")[0]}`));
           await page.waitForTimeout(quick ? 700 : 900);
           s.wrong.push(...(await page.evaluate(look)).map((w) => `${which}: ${w}`));
           await shot(`${String(i).padStart(2, "0")}-sport-${k}-${which}`);
