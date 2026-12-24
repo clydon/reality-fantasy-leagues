@@ -4,11 +4,12 @@
 //   BASE=http://127.0.0.1:3147 node scripts/dev-test/check-poster-row.js [--widths=390,360,412,430] [--only=<words of a part>] [--cpu=4] [--shots=<dir>]
 //     [--finished=0|1|3] [--keep]
 //
-//   rest       as Home opens, the screen's edge cuts a poster well inside it, so there's plainly more; at the row's end the last is whole beside Add
-//   add        the row's last card: only its edge while there's more to slide to (28 px, the plus in it, no word), 44 to a thumb, over the poster beside it and no
-//              further; a card at the end, a poster's own size, its plus in the middle and its word under it; a tap opens Add a show from either; the plus is 4.5 to 1
-//              on the palest poster going by behind it
-//   few        (last: it leaves the couch with two shows) a row with nowhere to slide: Add is a card from the first paint, right after the last poster
+//   rest       as Home opens, the last poster in sight melts away at the screen's edge, so there's plainly more; at the row's end the last is whole beside Add
+//   add        while there's more to slide to, the row melts away over its last 92 px and a plus stands there by itself: no card, no word, 44 to a thumb and the
+//              poster beside that its own; at the end nothing melts and Add's a card, a poster's own size, its plus in the middle and its word on the line of theirs;
+//              the plus is one to the eye and goes from the edge to the card's middle; a tap opens Add a show from either; it's 4.5 to 1 on every show's page
+//   few        (last: it leaves the couch with two shows) a row with nowhere to slide: Add is a card from the first paint, right after the last poster, and nothing
+//              melts
 //   slide      five quick flicks and a long one move the row, further than the thumb went, and nothing else: the show, its words, its light, the lit poster
 //              and the address are as they were, nothing on the page was written and nothing was asked of the server; a trackpad the same; up and down is the page
 //   tap        after a slide, a tap goes to the poster under it; one the edge cuts comes whole; tapped twice, no further; one that stops the row only stops it;
@@ -69,8 +70,9 @@ async function phone(width, motion = "on") {
       const r = row.getBoundingClientRect();
       const tiles = [...row.querySelectorAll('[data-tile]:not([data-tile="finished"])')];
       const at = (e) => [e.getBoundingClientRect().left - r.left, e.getBoundingClientRect().right - r.left].map(Math.round);
+      const card = row.hasAttribute("data-card");
       const lit = tiles.flatMap((t, k) => (t.hasAttribute("aria-current") ? [k] : []));
-      return { on: lit.length === 1 ? lit[0] : lit, page: tiles.findIndex((t) => t.dataset.tile === document.querySelector("[data-channel]").dataset.channel), x: Math.round(row.scrollLeft), max: row.scrollWidth - row.clientWidth, w: at(row.lastElementChild)[0], wide: row.clientWidth, card: row.lastElementChild.hasAttribute("data-card"), n: tiles.length, at: tiles.map(at), all: [...row.children].map(at) };
+      return { on: lit.length === 1 ? lit[0] : lit, page: tiles.findIndex((t) => t.dataset.tile === document.querySelector("[data-channel]").dataset.channel), x: Math.round(row.scrollLeft), max: row.scrollWidth - row.clientWidth, w: at(row.lastElementChild)[0], /** Up to where a poster's whole: 12 px into what melts, or Add itself. */ clear: card ? at(row.lastElementChild)[0] : row.clientWidth - 80, wide: row.clientWidth, card, n: tiles.length, at: tiles.map(at), all: [...row.children].map(at) };
     });
   /** Still for half a second: the row, and the picture. */
   const rested = async () => {
@@ -106,10 +108,10 @@ async function phone(width, motion = "on") {
     throw new Error("couldn't slide the row to its end");
   };
   const press = async (x, ms = 40) => (await f.down(x, y), await page.waitForTimeout(ms), await f.up());
-  /** On that show's poster, in the middle of as much of it as is in sight and its own (Add's edge has 16 px of the one beside it). */
+  /** On that show's poster, in the middle of as much of it as is in sight and its own (Add's reach is 8 px past it, and 44 while the row melts). */
   const tap = async (k) => {
     const s = await now();
-    await press(box.x + (Math.max(0, s.at[k][0]) + Math.min(s.w - (s.card ? 0 : 16), s.at[k][1])) / 2);
+    await press(box.x + (Math.max(0, s.at[k][0]) + Math.min(s.w - 8, s.at[k][1])) / 2);
   };
   /** The picture swiped to the show after (1) or before (-1). */
   const picture = (way) => {
@@ -150,7 +152,7 @@ async function phone(width, motion = "on") {
   const shot = async (name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: true }), await page.screenshot({ path: path.join(SHOTS, `${name}-${width}.png`) }));
   return { ...b, page, f, box, y, home, now, rested, from, thumb, end, press, tap, picture, stage, meanwhile, filmed, shot };
 }
-const whole = (s, k) => s.at[k][0] >= 0 && s.at[k][1] <= s.w;
+const whole = (s, k) => s.at[k][0] >= 0 && s.at[k][1] <= s.clear;
 /** On that show, the page with it, and its poster whole in the row. */
 const there = (s, k) => s.on === k && s.page === k && whole(s, k);
 /** How much a failed one says. */
@@ -159,10 +161,11 @@ const say = ({ on, page, x, max, w, at, ms, steps, oneWay }) => ({ on, page, x, 
 const PARTS = {
   rest: async (p) => {
     const s = await p.now();
-    const cut = s.all.slice(0, -1).find(([l, r]) => l < s.wide && r > s.wide);
-    check(s.x === 0 && cut && s.wide - cut[0] >= 18 && cut[0] < s.w, `as it opens the edge cuts a poster well inside it${cut ? ` (${s.wide - cut[0]} of ${cut[1] - cut[0]} px of it in sight, ${s.w - cut[0]} of those clear of Add)` : ""}`, say(s));
+    const cut = s.all.slice(0, -1).find(([l, r]) => l < s.wide && r > s.wide - 26);
+    check(s.x === 0 && cut && s.wide - cut[0] >= 44, `as it opens a poster melts away at the edge${cut ? ` (${s.wide - cut[0]} of ${cut[1] - cut[0]} px of it in sight, ${Math.max(0, s.wide - 44 - cut[0])} of those its own to a thumb)` : ""}`, say(s));
     await p.shot("rest");
     await p.end(1);
+    await p.page.waitForTimeout(300);
     await p.shot("end");
     const e = await p.now();
     const last = e.all.at(-2)[1];
@@ -170,18 +173,26 @@ const PARTS = {
   },
 
   add: async (p) => {
-    /** Add as it stands: its card, its plus and its word, across the row. */
+    /** Add as it stands: the plus by itself, the card with its own, and what melts. (From the row's right edge, a plus's middle.) */
     const add = () =>
       p.page.evaluate(() => {
         const [row, b] = [document.querySelector("[data-row]"), document.querySelector("[data-row] [data-add]")];
-        const [r, face] = [row.getBoundingClientRect(), b.firstElementChild.getBoundingClientRect()];
-        const [plus, word] = [b.querySelector("svg").getBoundingClientRect(), b.lastElementChild];
-        const poster = row.querySelector("[data-tile] > [data-part=body]").parentElement.getBoundingClientRect();
-        // How far left of its edge a thumb still has it.
+        const [r, face, word] = [row.getBoundingClientRect(), b.firstElementChild.getBoundingClientRect(), b.lastElementChild.getBoundingClientRect()];
+        const lone = row.nextElementSibling;
+        const mid = (e) => ((x) => Math.round((r.right - (x.left + x.right) / 2) * 10) / 10)(e.getBoundingClientRect());
+        const high = (e) => ((x) => Math.round(((x.top + x.bottom) / 2 - r.top) * 10) / 10)(e.getBoundingClientRect());
+        const seen = (e) => Number(getComputedStyle(e).opacity);
+        // (One that isn't lit: the lit one stands a little higher.)
+        const [poster, says] = ["[data-part=body]", ".ch-tag"].map((x) => row.querySelector(`[data-tile]:not([aria-current]) > ${x}`).getBoundingClientRect());
+        // How much of the row's edge is its own to a thumb.
         const y = face.top + 40;
-        const edge = Math.max(face.left, r.left);
-        const reach = Array.from({ length: 40 }, (_, k) => k).filter((k) => document.elementFromPoint(edge - 0.5 - k, y)?.closest("[data-add]")).length;
-        return { left: Math.round(face.left - r.left), seen: Math.round(Math.min(r.right, face.right) - face.left), size: [face.width, face.height].map(Math.round).join(" by "), off: Math.round(face.top - poster.top), plus: Math.round(((plus.left + plus.right) / 2 - face.left) * 10) / 10, word: Number(getComputedStyle(word).opacity), under: Math.round(word.getBoundingClientRect().top - face.bottom), reach, card: b.hasAttribute("data-card"), wide: row.clientWidth };
+        const reach = Array.from({ length: Math.round(r.width) }, (_, k) => k).filter((k) => document.elementFromPoint(r.right - 0.5 - k, y)?.closest("[data-add]")).length;
+        return {
+          card: row.hasAttribute("data-card"), melts: getComputedStyle(row).maskSize, reach, wide: row.clientWidth,
+          lone: { seen: seen(lone), at: mid(lone), high: high(lone) },
+          own: { seen: seen(b.querySelector("svg")), box: seen(b.querySelector("i")), at: mid(b.querySelector("svg")), high: high(b.querySelector("svg")), word: seen(b.lastElementChild) },
+          box: { size: [face.width, face.height].map(Math.round).join(" by "), right: Math.round(r.right - face.right), off: Math.round((face.top - poster.top) * 10) / 10, line: Math.round((word.top + word.bottom - says.top - says.bottom) * 5) / 10 },
+        };
       });
     const opens = async (x) => {
       await p.press(x);
@@ -192,21 +203,19 @@ const PARTS = {
       await p.page.waitForTimeout(700);
       return is && /add/i.test(says);
     };
+    const edge = p.box.x + p.box.width;
+    await p.from(0);
     await p.end(-1);
     let a = await add();
-    check(a.seen === 28 && !a.card && a.plus > 10 && a.plus < 18 && a.word === 0 && a.off === 0, "while there's more to slide to, its edge alone: 28 px, the plus in it, no word, on the posters' own top", a);
-    check(a.seen + a.reach >= 44 && a.reach <= 17, `${a.seen + a.reach} px to a thumb, ${a.reach} of them over the poster beside it`, a);
-    check(await opens(p.box.x + a.left - 12), "a tap that lands beside its edge opens Add a show");
-    check(await opens(p.box.x + a.left + 14), "and one on it");
-    // Its ground, with every poster going by behind it: white on that, the plus's own colour.
-    const { max } = await p.now();
-    let least = 99;
-    for (let x = 0; x < max - 60; x += 35) {
-      await p.page.evaluate((x) => document.querySelector("[data-row]").scrollTo({ left: x, behavior: "instant" }), x);
-      await p.page.waitForTimeout(90);
-      const at = await p.page.evaluate(() => ((b) => ((b.querySelector("svg").style.opacity = 0), ((r) => ({ x: r.left + 3, y: r.top + 34, width: 22, height: 30 }))(b.firstElementChild.getBoundingClientRect())))(document.querySelector("[data-row] [data-add]")));
-      const shot = (await p.page.screenshot({ clip: at })).toString("base64");
-      const pale = await p.page.evaluate(async (b64) => {
+    check(!a.card && a.melts === "50px 100%, 100% 100%" && a.lone.seen === 1 && Math.abs(a.lone.at - 17) < 0.6 && !a.own.seen && !a.own.box && !a.own.word, "while there's more to slide to, the row melts away and the plus stands there by itself: no card, no word", a);
+    check(Math.abs(a.lone.high - a.own.high) < 0.6, "as high as the posters' middle", a);
+    check(a.reach === 44, `${a.reach} px to a thumb`, a);
+    check((await opens(edge - 6)) && (await opens(edge - 41)), "a tap at either side of that opens Add a show");
+    // The ground under it, on the page of each show in turn: white on that, the plus's own colour. (Both pluses gone for the picture.)
+    const ground = async () => {
+      const [x, y] = await p.page.evaluate(() => ((r) => [r.left, r.top])(document.querySelector(".ch-lone").getBoundingClientRect()));
+      const shot = (await p.page.screenshot({ clip: { x: x - 1, y: y - 1, width: 23, height: 23 } })).toString("base64");
+      return p.page.evaluate(async (b64) => {
         const img = new Image();
         img.src = `data:image/png;base64,${b64}`;
         await img.decode();
@@ -216,30 +225,67 @@ const PARTS = {
         const f = (v) => ((v /= 255), v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
         let most = 0;
         for (let k = 0; k < d.length; k += 16) most = Math.max(most, 0.2126 * f(d[k]) + 0.7152 * f(d[k + 1]) + 0.0722 * f(d[k + 2]));
-        document.querySelector("[data-row] [data-add] svg").style.opacity = "";
         return 1.05 / (most + 0.05);
       }, shot);
-      least = Math.min(least, pale);
+    };
+    const hide = await p.page.addStyleTag({ content: ".ch-lone { visibility: hidden; }" });
+    const { n, max } = await p.now();
+    let least = 99;
+    for (let k = 0; k < n; k++) {
+      await p.from(k);
+      await p.page.waitForTimeout(700);
+      for (const x of [0, 40, 80, 120, 160].filter((x) => x < max - 60)) {
+        await p.page.evaluate((x) => document.querySelector("[data-row]").scrollTo({ left: x, behavior: "instant" }), x);
+        await p.page.waitForTimeout(90);
+        least = Math.min(least, await ground());
+      }
     }
-    check(least >= 4.5, `the plus on it, whatever goes by behind: ${least.toFixed(1)} to 1 at the least`, least);
+    check(least >= 4.5, `the plus on each show's page, the posters going by: ${least.toFixed(1)} to 1 at the least`, least);
+    // And on a show paler than any there is: its pictures, its light and its posters all white.
+    const pale = await p.page.addStyleTag({ content: "[data-stage] img, [data-under] img { filter: brightness(0) invert(1) !important; }" });
+    await p.page.waitForTimeout(300);
+    least = await ground();
+    await p.shot("pale");
+    check(least >= 3, `and on one that's white all over: ${least.toFixed(1)} to 1`, least);
+    await pale.evaluate((x) => x.remove());
+    await hide.evaluate((x) => x.remove());
+    await p.from(0);
+    // Where one takes over from the other: Add 52 px in.
+    const { max: end } = await p.now();
+    await p.page.evaluate((x) => document.querySelector("[data-row]").scrollTo({ left: x, behavior: "instant" }), end - 34);
+    await p.page.waitForTimeout(500);
+    a = await add();
+    check(a.card && Math.abs(a.own.at - a.lone.at) <= 0.6 && Math.abs(a.own.high - a.lone.high) <= 0.6, "as Add comes to be a card, its own plus is where the other stood", a);
     await p.end(1);
     await p.page.waitForTimeout(400);
     a = await add();
-    check(a.card && a.seen === 70 && a.size === "70 by 98" && a.off === 0 && Math.abs(a.plus - 35) <= 1 && a.word === 1 && a.under >= 4 && a.wide - a.left - 70 === 16, "at the end, a card a poster's own size: the plus in its middle, its word under it", a);
-    check(a.reach === 0, "and no wider to a thumb than it is", a);
-    check(await opens(p.box.x + a.left + 50), "a tap on it opens Add a show");
+    check(a.card && /92px/.test(a.melts) && !a.lone.seen && a.own.seen === 1 && a.own.box === 1 && a.own.word === 1, "at the end nothing melts, and Add's a card with its word", a);
+    check(a.box.size === "70 by 98" && a.box.right === 16 && Math.abs(a.box.off) < 0.6 && Math.abs(a.box.line) < 0.6 && Math.abs(a.own.at - 51) < 0.6, "a poster's own size, on their top, its plus in the middle, its word on the line of theirs", a);
+    check(a.reach <= 79 && (await opens(edge - 51)), "a tap on it opens Add a show", a);
+    // One plus to the eye, wherever the row is: over the mark, to the end and all the way back, each in one go. (Where its middle is from the row's right edge.)
     const film = await p.page.evaluate(async () => {
-      const [row, b] = [document.querySelector("[data-row]"), document.querySelector("[data-row] [data-add]")];
-      const seen = [];
-      row.scrollTo({ left: 0, behavior: "instant" });
-      const t0 = performance.now();
-      while (performance.now() - t0 < 500) {
-        seen.push(Math.round(new DOMMatrix(getComputedStyle(b.querySelector("svg")).transform).m41));
-        await new Promise(requestAnimationFrame);
+      const row = document.querySelector("[data-row]");
+      const both = [row.nextElementSibling, row.querySelector("[data-add] svg")];
+      const max = row.scrollWidth - row.clientWidth;
+      const out = [];
+      for (const left of [max - 60, max, max - 60, max, 0]) {
+        const frames = [];
+        row.scrollTo({ left, behavior: "instant" });
+        for (const t0 = performance.now(); performance.now() - t0 < 450; ) {
+          await new Promise(requestAnimationFrame);
+          const up = both.filter((e) => Number(getComputedStyle(e).opacity) > 0);
+          const r = up[0].getBoundingClientRect();
+          frames.push([up.length === 1 && getComputedStyle(up[0]).opacity === "1", Math.round(row.getBoundingClientRect().right - (r.left + r.right) / 2)]);
+        }
+        out.push(frames);
       }
-      return [...new Set(seen)];
+      return out;
     });
-    check(film.length > 3 && film.at(-1) === -21, "slid back, the plus goes over to the edge by itself", film);
+    check(film.flat().every(([one]) => one), "one plus, and never two: whole at every frame of the way there and back", film.map((f) => f.filter(([one]) => !one).length));
+    const way = ([...at]) => [...new Set(at.map(([, x]) => x))];
+    const [on, off, home] = [way(film[1]), way(film[2]), way(film[4])];
+    check(on[0] <= 25 && on.at(-1) === 51 && on.length > 5 && on.every((x, k) => !k || x >= on[k - 1]), `the card comes in: its plus goes from the edge to the middle of it, step by step (${on.join(" ")})`, on);
+    check([off, home].every((x) => x.at(-1) === 17 && x.length > 3), `and back to the edge the same (${off.join(" ")}; from the row's start ${home.join(" ")})`, [off, home]);
     await p.shot("add");
   },
 
@@ -260,8 +306,8 @@ const PARTS = {
     const after = await p.stage();
     const changed = Object.keys(before).filter((k) => before[k] !== after[k]);
     check(!changed.length, "the show, its words, its light, the lit poster and the address are as they were", changed.map((k) => [k, String(before[k]).slice(0, 80), String(after[k]).slice(0, 80)]));
-    // (But for Add's own mark, as it comes to be a card at the row's end, or stops being one.)
-    const other = wrote.filter((w) => !/^attributes data-card on BUTTON/.test(w));
+    // (But for the row's own mark, as Add comes to be a card at its end, or stops being one.)
+    const other = wrote.filter((w) => !/^attributes data-card on DIV/.test(w));
     check(!other.length, "nothing on the page was written as it went", [other.length, ...new Set(other)].slice(0, 8));
     check(!asked.length, "and nothing was asked of the server", asked.slice(0, 5));
     check(!whole(s, s.on), "the lit poster is out of sight with the rest", say(s));
@@ -291,13 +337,13 @@ const PARTS = {
     check(there(t, k) && t.x === s.x, `after a slide, a tap goes to the poster under it (${k + 1} of ${s.n}), and the row stays as it was slid`, [say(s), say(t)]);
     await p.from(0);
     await p.end(-1);
-    // (Slid along till there's enough of it clear of Add's own reach.)
-    for (let i = 0; i < 6 && ((s = await p.rested()), !s.at.some(([l, r]) => l < s.w - 28 && r > s.w)); i++) await p.thumb(-34, 0.12);
-    const cut = s.at.findIndex(([l, r]) => l < s.w - 28 && r > s.w);
+    // (Slid along till there's enough of it clear of Add's own reach, and still under what melts.)
+    for (let i = 0; i < 6 && ((s = await p.rested()), !s.at.some(([l, r]) => l < s.w - 24 && r > s.w)); i++) await p.thumb(-34, 0.12);
+    const cut = s.at.findIndex(([l, r]) => l < s.w - 24 && r > s.w);
     t = await p.filmed(() => p.tap(cut));
-    check(there(t, cut) && t.steps > 3 && t.oneWay, `one the edge cuts: there, and it comes whole into the row (${t.x - s.x} px in ${t.ms} ms)`, say(t));
+    check(there(t, cut) && t.steps > 3 && t.oneWay, `one that's melting away: there, and it comes whole into the row (${t.x - s.x} px in ${t.ms} ms)`, say(t));
     await p.from(0);
-    await p.end(-1);
+    s = await p.end(-1);
     const third = p.box.x + s.at[2][0] + 35;
     for (let i = 0; i < 2; i++) {
       await p.press(third, 30);
@@ -339,7 +385,7 @@ const PARTS = {
     await p.from(n - 1);
     s = await p.end(-1);
     t = await p.filmed(() => p.picture(-1));
-    check(there(t, n - 2) && Math.abs(t.w - t.at[n - 2][1] - 44) <= 1 && t.oneWay, `the row at its start, swiped back from the last: whole again, a piece of the next beside it (${t.x} px in ${t.ms} ms)`, say(t));
+    check(there(t, n - 2) && (t.card || Math.abs(t.wide - t.at[n - 2][1] - 92) <= 1) && t.oneWay, `the row at its start, swiped back from the last: whole again, the next melting away beside it (${t.x} px in ${t.ms} ms)`, say(t));
     s = t;
     const still = [];
     for (const way of [-1, 1]) still.push(await p.filmed(() => p.picture(way)));
@@ -422,7 +468,7 @@ const PARTS = {
         const [e, row] = [document.activeElement, document.querySelector("[data-row]")];
         if (!row.contains(e)) return null;
         const [a, b] = [e, row].map((x) => x.getBoundingClientRect());
-        return { what: e.innerText.replace(/\s+/g, " ").trim(), whole: a.left >= b.left && a.right <= (e === row.lastElementChild ? b.right - 15 : row.lastElementChild.getBoundingClientRect().left) };
+        return { what: e.innerText.replace(/\s+/g, " ").trim(), whole: a.left >= b.left && a.right <= (e === row.lastElementChild ? b.right - 15 : row.hasAttribute("data-card") ? row.lastElementChild.getBoundingClientRect().left : b.right - 80) };
       });
       if (!at) break;
       seen.push(at.what);
@@ -437,6 +483,22 @@ const PARTS = {
 
   less: async (p) => {
     await p.from(0);
+    // Add's plus is simply where it belongs: at the edge, or in the middle of its card.
+    const film = await p.page.evaluate(async () => {
+      const row = document.querySelector("[data-row]");
+      const seen = [];
+      for (const left of [row.scrollWidth, 0]) {
+        row.scrollTo({ left, behavior: "instant" });
+        for (let k = 0; k < 20; k++) {
+          await new Promise(requestAnimationFrame);
+          const up = [row.nextElementSibling, row.querySelector("[data-add] svg")].filter((e) => getComputedStyle(e).opacity === "1");
+          const r = up[0].getBoundingClientRect();
+          if (k > 3) seen.push(`${up.length} at ${Math.round(row.getBoundingClientRect().right - (r.left + r.right) / 2)}`);
+        }
+      }
+      return [...new Set(seen)];
+    });
+    check(film.join() === "1 at 51,1 at 17", "asked for less motion, Add's plus is simply in its card, or at the edge", film);
     await p.end(1);
     const t = await p.filmed(() => p.picture(1));
     check(there(t, 1) && t.steps === 1, "asked for less motion, the picture swiped on: the row is simply there", say(t));
@@ -452,8 +514,8 @@ async function few(width) {
     await p.page.addInitScript(() => {
       window.__add = [];
       const look = () => {
-        const b = document.querySelector("[data-row] [data-add]");
-        const at = b && [b.hasAttribute("data-card"), Math.round(new DOMMatrix(getComputedStyle(b.querySelector("svg")).transform).m41), getComputedStyle(b.lastElementChild).opacity, Math.round(b.getBoundingClientRect().left)].join();
+        const [row, b] = [document.querySelector("[data-row]"), document.querySelector("[data-row] [data-add]")];
+        const at = b && [row.hasAttribute("data-card"), getComputedStyle(row).maskSize, getComputedStyle(row.nextElementSibling).opacity, getComputedStyle(b.querySelector("svg")).opacity, getComputedStyle(b.lastElementChild).opacity, Math.round(b.getBoundingClientRect().left)].join();
         if (at && window.__add.at(-1) !== at) window.__add.push(at);
         requestAnimationFrame(look);
       };
@@ -465,7 +527,7 @@ async function few(width) {
     const [last, add] = s.all.slice(-2);
     check(s.max === 0 && s.card && add[0] - last[1] <= 24 && add[1] - add[0] === 70, `${s.n} shows: nowhere to slide, and Add is a card right after the last (${add[0] - last[1]} px)`, say(s));
     const was = await p.page.evaluate(() => window.__add);
-    check(was.length === 1 && was[0].startsWith("true,0,1,"), "from the first paint, and nothing of it moves after", was);
+    check(was.length === 1 && /^true,50px 100%, ?calc\(100% \+ 92px\) 100%,0,1,1,/.test(was[0]), "from the first paint: nothing melts, no other plus, and nothing of it moves after", was);
     await p.shot("few");
   } catch (e) {
     check(false, "few ran to its end", String(e).slice(0, 300));

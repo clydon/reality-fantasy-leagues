@@ -2,7 +2,8 @@
 
 // The row of posters (docs/design-round/hub-channels.md): slide it to look, tap one to go (the user, 2026-12-24). A thumb on it moves the row and nothing
 // else, by the browser's own scrolling: the show on the stage and the lit poster stay as they are. Mine first, by what they need; past a gap, what
-// only the others watch, their faces on it; at the end, the shelf of finished ones, and Add: a card like the others there, and till then only its edge.
+// only the others watch, their faces on it; at the end, the shelf of finished ones, and Add, a card like the others. Till then the row melts into the page at
+// its edge, and a plus stands there by itself.
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type TouchEvent, type UIEvent } from "react";
 import { Plus } from "lucide-react";
 import { isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
@@ -23,23 +24,39 @@ const STILL_MS = 100;
 const GLIDE_MS = 700;
 /** The click that ends a touch comes within this of it. */
 const CLICK_MS = 400;
-/** How much of the next poster is in sight beside one that's been brought in, with the gap (the row's scroll padding, clear of Add's edge). */
+/** How much of the poster before is in sight beside one that's been brought in from the left, with the gap (the row's scroll padding there). */
 const PIECE = 44;
-/** How much of Add has to be in sight for it to be a card (its plus in the middle, its word under it), and how wide it is. */
+/** How far one may stand in where the row melts away (its scroll padding on that side) and still be whole: its edge is four fifths there by then. */
+const INTO = 12;
+/** How much of Add has to be in sight for it to be a card, and how wide it is. The card's plus is 17 px from the row's edge by then, where the lone one stands. */
 const CARD = 52;
 const WIDE = 70;
 
-/** A mark on Add while it's a card, put on the page itself as its edge crosses there: the row's under a thumb then, and nothing's drawn for it. It's right as the
- *  row goes up; only after that does it change in sight. */
+/** A mark on the row while Add's a card and nothing melts (channels.css), put on the page itself as Add's edge crosses there: the row's under a thumb then, and
+ *  nothing's drawn for it. Its plus is one to the eye: whichever's in sight next starts where the other was, and goes from there to its own place. It's right as
+ *  the row goes up; only after that does it change in sight. */
 function markCard(row: HTMLElement | null, add: HTMLElement | null) {
-  if (!row || !add) return;
-  const card = (is: boolean) => add.toggleAttribute("data-card", is);
+  const [lone, own] = [row?.nextElementSibling, add?.querySelector("svg")];
+  if (!row || !add || !lone || !own) return;
+  const card = (is: boolean) => row.toggleAttribute("data-card", is);
+  let going: Animation | null = null;
   card(row.getBoundingClientRect().right - add.getBoundingClientRect().left >= CARD);
   const io = new IntersectionObserver(
     (seen) => {
       // (The last of them: a flick there and back can be told in one go.)
-      card(seen[seen.length - 1].intersectionRatio >= CARD / WIDE - 0.01);
-      add.dataset.turns = "";
+      const is = seen[seen.length - 1].intersectionRatio >= CARD / WIDE - 0.01;
+      const turns = row.dataset.turns != null;
+      if (!turns) row.dataset.turns = "";
+      if (is === row.hasAttribute("data-card")) return;
+      const next = is ? own : lone;
+      const a = (is ? lone : own).getBoundingClientRect();
+      going?.cancel();
+      const b = next.getBoundingClientRect();
+      card(is);
+      if (!turns || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      // (From no further off than the screen's edge: a row sent back in one go has carried the card's away.)
+      const by = Math.min(a.left, row.getBoundingClientRect().right) - b.left + (a.width - b.width) / 2;
+      going = next.animate([{ transform: `translateX(${by}px) scale(${a.width / b.width})` }, { transform: "none" }], { duration: 200, easing: EASE });
     },
     { root: row, threshold: CARD / WIDE },
   );
@@ -64,8 +81,7 @@ function follower() {
     if (!tile) return;
     const [r, t, s] = [row.getBoundingClientRect(), tile.getBoundingClientRect(), getComputedStyle(row)];
     const [left, right] = [t.left - r.left - parseFloat(s.scrollPaddingLeft), t.right - r.right + parseFloat(s.scrollPaddingRight)];
-    // (Whole: PIECE less a little, for the face that hangs over its right side.)
-    const by = left < 4 - PIECE ? left : right > PIECE - 6 ? right : 0;
+    const by = left < 4 - PIECE ? left : right > INTO ? right : 0;
     if (!by) return;
     l.ours = performance.now();
     row.scrollBy({ left: by, behavior: calm && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
@@ -142,55 +158,58 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
     else latest.current.go(id);
   }, []);
   return (
-    <div
-      ref={box}
-      data-row
-      data-your-shows
-      {...follows.on}
-      // Come to by keyboard, a poster (a finished one) is brought whole into the row; Add is whole at the row's end.
-      onFocus={(e) => {
-        if (!e.target.matches(":focus-visible")) return;
-        if ((e.target as HTMLElement) === add.current) e.currentTarget.scrollTo({ left: e.currentTarget.scrollWidth, behavior: "instant" });
-        else e.target.scrollIntoView({ inline: "nearest", block: "nearest" });
-      }}
-      // The gaps are what's left when four posters and 32 px of a fifth (312) fill the row between its margin and Add's edge (28): that edge cuts one, so there's plainly
-      // more, and half of what's in sight of it is its own to a thumb. On a phone under 360 wide it's three and six tenths (252). (Add's edge stands over the row, so the
-      // scroll padding on its side is it and the 44.)
-      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[72px] gap-[max(4px,(100%_+_1rem_-_280px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none] min-[360px]:gap-[max(5px,(100%_+_1rem_-_340px)/4)]"
-    >
-      {row.map((c, k) => (
-        <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
-      ))}
-      {/* One is that show, with the word for it, and its own page behind it. More are a pile, fanned out so no one of them is the poster its words are under. */}
-      {finished.length === 1 && (
-        <NavLink href={paths.show(finished[0].id)} data-tile="finished" data-finished="1" aria-label={`${finished[0].full}, finished`} className="nd-press ml-3 block w-[70px] flex-none text-center">
-          <span className="relative block h-[98px] overflow-hidden rounded-[4px] bg-card">
-            <Poster w={finished[0]} dim={0.4} />
+    <div className="relative mt-1">
+      <div
+        ref={box}
+        data-row
+        data-your-shows
+        {...follows.on}
+        // Come to by keyboard, a poster (a finished one) is brought whole into the row; Add is whole at the row's end.
+        onFocus={(e) => {
+          if (!e.target.matches(":focus-visible")) return;
+          if ((e.target as HTMLElement) === add.current) e.currentTarget.scrollTo({ left: e.currentTarget.scrollWidth, behavior: "instant" });
+          else e.target.scrollIntoView({ inline: "nearest", block: "nearest" });
+        }}
+        // The gaps are what's left when four posters and 60 px of a fifth (340) fill the row from its margin on: that one melts away, so there's plainly more. On a phone
+        // under 360 wide it's three and a fourth that ends where the phone does (280). (The scroll padding on the right is the part that melts.)
+        className="ch-row flex items-start touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[92px] gap-[max(4px,(100%_+_1rem_-_280px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none] min-[360px]:gap-[max(5px,(100%_+_1rem_-_340px)/4)]"
+      >
+        {row.map((c, k) => (
+          <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
+        ))}
+        {/* One is that show, with the word for it, and its own page behind it. More are a pile, fanned out so no one of them is the poster its words are under. */}
+        {finished.length === 1 && (
+          <NavLink href={paths.show(finished[0].id)} data-tile="finished" data-finished="1" aria-label={`${finished[0].full}, finished`} className="nd-press ml-3 block w-[70px] flex-none text-center">
+            <span className="relative block h-[98px] overflow-hidden rounded-[4px] bg-card">
+              <Poster w={finished[0]} dim={0.4} />
+            </span>
+            <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold leading-tight text-white/80">Finished</span>
+          </NavLink>
+        )}
+        {finished.length > 1 && (
+          <button type="button" data-tile="finished" data-finished={finished.length} onClick={onShelf} aria-label={`${finished.length} finished shows: ${finished.map((w) => w.full).join(", ")}`} className="nd-press ml-3 block w-[112px] flex-none text-center">
+            <span className="relative block h-[98px]">
+              {finished.slice(0, 3).map((w, k, all) => (
+                <span key={w.id} className="absolute left-1/2 top-3 block h-[78px] w-[54px] origin-[50%_130%] overflow-hidden rounded-[4px] bg-card shadow-[0_2px_8px_rgba(0,0,0,.65)]" style={{ marginLeft: -27, transform: `rotate(${(k - (all.length - 1) / 2) * 17}deg)` }}>
+                  <Poster w={w} dim={0.3} />
+                </span>
+              ))}
+            </span>
+            <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold leading-tight text-white/80">{finished.length} finished shows</span>
+          </button>
+        )}
+        {/* The row's last card. Till it's come in there's nothing of it to see, and 44 px at the row's edge are its to a thumb: it may hang 34 px past that edge and
+            reaches 8 to the left, over a gap. The browser does all of that by itself. */}
+        <button ref={add} type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press sticky right-[calc(-1rem_-_34px)] z-[2] w-[70px] flex-none text-center before:absolute before:inset-y-0 before:-left-2 before:w-11 before:content-['']">
+          <span className="relative grid h-[98px] place-items-center">
+            <i aria-hidden className="ch-card absolute inset-0 rounded-[4px] bg-white/[.13]" />
+            <Plus className="ch-own relative size-6" strokeWidth={2.5} aria-hidden />
           </span>
-          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">Finished</span>
-        </NavLink>
-      )}
-      {finished.length > 1 && (
-        <button type="button" data-tile="finished" data-finished={finished.length} onClick={onShelf} aria-label={`${finished.length} finished shows: ${finished.map((w) => w.full).join(", ")}`} className="nd-press ml-3 block w-[112px] flex-none text-center">
-          <span className="relative block h-[98px]">
-            {finished.slice(0, 3).map((w, k, all) => (
-              <span key={w.id} className="absolute left-1/2 top-3 block h-[78px] w-[54px] origin-[50%_130%] overflow-hidden rounded-[4px] bg-card shadow-[0_2px_8px_rgba(0,0,0,.65)]" style={{ marginLeft: -27, transform: `rotate(${(k - (all.length - 1) / 2) * 17}deg)` }}>
-                <Poster w={w} dim={0.3} />
-              </span>
-            ))}
-          </span>
-          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished shows</span>
+          <span className="ch-card ch-tag mt-1.5 block font-semibold leading-tight text-white/80">Add</span>
         </button>
-      )}
-      {/* The row's last card. While there's more to slide to, 28 px of it stand at the row's edge over the posters going by: it may hang 42 px past that edge, and the
-          browser does the rest, so nothing runs as a thumb moves. 44 to a thumb either way (its reach goes 16 over the poster beside it, while it's only its edge). Its
-          fill is white at .13 on the page, and dark enough on the palest poster for the plus. */}
-      <button ref={add} type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press sticky right-[calc(-1rem_-_42px)] z-[2] w-[70px] flex-none text-center before:absolute before:inset-y-0 before:-left-4 before:w-11 before:content-[''] data-card:before:hidden">
-        <span className="grid h-[98px] place-items-center rounded-[4px] bg-[rgba(70,70,72,.72)] backdrop-blur-[14px]">
-          <Plus className="ch-plus size-6" strokeWidth={2.5} aria-hidden />
-        </span>
-        <span className="ch-tag ch-word mt-1.5 block font-semibold text-white/80">Add</span>
-      </button>
+      </div>
+      {/* Its plus till then, beside the row and not in it: what melts the posters would melt it too. */}
+      <Plus className="ch-lone pointer-events-none absolute right-[6.5px] top-[50.5px] size-[21px]" strokeWidth={2.6} aria-hidden />
     </div>
   );
 }

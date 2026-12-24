@@ -9,8 +9,8 @@
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
-// Which pages: ROUTES below, a line each: the league's tabs, a matchup, a game's own page. Any other address says which it was, so a tap that leaves can be
-// checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
+// Which pages: ROUTES below, a line each: Home, Games, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk. Any other
+// address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
@@ -79,11 +79,37 @@ const ENTRY = `
   import { LeagueFrame, LeagueTabScreen } from "@/new/screens/league-page";
   import { MatchupScreen } from "@/new/sports/matchup/screen";
   import { GamePageScreen } from "@/new/show/game-page";
+  import { HomeScreen } from "@/new/screens/home";
+  import { GamesPage } from "@/new/play/games-page";
+  import { YouScreen } from "@/new/settings/you";
+  import { DeskScreen } from "@/new/desk/desk";
+  import { SpaceFrame, TabScreen } from "@/new/screens/show-space";
+  import { BackstageScreen } from "@/new/screens/show-pages";
+  import { DraftScreen } from "@/new/show/draft";
+  import { ScoringScreen } from "@/new/show/scoring";
+  import { WaiversScreen } from "@/new/show/waivers";
+  import { PlanSheets } from "@/new/couch/watch-plans";
+  import { BingoSheets } from "@/new/show/bingo";
+  import { CallSheets } from "@/new/show/calls";
+  import { PollSheets } from "@/new/show/polls";
+  import { EpisodeGifSheets } from "@/new/show/react";
+  import { TriviaSheets } from "@/new/show/trivia";
   const league = (m) => decodeURIComponent(m[1] + "/" + m[2]);
   const ROUTES = [
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/(schedule|games|players|chat)$/, (m) => <LeagueFrame key={league(m)} league={league(m)}><LeagueTabScreen league={league(m)} tab={m[3]} /></LeagueFrame>],
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <MatchupScreen key={m[0]} league={league(m)} event={decodeURIComponent(m[3])} />],
     [/^\\/show\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <GamePageScreen key={m[0]} seasonId={m[1]} leagueId={m[2]} />],
+    [/^\\/home$/, () => <HomeScreen />],
+    [/^\\/games$/, () => <GamesPage />],
+    [/^\\/settings$/, () => <YouScreen />],
+    [/^\\/desk(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={m[1] ?? "inbox"} item={null} />],
+    [/^\\/desk\\/(show|season|person|couch|game)\\/([^/]+)(?:\\/([a-z-]+))?$/, (m) => <DeskScreen tab={null} item={{ kind: m[1], id: m[2], sub: m[1] === "season" ? m[3] : undefined, showPage: m[1] === "show" ? m[3] : undefined, visits: m[3] === "visits" }} />],
+    [/^\\/show\\/([^/]+)\\/scoring$/, (m) => <ScoringScreen seasonId={m[1]} />],
+    [/^\\/show\\/([^/]+)\\/waivers$/, (m) => <WaiversScreen seasonId={m[1]} />],
+    [/^\\/show\\/([^/]+)\\/(draft|blind)$/, (m) => <DraftScreen seasonId={m[1]} kind={m[2] === "draft" ? "snake" : "blind"} />],
+    [/^\\/show\\/([^/]+)\\/backstage(?:\\/([a-z-]+))?$/, (m) => <BackstageScreen seasonId={m[1]} page={m[2]} />],
+    [/^\\/show\\/([^/]+)\\/cast\\/.+$/, (m) => <SpaceFrame seasonId={m[1]}>{null}</SpaceFrame>],
+    [/^\\/show\\/([^/]+)\\/([a-z-]+)$/, (m) => <SpaceFrame seasonId={m[1]}><TabScreen seasonId={m[1]} tab={m[2]} /></SpaceFrame>],
   ];
   function Page() {
     const at = usePathname();
@@ -96,7 +122,7 @@ const ENTRY = `
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
-        <StartGameSheets /><QuestionSheets />
+        <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
       </SessionProvider>
     </NewShell></MotionProvider></QueryProvider>
   );`;
@@ -136,6 +162,8 @@ async function serve({ port = 3158, db } = {}) {
   const url = process.env.AUTH_DATABASE_URL || (() => (require("dotenv").config({ path: path.join(HERE, ".env.local"), quiet: true }), process.env.AUTH_DATABASE_URL))();
   if (db) process.env.AUTH_DATABASE_URL = url.replace(/\/[^/?]+(\?|$)/, `/${db}$1`);
   process.env.BETTER_AUTH_URL = `http://127.0.0.1:${port}`;
+  // A screen reads its parts one by one: as one call they'd be loaded over each other here (serve-routes.js has it the same).
+  process.env.SCREEN_CALLS = "off";
   process.chdir(HERE);
   const [made, app] = [await build(), require("./in-process").app({ whole: true })];
   const asked = [];
