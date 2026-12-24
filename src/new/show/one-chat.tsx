@@ -409,9 +409,9 @@ function Wait({ box, show, wait, onWait }: { box: NonNullable<OneChat["box"]>; s
           ))}
         </span>
         <span className="min-w-0 flex-1 text-muted-foreground">
-          <b className="font-semibold text-foreground">
+          <b className="block font-semibold text-foreground">
             Could it spoil {show.name}, {epName(show.words, box.episode)}?
-          </b>{" "}
+          </b>
           {whoWasIn(who.map((p) => p.name), false, Infinity)} {who.length > 1 ? "haven’t" : "hasn’t"} seen it
         </span>
       </p>
