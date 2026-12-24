@@ -72,7 +72,8 @@ function placed(names, cast) {
         return words.length === 1 ? theirs.some((w) => w.length > 4 && apart(w, words[0]) <= 2) : apart(theirs[0], words[0]) <= 1 && words.slice(1).some((w) => w.length > 4 && theirs.includes(w));
       });
       // (A whole name given another way: "John 'Johnny Bananas' Devenanzio".)
-      const family = words.length > 1 && words[words.length - 1].length > 2 ? free.filter((c) => plain(c.name).split(' ').pop() === words[words.length - 1]) : [];
+      const last = (name) => plain(name).replace(/ (jr|sr|ii|iii)$/, '').split(' ').pop();
+      const family = words.length > 1 && last(n).length > 2 ? free.filter((c) => last(c.name) === last(n)) : [];
       const one = Wiki.personFor(n, free) || (family.length === 1 ? family[0] : null) || (near.length === 1 ? near[0] : null) || (free.filter((c) => first(c) === plain(n).split(' ')[0]).length === 1 ? free.find((c) => first(c) === plain(n).split(' ')[0]) : null);
       if (one) {
         at.set(n, one);
@@ -177,6 +178,59 @@ function factsOf(pages) {
   const pairOf = new Map();
   for (const x of charts.slice(0, 1)) if (x.chart.unit === 'pair') for (const r of x.chart.rows) for (const short of two(r.who)) if (x.where.has(short)) pairOf.set(x.where.get(short).name, r.who.replace(' and ', ' & '));
   return { cast, called, sure, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
+}
+
+/**
+ * The first seasons, as `factsOf` gives the later ones: two teams of six, a mission nearly every episode and nobody voted out, so there's no chart. Who won
+ * each mission is the guide's to say, the teams are Wikipedia's, and how each of them finished is the fan wiki's: the last mission is the final.
+ * `days` comes with it (daysOf's shape), the best of the day too where a season named one (`mvp`).
+ */
+function missionsOf(pages) {
+  const finishes = pages['fan-wiki'] ? Wiki.finishesOf(pages['fan-wiki']) : [];
+  const roster = pages.wikipedia ? Wiki.rosterOf(pages.wikipedia) : [];
+  const where = placed(finishes.map((x) => x.name), roster);
+  const cast = roster.map((c) => {
+    const f = finishes.find((x) => where.get(x.name) === c) || {};
+    return { ...c, gender: f.gender || null, finish: f.finish || '', note: f.note || '' };
+  });
+  const eps = pages.wikipedia ? Wiki.episodesOf(pages.wikipedia) : [];
+  const last = Math.max(0, ...eps.map((e) => e.n));
+  const all = pages.wikipedia ? Wiki.guideOf(pages.wikipedia) : [];
+  // A second table under the first is the side bets (a dollar coin, giving up smoking), and starts the episodes over.
+  const again = all.findIndex((r, i) => i > 0 && r.from < all[i - 1].from);
+  const rows = again < 0 ? all : all.slice(0, again);
+  const sideOf = (row) => row.winners.map((w) => cast.find((c) => sideKey(c.side) === sideKey(w))).filter(Boolean).map((c) => c.side)[0] || null;
+  const final = rows[rows.length - 1];
+  const won = final ? sideOf(final) : null;
+  const facts = [];
+  const odd = [];
+  const fact = (name, key, value, n, finale = false) => facts.push({ name, key, value, how: 'lone', label: finale ? 'Finale' : String(n), nth: 0, from: finale ? null : n, to: finale ? null : n, n: finale ? null : n, finale, by: ['Wikipedia'] });
+  for (const c of cast) {
+    const [, how, where] = /^(disqualified|removed|quit|withdrew|left|medical)[^/]*(?:\/ in (.+))?$/i.exec(c.finish) || [];
+    if (how) {
+      const ep = eps.find((e) => plain(e.title) === plain(where));
+      if (ep) fact(c.name, 'left', /disq|removed/i.test(how) ? 'removed' : /medical/i.test(how) ? 'medical' : 'quit', ep.n);
+      else odd.push({ what: 'left, in an episode the page has no number for', who: c.name });
+      c.until = ep ? ep.n : null;
+    } else if (won) {
+      fact(c.name, 'end', c.side === won ? 'won' : 'lost', null, true);
+      if (/^winner/i.test(c.finish) !== (c.side === won) && c.finish) odd.push({ what: 'finished otherwise by the other page', who: c.name });
+    }
+  }
+  // Somebody in for somebody who'd gone is there from the episode after.
+  for (const c of cast.filter((x) => /replacement/i.test(x.note))) {
+    const gone = cast.filter((x) => x.side === c.side && x.until).sort((a, b) => b.until - a.until)[0];
+    c.since = Math.min(last, 1 + (gone ? gone.until : 0));
+    c.replaces = gone ? gone.name : null;
+  }
+  const cells = cast.flatMap((c) => [...eps.filter((e) => e.n < last && e.n >= (c.since || 1) && e.n <= (c.until || last)).map((e) => ({ name: c.name, from: e.n, to: e.n, finale: false })), ...(c.until ? [] : [{ name: c.name, from: null, to: null, finale: true }])]);
+  const days = rows.slice(0, -1).flatMap((r) => {
+    const side = sideOf(r);
+    const best = Object.entries(r.heads).find(([h]) => /mvp/.test(h));
+    const mvp = best ? Wiki.personFor(best[1], cast) : null;
+    return side ? [{ from: r.from, what: plain(r.challenge), side, people: [], how: 'lone', ...(mvp ? { mvp: mvp.name } : {}) }] : [];
+  });
+  return { cast, called: new Map(), sure: new Set(), cells, pairOf: new Map(), facts, how: { agreed: 0, lone: facts.length, split: 0 }, odd, last, charts: [], days, mvps: days.some((d) => d.mvp) };
 }
 
 const sideKey = (t) => plain(t).replace(/^team | team$/g, '');
@@ -329,4 +383,4 @@ function againstGuide(pages, read) {
   return out;
 }
 
-module.exports = { daysOf, sideIn, castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };
+module.exports = { missionsOf, daysOf, sideIn, castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };

@@ -7,7 +7,7 @@ Looked at 2026-12-24, with no reader and no AI: every season's page on Wikipedia
 - **Seasons 5 to 42, All Stars 1 to 4, USA 1 and 2 and World Championship can be read by program from two wikis kept by different people.** Both have a chart of everybody by episode: won the daily, safe, sent in and came back, sent in and went home, quit, taken
   out by a doctor, removed, and how the finalists finished. All Stars 5 has Wikipedia's alone so far (the fan wiki has it under another name, not found yet).
 - **Wikipedia has more:** a guide of each episode (the daily's name and winners, who was sent in and by whom, the elimination game, who won it and lost it) for nearly every season from 5 on, and from about 20 on **who voted for whom** in most.
-- **Seasons 1 to 4 have no chart.** They're missions a team wins or loses, with hardly anybody sent home: a page of missions, and a reader for the rest.
+- **Seasons 1 to 4 have no chart.** They're missions a team wins or loses, with hardly anybody sent home: a page of missions, which a program reads (`missionsOf`), and a reader for the write-ups.
 - **There's no dataset.** One on GitHub (2020) scrapes prize money and nothing else.
 - So this is Survivor over again: **program first, one reader a season for the gaps**, not a whole reading. My advice is to change the readers' plan to that.
 - **TVmaze** has all 42 seasons with their dates (show 2100), USA (60545) and World Championship (66950). TMDB has photos.
@@ -25,7 +25,8 @@ People in it; the chart (rows by episodes, and whether a row is a person or a pa
 
 | Season | People | Chart | Who voted for whom | Its shape | Held by |
 | --- | --- | --- | --- | --- | --- |
-| 1 to 4 | 11 to 14 | none | no | two teams, missions | a reader |
+| 1 | 5 | none | no | one team, missions they win or lose together | nothing to play |
+| 2 to 4 | 12, 12, 13 | none; the guide says whose each mission was | no | two teams, missions, nobody voted out | |
 | 5 Battle of the Seasons | 32 | 16 pairs × 11 | no | pairs, in two teams | |
 | 6 Battle of the Sexes | 36 | person × 15 | no | two teams | |
 | 7 The Gauntlet | 28 | person × 14 | no | two teams | |
