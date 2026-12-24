@@ -557,7 +557,7 @@ function ToDo({ s, go }: { s: StripState; go: () => void }) {
 }
 
 /** The strip's angled tag: the episode, with a tick when it's all set and a padlock when it's locked. */
-function StripTag({ s, quiet = false }: { s: StripState; quiet?: boolean }) {
+function StripTag({ s, quiet = false, plain = false }: { s: StripState; quiet?: boolean; /** Its words alone: nothing's to do, so nothing's shut. */ plain?: boolean }) {
   const due = s.tone === "due" && !quiet;
   return (
     <span
@@ -565,7 +565,7 @@ function StripTag({ s, quiet = false }: { s: StripState; quiet?: boolean }) {
         due ? "bg-chyron text-chyron-foreground" : quiet ? "bg-background text-foreground" : "bg-secondary text-foreground"
       }`}
     >
-      {s.tone === "set" ? (
+      {plain ? null : s.tone === "set" ? (
         <Check className="nd-settle-tick size-4" strokeWidth={3} aria-hidden />
       ) : s.tone === "locked" ? (
         <Lock className="size-4" aria-hidden />
@@ -745,6 +745,7 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
   const muted = due ? "text-plate-muted" : "text-muted-foreground";
   const line = due ? "border-plate-foreground/10" : "border-border";
   const n = s.night!.episode;
+  const nothing = plateWords(s.night!.groups) === NOTHING;
   // How you stand in each game, said on its first row.
   const stands = useMemo(() => new Map((show.play ?? []).map((g) => [g.leagueId, standingOf(show, g)])), [show]);
   // The ones that need you first (a stable sort keeps the rest in the games' order).
@@ -778,10 +779,10 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
     <section className={`px-3 pt-3 ${settled ? "nd-settle" : ""}`} data-strip={s.tone} data-night-plate data-night-games={groups.length}>
       <div className={`overflow-hidden rounded-[3px] ${due ? "bg-plate text-plate-foreground shadow-plate" : "bg-card text-foreground outline-1 -outline-offset-1 outline-border"}`}>
         <div className="flex min-h-[60px] items-stretch">
-          <StripTag s={s} />
+          <StripTag s={s} plain={nothing} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
             {/* Something to do before the next one, or only how your games stand. */}
-            <b className="type-head">{missed ? missed.title : plateWords(groups) === NOTHING ? "Your games" : "Before you watch"}</b>
+            <b className="type-head">{missed ? missed.title : nothing ? "Your games" : "Before you watch"}</b>
             <small className={`text-detail leading-tight ${muted}`}>{missed ? missed.line : [plateWords(groups), due ? s.by : null].filter(Boolean).join(" · ")}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}

@@ -19,7 +19,8 @@ export function CastHeader({ show, lab, back, menu, chip, line }: { show: ShowDa
   const at = show.seenThrough == null ? "Results as they come" : markWords(show.seenThrough, show.latestAired, show.header!.episodeCount ?? 0);
   return (
     <ArtField show={show} wash="side" className="nd-showbar pb-2">
-      <GlassBar title={season(show)} back={back} under={chip} menu={menu} />
+      {/* With nobody in it yet the page itself is what's being got ready (cast.tsx CastComing): said once. */}
+      <GlassBar title={season(show)} back={back} under={all ? chip : undefined} menu={menu} />
       {line && <div className="px-4 pt-2">{line}</div>}
       <div className="px-4 pt-4" data-cast-head={lab ? all : undefined}>
         {lab ? (
