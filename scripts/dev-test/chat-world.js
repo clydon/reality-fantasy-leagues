@@ -2,7 +2,7 @@
 // Dev-only: the couch's one Chat (docs/PLAN-talk.md slice 4), to look at: talk-night.js's couch on Survivor 51 through Episode 11, with a second show
 // some of them watch, a third nobody's said a word about, and a sport's game two of them follow. The people and what they say are made up.
 //
-//   node scripts/dev-test/chat-world.js up [--case=few|busy|quiet|sport|long|none]     the couch up; what was said put on it
+//   node scripts/dev-test/chat-world.js up [--case=few|busy|quiet|sport|long|none|waits]     the couch up; what was said put on it
 //   node scripts/dev-test/chat-world.js say --case=<case>                         the couch as it is, another case
 //   node scripts/dev-test/chat-world.js shots <outDir> [--as=before] [--only=few,busy]   the pages at 390 (and 320), every case, or before slice 4's page
 //   node scripts/dev-test/chat-world.js slow <outDir> [--held=11]                 Chat while its read is held back: 1, 4 and 10 seconds, then whole
@@ -13,6 +13,7 @@
 //   quiet   nobody's said a thing
 //   sport   the week of few, and a game talked about
 //   none    the week of few, and Casey watches none of the shows any more
+//   waits   the week of few, and something of yours to the couch that Sam can't read yet
 //   long    long names, long lines, a GIF, a run of three, somebody who's left, a hundred lines behind them
 //
 // Alex, Riley and Jordan have seen Episode 11; Casey too, and watches only that show; Sam's on 10. On The Traitors, Alex has seen 4, Riley 4, Jordan 2.
@@ -44,13 +45,13 @@ const TRAITORS = [
   ["alex", "14:41", "You say that about everybody's hands"],
   ["riley", "52:10", "I called this in week two and nobody listened", { emoji: { "👏": ["alex"] } }],
 ];
-/** What's said between: [who, how long since, words, { on: a show (none: to the couch), hold: the show it waits for }]. (Before slice 4 there was no
+/** What's said between: [who, how long before Episode 11 aired, words, { on: a show (none: to the couch), hold: the show it waits for }]. (Before slice 4 there was no
  *  saying it to the couch: `--as=before` has them on a show.) */
 const SINCE = [
-  ["riley", "3 days", "Still thinking about that vote", { on: "survivor" }],
-  ["jordan", "50 hours", "Dinner at mine before the finale? I'll cook", {}],
-  ["alex", "49 hours", "Only if it isn't rice", {}],
-  ["riley", "26 hours", "Bringing the good crisps", { hold: "traitors" }],
+  ["riley", "54 hours", "Still thinking about that vote", { on: "survivor" }],
+  ["jordan", "30 hours", "Dinner at mine before the finale? I'll cook", {}],
+  ["alex", "29 hours", "Only if it isn't rice", {}],
+  ["riley", "6 hours", "Bringing the good crisps", { hold: "traitors" }],
 ];
 
 const args = process.argv.slice(2);
@@ -64,7 +65,8 @@ async function up(pool) {
   await q("UPDATE shows SET name = 'Survivor' WHERE slug = 'zt-nd-survivor'");
   await q("UPDATE shows SET name = 'The Traitors' WHERE slug = 'zt-nd-traitors'");
   await q("UPDATE couches SET name = 'Couch Club' WHERE id = $1", [w.couchId]);
-  await q("UPDATE show_seasons SET premiere_date = current_date - 23 WHERE id = $1", [w.traitorsSeasonId]); // Episode 4 two days ago
+  // Its Episode 4 the evening before Survivor's 11.
+  await q("UPDATE show_seasons SET premiere_date = (SELECT premiere_date + 7 * ($2::int - 1) - 22 FROM show_seasons WHERE id = $3) WHERE id = $1", [w.traitorsSeasonId, EP, w.seasonId]);
   await q("DELETE FROM show_follows WHERE season_id = $1", [w.traitorsSeasonId]);
   const follow = (who, season, seen) => q("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3, following = true, private = false", [w.users[who], season, seen]);
   for (const [who, seen] of [["alex", 4], ["riley", 4], ["jordan", 2]]) await follow(who, w.traitorsSeasonId, seen);
@@ -72,7 +74,7 @@ async function up(pool) {
   const [show] = await q("INSERT INTO shows (slug, name, created_by) VALUES ($1, 'The Challenge', $2) RETURNING id", [QUIET, w.users.alex]);
   const [quiet] = await q("INSERT INTO show_seasons (show_id, season_number, status, premiere_date, air_time, air_tz, episode_count) VALUES ($1, 41, 'airing', current_date - 20, '20:00', 'America/New_York', 12) RETURNING id", [show.id]);
   await require("./fixture-art").borrow(pool, QUIET, "the-challenge");
-  await q("UPDATE shows SET terms = COALESCE((SELECT terms FROM shows WHERE slug = 'the-challenge'), terms) WHERE id = $1", [show.id]);
+  await q("UPDATE shows SET castaway_term = 'player', castaway_plural = 'players' WHERE id = $1", [show.id]);
   // The Home everybody has.
   await q("UPDATE user_settings SET hub = NULL WHERE user_id = ANY($1::text[])", [Object.values(w.users)]);
   for (const [who, seen] of [["alex", 3], ["riley", 3]]) await follow(who, quiet.id, seen);
@@ -93,7 +95,7 @@ async function found(pool) {
 
 /** Everything said, for a case; what was there before goes. */
 async function say(pool, w, name) {
-  if (!["few", "busy", "quiet", "sport", "long", "none"].includes(name)) throw new Error("--case is few, busy, quiet, sport, long or none");
+  if (!["few", "busy", "quiet", "sport", "long", "none", "waits"].includes(name)) throw new Error("--case is few, busy, quiet, sport, long, none or waits");
   const q = (s, v) => pool.query(s, v).then((r) => r.rows);
   await night.say(pool, w, name === "busy" || name === "quiet" ? (name === "busy" ? "busy" : "empty") : "few");
   await q("DELETE FROM chat_messages WHERE couch_id = $1 AND season_id IS DISTINCT FROM $2", [w.couchId, w.seasonId]);
@@ -118,13 +120,13 @@ async function say(pool, w, name) {
       for (const [emoji, by] of Object.entries(more.emoji ?? {})) for (const b of by) await q("INSERT INTO chat_reactions (message_id, user_id, emoji) VALUES ($1, $2, $3)", [id, w.users[b], emoji]);
     }
   };
-  const loose = async (who, ago, text, { on, hold, gif, sport } = {}) => {
+  const loose = async (who, ago, text, { on, hold, gif, sport } = {}, from = null) => {
     const season = { survivor: w.seasonId, traitors: w.traitorsSeasonId }[on ?? hold] ?? null;
     const [{ id }] = await q(
       `INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, gif, episode, said_in, created_at, sports_league, sports_event, sports_event_at, sports_event_name)
-       VALUES ($1, $2, $3, $4, 'message', $5, $6, $7, $8, now() - $9::interval, $10, $11, $12, $13) RETURNING id`,
+       VALUES ($1, $2, $3, $4, 'message', $5, $6, $7, $8, COALESCE($14::timestamptz, now()) - $9::interval, $10, $11, $12, $13) RETURNING id`,
       [w.couchId, sport ? null : season, w.users[who], cap(who), gif ? "GIF" : text, gif ? JSON.stringify(gif) : null, sport ? null : season ? { survivor: EP, traitors: 4 }[on ?? hold] : 0, on || sport ? "show" : "couch", ago,
-        sport ? LEAGUE : null, sport?.event ?? null, sport?.event ? new Date(Date.now() - 5 * 36e5) : null, sport?.event ? "Patriots at Chiefs" : null]
+        sport ? LEAGUE : null, sport?.event ?? null, sport?.event ? new Date(Date.now() - 5 * 36e5) : null, sport?.event ? "Patriots at Chiefs" : null, from]
     );
     ids.set(text, id);
     return id;
@@ -132,7 +134,8 @@ async function say(pool, w, name) {
   await onNight(w.seasonId, EP - 1, TEN);
   await onNight(w.traitorsSeasonId, 3, TRAITORS.slice(0, 2));
   await onNight(w.traitorsSeasonId, 4, TRAITORS.slice(2));
-  if (name !== "busy") for (const [who, ago, text, more] of SINCE) await loose(who, ago, text, arg("as", "") === "before" ? { on: more.on ?? more.hold ?? "survivor" } : more);
+  if (name !== "busy") for (const [who, ago, text, more] of SINCE) await loose(who, ago, text, arg("as", "") === "before" ? { on: more.on ?? more.hold ?? "survivor" } : more, at11);
+  if (name === "waits") await loose("alex", "20 minutes", "Who's bringing snacks tonight?", { hold: "survivor" });
   if (name === "sport") {
     for (const who of ["alex", "riley"]) {
       await q("INSERT INTO league_follows (user_id, league) VALUES ($1, $2) ON CONFLICT DO NOTHING", [w.users[who], LEAGUE]);
@@ -176,7 +179,7 @@ async function shots(pool, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const w = await found(pool);
   const as = arg("as", "after");
-  const only = arg("only", "few,none,busy,quiet,sport,long").split(",");
+  const only = arg("only", "few,waits,none,busy,quiet,sport,long").split(",");
   const show = (id) => `/show/${id}/chat`;
   // [case, who, page, the picture's name, its width]
   const LIST = [
@@ -189,6 +192,8 @@ async function shots(pool, dir) {
     ["few", "alex", "/home", "home"],
     ["few", "alex", "/chat", "all-320", 320, 640],
     ["few", "alex", show(w.seasonId), "show-320", 320, 640],
+    ["waits", "alex", "/chat", "sent"],
+    ["waits", "alex", "/chat", "sent-320", 320, 640],
     ["none", "casey", "/chat", "no-shows"],
     ["busy", "alex", "/chat", "all"],
     ["busy", "alex", show(w.seasonId), "show"],
@@ -225,6 +230,14 @@ async function shots(pool, dir) {
     await p.waitForTimeout(page === "/home" ? 3500 : 2000);
     const file = `${as}-${name}-${shot}`;
     await p.screenshot({ path: path.join(dir, `${file}.png`) });
+    // With something in the box, where it asks.
+    if (page === "/chat" && name === "few" && who === "alex") {
+      await p.locator("[data-composer] textarea").fill("Who's bringing snacks tonight?");
+      await p.waitForTimeout(500);
+      await p.screenshot({ path: path.join(dir, `${file}-typing.png`) });
+      await p.locator("[data-composer] textarea").fill("");
+      await p.waitForTimeout(300);
+    }
     if (page !== "/home") await p.screenshot({ path: path.join(dir, `${file}-whole.png`), fullPage: true });
     const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 0) console.log(`${file}: ${wide}px wider than the phone`);

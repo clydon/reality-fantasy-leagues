@@ -21,7 +21,7 @@ import { minutesScored } from "./live-results";
 import { seasonMarks } from "./marks";
 import { notifyCouchChat } from "./push-events";
 import { couchRoom, couchState, couchUnread, lastOut, lastOutOf, leaguesTalked, linesIn, linesOn, lineToChange, nightsOf, onGame, onNight, readerAt, roomState, schedulesKept, unreadIn, type EpisodeLine, type NightAt, type Room, type SaidRow } from "./said";
-import { writeLine } from "./said-write";
+import { openLine, writeLine } from "./said-write";
 import { games, seasonHeaders, type SeasonHeader } from "./show-space";
 
 // The one Chat (docs/PLAN-talk.md slice 4; GET/POST /api/couches/[id]/chat): everything the couch says to each other, every show in it, or one show's
@@ -189,6 +189,8 @@ export interface LooseLine extends Placed {
   league: string | null;
   /** Yours, or on a show whose game you run: it can be edited or taken out. */
   can: boolean;
+  /** One of yours to the couch that somebody can't read yet: who, by name, and what they've to see first. Only of those who share where they are. */
+  waits?: { seasonId: string; episode: number; who: string[] };
 }
 export type ChatItem = NightCard | GameCard | HeldRow | LooseLine;
 
@@ -280,7 +282,7 @@ export async function readOneChat(
   const dots = season ? unread.filter((s) => s !== season).map(String).sort() : [];
   const v = crypto
     .createHash("md5")
-    .update(JSON.stringify([state.v, held.map((h) => [h.key, h.held]), leagues.map((l) => [l.league, season ? l.unread : l.state.v]), box, dots, [...a.shows.keys()].sort(), a.role]))
+    .update(JSON.stringify([state.v, held.map((h) => [h.key, h.held]), leagues.map((l) => [l.league, season ? l.unread : l.state.v]), box, dots, [...a.shows.keys()].sort(), marksOf(a), a.role]))
     .digest("hex");
   if (o.v === v) return { unchanged: true, v };
 
@@ -316,11 +318,13 @@ export async function readOneChat(
       if (x.kind === "held") return [x];
       if (x.kind === "line") {
         const m = said.get(x.row.id)!;
+        const who = m.user_id === user.id && m.said_in === "couch" && m.season_id && m.episode ? behindOn(a, m.season_id, m.episode) : [];
         return [
           {
             kind: "line", key: x.key, at: x.at, id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(m.gif ? { gif: m.gif } : {}),
             sent: new Date(m.created_at).toISOString(), edited: !!m.edited_at, reactions: m.reactions, seasonId: x.league || m.said_in === "couch" ? null : m.season_id, league: x.league,
             can: a.role !== "viewer" && (m.user_id === user.id || moderates || (!!m.season_id && a.runs.has(m.season_id))),
+            ...(who.length && m.season_id && m.episode ? { waits: { seasonId: m.season_id, episode: m.episode, who } } : {}),
           },
         ];
       }
@@ -336,6 +340,15 @@ export async function readOneChat(
     v,
   };
 }
+
+/** How far each of the others is, in an order that doesn't move: what a line of yours says it waits for goes by it. */
+const marksOf = (a: Asking) => [...a.others].flatMap(([season, who]) => who.map((o) => `${season}:${o.id}:${o.seen}`)).sort();
+
+/** Who hasn't seen an episode, by name, in the couch's order: of those who share how far they are. */
+const behindOn = (a: Asking, season: string, episode: number): string[] => {
+  const ids = new Set((a.others.get(season) ?? []).filter((o) => o.seen < episode).map((o) => o.id));
+  return a.people.filter((p) => ids.has(p.userId)).map((p) => p.name);
+};
 
 /** heldBy's ids by name. */
 const namedBy = (h: ReturnType<typeof heldBy>, nameOf: (id: string) => string) => ({ ...h, who: h.who.map(nameOf) });
@@ -441,6 +454,12 @@ export async function lineOnChat(user: SessionUser, couchId: string, id: string,
     if (line) return { ...line, moderator: a.role === "owner" || isSuperAdminUser(user) || (!!line.season_id && a.runs.has(line.season_id)) };
   }
   throw new HttpError(404, "Message not found");
+}
+
+/** One of theirs that waits for somebody, said to the couch: it waits for nobody now, as if they'd said "Show it now". Its writer's alone to do. */
+export async function openOnChat(user: SessionUser, line: Awaited<ReturnType<typeof lineOnChat>>, id: string): Promise<void> {
+  if (line.user_id !== user.id || line.said_in !== "couch") throw new HttpError(403, "Only whoever said it can show it now");
+  await openLine(id);
 }
 
 /** Its new words, by whoever may change it: held as one typed now would be, on its show, or for the show it waits for. */

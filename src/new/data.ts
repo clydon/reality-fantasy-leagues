@@ -20,7 +20,7 @@ import type { FirstSport } from "@/lib/server/sports/first";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
-import type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
+import type { ChatLine } from "@/lib/server/couch-chat";
 import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
@@ -992,6 +992,8 @@ export function useOneChatActions(couchId: string | null, seasonId: string | nul
     react: (id: string, emoji: string) => chatSend(at(id, "/react"), "POST", { emoji }).then(refresh),
     edit: (id: string, text: string) => chatSend(at(id), "PATCH", { text }).then(refresh),
     remove: (id: string) => chatSend(at(id), "DELETE").then(refresh),
+    /** One of yours that waits for somebody: they may read it now. */
+    open: (id: string) => chatSend(at(id), "PATCH", { hold: null }).then(refresh),
     /** Leaving it, looked at: no dot on it (or, the couch's own, on any) in what's kept, so none is there coming back. */
     seen() {
       const off = <T extends { unread: boolean }>(x: T, mine: boolean): T => (mine && x.unread ? { ...x, unread: false } : x);

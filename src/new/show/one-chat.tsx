@@ -15,6 +15,7 @@ import { useMe } from "../session";
 import { useShowColour } from "../tune-in";
 import { Avatar } from "../ui/bars";
 import { GifSheet } from "../ui/gif-sheet";
+import { useAction } from "../ui/busy";
 import { useShown } from "../ui/loaded";
 import { Btn, EmptyState } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
@@ -151,6 +152,7 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
                   when={whenOf(x.sent)}
                   tag={about ? <span className="min-w-0 truncate font-medium">on {about}</span> : undefined}
                   onOpen={() => setOpen(x)}
+                  foot={x.waits && <Waits x={x} show={showOf(x.waits.seasonId)} onOpen={() => actions.open(x.id)} />}
                   onReact={(e) => actions.react(x.id, e).catch((err) => toast.quiet(`Not sent: ${(err as Error).message}`))}
                 />
               </div>
@@ -177,10 +179,9 @@ export function OneChatPage({ couch, show, readOnly }: { couch: Couch; show?: Sh
           placeholder={show && name ? [`Say something about ${name}`, `About ${name}`, "Say something"] : "Say something"}
           onGif={data.gifs ? () => setGifOpen(true) : undefined}
           onSend={(text) => send(text)}
+          asks={box && boxShow ? <Wait box={box} show={boxShow} wait={wait} onWait={setWait} /> : undefined}
           above={
-            box && boxShow ? (
-              <Wait box={box} show={boxShow} wait={wait} onWait={setWait} />
-            ) : show?.watchingPrivately ? (
+            show?.watchingPrivately ? (
               // Everywhere else what's said watching privately stays yours; here it's said to the couch, by name.
               <p data-chat-private className="pb-2 text-body-small text-muted-foreground">
                 <b className="font-semibold text-foreground">The couch sees what you say here.</b> You watch {name ?? "this"} privately
@@ -419,6 +420,24 @@ function Wait({ box, show, wait, onWait }: { box: NonNullable<OneChat["box"]>; s
         ))}
       </div>
     </div>
+  );
+}
+
+/** Under one of yours that somebody's still to get to: who, when they will, and the way to let them read it now. */
+function Waits({ x, show, onOpen }: { x: LooseLine; show?: ChatShow; onOpen: () => Promise<unknown> }) {
+  const act = useAction();
+  const w = x.waits!;
+  const who = whoWasIn(w.who, false, Infinity);
+  return (
+    <span data-waits={w.episode} className="flex flex-wrap items-center justify-end gap-x-2 text-detail text-muted-foreground">
+      <span>
+        {who} {w.who.length > 1 ? "see" : "sees"} this after {show ? `${show.name}, ` : ""}
+        {epName(show?.words ?? { episode: "Episode" }, w.episode)}
+      </span>
+      <button type="button" data-waits-now disabled={act.state !== "idle"} onClick={() => void act.run(onOpen, { fail: "It still waits. Try again" })} className="nd-press -my-1.5 h-11 font-bold text-foreground underline underline-offset-4">
+        Show it now
+      </button>
+    </span>
   );
 }
 

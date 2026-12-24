@@ -34,7 +34,7 @@ export type LineItem = { m: ChatLine; starts: boolean; ends: boolean };
 
 /** One message. `tag`: what the run is about, on its name line (a league room's game thread: "Eagles at Jets"). `when`: its time with its day, where
  *  the stream has no days of its own; then yours says what it's about and when as well, inside it. */
-export function Line({ item, me, couchId = null, onOpen, onReact, tag, when, lap }: { item: LineItem; me: string; couchId?: string | null; onOpen: () => void; onReact: (emoji: string) => void; tag?: ReactNode; when?: string; /** A victory lap's head (the league room, C3): the result and its tag over the GIF, the line under it. */ lap?: ReactNode }) {
+export function Line({ item, me, couchId = null, onOpen, onReact, tag, when, foot, lap }: { item: LineItem; me: string; couchId?: string | null; onOpen: () => void; onReact: (emoji: string) => void; tag?: ReactNode; when?: string; /** Said small under it (who it waits for). */ foot?: ReactNode; /** A victory lap's head (the league room, C3): the result and its tag over the GIF, the line under it. */ lap?: ReactNode }) {
   const { m, starts, ends } = item;
   const personColour = usePersonColour(m.userId ?? m.name);
   const mine = m.userId === me;
@@ -111,6 +111,7 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, when, lap
           })}
         </div>
       )}
+      {foot}
     </div>
   );
 }
@@ -121,7 +122,7 @@ const boxes = new Map<string, (text: string) => void>();
 
 /** The field above the tab bar, lifted over the keyboard while you type. Enter sends; Shift+Enter is a new line. `above`: a line over
  *  the field (a league room's About chip: where the message goes). */
-export function Composer({ placeholder, onSend, onGif, above, onHeight, keep, under = 66 }: { /** Or several, the longest first: the one that fits on the line. */ placeholder: string | string[]; /** What it stands on: the tab bar (66), or nothing. */ under?: number; onSend: (text: string) => Promise<void>; onGif?: () => void; above?: ReactNode; /** How tall it stands, for what's stood on it and the room under the page. */ onHeight?: (px: number) => void; /** What it's about: words not sent are here again on coming back to it. */ keep?: string }) {
+export function Composer({ placeholder, onSend, onGif, above, asks, onHeight, keep, under = 66 }: { /** Over the field too, and only while there's something in it: a question about what's being said. */ asks?: ReactNode; /** Or several, the longest first: the one that fits on the line. */ placeholder: string | string[]; /** What it stands on: the tab bar (66), or nothing. */ under?: number; onSend: (text: string) => Promise<void>; onGif?: () => void; above?: ReactNode; /** How tall it stands, for what's stood on it and the room under the page. */ onHeight?: (px: number) => void; /** What it's about: words not sent are here again on coming back to it. */ keep?: string }) {
   const [draft, setDraft] = useState(() => (keep && drafts.get(keep)) || "");
   useEffect(() => {
     if (keep) drafts.set(keep, draft);
@@ -136,7 +137,8 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep, un
     };
   }, [keep]);
   const [busy, setBusy] = useState(false);
-  const over = !!above;
+  const top = above ?? (draft.trim() ? asks : undefined);
+  const over = !!top;
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLFormElement>(null);
   const [lift, setLift] = useState(0);
@@ -220,7 +222,7 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep, un
         className="nd-fixed-x fixed z-[25] border-t border-border bg-background/95 px-4 pb-4 pt-2.5 backdrop-blur-md"
         style={{ bottom: lift ? lift : under ? `calc(${under}px + env(safe-area-inset-bottom, 0px))` : 0, ...(under || lift ? {} : { paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }) }}
       >
-        {above}
+        {top}
         <div className="flex items-end gap-2">
         {onGif && (
           <button type="button" data-chat-gif-button aria-label="Send a GIF" onClick={onGif} className="type-caption grid h-[46px] w-11 flex-none place-items-center rounded-[3px] bg-secondary text-row">
