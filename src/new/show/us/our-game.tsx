@@ -7,6 +7,7 @@
 import { ChevronRight } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
 import { apartFrom, apartOf, counting, usIn, type Night } from "@/lib/game/show-us";
+import { unbroken } from "@/lib/game/show-words";
 import { Seat } from "../../couch/us/seat";
 import type { GameView } from "../../data";
 import { NavLink } from "../../nav";
@@ -40,7 +41,7 @@ export function OurGame({ show, g, name, me, ep, href, nameFor, says }: { show: 
       <span className={`flex items-start gap-2 ${people.length ? "" : "min-h-9 items-center"}`}>
         <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3">
           <b className="type-row text-pretty [overflow-wrap:anywhere]">{name}</b>
-          <span data-our-stands className={`text-pretty text-detail text-muted-foreground ${people.length ? "" : "basis-full"}`}>{stands}</span>
+          <span data-our-stands className={`text-pretty text-detail text-muted-foreground ${people.length ? "" : "basis-full"}`}>{stands && unbroken(stands)}</span>
         </span>
         {go}
       </span>
