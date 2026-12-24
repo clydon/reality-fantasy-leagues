@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 "use strict";
 // The couch's picks on who wins (src/lib/sports/couch-picks.ts, src/lib/server/sports/couch-picks.ts; docs/design-round/league-games-spec.md, 3, 4
 // and 10): what each number means, and everything the answer may never say. Each of those is asked the same way: two couches alike but for the one
@@ -42,7 +43,6 @@ const ctx = (now, n, o = {}) => ({ league: NFL, now: at(now), me: "me", lnow: fo
 /** Everything there is to be asked: the table, and each week opened. */
 const everything = (raw, c) => ({ table: tableOf(raw, c), weeks: WEEKS.map((w) => roundOf(raw, c, w.from)) });
 const of = (t, id) => t.people.find((p) => p.id === id);
-const col = (t, key) => t.cols.findIndex((c) => c.key === key);
 const said = ({ right, of: n, ties, held }) => ({ right, of: n, ties, held });
 
 // Week 15 is over and it's Thursday, 12:43 AM in the East: the user's own moment.
@@ -97,6 +97,22 @@ test("what's due: how many the week has left, how many are yours to pick, and ho
   assert.equal(tableOf(couch({ games, slate, picks: [pick("me", "d", "A")] }), ctx("2026-12-28T05:00:00Z", 2)).due, null);
   // Nobody's ever made the league's slate: nothing here knows what a week has in it.
   assert.equal(tableOf(couch({ games, picks: [pick("me", "a", "A")] }), c).due, null);
+});
+
+test("the game that asks for what's due: yours before one to join, then the most of it; one game of it alone isn't the week's sheet", () => {
+  const games = ["d", "e", "f"].map((g) => game(g, "2026-12-27T18:00:00Z"));
+  const sheet = (...plain) => tableOf(couch({ games, slate: ["d", "e", "f"], plain }), ctx(THURSDAY, 2)).due.sheet;
+  const has = (id, its, o = {}) => ({ id, season: `s-${id}`, mine: false, once: true, games: its, ...o });
+  assert.equal(sheet(), null, "nobody's started one");
+  assert.equal(sheet(has("single", ["d"], { mine: true })), null);
+  assert.deepEqual(sheet(has("rileys", ["d", "e", "f"])), { leagueId: "rileys", seasonId: "s-rileys", mine: false });
+  assert.equal(sheet(has("rileys", ["d", "e", "f"]), has("mine", ["d", "e"], { mine: true })).leagueId, "mine");
+  assert.equal(sheet(has("two", ["d", "e"], { mine: true }), has("three", ["d", "e", "f"], { mine: true })).leagueId, "three");
+  assert.equal(sheet(has("last week's", [])), null);
+  const one = tableOf(couch({ games: [games[0]], slate: ["d"], plain: [has("single", ["d"], { mine: true })] }), ctx(THURSDAY, 2)).due;
+  assert.equal(one.sheet.leagueId, "single", "a week of one game: that's its sheet");
+  // Said again nowhere else: those over one turn. A season of picks is a game of its own.
+  assert.deepEqual(tableOf(couch({ games, slate: ["d", "e", "f"], plain: [has("a week", ["d", "e"]), has("a season", ["d", "e", "f"], { once: false })] }), ctx(THURSDAY, 2)).justPicks, ["a week"]);
 });
 
 test("a friend's pick on a game to come: only that there's one, never which, nor who for", () => {
@@ -362,6 +378,26 @@ test("what never leaves the database (a made-up couch, rolled back)", { skip: !L
           await c.query("UPDATE game_answers SET answer = $2 WHERE league_id = $1", [l, JSON.stringify(sheet(x).winner)]);
           assert.equal(await said(), first, JSON.stringify(x));
         }
+      }));
+    await t.test("the week's own sheet, and which games are its picks and nothing more", () =>
+      trying(async () => {
+        const read = async () => ((x) => ({ sheet: x.due.sheet && [x.due.sheet.leagueId, x.due.sheet.mine], just: x.justPicks.length }))(await table("me"));
+        const next = { questions: [EACH], episode: 16 };
+        const before = (await read()).just;
+        assert.equal((await read()).sheet, null, "nobody's started this week's");
+        // What a tap can't put you in, or that asks something else: never the sheet, and never said to be the picks.
+        await play(couchId, { riley: {}, sam: {} }, { ...next, settings: { allowLateJoiners: false } });
+        await play(couchId, { riley: {} }, { ...next, settings: { joinMode: "ask" } });
+        await play(couchId, { riley: {} }, { ...next, questions: [{ ...EACH, confidence: true }] });
+        await play(couchId, { riley: {} }, { ...next, settings: { game: { ask: [EACH], rank: { by: "matchups" } } } });
+        await play(couchId, { riley: {} }, { ...next, questions: [EACH, { id: "total", answer: "overUnder", each: "game", settle: { by: "final", take: "total" } }] });
+        await play(couchId, { riley: {} }, { ...next, settings: { archivedAt: "2026-12-20" } });
+        assert.deepEqual(await read(), { sheet: null, just: before });
+        const rileys = await play(couchId, { riley: {} }, next);
+        assert.deepEqual(await read(), { sheet: [rileys, false], just: before + 1 });
+        // A season of picks holds this week's too: the sheet, once you're in it, and a game of its own.
+        const whole = await play(couchId, { me: {} }, { ...next, settings: { startEpisode: 15, endEpisode: 16 } });
+        assert.deepEqual(await read(), { sheet: [whole, true], just: before + 1 });
       }));
     await t.test("the reader's own switches, as they're kept: nothing of a held game in any number", () =>
       trying(async () => {

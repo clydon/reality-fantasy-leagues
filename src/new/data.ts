@@ -2780,6 +2780,7 @@ export function useAfterAnswers() {
       void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
+      void client.invalidateQueries({ queryKey: COUCH_PICKS });
     },
     [client]
   );
@@ -3183,6 +3184,27 @@ export function usePickRecord(couchId: string | null, league: string) {
   });
 }
 import type { PickRecord } from "@/lib/sports/pick-record";
+/** What the couch picked on who wins in a league, for its Games tab (GET /api/sports/couch/picks: src/lib/server/sports/couch-picks.ts): a line a
+ *  person. Nothing polls: a pick of yours and a score shown read it again. */
+const COUCH_PICKS = ["new-design", "couch-picks"] as const;
+export function useCouchPicks(couchId: string | null, league: string) {
+  return useQuery({
+    queryKey: [...COUCH_PICKS, couchId, league],
+    queryFn: () => get<CouchTable>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}`),
+    enabled: !!couchId,
+    staleTime: 60_000,
+  });
+}
+/** One round of it opened, by its first day: everybody's picks, and what else we played. */
+export function useCouchRound(couchId: string | null, league: string, round: string | null) {
+  return useQuery({
+    queryKey: [...COUCH_PICKS, couchId, league, round],
+    queryFn: () => get<CouchRound>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}&round=${round}`),
+    enabled: !!couchId && !!round,
+    staleTime: 60_000,
+  });
+}
+import type { CouchRound, CouchTable } from "@/lib/sports/couch-picks";
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
 export type { CouchAsk } from "@/lib/server/sports/asks";
@@ -3638,6 +3660,7 @@ export function useCallPick(couchId: string | null, league: string) {
       });
       void client.invalidateQueries({ queryKey: HOME_KEY });
       void client.invalidateQueries({ queryKey: ["new-design", "mine"] });
+      void client.invalidateQueries({ queryKey: COUCH_PICKS });
       return r.game;
     },
     [client, couchId, league]
@@ -3808,6 +3831,7 @@ export function useGameCall(couchId: string | null, league: string) {
       void client.invalidateQueries({ queryKey: ["new-design", "calls", couchId, league] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
       void client.invalidateQueries({ queryKey: ["new-design", "my-sports-games"] });
+      void client.invalidateQueries({ queryKey: COUCH_PICKS });
       return r.game;
     },
     [client, couchId, league]

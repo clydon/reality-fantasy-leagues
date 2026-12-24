@@ -27,7 +27,8 @@ export type SportsView =
   | { kind: "game"; league: string; team: string; game: string; back?: SportsView }
   /** A series (docs/PLAN-sport-show.md slice 4): its games, and Start a game on it. */
   | { kind: "series"; league: string; team: string; games: string[] }
-  | { kind: "start"; target: SportTarget; back?: SportsView };
+  /** `back`: what its first step goes back to: another of these, or whatever opened it. */
+  | { kind: "start"; target: SportTarget; back?: SportsView | (() => void) };
 
 let current: { view: SportsView | null; n: number } = { view: null, n: 0 };
 const listeners = new Set<() => void>();
@@ -45,7 +46,7 @@ const subscribe = (l: () => void) => {
 const useView = () => useSyncExternalStore(subscribe, () => current, () => current);
 
 /** The Start a game a team's sheet opens, by what was picked. */
-export const startOn = (league: string, team: string, teamName: string, when: StartWhen, back?: SportsView): SportsView => ({
+export const startOn = (league: string, team: string, teamName: string, when: StartWhen, back?: SportsView | (() => void)): SportsView => ({
   kind: "start",
   target: { kind: "team", league, team, teamName, when },
   back,
@@ -66,6 +67,7 @@ export function SportsSheets() {
     nav.push(view.kind === "team" ? paths.team(view.league, view.team) : paths.matchup(view.league, view.game));
   }, [view, nav]);
   const seriesView = view && view.kind === "series" ? view : null;
+  const from = view?.kind === "start" ? view.back : undefined;
   return (
     <>
       <Sheet key={`series-${n}`} open={!!seriesView} onOpenChange={close} title="The series">
@@ -75,7 +77,7 @@ export function SportsSheets() {
         key={`sports-start-${n}`}
         target={view?.kind === "start" ? view.target : null}
         onOpenChange={close}
-        onBack={view?.kind === "start" && view.back ? () => openSports(view.back!) : undefined}
+        onBack={typeof from === "function" ? from : from && (() => openSports(from))}
       />
       {/* Make a game (docs/PLAN-make-a-game.md step 4): from a game's sheet, the live view's game button, the Games tab's On now. */}
       <MakeGameSheet />

@@ -1,0 +1,286 @@
+// A league's Games tab, "how we're doing and what's on" (docs/design-round/league-games-spec.md, 3 to 6): what's due and which of it first, everybody's
+// numbers as they're said, and where each of our games stands in What's on. Pure: the page (src/new/sports/us/) hands it what it read, and
+// tests/league-us.test.js what it must say.
+
+import { dueTitle, sayTime } from "../game/due-words";
+import { someNamed } from "../game/people-named";
+import type { CouchRound, CouchTable, RoundGame, TablePerson, Tally } from "./couch-picks";
+
+// ---------- what's due ----------
+
+/** A move of mine in one of our games here, as Home lists them. */
+export interface OurMove {
+  leagueId: string;
+  kind?: string;
+  text: string;
+  leagueName: string;
+  deadline?: string | null;
+}
+export interface DueIn {
+  /** The week's picks: the table's own (null: nothing left to pick, or a league with a game most nights, whose night isn't owed by anybody). */
+  picks: CouchTable["due"];
+  unit: CouchTable["unit"];
+  /** My games here that are the week's picks: their moves are those picks', said once. */
+  sheets: ReadonlySet<string>;
+  moves: OurMove[];
+  /** The next game of the league, where there's nothing to do: what starts, and when. */
+  next: { label: string; at: string } | null;
+  now: number;
+  tz?: string | null;
+}
+export type DuePlate =
+  | { kind: "picks"; tag: string; head: string; line: string; go: string; done: boolean; then: string | null }
+  | { kind: "move"; leagueId: string; tag: string; head: string; line: string; go: string; done: false; then: string | null };
+
+const starts = (at: string, now: number, tz?: string | null) => {
+  const t = sayTime(Date.parse(at), now, tz);
+  return /^\d/.test(t) ? `starts at ${t}` : `starts ${t}`;
+};
+const atOf = (m: OurMove) => (m.kind === "draftTurn" ? -Infinity : m.deadline ? Date.parse(m.deadline) : Infinity);
+/** "Set your lineup", and in which: what follows the first thing due. */
+const thenOf = (xs: string[]) => (xs.length ? `Then ${xs[0].charAt(0).toLowerCase()}${xs[0].slice(1)}${xs.length > 1 ? `, and ${xs.length - 1} more` : ""}` : null);
+
+/**
+ * The one plate: whatever stops being mine soonest, a draft waiting on me first; the rest in a line under its button. The week's picks are always due
+ * while a game of it is still to start, whoever started what. All picked, they stay as the way back to them, unless something else is due.
+ */
+export function duePlate(o: DueIn): DuePlate | null {
+  const moves = o.moves.filter((m) => !o.sheets.has(m.leagueId)).sort((a, b) => atOf(a) - atOf(b));
+  const p = o.unit === "week" ? o.picks : null;
+  const said = (m: OurMove) => `${dueTitle(m.text)} in ${m.leagueName}`;
+  const one = p?.games === 1 && !p.begun;
+  const picksThen = p && p.left ? (p.left === 1 ? "Pick the last winner" : `Pick ${p.left} winners`) : null;
+  const first = moves[0];
+  if (first && (!p || !p.left || atOf(first) < Date.parse(p.next))) {
+    const at = atOf(first);
+    const by = Number.isFinite(at) ? `by ${sayTime(at, o.now, o.tz)}` : first.kind === "draftTurn" ? "Everybody’s waiting on you" : null;
+    return { kind: "move", leagueId: first.leagueId, tag: "Your move", head: first.leagueName, line: by ?? "", go: dueTitle(first.text), done: false, then: thenOf([...(picksThen ? [picksThen] : []), ...moves.slice(1).map(said)]) };
+  }
+  if (!p) return null;
+  if (!p.left) return { kind: "picks", tag: p.round.label, head: one ? "You’ve picked it" : p.begun ? "All picked" : `All ${p.games} picked`, line: one ? "Change it until it starts" : "Change one until its game starts", go: one ? "See your pick" : "See your picks", done: true, then: null };
+  const some = p.left < p.games || p.begun;
+  return {
+    kind: "picks",
+    tag: p.round.label,
+    head: one ? "One winner to pick" : `${p.left} ${p.left === 1 ? "winner" : "winners"}${p.left < p.games ? " left" : ""} to pick`,
+    line: `${one ? "It" : p.begun ? "The next game" : "The first game"} ${starts(p.next, o.now, o.tz)}`,
+    go: p.left === 1 ? "Pick who wins" : some && p.left < p.games ? "Finish your picks" : "Make your picks",
+    done: false,
+    then: thenOf(moves.map(said)),
+  };
+}
+/** Nothing due at all: what's next, or null where nobody knows. */
+export const nothingDue = (o: Pick<DueIn, "next" | "now" | "tz">): string | null => (o.next ? `Nothing to do. ${o.next.label} ${starts(o.next.at, o.now, o.tz)}.` : null);
+
+/** What's due, by the phone's own list of the week's games: for a league nobody's ever made the server's list of (couch-picks.ts slate). */
+export function ownDue(games: { id: string; at: string | null; state: string; called: string | null }[], picked: (id: string) => boolean, week: { key: string; label: string }, now: number): CouchTable["due"] {
+  const all = games.filter((g) => g.at && g.called !== "postponed" && g.called !== "canceled").sort((a, b) => a.at!.localeCompare(b.at!));
+  const open = all.filter((g) => g.state === "pre" && Date.parse(g.at!) > now);
+  if (!open.length) return null;
+  return { round: { ...week, said: "This week", short: /\d+$/.exec(week.label)?.[0] ?? week.label }, games: open.length, left: open.filter((g) => !picked(g.id)).length, begun: open.length < all.length, next: open[0].at!, sheet: null };
+}
+
+// ---------- how we're doing ----------
+
+/** A number as it's drawn (couch/us/how-were-doing.tsx DoingCell). */
+export interface SaidCount {
+  n: number | null;
+  of: number | null;
+  yet: boolean;
+  held: boolean;
+  lit: boolean;
+}
+/** One of somebody's counts. `best`: the most right anybody has in that column, for the weeks (nobody's lit over the season, where one of us may have
+ *  picked twice as many). `open`: a game of it hasn't started, so there could still be one. */
+export function countOf(t: Tally, o: { best: number | null; open: boolean }): SaidCount {
+  const none = { n: null, of: null, yet: false, held: false, lit: false };
+  if (t.of) return { n: t.right, of: t.of, yet: false, held: false, lit: o.best === null || t.right === o.best };
+  if (t.held) return { ...none, held: true };
+  // (Only ties so far, or none of it decided: "Not yet" while there's a game of it to come; after that an empty place, never a nought.)
+  return { ...none, yet: o.open || t.picked > 0 };
+}
+
+export interface SaidPerson {
+  id: string;
+  name: string;
+  you: boolean;
+  line: string | null;
+  counts: SaidCount[];
+}
+export interface SaidTable {
+  cols: { key: string; label: string; quiet: boolean; /** The round a tap on its numbers opens: its latest; null, the season. */ round: string | null }[];
+  people: SaidPerson[];
+  /** Where a tap on somebody goes: the first column with something decided or held. */
+  latest: { round: string; label: string } | null;
+  /** Something of the weeks here is held. */
+  held: boolean;
+}
+export function saidTable(t: CouchTable): SaidTable {
+  const best = t.cols.map((c, i) => (c.rounds ? Math.max(0, ...t.people.map((p) => p.cols[i].right)) : null));
+  const open = t.cols.map((c) => !!t.due && !!c.rounds?.includes(t.due.round.key));
+  const cols = t.cols.map((c) => ({ key: c.key, label: c.label, quiet: !c.rounds, round: c.rounds?.at(-1) ?? null }));
+  const at = t.cols.findIndex((c, i) => !!c.rounds && t.people.some((p) => p.cols[i].of > 0 || p.cols[i].held > 0));
+  const left = (p: TablePerson) => (p.you || !p.left ? null : `${p.left} left to pick`);
+  return {
+    cols,
+    people: t.people.map((p) => ({ id: p.id, name: p.you ? "You" : p.name, you: !!p.you, line: left(p), counts: p.cols.map((c, i) => countOf(c, { best: best[i], open: open[i] })) })),
+    latest: at < 0 ? null : { round: cols[at].round!, label: cols[at].label },
+    held: t.people.some((p) => p.cols.some((c, i) => !!t.cols[i].rounds && c.held > 0)),
+  };
+}
+/** The way to a column's own games: "Last week's games". */
+export const gamesWords = (label: string) => `${label}’s games`;
+
+// ---------- what's on ----------
+
+/** One of our games here, mine or one of the couch's to join. */
+export interface OurGame {
+  id: string;
+  /** "Squares, Bills at Packers", "Every Patriots game". */
+  name: string;
+  /** I'm in it; else it's one to join. */
+  mine: boolean;
+  /** How long it lasts: a day (one real game, or a night of them), one of the league's weeks, or longer. */
+  long: "day" | "week" | "season";
+  /** That week ("Week 16"). */
+  week: string | null;
+  /** When it starts, or its next game does. */
+  at: string | null;
+  /** On now, as far as I may be told. */
+  live: boolean;
+  /** Over, as far as I may be told: not here any more, but on its week's page. */
+  over: boolean;
+}
+/** How long a game lasts, from what it's on (game-title.ts sportsOn). `weeks`: the league's own, by name. */
+export function lengthOf(o: { event: string | null; what: string | null; weeks: string[] }): Pick<OurGame, "long" | "week"> {
+  const what = o.what ?? "";
+  if (o.event || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what)) return { long: "day", week: null };
+  return o.weeks.includes(what) || /^Week \d+$/.test(what) ? { long: "week", week: what } : { long: "season", week: null };
+}
+/** A game's name on its line: what it is, then the real game it's on ("Squares, Bills at Packers"). `name`: as every list has it, "Squares · Bills at
+ *  Packers" (play-name.ts sportsGameName). */
+export const lineName = (name: string) => name.replace(/ · /, ", ");
+
+/** A game's picture, by what it's called (couch/gallery-bold/icons.tsx; the same ones it wears in Start a game). */
+const ICONS: [RegExp, string][] = [
+  [/squares/i, "s-squares"],
+  [/confidence/i, "confidence"],
+  [/guillotine/i, "guillotine"],
+  [/best ball/i, "bestball"],
+  [/head.to.head pick/i, "h2hpicks"],
+  [/categor/i, "s-cats"],
+  [/\broto\b/i, "s-roto"],
+  [/auction/i, "auction"],
+  [/keeper|dynasty/i, "keeper"],
+  [/bracket/i, "s-bracket"],
+  [/parlay/i, "parlay"],
+  [/betting|\bbank\b/i, "bank"],
+  [/prop sheet|three calls/i, "props"],
+  [/over ?\/ ?under|^(more|fewer) than|\bor (more|fewer)\b|margin/i, "overunder"],
+  [/pick a few|scorer|home run|who (gets|has|scores) |\bmost\b|\bpool\b/i, "most"],
+  [/^who wins|pick.?em|\bpicks\b|^every /i, "picks"],
+  [/draft|league|fantasy|points|high score/i, "fantasy"],
+];
+export const iconOf = (name: string): string => ICONS.find(([is]) => is.test(name))?.[1] ?? "sheet";
+
+/** Who's in a game I could join: "Riley's in", "Riley and Mo are in". */
+export const whosIn = (names: string[]): string => (names.length ? (names.length === 1 ? `${names[0]}’s in` : `${someNamed(names)} are in`) : "Nobody’s in yet");
+/** A move of mine in one, on its line: what there is to do, and until when. */
+export const moveLine = (m: { text: string; deadline: string | null }, now: number, tz?: string | null): string => `${dueTitle(m.text)}${m.deadline ? ` by ${sayTime(Date.parse(m.deadline), now, tz)}` : ""}`;
+export interface OnGroupOf<G> {
+  key: string;
+  label: string;
+  games: G[];
+}
+const dayKey = (t: number, tz?: string | null) => new Intl.DateTimeFormat("en-CA", { timeZone: tz ?? undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+/** A day as a heading: "Tonight" (from five o'clock, the reader's own), "Today", "Tomorrow", "Thursday", "Fri, Jan 1". */
+export function dayWords(at: string, now: number, tz?: string | null): string {
+  const t = Date.parse(at);
+  const [a, b] = [dayKey(t, tz), dayKey(now, tz)];
+  const days = Math.round((Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000);
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: tz ?? undefined, hour: "numeric", hourCycle: "h23" }).format(t));
+  if (days <= 0) return hour >= 17 ? "Tonight" : "Today";
+  if (days === 1) return "Tomorrow";
+  const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: tz ?? undefined, ...o }).format(t);
+  return days < 7 ? f({ weekday: "long" }) : f({ weekday: "short", month: "short", day: "numeric" });
+}
+/** Whether one that's done has left the list for its week's page: a day's by the next morning (a night's over at four, the reader's own), a week's as the
+ *  league's week turns, a longer one a week after its last game. Till then it says how it went. */
+export function leftList(g: Pick<OurGame, "long" | "week"> & { last: string | null }, o: { week: string | null; now: number; tz?: string | null }): boolean {
+  if (!g.last) return true;
+  const [last, night] = [Date.parse(g.last), (t: number) => dayKey(t - 4 * 3_600_000, o.tz)];
+  if (g.long === "day") return night(last) < night(o.now);
+  return g.long === "week" && o.week ? g.week !== o.week : o.now - last > 7 * 86_400_000;
+}
+/** Our games in the order they're on: what's on now, then a day at a time, then the ones for a week (`week`: the league's own, "Week 16"), then those that go
+ *  on all season; mine before the ones to join. One that's over isn't on. */
+export function onNow<G extends OurGame>(games: G[], o: { week: string | null; now: number; tz?: string | null }): OnGroupOf<G>[] {
+  const on = games.filter((g) => !g.over);
+  const start = (g: G) => (g.at ? Date.parse(g.at) : Number.MAX_SAFE_INTEGER);
+  const byStart = (a: G, b: G) => start(a) - start(b) || a.name.localeCompare(b.name);
+  const out: OnGroupOf<G>[] = [];
+  const put = (key: string, label: string, g: G) => {
+    const x = out.find((y) => y.key === key);
+    if (x) x.games.push(g);
+    else out.push({ key, label, games: [g] });
+  };
+  const [days, weeks] = [on.filter((g) => g.long === "day"), on.filter((g) => g.long === "week")];
+  for (const g of days.filter((x) => x.live).sort(byStart)) put("now", "On now", g);
+  for (const g of days.filter((x) => !x.live).sort(byStart)) put(g.at ? `day:${dayKey(Date.parse(g.at), o.tz)}` : "day", g.at ? dayWords(g.at, o.now, o.tz) : "Soon", g);
+  for (const g of weeks.sort(byStart)) put(`week:${g.week}`, !o.week || g.week === o.week ? "This week" : g.week!, g);
+  for (const g of on.filter((x) => x.long === "season").sort(byStart)) put("season", "All season", g);
+  return out.map((x) => ({ ...x, games: [...x.games.filter((g) => g.mine), ...x.games.filter((g) => !g.mine)] }));
+}
+
+// ---------- one round, opened ----------
+
+/** What became of a pick, as far as I may be told. */
+export type Came = "right" | "wrong" | "tie" | "held" | "waiting";
+/** `side`: a team's id, or "draw", which some leagues take. */
+export function cameOf(g: Pick<RoundGame, "state" | "winner">, side: string): Came {
+  if (g.state === "held") return "held";
+  if (!g.winner) return "waiting";
+  if (g.winner === "tie") return side === "draw" ? "right" : "tie";
+  return g.winner === side ? "right" : "wrong";
+}
+export const pickOf = (w: Pick<CouchRound, "picks">, who: string, game: string): string | null => w.picks.find((p) => p.who === who && p.game === game)?.side ?? null;
+
+export interface PairOf {
+  /** Two different teams, the ones there's most to say about; the same one; and those only one of us picked. */
+  differ: RoundGame[];
+  same: RoundGame[];
+  onlyThem: RoundGame[];
+  onlyYou: RoundGame[];
+}
+/** Me and somebody, game by game, over the games that have begun: before then nobody's told what they picked, so mine alone would say they hadn't. */
+export function pairOf(w: Pick<CouchRound, "games" | "picks">, me: string, them: string): PairOf {
+  const out: PairOf = { differ: [], same: [], onlyThem: [], onlyYou: [] };
+  for (const g of w.games) {
+    if (g.state === "to come" || g.state === "off") continue;
+    const [m, t] = [pickOf(w, me, g.id), pickOf(w, them, g.id)];
+    if (m && t) (m === t ? out.same : out.differ).push(g);
+    else if (t) out.onlyThem.push(g);
+    else if (m) out.onlyYou.push(g);
+  }
+  return out;
+}
+/** How many of some games somebody got right, in words ("8 right"); null while one of them is held from me, or none is decided. */
+export function rightIn(w: Pick<CouchRound, "picks">, who: string, games: RoundGame[]): number | null {
+  const came = games.map((g) => ((side) => (side ? cameOf(g, side) : "waiting"))(pickOf(w, who, g.id)));
+  if (came.includes("held") || !came.some((c) => c === "right" || c === "wrong")) return null;
+  return came.filter((c) => c === "right").length;
+}
+/** What's under somebody's number at the head of a week's sheet. Nothing picked is "not yet" while they still could; after that nothing's said, since a
+ *  nought reads as a bad week. `open`: a game of it hasn't started. */
+export function sheetUnder(t: Tally, open: boolean): string | undefined {
+  if (t.of) return `of ${t.of}`;
+  if (t.held) return "hidden";
+  return t.picked ? "picked" : open ? "not yet" : undefined;
+}
+/** What's said beside a heading of the pair's: "You got 1, Riley got 3", "8 right". */
+export function pairAside(w: Pick<CouchRound, "picks">, x: PairOf, key: keyof PairOf, me: string, them: { id: string; name: string }): string | null {
+  const [a, b] = [rightIn(w, me, x[key]), rightIn(w, them.id, x[key])];
+  if (key === "differ") return a === null || b === null ? null : `You got ${a}, ${them.name} got ${b}`;
+  const n = key === "onlyThem" ? b : a;
+  return n === null ? null : `${n} right`;
+}

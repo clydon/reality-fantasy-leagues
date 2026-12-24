@@ -40,6 +40,10 @@ const A_PART = `(l."gamePart" IS NOT NULL OR COALESCE(l.game ? 'part', false))`;
 /** One that's a moment of a watch along, never one of the couch's games (mine.ts NOT_A_CALL). */
 const A_CALL = `(COALESCE(l.asks->0->'settle'->>'take', '') = 'call' OR COALESCE(l.make->>'prompt', '') = 'true')`;
 
+/** One that's who wins, counted, and nothing more: no weights, nobody drawn against. What it asks is the week's picks themselves. */
+const JUST_PICKS = `(l."leagueTypeId" = 'questions' AND NOT ${A_PART} AND NOT ${A_CALL} AND jsonb_array_length(l.asks) > 0 AND COALESCE(l.game->'rank'->>'by', 'total') = 'total'
+      AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(l.asks) q WHERE NOT ${WHO_WINS} OR COALESCE(q->>'confidence', 'false') = 'true'))`;
+
 /** Somebody (`m`) in a game (`l`) who lets the couch see they watch it (guard.ts: a show watched privately is never shared), or the reader. */
 const OPENLY = `(m.user_id = $3 OR NOT EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = m.user_id AND f.season_id = l.season_id AND f.private))`;
 
@@ -50,7 +54,7 @@ WITH me AS MATERIALIZED (
 ), here AS MATERIALIZED (
   -- What's asked of each game's settings, opened once: they carry the show's whole rulebook, 27 KB a game, and each look inside opens them again.
   SELECT l.id, l.name, t.*
-    FROM leagues l CROSS JOIN LATERAL jsonb_to_record(l.settings) AS t("showId" text, "wikiSeason" text, "startEpisode" int, "endEpisode" int, "allowLateJoiners" text, "archivedAt" text,
+    FROM leagues l CROSS JOIN LATERAL jsonb_to_record(l.settings) AS t("showId" text, "wikiSeason" text, "startEpisode" int, "endEpisode" int, "allowLateJoiners" text, "joinMode" text, "archivedAt" text,
          "leagueTypeId" text, "gamePart" jsonb, game jsonb, questions jsonb, make jsonb)
    WHERE EXISTS (SELECT 1 FROM me) AND l.couch_id = $1 AND l.deleted_at IS NULL
 ), l AS MATERIALIZED (
@@ -96,6 +100,14 @@ WITH me AS MATERIALIZED (
    GROUP BY l.id, l.season_id, l.name, l."leagueTypeId"
 ), near AS (
   SELECT * FROM other WHERE last BETWEEN $5::date - interval '1 day' AND $5::date + interval '9 days'
+), plain AS (
+  -- The table's: the couch's games that are the picks themselves, the reader's and those they could walk into, each with what's still to start of it in
+  -- the next nine days: the page says its picks once, and knows which is the week's sheet. once: over one turn, a week or a game.
+  SELECT l.id, l.season_id, mine, COALESCE(l.first = l.last, false) AS once,
+         (SELECT COALESCE(json_agg(DISTINCT e.event_id), '[]') FROM season_events e WHERE e.season_id = l.season_id AND e.league = $2 AND e.episode >= l.first AND (l.last IS NULL OR e.episode <= l.last)
+             AND e.starts_at BETWEEN $4::timestamptz AND $4::timestamptz + interval '9 days') AS games
+    FROM l CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id AND m.user_id = $3) AS mine) x
+   WHERE $5::date IS NULL AND l."archivedAt" IS NULL AND ${JUST_PICKS} AND (mine OR (l."allowLateJoiners" IS DISTINCT FROM 'false' AND l."joinMode" IS DISTINCT FROM 'ask'))
 ), games AS (
   SELECT DISTINCT ON (e.event_id) e.event_id, COALESCE(f.starts_at, e.starts_at) AS at, f.state, COALESCE(f.final, false) AS final, f.called, COALESCE(f.teams, e.teams) AS sides, f.odds->>'details' AS line
     FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
@@ -115,6 +127,7 @@ SELECT EXISTS (SELECT 1 FROM me) AS here,
   CASE WHEN EXISTS (SELECT 1 FROM sports_slates x WHERE x.league = $2) THEN (SELECT COALESCE(json_agg(event_id), '[]') FROM slate) END AS slate,
   (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'name', name, 'type', type, 'who', COALESCE(who, '[]'), 'games', games, 'first', first, 'last', last) ORDER BY last, name) FROM near) AS ours,
   (SELECT json_agg(DISTINCT last) FROM other) AS lasts,
+  (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'mine', mine, 'once', once, 'games', games)) FROM plain) AS plain,
   json_build_object(
     'hides', ${scoresWait("$3", "$2", "NULL")},
     'own', ${ownSwitches("$3")},
@@ -146,7 +159,7 @@ async function read(readerId: string, couchId: string, league: string, day: stri
   const r = rows[0];
   if (!r?.here) return null;
   const picks = Object.entries((r.picks ?? {}) as Record<string, [string, string | null, boolean][]>).flatMap(([who, theirs]) => theirs.map(([game, side, draws]) => ({ who, game, side, draws })));
-  const raw: RawPicks = { people: r.people ?? [], picks, games: (r.games ?? []).map((g: { sides: unknown }) => ({ ...g, sides: g.sides ?? [] })), slate: r.slate ?? null, reader: { ...r.reader, switches: { hides: r.reader.hides, own: ownOf(r.reader.own) } }, ours: r.ours ?? [], lasts: r.lasts ?? [] };
+  const raw: RawPicks = { people: r.people ?? [], picks, games: (r.games ?? []).map((g: { sides: unknown }) => ({ ...g, sides: g.sides ?? [] })), slate: r.slate ?? null, reader: { ...r.reader, switches: { hides: r.reader.hides, own: ownOf(r.reader.own) } }, ours: r.ours ?? [], lasts: r.lasts ?? [], plain: r.plain ?? [] };
   return { raw, ctx: { league, now, me: readerId, lnow, windowFrom: windows[league] ? Date.parse(windows[league]) : null } };
 }
 
