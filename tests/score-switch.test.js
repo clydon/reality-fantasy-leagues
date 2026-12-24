@@ -374,6 +374,7 @@ test("every push and every count about a sport's game goes by the one place", ()
     "src/lib/server/said.ts", // a game's talk: its room, its pushes, the counts
     "src/lib/server/season-games.ts", // a Squares game's pays, and a table at my own moment
     "src/lib/server/sport-pace.ts", // a seat that keeps up as it's played
+    "src/lib/server/sports/couch-picks.ts", // the couch's picks, for a league's Games tab
     "src/lib/server/sports/game-pushes.ts", // a final's push, Squares' pays, a call that's come true
     "src/lib/server/sports/score-switch.ts",
   ]);
@@ -384,6 +385,7 @@ test("every push and every count about a sport's game goes by the one place", ()
     "src/lib/server/notify-prefs.ts",
     "src/lib/server/said.ts",
     "src/lib/server/sport-pace.ts",
+    "src/lib/server/sports/couch-picks.ts", // asked with the switches, and settled by hide.ts
     "src/lib/server/sports/game-pushes.ts", // the morning's word of one they were behind on, which never says how it went
     "src/lib/server/sports/held.ts",
     "src/lib/server/sports/places.ts",

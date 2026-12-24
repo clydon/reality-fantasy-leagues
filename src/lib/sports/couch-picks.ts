@@ -11,7 +11,7 @@
 //
 // Pure: no clock of its own, no database. Tests: tests/sports-couch-picks.test.js.
 import { eastDay } from "./hold";
-import { begun as hasBegun, gameScoreFor, isOver } from "./hide";
+import { begun as hasBegun, gameScoreFor, isOver, scoreWaits, type ScoreSwitch } from "./hide";
 import { weekAt, type LeagueNow } from "./league-now";
 import { lineWords } from "./matchup";
 
@@ -145,14 +145,12 @@ export interface RawPicks {
    *  can say what a week has in it. */
   slate: string[] | null;
   reader: {
-    /** Hide sports scores (on where nobody's said). */
-    hides: boolean;
+    /** When scores show for them: their account's switch, and any of their own on the league, a team's season or a game (sports/score-switch.ts). */
+    switches: ScoreSwitch;
     /** Games they've shown, ones they're watching as if live, ones they're behind live on with their own clock. */
     shown: string[];
     taped: string[];
     behind: string[];
-    /** When scores show, as they've set it on one of this league's seasons (show_follows.results): over all of it, or that season's games. */
-    choices: { results: "wait" | "now"; whole: boolean; games: string[] }[];
   };
   /** The couch's other games whose last game is about this round; and when every other game of theirs has its last. */
   ours?: { id: string; season: string; name: string; type: string; who: string[]; games: string[]; first: string; last: string }[];
@@ -175,13 +173,6 @@ const off = (g: RawGame) => g.called === "postponed" || g.called === "canceled";
 /** Whether a game has begun: by the server's clock, or by the provider where it started early. One called off never has. */
 const begunNow = (g: RawGame, now: number) => !off(g) && (g.final || hasBegun({ state: g.state ?? "pre", at: g.at }, now));
 
-/** Whether this reader hides this game's score by their switches: the league's own first (settings Round 2), where two of its seasons
- *  disagree the one that waits, else the account's. */
-function hidesIt(g: RawGame, r: RawPicks["reader"]): boolean {
-  const on = r.choices.filter((c) => c.whole || c.games.includes(g.id));
-  return on.some((c) => c.results === "wait") || (r.hides && !on.some((c) => c.results === "now"));
-}
-
 /** Whether the reader is holding this game's score: the phone's own rule (scores.tsx useGameScores), asked here so a count made from it
  *  never leaves the server. */
 function holds(g: RawGame, raw: RawPicks, c: Ctx): boolean {
@@ -189,7 +180,7 @@ function holds(g: RawGame, raw: RawPicks, c: Ctx): boolean {
   const r = raw.reader;
   return !gameScoreFor(
     { id: g.id, league: c.league, at: g.at, state: g.state ?? "pre", final: g.final, called: g.called },
-    { hidden: hidesIt(g, r), shown: r.shown.includes(g.id), recording: r.taped.includes(g.id), place: r.behind.includes(g.id) ? { mode: "synced" } : null, windowFrom: c.windowFrom },
+    { hidden: scoreWaits(r.switches, { id: g.id, league: c.league }), shown: r.shown.includes(g.id), recording: r.taped.includes(g.id), place: r.behind.includes(g.id) ? { mode: "synced" } : null, windowFrom: c.windowFrom },
     c.now
   ).open;
 }

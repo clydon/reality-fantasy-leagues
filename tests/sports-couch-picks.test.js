@@ -32,8 +32,10 @@ const game = (id, start, score = null, o = {}) => ({
   ],
   ...o,
 });
-const open = { hides: false, shown: [], taped: [], behind: [], choices: [] };
-const holding = { ...open, hides: true };
+/** Somebody's switches: the account's, and any of their own ({ waits, games: { id: waits } } on this league). */
+const switches = (hides, { waits = null, games = {} } = {}) => ({ switches: { hides, own: { seasons: {}, leagues: { [NFL]: { waits, games: Object.fromEntries(Object.entries(games).map(([g, w]) => [g, { waits: w, at: null }])) } } } } });
+const open = { ...switches(false), shown: [], taped: [], behind: [] };
+const holding = { ...open, ...switches(true) };
 const pick = (who, id, side) => ({ who, game: id, side: side && `${id}${side}` });
 const couch = (o) => ({ people: [{ id: "me", name: "Alex" }, { id: "riley", name: "Riley" }], picks: [], games: [], slate: null, reader: open, ...o });
 const ctx = (now, n, o = {}) => ({ league: NFL, now: at(now), me: "me", lnow: football(n), windowFrom: window(n), ...o });
@@ -155,17 +157,17 @@ test("holding a game's score: not right, not wrong, not a tie, not that it's ove
 });
 
 test("each of the reader's switches holds it, and only what they've shown opens it", () => {
-  const wait = (whole, games = []) => ({ results: "wait", whole, games });
-  sameHoweverItWent({ ...open, choices: [wait(true)] }, {}, "this league waits, though scores show");
-  sameHoweverItWent({ ...open, choices: [wait(false, ["d"])] }, {}, "a season of it with this game in it waits");
-  sameHoweverItWent({ ...open, choices: [wait(true), { results: "now", whole: false, games: ["d"] }] }, {}, "two of its seasons disagree: the one that waits");
+  // (Which of their switches has a game is hide.ts scoreWaits: tests/score-switch.test.js.)
+  sameHoweverItWent({ ...open, ...switches(false, { waits: true }) }, {}, "this league waits, though scores show");
+  sameHoweverItWent({ ...open, ...switches(false, { games: { d: true } }) }, {}, "a season of it with this game in it waits");
+  sameHoweverItWent({ ...open, ...switches(false, { waits: false, games: { d: true } }) }, {}, "and goes before its league's");
   sameHoweverItWent({ ...open, taped: ["d"] }, {}, "watching it as if live");
   sameHoweverItWent({ ...holding, taped: ["d"], shown: ["d"] }, {}, "as if live, a score shown before");
   sameHoweverItWent({ ...open, behind: ["d"] }, {}, "behind live on it, on their own clock");
   sameHoweverItWent(holding, { windowFrom: null }, "its hold window can't be read: held");
   saysHowItWent({ ...holding, shown: ["d"] }, {}, "shown");
-  saysHowItWent({ ...holding, choices: [{ results: "now", whole: true, games: [] }] }, {}, "this league straight away, though scores wait");
-  saysHowItWent({ ...open, choices: [wait(false, ["e"])] }, {}, "another season's waiting is another season's");
+  saysHowItWent({ ...open, ...switches(true, { waits: false }) }, {}, "this league straight away, though scores wait");
+  saysHowItWent({ ...open, ...switches(false, { games: { e: true } }) }, {}, "another season's waiting is another season's");
   // Older than the window: seen by its age, as every other screen has it.
   const aged = tableOf(couch({ games: WEEK15, picks: HELD_PICKS.slice(0, 2), reader: holding }), ctx(FRIDAY, 2));
   assert.deepEqual(said(of(aged, "me").cols[0]), { right: 1, of: 1, ties: 0, held: 0 });

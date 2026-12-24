@@ -4,6 +4,7 @@ import { eastDay } from "@/lib/sports/hold";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { holdWindows } from "./held";
 import { leagueNow } from "./league-now";
+import { ownOf, ownSwitches, scoresWait } from "./score-switch";
 import type { SportsProvider } from "./types";
 
 // What the couch picked on who wins, in one league (docs/design-round/league-games-spec.md, 10): the Games tab's first screen (a line a
@@ -115,14 +116,11 @@ SELECT EXISTS (SELECT 1 FROM me) AS here,
   (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'name', name, 'type', type, 'who', COALESCE(who, '[]'), 'games', games, 'first', first, 'last', last) ORDER BY last, name) FROM near) AS ours,
   (SELECT json_agg(DISTINCT last) FROM other) AS lasts,
   json_build_object(
-    'hides', COALESCE((SELECT hide_sports_scores FROM user_settings WHERE user_id = $3), true),
+    'hides', ${scoresWait("$3", "$2", "NULL")},
+    'own', ${ownSwitches("$3")},
     'shown', (SELECT COALESCE(json_agg(DISTINCT event_id), '[]') FROM sports_shown WHERE user_id = $3 AND shown_at > $4::timestamptz - interval '60 days'),
     'taped', (SELECT COALESCE(json_agg(game_id), '[]') FROM sports_recordings WHERE user_id = $3),
-    'behind', (SELECT COALESCE(json_agg(game_id), '[]') FROM sports_places WHERE user_id = $3 AND place->>'mode' = 'synced' AND updated_at > $4::timestamptz - interval '3 days'),
-    'choices', (SELECT COALESCE(json_agg(json_build_object('results', f.results, 'whole', EXISTS (SELECT 1 FROM sports_slates x WHERE x.season_id = f.season_id),
-                    'games', (SELECT COALESCE(json_agg(e.event_id), '[]') FROM season_events e WHERE e.season_id = f.season_id))), '[]')
-                  FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id
-                 WHERE f.user_id = $3 AND f.results IS NOT NULL AND split_part(s.sports_league, ':', 2) = $2)) AS reader`;
+    'behind', (SELECT COALESCE(json_agg(game_id), '[]') FROM sports_places WHERE user_id = $3 AND place->>'mode' = 'synced' AND updated_at > $4::timestamptz - interval '3 days')) AS reader`;
 
 // The league's season today, kept two minutes as its hold window is (held.ts): worked out from a calendar ESPN's asked for once a day.
 const KEEP_MS = 2 * 60_000;
@@ -148,7 +146,7 @@ async function read(readerId: string, couchId: string, league: string, day: stri
   const r = rows[0];
   if (!r?.here) return null;
   const picks = Object.entries((r.picks ?? {}) as Record<string, [string, string | null, boolean][]>).flatMap(([who, theirs]) => theirs.map(([game, side, draws]) => ({ who, game, side, draws })));
-  const raw: RawPicks = { people: r.people ?? [], picks, games: (r.games ?? []).map((g: { sides: unknown }) => ({ ...g, sides: g.sides ?? [] })), slate: r.slate ?? null, reader: r.reader, ours: r.ours ?? [], lasts: r.lasts ?? [] };
+  const raw: RawPicks = { people: r.people ?? [], picks, games: (r.games ?? []).map((g: { sides: unknown }) => ({ ...g, sides: g.sides ?? [] })), slate: r.slate ?? null, reader: { ...r.reader, switches: { hides: r.reader.hides, own: ownOf(r.reader.own) } }, ours: r.ours ?? [], lasts: r.lasts ?? [] };
   return { raw, ctx: { league, now, me: readerId, lnow, windowFrom: windows[league] ? Date.parse(windows[league]) : null } };
 }
 
