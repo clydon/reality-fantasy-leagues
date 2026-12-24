@@ -33,13 +33,32 @@ export function warmsHere(env: NodeJS.ProcessEnv = process.env): boolean {
 /** Whether the wall's replays are made ahead of anybody asking (what-ifs.ts warmWalls): only where it's been switched on. */
 export const madeAhead = (env: NodeJS.ProcessEnv = process.env): boolean => (env.WHAT_IFS_AHEAD ?? "").trim().toLowerCase() === "on";
 
+/** What makes cards in the background, as the pages' own copy of the code has it. */
+export interface Keeper {
+  warmAfterStart: () => Promise<void>;
+  quietFromHere: () => Promise<number | null>;
+  quietPass: () => Promise<{ worked: number; next: number | null }>;
+}
+// On the process: a production build bundles instrumentation.ts, and what it imports, apart from the routes. Made here, the cards took a second copy of the
+// engine and of every game read, 42 MB of a server with 1 GB (timed on a release's package, 2026-12-24).
+const lent = ((globalThis as { __gysKeeper?: { it: Keeper | null } }).__gysKeeper ??= { it: null });
+/** The routes' own, lent as api/moved loads. */
+export const lend = (it: Keeper) => void (lent.it = it);
+/** It, that route asked for once so it's loaded; this bundle's own where the server's door doesn't answer. */
+async function keeper(): Promise<Keeper> {
+  if (!lent.it) await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/api/moved`, { signal: AbortSignal.timeout(60_000) }).catch((e) => console.error("[cards] asking for the pages' own:", (e as Error).message));
+  if (lent.it) return lent.it;
+  const [warm, quiet] = await Promise.all([import("./cards-warm"), import("./cards-quiet")]);
+  return { warmAfterStart: warm.warmAfterStart, quietFromHere: quiet.quietFromHere, quietPass: quiet.quietPass };
+}
+
 /** The warm-up after a start, once a process, where it runs (warmsHere). Never thrown. */
 export async function warmWhenQuiet(): Promise<void> {
   if (!warmsHere()) return;
   await new Promise((r) => setTimeout(r, START_MS));
   await untilQuiet();
   try {
-    await (await import("./cards-warm")).warmAfterStart();
+    await (await keeper()).warmAfterStart();
   } catch (e) {
     console.error("[cards] warming after the start:", e);
   }
@@ -75,8 +94,9 @@ const REST_MS = 60_000;
  *  twenty minutes behind them for its own (the timed proof of 2026-12-24). */
 const PURSE_MS = 3 * 60_000;
 const GIVEN_BACK = 1 / 20;
-/** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. */
-const CLOCK_MS = 30 * 60_000;
+/** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. Ten: a
+ *  show at 8 and a kickoff at 8:15 are both somebody's evening. */
+const CLOCK_MS = 10 * 60_000;
 
 /** The least between two passes for a knock (api/moved), which anybody can give: the job's come an hour apart, and somebody knocking all night wakes the
  *  database three times an hour, not without end. One that comes sooner waits its turn. */
@@ -118,7 +138,7 @@ function keepQuiet() {
   takeStirred();
   void (async () => {
     try {
-      k.next = await (await import("./cards-quiet")).quietFromHere();
+      k.next = await (await keeper()).quietFromHere();
     } catch (e) {
       console.error("[cards] in the quiet:", e);
     }
@@ -133,7 +153,7 @@ function keepQuiet() {
     takeStirred();
     let worked = 0;
     try {
-      const did = await (await import("./cards-quiet")).quietPass();
+      const did = await (await keeper()).quietPass();
       worked = did.worked;
       k.next = did.next;
       if (why === "a moment") k.woke = Date.now();

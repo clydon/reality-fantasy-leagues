@@ -312,7 +312,8 @@ out 16 minutes before (a line on a game to come), after the library's import had
 - **By age too:** a mark lapses after six hours whatever happens, so a night with nobody on lapsed all of them. They're made again in their last hour.
 - **A sport's results join the first looks made ahead** (`ask-ahead.ts`), so in the step beside a release too: 19 cards had "no such part" for whoever opened the NFL's Games tab first.
 - **While a game's on** (`cards.ts` `liveFor`): a card was never kept while any game of its season was being played, so on a Thursday night every opening of the NFL's Games tab made last week's picks and all the weeks before
-  again (4 to 6 s live). One whose own games are all over is kept now, but for a game scored by its players' stats. `cards-ended-live.js` (new): 72 such cards, the same with the live feed and without.
+  again (4 to 6 s live). One whose own games are all over is kept now, but for a game scored by its players' stats. `cards-ended-live.js` (new): 72 such cards, the same with the live feed and without. Nor does its season's next
+  kickoff lapse it any more (111 of the couch's football cards did, each time): `cards-at-rest.js`, 330 cards made as of now and 1, 3 and 6.5 days on, all the same.
 - **What moves nothing now** (0514): a show's pictures, a season's name and pictures, and a season added to a show that has two or more. 0482 moved every other season of the show for each.
 - `CARDS_QUIET=off` turns it off. The log, a line a pass: `[cards] in the quiet: 5 its season moved; 5 cards made (5 kept), 2 marks, 0 calls for 0 people, in 4.1 s`.
 

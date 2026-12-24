@@ -3398,7 +3398,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **910** The watch along's Stats tab shows both teams' season averages before kickoff to somebody who holds scores, where the matchup's own page holds the same numbers. Hold them there too. [S · spoilers]
 - **911** The options sheet of a season with one game can't say that its team's season has a Scores switch of its own. [XS · words]
 
-### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 928; 912 to 919 are the coming-back lane's)
+### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 935; 912 to 919 are the coming-back lane's)
 
 - **920** Ten people picking on one game in the same second wait on each other for good, and with them everything else that needs the database: `sports/calls.ts`, `asks.ts` and `own.ts` each hold a connection while they wait their turn and then ask for a second one, and there are ten in all. Nobody's near ten today. The week's picks had the same and wait outside now (`sports/week-picks.ts`): do the same for the three, and look at every other `pg_advisory_lock` that asks the pool for more inside it. Before any room or public game with many people. [S · server]
 - **921** New Blood has four people out twice, once in the wrong episode. Right: two in Episode 2 and two in Episode 4 (names in the library's notes, never here). A desk correction, or its library file. [XS · data]
@@ -3409,6 +3409,13 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **926** A team's logo that's still on its way leaves nothing in its place on a league's Games tab: a week's games and you-and-a-friend show a tick on an empty square, and a wrong pick (greyed, no tick) looks like no pick at all. The team's letters on its color until the picture's there, as TeamMark has elsewhere. [XS · look]
 - **927** Whoever runs a game at its own pace is asked for the results of the episode they're about to watch: "Fill in Episode 7's results, before you watch" stood first on a newcomer's Home, on a season with none in (`action-items.js`: `paceReach` is one past the furthest mark, for the reveal to have something to open). Where nobody but a person can bring them, ask once they've watched: they know what happened then, and nothing's spoiled. Look at the reveal with none in yet. [S · game]
 - **928** With nothing kept on the phone and no signal, Home says "Loading your couch…" for as long as it lasts, and never that there's no signal. It comes back by itself a few seconds after. [XS · words]
+- **929** Somebody new who comes by a link waits about 4.8 s here (nearer 10 on a busy PC) between "That's me" and the picks: an account made, the game joined, the page read, one after the other. Time each, and draw the picks while the account's still being made. [S · speed]
+- **930** A pool somebody plays alone ends on a nearly bare page: no field to be placed in, and nothing that says how they did against what was likely. It wants an end of its own. [S · design]
+- **931** `winsOf` (src/lib/server/couch-standings.ts) counts a week's Pick'em as a whole win beside a season's, and drops whoever has left the couch. Who's won needs both settled first. [S · with Who's won]
+- **932** A game at its own pace tells everybody in it how far each person has watched, somebody who hides that in Settings (Who sees what) included. Say so where it's hidden, or hold it there too: the end of [PLAN-ways-in.md](PLAN-ways-in.md) on branch `ways-in`. [S · privacy]
+- **933** Tonight's Stats were seen twice as empty grey boxes in pictures at 412 px. Find what they were waiting on, and draw nothing till there's something. [XS · look]
+- **934** `tests/cards.test.js` ("0480's way back") fails now and then when another run is on the same database. Give it a season of its own. [XS · tests]
+- **935** A rule that's a surprise is told from Episode 1: How it works, Scoring and Start a game's questions show a season's whole rulebook, so a twist the show springs halfway is given away. A rule with "told from Episode N", kept off all three till somebody's watched that far. Row 26 of [SHOW-GAPS.md](SHOW-GAPS.md). [S · engine, spoilers]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 

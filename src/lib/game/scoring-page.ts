@@ -88,6 +88,8 @@ export interface ScoringMoment {
   end?: true;
   /** One of the couch's own: our AI looks for it each episode, or a person says who did it. */
   own?: "ai" | "person";
+  /** The season's rulebook marks it as one recaps often leave out: said where its points are, so nobody gives it many without knowing. */
+  rare?: true;
   /** This game doesn't count it at all, whatever its number (score.only): nobody gives it points here. */
   out?: true;
   /** It would tell a secret role, so who did it waits till they've left: said of the moment whether or not anybody has. */
@@ -167,6 +169,7 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
         ...(counted && !counted.includes(i.id) ? { out: true as const } : {}),
         ...(i.end ? { end: true as const } : {}),
         ...(i.league ? { own: i.ai ? ("ai" as const) : ("person" as const) } : {}),
+        ...(i.rare ? { rare: true as const } : {}),
         ...(secret.has(i.id) ? { secret: true as const } : {}),
         did: [...(did.get(i.id) ?? [])].sort((a, b) => b[0] - a[0]),
       };

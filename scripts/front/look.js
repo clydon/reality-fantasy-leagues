@@ -7,6 +7,7 @@
 //        --each=330 --per=6 how wide each frame is on the sheet, and how many across
 //        --reduce           as somebody who asks for less motion sees it
 //        --settle=700 --tapped=900   how long it has there, and after the tap
+//        --port=3033        where it's served
 // Writes .ui-atlas/front2/look/<name>.jpg, and the frames in a folder beside it. Prints whatever the page complains of.
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -39,7 +40,7 @@ s.save(sys.argv[1] + ".jpg", quality=88)
   try {
     page.on("pageerror", (e) => console.log(`page: ${e.message}`));
     page.on("console", (m) => m.type() === "error" && console.log(`console: ${m.text()}`));
-    await page.goto(`http://localhost:3033/${url}`);
+    await page.goto(`http://localhost:${arg("port", 3033)}/${url}`);
     await page.waitForTimeout(1500);
     let n = 10;
     for (const ask of asks) {

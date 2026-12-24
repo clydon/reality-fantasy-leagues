@@ -45,10 +45,10 @@ export function typed(el) {
     const t0 = performance.now();
     const step = (t) => {
       if (turn !== on) return;
-      const n = Math.min(words.length, Math.floor((t - t0) / 26));
+      const n = Math.min(words.length, Math.floor((t - t0) / 17));
       line.textContent = words.slice(0, n);
       if (n < words.length) requestAnimationFrame(step);
-      else setTimeout(() => turn === on && fill(), 260);
+      else setTimeout(() => turn === on && fill(), 200);
     };
     requestAnimationFrame(step);
   }

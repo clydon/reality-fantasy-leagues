@@ -563,6 +563,7 @@ function Opened({ show, g, d, m, nameOf, children }: { show: ShowData; g: GameVi
   return (
     <div data-moment-open={m.id}>
       {children}
+      {m.rare && <p data-moment-rare className="type-small mb-3 text-muted-foreground">Recaps rarely mention this</p>}
       {m.out && <p className="type-small mb-3 text-muted-foreground">This game doesn’t count it</p>}
       {m.own && <p className="type-small mb-3 text-muted-foreground">{m.own === "ai" ? "One of your own. Our AI looks for it each episode" : "One of your own. Somebody says who did it on each episode’s page"}</p>}
       {m.was !== undefined && <p className="type-small mb-3 text-muted-foreground">The show gives {pts(m.was)}</p>}

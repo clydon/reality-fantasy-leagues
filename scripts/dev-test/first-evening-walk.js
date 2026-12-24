@@ -336,4 +336,8 @@ async function down() {
   }
   console.log(bad ? `${bad} wrong` : "all right");
   process.exitCode = bad ? 1 : 0;
-})().finally(() => pool.end());
+})()
+  .catch((e) => ((process.exitCode = 1), console.error(e)))
+  .finally(() => pool.end())
+  // A part that failed has left its browser open, which by itself keeps this running for good, and the browser with it.
+  .finally(() => process.exit());

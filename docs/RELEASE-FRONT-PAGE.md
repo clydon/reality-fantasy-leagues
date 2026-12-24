@@ -10,9 +10,9 @@ Caddy's file.** The user's yes: 2026-12-23, "yes, put front page C live after re
 - **Signed in, nothing changes:** `/` is their own Home. A sign-in that's run out gets Sign in, as before.
 - **An invitation is an invitation:** `/join/<code>` never shows this page. Neither does any other address.
 - **What it says happens after signing up** is the desk's Who gets in, at most half a minute behind it.
-- **The party part goes by the rooms' own switch,** the file `/opt/gys/rooms-on` (docs/RELEASE-ROOMS.md): there, it's "Call the game together" with Start a
-  room (`/play#start`) and Play the bots (`/play#bots`), and the first box takes a room's four letters. Not there, it's "Can you beat the bots?" and one door,
-  and nothing anywhere mentions friends in a room. It changes with the file, on the next visit, with no release.
+- **The party part goes by the rooms' own switch,** the file `/opt/gys/rooms-on` (docs/RELEASE-ROOMS.md): there, it's "Turn the game into a party" with Start a
+  room (`/play#start`) and a quiet line for bots (`/play#bots`), and the first box takes a room's four letters. Not there, it's the same party with the six bots
+  in it and one door, Play now, and nothing anywhere mentions friends in a room. It changes with the file, on the next visit, with no release.
 - **A link sent in a text** shows "Turn any show into a game" beside a dozen posters.
 
 ## What it is
@@ -61,7 +61,8 @@ Then the release tried here first (DEPLOY.md, "A release tried here"), since it 
 | New shows, dates, casts | `scripts/front/seed-shows.js` (its header), then `casts.py`, `pictures.py --tv`, seed again |
 | Football's games to come | `node scripts/front/games-on.js`, with the shows |
 | Build, look, pack | `node scripts/front/build.js yours --serve=3033`, then `scripts/front/link.js`, `scripts/front/live.js pack`, and commit pictures.json |
-| Hold it to its scroll | `scripts/front/swipes.js` (no swipe does nothing, nothing stays half way), `scripts/front/work.js` (what a frame asks of a phone) |
+| Hold it to its scroll | `scripts/front/walk.js` (an ordinary thumb from top to foot, a still a swipe: one swipe is one beat), `gestures.js` (a finger held, a nudge, a swipe back, the strip, keys, a wheel), `swipes.js` (a computer: no nudge does nothing, nothing stays half way), `work.js` (what a frame asks of a phone) |
+| Look at every beat | `scripts/front/beats.js <name> --size=320x568` (or `--reduce`, `--bots`, `--mine=Survivor`): a still of each, what a screen reader's told, and any words cut off or on other words |
 
 Which show leads, what's on now and which sport goes first come from today's date by themselves. **The list wants new shows every six months** (the user):
 `node scripts/front/seed-shows.js --check` says when nothing on it is on or about to start.
@@ -80,6 +81,15 @@ On what's packed in `src/front2/pictures.json`, 2026-12-23:
 | The first opening, slow 4G and four times slower | The whole sentence and its doors in 0.9 to 1.7 seconds, before any code runs; the first show over it once its picture's here |
 | golden, blind, rehearsal | Not run: nothing here touches scoring, a rulebook or a result |
 
+On the five parts drawn again and one swipe a page ([design-round/front-page-2.md](design-round/front-page-2.md), its last part), 2026-12-24, branch `front-3`:
+
+| Check | What it said |
+| --- | --- |
+| `walk.js`, 412 by 826: a thumb at 0.45, 1.1 and 2.4 px a millisecond, a third of the screen a swipe; back up; the address bar going and coming | 24 swipes to the end each time, each one beat, none between two. What's read stands still 0.75 s after the thumb's gone. (Before: 41, 20 of them off their mark) |
+| `gestures.js` | A finger that stays down holds it; a nudge, stopped, goes back; a swipe back is one back; two in a hurry are two; the strip's bars are 44 px and land on a part's first beat; one yellow button a screen; Next and Back only while they're focused; arrows, Page Down, space, Home, End; a wheel's notch is never more than one beat |
+| `beats.js`: 412 by 826, 390 by 664, 320 by 568, 1280 by 800; less motion; somebody's own show, a sport, one nobody's heard of; rooms shut and open | All 25 whole: no word cut, behind a bar or on another; each said once to a screen reader |
+| `check-front-page.js` | All as it should be. `lift` is new: the first screen lifting by itself used to move Save my spot from under a finger that was tapping it |
+| `tests/front-*.test.js`; `count-games.js --over=5000` | 27 of 27; still more than 5,000 |
 
 ## Not covered
 

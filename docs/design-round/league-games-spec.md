@@ -244,9 +244,10 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 | Part | What it takes |
 |---|---|
 | `DuePlate` | the tag (which week or episode), what there is to do, until when, the button (`onGo`, or `action` where a tap saves something first), `done` (nothing left: a way back, its button an outline), and what follows in a line |
-| `HowWereDoing` | `what` the numbers count, over the names; the columns; a line a person: name, a word under it, a cell a column (`n`: a count, or a word that stands for one, "1st"; `of` what, or a `note` under it, "22 points"; `yet`: there could still be one; `held`; `lit`), and a tap for the person and for each number; `aside`, as of when, beside the heading; `foot`, a line under them all; `show`, the one button for what's held; two doors at the foot. Three columns, or a narrow phone: "9" stands over "of 15", so a name keeps its room |
+| `HowWereDoing` | `what` the numbers count, over the names, and `order`, how the list goes ("Best this week first": somebody's 122 for the season under your 109 read as a mistake); the columns; a line a person: name, a word under it, a cell a column (`n`: a count, or a word that stands for one, "1st"; `of` what, or a `note` under it, "22 points"; `yet`: there could still be one; `held`; `lit`), and a tap for the person and for each number; `aside`, as of when, beside the heading; `foot`, a line under them all; `show`, the one button for what's held; two doors at the foot. Three columns, or a narrow phone: "9" stands over "of 15", so a name keeps its room |
 | `WhatsOn`, `GameLines` | the groups by how long each lasts, each with its lines: a picture, a name, how it stands in words, the dot where something's yours to do, its page, and what stands at its end instead of the arrow (Join); what's said where there's nothing; where Start a game goes |
 | `StartByLength` | the lengths, each with what it covers now, Change, and what can be played for that long, a line each; the way to everything else |
+| `NightCard` | a night we watch together: its picture (a league's is two teams' colours meeting, a show's its own), who's in, I'm in; while it's on, who's watching and the way to it. It heads What's on (`lead`) |
 | `YouAndThem`, `PairGroup`, `PairSeason` | the two of you and a number each; a heading over some of it with how it went; the season as a pair of bars a turn |
 | `Everybodys` | the heads (each person, their number and what's under it, a tap) and the lines (what each is, what's said over it, a cell a person). Past four of you the columns slide under the names |
 | `Steps` | what you're on, the one before and the one after |
@@ -265,7 +266,13 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 - *A tap isn't a sport taken up:* somebody who doesn't follow the league and picks Christmas has the Home they had, a fan of another one too, and it isn't among what they watch. Their picks are a card in Your games, on Games, which is their way back to them. The first pick on another day's game is a week begun on, and Home says what's left of it till it's done.
 - *In Play on a sport* it's a row by its name, first under Join in, outside the fold that keeps sports from somebody who follows none, and it opens where it's picked.
 - *Scores hidden,* a game that's over says so and nothing more, and no team's record shows (it counts last night's game).
-- Not built: the Super Bowl and a series by name; the night's card.
+- Not built: the Super Bowl and a series by name.
+
+**Who's watching?** (`src/new/sports/us/nights.tsx`, `src/lib/sports/us.ts` nightsOf; section 8's card, on the league alone so far): over What's on, on the day a game's played and never before it.
+- *Which game:* one somebody on the couch is in for or has open, the one that's on first, two at most. While nobody's in any, a game of my own team's, else the night's own, the only one left that day; on a day of a dozen with none of them mine, nothing.
+- *I'm in* is a mark on that game and nothing more (`sports_watching`, with when the game starts: migration 0515). Everybody on the couch sees it, nobody's phone hears, a second tap takes it back, and it's never "watching" till they open the game once it's on: Home, the mid-game calls and a call's push all wait for that.
+- *While it's on:* who's watching, and Watch along (an outline: the page's yellow is what's due). For somebody who hides that score only who said they'd be in is told, since whoever's watching goes as the game ends.
+- Left out: Ask a friend (it's the rooms', which aren't live); the card on Home and the Games page; "Mo won, 340 points" once it's over.
 
 **To look at it:** `scripts/dev-test/page-here.js` puts any of these pages up from the source in under a minute, with no build; `league-us-walk.js` walks them as each of the people in section 7.
 

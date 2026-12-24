@@ -235,6 +235,8 @@ async function main() {
     "run-name": [handed(s51, runs), "", "rewardWin", [plus, "[data-points-name]"]],
     "run-mom": [handed(s51, { ...runs, saved: [mom, alex] }), "", null, ["[data-pick-set]", '[data-saved="Mom rules"] [data-set]']],
     "run-soon": [handed(s51, { ...runs, mark: 0, starts: "2027-01-08T01:00:00Z" }), "", "rewardWin", [plus]],
+    // One recaps often leave out, where somebody's given it points ("run-clear" has it in the list of what could score).
+    "run-rare": [handed(s51, { ...runs, change: (x) => (x.settings.eventPoints = { learnedOfAdvantage: 2 }) }), "", "learnedOfAdvantage"],
     "run-behind": [handed(s51, { ...runs, mark: 3 }), "", "rewardWin", [plus]],
     "told": [handed(s51, { change: own, changed: was }), "", null, ["[data-points-changed] button"]],
   });

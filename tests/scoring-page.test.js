@@ -222,3 +222,21 @@ test("the order: what pays most first, and within one worth what's happened most
   const m = (id, points, n) => ({ id, points, did: n ? [[1, Array.from({ length: n }, (_, i) => `c${i}`)]] : [] });
   assert.deepEqual(ordered([m("a", 1, 0), m("b", -2, 1), m("c", 1, 3), m("d", 4, 0), m("e", 1, 0)]).map((x) => x.id), ["d", "c", "a", "e", "b"]);
 });
+
+test("a moment recaps often leave out is marked, by its rulebook and nothing else", () => {
+  const { blocks, aliases } = jiti("../src/lib/game/formats/blocks/survivor.blocks.js");
+  const { compileRulebook } = jiti("../src/lib/game/formats/rulebook-compile.js");
+  const own = structuredClone(blocks);
+  own.customMoments.push({ id: "wentThroughABag", label: "Went through a bag", counted: "yesNo", answeredBy: "research", reliability: "patchy" });
+  // One the couch answers has nothing to do with recaps; one of the couch's own that our AI looks for says so its own way.
+  own.customMoments.push({ id: "criedAtCamp", label: "Cried at camp", counted: "yesNo", answeredBy: "league", reliability: "patchy" });
+  const rareIn = (groups) => groups.flatMap((g) => g.items).filter((i) => i.rare).map((i) => i.id).sort();
+  const compiled = compileRulebook(own, { aliases, id: "t" }).data;
+  assert.deepEqual(rareIn(pointGroups(own, { compiled, aliases, seen: Infinity })), ["learnedOfAdvantage", "wentThroughABag"]);
+  assert.deepEqual(rareIn(pointGroups(own, { seen: Infinity })), ["learnedOfAdvantage", "wentThroughABag"]);
+  // It reaches the page beside the moment.
+  const s = leagueOf("lineup");
+  const page = pageOf(s, s.players[0].id);
+  const rare = new Set(pointGroups(bookOf(s).blocks, { compiled: S.formatOf(s).data, aliases: bookOf(s).aliases, seen: Infinity }).flatMap((g) => g.items).filter((i) => i.rare).map((i) => i.id));
+  assert.deepEqual(page.moments.filter((m) => m.rare).map((m) => m.id).sort(), [...rare].sort());
+});

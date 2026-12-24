@@ -23,6 +23,7 @@ import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
 import { waitsFor } from "./sports/places";
+import { ONLY_IN } from "./sports/watching";
 import { isTurnPicks, sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { accountsOn, stillToWatch } from "./still-to-watch";
@@ -1737,7 +1738,7 @@ export function notifyOpinion(o: { id: string; seasonId: string; episode: number
 export async function pushLiveCall(o: { couchId: string; league: string; event: string; leagueId: string; seasonId: string; byUserId: string; byName: string; text: string }) {
   const { rows } = await pool.query(
     `SELECT w.user_id FROM sports_watching w JOIN couch_members m ON m.couch_id = w.couch_id AND m.user_id = w.user_id
-      WHERE w.couch_id = $1 AND w.league = $2 AND w.game_id = $3 AND w.user_id <> $4 AND w.created_at > now() - interval '1 day'
+      WHERE w.couch_id = $1 AND w.league = $2 AND w.game_id = $3 AND w.user_id <> $4 AND w.created_at > now() - interval '1 day' AND NOT ${ONLY_IN}
         AND NOT EXISTS (SELECT 1 FROM league_chat_reads r WHERE r.couch_id = w.couch_id AND r.league = w.league AND r.user_id = w.user_id
                          AND r.last_read_at > now() - interval '2 minutes')
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = w.user_id AND n.key LIKE $5 AND n.created_at > now() - interval '15 minutes')`,

@@ -7,6 +7,7 @@
 //        [--root=<another checkout>]   with --scenes=asks: what the tab asked the server for before
 //   on any couch: --scenes=leagues --who=alex --leagues=football/nfl,basketball/nba,hockey/nhl
 //   Christmas (scenes christmas, christmasnight; on a copy of friend-week-world.js's database, which they leave changed): --done=<espn-kept.cjs GYS_ESPN_DONE>
+//   Somebody new from the link to a week's picks (scene stranger; a database of its own): what they meet, in words and pictures
 //   on a copy of a real couch, at the real time, saying nobody's name: --scenes=copy --db=<the copy> (its pictures have real people in them: they stay here)
 //
 // The couch is friend-week-world.js's (its header says how to make it); for the scenes regulars, quiet and off, that with league-us-regulars.js on top. What it changes it puts back: the clock, the games' states, what somebody has seen,
@@ -107,6 +108,17 @@ async function as(who, o = {}) {
   page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && wrong.push(`${r.status()} ${r.url().replace(BASE, "")}`));
   return { page, close: async () => (none([...new Set(wrong)], `${who}: nothing went wrong on the page`), await close()) };
 }
+/** Somebody with no account and no cookie, the app as it meets them: its first-time tour and its front not turned off. */
+const stranger = async () => {
+  const { page, close } = await open({ width: 390, height: 844, tour: true, front: true });
+  if (CLOCK) await page.context().addInitScript(clockScript(CLOCK));
+  page.setDefaultTimeout(30000);
+  const wrong = [];
+  page.on("pageerror", (e) => wrong.push(String(e.message ?? e).slice(0, 300)));
+  page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && wrong.push(m.text().slice(0, 300)));
+  page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && wrong.push(`${r.status()} ${r.url().replace(BASE, "")}`));
+  return { page, close, wrong };
+};
 const tab = async (page, league = NFL) => {
   await page.goto(`${BASE}/league/${league}/games`, { waitUntil: "domcontentloaded" });
   await ready(page);
@@ -219,8 +231,8 @@ async function sheets() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = require("./league-us-scenes")({ W, NFL, PASS, BASE, arg, api, pool, rows, pause, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole, newcomer });
-  const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy", "christmas", "christmasnight"].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
+  const all = require("./league-us-scenes")({ W, NFL, PASS, BASE, arg, api, pool, rows, pause, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole, newcomer, stranger });
+  const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy", "christmas", "christmasnight", "stranger", ...(arg("done") ? [] : ["nightover"])].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
   const run = Object.entries(all).filter(([k]) => asked.includes(k));
   if (!run.length) throw new Error(`no such scene; there are ${Object.keys(all).join(", ")}`);
   let kid = null;
