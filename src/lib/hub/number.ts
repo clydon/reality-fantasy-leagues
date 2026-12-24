@@ -29,6 +29,10 @@ const LEAST = 3;
 /** A lead of twice the next is one from here up. */
 const LEAD = 5;
 
+/** What many of it are called: a rulebook's "Each jury vote received" is one of them, and the number is never one ("9 Jury votes received"). */
+export const ofMany = (name: string) =>
+  name.replace(/^Each (.+?)( (?:received|against|cast|won|lost|found|played|earned|made|given|taken))?$/, (_, one: string, rest = "") => one[0].toUpperCase() + one.slice(1) + (/s$/i.test(one) ? "" : "s") + rest);
+
 export function numbersIn(d: Pick<CastStats, "stats" | "cast" | "through">): SeasonNumber[] {
   return d.stats.flatMap((st): SeasonNumber[] => {
     // (Nine of "Zero votes at Tribal Council" is a riddle, not a number.)
@@ -39,7 +43,7 @@ export function numbersIn(d: Pick<CastStats, "stats" | "cast" | "through">): Sea
       .sort((x, y) => y.n - x.n);
     if (!a || a.n < LEAST || (z && z.n === a.n)) return [];
     const goes = (c: typeof a.c) => c.goesBy ?? c.first;
-    return [{ key: st.key, name: st.name.replace(/^Each (\w)/, (_, c: string) => c.toUpperCase()), who: a.c.name, goes: goes(a.c), photo: a.c.photo, n: a.n, next: z ? { goes: goes(z.c), n: z.n } : null, lately: a.c.events.some((e) => e[0] >= d.through - 1 && e[1] === st.key) }];
+    return [{ key: st.key, name: ofMany(st.name), who: a.c.name, goes: goes(a.c), photo: a.c.photo, n: a.n, next: z ? { goes: goes(z.c), n: z.n } : null, lately: a.c.events.some((e) => e[0] >= d.through - 1 && e[1] === st.key) }];
   });
 }
 

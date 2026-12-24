@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { numbersIn, numberFor } = jiti("../src/lib/hub/number.ts");
+const { numbersIn, numberFor, ofMany } = jiti("../src/lib/hub/number.ts");
 
 const cast = (counts, last = 7) => Object.entries(counts).map(([name, n]) => ({ name: `${name} Whole`, first: name, photo: null, counts: { won: n }, events: n ? [[last, "won", 1, n]] : [] }));
 const stats = [{ key: "points", name: "Points" }, { key: "won", name: "Challenges won" }];
@@ -15,9 +15,18 @@ test("three or more, led alone: a tie, a small count and an amount are no number
   assert.deepEqual(of({ Ori: 4, Rizo: 4, Kate: 1 }), []);
   assert.deepEqual(of({ Ori: 2 }), []);
   assert.deepEqual(of({ Ori: 9 }, { stats: [{ key: "won", name: "Zero votes at Tribal Council" }] }), [], "nine of nothing");
-  assert.equal(of({ Ori: 9 }, { stats: [{ key: "won", name: "Each jury vote received" }] })[0].name, "Jury vote received");
+  assert.equal(of({ Ori: 9 }, { stats: [{ key: "won", name: "Each jury vote received" }] })[0].name, "Jury votes received");
   assert.deepEqual(of({ Ori: 40 }, { stats: [{ key: "won", name: "Gratuity", amount: true }] }), []);
   assert.deepEqual(of({ Ori: 4, Rizo: 3 }).map((x) => [x.goes, x.n, x.next]), [["Ori", 4, { goes: "Rizo", n: 3 }]]);
+});
+
+test("a count is three or more, so what it counts is said as many", () => {
+  assert.equal(ofMany("Each jury vote received"), "Jury votes received");
+  assert.equal(ofMany("Each vote against"), "Votes against");
+  assert.equal(ofMany("Each hidden idol found"), "Hidden idols found");
+  assert.equal(ofMany("Each rose"), "Roses");
+  assert.equal(ofMany("Challenges won"), "Challenges won", "a name that's many already is left as it is");
+  assert.equal(ofMany("Voted with the majority"), "Voted with the majority");
 });
 
 test("mine leads it, or nobody else has one and it's just happened, or twice the next", () => {
