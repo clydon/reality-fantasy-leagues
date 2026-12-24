@@ -28,7 +28,7 @@ only="UPDATE user_last_seen SET last_seen_at = now() - interval '60 days' WHERE 
 hourly="UPDATE sports_events f SET odds = jsonb_build_object('moved', now()::text) WHERE (f.provider, f.league, f.event_id) IN (SELECT DISTINCT ON (e.season_id) e.provider, e.league, e.event_id FROM season_events e JOIN (SELECT ss.id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' AND s.kind = 'sport' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.deleted_at IS NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 5) x ON x.id = e.season_id JOIN sports_events g ON g.provider = e.provider AND g.league = e.league AND g.event_id = e.event_id ORDER BY e.season_id, e.starts_at DESC)"
 # The library's import: two seasons somebody plays named, and a season added to three shows.
 shows="SELECT s.id, min(ss.id::text)::uuid AS season FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' AND s.kind <> 'sport' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.deleted_at IS NULL GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 3"
-named="UPDATE show_seasons SET called = COALESCE(called, '') || ' (named)' WHERE id IN (SELECT season FROM ($shows) x LIMIT 2)"
+named="UPDATE show_seasons SET called = btrim(left('Named ' || COALESCE(called, ''), 40)) WHERE id IN (SELECT season FROM ($shows) x LIMIT 2)"
 added="INSERT INTO show_seasons (show_id, season_number) SELECT id, 900 + (random() * 90)::int FROM ($shows) x"
 
 side() {
