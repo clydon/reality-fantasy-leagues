@@ -31,10 +31,12 @@ export function HalfLogo({ league, id, abbr, edge, size, faded = false, rest = f
   if (picture)
     // eslint-disable-next-line @next/next/no-img-element -- the couch's own picture, already a finished square
     return <img src={picture} alt="" aria-hidden data-half-logo="picture" className={`${cls} object-cover`} style={style} />;
-  // No picture: the team's letters, big and quiet, where the logo would be (the colour badge's fallback at head size).
+  // No picture: the team's letters, quiet and whole, in the half that shows (cut by the edge as a logo is, "DEN" read "EN": everybody shown it took it for
+  // a mistake). A row's field has no room for them beside the name (its colour's enough), nor a card's on the narrowest phones.
+  if (size < 70) return null;
   return (
-    <span aria-hidden data-half-logo="letters" className={`${cls} grid place-items-center`} style={style}>
-      <span className="type-score text-white/[0.16]" style={{ fontSize: Math.round(size * (String(abbr ?? "").length > 2 ? 0.34 : 0.44)) }}>
+    <span aria-hidden data-half-logo="letters" className={`${cls} grid place-items-center ${size < 100 ? "max-[359px]:hidden" : ""}`} style={{ width: Math.round(size / 2), height: size, [left ? "left" : "right"]: Math.round(size / 24), opacity: faded ? 0.45 : 1 }}>
+      <span className="type-score text-white/30" style={{ fontSize: Math.round(size * (String(abbr ?? "").length > 2 ? (size > 100 ? 0.18 : 0.22) : 0.26)) }}>
         {String(abbr ?? "").slice(0, 4)}
       </span>
     </span>
