@@ -65,11 +65,12 @@ import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
+import { hasScoring, useScoringPage } from "./scoring-page";
 import { WatchOrSeen } from "./next-watch";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
-// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules and ⋯; an alert only when you're behind (with
+// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), How to play and ⋯; an alert only when you're behind (with
 // today's reveal); pill tabs named by job and generated from the game (glance.ts tabsOf), yours first with the one yellow dot when a
 // move is due; then everyone's results (Scores, Matchup, Picks, Answers, The couch), Standings (the ladder, then the season grid) and
 // Castaways (the stats table). Familiar navigation; the new ideas live inside the tabs. Everything today's page had keeps a home here
@@ -288,7 +289,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
         </button>
         <span className="flex items-center gap-1.5">
           <button type="button" data-game-rules onClick={() => p.drill.open({ kind: "league-rules", waiverNote })} className={`${BAR_BTN} px-3`}>
-            Rules
+            How to play
           </button>
           <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
@@ -1676,6 +1677,7 @@ type PlaysProps = { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill
 
 /** Everyone's plays an episode with their points, the night's best first; yours with why and your bench. Tap anyone for you and them. */
 function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
+  const scoring = useScoringPage();
   const rows = playsOf(gl, wg, ep);
   const order = [...rows].sort((a, b) => Number(b.played) - Number(a.played) || b.total - a.total);
   const castOf = (id: string) => wg.cast.find((c) => c.id === id);
@@ -1735,11 +1737,12 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
               </span>
               <b className={`type-num text-right text-num ${r.total < 0 ? "text-muted-foreground" : r.total === 0 ? "text-muted-foreground" : ""}`}>{r.played ? signed(r.total) : ""}</b>
               {/* The door's chevron at the row's end, as every door's (games-shape §6). */}
-              {!you && !compact ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden /> : <span />}
+              {(!you || (r.played && hasScoring(wg))) && !compact ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden /> : <span />}
             </>
           );
           return you ? (
-            <div key={r.person.playerId} data-box-row="you" className="grid grid-cols-[18px_30px_minmax(0,1fr)_auto_36px_16px] items-center gap-x-1.5 border-b border-border shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_75%)] py-2">
+            // Your episode's points, tapped: Scoring, on what made them (scoring-page.tsx). Nowhere else to go from Tonight's compact row.
+            <YourBox key={r.person.playerId} onWhy={!compact && r.played && hasScoring(wg) ? () => scoring.openOn(wg, ep) : null}>
               {body}
               {r.played && !compact && (
                 <div className="col-[2/-1] mt-1.5 text-detail text-muted-foreground" data-box-why>
@@ -1765,7 +1768,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                   )}
                 </div>
               )}
-            </div>
+            </YourBox>
           ) : (
             <button key={r.person.playerId} type="button" data-box-row={r.person.first} onClick={() => drill.open({ kind: "you-them", playerId: r.person.playerId })} className="nd-press grid w-full grid-cols-[18px_30px_minmax(0,1fr)_auto_36px_16px] items-center gap-x-1.5 border-b border-border py-2 text-left">
               {body}
@@ -1786,6 +1789,20 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
         })}
       </div>
     </>
+  );
+}
+
+/** Your row in an episode's plays: a way to what made your number where the game has a Scoring page. */
+function YourBox({ onWhy, children }: { onWhy: (() => void) | null; children: ReactNode }) {
+  const cls = "grid w-full grid-cols-[18px_30px_minmax(0,1fr)_auto_36px_16px] items-center gap-x-1.5 border-b border-border shadow-[inset_0_2px_0_var(--foreground)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--foreground)_12%,transparent),transparent_75%)] py-2 text-left";
+  return onWhy ? (
+    <button type="button" data-box-row="you" onClick={onWhy} className={`nd-press ${cls}`}>
+      {children}
+    </button>
+  ) : (
+    <div data-box-row="you" className={cls}>
+      {children}
+    </div>
   );
 }
 

@@ -214,16 +214,19 @@ release, while about 19 cards were made. Two causes:
   release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
   both an hour after the release and mend the step they name.** [S, once it's named]
 
-  **After 5.3 it stopped:** the first Homes after two hourly jobs (6:52 and 7:05 PM) made none of 35, and the job said "seasons and games moved: none". Why isn't known, so read the first Home of a morning once more.
+  **Found (2026-12-24, `after-5.5`): ESPN calls the one book "DraftKings" one hour and "Draft Kings" the next,** on every game at once. The job at 9:17 and 11:17 PM said `slates 17`, the ones between `none`; on a copy of production the kept lines go back and forth between the two all season, three times in four hours on December 6.
+  Each change was a change to every game still to play, so to every season with one that week and every card on it. It never showed on a copy because ESPN hadn't happened to change while anyone watched. **Mended:** a line whose numbers haven't moved stays as it was kept (sports/matchup.ts `storeEvents`; check-finals.js proves it by the
+  season's version). The hourly job needs it as much as the server: it goes live there with the push to master. **Close this once a morning's first Home and the night's `moved` lines are clean.**
 
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
 
-**746. ESPN mends a box score minutes after a final, and we read it again a day later** (2026-12-23, Thunder at Pelicans on a made-up couch: a player's second block came in within 20 minutes of the final, so his draft points stood 3 low; finals.ts
-`RECHECK_MS` is 25 hours, or 30 before the season's next game). Whoever won is told at the final, so a close draft can turn over a day after. One more read about half an hour after the final would catch most of it. [S · scoring's inputs: the long checks]
+~~**746. ESPN mends a box score minutes after a final, and we read it again a day later**~~ **done** (2026-12-23, branch `after-5.5`; Thunder at Pelicans on a made-up couch: a player's second block came in within 20 minutes of the final, so his
+draft points stood 3 low). A team game somebody plays on is read again by the first hourly job past half an hour and past an hour and a half (finals.ts `SOON_MS`), then a day later as before. A mend reaches people as one always has: the tables follow, and nobody's sent
+anything, so somebody holding the score hears nothing. The job runs GitHub's copy of the code, so it starts with the push to master, not the release. Whoever won is still told at the final, and a close one can still turn over within the two hours after.
 
 **747. A few checks still ask for what's gone** (2026-12-23): check-new-shell.js looks for a show's poster on a couch's Home (posters are for somebody on their own now); check-small-print.js's signed-out half looks for the new front page, which
-is switched off. [XS, with the new Home]
+is switched off. [XS, with the new Home] And check-sports-finals.js's "the desk's Inbox lists it" fails by itself since December: the Inbox looks back 30 days, and the NFL week it plays (9) is older than that. [XS]
 
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
@@ -2181,16 +2184,17 @@ couch GIFs in step-fixture.js so the recap's GIF slot can be seen filled. [S–M
 "Who has them in" hidden when nobody does; more than one holder line on Outlast's row. The Compare flow and the next pass's order
 are under Waiting on you (169). [M · game page]
 
-**860. Nobody is reminded about questions, bets, trivia or Weekly Calls** (found by the due check, 2026-12-23: PLAN-games-due.md). The hourly job's
-REMINDABLE is a lineup, a pick and a blind draft; answers aren't in a game's state, so it never sees them. Somebody who forgets every week and plays a
-Prediction Sheet hears nothing. One push with the rest of their moves (reminders.js `enqueue`), from game_answers by the engine's own questions and locks. [M · games-due]
+**860. (Built 2026-12-23 on `games-due`, with the drawing: db/sheet-dues.js.) Nobody was reminded about questions, bets, trivia or Weekly Calls.** One push now for everything due that night, by the app's own reading of what's still to answer.
 **861. Weekly Calls past the season's last episode, behind:** open until it's watched, and Home doesn't list them (calls.ts callsMade reads the next to air). [S]
-**862. An optional swap is a push** ("Add/drops close at 8 PM · optional": waiver-pushes.js `waiverSwap`), and everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first" whether
-or not they owe one. The user, 2026-12-23: optional things mustn't be noise. Decided with the "if you like" line (PLAN-games-due.md). [S · games-due]
+**862. Everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first"** whether or not they owe one (waiver-pushes.js: it can't say which, since that tells). The optional swap's own push went on 2026-12-23 (release 5.5). Say it only in a game where a place left empty stays empty? [S · games-due]
 **863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
 **864. Replacements at your own pace with people episodes apart** (the due check's guillotine): Home says "Replace …" to somebody whose Games tab says "Everyone's here, see", and the other way round. [M]
 **865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
 **866. The due check plays shows only.** A sport's lineups are held by sports-lineup-due.test.js; its Pick'ems, drafts and weeks aren't in it: a season from sports-proof.cjs in due-check.js's list. [M · games-due]
+
+**867. Home ticks "All set for Ep 6" for somebody whose only game asks nothing** (an Outlast team between its draft and its finale): asksOf says "each" for a draft with a finale question (action-items.js, hasDraftQuestions). The strip says "Nothing to do". Its answer is kept on cards, so their version goes up with it. [S · games-due]
+**868. A game's own page, after a save and after a miss:** a pick saved there doesn't offer the next game's move (the strip, Home and a push do), and a missed one says "Change it until you start watching" over "Picks are closed for Episode 6" (the walk, 2026-12-23). For whoever has that page. [S]
+**869. "If you like" for more than swaps:** this week's trivia, the couch's calls, bonus bets left. One line for all of them, the tap lists them when there are two (games-due-spec.md, "If you like" 4). After the user's yes. [S · games-due]
 
 **136. (Built 2026-12-23 as scripts/dev-test/due-check.js, by the engine's own answer; the waits below are part of it.) One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
 /api/me/home's due moves with each show's moves on Tonight's strip and the Games tab's rows. Cover a waiver owed before airtime,
@@ -4687,6 +4691,29 @@ more than half the time says so on the moment (couch_moment_looks has the counts
 
 **818. Results pasted from somebody's own AI don't ask a couch's own moments.** The paste's prompt leaves them out, so a couch on a season
 with no bot run gets them from the clock's own look, twelve hours after it airs. Put them in the copied prompt. [S · DIY]
+
+### One Scoring page (the round of 2026-12-23, branch scoring-round: 830 to 836)
+
+**830. The screens with no design pass since Prime Time.** Twenty-two, by how often somebody meets them: PERSONA-PASS.md, "What it missed". The Scoring page takes 2's points, 20 and 22. [L, one screen at a time · design]
+
+**831. Build the picked Scoring page: Big numbers** (the user, 2026-12-23; scoring-spec.md, "Big numbers, as it's built" and "Release 1"): one component where six draw the list today (show/how-it-works.tsx, league-sheets.tsx, backstage/rules.tsx, show/scoring.tsx, gallery-bold/moment-points.tsx,
+show/make-game.tsx) and one Add your own where there are three; the old names gone; "Rules" becomes How to play, with one row to Scoring. In six releases, the first one read only: scoring-spec.md, "The build, in order". **Release 1 is built and checked (2026-12-23, RELEASE-SCORING-1.md), waiting for the user's yes;** 833 is in it. [L · create + show]
+
+**832. Points saved with a name.** A new table of the couch's: its maker, its show, what it was made from, its numbers and its own moments. A game keeps a copy of the numbers. Needs a migration, and the route for picking one in Start a game. With 831. [M · engine + create]
+
+**833. Who's done a moment, by episode.** The accepted results hold it; nothing reads it by moment, held to where somebody has watched. The opened moment, and "Yours have done it 9 times". With 831. [M · show]
+
+**834. Ask whoever runs the game to change something.** One tap from Scoring puts a line in the couch's chat. New. [S · chat]
+
+**835. Our AI's suggested points for every moment, as one more choice under Pick another set.** Today's What scores on This season's rules (accept, adjust or decline each); not drawn in the round. [M · show]
+
+**836. Points by position, and a bonus at 100 yards.** Fantasy players expect both; the engine has neither, and the exact table has room. [M · sports engine]
+
+**837. "Rules" and "How it plays" where release 1 of Scoring didn't go.** A sport's game still says How it plays (its list and its ⋯), and the desk's read-only Games tab a Rules button; both become How to play with release 6 (a sport's points in plain words). [S · sports + desk]
+
+**838. See why adds up an episode, not a season.** A bounty, a handicap, a game's own questions and a secret role's points count in the standings beside an episode's, never in it, so in those games your episodes added together aren't your place's number, and nothing on Scoring says so. One line under See why where a game has one ("Bounties count on top of this"). [S · show]
+
+**839. A pushed page doesn't hold the keyboard.** Every page pushed over another (`ui/page.tsx`: How it works, Manage this game, Scoring) says it's the only thing on screen, but Tab can walk into the page under it, and closing one doesn't give the focus back to what opened it. Found by Scoring's critique; the sheets do both. [S · shared]
 
 ## Waiting on you
 

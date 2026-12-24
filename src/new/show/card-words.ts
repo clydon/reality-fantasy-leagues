@@ -194,17 +194,21 @@ export const askWord = (title: string) => (/^Place your bets/.test(title) ? "Bet
  * what movesOf doesn't read: a sheet of questions, a bingo card, picks scored by what they do): what's due, else what's set; then an
  * add/drop window open beside it, optional. Two at most. An add/drop window for a later episode shows only where nothing else does.
  */
-export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => string; until?: string | null; pace?: CardMove | null; /** Played at your own pace: a move waits until you start watching, never a clock (the strip's words). */ own?: boolean; /** Your one answer, for a game of one question an episode (co-op). */ said?: string | null; /** The show's word for its people ("castaways"): "Pick 2" says two of what. */ people?: string }): CardMove[] {
+export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => string; until?: string | null; pace?: CardMove | null; /** Played at your own pace: a move waits until you start watching, never a clock (the strip's words). */ own?: boolean; /** Your one answer, for a game of one question an episode (co-op). */ said?: string | null; /** The show's word for its people ("castaways"): "Pick 2" says two of what. */ people?: string; /** Its optional swap is said by "If you like" over the games. */ liked?: boolean; /** Its due move is the open strip's button, just over it. */ asked?: boolean }): CardMove[] {
   if (x.pace) return [x.pace];
   const later = (m: YourMove) => m.kind === "swaps" && m.action === "How";
   const of = (m: YourMove, i: number): CardMove => {
     const c: CardMove = { key: `${m.kind}${i}`, kind: m.kind, title: m.title, line: m.line, action: m.action, due: m.due, set: !m.due && (m.action === "Edit" || m.action === "Change"), optional: m.kind === "swaps", faces: m.kind === "pick" || (m.kind === "waivers" && m.faces.length === 2) ? m.faces : [], out: m.out, go: m.go };
     // The week's move in the words the strip and the game's page use ("Pick who stays"; a set lineup by who starts).
     if ((m.kind === "lineup" || m.kind === "pick") && m.due && now.state === "due" && now.title) c.title = now.title;
+    // An action, never a state ("Lineup 1 short"): what's missing goes on its line, with the time as the strip says it.
+    const short = m.kind === "lineup" ? /^Lineup (\d+) short$/.exec(c.title) : null;
+    if (short) Object.assign(c, { title: "Set your lineup", line: `${short[1]} ${short[1] === "1" ? "place" : "places"} empty · ${m.line.replace(/^Locks /, "by ")}` });
+    else if (m.due && /^Locks /.test(m.line)) c.line = m.line.replace(/^Locks /, "By ");
     if (m.kind === "pick" && x.people && /^Pick \d+$/.test(c.title)) c.title = `${c.title} ${x.people}`;
     if (m.kind === "lineup" && !m.due && m.action === "Edit" && m.faces.length) c.title = m.faces.length > 3 ? `${m.faces.length} starting` : `${list(m.faces.map(x.name))} ${m.faces.length === 1 ? "starts" : "start"}`;
     if (m.kind === "lineup" || m.kind === "pick") {
-      if (x.own && /^(Locks|Change until) /.test(m.line)) c.line = m.due ? "Until you start watching" : "Change it until you start watching";
+      if (x.own && /^(Locks|Change until) /.test(m.line)) c.line = m.due && short ? c.line.replace(/ · .*$/, " · until you start watching") : m.due ? "Until you start watching" : "Change it until you start watching";
       // Fewer still in than play: said, never a tick ("1 of 3 starting", "Only 1 of your 5 are still in").
       if (m.kind === "lineup" && !m.due && now.thin) Object.assign(c, { title: now.title, line: `Only ${now.thin.still} of your ${now.thin.of} ${now.thin.still === 1 ? "is" : "are"} still in`, set: false });
     }
@@ -224,14 +228,14 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
     const word = now.editor === "tick" ? "Open" : due ? (now.editor === "pick" || now.editor === "lineup" ? "Pick" : askWord(now.title)) : now.state === "locked" ? "See" : "Change";
     rows.push({ key: "now", kind: "now", title: !due && x.said ? `Your answer: ${firstName(x.said)}` : now.title, line: [now.sub, now.editor === "tick" || now.state === "locked" ? null : x.until].filter(Boolean).join(" · "), action: word, due, set: now.state === "set", optional: false, faces: [], out: [], go: { editor: true } });
   }
-  const due = rows.filter((r) => r.due);
+  const due = rows.filter((r) => r.due && !x.asked);
   const rest = rows.filter((r) => !r.due && !r.optional);
-  const extra = rows.filter((r) => r.optional && !r.due);
-  const lead = due.length ? due.slice(0, 2) : rest.slice(0, 1);
+  // (Optional, and already said once over the games: if-you-like.tsx. Put away there, it's here again.)
+  const extra = x.liked ? [] : rows.filter((r) => r.optional && !r.due);
+  const lead = due.length ? due.slice(0, 2) : x.asked ? [] : rest.slice(0, 1);
   const out = [...lead, ...extra].slice(0, 2);
-  if (out.length) return out;
-  const soon = ms.find(later);
-  return soon ? [of(soon, 0)] : [];
+  // A window for a later episode asks nothing yet: the game's Waivers page has when (the walk, 2026-12-23: it was on every team's card).
+  return out;
 }
 
 /** Where a spec's line falls in the opened standings: under which shown row, and its words ("Top 3 make the playoffs", "Cut after Ep
@@ -249,6 +253,8 @@ export function lineMarks(ids: string[], shown: string[], lines: Pick<GLine, "ki
 
 export interface OrderIn {
   id: string;
+  /** Something here is due: first, whatever kind of game it is. */
+  due?: boolean;
   archived: boolean;
   over: boolean;
   /** One episode, not over. */
@@ -265,14 +271,31 @@ export interface OrderIn {
 /** Your games in their order (games-shape.md, "The tab's order"): the next episode's one-episode games, a draft or a team waiting on you,
  *  one that ended in the last episode you saw, the season's soonest to end first, then starting later, finished before, archived. */
 export function orderGames<T extends OrderIn>(games: T[], through: number | null): T[] {
-  const rank = (g: OrderIn) => (g.archived ? 6 : g.over ? (through != null && g.end >= through ? 2 : 5) : g.quick ? 0 : g.waits ? 1 : g.started ? 3 : 4);
+  const rank = (g: OrderIn) => (g.due ? -1 : g.archived ? 6 : g.over ? (through != null && g.end >= through ? 2 : 5) : g.quick ? 0 : g.waits ? 1 : g.started ? 3 : 4);
   return games.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || (rank(a.g) === 4 ? (a.g.from ?? 999) - (b.g.from ?? 999) : a.g.end - b.g.end) || a.i - b.i).map((x) => x.g);
 }
 
+/** From this many, a show's games are a line each and open one at a time, not a card each (games-due-spec.md). */
+export const LINES_FROM = 4;
+
+/** What the last episode gave you, for a column of games: "+3", "0", "Won"; a pick's as a tick or a cross; "–" for a night not played. */
+export function nightCell(last: LastM, x: { kind: string; money?: boolean; calls?: number | null; lines?: number | null }): { text: string; mark: "right" | "wrong" | null; say: string } {
+  const cell = (text: string, say = text, mark: "right" | "wrong" | null = null) => ({ text, say, mark });
+  const w = last.words;
+  if (!w) return cell("–", "nothing yet");
+  if (x.kind === "night") return w === "Stayed" ? cell("", "your pick stayed", "right") : w === "Went home" ? cell("", "your pick went home", "wrong") : w === "No pick" ? cell("–", "no pick") : cell(w);
+  if (x.kind === "result") return cell(w, { W: "won", L: "lost", T: "tied" }[w] ?? "no matchup");
+  if (x.kind === "lives") return /^−/.test(w) ? cell(w.replace(/ .*$/, ""), "lost a life") : cell("0", "no lives lost");
+  if (x.kind === "lines") return x.lines != null ? cell(x.lines ? signed(x.lines) : "0", plural(x.lines, "line")) : cell(w.replace(/ .*$/, "").replace(/^No$/, "0"), w.toLowerCase());
+  if (x.calls != null) return cell(x.calls ? signed(x.calls) : "0", `${num(x.calls)} right`);
+  if (w === "Won it") return cell("Won", "won the episode");
+  return cell(x.money ? w.replace(/^([+−]?)/, "$1$$") : w);
+}
+
 /** Five, or four and a fold; `keep` never folds (a due move hidden under "4 more", the game a link asked for). */
-export function foldGames<T>(games: T[], keep: (g: T) => boolean, all = false): { shown: T[]; folded: T[] } {
-  if (all || games.length <= 5) return { shown: games, folded: [] };
-  const shown = games.filter((g, i) => i < 4 || keep(g));
+export function foldGames<T>(games: T[], keep: (g: T) => boolean, all = false, most = 5): { shown: T[]; folded: T[] } {
+  if (all || games.length <= most) return { shown: games, folded: [] };
+  const shown = games.filter((g, i) => i < most - 1 || keep(g));
   const folded = games.filter((g) => !shown.includes(g));
   // One game left over is shown: "1 more game" takes the room it would.
   return folded.length === 1 ? { shown: games, folded: [] } : { shown, folded };
@@ -291,14 +314,6 @@ export function waitingWords(eps: number[], aired: number, ep: string): { title:
 }
 
 // ---------- Tonight's one row ----------
-
-/** The swaps you could still make on Tonight, one row however many games have them, in what you can do and never what a window is (the user,
- *  2026-12-21: "I'm not confident if or when a waiver period is open"): "You can still swap a player in Couch Cup" / "2 swaps left"; several:
- *  "You can still swap a player in 4 games" / "Couch Cup, Lineup League, …". The row says until when first. */
-export function swapWindowWords(games: { name: string; left: number }[]): { title: string; line: string } {
-  if (games.length === 1) return { title: `You can still swap a player in ${games[0].name}`, line: `${plural(games[0].left, "swap")} left` };
-  return { title: `You can still swap a player in ${games.length} games`, line: games.map((g) => g.name).join(", ") };
-}
 
 /**
  * What waits on a reveal, on the card that asks "Seen it?" (seen-it.tsx): the replacements due before long, in one line however many

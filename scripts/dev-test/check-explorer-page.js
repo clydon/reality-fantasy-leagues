@@ -410,11 +410,11 @@ const sportsFile = path.join(out, 'sports-definition.json');
       const app = p.frameLocator('#device-a iframe'); await p.locator('#game').selectOption('only'); await app.locator('[data-game-page]').waitFor({ timeout: 30000 });
       const text = (await app.locator('[data-game-page]').innerText()).replace(/\s+/g, ' ');
       assert.match(text, /only 2 moments count/i, 'the summary line: ' + text.slice(0, 600));
-      const how = await app.locator('body').evaluate(async () => { const [, season] = location.pathname.match(/([0-9a-f-]{36})/) || []; const couch = (await fetch('/api/me/home').then(r => r.json())).couches?.[0]?.id; return fetch('/api/seasons/' + season + '/how-it-works?couch=' + couch).then(r => r.text()); });
-      fs.writeFileSync(path.join(out, 'only-hits-how-it-works.json'), how);
-      // Known gap (plan, "Designs needed" item 4): How it works' "What scores" lists every moment at its rulebook points for this
-      // game, not "Only two moments count … a hit, worth 1". Reported, not failed, until the design round fixes it.
-      if (!/Only two moments count/.test(how)) console.log("NOTE How it works doesn't say only two moments count, as hits (Designs needed item 4); see only-hits-how-it-works.json");
+      // The game's own Scoring page says so (scoring-page.tsx, since 2026-12-23), each of the two a bar at its worth here; How it works
+      // is the show's, which every game starts from.
+      await app.locator('[data-game-rules]').first().click(); await app.locator('[data-to-scoring]').click(); await app.locator('[data-scoring] [data-moment]').first().waitFor({ timeout: 30000 });
+      assert.match(await app.locator('[data-scoring-whose]').innerText(), /Only 2 things score here/, 'Scoring says only two count');
+      assert.deepEqual(await app.locator('[data-scoring-side="pays"] [data-moment]').evaluateAll(els => els.map(e => e.dataset.points)), ['1', '1'], 'each a hit, worth 1');
       await shot('05k-only-hits'); await p.locator('#route-check').click(); await p.locator('#panel-checks .card', { hasText: 'No spoilers, standings match' }).waitFor({ timeout: 90000 });
     });
     await step("co-op lives: 'Who goes home?' answered on the real game page; after the episode its lives are the runtime's", async () => {

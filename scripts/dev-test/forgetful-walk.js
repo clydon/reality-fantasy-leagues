@@ -167,16 +167,17 @@ async function flow(pool, moment, way) {
       const d = page.locator('[role="dialog"]:visible').last();
       if (await d.count()) {
         await shot(`step${i}`);
+        if (/Want a nudge/i.test(await d.innerText().catch(() => ""))) {
+          steps.push("a sheet: want a nudge?");
+          await tap(d.getByRole("button", { name: "Not now" }), "Not now");
+          continue;
+        }
         const scope = (await d.locator("[data-pick], [data-starter], [data-wv-picker]").count()) ? d : page;
         const yes = d.locator("[data-moves-save] button, [data-wv-save]").first();
         if (await scope.locator("[data-wv-picker] [data-fa]").count()) await tap(scope.locator("[data-wv-picker] [data-fa]").first(), "a face");
         else if (await scope.locator("[data-starter]").count() && (await d.innerText()).match(/of \d+ starting|open|starts?/i) && !(await onScreen(scope.locator("[data-pick]")))) await tap(await here(scope.locator('[data-starter][aria-pressed="false"]:not([disabled])')), "a face");
         else if (await scope.locator("[data-pick]").count()) await tap(await here(scope.locator("[data-pick]:not([disabled])")), "a face");
-        else if (/Want a nudge/i.test(await d.innerText())) {
-          steps.push("a sheet in the way: Want a nudge?");
-          await tap(d.getByRole("button", { name: "Not now" }), "Not now");
-          continue;
-        } else { steps.push(`stuck: ${(await d.innerText()).slice(0, 80).replace(/\n/g, " | ")}`); break; }
+        else { steps.push(`stuck: ${(await d.innerText()).slice(0, 80).replace(/\n/g, " | ")}`); break; }
         const word = (await yes.innerText().catch(() => "")).trim();
         await yes.click();
         taps++; saves++;
@@ -190,7 +191,7 @@ async function flow(pool, moment, way) {
         continue;
       }
       const inline = page.locator("[data-pick]:not([disabled]):visible, [data-starter][aria-pressed=\"false\"]:not([disabled]):visible");
-      const due = page.locator('[data-upnext-plate="move"], [data-strip="due"][data-night-plate] [data-plate-row]:has-text("No pick yet"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("open"), [data-strip="due"]:not([data-night-plate]) button, [data-due-first] button, [data-do]').first();
+      const due = page.locator('[data-upnext-plate="move"], [data-strip="due"][data-night-plate] [data-plate-row]:has-text("No pick yet"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("open"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Pick who stays"), [data-strip="due"][data-night-plate] [data-plate-row]:has-text("Set your lineup"), [data-strip="due"]:not([data-night-plate]) button, [data-due-first] button, [data-do]').first();
       if (way === "game" && !saves && (await inline.count())) {
         await tap(inline.first(), "a face");
         const save = page.getByRole("button", { name: /^(Save|Lock|Make)/ }).first();
@@ -229,7 +230,7 @@ if (require.main === module)
         const had = fs.existsSync(to) ? JSON.parse(fs.readFileSync(to, "utf8")) : {};
         for (const m of arg("moments", "one,two").split(","))
           for (const way of arg("ways", "push,home,tonight,games,game").split(",")) {
-            const r = await flow(pool, m, way).catch((e) => ({ moment: m, way, error: e.message.split("\n")[0] }));
+            const r = await flow(pool, m, way).catch((e) => ({ moment: m, way, error: e.message.slice(0, 900) }));
             had[`${m}-${way}`] = r;
             fs.writeFileSync(to, JSON.stringify(had, null, 1));
             console.log(`${m} by ${way}: ${r.error ?? `${r.taps} taps, ${r.saves} saved, ends on ${r.landed}\n   ${r.steps.join(" > ")}\n   then: ${r.words.join(" | ")}`}`);

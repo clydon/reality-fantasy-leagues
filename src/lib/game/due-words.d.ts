@@ -1,0 +1,7 @@
+// Types for due-words.js (plain CommonJS so the hourly job can require it under bare node).
+/** The move as an action, from its item's text: "Set your lineup". */
+export function dueTitle(text: string): string;
+/** What's missing, for the quiet line: "1 place empty"; null when the move says it all. */
+export function dueNote(text: string): string | null;
+/** "8 PM tonight", "Wed 8 PM", "Wed, Dec 30, 8 PM", in `tz` (the reader's own; this machine's left out). */
+export function sayTime(t: number, now: number, tz?: string | null): string;

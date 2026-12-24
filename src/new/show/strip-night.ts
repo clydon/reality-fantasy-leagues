@@ -3,6 +3,7 @@
 import { called as firstName } from "@/lib/game/cast-name.js";
 import { useCallback, useRef } from "react";
 import { lockIn as locks, useAfterSave } from "../data";
+import { dueTitle } from "@/lib/game/due-words.js";
 import { glanceOf } from "@/lib/game/glance";
 import { gameMark } from "../ui/game-mark";
 import type { Move } from "../data";
@@ -97,6 +98,8 @@ export interface NightGroup {
    *  line in words ("Jenna and Lewis still in"), and the way into it. */
   note?: string;
   go?: (push: (href: string) => void) => void;
+  /** The move still to make here, as every other screen says it ("Pick who stays"). */
+  verb?: string;
   /** Where you stand going in ("1st" of 4, "5" in a row): the first row of each game carries it (the Start card's plate). */
   stat?: { big: string; of: string } | null;
   /** A replacement's: whoever left, by first name (words only: the strip draws the empty place, never their face, which would
@@ -149,6 +152,15 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
     out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, tab: "outlast", kind: "replace", faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
   }
   return out;
+}
+
+/** Each row still to set, named by its move as the strip and the push name it, never by what's missing ("No pick yet": the walk, 2026-12-23). */
+export function verbed(show: ShowData, groups: NightGroup[], moves: Move[]): NightGroup[] {
+  return groups.map((g) => {
+    if (g.kind !== "lineup" && g.kind !== "pick" && g.kind !== "replace") return g;
+    const m = moves.find((x) => x.leagueId === g.leagueId && (x.kind === "pickup") === (g.kind === "replace"));
+    return m ? { ...g, verb: dueTitle(moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title) } : g;
+  });
 }
 
 /** What's yours to answer for episode `n`, a row each (Weekly Calls, a sheet, bets, trivia, a twist): the plate counted lineups and picks alone,

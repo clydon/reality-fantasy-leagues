@@ -30,7 +30,8 @@ import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { epName } from "@/lib/game/show-words";
 import { whyWorth } from "@/lib/game/waiver-worth";
-import { swapWindowWords, waiversAheadWords } from "./card-words";
+import { waiversAheadWords } from "./card-words";
+import { IfYouLike } from "./if-you-like";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
 import { runSaved } from "./moves-run-store";
@@ -240,7 +241,6 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
     const waiversAt = (gs: { leagueId: string }[]) => `${paths.showPage(seasonId, "waivers")}${gs.length === 1 ? `?game=${gs[0].leagueId}` : ""}`;
     const soonest = (gs: { closes: string | null }[]) => lockTime(Math.min(...gs.map((g) => Date.parse(g.closes!))));
     const ahead = behind.length ? waiversAheadWords(behind.map((g) => ({ name: g.name, soFar: g.soFar ?? 0, window: g.window?.swaps ?? null, revealFirst: g.revealFirst! })), soonest(behind), (n) => epName(show.words, n, "short")) : null;
-    const window = open.length ? swapWindowWords(open.map((g) => ({ name: g.name, left: g.window!.left! }))) : null;
     const row = (words: { title: string; line: string }, href: string, data: Record<string, string | number>, until?: string) => (
       <NavLink href={href} {...data} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
         <IconBox icon={ArrowLeftRight} />
@@ -261,7 +261,8 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
     return (
       <>
         {ahead && row(ahead, waiversAt(behind), { "data-waiver-ahead": behind.length })}
-        {window && row(window, waiversAt(open), { "data-swap-window": open.length }, soonest(open))}
+        {/* What's optional is one line, the Games tab's own, put away with a tap. */}
+        <IfYouLike show={show} className="mx-4 border-b border-border" />
       </>
     );
   }
