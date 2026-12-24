@@ -80,7 +80,7 @@ package beside two of the games, and from Reddit by itself (`scripts/dev-test/th
 
 **On the live site, nobody opened a game's or a show's watch along.** So its log says the site was well, and nothing about the screen.
 
-- 1,222 requests from 4:29 PM to midnight. None failed, no error, nothing refused by Reddit. The app held 250 to 400 MB, with over 400 MB free, through five releases (5.2 to 5.5, and one after midnight).
+- 1,389 requests from 4:29 PM to 1:08 AM. None failed with a server's error, and the app logged none. The app held 250 to 400 MB, with over 400 MB free, through seven releases (5.2 to 5.5, and three after midnight).
 - What a watch along costs there with one or two people in it is still not known. The next night somebody uses it, `watch-night.sh` says so in a line.
 - The slow thing in the log isn't the watch along: Home and the hub took 10 to 12 seconds for the first person after a release, while 25 or so cards were made again.
 
