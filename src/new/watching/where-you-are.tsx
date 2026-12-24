@@ -33,7 +33,7 @@ export function WhereYouAre({ t, people = [], onPerson, onSave, onReveal }: { t:
   const behind = last - start;
   return (
     <div data-where-ask data-where-plays={t.plays || undefined} data-where-ledger>
-      <Ladder s={{ ...s, reveal: s.reveal ?? null }} seen={seen} named={start} episodes={s.episodes ?? read.data?.episodes} people={people} you={t.following || t.plays || moved ? { id: me.id, name: me.name } : null} fixed={t.plays} upTo={last} onChange={setSeen} onPerson={onPerson} />
+      <Ladder s={{ ...s, reveal: s.reveal ?? null }} seen={seen} named={start} open={adding} episodes={s.episodes ?? read.data?.episodes} people={people} you={t.following || t.plays || moved ? { id: me.id, name: me.name } : null} fixed={t.plays} upTo={last} onChange={setSeen} onPerson={onPerson} />
       {moved || adding ? (
         <div data-where-foot className="pt-3">
           <p data-where-change aria-live="polite" className="type-row font-normal text-foreground/90">
@@ -57,11 +57,19 @@ export function WhereYouAre({ t, people = [], onPerson, onSave, onReveal }: { t:
           </div>
         </div>
       ) : (
-        behind > 0 && (
-          <Btn wide className="mt-3" data-where-up-to-date onClick={() => setSeen(last)}>
-            {behind === 1 ? `I’ve seen ${one(last)}` : t.plays && last < (s.aired ?? 0) ? `I’ve seen up to ${one(last)}` : "I’ve seen them all"}
-          </Btn>
-        )
+        <>
+          {behind > 0 && (
+            <Btn wide className="mt-3" data-where-up-to-date onClick={() => setSeen(last)}>
+              {behind === 1 ? `I’ve seen ${one(last)}` : t.plays && last < (s.aired ?? 0) ? `I’ve seen up to ${one(last)}` : "I’ve seen them all"}
+            </Btn>
+          )}
+          {/* A tap on any row moves you, which nothing on a row says. (On a season you play, only its results do.) */}
+          {!t.plays && (
+            <p data-where-hint className="type-small pt-3 text-muted-foreground">
+              Somewhere else? Tap the last one you&rsquo;ve seen.
+            </p>
+          )}
+        </>
       )}
     </div>
   );

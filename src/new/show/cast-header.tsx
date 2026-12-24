@@ -17,7 +17,7 @@ export function CastHeader({ show, lab, back, menu, chip, line }: { show: ShowDa
   const [view] = useCastView(show.header!.seasonId);
   const counted = !!show.episodes?.episodes.some((e) => e.status === "seen");
   // What's under it, in its own words. Everybody's still in, or it's over: how many there are. Nobody known yet: who they'll be.
-  const big = !all ? `The ${people}` : view === "stats" && counted ? "Who’s done the most" : lab!.stage !== "complete" && left < all ? `${left} of ${all} still in` : `${all} ${people}`;
+  const big = !all ? `The ${people}` : view === "stats" && counted ? "Who’s done what" : lab!.stage !== "complete" && left < all ? `${left} of ${all} still in` : `${all} ${people}`;
   const at = show.seenThrough == null ? "Results as they come" : markWords(show.seenThrough, show.latestAired, show.header!.episodeCount ?? 0);
   return (
     <ArtField show={show} wash="side" className="nd-showbar pb-2">

@@ -30,6 +30,7 @@ import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, use
 import { WhereAsk, type SeasonPick, type WhereSeason } from "./where";
 import type { At } from "./ladder";
 import { useSaveWhere } from "./where-save";
+import { outWords } from "./where-words";
 import { WhereYouAre } from "./where-you-are";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { episodeWordFromTitles } from "@/lib/game/show-words";
@@ -130,7 +131,7 @@ function WhereSheet({ target, onOpenChange }: { target: WhereTarget | null; onOp
   const yours = !!t && (t.following || t.plays);
   // One name for one thing: with anybody else on it, it's the sheet the faces on Tonight open (couch/where-sheet.tsx).
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Where everyone is" : "Where you are"} subtitle={t ? (yours ? (t.people?.length ? `${t.label} · the last one each of you has seen` : t.label) : `Where are you in ${t.show}?`) : undefined}>
+    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Where everyone is" : "Where you are"} subtitle={t ? (yours ? [t.label, outWords(t)].filter(Boolean).join(" · ") : `Where are you in ${t.show}?`) : undefined}>
       {t && (
         <WhereYouAre
           t={t}

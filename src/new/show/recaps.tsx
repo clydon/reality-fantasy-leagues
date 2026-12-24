@@ -11,6 +11,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { useOnScreen } from "../ui/swipe-pages";
+import { useNow } from "../ui/bars";
 import { ReadyCard } from "./coming";
 import { Slate } from "./slate";
 
@@ -38,6 +39,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
   const game = show.ready && show.header?.show.kind !== "sport";
   // On an episode's page drawn beside the one on screen it only looks as it does there: that one's asks, and says when it's done.
   const here = useOnScreen();
+  const now = useNow(false);
   const state = useRecaps(seasonId, here && (blank.length > 0 || game));
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,9 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
   const about = [...new Set([...(blank.length || asking ? out : []), ...missing, ...asked.map((a) => a.episode)])].sort((a, b) => a - b);
   const label = about.length ? episodesLabel(about, w) : w.episodes;
   const away = state.data?.available === false;
+  // Our bot asks two hours after an episode ends, and again within the day (episode-recaps.ts recapsDueAt): said while that's still to come.
+  const aired = about.length === 1 ? eps?.episodes.find((e) => e.number === about[0])?.airAt : null;
+  const fresh = !!aired && now - Date.parse(aired) < 30 * 3600_000;
   // Its parts, as everywhere (coming.tsx): it aired, what happened in words, then who did what (its results, an episode at a time).
   const words = asking ? "working" : blank.length ? "next" : "done";
   const who = going.length ? "working" : !missing.length && !failed.length && (asked.length > 0 || words === "done") ? "done" : "next";
@@ -107,7 +112,7 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
         title={busyNow ? `Looking up ${label}` : `What happened in ${label} isn’t in yet`}
         seasonId={seasonId}
         art={h.show.backdropUrl || h.show.artUrl}
-        note={busyNow ? "You don’t have to wait. We’ll tell you as each one comes in." : "You don’t have to wait. It comes in by itself."}
+        note={`You don’t have to wait. ${busyNow ? "We’ll tell you as each one comes in." : about.length > 1 ? "They come in by themselves." : fresh ? "It’s usually in by the next day." : "It comes in by itself."}`}
         data={{ "data-recaps": busyNow ? "asking" : "ask" }}
         foot={
           busyNow ? null : (
@@ -117,11 +122,17 @@ export function RecapsCard({ seasonId, show, eps, or = null }: { seasonId: strin
                   {busy ? "Asking…" : !blank.length && !missing.length ? "Try again" : about.length > 1 ? `Get all ${about.length} now` : "Get it now"}
                 </Btn>
               )}
-              {blank.length > 0 && (
-                <button type="button" data-recaps-paste onClick={() => setPaste(true)} className="nd-press type-small flex min-h-11 items-center text-muted-foreground underline decoration-border underline-offset-4">
-                  Or look it up yourself with ChatGPT, free
-                </button>
-              )}
+              {blank.length > 0 &&
+                (away ? (
+                  // Our bot isn't here to ask: this is the way to have it now, so it's the button.
+                  <Btn wide data-recaps-paste onClick={() => setPaste(true)}>
+                    Look it up yourself with ChatGPT, free
+                  </Btn>
+                ) : (
+                  <button type="button" data-recaps-paste onClick={() => setPaste(true)} className="nd-press type-small flex min-h-11 items-center text-muted-foreground underline decoration-border underline-offset-4">
+                    Or look it up yourself with ChatGPT, free
+                  </button>
+                ))}
               {!blank.length && away && <p className="type-small text-muted-foreground">Try again in a little while.</p>}
             </>
           )

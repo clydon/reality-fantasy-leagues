@@ -3,7 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { votedFor } = jiti("../src/new/show/record/votes.ts");
+const { votedFor, votesSaid } = jiti("../src/new/show/record/votes.ts");
 const { sane, votesFromResults } = jiti("../src/lib/stats/vote-names.ts");
 
 const vote = (o) => ({ ep: 8, against: [], wrote: [], out: [], ...o });
@@ -82,4 +82,18 @@ test("counts that come to more than the people there counted a ballot twice: onl
   assert.deepEqual(rows.map((r) => [r.name, r.mate, r.votes, r.out, r.stayed]), [["Kristin", "Kilby", 1, true, false], ["Devin", "Jelly", 9, false, true], ["Cristian", "Carter", 1, false, false]]);
   // A night whose counts could be ballots is left as its pages have it.
   assert.equal(sane(vote({ against: [["Ann", 5], ["Bea", 4]] }), 9).against.length, 2);
+});
+
+test("votes that didn't count say why beside them: whose idol it was, else only that they didn't", () => {
+  const call = (n) => n;
+  const saves = new Map([["Jelly", "idol"], ["Cristian", "advantage"]]);
+  const row = (o) => ({ name: "Devin", votes: 9, out: false, stayed: true, ...o });
+  assert.equal(votesSaid(row({ mate: "Jelly" }), saves, true, call), "Jelly’s idol cancelled 9 votes");
+  // As many as whoever went home had, and still there: the same reason says it.
+  assert.equal(votesSaid(row({ name: "Cristian", votes: 1, stayed: false }), saves, true, call), "Cristian’s advantage cancelled 1 vote");
+  assert.equal(votesSaid(row({}), new Map(), true, call), "9 votes that didn’t count");
+  assert.equal(votesSaid(row({}), new Map(), false, call), "9 votes, and stayed");
+  assert.equal(votesSaid(row({ stayed: false, votes: 2 }), new Map(), false, call), "2 votes");
+  assert.equal(votesSaid(row({ out: true, stayed: false, votes: 1 }), saves, true, call), "1 vote");
+  assert.equal(votesSaid(row({ votes: 0 }), saves, true, call), "Got votes");
 });

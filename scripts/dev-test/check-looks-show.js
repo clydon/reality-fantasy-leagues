@@ -140,7 +140,8 @@ const go = async (page, url, ready) => {
         const stood = rows.map((t) => t.replace(/\s+/g, " ")).filter((t) => /points/.test(t));
         check(stood.length === 2 && stood.every((t) => /\d(st|nd|rd|th) of 4/.test(t) && /[\d.]+ points · [\d.]+ (behind|ahead of) [A-Z]/.test(t)), "each game: your place, your points, the gap to somebody", rows.map((t) => t.replace(/\s+/g, " ")));
         check(!rows.some((t) => /still in/.test(t)), "still in isn't said on a show nobody leaves", rows);
-        check(/After Ep 2[\s\S]*Your games\s+Nothing to do/i.test(await page.locator("[data-night-plate]").innerText()), "nothing to do, said", await page.locator("[data-night-plate]").innerText());
+        // (Episode 5's lineup is in, and can be changed: never "Nothing to do" over "Change it by Mon 8 PM".)
+        check(/After Ep 2[\s\S]*Your games\s+All set/i.test(await page.locator("[data-night-plate]").innerText()), "all set, said", await page.locator("[data-night-plate]").innerText());
         await gone(page, "Tonight's games", /\bLocked\b/, "[data-night-plate]");
         await whole(page, "Tonight", "[data-night-plate]");
       });
@@ -158,6 +159,9 @@ const go = async (page, url, ready) => {
             check((await voted.locator("[data-voted-for]").count()) > 1 && (await voted.locator("[data-voter]").count()) > 5, "the vote: who got votes, and who voted for them");
             const [vote, all] = await page.evaluate(() => ["[data-the-vote]", "[data-everyone]"].map((s) => document.querySelector(s)?.getBoundingClientRect().top ?? null));
             check(vote !== null && all !== null && vote < all, "the vote comes before everybody's night", { vote, all });
+            const whys = await voted.locator("[data-voted-for]").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+            check(whys.filter((t) => /idol cancelled \d+ votes?/.test(t)).length === 2 && !whys.some((t) => /didn.t count/.test(t)), "votes that didn't count say whose idol it was", whys);
+            check(/^[+−][\d.]+ for you$|^\d+ people$/.test(await page.locator("[data-vote-worth] .type-small").innerText()), "points from the vote, shut: what they came to", await page.locator("[data-vote-worth]").innerText());
             await gone(page, "the vote", /the majority/i, "[data-the-vote]");
           } else check((await page.locator("[data-the-vote]").count()) === 0, "no vote on a show without one");
           await whole(page, `${k} Ep ${ep}`, "[data-record]");
@@ -172,7 +176,12 @@ const go = async (page, url, ready) => {
           check(faces.whole >= 4 && faces.top < H * 0.52, `${k}'s cast, first screen: the faces`, faces);
           const head = await page.locator("[data-cast-head] h1").innerText();
           check(k === "survivor" ? /^\d+ of \d+ still in$/i.test(head) : /^\d+ /.test(head), `${k}'s cast: how many, first`, head);
-          if (k !== "race") check(/^Points in /.test(await page.locator("[data-wall-points]").innerText()) && (await page.locator("[data-worth]").count()) >= 10, `${k}'s cast: a number on each face, and what it counts`);
+          if (k !== "race") {
+            const worth = await page.locator("[data-worth]").allInnerTexts();
+            check(/points in /i.test(await page.locator("[data-wall-points]").innerText()) && worth.length >= 10 && worth.every((t) => /^−?[\d.]+\s+points?$/.test(t.trim())), `${k}'s cast: each one's points, in words, and in which game`, worth.slice(0, 3));
+            const marked = await page.locator("[data-face-wall] [data-group]").first().locator("[data-cast]").evaluateAll((els) => els.map((e) => !!e.querySelector("[data-yours]")));
+            check(marked[0] && marked.lastIndexOf(true) === marked.filter(Boolean).length - 1, `${k}'s cast: yours first, and marked`, marked);
+          }
           await whole(page, `${k}'s cast`, "[data-explorer]");
         });
 
@@ -180,8 +189,8 @@ const go = async (page, url, ready) => {
       for (const k of ["survivor", "crew", "race"])
         await as("zt_nd_alex", async (page) => {
           await go(page, `${show(k)}/cast?view=stats`, '[data-every-stat="home"]');
-          // "Who's done the most of anything on the show."
-          check(/^Who.s done the most$/i.test(await page.locator("[data-cast-head] h1").innerText()) && (await first(page, "[data-leader], [data-stat]")).whole >= 3, `${k}'s stats, first screen: who's done the most, and of what`);
+          // "Who's done what on the show, and who's done it most."
+          check(/^Who.s done what$/i.test(await page.locator("[data-cast-head] h1").innerText()) && (await first(page, "[data-leader], [data-stat]")).whole >= 3, `${k}'s stats, first screen: who's done what`);
           const names = await page.locator("[data-stat] .type-small").allInnerTexts();
           check(names.every((n) => n.length <= 60), `${k}'s stats: names you'd say out loud`, names.filter((n) => n.length > 60));
           await gone(page, `${k}'s stats`, /None recorded/, "[data-every-stat='home']");
@@ -199,7 +208,13 @@ const go = async (page, url, ready) => {
           // "How far each of us has got, so nobody spoils it."
           check(/Where everyone is/i.test(await page.locator(sheet).innerText()), `${name} opens Where everyone is`);
           check((await page.locator(`${sheet} [data-where-group]`).count()) >= 1, `${name}: faces on the episodes they're up to`);
+          // Two rounds of readers took big bare numbers for places in a league.
+          const rows = (await page.locator(`${sheet} [data-ledger-row]`).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+          check(rows.length > 1 && rows.every((t) => /^ep \d+ \D/i.test(t)), `${name}: each row says which episode, never a bare number`, rows);
+          check(/All caught up|\d+ behind/.test(rows[0]) && rows.some((t) => /\d+ behind/.test(t)), `${name}: the furthest first, and how far behind the rest are`, rows);
           if (door === "[data-mark-door]") {
+            // A long season folds the runs nobody's on: a tap opens them.
+            if (await page.locator(`${sheet} [data-ledger-older]`).count()) await page.locator(`${sheet} [data-ledger-older]`).last().click();
             await page.locator(`${sheet} [data-ledger-row="5"]`).click();
             const said = await page.locator(`${sheet} [data-where-change]`).innerText();
             check(/^Hides .* again\.$/.test(said) && (await page.locator(`${sheet} [data-where-save]`).count()) === 1, "a tap says what it hides before it's saved", said);
@@ -221,7 +236,7 @@ const go = async (page, url, ready) => {
         await whole(page, "an episode on its way", "main, body");
         await go(page, `${show("ready")}/cast`, "[data-getting-ready]");
         const t2 = await page.locator("[data-getting-ready]").first().innerText();
-        check((await first(page, "[data-getting-ready]")).seen > 0 && /Looking up the chefs/i.test(t2) && /You don.t have to wait/.test(t2), "a show just added says it the same way", t2);
+        check((await first(page, "[data-getting-ready]")).seen > 0 && /Looking up the chefs/i.test(t2) && /You don.t have to wait/.test(t2) && /\d of 4 done/.test(t2), "a show just added says it the same way", t2);
         await whole(page, "a show just added", "main, body");
       });
 
@@ -235,7 +250,10 @@ const go = async (page, url, ready) => {
             await go(page, `/show/${fx.seasonId}/draft`, "[data-clock]");
             // "We take turns picking, and it says whose turn it is."
             const kick = await page.locator("[data-clock-kick]").innerText();
-            check(new RegExp(`^${whose}.{0,3} turn( again)?$`, "i").test(kick.trim()), `a draft: ${whose === "Your" ? "your" : "Riley's"} turn`, kick);
+            check(new RegExp(`^${whose}.{0,3} turn$`, "i").test(kick.trim()), `a draft: ${whose === "Your" ? "your" : "Riley's"} turn`, kick);
+            const said = await page.locator("[data-clock]").innerText();
+            check(/of 16 · no timer/i.test(said) && (whose === "Your" || /Two in a row, for going last/i.test(said)), "no timer, said; and why somebody picks twice", said.slice(0, 120));
+            check(/^\d+ left$/.test(await page.locator("[data-draft-wall] [data-group] small").first().innerText()), "each group says how many are left");
             const [turn, others] = await page.evaluate(() => {
               const k = document.querySelector("[data-clock-kick] *") ?? document.querySelector("[data-clock-kick]");
               const size = (e) => parseFloat(getComputedStyle(e).fontSize);

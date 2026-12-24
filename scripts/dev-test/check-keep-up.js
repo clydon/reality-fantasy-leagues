@@ -191,8 +191,9 @@ function check(ok, what, detail = "") {
       await watchedRow.click();
       await sheet.locator("[data-where-ask]").waitFor({ timeout: 15_000 });
       await sheet.locator('[data-ledger-row="3"]').waitFor({ timeout: 15_000 });
-      const row3 = (await sheet.locator('[data-ledger-row="3"]').innerText()).replace(/\n+/g, " | ");
-      check(/ZT Title 3/.test(row3) && /\w{3}, \w{3} \d+/.test(row3), "the ledger names each episode he's seen and when it aired", row3);
+      const [row3, row2] = await Promise.all([3, 2].map(async (n) => (await sheet.locator(`[data-ledger-row="${n}"]`).innerText()).replace(/\n+/g, " | ")));
+      check(/ZT Title 2/.test(row2) && /\w{3}, \w{3} \d+/.test(row2), "the ledger names each episode he's seen and when it aired", row2);
+      check(/You/.test(row3) && /All caught up/.test(row3), "and his own row says how far he's got", row3);
       check((await sheet.locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch: what happens as a new one airs is the show page's");
       check((await sheet.locator("[data-where-up-to-date], [data-where-save]").count()) === 0, "up to date: nothing to offer, nothing to save");
       await sheet.locator('[data-ledger-row="2"]').click();

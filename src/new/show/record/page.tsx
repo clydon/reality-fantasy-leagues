@@ -253,7 +253,11 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   const votes = moments.filter((x) => isVote(sc, x));
   // Who voted for whom, where the pages say.
   const voted = useMemo(() => votedFor(ctx.rec.votes?.find((v) => v.ep === ep)), [ctx.rec, ep]);
-  const cancelled = moments.some((x) => /cancell?ed votes/i.test(eventOf(sc, x.type).full));
+  // Votes thrown out that night, and by whose idol.
+  const { cancelled, saves } = useMemo(() => {
+    const by = moments.map((x) => ({ x, full: eventOf(sc, x.type).full })).filter(({ full }) => /cancell?ed votes/i.test(full));
+    return { cancelled: by.length > 0, saves: new Map(by.flatMap(({ x, full }) => { const what = /\b(idol|advantage)\b/i.exec(full)?.[1].toLowerCase(); return what ? x.units.flatMap((u) => u.people).map((name) => [name, what] as const) : []; })) };
+  }, [moments, sc]);
   const { ends, won, moved, lead, elsewhere, all } = useMemo(() => {
     const ends = together(parts.find((p) => p.id === "left")?.moments ?? []);
     const won = moments.filter((x) => isOutcome(sc, x));
@@ -355,7 +359,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
             <h2 className="type-section">The vote</h2>
             {voted && <span className="type-small text-muted-foreground">{`${voted.reduce((n, r) => n + r.votes, 0)} votes`}</span>}
           </div>
-          {voted ? <WhoVoted rows={voted} moments={votes} ctx={ctx} cancelled={cancelled} onFace={setPerson} onOpen={open} /> : <VoteBoard moments={votes} ctx={ctx} onOpen={open} />}
+          {voted ? <WhoVoted rows={voted} moments={votes} ctx={ctx} cancelled={cancelled} saves={saves} onFace={setPerson} onOpen={open} /> : <VoteBoard moments={votes} ctx={ctx} onOpen={open} />}
         </section>
       )}
       {/* Only who left in so far (early results): they're above, and nobody else has a night yet. */}

@@ -3,10 +3,18 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { runName, whereChange } = jiti("../src/new/watching/where-words.ts");
+const { outWords, runName, whereChange } = jiti("../src/new/watching/where-words.ts");
 
 const show = { one: (n) => `Episode ${n}`, many: "Episodes", named: false };
 const team = { one: (n) => ["", "Chiefs at Bills", "Jets at Chiefs", "Chiefs at Broncos"][n], many: "Games", named: true };
+
+test("what's out: of how many where that's known, in the show's own word", () => {
+  assert.equal(outWords({ aired: 4, total: 16 }), "4 of 16 episodes out");
+  assert.equal(outWords({ aired: 14, total: 14 }), "All 14 episodes out");
+  assert.equal(outWords({ aired: 1, total: null }), "1 episode out so far");
+  assert.equal(outWords({ aired: 3, total: 7, episodeWord: "Game" }), "3 of 7 games out");
+  assert.equal(outWords({ aired: 0, total: 16 }), null);
+});
 
 test("a run of episodes as people say it", () => {
   assert.equal(runName(7, 7, show), "Episode 7");

@@ -216,10 +216,11 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
       )}
       <p className="flex items-center gap-2 text-row font-semibold" aria-live="polite">
         {going && <i className="nd-tally size-2 flex-none rounded-full bg-live" aria-hidden />}
-        <span data-call-line>
+        <span data-call-line className="min-w-0 flex-1">
           {line}
           {going && p.words && !results && <span className="font-normal text-muted-foreground"> · {p.words.charAt(0).toLowerCase() + p.words.slice(1)}</span>}
         </span>
+        {going && <span data-call-count className="type-small flex-none text-muted-foreground">{`${f.steps.filter((s) => s.state === "done").length} of ${f.steps.length} done`}</span>}
       </p>
       {f.steps.map((s, i) => (
         <Slate
@@ -228,7 +229,8 @@ export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }:
           state={s.state}
           index={i}
           title={TITLE[s.key](f.words)}
-          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : null}
+          // (With no number of its own, whose doing it was: a tick alone read as something you'd done.)
+          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : s.state === "done" ? "Found" : s.state === "working" ? "Looking" : null}
           progress={s.state === "working" && s.key === f.step ? p.step : null}
         >
           {s.key === "cast" && s.state !== "next" ? (

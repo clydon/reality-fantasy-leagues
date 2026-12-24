@@ -658,8 +658,11 @@ export function plateWords(groups: NightGroup[]): string {
   if (unset) return `${unset} to set`;
   const missed = asks.filter(missedIn);
   if (missed.length) return missed.length === 1 ? `Nothing went in for ${missed[0].name}` : `Nothing went in for ${missed.length} games`;
-  return asks.every((g) => g.locked) ? NOTHING : "All set";
+  // (A later episode's is in and could still be changed: set, and "Nothing to do" over "Change it by Mon 8 PM" read as two answers.)
+  return shutTo(groups) && !groups.some((g) => g.ahead) ? NOTHING : "All set";
 }
+/** Nothing here is yours to do before you watch: every move of the night is shut to you, and none was missed. */
+const shutTo = (groups: NightGroup[]) => !groups.some(unsetIn) && groups.filter((g) => g.kind !== "none").every((g) => g.locked && !missedIn(g));
 const NOTHING = "Nothing to do";
 
 /** The plate's rows under its head, at most: past them the rest fold into one row (the user, 2026-11-18: "keep the vertical real
@@ -748,7 +751,7 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
   const muted = due ? "text-plate-muted" : "text-muted-foreground";
   const line = due ? "border-plate-foreground/10" : "border-border";
   const n = s.night!.episode;
-  const nothing = plateWords(s.night!.groups) === NOTHING;
+  const nothing = shutTo(s.night!.groups);
   // With nothing to do it's how your games stand, so the tag says as of when.
   const tag = nothing && show.seenThrough ? { ...s, tag: `After ${epName(show.words, show.seenThrough, "short")}` } : s;
   // How you stand in each game, said on its first row.

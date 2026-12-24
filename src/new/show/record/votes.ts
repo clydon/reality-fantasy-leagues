@@ -17,6 +17,16 @@ export interface VotedFor {
   stayed: boolean;
 }
 
+/** What's said beside whoever got votes: how many; that they didn't count, by whose idol where that's known (`saves`: who cancelled votes that
+ *  night, by what they played), or only that they didn't where somebody's were cancelled and these were the most (`cancelled`). */
+export function votesSaid(r: Pick<VotedFor, "name" | "mate" | "votes" | "out" | "stayed">, saves: ReadonlyMap<string, string>, cancelled: boolean, call: (name: string) => string): string {
+  const n = r.votes ? `${r.votes} ${r.votes === 1 ? "vote" : "votes"}` : "Got votes";
+  if (r.out || !r.votes) return n;
+  const by = [r.name, r.mate].find((x) => !!x && saves.has(x));
+  if (by) return `${call(by)}’s ${saves.get(by)} cancelled ${n}`;
+  return !r.stayed ? n : cancelled ? `${n} that didn’t count` : `${n}, and stayed`;
+}
+
 /** Whoever got votes that night: who it sent home first, then the most. Null where the pages don't say who anybody voted for. */
 export function votedFor(v: RecordVotes | undefined): VotedFor[] | null {
   if (!v?.wrote.length) return null;

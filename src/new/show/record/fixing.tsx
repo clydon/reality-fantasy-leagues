@@ -40,9 +40,9 @@ export function FixButton() {
     return () => window.removeEventListener("keydown", key);
   }, [on, setOn]);
   return (
-    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press flex h-11 flex-none items-center justify-center ${on ? "type-row min-w-[78px] rounded-[3px] bg-white px-3 font-bold text-background" : "type-small font-semibold text-white/85 underline decoration-white/40 underline-offset-4"}`}>
-      {/* Asked, not told: "Fix" beside a title read as the episode being broken. */}
-      {on ? "Done" : "Something wrong?"}
+    <button type="button" data-fix-something aria-pressed={on} onClick={() => setOn(!on)} className={`nd-press flex h-11 flex-none items-center justify-center ${on ? "type-row min-w-[78px] rounded-[3px] bg-white px-3 font-bold text-background" : "type-small min-w-11 justify-end font-semibold text-white/85 underline decoration-white/40 underline-offset-4"}`}>
+      {/* As a phone's own lists have it. ("Fix" beside a title read as the episode being broken; "Something wrong?" as the phone being.) */}
+      {on ? "Done" : "Edit"}
     </button>
   );
 }

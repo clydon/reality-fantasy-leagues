@@ -20,7 +20,7 @@ import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { TurnCard, turnWords } from "./draft-turn";
+import { againWords, TurnCard, turnWords } from "./draft-turn";
 import { first } from "./moves";
 import { draftRoomPage } from "./draft-words";
 import { AuctionOpening } from "./auction-opening";
@@ -64,7 +64,6 @@ const CastNames = createContext<{ name: (n: string | null | undefined) => string
 /** What each of a show's cast has scored so far by the show's own points, as far as you've seen, while the game itself has scored nothing
  *  ("+11 so far": ten people all on "0 points" told nobody apart). Null once the game's own points say it, and on a sport. */
 const SoFar = createContext<Map<string, number> | null>(null);
-const signedPts = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(Math.round(n * 10) / 10)}`;
 /** Before a season starts, how old each of its cast is, where they're billed with it: the one number there is. */
 const Ages = createContext<Map<string, number> | null>(null);
 const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
@@ -162,7 +161,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   // cut), and its chips only what tells them apart.
   const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
-  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.kind !== "auction" && kind === "snake" ? "Picking teams" : null, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" || kind === "snake" || (game.seats?.length ?? 2) < 2 ? null : "shared"].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
   const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
@@ -356,8 +355,8 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
   const nm = useContext(CastNames);
   const been = useContext(SoFar)?.get(face.name) ?? face.points;
   const age = useContext(Ages)?.get(face.name);
-  // One number a face: what they've scored so far, over the photo as an episode's faces have it; before a season starts, how old they are.
-  const sub = taken ? first(taken.name) : been != null ? null : age != null ? `Age ${age}` : nm.role(face.name);
+  // One number a face, in words under the name as the cast's own wall has it: what they've scored so far; before a season starts, how old they are.
+  const sub = taken ? first(taken.name) : been != null ? pts(been).replace("-", "−") : age != null ? `Age ${age}` : nm.role(face.name);
   return (
     <div className="relative min-w-0">
       <button
@@ -371,18 +370,12 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
       >
         <span className={`relative mb-1 block overflow-hidden rounded-[3px] transition-shadow duration-200 ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}>
           <Face src={face.photo} name={face.name} className={`aspect-[4/5] w-full ${taken ? "opacity-45 grayscale" : ""}`} />
-          {been != null && !taken && (
-            <>
-              <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.85))]" />
-              <b data-so-far={been} className="type-num absolute bottom-1 right-1.5 text-num leading-none text-white">{signedPts(been)}</b>
-            </>
-          )}
         </span>
         {price !== undefined && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{`$${price}`}</span>}
         <b className={`type-caption block text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>
           <FitName px={14}>{nm.name(face.name)}</FitName>
         </b>
-        {sub && <small className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
+        {sub && <small data-so-far={!taken && been != null ? been : undefined} className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
       </button>
       {!taken && onStar && (
         <button
@@ -403,7 +396,7 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
 }
 
 /** Who's free, on a show: the wall by tribe (step 5), taken ones only when asked. */
-function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode }) {
+function Wall({ list, tribes, render, aside, taken }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** Drafted as they go: a group's number is how many are left of it, and says so. */ taken?: (c: DraftFace) => boolean }) {
   const groups: [string, string | null, DraftFace[]][] = [];
   for (const c of list) {
     const key = tribes ? (c.tribe?.name ?? "") : "";
@@ -411,27 +404,16 @@ function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: bool
     if (g) g[2].push(c);
     else groups.push([key, c.tribe?.colour ?? null, [c]]);
   }
-  // What the number on each photo is, said once.
-  const soFar = !!useContext(SoFar) || list.some((c) => c.points != null);
   return (
     <div data-draft-wall className="px-4 pb-5">
       {groups.map(([name, colour, faces], i) => (
         <div key={name || "all"} className="mt-3.5" data-group={name || undefined}>
-          {(name || (i === 0 && (aside || soFar))) && (
+          {(name || (i === 0 && aside)) && (
             <div className="mb-2 flex min-h-9 items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               {name && <b className="type-caption text-[17px] leading-none">{name}</b>}
-              {name && <small className="text-detail text-muted-foreground">{faces.length}</small>}
-              {i === 0 && (aside || soFar) && (
-                <span className="ml-auto flex items-center gap-3">
-                  {soFar && (
-                    <small data-wall-points className="type-small text-muted-foreground">
-                      Points so far
-                    </small>
-                  )}
-                  {aside}
-                </span>
-              )}
+              {name && <small className="text-detail text-muted-foreground">{taken ? `${faces.filter((c) => !taken(c)).length} left` : faces.length}</small>}
+              {i === 0 && aside && <span className="ml-auto flex items-center">{aside}</span>}
             </div>
           )}
           <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">{faces.map(render)}</div>
@@ -840,11 +822,11 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         <TurnCard
           game={game}
           tone={mine ? "you" : slow ? "away" : "quiet"}
-          kick={mine ? (game.picks.at(-1)?.playerId === clock.playerId ? "Your turn again" : "Your turn") : turnWords(onClock, game.picks.at(-1)?.playerId === clock.playerId)}
+          kick={mine ? "Your turn" : turnWords(onClock)}
           line={[
-            mine ? "Tap whoever you want" : null,
+            mine ? "Tap whoever you want" : againWords(game)?.replace(/^./, (c) => c.toLowerCase()),
             `pick ${clock.n} of ${game.turns.length}`,
-            slow ? (clock.nudged ? "nudged, waiting for them" : timeUp ? "time’s up, waiting for them" : `their turn since ${timeOf(since!)}`) : ends != null ? (timeUp ? "time’s up" : `${calm(ends, now)} left`) : null,
+            slow ? (clock.nudged ? "nudged, waiting for them" : timeUp ? "time’s up, waiting for them" : `their turn since ${timeOf(since!)}`) : ends != null ? (timeUp ? "time’s up" : `${calm(ends, now)} left`) : "no timer",
           ]
             .filter(Boolean)
             .join(" · ")
@@ -960,6 +942,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
             <Wall
               list={list}
               tribes
+              taken={(c) => !!ownerOf(c.id)}
               render={tile}
               aside={
                 game.made > 0 ? (

@@ -356,7 +356,7 @@ function check(ok, what, detail = "") {
       const ws = alex.page.locator("[data-where-sheet='true']");
       check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "the couch's line opens where everyone is");
       const groups = await ws.locator("[data-where-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-where-group")));
-      check(JSON.stringify(groups) === JSON.stringify(["3", "5", "quiet"]), "everybody's face on the episode they're up to, 3 and 5, then whose place isn't shown", groups.join(", "));
+      check(JSON.stringify(groups) === JSON.stringify(["5", "3", "quiet"]), "everybody's face on the episode they're up to, the furthest first, 5 and 3, then whose place isn't shown", groups.join(", "));
       const wsText = ((await ws.textContent()) ?? "").replace(/\s+/g, " ");
       check(/plays? here too, without saying where they are/.test(wsText), "and who plays here without saying where they are", wsText.slice(-160));
       const rileyAt = await ws.evaluate((el, who) => {

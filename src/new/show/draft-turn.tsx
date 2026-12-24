@@ -26,8 +26,9 @@ export function TurnCard({ game, tone, kick, line, until, last, note, children }
           <Avatar id={up?.userId ?? up?.playerId ?? "?"} name={up?.name ?? "?"} size={64} />
         </span>
         <span className="min-w-0 flex-1">
+          {/* Two lines before it's smaller than the count under it (a long name at 320). */}
           <b data-clock-kick className="type-caption block leading-[.95]">
-            <FitLine two leading={0.95} className="name-gap" sizes={[40, 36, 32, 28, 24, 22]}>
+            <FitLine two least={22} leading={0.95} className="name-gap" sizes={[40, 36, 32]}>
               {kick}
             </FitLine>
           </b>
@@ -70,5 +71,11 @@ export function TurnCard({ game, tone, kick, line, until, last, note, children }
   );
 }
 
-/** "Riley's turn"; `again`: two in a row, as the order turns round. */
-export const turnWords = (name: string, again = false) => `${first(name)}’${/s$/i.test(first(name)) ? "" : "s"} turn${again ? " again" : ""}`;
+/** "Riley's turn". */
+export const turnWords = (name: string) => `${first(name)}’${/s$/i.test(first(name)) ? "" : "s"} turn`;
+/** Two picks in a row, and why where the order says why: it turns round after each round, so whoever went last in it goes again. (A cold reader
+ *  asked of "Riley's turn again": why does she get two?) Null when the last pick was somebody else's. */
+export function againWords(game: Pick<DraftGame, "made" | "picks" | "seats" | "turns">): string | null {
+  if (!game.made || game.picks.at(-1)?.playerId !== game.turns[game.made]) return null;
+  return game.made % game.seats.length === 0 ? "Two in a row, for going last" : "Two in a row";
+}

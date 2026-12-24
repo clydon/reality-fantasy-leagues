@@ -21,6 +21,7 @@ import { GameTable, POSITION_ORDER, slotWord } from "./game-week";
 import { CastComing, EpisodesComing } from "./getting-ready";
 import { Face } from "./parts";
 import { RecapsCard } from "./recaps";
+import { teamOf } from "./record/still-in";
 import { ScoringLink } from "./scoring";
 import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
@@ -93,7 +94,9 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
   const [filtering, setFiltering] = useState(false);
-  // In a game that scores by what they do, its points on each face, as an episode's cards and a draft have them.
+  // Yours, in the game an episode's cards mark them for.
+  const team = useMemo(() => teamOf({ play: show.play }), [show.play]);
+  // In a game that scores by what they do, its points under each name.
   const worth = useMemo(() => {
     const book = every.ctx?.book;
     const stat = book?.all.find(isPoints);
@@ -127,7 +130,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
         <section data-explorer data-no-stats className="mx-4 mt-4 pb-4">
           <Filter d={all} chosen={only} onChoose={setOnly} />
           {/* Who's in it opens who they are, before any numbers (docs/PLAN-cast-properties.md: a draft before the premiere). */}
-          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => drill.open({ kind: "cast", name: c.name, lens: null })} />
+          <FaceWall d={all} people={filtered(all.cast)} team={team} onTap={(c) => drill.open({ kind: "cast", name: c.name, lens: null })} />
           <p className="mt-5 text-detail leading-snug text-muted-foreground">
             {all.seenThrough === 0 ? `Stats start with the first ${w.episode.toLowerCase()} you watch.` : `Stats start with the first ${w.episode.toLowerCase()} whose results are in.`}
           </p>
@@ -160,7 +163,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       {view === "faces" ? (
         <section data-explorer className="mx-4 mt-3 pb-4">
           {filtering && <PropertyChips d={all} chosen={only} onChoose={setOnly} />}
-          <FaceWall d={all} people={filtered(all.cast)} worth={worth} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
+          <FaceWall d={all} people={filtered(all.cast)} worth={worth} team={team} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
         </section>
       ) : every.ctx ? (
         <StatsHome ctx={every.ctx} />
@@ -345,8 +348,10 @@ function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: Chosen
   );
 }
 
-export function FaceWall({ d, people, onTap, picking, bare, worth }: { d: SeasonStats; people: CastStat[]; onTap: (c: CastStat) => void; picking?: string | null; bare?: boolean; /** A number on each face, and what it counts, said once over them. */ worth?: { label: string; by: Map<string, number> } | null }) {
+export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: SeasonStats; people: CastStat[]; onTap: (c: CastStat) => void; picking?: string | null; bare?: boolean; /** Yours, first in each group and marked, and the game they're in. */ team?: { game: string; names: Set<string> } | null; /** A number under each name, and what it counts, said once over them. */ worth?: { label: string; by: Map<string, number> } | null }) {
   const inNow = people.filter((c) => c.out === null);
+  const mine = (c: CastStat) => !!team?.names.has(c.name);
+  const had = people.filter(mine).length;
   const by = groupingProperty(d);
   const groups: [string, CastStat[], string | null][] = d.groups.length
     ? [...d.groups.map((g) => [g.name, inNow.filter((c) => c.group === g.name), g.colour] as [string, CastStat[], string]), ["Still in", inNow.filter((c) => !d.groups.some((g) => g.name === c.group)), null]]
@@ -366,27 +371,35 @@ export function FaceWall({ d, people, onTap, picking, bare, worth }: { d: Season
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
-              {!at && worth && <small data-wall-points className="type-small ml-auto min-w-0 text-right text-muted-foreground">{worth.label}</small>}
+              {!at && (worth || had > 0) && (
+                <small data-wall-points className="type-small ml-auto min-w-0 text-right text-muted-foreground">
+                  {had > 0 && <b data-wall-yours className="font-bold text-foreground">{`${had} yours`}</b>}
+                  {had > 0 && !worth?.label.endsWith(team!.game) && ` in ${team!.game}`}
+                  {worth && (had > 0 ? ` · ${worth.label[0].toLowerCase()}${worth.label.slice(1)}` : worth.label)}
+                </small>
+              )}
             </div>
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
-              {list.map((c) => {
+              {[...list].sort((p, q) => Number(mine(q)) - Number(mine(p))).map((c) => {
                 const out = goneHome(c);
+                const n = worth ? (worth.by.get(c.name) ?? 0) : null;
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;
                 const body = (
                   <>
                     <span className="relative mb-1 block overflow-hidden rounded-[3px]">
                       <Face src={c.photo} name={c.first} out={out} className={`aspect-[4/5] w-full ${out ? "opacity-60" : ""}`} />
-                      {worth && (
-                        <>
-                          <span aria-hidden className="absolute inset-x-0 bottom-0 h-2/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.85))]" />
-                          <b data-worth={worth.by.get(c.name) ?? 0} className={`type-num absolute bottom-1 right-1.5 text-num leading-none ${out ? "text-white/70" : "text-white"}`}>{plain(worth.by.get(c.name) ?? 0)}</b>
-                        </>
-                      )}
+                      {mine(c) && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" />}
                     </span>
                     <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
                       <FitName px={14}>{c.first}</FitName>
                     </b>
                     {(out || what || c.finish) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
+                    {/* In words, never a bare number over the photo: a cold reader took those for their ages. */}
+                    {n != null && (
+                      <small data-worth={n} className="type-small block leading-tight text-muted-foreground">
+                        <b className={`font-semibold ${out ? "" : "text-foreground"}`}>{plain(n)}</b> {Math.abs(n) === 1 ? "point" : "points"}
+                      </small>
+                    )}
                   </>
                 );
                 return bare ? (
@@ -398,7 +411,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth }: { d: Season
                     key={c.name}
                     type="button"
                     data-cast={c.first}
-                    aria-label={`${c.name}${out ? `, out in episode ${c.out}` : ""}`}
+                    aria-label={`${c.name}${mine(c) ? ", yours" : ""}${out ? `, out in episode ${c.out}` : ""}${n != null ? `, ${plain(n)} ${Math.abs(n) === 1 ? "point" : "points"}` : ""}`}
                     onClick={() => onTap(c)}
                     className={`nd-press min-w-0 self-start text-left ${picking === c.name ? "rounded-[3px] outline-2 outline-offset-2 outline-foreground" : ""}`}
                   >

@@ -7,24 +7,28 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { FitLine, FitName } from "../../ui/fit-line";
 import { Tag } from "../tonight/parts";
-import type { Moment } from "./moments";
+import { paidOf, signed, type Moment } from "./moments";
 import { Pic, VoteBoard, type Ctx } from "./pieces";
-import type { VotedFor } from "./votes";
+import { votesSaid, type VotedFor } from "./votes";
 
-/** 0: some, how many isn't known. */
-const votes = (n: number) => (n ? `${n} ${n === 1 ? "vote" : "votes"}` : "Got votes");
+const NONE: ReadonlyMap<string, string> = new Map();
 /** A crowd: the names stay readable, the last place says how many more. */
 const MOST = 14;
 
-export function WhoVoted({ rows, moments, ctx, cancelled = false, onFace, onOpen }: { rows: VotedFor[]; /** Votes were thrown out that night (an idol): whoever stayed with the most of them stayed because of it. */ cancelled?: boolean; /** The vote's own counts, where they scored something. */ moments: Moment[]; ctx: Ctx; onFace: (name: string) => void; onOpen: (m: Moment) => void }) {
+export function WhoVoted({ rows, moments, ctx, cancelled = false, saves = NONE, onFace, onOpen }: { rows: VotedFor[]; /** Votes were thrown out that night (an idol): whoever stayed with the most of them stayed because of it. */ cancelled?: boolean; /** Who threw them out, by what they played ("idol"). */ saves?: ReadonlyMap<string, string>; /** The vote's own counts, where they scored something. */ moments: Moment[]; ctx: Ctx; onFace: (name: string) => void; onOpen: (m: Moment) => void }) {
   const [worth, setWorth] = useState(false);
   // Whoever got some with nothing more known of them, all in one line at the end; anybody sent home has a place of their own.
   const told = rows.filter((r) => r.out || r.votes || r.by.length);
   const some = rows.filter((r) => !told.includes(r));
+  // Somebody stayed with the most and nobody up for it played anything: it was played for them, so whose votes any idol cancelled isn't known.
+  const known = rows.some((r) => r.stayed && r.votes && !saves.has(r.name) && !(r.mate && saves.has(r.mate))) ? NONE : saves;
+  // What it came to in your game: yours, else how many people it scored.
+  const paid = moments.reduce((n, x) => n + paidOf(x, ctx.night, ctx.facts), 0);
+  const people = new Set(moments.flatMap((x) => x.units.flatMap((u) => u.people))).size;
   return (
     <div data-who-voted className="overflow-hidden rounded-[4px] bg-card">
       {told.map((r) => (
-        <Row key={r.name} r={r} ctx={ctx} cancelled={cancelled} onFace={onFace} />
+        <Row key={r.name} r={r} ctx={ctx} cancelled={cancelled} saves={known} onFace={onFace} />
       ))}
       {some.length > 0 && (
         <section data-got-votes className="border-t border-border p-3">
@@ -36,7 +40,7 @@ export function WhoVoted({ rows, moments, ctx, cancelled = false, onFace, onOpen
         <div className="border-t border-border">
           <button type="button" data-vote-worth aria-expanded={worth} onClick={() => setWorth(!worth)} className="nd-press flex min-h-12 w-full items-center gap-2 px-3 text-left">
             <span className="type-row flex-1">Points from the vote</span>
-            <span className="type-small text-muted-foreground">{`${moments.length} ${moments.length === 1 ? "way" : "ways"}`}</span>
+            <span className="type-small text-muted-foreground">{paid ? `${signed(paid)} for you` : `${people} ${people === 1 ? "person" : "people"}`}</span>
             <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${worth ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {worth && <VoteBoard moments={moments} ctx={ctx} onOpen={onOpen} />}
@@ -46,9 +50,9 @@ export function WhoVoted({ rows, moments, ctx, cancelled = false, onFace, onOpen
   );
 }
 
-function Row({ r, ctx, cancelled, onFace }: { r: VotedFor; ctx: Ctx; cancelled: boolean; onFace: (name: string) => void }) {
+function Row({ r, ctx, cancelled, saves, onFace }: { r: VotedFor; ctx: Ctx; cancelled: boolean; saves: ReadonlyMap<string, string>; onFace: (name: string) => void }) {
   const called = [r.name, ...(r.mate ? [r.mate] : [])].map(ctx.call).join(" & ");
-  const said = r.stayed && r.votes ? (cancelled ? `${votes(r.votes)} that didn’t count` : `${votes(r.votes)}, and stayed`) : votes(r.votes);
+  const said = votesSaid(r, saves, cancelled, ctx.call);
   const shown = r.by.length > MOST ? r.by.slice(0, MOST - 1) : r.by;
   const more = r.votes - shown.length;
   return (
