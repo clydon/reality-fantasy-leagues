@@ -565,15 +565,21 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
 }
 
 /** Your calls on the open episode (how many of its questions you've called, of how many), for a Weekly Calls move. */
-export async function callsMade(userId: string, seasonId: string, now = new Date()): Promise<{ episode: number; airAt: string; made: number; of: number } | null> {
-  const schedule = (await seasonSchedules([seasonId], now)).get(seasonId);
-  const open = openEpisode(schedule, now);
+export async function callsMade(userId: string, seasonId: string, now = new Date()): Promise<{ episode: number; airAt: string | null; made: number; of: number; late?: true } | null> {
+  const [schedule, seen, book] = await Promise.all([seasonSchedules([seasonId], now).then((m) => m.get(seasonId)), seenThrough(userId, seasonId), seasonBook(seasonId)]);
+  // The episode that aired while you haven't watched it is the one to call first, until you do (readCalls' `late`); the next one's calls
+  // ask for the one before it to be seen (its `behind`), so they aren't due before then: Home said they were (the due check, 2026-12-23).
+  const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
+  const aired = latestAired(schedule, now);
+  const late = mark === aired - 1 && (await lateOn(userId, seasonId, aired, mark, schedule, now));
+  const next = late ? null : openEpisode(schedule, now);
+  if (next && kindOf(book.blocks) !== "talk" && mark < next.number - 1) return null;
+  const open = late ? { number: aired, airAt: null } : next;
   if (!open) return null;
-  const book = await seasonBook(seasonId);
   const cast = (await pool.query("SELECT 1 FROM season_cast WHERE season_id = $1 LIMIT 1", [seasonId])).rows.length > 0;
   const keys = callKeys(book, open.number, kindOf(book.blocks) !== "talk" && cast);
   const { rows } = await pool.query("SELECT question FROM episode_calls WHERE user_id = $1 AND season_id = $2 AND episode = $3", [userId, seasonId, open.number]);
-  return { episode: open.number, airAt: open.airAt, made: rows.filter((r) => keys.includes(r.question)).length, of: keys.length };
+  return { episode: open.number, airAt: open.airAt, made: rows.filter((r) => keys.includes(r.question)).length, of: keys.length, ...(late ? { late } : {}) };
 }
 
 /** A season's cast by id, for mapping a league's castaways to the season's (a pool's Who goes home?). */
@@ -676,7 +682,7 @@ export function weeklyCallMoves(userId: string, games: CallGame[], states: Map<s
 export const hasCalls = (state: LeagueState): boolean => !!StateLogic.piecesOf(state).hasCalls;
 
 type CallGame = { leagueId: string; name: string; seasonId: string | null; archived?: boolean; span?: { from: number; to: number } | null };
-type CallMove = { kind: "calls"; text: string; href: string; leagueId: string; leagueName: string; episode: number; deadline: string; who: "you" };
+type CallMove = { kind: "calls"; text: string; href: string; leagueId: string; leagueName: string; episode: number; deadline: string | null; late?: true; who: "you" };
 
 /** The home's Weekly Calls moves, given whether each game is Weekly Calls (`calls`: read from its state above, or from its card:
  *  home-cards.ts), so both reads make them one way (BACKLOG 506). */
@@ -696,6 +702,7 @@ export async function callMoves<G extends CallGame>(userId: string, games: G[], 
       leagueName: g.name,
       episode: made.episode,
       deadline: made.airAt,
+      ...(made.late ? { late: true as const } : {}),
       who: "you" as const,
     });
   }

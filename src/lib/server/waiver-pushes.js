@@ -18,7 +18,7 @@ const StateLogic = require("../game/state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { seatDone } = require("../game/seat-done.js");
+const { askedToReplace, seatDone } = require("../game/seat-done.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { sendPush } = require("./push-core.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -245,7 +245,7 @@ async function remindWaivers(db, league, now, opts = {}) {
     let body;
     const due = clock(p.processAt, m.tz || season.tz, false);
     const at = where(season.label, league.name);
-    const owed = m.seen < n ? null : W.replacementsOwed(state, m.playerId, p);
+    const owed = m.seen < n ? null : askedToReplace(state, m.playerId, p, Number.isFinite(m.seen) ? m.seen : null);
     if (m.seen < n) {
       // Never who to replace before they've revealed: that would give away who went home.
       kind = "waiverReveal";

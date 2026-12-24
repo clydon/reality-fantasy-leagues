@@ -412,10 +412,19 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
   if (!win) return 0;
 
   let sent = 0;
-  const { rows: members } = await pool.query("SELECT user_id, player_id FROM league_memberships WHERE league_id=$1", [league.id]);
+  // Each at their own mark, as Home reads it (due-moves.ts): read without one, someone two behind was told "1 empty slot", which says one
+  // of theirs went home in an episode they haven't watched (the due check, 2026-12-23).
+  const { rows: members } = await pool.query(
+    `SELECT m.user_id, m.player_id, COALESCE(m.results_seen_through, f.seen_through, 0) AS seen, COALESCE(CASE WHEN f.results IS NOT NULL THEN f.results = 'now' END, us.show_results_immediately, false) AS immediate
+       FROM league_memberships m
+       LEFT JOIN show_follows f ON f.user_id = m.user_id AND f.season_id = $2
+       LEFT JOIN user_settings us ON us.user_id = m.user_id
+      WHERE m.league_id = $1`,
+    [league.id, season.id]
+  );
   for (const m of members) {
     if (!m.player_id) continue;
-    const due = actionItems(state, m.player_id).filter((it) => REMINDABLE.has(it.kind) && it.episode === ep.number);
+    const due = actionItems(state, m.player_id, m.immediate || StateLogic.GhostLogic.isCatchingUp(state, m.player_id) ? null : m.seen).filter((it) => REMINDABLE.has(it.kind) && it.episode === ep.number);
     // Record first, push only what was newly recorded: a rerun can't repeat a reminder.
     const fresh = [];
     for (const it of due) {

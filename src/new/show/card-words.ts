@@ -219,7 +219,7 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
   const held = (m: YourMove) => (m.kind === "lineup" || m.kind === "pick") && m.action === "Open";
   const rows = ms.filter((m) => !later(m) && !held(m)).map(of);
   const week = ms.some(held) || rows.some((r) => r.kind === "lineup" || r.kind === "pick" || r.kind === "draft");
-  if (!week && now.title && now.editor && (now.state === "due" || now.state === "set" || now.state === "locked")) {
+  if (!week && now.title && now.editor && (now.state === "due" || now.state === "set" || now.state === "locked" || (now.editor === "tick" && now.sub))) {
     const due = now.state === "due";
     const word = now.editor === "tick" ? "Open" : due ? (now.editor === "pick" || now.editor === "lineup" ? "Pick" : askWord(now.title)) : now.state === "locked" ? "See" : "Change";
     rows.push({ key: "now", kind: "now", title: !due && x.said ? `Your answer: ${firstName(x.said)}` : now.title, line: [now.sub, now.editor === "tick" || now.state === "locked" ? null : x.until].filter(Boolean).join(" · "), action: word, due, set: now.state === "set", optional: false, faces: [], out: [], go: { editor: true } });
