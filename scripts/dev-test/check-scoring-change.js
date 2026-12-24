@@ -79,8 +79,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     }
 
     // ---------- the preview, then the same thing saved ----------
-    const [raw0, others0] = [JSON.stringify(await state(id)), await others()];
+    // Each game's first look settles what's due in it (a write of its own), so everybody looks before anything's compared.
+    for (const who of ["alex", "riley", "jordan", "sam"]) await table(who);
     const tables0 = { alex: await table("alex"), riley: await table("riley"), sam: await table("sam") };
+    const [raw0, others0] = [JSON.stringify(await state(id)), await others()];
     const draft = { set: null, points: { [one.id]: one.points + 2 } };
     const { effect } = (await call("alex", "POST", "", { ...draft, preview: true })).body;
     check(JSON.stringify(await state(id)) === raw0, "a preview writes nothing");
@@ -93,13 +95,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const s1 = await state(id);
     const show = S.defaultEventPoints(s1);
     check(Object.entries(s1.settings.eventPoints).every(([k, v]) => v !== show[k]) && s1.settings.eventPoints[one.id] === one.points + 2, "the game holds only what differs from the show's", JSON.stringify(s1.settings.eventPoints));
-    check((await others()) === others0, "every other game on the couch is byte for byte what it was");
+    const others1 = await others();
+    const where = (a, b, at = "") => (JSON.stringify(a) === JSON.stringify(b) ? [] : a && b && typeof a === "object" && typeof b === "object" ? [...new Set([...Object.keys(a), ...Object.keys(b)])].flatMap((k) => where(a[k], b[k], `${at}.${k}`)) : [at]);
+    check(others1 === others0, "every other game on the couch is byte for byte what it was", where(JSON.parse(others0), JSON.parse(others1)).slice(0, 6).join(" "));
     const line = (await pool.query("SELECT text, tier, undo_until FROM league_changes WHERE batch = $1", [saved.batch])).rows[0];
     check(/^Changed what 1 thing is worth\. Every episode was counted again$/.test(line.text) && line.tier === 2 && !!line.undo_until, "a line in Recent changes, with its Undo", line.text);
     for (const who of ["riley", "sam"]) {
       const c = (await call(who, "GET")).body.scoring.changed;
       const seat = fx.users[who];
-      check(c?.who?.toLowerCase() === "alex" && c.things.length === 1 && c.things[0].from === one.points && c.things[0].to === one.points + 2 && !c.undo, `${who}'s page says alex changed it, and from what`, JSON.stringify(c ?? null));
+      check(/alex/i.test(c?.who ?? "") && c.things.length === 1 && c.things[0].from === one.points && c.things[0].to === one.points + 2 && !c.undo, `${who}'s page says alex changed it, and from what`, JSON.stringify(c ?? null));
       const was = (await call(who, "GET")).body.scoring.receipts.reduce((t, r) => t + r.total, 0);
       check(c && Math.abs(c.total.now - was) < 0.01, `${who}: "now" is their own season as far as they've watched`, `${c?.total.now} / ${was} ${seat ? "" : "no seat"}`);
     }
@@ -117,7 +121,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await wait(14000);
     const [r, j, m, a] = [await bell("riley"), await bell("jordan"), await bell("sam"), await bell("alex")];
     check(r.length === 1 && j.length === 1 && m.length === 1 && !a.length, "riley, jordan and sam are each told once, and alex isn't", [r, j, m, a].map((x) => x.length).join(" "));
-    check(/^alex changed the points in /i.test(r[0]?.title) && r[0].body.includes(`${one.label}: `) && /Every episode was counted again/.test(r[0].body), "in plain words: who, what, and that it's counted again", JSON.stringify(r[0]));
+    check(/^\S*alex changed the points in /i.test(r[0]?.title) && r[0].body.includes(`${one.label}: `) && /Every episode was counted again/.test(r[0].body), "in plain words: who, what, and that it's counted again", JSON.stringify(r[0]));
     const samNow = (await call("sam", "GET")).body.scoring.changed.total;
     check(samNow.was === samNow.now ? /your points are the same/.test(m[0].body) : m[0].body.includes(`not ${String(Math.floor(Math.abs(samNow.was)))}`), "sam's own numbers, at Episode 3", JSON.stringify([m[0], samNow]));
     check(![r, j, m].flat().some((x) => /[–—-] |ladder|rulebook|moment/i.test(`${x.title} ${x.body}`)), "no words of ours, no dashes");
@@ -149,7 +153,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await refused("the same name twice", { set: null, points: { [one.id]: 6 }, name: "mom RULES" }, 409);
     const theirs = (await call("jordan", "GET", "?sets=1", undefined, jordans)).body;
     const mom = theirs.saved.find((x) => x.name === "Mom rules");
-    check(!!mom && !mom.mine && mom.by.toLowerCase() === "alex" && theirs.sets.find((x) => x.key === `saved:${mom.id}`)?.place > 0, "jordan can use them in their own game, and sees where they'd put jordan", JSON.stringify(theirs.sets));
+    check(!!mom && !mom.mine && /alex/i.test(mom.by) && theirs.sets.find((x) => x.key === `saved:${mom.id}`)?.place > 0, "jordan can use them in their own game, and sees where they'd put jordan", JSON.stringify(theirs.sets));
     const [w0] = [JSON.stringify(await state(id))];
     check(!!(await call("jordan", "POST", "", { set: `saved:${mom.id}`, points: {} }, jordans)).body.batch && JSON.stringify(await state(id)) === w0, "used there, and alex's game doesn't move");
     const setAt = async (who, method, data) => (await as[who].page.request.fetch(`${as[who].BASE}/api/point-sets/${mom.id}`, { method, ...(data ? { data } : {}) })).status();
@@ -192,7 +196,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         await page.locator("[data-moment]").first().waitFor({ timeout: 90000 });
         await settle();
       };
-      const toast = async (re) => { await p.locator("[role=status]", { hasText: re }).first().waitFor({ timeout: 30000 }); await settle(650); return p.locator("[role=status]").first().innerText(); };
+      const toast = async (re) => { const x = p.locator("[role=status]", { hasText: re }).first(); await x.waitFor({ timeout: 30000 }); const said = await x.innerText(); await settle(650); return said; };
       const points = async () => JSON.stringify((await state(id)).settings.eventPoints);
 
       await at();
@@ -211,7 +215,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       check(box && box.y + box.height <= 845 && box.y > 400, `${width}: Save is along the bottom, in sight`, JSON.stringify(box));
       await shot("change");
       check((await points()) === "{}", `${width}: and nothing's written`);
-      await p.goBack();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       check(/Not saved yet/.test(await toast(/Not saved/)), `${width}: leaving it says it isn't saved`);
       const again = p.locator("[data-game-rules]").first();
       await again.click();

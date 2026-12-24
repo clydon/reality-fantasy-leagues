@@ -13,7 +13,7 @@
 //   5. The desk's changes: a show change from Episode 5 asks alex first (Add it, previewed: the copy has it from 5);
 //      one from Episode 6 is only counted ("It shows once you've seen it", and can't be answered); undoing it on the
 //      desk takes it off the copy; a fix reaches the copy and keeps the couch's own choices.
-//   6. Change the points: Weekly Lineup's steppers, the preview, the season scored again, Undo.
+//   6. Each game's points are a row to its Scoring page (check-scoring-change.js).
 //   7. Follow it again: what goes back (previewed), the copy archived, the games on their show's rules with every table
 //      as it was at the start; Undo brings the copy back.
 //   8. A correction that adds (the desk decides a result into Episode 5, already final): "Added" in Backstage ›
