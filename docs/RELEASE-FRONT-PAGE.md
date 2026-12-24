@@ -81,6 +81,15 @@ On what's packed in `src/front2/pictures.json`, 2026-12-23:
 | The first opening, slow 4G and four times slower | The whole sentence and its doors in 0.9 to 1.7 seconds, before any code runs; the first show over it once its picture's here |
 | golden, blind, rehearsal | Not run: nothing here touches scoring, a rulebook or a result |
 
+On the five parts drawn again and one swipe a page ([design-round/front-page-2.md](design-round/front-page-2.md), its last part), 2026-12-24, branch `front-3`:
+
+| Check | What it said |
+| --- | --- |
+| `walk.js`, 412 by 826: a thumb at 0.45, 1.1 and 2.4 px a millisecond, a third of the screen a swipe; back up; the address bar going and coming | 24 swipes to the end each time, each one beat, none between two. What's read stands still 0.75 s after the thumb's gone. (Before: 41, 20 of them off their mark) |
+| `gestures.js` | A finger that stays down holds it; a nudge, stopped, goes back; a swipe back is one back; two in a hurry are two; the strip's bars are 44 px and land on a part's first beat; one yellow button a screen; Next and Back only while they're focused; arrows, Page Down, space, Home, End; a wheel's notch is never more than one beat |
+| `beats.js`: 412 by 826, 390 by 664, 320 by 568, 1280 by 800; less motion; somebody's own show, a sport, one nobody's heard of; rooms shut and open | All 25 whole: no word cut, behind a bar or on another; each said once to a screen reader |
+| `check-front-page.js` | All as it should be. `lift` is new: the first screen lifting by itself used to move Save my spot from under a finger that was tapping it |
+| `tests/front-*.test.js`; `count-games.js --over=5000` | 27 of 27; still more than 5,000 |
 
 ## Not covered
 

@@ -38,15 +38,30 @@ export function steps(parts, where, to) {
   return { run, measure };
 }
 
-/** The first screen lifts, twice, and what's under it shows; the first touch of anything ends it. */
+/** The first screen lifts, twice, and what's under it shows; the first touch of anything ends it. A finger that comes down finds it still, where it is: put back
+ *  under one, what was being tapped would be somewhere else by the time it came up. */
 export function lift(hero, under) {
-  if (reduce) return;
+  if (reduce || document.activeElement?.matches("input")) return;
   const both = [hero, under];
-  const stop = () => {
-    both.forEach((e) => e.classList.remove("lift"));
-    ["scroll", "pointerdown", "keydown", "focusin"].forEach((k) => removeEventListener(k, stop, true));
+  const ENDS = ["scroll", "pointerdown", "keydown", "focusin"];
+  const down = () =>
+    both.forEach((e) => {
+      const t = getComputedStyle(e).transform;
+      e.classList.remove("lift");
+      e.style.animationPlayState = "";
+      if (t !== "none") e.animate([{ transform: t }, { transform: "none" }], { duration: 260, easing: "cubic-bezier(.16,1,.3,1)" });
+    });
+  const stop = (e) => {
+    ENDS.forEach((k) => removeEventListener(k, stop, true));
+    if (e?.type !== "pointerdown") return down();
+    both.forEach((x) => (x.style.animationPlayState = "paused"));
+    // (A tap's heard a moment after the finger's gone; a scroll takes it over at once.)
+    let told = false;
+    const once = (ms) => () => told || ((told = true), setTimeout(down, ms));
+    addEventListener("pointerup", once(140), { capture: true, once: true });
+    addEventListener("pointercancel", once(0), { capture: true, once: true });
   };
-  ["scroll", "pointerdown", "keydown", "focusin"].forEach((k) => addEventListener(k, stop, { capture: true, passive: true }));
+  ENDS.forEach((k) => addEventListener(k, stop, { capture: true, passive: true }));
   both.forEach((e) => e.classList.add("lift"));
   hero.addEventListener("animationend", (e) => e.target === hero && stop());
 }

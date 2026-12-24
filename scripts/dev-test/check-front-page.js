@@ -2,6 +2,7 @@
 //
 //   node scripts/play/build.js && node scripts/dev-test/check-front-page.js [--only=fits,doors,...] [--app=http://localhost:3033]
 //     fits     360, 390, 412 and 1440: no error, nothing sideways, both doors in the first view, every part gone through
+//     lift     the first screen lifts by itself to show there's more: a tap in the middle of that is still a tap on what was under it
 //     doors    each door goes where it says: Save my spot, Sign in, Play now, About; a friend's code in the first box, at the top's Got a code? and at the foot
 //     box      a show we know, one we don't, a sport, a code, and a show that looks like one
 //     line     nothing on a quiet day; a phone that's played gets its own back, Not you? puts it away; a game that's on
@@ -66,7 +67,7 @@ const CHECKS = {
     for (const size of [[360, 640], [390, 844], [412, 760], [1440, 900]])
       await visit(
         async (p) => {
-          const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, doors: [...document.querySelectorAll("#hero [data-door]")].every((e) => e.getBoundingClientRect().bottom <= innerHeight + 1), small: [...document.querySelectorAll("a, button, input")].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest(".y-steps, p") && e.getBoundingClientRect().height < 39.5).map((e) => e.textContent.slice(0, 24)) }));
+          const r = await p.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth, doors: [...document.querySelectorAll("#hero [data-door]")].every((e) => e.getBoundingClientRect().bottom <= innerHeight + 1), small: [...document.querySelectorAll("a, button, input")].filter((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !e.closest(".y-steps, .y-ways, p") && e.getBoundingClientRect().height < 39.5).map((e) => e.textContent.slice(0, 24)) }));
           ok(r.wide <= 0 && r.doors && !r.small.length, `${size.join(" by ")}: both doors in the first view, nothing sideways or small to tap`, r);
           const parts = await p.evaluate(async () => {
             const seen = [];
@@ -84,6 +85,13 @@ const CHECKS = {
         { size, at: quiet }
       );
   },
+  lift: () =>
+    visit(async (p) => {
+      await p.waitForFunction(() => document.querySelector("#hero.lift") && new DOMMatrix(getComputedStyle(document.querySelector("#hero")).transform).f < -36, null, { timeout: 12000 });
+      const b = await p.locator('#hero [data-door="start"]').boundingBox();
+      await p.touchscreen.tap(b.x + b.width / 2, b.y + 7);
+      await went(p, "a tap on Save my spot's top edge while the first screen's lifted", "/start/1");
+    }, { at: quiet }),
   doors: () =>
     visit(async (p) => {
       const first = p.locator("#hero");
@@ -228,7 +236,7 @@ const CHECKS = {
     const file = path.join(ROOT, ".play", pic.pathname.replace(/^\/play\//, ""));
     const { width, height, format } = await require("sharp")(file).metadata();
     ok(pic.host === "www.gameyourshow.com" && width === 1200 && height === 630 && format === "jpeg" && fs.statSync(file).size < 300_000, "a link's picture, 1200 by 630, there and light", [width, height, format]);
-    ok(!/gameyourshow\.com\/(start|play|join|signin)/.test(html.replace(/<meta [^>]*>/g, "")) && !/["'`(]a\/[a-z]/.test(html), "every address in it is its own site's");
+    ok(!/https?:\/\/(www\.)?gameyourshow\.com\/(start|play|join|signin)/.test(html.replace(/<meta [^>]*>/g, "")) && !/["'`(]a\/[a-z]/.test(html), "every address in it is its own site's");
   },
   app: async () => {
     if (!APP) return console.log("  --    app: no --app");

@@ -156,10 +156,10 @@ const SAYS = [
   { name: "Bet your points", does: "Everybody gets the same points, never money. Bet some on who goes home.", wins: "Right pays triple. Most points wins.", sport: ["Everybody gets the same points, never money. Bet some on who wins.", "Right pays triple. Most points wins."] },
   { name: "Survival pool", does: "Each week, pick somebody who won’t go home.", wins: "If they do, you’re out. Last one in wins.", sport: ["Each week, pick a team that’ll win.", "If they lose, you’re out. Last one in wins."] },
 ];
-/** The two that are played another way, by their place. */
+/** The two that are played another way, by their place: what it's called, how it goes, and that said of a sport. */
 const OR = {
   0: ["Or with a captain", "Choose one of your five. Their points count twice."],
-  4: ["Or with three lives", "Your pick goes home? You lose a life, and you’re still in."],
+  4: ["Or with three lives", "Your pick goes home? You lose a life, and you’re still in.", "Your pick loses? You lose a life, and you’re still in."],
 };
 /** Everything else a game can be changed by, going by behind the number: each a setting or a game Start a game has (start-gallery's CHANGES and menu.js), said so
  *  somebody who's never seen it knows what it does. */
@@ -180,12 +180,19 @@ export function games(el, table) {
   const words = $(".g-words", el);
   words.innerHTML = SAYS.map((g, i) => `<div class="g-game"><h2 class="cap">${g.name}</h2><div class="g-say"><p></p><p class="win"></p></div>${OR[i] ? `<div class="g-or"><p class="g-wedge cap">${OR[i][0]}</p><p>${OR[i][1]}</p></div>` : ""}</div>`).join("");
   const blocks = [...words.children];
-  const tell = (sport) => blocks.forEach((b, i) => $$(".g-say p", b).forEach((p, k) => (p.textContent = (sport && SAYS[i].sport ? SAYS[i].sport : [SAYS[i].does, SAYS[i].wins])[k])));
+  const tell = (sport) => {
+    blocks.forEach((b, i) => {
+      $$(".g-say p", b).forEach((p, k) => (p.textContent = (sport && SAYS[i].sport ? SAYS[i].sport : [SAYS[i].does, SAYS[i].wins])[k]));
+      if (OR[i]) $(".g-or", b).lastElementChild.textContent = (sport && OR[i][2]) || OR[i][1];
+    });
+    // (What the deal itself asks: it's dealt again whenever somebody names theirs, so only a sport has it changed.)
+    if (sport) $$(".v-ask", el).forEach((x) => (x.textContent = "Who wins?"));
+  };
   tell(false);
   const [same, count] = [$(".g-same", el), $(".g-count", el)];
   $(".g-lanes", el).innerHTML = REST.map((l) => `<div><div>${[...l, ...l, ...l].map((x) => `<span class="cap">${x}</span>`).join("")}</div></div>`).join("");
   /** How far each has gone, by the clock: 0 as it arrives, 1 once it's drawn; for the two that are changed, how far that's got. */
-  const clock = timed([1000, 700, 1000, 850, 1050], () => (is.forEach((v, i) => i < 5 && (v[0] = clock.is[i])), table()?.again()));
+  const clock = timed([1000, 620, 900, 740, 1050], () => (is.forEach((v, i) => i < 5 && (v[0] = clock.is[i])), table()?.again()));
   const is = DEALS.map(() => [0]);
   const changed = Object.keys(OR).map((g) => ({ g: Number(g), from: STATES.findIndex((x) => x[0] === Number(g)), say: $(".g-say", blocks[g]), or: $(".g-or", blocks[g]) }));
   function run(px, size) {

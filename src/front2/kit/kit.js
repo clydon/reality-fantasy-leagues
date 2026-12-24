@@ -81,7 +81,8 @@ export function scroller(parts, busy = () => [], slow = () => [], through = (y) 
   let last = 0;
   const paced = (y, to, ms) => {
     const r = reduce ? null : easy.find(([a, z]) => y > a - 1 && y < z + 1);
-    if (!r) return to;
+    // (Gone from the screen altogether, there's nobody to see it.)
+    if (!r || to < r[0] - view.h * 0.6 || to > r[1] + view.h * 0.6) return to;
     const far = Math.abs(to - y);
     const most = Math.max(ms * r[2] * (to < r[0] || to > r[1] ? 4 : 1), far * (1 - 0.5 ** (ms / 420)));
     return far <= most ? to : y + Math.sign(to - y) * most;

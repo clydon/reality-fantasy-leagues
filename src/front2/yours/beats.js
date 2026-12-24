@@ -83,8 +83,11 @@ export function beats(list) {
     if (thumb && !document.activeElement?.matches("input")) {
       const y = scrollY;
       const near = stopAt(y);
+      const swiped = performance.now() - letGo < 2500;
       // Stopped short, by a finger that came down on it and went up again: it goes on to where it was going. (Brought here by something else, to the nearest.)
-      if (Math.abs(stops[near].top - y) > 3 && y < stops.at(-1).top) return scrollTo({ top: stops[performance.now() - letGo < 2500 ? at : near].top, behavior: reduce ? "instant" : "smooth" });
+      if (Math.abs(stops[near].top - y) > 3 && y < stops.at(-1).top) return scrollTo({ top: stops[swiped ? at : near].top, behavior: reduce ? "instant" : "smooth" });
+      // (A push so small it wasn't one to us, and was to the phone.)
+      if (swiped && near !== at) told = true;
       at = near;
       lean(0);
     }

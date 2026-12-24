@@ -58,7 +58,7 @@ export function party(el) {
   let mine = "yes";
   const answer = (x) => (x.of.you ? mine : x.of.says);
   let [from, to] = [[], []];
-  const clock = timed([1700, 1050, 850], draw);
+  const clock = timed([1600, 960, 800], draw);
   function measure() {
     const [w, high] = [scene.clientWidth, scene.clientHeight];
     const [most, tile] = sizes();

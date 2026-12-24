@@ -133,7 +133,8 @@ function inside(name) {
   const FIRST = /^a\/(bigbrother|amazingrace|survivor|dwts|challenge|traitors)\.(far|near)\.|\.svg$|night-football/;
   const NEXT = /\.small\.|\.(far|near|near\.s|scene)\.webp$|cast\/(bigbrother-28|amazingrace-39|dwts-35|survivor-51)\//;
   const rank = (f) => (FIRST.test(f) ? 0 : NEXT.test(f) ? 1 : 2);
-  let page = fs.readFileSync(path.join(from, "index.html"), "utf8");
+  // (The page itself is shown as it goes out: who gets in is said, and friends’ rooms are shut till they’re open.)
+  let page = fs.readFileSync(path.join(from, "index.html"), "utf8").replace('<html lang="en">', `<html lang="en"${name === "yours" ? ' data-signups="invites"' : ""}>`);
   const files = [0, 1, 2].map((r) => {
     const l = all.filter((f) => rank(f) === r).map((f) => [f, f.endsWith("svg") ? "image/svg+xml" : "image/webp", fs.readFileSync(path.join(from, f)).toString("base64")]);
     fs.writeFileSync(path.join(to, `pictures-${r + 1}.js`), `pictures(${JSON.stringify(l)});\n`);

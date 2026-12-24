@@ -43,58 +43,53 @@ const CHECKS = {
       const rest = (ms = 1500) => page.waitForTimeout(ms);
       // Between parts, and then inside one that's held: the same things are true of both.
       for (const [what, until] of [["between two parts", "wall"], ["inside the games", "games 1"]]) {
-        for (let i = 0; i < 12 && at(await where()) !== until; i++) await swipe(third, 1.1), await rest(1100);
-        const s = await where();
-        ok(at(s) === until, `${what}: there, at ${until}`, at(s));
-        // A small slow nudge, and let go.
-        await swipe(48, 0.2);
-        await rest();
-        let n = await where();
-        ok(n.n === s.n && Math.abs(n.y - s.y) < 3, `${what}: a nudge of 48 px goes back to where it was`, [at(n), n.y - s.y]);
-        // A finger that comes down, goes a third of the way up, and stays.
-        await f.drag([x, low], [x, low - third], { ms: 500, steps: 24, keep: true });
-        await rest(160);
-        const [a, held] = [await y(), await page.evaluate(beat)];
-        await rest(1300);
-        const b = await y();
-        ok(Math.abs(a - b) < 1.5, `${what}: a finger that stays down holds it`, [a, b]);
-        // Back to where it came down, and up: nothing happened.
-        for (let i = 1; i <= 24; i++) await f.move(x, low - third + (third * i) / 24), await rest(14);
-        await rest(200);
-        await f.up();
-        await rest();
-        n = await where();
-        ok(n.n === s.n && Math.abs(n.y - s.y) < 3, `${what}: taken back before it's let go, it's where it was`, [at(n), at(held)]);
-        // The same, let go at the top: on by one.
-        await f.drag([x, low], [x, low - third], { ms: 600, steps: 24, hold: 700 });
-        await rest();
-        n = await where();
-        ok(n.n === s.n + 1, `${what}: a slow third of a screen, held, then let go, is one on`, at(n));
-        await swipe(-third, 1.1);
-        await rest();
-        n = await where();
-        ok(n.n === s.n, `${what}: a swipe back is one back`, at(n));
-        // Two in a hurry.
-        await swipe(third, 1.6);
-        await rest(170);
-        await swipe(third, 1.6);
-        await rest(1900);
-        n = await where();
-        ok(n.n === s.n + 2, `${what}: two quick ones are two`, at(n));
-        // A flick: short, and fast.
-        await swipe(-70, 1.4);
-        await rest();
-        n = await where();
-        ok(n.n === s.n + 1, `${what}: a short flick back is one back`, at(n));
-        // Caught on its way by a finger that only comes down and goes up again: it still gets there.
-        await swipe(third, 1.1);
-        await rest(130);
-        await f.down(x, height * 0.5);
-        await rest(60);
-        await f.up();
-        await rest(1900);
-        n = await where();
-        ok(n.n === s.n + 2 && Math.abs(n.off) < 3, `${what}: caught on its way and let go, it gets there`, [at(n), n.off]);
+        for (let i = 0; i < 12 && at(await where()) !== until; i++) {
+          await swipe(third, 1.1);
+          await rest(1100);
+        }
+        ok(at(await where()) === until, `${what}: there, at ${until}`, at(await where()));
+        /** Something done to it, and how many beats on that ought to be: and it's standing still, on its mark. */
+        const does = async (says, by, act, ms) => {
+          const was = await where();
+          await act();
+          await rest(ms);
+          const now = await where();
+          ok(now.n - was.n === by && Math.abs(now.off) < 3, `${what}: ${says}`, [at(was), at(now), now.off]);
+        };
+        await does("a small nudge, stopped and let go, goes back to where it was", 0, () => f.drag([x, low], [x, low - 48], { ms: 240, steps: 12, hold: 220 }));
+        // (Still going as it's let go, however small, it's a push: the phone's own rule, and nothing somebody does is for nothing.)
+        await does("a small push that's still going as it's let go is one on", 1, () => swipe(48, 0.2));
+        await does("and the same back", -1, () => swipe(-48, 0.2));
+        await does("a finger that stays down holds it, and taken back before it's let go, it's where it was", 0, async () => {
+          await f.drag([x, low], [x, low - third], { ms: 500, steps: 24, keep: true });
+          await rest(160);
+          const a = await y();
+          await rest(1300);
+          const b = await y();
+          ok(Math.abs(a - b) < 1.5, `${what}: (held still for a second and a bit)`, [a, b]);
+          for (let i = 1; i <= 24; i++) {
+            await f.move(x, low - third + (third * i) / 24);
+            await rest(14);
+          }
+          await rest(200);
+          await f.up();
+        });
+        await does("a slow third of a screen, held, then let go, is one on", 1, () => f.drag([x, low], [x, low - third], { ms: 600, steps: 24, hold: 700 }));
+        await does("a swipe back is one back", -1, () => swipe(-third, 1.1));
+        await does("two in a hurry are two", 2, async () => {
+          await swipe(third, 1.6);
+          await rest(170);
+          await swipe(third, 1.6);
+        }, 1900);
+        await does("a short flick back is one back", -1, () => swipe(-70, 1.4));
+        await does("a swipe two thirds of the screen long is still one", 1, () => f.swipe([x, height * 0.86], [x, height * 0.2], 1.3));
+        await does("caught on its way by a finger that only rests on it, it still gets there", 1, async () => {
+          await swipe(third, 1.1);
+          await rest(130);
+          await f.down(x, height * 0.5);
+          await rest(60);
+          await f.up();
+        }, 1900);
       }
     }),
   strip: () =>
@@ -156,7 +151,10 @@ const CHECKS = {
       }
       // Three in a hurry are three.
       const was = await where();
-      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown"), await page.waitForTimeout(90);
+      for (let i = 0; i < 3; i++) {
+        await page.keyboard.press("ArrowDown");
+        await page.waitForTimeout(90);
+      }
       await page.waitForTimeout(1900);
       ok((await where()).n - was.n === 3, "three presses in a hurry are three on", at(await where()));
       await page.keyboard.press("End");
