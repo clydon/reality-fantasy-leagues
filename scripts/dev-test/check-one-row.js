@@ -144,10 +144,15 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     await sheet.locator('[data-hit="Survivor"][data-hit-kind="season"]').click();
     await picker.waitFor({ timeout: 20000 });
     await shot("9-pick-another");
-    say(await sheet.locator("[data-where-save]").isDisabled(), "the one they have can't be added twice");
+    const title = await page.locator("[role=dialog] h2").first().innerText();
+    say(/which season\?/i.test(title) && (await picker.inputValue()) === "" && (await picker.locator("option:checked").textContent()).trim() === "Pick a season", `whoever has it is asked which season, with none chosen: ${title}`);
+    say((await sheet.locator("[data-where-save]").isDisabled()) && (await sheet.locator("[data-where-save]").innerText()) === "Add to my shows", "and nothing can be added till one is");
+    const had = (await picker.locator("option").evaluateAll((els) => els.filter((o) => o.value && o.disabled).map((o) => o.textContent))).join(" | ");
+    say(/^Season 51\b[^|]* · On your list$/.test(had), `the one they have is there and says so, and can't be picked: ${had}`);
     await picker.selectOption("50");
     await page.waitForFunction(() => /50$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 20000 });
-    say(await sheet.locator("[data-where-save]").isEnabled(), "another can");
+    await shot("9b-picked-50");
+    say((await sheet.locator("[data-where-save]").isEnabled()) && (await picker.inputValue()) === "50" && (await picker.locator("option[value='51']").evaluate((o) => o.disabled)), "a pick goes on to how far they are in it, ready to add, and theirs still can't be picked");
 
     // ---- first run: a tap takes the row's season ----
     await as(null);

@@ -668,6 +668,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
             lookUp={!practice}
             pickable={!practice}
             onList={mine.has(step.s.seasonId)}
+            isOnList={(number) => step.s.tvmazeId != null && onList(step.s.tvmazeId, number)}
             onPick={(number, hit) => pickOther(hit.tvmazeId, number, hit)}
             couch={!!couch && !practice}
             onSave={(seen, priv, episodes) => addSeason(step.s, step.ready, seen, priv, episodes)}
@@ -791,7 +792,7 @@ function ListingWhere({
   };
   const pick: SeasonPick | undefined =
     pickable && onPick && shown && data.seasons.length > 1
-      ? { seasons: data.seasons, number: season ?? shown.number, reading, onPick: (n) => onPick(season == null && n === shown.number ? null : n) }
+      ? { seasons: data.seasons, number: season ?? shown.number, reading, mine: isOnList, onPick: (n) => onPick(season == null && n === shown.number ? null : n) }
       : undefined;
   return (
     <WhereAsk
@@ -817,6 +818,7 @@ function CatalogWhere({
   lookUp,
   pickable,
   onList,
+  isOnList,
   onPick,
   onSave,
   couch,
@@ -826,6 +828,8 @@ function CatalogWhere({
   lookUp?: boolean;
   pickable?: boolean;
   onList?: boolean;
+  /** Whether a season of this show, by number, is on your list. */
+  isOnList?: (number: number) => boolean;
   onPick: (number: number, hit: ListingHit) => void;
   couch?: boolean;
   onSave: (seen: number, priv: boolean, episodes: boolean) => void;
@@ -834,7 +838,7 @@ function CatalogWhere({
   const { data, isLoading } = useListingSeason(tv);
   const pick: SeasonPick | undefined =
     tv != null && data && data.seasons.length > 1 && s.seasonNumber != null
-      ? { seasons: data.seasons, number: s.seasonNumber, onPick: (n) => n !== s.seasonNumber && onPick(n, data.hit) }
+      ? { seasons: data.seasons, number: s.seasonNumber, mine: isOnList, onPick: (n) => n !== s.seasonNumber && onPick(n, data.hit) }
       : undefined;
   // Each season starts its own answers: how far you are in one is nothing to do with the next.
   return <WhereAsk key={s.seasonId} s={s} start={0} cta="Add to my shows" busy={busy} lookUp={lookUp} pick={pick} picking={tv != null && isLoading} onList={onList} couch={couch} onSave={onSave} />;
