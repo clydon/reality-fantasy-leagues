@@ -9,6 +9,7 @@
 //   went     how an episode went: a line a game and a column a person, a friend who hasn't seen it said so, the arrows, and Back from what opens over it
 //   season   all season: a game at a time, everybody's line to their number, who won each episode, the way on; from the door and from your own line
 //   night    the evening Episode 6 airs, an hour before: who's in, I'm in and taken back, and a friend's phone; `nighton`, with it on: Watch along at the top
+//   widepages   that evening's tab, how an episode went and all season at 320 and 412
 //   wide, wideone   the two of those at 320, 360 and 412
 //   alone    ten games of hers against bots, three episodes in of eight: How you're doing, the plate and what follows it, every line's page and Back
 //   friend   the same couch, as a friend who plays none: one line for all ten, and their names
@@ -495,6 +496,25 @@ async function nighton() {
   ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
   await p.close();
 }
+async function widepages() {
+  await unplanned();
+  for (const width of [320, 412]) {
+    const p = await as("friends", "jordan", width);
+    await p.tab();
+    ok(!(await cut(p)).length, `the tab with the night's card at ${width}: nothing cut`, (await cut(p)).join("; "));
+    await whole(p, `widepages-night-${width}`);
+    for (const [door, there] of [["went", "[data-episode-went] [data-sheet-line]"], ["season", "[data-our-season] [data-added-up]"]]) {
+      await p.page.locator(`[data-doing-door="${door}"]`).click();
+      await p.page.waitForSelector(there);
+      await p.page.waitForTimeout(800);
+      ok(!(await cut(p)).length, `${door} at ${width}: nothing cut, nothing too small`, (await cut(p)).join("; "));
+      await shot(p, `widepages-${door}-${width}`);
+      await p.page.goBack();
+      await p.page.waitForTimeout(800);
+    }
+    await p.close();
+  }
+}
 async function wide(couch) {
   for (const width of [320, 360, 412]) {
     const p = await as(couch, "jordan", width);
@@ -556,7 +576,7 @@ async function narrow() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], night: ["friends", night, "2026-12-23T19:02:00-05:00"], nighton: ["friends", nighton, "2026-12-23T20:24:00-05:00"], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
+  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], night: ["friends", night, "2026-12-23T19:02:00-05:00"], nighton: ["friends", nighton, "2026-12-23T20:24:00-05:00"], widepages: ["friends", widepages, "2026-12-23T19:02:00-05:00"], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
   const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all);
   let kid = null, on = null, at = null;
   setTimeout(() => (console.log("out of time"), kid?.kill(), process.exit(1)), Number(arg("max-minutes", "12")) * 60000).unref();
