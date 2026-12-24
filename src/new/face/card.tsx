@@ -4,8 +4,7 @@
 // parts in the same order: who they are; in your games; night by night, one night open under it; then votes, every stat and the whole story, shut
 // with their number showing; Compare; and where somebody's being chosen, the button that chooses, in the foot. What was tapped is open and marked
 // where it always is, and brought into view; it never moves to the top. model.ts says what's on it.
-//
-// DRAWN, NOT WIRED (2026-12-23): only the lab (src/new/dev/face-lab) draws it until the user has seen it.
+// face.tsx reads somebody and shows it; this only draws.
 import { useEffect, useEffectEvent, useId, useImperativeHandle, useRef, useState, type ReactNode, type RefObject } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, EyeOff, Info } from "lucide-react";
 import type { Band } from "@/lib/game/moment-bands";
@@ -36,10 +35,29 @@ export interface Choose {
   also?: { label: string; on: boolean; onTap?: () => void };
   /** It can't be done now: the note says why. */
   off?: boolean;
+  /** It takes back (Bench, Unpick): not the yellow. */
+  quiet?: boolean;
 }
 
-export function FaceCardSheet({ card, from = {}, choose, open, onOpenChange, onCompare, lead = false }: { card: FaceCard; from?: From; choose?: Choose; open: boolean; onOpenChange: (open: boolean) => void; onCompare?: () => void; /** Lab only: what was tapped goes first (the other way round, tried on two cold readers). */ lead?: boolean }) {
-  const { word, tone } = card.standing;
+/** Where the card's own doors go. One that isn't given isn't drawn: an athlete has nothing to fix, a league's list no games of yours. */
+export interface Acts {
+  onGame?: (game: string) => void;
+  /** Somebody who has them, in that game. */
+  onHolder?: (game: string, player: string) => void;
+  /** Everybody by that stat. */
+  onStat?: (key: string) => void;
+  onCompare?: () => void;
+  /** To that night's own page, to put something right. */
+  onFix?: (night: number) => void;
+  /** On that night's own page already: its moments open where they're put right, each with what's been said about it. */
+  fixing?: { night: number; /** AI looked some of it up, which is said with where to put it right. */ ai?: boolean; onMoment: (type: string) => void; news?: (type: string) => ReactNode };
+}
+/** Who it is, before their season is read: what the face that was tapped already knows. */
+export type Who = Pick<FaceCard, "called" | "name" | "photos">;
+
+export function FaceCardSheet({ card, who, from = {}, choose, foot, acts = {}, more, empty, plain, open, onOpenChange, lead = false }: { /** Null while it's read. */ card: FaceCard | null; who?: Who; from?: From; choose?: Choose; /** Where choosing takes more than a button (a draft's turn). */ foot?: ReactNode; acts?: Acts; /** Under the last part, once it's open (an athlete's seasons before this one). */ more?: ReactNode; /** Read, and there's nothing to say of them. */ empty?: string; /** Over another sheet. */ plain?: boolean; open: boolean; onOpenChange: (open: boolean) => void; /** Lab only: what was tapped goes first (the other way round, tried on two cold readers). */ lead?: boolean }) {
+  const head = card ?? { called: who?.called ?? "", name: who?.name ?? "", photos: who?.photos ?? [null], sub: null, standing: { word: "", tone: "in" as const } };
+  const { word, tone } = head.standing;
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<PartId | null>(null);
   const jump = useRef<(id: PartId) => void>(null);
@@ -49,35 +67,46 @@ export function FaceCardSheet({ card, from = {}, choose, open, onOpenChange, onC
       onOpenChange={onOpenChange}
       tall
       clear
-      cover={<Cover card={card} />}
+      plain={plain}
+      cover={<Cover card={head} />}
       title={
-        <span className="block max-w-[min(218px,57vw)]" data-face-name={card.name}>
+        <span className="block max-w-[min(218px,57vw)]" data-face-name={head.name}>
           <FitLine two="first" leading={0.88} sizes={[38, 34, 30, 27, 24, 21]}>
-            {card.called}
+            {head.called}
           </FitLine>
         </span>
       }
       subtitle={
         <span className="block max-w-[min(208px,58vw)]">
           <span className={`type-row block font-bold leading-snug ${tone === "won" ? "text-(--nd-good)" : tone === "out" ? "text-live" : "text-foreground"}`}>{word}</span>
-          <span className="type-small block leading-snug">{[card.name !== card.called ? card.name : null, card.sub].filter(Boolean).join(" · ")}</span>
+          <span className="type-small block leading-snug">{[head.name !== head.called ? head.name : null, head.sub].filter(Boolean).join(" · ")}</span>
         </span>
       }
-      bar={<Jumps card={card} at={at} onJump={(id) => jump.current?.(id)} />}
-      foot={choose && <Foot c={choose} />}
+      bar={card && <Jumps card={card} at={at} onJump={(id) => jump.current?.(id)} />}
+      foot={foot ?? (choose && <Foot c={choose} />)}
     >
-      <Body key={card.id} box={box} jump={jump} onAt={setAt} card={card} from={from} lead={lead} onCompare={onCompare} />
+      {card ? (
+        <Body key={card.id} box={box} jump={jump} onAt={setAt} card={card} from={from} lead={lead} acts={acts} more={more} />
+      ) : empty ? (
+        <p className="py-4 text-body-small text-muted-foreground">{empty}</p>
+      ) : (
+        <div aria-busy data-face-held className="flex flex-col gap-3 pt-4">
+          {[40, 220, 124].map((h) => (
+            <span key={h} className="animate-pulse rounded-[4px] bg-secondary/60" style={{ height: h }} />
+          ))}
+        </div>
+      )}
     </Sheet>
   );
 }
 
-function Cover({ card }: { card: FaceCard }) {
+function Cover({ card }: { card: Pick<FaceCard, "called" | "photos" | "standing"> }) {
   return (
     <span className="absolute inset-0 bg-plate">
       <span className="absolute inset-y-0 right-0 w-[48%] [mask-image:linear-gradient(270deg,#000_66%,transparent)]">
         {card.photos.map((src, i, all) => (
           <span key={i} className="absolute inset-y-0 overflow-hidden" style={{ left: `${(i * 100) / all.length}%`, width: `${100 / all.length}%` }}>
-            <Face src={src} name={all.length > 1 ? (card.called.split(" & ")[i] ?? card.called) : card.called} out={card.standing.tone === "out"} className="absolute inset-0 size-full object-[50%_18%] text-[64px]" />
+            <Face src={src} name={all.length > 1 ? (card.called.split(" & ")[i] ?? card.called) : card.called} out={card.standing.tone === "out"} className="absolute inset-0 size-full object-[50%_18%] text-headline" />
           </span>
         ))}
       </span>
@@ -109,7 +138,7 @@ function Jumps({ card, at, onJump }: { card: FaceCard; at: PartId | null; onJump
   );
 }
 
-function Body({ card, from, lead, onCompare, box, jump, onAt }: { card: FaceCard; from: From; lead: boolean; onCompare?: () => void; box: RefObject<HTMLDivElement | null>; jump: RefObject<((id: PartId) => void) | null>; onAt: (id: PartId) => void }) {
+function Body({ card, from, lead, acts, more, box, jump, onAt }: { card: FaceCard; from: From; lead: boolean; acts: Acts; more?: ReactNode; box: RefObject<HTMLDivElement | null>; jump: RefObject<((id: PartId) => void) | null>; onAt: (id: PartId) => void }) {
   const [night, setNight] = useState(() => openNight(card, from));
   const [shut, setShut] = useState<Partial<Record<PartId, boolean>>>({ votes: !from.votes, stats: !from.stat, story: true });
   const flip = (id: PartId) => setShut((s) => ({ ...s, [id]: !s[id] }));
@@ -148,8 +177,8 @@ function Body({ card, from, lead, onCompare, box, jump, onAt }: { card: FaceCard
   }, []);
 
   const parts: Record<PartId, ReactNode> = {
-    games: card.games && <Games key="games" rows={card.games} from={from.game ?? null} called={card.called} />,
-    nights: <Nights key="nights" card={card} at={night} onAt={setNight} />,
+    games: card.games && <Games key="games" rows={card.games} from={from.game ?? null} called={card.called} acts={acts} />,
+    nights: <Nights key="nights" card={card} at={night} onAt={setNight} acts={acts} />,
     votes: card.votes && (
       <Fold key="votes" id="votes" title="Votes" said={card.votes.said} shut={!!shut.votes} onFlip={() => flip("votes")}>
         <Votes rows={card.votes.rows} called={card.called} from={from.votes ? (from.night ?? null) : null} ep="Ep" />
@@ -157,12 +186,13 @@ function Body({ card, from, lead, onCompare, box, jump, onAt }: { card: FaceCard
     ),
     stats: (
       <Fold key="stats" id="stats" title={card.stats.title} said={card.stats.said} shut={!!shut.stats} onFlip={() => flip("stats")}>
-        {card.stats.groups.length ? <Stats groups={card.stats.groups} from={from.stat ?? null} night={from.night ?? null} /> : <Quiet>They fill in as you watch.</Quiet>}
+        {card.stats.groups.length ? <Stats groups={card.stats.groups} from={from.stat ?? null} night={from.night ?? null} onEverybody={acts.onStat} /> : <Quiet>They fill in as you watch.</Quiet>}
       </Fold>
     ),
     story: (
       <Fold key="story" id="story" title={card.story.title} said={card.story.said} shut={!!shut.story} onFlip={() => flip("story")}>
         <Story story={card.story} />
+        {more}
       </Fold>
     ),
   };
@@ -173,10 +203,12 @@ function Body({ card, from, lead, onCompare, box, jump, onAt }: { card: FaceCard
     <div ref={box} data-face-card={card.id} className="pb-1">
       {card.about.length > 0 && <p className="pb-2 pt-3.5 text-body-small leading-snug text-muted-foreground" data-about>{card.about.join(" ")}</p>}
       {order.map((id) => parts[id])}
-      <button type="button" data-compare onClick={onCompare} className={`${press} flex min-h-[52px] w-full items-center gap-3 border-t border-border`}>
-        <span className="type-row min-w-0 flex-1 font-bold">Compare {card.called} with somebody</span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-      </button>
+      {acts.onCompare && (
+        <button type="button" data-compare onClick={acts.onCompare} className={`${press} flex min-h-[52px] w-full items-center gap-3 border-t border-border`}>
+          <span className="type-row min-w-0 flex-1 font-bold">Compare {card.called} with somebody</span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </button>
+      )}
     </div>
   );
 }
@@ -216,7 +248,7 @@ function Fold({ id, title, said, shut, onFlip, children }: { id: PartId; title: 
 
 // ---------- in your games ----------
 
-function Games({ rows, from, called }: { rows: GameRow[]; from: string | null; called: string }) {
+function Games({ rows, from, called, acts }: { rows: GameRow[]; from: string | null; called: string; acts: Acts }) {
   const [on, setOn] = useState<string | null>(null);
   const [all, setAll] = useState(rows.length <= GAMES_SHOWN || rows.findIndex((r) => r.id === from) >= GAMES_SHOWN - 1);
   const shown = all ? rows : rows.slice(0, GAMES_SHOWN - 1);
@@ -241,18 +273,21 @@ function Games({ rows, from, called }: { rows: GameRow[]; from: string | null; c
             {open && (
               <div className="pb-2 pl-3 motion-safe:animate-[nd-fade-in_160ms_ease-out_both]">
                 {r.holders.map((h) => (
-                  <p key={h.name} className="flex min-h-9 items-center gap-2 border-t border-border">
+                  <button key={h.id} type="button" data-holder={h.id} disabled={!acts.onHolder} onClick={() => acts.onHolder?.(r.id, h.id)} className={`${press} flex min-h-11 w-full items-center gap-2 border-t border-border`}>
                     <span className={`type-small min-w-0 flex-1 ${h.you ? "font-semibold text-foreground" : ""}`}>
                       {h.name} <span className="font-normal text-muted-foreground">{h.line}</span>
                     </span>
                     {h.points !== null && <b className="type-num text-num-row">{signed(h.points)}</b>}
-                  </p>
+                    {acts.onHolder && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
+                  </button>
                 ))}
                 {!r.holders.length && <Quiet>Nobody has them.</Quiet>}
-                <span className="type-small flex min-h-11 items-center gap-1 border-t border-border font-semibold">
-                  Open {r.name}
-                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-                </span>
+                {acts.onGame && (
+                  <button type="button" data-open-game={r.id} onClick={() => acts.onGame!(r.id)} className={`${press} type-small flex min-h-11 w-full items-center gap-1 border-t border-border font-semibold`}>
+                    Open {r.name}
+                    <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -272,7 +307,7 @@ function Games({ rows, from, called }: { rows: GameRow[]; from: string | null; c
 
 const H = 84;
 
-function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (n: number) => void }) {
+function Nights({ card, at, onAt, acts }: { card: FaceCard; at: number | null; onAt: (n: number) => void; acts: Acts }) {
   const [inGame, setInGame] = useState(card.counts[0].id);
   const [asking, setAsking] = useState(false);
   const { nights, scale, name: game, say } = card.counts.find((c) => c.id === inGame) ?? card.counts[0];
@@ -355,7 +390,7 @@ function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (
               {x.state === "held" && <EyeOff aria-hidden className="absolute left-1/2 size-4 -translate-x-1/2 text-muted-foreground" style={{ top: zero - 6 }} />}
               {x.state === "off" && <i aria-hidden className="absolute left-1/2 size-1 -translate-x-1/2 rounded-full bg-muted-foreground" style={{ top: zero + 6 }} />}
               <span aria-hidden className={`type-num absolute inset-x-0 bottom-1 text-center leading-none ${many ? "text-badge" : "text-num-row"} ${on ? "text-foreground" : x.state === "gone" ? "text-muted-foreground/35" : "text-muted-foreground"}`}>
-                {!many || on || ((x.n === 1 || x.n % 5 === 0) && Math.abs(x.n - (at ?? 0)) > 1) ? x.n : ""}
+                {!many || on || ((x.n === 1 || x.n % 5 === 0) && Math.abs(x.n - (at ?? 0)) > 1) ? (x.tick ?? x.n) : ""}
               </span>
             </button>
           );
@@ -377,11 +412,16 @@ function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (
             </button>
           </span>
         </div>
-        {n.state === "held" ? <Quiet>Hidden with the score. It shows when you’ve seen the game.</Quiet> : n.state === "in" && (n.moments.length ? <Receipt moments={n.moments} /> : n.counted && card.counts.some((c) => c.id === "place") ? null : <Quiet>Nothing recorded.</Quiet>)}
-        {n.state === "in" && (
-          <button type="button" data-not-right className={`${press} type-small inline-flex min-h-11 items-center text-muted-foreground underline decoration-edge underline-offset-4`}>
-            Not right? Fix it
-          </button>
+        {n.state === "held" ? <Quiet>Hidden with the score. It shows when you’ve seen the game.</Quiet> : n.state === "in" && (n.moments.length ? <Receipt moments={n.moments} fixing={acts.fixing?.night === n.n ? acts.fixing : undefined} /> : n.counted && card.counts.some((c) => c.id === "place") ? null : <Quiet>Nothing recorded.</Quiet>)}
+        {n.state === "in" && acts.fixing?.night === n.n ? (
+          n.moments.length > 0 && <p className="type-small flex min-h-11 items-center text-muted-foreground">{acts.fixing.ai ? "Looked up by AI. Not right? Tap it" : "Not right? Tap it"}</p>
+        ) : (
+          n.state === "in" &&
+          acts.onFix && (
+            <button type="button" data-not-right onClick={() => acts.onFix!(n.n)} className={`${press} type-small inline-flex min-h-11 items-center text-muted-foreground underline decoration-edge underline-offset-4`}>
+              Not right? Fix it
+            </button>
+          )
         )}
       </div>
     </section>
@@ -389,7 +429,7 @@ function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (
 }
 
 /** What happened that night: the good, the neutral and the bad apart, each with its points. */
-function Receipt({ moments }: { moments: Moment[] }) {
+function Receipt({ moments, fixing }: { moments: Moment[]; fixing?: Acts["fixing"] }) {
   return (
     <div className="mt-1.5">
       {GROUPS.map((g) => {
@@ -399,16 +439,29 @@ function Receipt({ moments }: { moments: Moment[] }) {
           <div key={g.word} data-group={g.word} className="grid grid-cols-[62px_1fr] border-t border-border py-1">
             <span className="type-small pt-[5px] text-muted-foreground">{g.word}</span>
             <span>
-              {rows.map((m) => (
-                <span key={m.label} className="flex min-h-[30px] items-center gap-2.5 py-[3px]">
-                  <i aria-hidden className="h-3.5 w-1 flex-none rounded-[1px]" style={{ background: BAND(m.band) }} />
-                  <span className="min-w-0 flex-1 text-body-small leading-snug">
-                    {m.label}
-                    {m.times > 1 && <span className="text-muted-foreground"> ×{m.times}</span>}
+              {rows.map((m) => {
+                const line = (
+                  <>
+                    <i aria-hidden className="h-3.5 w-1 flex-none rounded-[1px]" style={{ background: BAND(m.band) }} />
+                    <span className="min-w-0 flex-1 text-body-small leading-snug">
+                      {m.label}
+                      {m.times > 1 && <span className="text-muted-foreground"> ×{m.times}</span>}
+                      {m.type && fixing?.news?.(m.type)}
+                    </span>
+                    {m.points !== null && <b className={`type-num flex-none text-num-row ${m.points ? "" : "text-muted-foreground"}`}>{signed(m.points)}</b>}
+                  </>
+                );
+                return fixing && m.type ? (
+                  <button key={m.label} type="button" data-moment={`${fixing.night}:${m.type}`} onClick={() => fixing.onMoment(m.type!)} className={`${press} flex min-h-11 w-full items-center gap-2.5 py-[3px]`}>
+                    {line}
+                    <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+                  </button>
+                ) : (
+                  <span key={m.label} className="flex min-h-[30px] items-center gap-2.5 py-[3px]">
+                    {line}
                   </span>
-                  {m.points !== null && <b className={`type-num flex-none text-num-row ${m.points ? "" : "text-muted-foreground"}`}>{signed(m.points)}</b>}
-                </span>
-              ))}
+                );
+              })}
             </span>
           </div>
         );
@@ -459,7 +512,7 @@ function Votes({ rows, called, from, ep }: { rows: VoteRow[]; called: string; fr
   );
 }
 
-function Stats({ groups, from, night }: { groups: FaceCard["stats"]["groups"]; from: string | null; night: number | null }) {
+function Stats({ groups, from, night, onEverybody }: { groups: FaceCard["stats"]["groups"]; from: string | null; night: number | null; onEverybody?: (key: string) => void }) {
   const [open, setOpen] = useState<string | null>(from);
   return (
     <div className="pb-3">
@@ -467,7 +520,7 @@ function Stats({ groups, from, night }: { groups: FaceCard["stats"]["groups"]; f
         <div key={g.label}>
           <h4 className="type-small pb-1 pt-2 text-muted-foreground">{g.label}</h4>
           {g.rows.map((r) => (
-            <Stat key={r.key} r={r} on={open === r.key} marked={from === r.key} night={night} onTap={() => setOpen((o) => (o === r.key ? null : r.key))} />
+            <Stat key={r.key} r={r} on={open === r.key} marked={from === r.key} night={night} onEverybody={onEverybody && (() => onEverybody(r.key))} onTap={() => setOpen((o) => (o === r.key ? null : r.key))} />
           ))}
         </div>
       ))}
@@ -475,7 +528,7 @@ function Stats({ groups, from, night }: { groups: FaceCard["stats"]["groups"]; f
   );
 }
 
-function Stat({ r, on, marked, night, onTap }: { r: StatRow; on: boolean; marked: boolean; night: number | null; onTap: () => void }) {
+function Stat({ r, on, marked, night, onTap, onEverybody }: { r: StatRow; on: boolean; marked: boolean; night: number | null; onTap: () => void; onEverybody?: () => void }) {
   const many = r.nights.length > 16;
   return (
     <div data-stat={r.key} className={`scroll-mt-1 ${marked ? "-mx-2 rounded-[4px] bg-secondary px-2" : ""}`}>
@@ -489,7 +542,7 @@ function Stat({ r, on, marked, night, onTap }: { r: StatRow; on: boolean; marked
       </button>
       {on && (
         <div className="pb-1 motion-safe:animate-[nd-fade-in_160ms_ease-out_both]">
-          <div className="flex h-11 items-stretch" role="img" aria-label={`${r.label}: ${r.nights.map((v, i) => (v && v > 0 ? `${i + 1}${v > 1 ? ` (${v})` : ""}` : "")).filter(Boolean).join(", ")}`}>
+          <div className={`${r.nights.length ? "flex" : "hidden"} h-11 items-stretch`} role="img" aria-label={`${r.label}: ${r.nights.map((v, i) => (v && v > 0 ? `${i + 1}${v > 1 ? ` (${v})` : ""}` : "")).filter(Boolean).join(", ")}`}>
             {r.nights.map((v, i) => (
               <span key={i} className={`relative min-w-0 flex-1 rounded-[2px] ${night === i + 1 ? "bg-card" : ""}`}>
                 {v === null ? (
@@ -501,14 +554,16 @@ function Stat({ r, on, marked, night, onTap }: { r: StatRow; on: boolean; marked
                 ) : (
                   v > 0 && <b aria-hidden className="type-num absolute inset-x-0 top-[7px] text-center text-detail leading-none">{v}</b>
                 )}
-                {(!many || i === 0 || (i + 1) % 5 === 0) && <span className={`type-num absolute inset-x-0 bottom-0.5 text-center text-detail leading-none ${v === -1 ? "text-muted-foreground/35" : "text-muted-foreground"}`}>{i + 1}</span>}
+                {(!many || i === 0 || (i + 1) % 5 === 0) && <span className={`type-num absolute inset-x-0 bottom-0.5 text-center text-detail leading-none ${v === -1 ? "text-muted-foreground/35" : "text-muted-foreground"}`}>{r.ticks?.[i] ?? i + 1}</span>}
               </span>
             ))}
           </div>
-          <span className="type-small flex min-h-11 items-center gap-1 font-semibold">
-            See everybody’s
-            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-          </span>
+          {onEverybody && (
+            <button type="button" data-everybody={r.key} onClick={onEverybody} className={`${press} type-small flex min-h-11 items-center gap-1 font-semibold`}>
+              See everybody’s
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -547,7 +602,7 @@ function Foot({ c }: { c: Choose }) {
             {c.also.label}
           </Btn>
         )}
-        <Btn tone="must" wide disabled={c.off} onClick={c.onChoose}>
+        <Btn tone={c.quiet ? "optional" : "must"} wide disabled={c.off} onClick={c.onChoose}>
           {c.label}
         </Btn>
       </div>

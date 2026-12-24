@@ -913,6 +913,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "track") Object.assign(view1, { track: l.col, seasonId: r.seasonId });
     }
+    // Whose season its people are on: somebody in it can be looked up before they're named.
+    if (!closed && !behind && view1.faces?.length && q.answer !== "side") view1.seasonId = r.seasonId;
     if (!closed && !behind && view1.faces?.length && q.answer !== "side" && !q.each) {
       // A show's question naming its people: the number that leads it (docs/PLAN-player-stats.md 1.3), the faces' order and Stats.
       if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));

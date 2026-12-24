@@ -14,12 +14,15 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { Face } from "../../show/parts";
 import { FitName } from "../../ui/fit-line";
-import { FaceCardSheet, WhoMark, type Choose } from "../../face/card";
+import { FaceCardSheet, WhoMark, type Acts, type Choose } from "../../face/card";
 import type { FaceCard, From } from "../../face/model";
 import { athlete, cameBack, gameId, longName, onSeason, onShow, shows, stillIn, thirty, twoOf, type ShowKept } from "./world";
 
 export type Q = Record<string, string | undefined>;
 const JELLY = "Jelly Loblack";
+/** Every door the card can have, drawn; here they go nowhere. */
+const none = () => {};
+const ACTS: Acts = { onGame: none, onHolder: none, onStat: none, onCompare: none, onFix: none };
 
 /** Where each face is on its picture (390 wide), and what the tap carries. */
 export const TAPS: Record<string, { shot: string; box: [x: number, y: number, w: number, h: number]; from: From; says: string }> = {
@@ -71,7 +74,7 @@ export function FaceLab({ q }: { q: Q }) {
       {/* eslint-disable-next-line @next/next/no-img-element -- a picture of what's live, on this machine only */}
       <img src={tap?.shot ?? "today/tonight.png"} alt="" className="absolute inset-x-0 top-0 w-full" />
       {tap && <button type="button" data-face-tap aria-label="Jelly" onClick={() => setOpen(true)} className="absolute" style={{ left: tap.box[0], top: tap.box[1], width: tap.box[2], height: tap.box[3] }} />}
-      <FaceCardSheet card={card} from={from} choose={choose} open={open} onOpenChange={setOpen} lead={q.lead === "1"} />
+      <FaceCardSheet acts={ACTS} card={card} from={from} choose={choose} open={open} onOpenChange={setOpen} lead={q.lead === "1"} />
     </main>
   );
 }
@@ -112,7 +115,7 @@ export function OnShow({ s, face }: { s: ShowKept; face?: string }) {
           );
         })}
       </ul>
-      {card && at && <FaceCardSheet key={at.id} card={card} from={at.from} open onOpenChange={(o) => !o && setSee(null)} />}
+      {card && at && <FaceCardSheet key={at.id} acts={ACTS} card={card} from={at.from} open onOpenChange={(o) => !o && setSee(null)} />}
     </main>
   );
 }
@@ -151,7 +154,7 @@ export function PickOn({ s }: { s: ShowKept }) {
         ))}
       </div>
       {card && seen && (
-        <FaceCardSheet card={card} open onOpenChange={(o) => !o && setSee(null)} choose={{ label: on === seen.name ? `${seen.first} ${two ? "are" : "is"} your pick` : `Pick ${seen.first}`, off: on === seen.name, onChoose: () => (setOn(seen.name), setSee(null)) }} />
+        <FaceCardSheet acts={ACTS} card={card} open onOpenChange={(o) => !o && setSee(null)} choose={{ label: on === seen.name ? `${seen.first} ${two ? "are" : "is"} your pick` : `Pick ${seen.first}`, off: on === seen.name, onChoose: () => (setOn(seen.name), setSee(null)) }} />
       )}
     </main>
   );
@@ -216,6 +219,7 @@ function Picking({ kind }: { kind: string }) {
       )}
       {card && seen && (
         <FaceCardSheet
+          acts={ACTS}
           card={card}
           open={!!see}
           onOpenChange={(o) => !o && setSee(null)}

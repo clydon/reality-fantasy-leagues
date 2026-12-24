@@ -6,7 +6,7 @@ import { useSeasonStats, type CastStat, type SeasonStats, type StatDef } from ".
 import type { ShowData } from "../screens/show-space";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { GuardChip } from "../ui/parts";
-import { BoardRow, placeOf, placeWord, statColour } from "./cast-sheet";
+import { BoardRow, placeOf, placeWord, statColour } from "./board-row";
 import { goneHome } from "./finish";
 import { useGameDrill } from "./game-sheets";
 import { Face } from "./parts";
@@ -46,7 +46,7 @@ export function useStatsPage() {
 }
 
 /** A short board: the top few, placed (ties share a place), each with its bar on one scale; a row opens that castaway's sheet when
- *  `onCast` is given. The stat's board's own row (cast-sheet.tsx BoardRow), so a ranking looks the same wherever it's shown. */
+ *  `onCast` is given. The stat's board's own row (board-row.tsx), so a ranking looks the same wherever it's shown. */
 export function StatRows({ d, statKey, max = 3, onCast }: { d: SeasonStats; statKey: string; max?: number; onCast?: (name: string) => void }) {
   const rows = statBoard(d, statKey).slice(0, max);
   if (!rows.length) return <p className="text-detail text-muted-foreground">Nothing yet</p>;
@@ -116,7 +116,7 @@ export function StatsCard({ seasonId, show }: { seasonId: string; show: ShowData
           {two.map((s) => (
             <div key={s.key} className="min-w-0">
               <span className="type-label mb-1 line-clamp-2 block min-h-[29px] text-muted-foreground">{s.name}</span>
-              <StatRows d={d} statKey={s.key} onCast={(name) => drill.open({ kind: "cast", name, lens: null })} />
+              <StatRows d={d} statKey={s.key} onCast={(name) => drill.open({ kind: "cast", name })} />
             </div>
           ))}
         </div>
@@ -190,7 +190,7 @@ export function ShowStatsPage({ seasonId, couchId, name, show }: { seasonId: str
   const drill = useGameDrill(show);
   return (
     <>
-      <StatsPageFrame title={`${name} stats`} d={data} focus={focus} open={page.open} onClose={page.close} onCast={(c) => drill.open({ kind: "cast", name: c, lens: null })} />
+      <StatsPageFrame title={`${name} stats`} d={data} focus={focus} open={page.open} onClose={page.close} onCast={(c) => drill.open({ kind: "cast", name: c })} />
       {drill.sheets}
     </>
   );

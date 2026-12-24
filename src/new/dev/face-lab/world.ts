@@ -6,7 +6,10 @@ import type { SeasonStats } from "@/lib/server/season-stats";
 import type { CastStat, StatDef } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import type { EveryStat } from "@/lib/stats/every";
-import { castCard, type About, type FaceCard, type From, type Holds, type Moment, type Night, type Places, type StatRow, type Two } from "../../face/model";
+import type { Holds } from "@/lib/stats/every";
+import type { StatsTable } from "@/lib/stats/table";
+import { athleteCard } from "../../face/athlete";
+import { castCard, type About, type FaceCard, type From, type Places } from "../../face/model";
 
 type Read = { stats: SeasonStats; every: EveryStat; games: { games: GameView[] } | GameView[] };
 type LogGame = { week: number | null; opponent: string | null; home: boolean | null; stats: Record<string, number> };
@@ -21,7 +24,7 @@ export interface ShowKept {
   noExits?: boolean;
   holds?: Holds;
   places?: { say: string; field: number[]; of: Record<string, number[]> };
-  two?: Record<string, Two>;
+  two?: Record<string, { name: string; photo: string | null }[]>;
   pick: { title: string; sub: string; who?: string };
   faces: { id: string; name: string; say: string; who: string; from: From; /** How far that reader is, where it isn't the show's `at`. */ seen?: string }[];
   reads: Record<string, { stats: SeasonStats; every: EveryStat; games: GameView[] }>;
@@ -33,24 +36,27 @@ interface Kept {
   sam: Read;
   end: Read;
   pre: Read;
-  athlete: { name: string; short: string; number: string; photo: string; team: string; colour: string; games: LogGame[]; ranks: Record<string, string> };
+  athlete: { name: string; short: string; number: string; photo: string; team: string; colour: string; games: LogGame[]; table: StatsTable };
 }
 export const kept = () => (globalThis as unknown as { __FACE: Kept }).__FACE;
 const games = (r: Read) => (Array.isArray(r.games) ? r.games : (r.games?.games ?? []));
 
 /** Somebody on the season, as that person of the couch has it. */
-export function onSeason(who: keyof Omit<Kept, "athlete">, name: string, from: From): FaceCard | null {
+export function onSeason(who: keyof Omit<Kept, "athlete" | "five">, name: string, from: From): FaceCard | null {
   const r = kept()[who];
   return castCard({ stats: r.stats, every: r.every, games: who === "casey" ? [] : games(r), name, from });
 }
 export const shows = () => kept().five ?? [];
+/** A team of two's faces, or the one. */
 export const twoOf = (s: ShowKept, name: string): (string | null)[] => (s.two?.[name] ? [...new Set(s.two[name].map((x) => x.photo))] : [s.reads.alex.stats.cast.find((c) => c.name === name)?.photo ?? null]);
 /** Somebody on one of the five shows, as that reader has it. */
 export function onShow(s: ShowKept, name: string, who = "alex", from: From = {}): FaceCard | null {
-  const r = s.reads[who];
+  const r = s.reads[who] as Read;
   const through = r.stats.through;
   const places: Places | null = s.places ? { say: s.places.say, field: s.places.field.slice(0, through), of: (s.places.of[name] ?? []).slice(0, through) } : null;
-  return castCard({ ...r, name, from, words: s.words, noExits: s.noExits, holds: s.holds, two: s.two?.[name], places });
+  // What the app's own reads carry since: the week's titles, and each of a team of two.
+  const cast = r.stats.cast.map((c) => (s.two?.[c.name] ? { ...c, bio: { ...c.bio, two: s.two[c.name] } } : c));
+  return castCard({ stats: { ...r.stats, cast }, every: { ...r.every, holds: s.holds ?? null }, games: games(r), name, from, words: s.words, noExits: s.noExits, places });
 }
 export const gameId = (name: string) => games(kept().mid).find((g) => g.name === name)?.leagueId ?? "";
 /** The faces on a list to choose from: who's in, as the season has it. */
@@ -104,61 +110,27 @@ export const cameBack = () => castCard({ ...madeUp(9), games: [], name: "Tobias 
 
 // ---------- an athlete ----------
 
-const PER: [key: string, word: (n: number) => string, points: number][] = [
-  ["RTD", (n) => `${n} rushing ${n === 1 ? "touchdown" : "touchdowns"}`, 6],
-  ["RECTD", (n) => `${n} receiving ${n === 1 ? "touchdown" : "touchdowns"}`, 6],
-  ["RYDS", (n) => `${n} rushing yards`, 0.1],
-  ["RECYDS", (n) => `${n} receiving yards`, 0.1],
-  ["REC", (n) => `${n} ${n === 1 ? "catch" : "catches"}`, 0.5],
-  ["RATT", (n) => `${n} ${n === 1 ? "carry" : "carries"}`, 0],
-  ["FUML", (n) => `${n} fumble lost`, -2],
-];
-const TEAM: Record<string, string> = { NO: "Saints", BUF: "Bills", NYJ: "Jets", CAR: "Panthers", ARI: "Cardinals", GB: "Packers", MIN: "Vikings", MIA: "Dolphins", NE: "Patriots", TB: "Buccaneers", CHI: "Bears", ATL: "Falcons" };
-const GROUPS: [string, [string, string][]][] = [
-  ["Rushing", [["RATT", "Carries"], ["RYDS", "Yards"], ["RTD", "Touchdowns"]]],
-  ["Receiving", [["REC", "Catches"], ["RECYDS", "Yards"], ["RECTD", "Touchdowns"]]],
-];
+/** Two made-up games on a real back's real season, each scored the way a league would. */
+const HALF: Record<string, number> = { RTD: 6, RECTD: 6, RYDS: 0.1, RECYDS: 0.1, REC: 0.5, FUML: -2 };
+const league = (id: string, name: string, him: string, seat: { playerId: string; name: string; you: boolean }, points: number) =>
+  ({ leagueId: id, name, gameName: "Season league", solo: null, cast: [{ id: "him", name: him, points }], table: [{ ...seat, team: ["him"], weeks: [] }], plays: { kind: "week", rows: {} }, you: null, scoring: HALF }) as unknown as GameView;
 
-/** `made`: a made-up back with a bye, a knock and a score he hasn't been told; else the real one, his season as it went. */
+/** `made`: a made-up back with a bye, a knock and a score you haven't been told; else the real one, his season as it went. */
 export function athlete({ made = false }: { made?: boolean } = {}): FaceCard {
   const a = kept().athlete;
-  const weeks = Array.from({ length: made ? 16 : 15 }, (_, i) => i + 1);
-  const at = new Map(a.games.map((g) => [g.week, g]));
-  const nights = weeks.map((n): Night => {
-    const g = at.get(n);
-    if (made && n === 16) return { n, title: "Week 16", state: "held", bars: {}, top: null, total: null, moments: [] };
-    if (!g) return { n, title: `Week ${n}`, state: "off", why: made && n === 6 ? "Bye week" : "Didn’t play", bars: {}, top: null, total: null, moments: [] };
-    const moments = PER.filter(([k]) => g.stats[k]).map(([k, word, per]): Moment => {
-      const points = Math.round(g.stats[k] * per * 10) / 10;
-      return { label: word(g.stats[k]), times: 1, points, band: points < 0 ? "setback" : points === 0 ? "neutral" : "good" };
-    });
-    const plus = moments.filter((m) => m.points! > 0).reduce((t, m) => t + m.points!, 0);
-    const minus = -moments.filter((m) => m.points! < 0).reduce((t, m) => t + m.points!, 0);
-    const total = Math.round((plus - minus) * 10) / 10;
-    return { n, title: `Week ${n} ${g.home ? "v" : "at"} ${TEAM[g.opponent ?? ""] ?? g.opponent}`, state: "in", bars: { good: plus, setback: minus || undefined }, top: String(Math.round(total)), total, counted: "Counted for you", moments };
-  });
-  const played = nights.filter((x) => x.state === "in");
-  const sum = (k: string) => a.games.reduce((t, g) => t + (g.stats[k] ?? 0), 0);
-  const total = Math.round(played.reduce((t, x) => t + (x.total ?? 0), 0) * 10) / 10;
-  const row = ([key, label]: [string, string]): StatRow => ({ key, label, place: made ? `${(sum(key) / a.games.length).toFixed(1)} a game` : `${a.ranks[key]} · ${(sum(key) / a.games.length).toFixed(1)} a game`, number: sum(key).toLocaleString("en-US"), nights: weeks.map((n) => (at.get(n) ? (at.get(n)!.stats[key] ?? 0) : null)), bad: false });
-  return {
-    id: made ? "made" : a.name,
+  const name = made ? "Dashiell Whitfield-Okonkwo" : a.name;
+  const points = Math.round(a.games.reduce((t, g) => t + Object.keys(HALF).reduce((x, k) => x + (g.stats[k] ?? 0) * HALF[k], 0), 0) * 10) / 10;
+  return athleteCard({
+    name,
     called: made ? "Whitfield-Okonkwo #24" : `${a.short} #${a.number}`,
-    name: made ? "Dashiell Whitfield-Okonkwo" : a.name,
-    photos: [made ? null : a.photo],
+    photo: made ? null : a.photo,
     colour: a.colour,
     sub: made ? "Running back, Harbor City" : `Running back, ${a.team}`,
     standing: made ? { word: "Questionable, sore ankle", tone: "out" } : { word: "Plays Monday, 8:15 PM", tone: "in" },
-    about: [`${played.length} games this season.`, made ? "7th in the league in rushing yards." : `${a.ranks.RYDS} in the league in rushing yards.`],
-    games: [
-      { id: "season", name: "Season league", who: "On your team", mine: true, points: total, place: null, holders: [{ name: "You", you: true, line: `Counted ${played.length} times`, points: total }] },
-      { id: "guillotine", name: "Guillotine", who: "On Riley’s team", mine: false, points: total, place: null, holders: [{ name: "Riley", you: false, line: "On the team", points: total }] },
-    ],
-    nightsTitle: "Week by week",
-    counts: ["Season league", "Guillotine"].map((name) => ({ id: name, name, nights, scale: { up: Math.max(...played.map((x) => x.bars.good ?? 0)), down: 4 } })),
-    jumps: { nights: "Weeks", stats: "Numbers", story: "Log" },
-    votes: null,
-    stats: { title: "Every number", said: `${GROUPS.flatMap((g) => g[1]).length} numbers`, groups: GROUPS.map(([label, keys]) => ({ label, rows: keys.map(row) })) },
-    story: { title: "Every game", said: `${played.length} games`, about: [], nights: nights.filter((x) => x.state !== "gone").map((x) => ({ n: x.n, title: x.title, words: x.state === "held" ? "Hidden with the score" : x.state === "off" ? (x.why ?? "") : x.moments.map((m) => m.label).join(", ") })).reverse() },
-  };
+    table: a.table,
+    row: a.table.rows.find((r) => r.name === a.name) ?? null,
+    played: a.games.map((g) => ({ ...g, at: null })),
+    held: made,
+    games: [league("season", "Season league", name, { playerId: "you", name: "You", you: true }, points), league("guillotine", "Guillotine", name, { playerId: "riley", name: "Riley", you: false }, points)],
+  });
 }

@@ -1,20 +1,20 @@
 // One card for a face (docs/design-round/one-face.md; the user, 2026-12-23: "Especially 4 for consistency and predictability"): what the card
 // says about somebody on a show, worked out from the reads the app already has (their season, every stat, your games). Pure. An athlete's card
 // is the same shape from other reads. The parts have one order, whatever was tapped; what was tapped only says which is open and marked.
-//
-// DRAWN, NOT WIRED (2026-12-23): only the lab (src/new/dev/face-lab) draws it until the user has seen it.
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import { bandOf, type Band } from "@/lib/game/moment-bands";
 import { voteWords } from "@/new/show/record/moments";
-import { VOTES, allOf, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
+import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
 
 /** What was tapped: an episode of theirs, a game they're in, one of their stats, or a vote. Nothing: only their face. */
 export type From = { night?: number; game?: string; stat?: string; votes?: boolean };
 
 export interface Moment {
   label: string;
+  /** The result behind it, by its type in the season's results ("idolPlayed"; LEFT, how they left): what a fix opens on. */
+  type?: string;
   times: number;
   /** In the game the points are counted in; none for somebody who only watches. */
   points: number | null;
@@ -24,6 +24,8 @@ export interface Night {
   n: number;
   /** "Episode 8", "Week 15 at Vikings". */
   title: string;
+  /** Under its bar, where its number says little (a day's game: the day of the month). */
+  tick?: string;
   /** in: they were there; gone: after they left; off: there was one without them (a bye, sent away); held: a score you haven't asked for. */
   state: "in" | "gone" | "off" | "held";
   /** Why it's off, or what it says beside an empty night: "Bye week". */
@@ -47,7 +49,7 @@ export interface GameRow {
   points: number | null;
   /** Where that puts them among everybody: "2nd of 21". */
   place: string | null;
-  holders: { name: string; you: boolean; line: string; points: number | null }[];
+  holders: { id: string; name: string; you: boolean; line: string; points: number | null }[];
 }
 export interface VoteRow {
   n: number;
@@ -65,6 +67,8 @@ export interface StatRow {
   number: string;
   /** Each night's count; 0: none that night, null: they weren't there for it, −1: they'd left. */
   nights: (number | null)[];
+  /** Under each, where its number says little (a day's game). */
+  ticks?: string[];
   bad: boolean;
 }
 export interface Count {
@@ -103,8 +107,10 @@ export interface FaceCard {
   story: { title: string; said: string; about: string[]; nights: { n: number; title: string; words: string }[] };
 }
 
+/** A moment that's how they left. */
+export const LEFT = "left";
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-const plain = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
+export const plain = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
 /** "+4.5", "−2", "0". */
 export const signed = (n: number) => (n > 0 ? `+${plain(n)}` : n < 0 ? `−${plain(-n)}` : "0");
 const andList = (xs: string[]) => (xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
@@ -127,7 +133,7 @@ function among(points: number, all: number[]): string | null {
   return `${level > 1 ? "Tied " : ""}${nth(all.filter((x) => x > points).length + 1)} of ${all.length}`;
 }
 
-function gameRow(g: GameView, name: string, ep: (n: number) => string): GameRow {
+export function gameRow(g: GameView, name: string, ep: (n: number) => string): GameRow {
   const c = g.cast.find((x) => same(x.name, name));
   const seats = g.table.filter((r) => !(g.solo === "public" && !r.you));
   const holds = c ? seats.filter((r) => r.team.includes(c.id)) : [];
@@ -153,6 +159,7 @@ function gameRow(g: GameView, name: string, ep: (n: number) => string): GameRow 
         const starts = c ? r.weeks.filter((w) => w.started.some((x) => x.id === c.id)) : [];
         const at = picks.filter((p) => p.r === r).map((p) => p.ep);
         return {
+          id: r.playerId,
           name: r.you ? "You" : r.name,
           you: r.you,
           line: at.length ? `Picked for ${andList(at.map(ep))}` : starts.length ? `Counted ${starts.length} ${starts.length === 1 ? "time" : "times"}` : "On the team",
@@ -178,12 +185,8 @@ function countedFor(g: GameView | null, id: string | undefined, n: number): stri
 /** The rulebook's way out as a person says it: "Banished at the Round Table" is "Banished", "Lost The Gulag" is "Lost the Gulag". */
 const HOW_SHORT = (how: string | null) => cap((how ?? "Out").replace(/ (?:at|by) the .*$/i, "").replace(/ (Out|The|Of|In)\b/g, (w) => w.toLowerCase()));
 
-/** A team of two, who race (or dance) as one: both of them, by their whole names. */
-export type Two = { name: string; photo: string | null }[];
 /** Where they came each episode, on a show that puts everybody in order (a race), and how many there were. */
 export type Places = { say: string; of: (number | null)[]; field: number[] };
-/** What a win or a naming makes somebody until the next one leaves: Big Brother's Head of Household, whoever's nominated. By moment. */
-export type Holds = { title: Record<string, string>; risk: Record<string, string>; clear: string[] };
 export interface About {
   stats: SeasonStats;
   every: EveryStat;
@@ -195,20 +198,22 @@ export interface About {
   noExits?: boolean;
   /** Out, then back in. */
   back?: { out: number; back: number } | null;
-  two?: Two | null;
   places?: Places | null;
-  holds?: Holds | null;
 }
 
-export function castCard({ stats: d, every, games, name, from = {}, words = { episode: "Episode", ep: "Ep" }, noExits = false, back = null, two = null, places = null, holds = null }: About): FaceCard | null {
+export function castCard({ stats: d, every, games, name, from = {}, words = { episode: "Episode", ep: "Ep" }, noExits = false, back = null, places = null }: About): FaceCard | null {
   const c: CastStat | undefined = d.cast.find((x) => same(x.name, name));
   if (!c) return null;
+  // A team of two race (or dance) as one: both of them, by their whole names.
+  const two = c.bio?.two?.length ? c.bio.two : null;
+  const holds = every.holds ?? null;
   const finished = d.cast.some((x) => x.finish === "won");
   const book: Book = bookOf(every, finished);
   const over = allOf(d.through);
   const ep = (n: number) => `${words.ep} ${n}`;
   const rank = new Map(book.all.map((s) => [s.key, rankOf(s, book.people, over)]));
   const band = new Map(d.stats.map((s) => [s.key, bandOf(s.points ?? 0, d.typical)]));
+  const amount = new Set(d.stats.filter((s) => s.amount).map((s) => s.key));
   const label = (key: string) => book.by.get(key)?.label ?? d.stats.find((s) => s.key === key)?.name ?? key;
   const finals = d.cast.filter((x) => x.finish).length;
   // What the show sorts its people by: a job on the boat, a veteran or a rookie.
@@ -266,11 +271,12 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const at = lens?.castWeeks?.episodes.indexOf(n) ?? -1;
     const total = lens && inLens && at >= 0 ? (lens.castWeeks!.points[inLens]?.[at] ?? 0) : null;
     const moments = did
-      .map(([, k, p, u]): Moment => ({ label: shortly(d.stats.find((x) => x.key === k)?.name ?? label(k)), times: u || 1, points: lens ? there(n, k, p) : null, band: lens ? ofSign(there(n, k, p)) : band.get(k)! }))
+      // (An amount, a share of the tip, is said and not counted: it's one thing that happened, not twelve hundred.)
+      .map(([, k, p, u]): Moment => ({ type: k, label: `${shortly(d.stats.find((x) => x.key === k)?.name ?? label(k))}${amount.has(k) ? `: ${plain(u)}` : ""}`, times: amount.has(k) ? 1 : u || 1, points: lens ? there(n, k, p) : null, band: lens ? ofSign(there(n, k, p)) : band.get(k)! }))
       .sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     // What the moments don't come to is said too, so a night always adds up: leaving, the finish, else that game's own rules.
     const rest = total === null ? 0 : Math.round((total - moments.reduce((t, m) => t + (m.points ?? 0), 0)) * 100) / 100;
-    if (n === c.out) moments.push({ label: c.finish === "won" ? "Won the season" : c.finish === "final" ? `Made the final ${finals}` : HOW_SHORT(c.how), times: 1, points: lens ? rest : null, band: c.finish ? "good" : lens && !rest ? "neutral" : "setback" });
+    if (n === c.out) moments.push({ type: LEFT, label: c.finish === "won" ? "Won the season" : c.finish === "final" ? `Made the final ${finals}` : HOW_SHORT(c.how), times: 1, points: lens ? rest : null, band: c.finish ? "good" : lens && !rest ? "neutral" : "setback" });
     else if (rest) moments.push({ label: d.roles && c.out === null ? "Told once they’ve left" : `${lens!.name || lens!.gameName}’s own rules`, times: 1, points: rest, band: rest > 0 ? "good" : "setback" });
     moments.sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     const bars: Night["bars"] = {};
@@ -286,7 +292,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
       let down = lens && n === x.out && !x.finish ? leaving : 0;
       for (const [e, k, p, u] of x.events) {
         if (e !== n || !band.has(k)) continue;
-        const v = lens ? Math.abs(p) : u || 1;
+        const v = lens ? Math.abs(p) : amount.has(k) ? 1 : u || 1;
         if (lens ? p < 0 : band.get(k) === "setback") down += v;
         else up += v;
       }
@@ -344,14 +350,14 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
 
   return {
     id: c.name,
-    called: two ? c.name : c.first,
+    called: c.first,
     name: two ? two.map((x) => x.name).join(" and ") : c.name,
     photos: two ? [...new Set(two.map((x) => x.photo))] : [c.photo],
     colour: d.groups.find((g) => g.name === c.group)?.colour ?? null,
     sub: [c.group, ...(noExits ? traits.slice(1) : [c.position, ...traits]), c.finish || c.out === null ? null : c.place ? `${nth(c.place)} of ${d.cast.length}`.replace(/ /g, "\u00a0") : null].filter(Boolean).join(" · ") || null,
     standing,
     about,
-    games: games.length ? games.map((g) => gameRow(g, name, ep)).map((g) => (d.through ? g : { ...g, points: null, place: null })) : null,
+    games: games.length ? games.filter((g) => g.cast.some((x) => same(x.name, name))).map((g) => gameRow(g, name, ep)).map((g) => (d.through ? g : { ...g, points: null, place: null })) : null,
     nightsTitle: `${words.episode} by ${words.episode.toLowerCase()}`,
     counts,
     jumps: { nights: `${words.episode}s`, stats: "Stats", story: "Story" },
