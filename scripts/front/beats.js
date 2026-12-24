@@ -63,9 +63,10 @@ const look = () => {
   }
   lines.forEach((a, i) => lines.slice(i + 1).forEach((b) => {
     if (a.of === b.of || a.of.contains(b.of) || b.of.contains(a.of)) return;
-    const [w, h] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)];
-    const least = Math.min(a.bottom - a.top, b.bottom - b.top);
-    if (w > 4 && h > least * 0.42) wrong.add(`words on words: ${a.words} / ${b.words}`);
+    // (By the letters: what's over a capital and under a line in its box is a sixth of it and an eighth.)
+    const [p, q] = [a, b].map((l) => ({ top: l.top + (l.bottom - l.top) * 0.17, bottom: l.bottom - (l.bottom - l.top) * 0.13 }));
+    const [w, h] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top)];
+    if (w > 4 && h > Math.min(p.bottom - p.top, q.bottom - q.top) * 0.16) wrong.add(`words on words: ${a.words} / ${b.words}`);
   }));
 
   // What's drawn at a place, front to back, whatever lets a finger through too.
