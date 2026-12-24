@@ -48,7 +48,7 @@ function routes() {
           if (all || one) names.push((all ?? one)[1]);
           return all ? "(.+)" : one ? "([^/]+)" : p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         });
-        out.push({ file: path.join(dir, f.name), re: new RegExp(`^/api/${re.join("/")}/?$`), names, loose: names.length + (parts.some((p) => p.startsWith("[...")) ? 100 : 0) });
+        out.push({ file: path.join(dir, f.name), re: new RegExp(`^/api/${re.join("/")}/?$`), names, rest: /^\w+$/.test(parts.at(-1).slice(4, -1)) && parts.at(-1).startsWith("[...") ? parts.at(-1).slice(4, -1) : null, loose: parts.some((p) => p.startsWith("[...")) ? 1000 - parts.length : names.length });
       }
     }
   };
@@ -69,7 +69,7 @@ function app({ standIns = {}, whole = false } = {}) {
     if (!hit) throw new Error(`no route for ${at.pathname}`);
     const handler = load(hit.r.file)[method];
     if (!handler) throw new Error(`${at.pathname} has no ${method}`);
-    const params = Object.fromEntries(hit.r.names.map((n, i) => [n, decodeURIComponent(hit.m[i + 1])]));
+    const params = Object.fromEntries(hit.r.names.map((n, i) => [n, n === hit.r.rest ? hit.m[i + 1].split("/").map(decodeURIComponent) : decodeURIComponent(hit.m[i + 1])]));
     const req = new Request(at, { method, headers: { origin: BASE, "x-gys-sports": NO_SPORTS, ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     const res = await handler(req, { params: Promise.resolve(params) });
     const text = await res.text();

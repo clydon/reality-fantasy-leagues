@@ -10,7 +10,9 @@
 // too: the pages as they're shipped, the routes from this checkout with their stand-ins. Build the release from the same code.
 //
 // Runs until it's stopped. Needs .env.local's local database, migrated. No push leaves, and nothing asks ESPN unless a check says where.
+const fs = require("fs");
 const http = require("http");
+const path = require("path");
 const opt = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || `--${k}=${d}`).slice(k.length + 3);
 const port = Number(opt("port", "3033"));
 const pages = opt("pages", "") && new URL(opt("pages", ""));
@@ -21,7 +23,12 @@ process.env.BETTER_AUTH_URL = `http://localhost:${port}`;
 process.env.SCREEN_CALLS = "off";
 const a = require("./in-process").app({ whole: true });
 
+/** A fixture's own picture (public/test-art), put there after the release was built. */
+const ART = path.join(__dirname, "..", "..", "public", "test-art");
+
 function handOn(req, res) {
+  const art = /^\/test-art\/([\w-]+\.(webp|png|jpg))$/.exec(req.url.split("?")[0]);
+  if (art && fs.existsSync(path.join(ART, art[1]))) return res.writeHead(200, { "content-type": `image/${art[2] === "jpg" ? "jpeg" : art[2]}` }).end(fs.readFileSync(path.join(ART, art[1])));
   const on = http.request({ host: pages.hostname, port: pages.port, method: req.method, path: req.url, headers: { ...req.headers, host: pages.host } }, (r) => {
     res.writeHead(r.statusCode, r.headers);
     r.pipe(res);
