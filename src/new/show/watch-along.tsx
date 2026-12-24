@@ -25,7 +25,6 @@ import {
   NIGHT_OTHERS_MS,
   NIGHT_READ_MS,
   NO_LAG,
-  nowLine,
   offsetText,
   parseRuntime,
   PAUSED_BEAT_FOR_MS,
