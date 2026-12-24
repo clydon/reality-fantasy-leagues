@@ -47,7 +47,7 @@ export function likeWords(open: WaiverWeek[]): { what: string; why: string | nul
 /** Trivia and calls, in the line on their own, among others, and in the list. */
 export function likeSays(l: Pick<Like, "kind" | "episode">, words: ShowData["words"]): { what: string; short: string; title: string } {
   const ep = l.episode == null ? null : epName(words, l.episode, "short");
-  if (l.kind === "calls") return { what: `call what happens in ${ep}`, short: `calls for ${ep}`, title: `Call what happens in ${ep}` };
+  if (l.kind === "calls") return { what: `call what happens in ${ep}`, short: `${ep} calls`, title: `Call what happens in ${ep}` };
   return ep ? { what: `trivia on ${ep}`, short: `trivia on ${ep}`, title: `Trivia on ${ep}` } : { what: "this week’s trivia", short: "this week’s trivia", title: "This week’s trivia" };
 }
 

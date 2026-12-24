@@ -354,7 +354,7 @@ function MovesBody({
       await after();
       // With another game's move about to rise over the page, the game it's in is said too (the cold read: "did my pick not count?").
       const next = !was && !sport && runSteps(show).some((s) => s.leagueId !== g.leagueId);
-      toast(`${next && g.name ? `${g.name}: ` : ""}${name(id)}'s your ${ep} pick`, {
+      toast(next && g.name ? `${g.name}: ${name(id)}'s your pick` : `${name(id)}'s your ${ep} pick`, {
         label: was ? `Back to ${name(was)}` : "Take it back",
         undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
       });
