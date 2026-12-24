@@ -2616,15 +2616,15 @@ export function useLeagueTwist(leagueId: string, enabled: boolean) {
   return useQuery({ queryKey: ["new-design", "twist", leagueId], queryFn: () => get<LeagueTwist>(`/api/leagues/${leagueId}/twist`), enabled, staleTime: 30_000, retry: false });
 }
 
-/** A game's points table for its Rules sheet (GET /api/leagues/[id]/points): every moment and what it's worth here, grouped as How it
- *  works groups them, at your mark; null groups for a game not scored by moments. Read when Rules opens. */
-export function useGamePoints(leagueId: string, enabled: boolean) {
+/** A game's Scoring page (GET /api/leagues/[id]/points): what everything's worth here, who's done each and each of your episodes added
+ *  up, at your mark; null for a game not scored by moments. Read when the page opens; a reveal or a fix drops it with everything else. */
+export function useGameScoring(leagueId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["new-design", "points", leagueId],
-    queryFn: () => get<{ groups: import("@/lib/game/formats/rulebook-describe").PointGroup[] | null }>(`/api/leagues/${leagueId}/points`),
+    queryFn: () => get<{ scoring: import("@/lib/game/scoring-page").ScoringRead | null }>(`/api/leagues/${leagueId}/points`),
     enabled,
-    staleTime: 5 * 60_000,
-    retry: false,
+    staleTime: 60_000,
+    retry: 1,
   });
 }
 

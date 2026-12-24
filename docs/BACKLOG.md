@@ -4683,6 +4683,29 @@ more than half the time says so on the moment (couch_moment_looks has the counts
 **818. Results pasted from somebody's own AI don't ask a couch's own moments.** The paste's prompt leaves them out, so a couch on a season
 with no bot run gets them from the clock's own look, twelve hours after it airs. Put them in the copied prompt. [S · DIY]
 
+### One Scoring page (the round of 2026-12-23, branch scoring-round: 830 to 836)
+
+**830. The screens with no design pass since Prime Time.** Twenty-two, by how often somebody meets them: PERSONA-PASS.md, "What it missed". The Scoring page takes 2's points, 20 and 22. [L, one screen at a time · design]
+
+**831. Build the picked Scoring page: Big numbers** (the user, 2026-12-23; scoring-spec.md, "Big numbers, as it's built" and "Release 1"): one component where six draw the list today (show/how-it-works.tsx, league-sheets.tsx, backstage/rules.tsx, show/scoring.tsx, gallery-bold/moment-points.tsx,
+show/make-game.tsx) and one Add your own where there are three; the old names gone; "Rules" becomes How to play, with one row to Scoring. In six releases, the first one read only: scoring-spec.md, "The build, in order". **Release 1 is built and checked (2026-12-23, RELEASE-SCORING-1.md), waiting for the user's yes;** 833 is in it. [L · create + show]
+
+**832. Points saved with a name.** A new table of the couch's: its maker, its show, what it was made from, its numbers and its own moments. A game keeps a copy of the numbers. Needs a migration, and the route for picking one in Start a game. With 831. [M · engine + create]
+
+**833. Who's done a moment, by episode.** The accepted results hold it; nothing reads it by moment, held to where somebody has watched. The opened moment, and "Yours have done it 9 times". With 831. [M · show]
+
+**834. Ask whoever runs the game to change something.** One tap from Scoring puts a line in the couch's chat. New. [S · chat]
+
+**835. Our AI's suggested points for every moment, as one more choice under Pick another set.** Today's What scores on This season's rules (accept, adjust or decline each); not drawn in the round. [M · show]
+
+**836. Points by position, and a bonus at 100 yards.** Fantasy players expect both; the engine has neither, and the exact table has room. [M · sports engine]
+
+**837. "Rules" and "How it plays" where release 1 of Scoring didn't go.** A sport's game still says How it plays (its list and its ⋯), and the desk's read-only Games tab a Rules button; both become How to play with release 6 (a sport's points in plain words). [S · sports + desk]
+
+**838. See why adds up an episode, not a season.** A bounty, a handicap, a game's own questions and a secret role's points count in the standings beside an episode's, never in it, so in those games your episodes added together aren't your place's number, and nothing on Scoring says so. One line under See why where a game has one ("Bounties count on top of this"). [S · show]
+
+**839. A pushed page doesn't hold the keyboard.** Every page pushed over another (`ui/page.tsx`: How it works, Manage this game, Scoring) says it's the only thing on screen, but Tab can walk into the page under it, and closing one doesn't give the focus back to what opened it. Found by Scoring's critique; the sheets do both. [S · shared]
+
 ## Waiting on you
 
 **276. Casual first Round 2's questions** (2026-11-27; the stories hold the detail). **Answered 2026-11-29** (the user: "yes to all

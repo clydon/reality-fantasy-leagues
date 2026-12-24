@@ -1,7 +1,8 @@
 "use client";
 
 import { RuleText } from "./rule-text";
-import { LeagueRulesBody, VersusBody } from "./league-sheets";
+import { HowToPlayBody, VersusBody } from "./league-sheets";
+import { hasScoring, useScoringPage } from "./scoring-page";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -15,6 +16,7 @@ import type { ShowData } from "../screens/show-space";
 import { ordinal, ownName } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { Avatar } from "../ui/bars";
+import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { nightKind, type NightKind, type Square } from "@/lib/game/game-plays";
 import { useWithRoles } from "../sports/faces";
@@ -57,7 +59,7 @@ export type Door =
   | ({ kind: "stat"; key: string; title?: string; from: string | null; lens: string | null } & In)
   | ({ kind: "pick"; name: string; lens: string | null } & In)
   | ({ kind: "versus"; a: string; b: string; lens: string | null; episode?: number } & In)
-  // The league page (docs/design-round/show-games-build.md): you and someone on the couch side by side, and the game's Rules.
+  // The league page (docs/design-round/show-games-build.md): you and someone on the couch side by side, and How to play.
   | ({ kind: "you-them"; playerId: string } & In)
   | ({ kind: "league-rules"; waiverNote?: string | null } & In);
 type Level = { key: number; door: Door; open: boolean };
@@ -154,7 +156,7 @@ function titleOf(d: Door, ctx: Ctx): string {
   if (d.kind === "pick") return "Compare";
   if (d.kind === "versus") return `${first(d.a)} vs ${first(d.b)}`;
   if (d.kind === "you-them") return `You and ${first(g?.table.find((r) => r.playerId === d.playerId)?.name ?? "them")}`;
-  if (d.kind === "league-rules") return "Rules";
+  if (d.kind === "league-rules") return "How to play";
   return "How it plays";
 }
 
@@ -170,6 +172,8 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   const door = level.door;
   const d: Door = door.kind === "you-them" && !gameOf(door, ctx)?.table.some((r) => r.you) ? { ...door, kind: "person", episode: null } : door;
   const sport = ctx.show.header?.show.kind === "sport";
+  const scoring = useScoringPage();
+  const how = usePushedPage("how-it-works");
   // The game this level reads (a sport's faces carry their positions), and the doors opened from it read it too unless they name
   // another.
   const own = gameOf(d, ctx);
@@ -207,8 +211,9 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "league-rules") {
     const wg = gctx.wg ?? g;
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Rules" subtitle={`${wg.name} · how it scores${wg.page.places.includes("move:waivers") ? ", waivers" : ""}, how it plays`}>
-        <LeagueRulesBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} />
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How to play" subtitle={wg.name}>
+        {/* Scoring and How it works are pages over the game: the sheets go down with the tap (as Manage this game does from its ⋯). */}
+        <HowToPlayBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} onScoring={hasScoring(wg) ? () => (drill.closeAll(), scoring.openOn(wg)) : null} onHow={() => (drill.closeAll(), how.show())} />
       </Sheet>
     );
   }
