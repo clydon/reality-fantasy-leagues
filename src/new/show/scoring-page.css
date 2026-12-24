@@ -18,7 +18,7 @@
 .scp-step::after { content: ""; position: absolute; inset: 0 -2px; }
 .scp-receipt { padding-bottom: 8px; }
 .scp-receipt section + section { border-top: 1px solid var(--border); }
-.scp-star { display: flex; width: 100%; min-height: 56px; align-items: center; gap: 12px; padding: 8px 0; }
+.scp-star { display: flex; width: 100%; min-height: 56px; align-items: center; gap: 10px; padding: 8px 0; }
 .scp-wrong { display: flex; min-height: 48px; align-items: center; gap: 10px; border-top: 1px solid var(--border); margin-top: 6px; padding: 8px 0 2px; font-size: 14px; }
 .scp-line { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 10px; padding: 5px 0 5px 52px; }
 

@@ -185,7 +185,11 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
     // The moment each event is (its first, as the compiler has it), through the rulebook's aliases.
     const momentOf = new Map();
     const nameOf = new Map();
-    for (const m of moments) if (!momentOf.has(legacy(m))) (momentOf.set(legacy(m), m.id), nameOf.set(legacy(m), m.label));
+    for (const m of moments) {
+      if (momentOf.has(legacy(m))) continue;
+      momentOf.set(legacy(m), m.id);
+      nameOf.set(legacy(m), m.label);
+    }
     return list(compiled.eventCategories)
       .map((c) => ({
         id: c.id,

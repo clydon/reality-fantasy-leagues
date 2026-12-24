@@ -3,6 +3,7 @@
 // ball, group slots by the sum and the mean, a hit counted once, a multiplier on how somebody joined, the top scorer's twist), as each
 // seat at every mark, a receipt's lines come to each person's number, the people's to the engine's episode, and each odd line says why.
 // Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, as node --test runs it */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
