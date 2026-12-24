@@ -1,7 +1,7 @@
 # Plan: somebody who leaves and comes back
 
-> **Status (2026-12-23):** not started. BACKLOG 778. Wanted after the show library's release: a return is common (Love Island, The Circle, All Stars, Survivor's Edge).
-> Engine work: golden, blind and season-forward run with it.
+> **Status (2026-12-24):** built on branch `returns`, steps 1 to 4, over looks-live (1fa217899); not released. It waits for the user's look at the story and their yes to the
+> five answers below (built to the picks as written, on the main session's word). What was built, and where it differs from the plan, is under "As built". BACKLOG 778, 912 to 916.
 
 ## What happens today
 
@@ -50,6 +50,39 @@ The order they go settle on the first exit.
 3. The five answers, game by game, against `docs/GAMEPLAY-COVERAGE.md`.
 4. Screens: "Back" on their face the night they return, their sheet's two stints, the reveal's own beat for it (docs/UI-REVIEW-MAP.md says which).
 5. The four seasons held for it are looked at again. All they need by then is the release.
+
+## As built (2026-12-24)
+
+**One reader.** `StintLogic` in state-logic.js: `StintLogic.at(state)` answers for one person and one episode (`exit`, `gone`, `goneBefore`, `backIn`, `playedIn`, `leftIn`, `place`), and every reader of an
+exit's episode asks it. With no state in hand (the desk, the watch along, Weekly Calls, research), `db/who-is-in.js` answers the same from a season's accepted results. Both read one
+person's nights through `src/lib/game/stints.js`. In one night, somebody who went into it out comes back before they can go; somebody who went into it in goes before they can come back.
+
+**What's kept.** An episode has `returns: [{ castawayId }]` beside its `events`; `castaway.stints: [{ from, out, method }]` is worked out from the two (`StintLogic.settle`) and is only on somebody who's
+come back. So taking a result back, or putting one right, is the season replayed: `check-returns.js` turns results on and off at random and every game is the same as one made from scratch.
+
+**A return is one result:** the comeback twist's own `<twist>CameBack`. It can't be switched off with the show's other moments (it's worth nothing then, and still asked), and a moment somebody types
+can't be given an id that ends that way.
+
+**The Edge and Redemption are words.** The engine knows nothing new: somebody there is out like anybody else, so a pool can't pick them and an Outlast counts them gone. The rulebook's comeback can name
+the place (`place: "Redemption Island"`, 24 letters), one a show. It's said on their face till they're back, out of it for good (`<twist>OutForGood`), or the season's over.
+
+**Nobody leaves twice.** On any show: of two exits the earlier stands, whichever came in first, and the later waits for the desk (`community-results.ts` `exitsInTurn`); with a return between, both stand.
+One somebody decided stands over one nobody did. A season that has had two all along isn't gone over, only listed. `check-exit-turns.js`.
+
+**What the desk is told** (`return-doubts.ts`): two exits with nothing between; and where people come back, a return nobody left before, and anything somebody does after they've gone. Once an episode in the
+Inbox, never who; on the episode's page, who and what.
+
+**Decided on the way:**
+- "Who outlasts whom" goes by where they end, not by the first exit as the table above might read: it's a question about who lasts longer.
+- A lineup carried from week to week doesn't bring them back by itself: they're on the bench, to be put in. A game that plays the whole team counts them from the night they're back.
+- An old night reads as it was: "Ada went home" stays Episode 2's news after she's back and has won.
+- Taking somebody's result back that a later one leans on keeps the later one as a doubt; it's never thrown away.
+
+**A game that's already going** on a season with a CameBack result has them back at its next sync, not before. No season on the site has one today.
+
+**The checks:** `tests/returns.test.js`; `check-returns.js` (every short game on a made-up season, results in and out at random, and every read of somebody behind the same whether anybody comes back
+or not); `check-exit-turns.js`; `returns-look.js` (every page it touches at 390, two made-up shows, one with a place to wait); `scoring-shapes.js --diff --ref=447aa0925` (20 seconds: every game type's reads against the
+code before).
 
 ## Beside it: a crowd that leaves unnamed
 
