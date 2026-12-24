@@ -23,7 +23,6 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
   `*.after.sql` waits till the new release answers (deploy.sh): for rows the release before would show wrongly.
 - **Checks on a package, with no dev server:** `try-release.sh up <tgz> <your port>`, then `node scripts/dev-test/serve-routes.js --port=<yours> --pages=http://127.0.0.1:<that port>`
   and `BASE=http://localhost:<yours>`: the routes from the checkout with their stand-ins (GIFs, Reddit, a sport), the pages from the package. A few hundred MB.
-- **A check with a stand-in ESPN of its own, on a package:** `node scripts/dev-test/package-here.js <tgz>` runs the release on this PC, not in Docker, at :3045 and passes the check's ESPN on (about 300 MB; a dev server is 2 to 3 GB). Its header says what a package can't show.
 
 ## A release tried here
 
