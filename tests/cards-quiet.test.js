@@ -24,12 +24,12 @@ test("a pass half a minute after the last thing that stirred, and within two min
   assert.equal(passDue(now, rested, { first: now - 91 * S, last: now - S }), "stirred", "and still is");
 });
 
-test("a card's moment wakes it, a few seconds on, and no more than twice an hour", () => {
+test("a card's moment wakes it, a few seconds on, and never twice in ten minutes", () => {
   assert.equal(passDue(now, { ...rested, next: now + S }, quiet), null);
   assert.equal(passDue(now, { ...rested, next: now }, quiet), null, "on the second itself, what asks the time may not agree it's past");
   assert.equal(passDue(now, { ...rested, next: now - 6 * S }, quiet), "a moment");
-  assert.equal(passDue(now, { ...rested, next: now - 6 * S, woke: now - 20 * MIN }, quiet), null, "each wakes a database that's asleep");
-  assert.equal(passDue(now, { ...rested, next: now - 6 * S, woke: now - 31 * MIN }, quiet), "a moment");
+  assert.equal(passDue(now, { ...rested, next: now - 6 * S, woke: now - 8 * MIN }, quiet), null, "each wakes a database that's asleep");
+  assert.equal(passDue(now, { ...rested, next: now - 6 * S, woke: now - 15 * MIN }, quiet), "a moment", "a show at 8, a kickoff at 8:15");
 });
 
 test("the hourly job's knock is heeded, and somebody knocking all night three times an hour at most", () => {

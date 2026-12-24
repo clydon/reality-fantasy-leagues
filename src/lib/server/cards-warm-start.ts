@@ -75,8 +75,9 @@ const REST_MS = 60_000;
  *  twenty minutes behind them for its own (the timed proof of 2026-12-24). */
 const PURSE_MS = 3 * 60_000;
 const GIVEN_BACK = 1 / 20;
-/** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. */
-const CLOCK_MS = 30 * 60_000;
+/** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. Ten: a
+ *  show at 8 and a kickoff at 8:15 are both somebody's evening. */
+const CLOCK_MS = 10 * 60_000;
 
 /** The least between two passes for a knock (api/moved), which anybody can give: the job's come an hour apart, and somebody knocking all night wakes the
  *  database three times an hour, not without end. One that comes sooner waits its turn. */
