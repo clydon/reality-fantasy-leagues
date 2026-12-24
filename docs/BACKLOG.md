@@ -2168,7 +2168,18 @@ couch GIFs in step-fixture.js so the recap's GIF slot can be seen filled. [S–M
 "Who has them in" hidden when nobody does; more than one holder line on Outlast's row. The Compare flow and the next pass's order
 are under Waiting on you (169). [M · game page]
 
-**136. One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
+**860. Nobody is reminded about questions, bets, trivia or Weekly Calls** (found by the due check, 2026-12-23: PLAN-games-due.md). The hourly job's
+REMINDABLE is a lineup, a pick and a blind draft; answers aren't in a game's state, so it never sees them. Somebody who forgets every week and plays a
+Prediction Sheet hears nothing. One push with the rest of their moves (reminders.js `enqueue`), from game_answers by the engine's own questions and locks. [M · games-due]
+**861. Weekly Calls past the season's last episode, behind:** open until it's watched, and Home doesn't list them (calls.ts callsMade reads the next to air). [S]
+**862. An optional swap is a push** ("Add/drops close at 8 PM · optional": waiver-pushes.js `waiverSwap`), and everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first" whether
+or not they owe one. The user, 2026-12-23: optional things mustn't be noise. Decided with the "if you like" line (PLAN-games-due.md). [S · games-due]
+**863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
+**864. Replacements at your own pace with people episodes apart** (the due check's guillotine): Home says "Replace …" to somebody whose Games tab says "Everyone's here, see", and the other way round. [M]
+**865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
+**866. The due check plays shows only.** A sport's lineups are held by sports-lineup-due.test.js; its Pick'ems, drafts and weeks aren't in it: a season from sports-proof.cjs in due-check.js's list. [M · games-due]
+
+**136. (Built 2026-12-23 as scripts/dev-test/due-check.js, by the engine's own answer; the waits below are part of it.) One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
 /api/me/home's due moves with each show's moves on Tonight's strip and the Games tab's rows. Cover a waiver owed before airtime,
 a draft turn, a late lineup and two games of one kind. Done when a mismatch fails the check. [S · tonight]
 
