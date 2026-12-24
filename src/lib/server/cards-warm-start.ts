@@ -1,4 +1,5 @@
-import { untilQuiet } from "./looks";
+import { AHEAD } from "./ahead";
+import { looking, stirredSince, takeStirred, untilQuiet } from "./looks";
 
 // When the warm-up (cards-warm.ts) starts, from instrumentation.ts: small on purpose. A production build bundles instrumentation.ts apart
 // from the routes, so cards-warm.ts and everything it imports (the engine, a second copy) load in that bundle; loading it as the server
@@ -56,4 +57,71 @@ export async function warmWhenQuiet(): Promise<void> {
     } catch (e) {
       console.error("[what-ifs] making them ahead:", e);
     }
+  if (keepsQuiet()) keepQuiet();
+}
+
+/** Whether what goes stale from here on is made again once it's quiet (cards-quiet.ts): wherever the warm-up runs, unless CARDS_QUIET=off; never on a new
+ *  release beside the live one. */
+export const keepsQuiet = (env: NodeJS.ProcessEnv = process.env): boolean => !AHEAD && warmsHere(env) && (env.CARDS_QUIET ?? "").trim().toLowerCase() !== "off";
+
+/** How long after the last thing that stirred the cards are looked at: a pick, the next, a look round after it, all one pass. */
+const SETTLED_MS = 30_000;
+/** And how long after the first, while somebody goes on using the site: within two minutes of whatever moved one. */
+const AT_MOST_MS = 90_000;
+/** The least between two passes, and after one: twenty times what it worked, so on the busiest night it has about a twentieth of the core. */
+const REST_MS = 60_000;
+const REST_TIMES = 20;
+/** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. */
+const CLOCK_MS = 30 * 60_000;
+
+/** Where the keeping stands: when it may work next, when the next card's moment is, and when it last woke for one. */
+export interface Keeping {
+  restsTill: number;
+  next: number | null;
+  woke: number;
+}
+
+/** Why there's to be a pass at `now`, or null: something stirred and it has settled (or gone on long enough), or a card's moment has come. */
+export function passDue(now: number, k: Keeping, stir: Readonly<{ first: number | null; last: number }>): "stirred" | "a moment" | null {
+  if (now < k.restsTill) return null;
+  if (stir.first !== null && (now - stir.last >= SETTLED_MS || now - stir.first >= AT_MOST_MS)) return "stirred";
+  // (A few seconds on, so what made it a moment has passed for everything that asks the time.)
+  return k.next !== null && now >= k.next + 5000 && now >= k.woke + CLOCK_MS ? "a moment" : null;
+}
+
+/** When the next pass may be, after one that ended `now` and worked for `worked` ms. */
+export const restsTill = (now: number, worked: number) => now + Math.max(REST_MS, worked * REST_TIMES);
+
+/** The passes, for as long as the server's up: a look at the clock every few seconds, in memory alone, and one pass at a time. */
+function keepQuiet() {
+  const k: Keeping = { restsTill: 0, next: null, woke: 0 };
+  let busy = true;
+  takeStirred();
+  void (async () => {
+    try {
+      k.next = await (await import("./cards-quiet")).quietFromHere();
+    } catch (e) {
+      console.error("[cards] in the quiet:", e);
+    }
+    busy = false;
+  })();
+  setInterval(async () => {
+    if (busy) return;
+    const why = passDue(Date.now(), k, stirredSince());
+    if (!why || looking()) return;
+    busy = true;
+    takeStirred();
+    let worked = 0;
+    try {
+      const did = await (await import("./cards-quiet")).quietPass();
+      worked = did.worked;
+      k.next = did.next;
+      if (why === "a moment") k.woke = Date.now();
+    } catch (e) {
+      console.error("[cards] in the quiet:", e);
+      k.next = null;
+    }
+    k.restsTill = restsTill(Date.now(), worked);
+    busy = false;
+  }, 5000).unref();
 }
