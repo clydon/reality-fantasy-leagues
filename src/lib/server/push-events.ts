@@ -1625,10 +1625,11 @@ export async function pushLiveCall(o: { couchId: string; league: string; event: 
 /**
  * A show call made on an episode (docs/PLAN-show-calls.md step 5): once its 10-second Undo has passed and it's still there, the
  * couch's people who follow the show, aren't its maker, aren't in the episode's watch along right now (they see it on its feed),
- * and are no more than this episode behind (the question names nothing after the episode before). It says only the question and
- * how long it's open, and opens the watch along, where the call meets them at its moment.
+ * and are no more than this episode behind. A question made from what's offered names nothing after the episode before, so it's said, with how
+ * long it's open. One its maker typed (`question` null) may say anything: only who asked, and on which episode. Either opens the watch along,
+ * where the call meets them at its moment.
  */
-export function notifyShowCall(o: { callId: string; couchId: string; seasonId: string; episode: number; question: string; spanMin: number; byUserId: string; byName: string; holdMs: number }) {
+export function notifyShowCall(o: { callId: string; couchId: string; seasonId: string; episode: number; question: string | null; spanMin: number; byUserId: string; byName: string; holdMs: number }) {
   notifyAfter("liveCall", async () => {
     await new Promise((r) => setTimeout(r, o.holdMs));
     const { rows: still } = await pool.query("SELECT 1 FROM show_calls WHERE id = $1 AND ended_at IS NULL", [o.callId]);
@@ -1651,8 +1652,8 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
       message: async (reader: PushReader) =>
         (await seenThrough(reader.userId, o.seasonId)) >= o.episode - 1
           ? {
-              title: `${o.byName}'s call`,
-              body: truncate(`${info.label} · ${ep}: ${o.question} Closes ${o.spanMin} min after it's asked, at your own point.`),
+              title: o.question ? `${o.byName}'s call` : `${o.byName} asked something`,
+              body: truncate(`${info.label} · ${ep}: ${o.question ? `${o.question} Closes ${o.spanMin} min after it's asked, at your own point.` : "you'll hear it as you get there."}`),
               next: `/show/${o.seasonId}/tonight?page=watch&ep=${o.episode}`,
               tag: `show-call-${o.callId}`,
               key: `show-call:${o.callId}`,
