@@ -73,7 +73,8 @@ write-up, nobody left twice, and its `check` passes on that file.
 | A cast of 196 at 390 | Tonight, Players, an episode | Start a game, its draft room, a pick, a question, a lineup, the reveal |
 
 **What the join with 5.1 and 5.2 turned up:** two places in the new code named a season by its listing's number. The watch along would have refused "S05E01" as January's Traitors, and the
-desk's arrivals page wrote names its own way. Both go by what the season's called now (tests/season-name.test.js).
+desk's arrivals page wrote names its own way. **With everything through 5.9:** the Scoring page, and How it works opened from a game. All go by what the season's called now, and
+tests/season-name.test.js fails on a new screen that doesn't. Our bot's own questions still say the listing's number: BACKLOG 898, before January 14.
 
 **Not tried:** the server's half of `library.sh` on the server itself, with its key made there (the endpoint and the posting script were run together on this PC); an
 import on a core as slow as the live one; a season longer than 12 episodes.
