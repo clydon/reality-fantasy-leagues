@@ -1,8 +1,8 @@
 # Should each of these screens exist, and where? (2026-12-23)
 
 > **Status (2026-12-23, evening): answered.** The eight were drawn here: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj. The user: "I'm not sold on more drastic changes but I generally agree with #4 #7. Especially 4 for consistency and predictability.
-> 2 I get, end goal for games is forgetful people like Joanna who often says 'idk what to do, what's due, and where to go'".
-> **4: yes** (being drawn on branch `one-face`). **7: yes** (built with the new Home, branch `home-below`, way 1). **2: yes to the aim**, seen as Joanna: what do I do, what's due, where do I go (branch `games-due`).
+> 2 I get, end goal for games is forgetful people like Josie who often says 'idk what to do, what's due, and where to go'".
+> **4: yes** (being drawn on branch `one-face`). **7: yes** (built with the new Home, branch `home-below`, way 1). **2: yes to the aim**, seen as Josie: what do I do, what's due, where do I go (branch `games-due`).
 > **1, 3, 5, 6 and 8: not picked on 2026-12-23, and still open.** Each keeps its reason below. Bring one back when something new speaks for it: the page has changed, somebody trips over it, or a neighbouring piece makes it cheap.
 > Until one is picked, a league's four tabs of December 6 (Schedule, Games, Players, Chat) stay as they are.
 > It covers what [PERSONA-PASS.md](PERSONA-PASS.md) left undone and the screens that pass missed. Talk (chat, GIFs, polls, notes) and Scoring (every page that says
@@ -61,7 +61,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 2. A show's Games tab is a line a game
 
-**Yes to the aim** (the user: "2 I get, end goal for games is forgetful people like Joanna who often says 'idk what to do, what's due, and where to go'"). Another session's, `games-due`.
+**Yes to the aim** (the user: "2 I get, end goal for games is forgetful people like Josie who often says 'idk what to do, what's due, and where to go'"). Another session's, `games-due`.
 
 - **Here for:** how am I doing, and is anything mine to do.
 - **Today:** a tall card for each of five games, five more folded away with no numbers, then small games in a closed fold whose own heading has to list what's in it.
