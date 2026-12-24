@@ -94,7 +94,8 @@ const wrong = (at) => {
   const url = (fx) => `${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=${EP}`;
 
   try {
-    for (const phase of ["results", "onair"]) {
+    // A couch of its own for each height: "clock" starts watching, and what locked then isn't said again.
+    for (const [height, phase] of HEIGHTS.flatMap((h) => ["results", "onair"].map((x) => [h, x]))) {
       const cases = (phase === "results" ? ["aired", "friend", "clock"] : ["onair", "partway"]).filter(want);
       if (!cases.length) continue;
       const fx = await night.up(pool, { phase, moves: "gap" });
@@ -104,7 +105,6 @@ const wrong = (at) => {
         await warm.page.goto(url(fx), { waitUntil: "load", timeout: 180000 });
         await warm.page.locator("[data-watch-start] [data-start]").first().waitFor({ timeout: 90000 });
         await warm.close();
-        for (const height of HEIGHTS)
           for (const c of cases) {
             const b = await page(height);
             const p = b.page;
