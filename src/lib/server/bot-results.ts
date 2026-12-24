@@ -49,7 +49,7 @@ export const botSend: BotSend = {
     const facts: SubmittedFact[] = verdict.out.map((o) => ({ kind: "elimination", castawayName: o.name, method: o.method, confidence: "high", sources: answer.sources }));
     const sent = await sendResults(
       { seasonId, episode, source: "autopilot", userId: null, couchId: null, covers: { people: castNames, kinds: ["elimination"] }, facts, payload: answer, provenance: { via: "bot", run: "quick" } },
-      { kind: "results.quick", text: () => `Who went home in Episode ${episode} came in on its own`, detail: { own: true, via: "autopilot" } }
+      { kind: "results.quick", text: () => `Episode ${episode}: who went home is in`, detail: { own: true, via: "autopilot" } }
     );
     await closeWaits({ seasonId, episode, couchId: null }, "replaced", null);
     return { applied: true, leagues: sent.leagues, researchId: sent.researchId };
@@ -72,7 +72,7 @@ export const botSend: BotSend = {
         payload: r.submitted,
         provenance: { ...provenance, run: source === "tiebreak" ? "tiebreak" : "full", pasted: typeof pastedNotes === "string" ? pastedNotes.length : null },
       },
-      { kind: "results.full", text: (count) => `Episode ${episode}'s results came in on their own (${count})`, detail: { own: true, via: source } },
+      { kind: "results.full", text: () => `Episode ${episode}: the points are in`, detail: { own: true, via: source } },
       { reached }
     );
     return { researchId: sent.researchId, facts: facts.length, count: sent.count };

@@ -439,7 +439,6 @@ export async function startFromSpec(
     seasonId,
     leagueId,
     starter,
-    show: opts.show,
     gameName: name,
     label: opts.label,
     from: fromPhase ? `when ${opts.phases.find((p) => p.id === fromPhase)?.name ?? "it"} starts` : `${P} ${span.from}`,

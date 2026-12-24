@@ -41,7 +41,7 @@ const LEAGUES = [
 ];
 
 /** A finished season of `type`, its seats renamed so `winner` finished first. */
-function finished(type, number, winner) {
+function finished(type, number, winner, PEOPLE = ["alex", "riley", "jordan", "sam"]) {
   const data = {
     id: `zt-nd-${number}`, showId: SHOW, showName: "ZT Survivor", seasonName: `ZT Survivor ${number}`, episodeCount: EPISODES,
     players: PEOPLE.map((key) => ({ key, name: key, color: "#888" })),
@@ -108,7 +108,7 @@ async function up(pool, fx, { art = false } = {}) {
   return { seasons, leagues };
 }
 
-module.exports = { up, down };
+module.exports = { up, down, finished, EPISODES };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("hub-fixture runs against a local database only");

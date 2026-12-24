@@ -18,7 +18,7 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { finalWhen } from "@/lib/game/final-results.js";
 import { after } from "next/server";
-import { clock, resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
+import { resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
@@ -33,6 +33,8 @@ import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
 import { fixNotice, opinionAnswered, opinionAsked, whatOf, yoursWords, type Names, type SettledFix } from "@/lib/game/fix-words";
 import { someNamed } from "@/lib/game/people-named";
+import { planAsk } from "@/lib/game/plan-words";
+import { sayTime } from "@/lib/game/due-words.js";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
@@ -126,9 +128,12 @@ async function markOf(userId: string, seasonId: string | null, leagueId: string 
   return Number.isInteger(rows[0].results_seen_through) ? rows[0].results_seen_through : 0;
 }
 
-/** "Thu 8:00 PM PDT": in the reader's own zone when their phone has said it, else the season's. */
-export function readerClock(at: number | string, reader: PushReader, seasonTz: string): string {
-  return clock(new Date(at).toISOString(), reader.tz || seasonTz);
+/** A time still to come, as the app says one ("Sun 8 PM", "8 PM tonight", past a week "Sun, Jan 3, 8 PM": due-words.js): on the reader's own clock,
+ *  else the season's with its zone. A plan ten days off read as the coming Sunday. */
+function readerWhen(at: number, reader: PushReader, seasonTz: string): string {
+  if (reader.tz) return sayTime(at, Date.now(), reader.tz);
+  const zone = new Intl.DateTimeFormat("en-US", { timeZone: seasonTz, timeZoneName: "short" }).formatToParts(new Date(at)).find((p) => p.type === "timeZoneName")?.value;
+  return [sayTime(at, Date.now(), seasonTz), zone].filter(Boolean).join(" ");
 }
 
 /** Which of these keys someone has in their bell already (told before). */
@@ -1013,20 +1018,23 @@ export function notifyInvite(leagueIds: string | string[], identifier: string, i
 
 /**
  * Someone on the couch asked to join a game whose Who can join is "They ask first" (step 9): whoever runs it hears, with a link to
- * that game's Manage this game, where the request waits among its jobs (classic: the game's players).
+ * that game's Manage this game, where the request waits among its jobs (classic: the game's players). Its key is the request's, so the bell's
+ * row lets them in itself and knows when somebody has (bell-asks.ts). `gameName`: the game's own name, as every list has it.
  */
-export function notifyJoinRequest(leagueId: string, seasonId: string | null, name: string, gameName: string) {
+export function notifyJoinRequest(requestId: string, leagueId: string, seasonId: string | null, name: string, gameName: string) {
   notifyAfter("memberJoined", async () => {
     const { rows } = await pool.query("SELECT user_id FROM league_memberships WHERE league_id = $1 AND role IN ('commissioner', 'admin')", [leagueId]);
     if (!rows.length) return null;
+    const { label } = await leagueSeason(leagueId);
     return {
       userIds: rows.map((r) => r.user_id as string),
       seasonId,
       message: {
         title: `${name} asked to join ${gameName}`,
-        body: "Let them in, or not, on Manage this game.",
+        body: `${label} · Let them in, or not.`,
         next: seasonId ? manageNext(seasonId, leagueId) : "/home",
         tag: `join-request-${leagueId}`,
+        key: `asks:${requestId}`,
         seasonId,
       },
     };
@@ -1034,7 +1042,7 @@ export function notifyJoinRequest(leagueId: string, seasonId: string | null, nam
 }
 
 /** Whoever runs a game let someone in (step 9): they hear, with a link to the show, where they join it. */
-export function notifyLetIn(leagueId: string, seasonId: string | null, userId: string, byName: string, gameName: string) {
+export function notifyLetIn(requestId: string, leagueId: string, seasonId: string | null, userId: string, byName: string, gameName: string) {
   notifyAfter("memberJoined", async () => ({
     userIds: [userId],
     seasonId,
@@ -1043,6 +1051,7 @@ export function notifyLetIn(leagueId: string, seasonId: string | null, userId: s
       body: `${byName} let you in. Pick where you start.`,
       next: seasonId ? `/show/${seasonId}/games` : "/home",
       tag: `let-in-${leagueId}`,
+      key: `letin:${requestId}`,
       seasonId,
     },
   }));
@@ -1160,7 +1169,7 @@ export function notifyGameStarted(o: {
   seasonId: string;
   leagueId: string;
   starter: string;
-  show: string;
+  /** The game's own name. */
   gameName: string;
   label: string;
   from: string;
@@ -1175,17 +1184,18 @@ export function notifyGameStarted(o: {
       if (!(await o.hold.still())) return null;
     }
     const sport = !!(await seasonInfo(o.seasonId))?.sport;
-    // A sport's game by its kind and what it's on ("Riley started Squares" / "Cowboys at Eagles, Week 12. Join from its page.": BACKLOG
+    // A sport's game by its kind and what it's on ("Riley started Squares" / "Cowboys at Eagles, Week 12.": BACKLOG
     // 305), never the team season it's filed under.
     const g = sport ? (await games("", { leagueId: o.leagueId }))[0] : null;
-    const said = g?.on ? { title: `${o.starter} started ${g.gameName}`, body: `${g.on.what}${g.on.when ? `, ${g.on.when}` : ""}. Join from its page.` } : null;
+    const said = g?.on ? { title: `${o.starter} started ${g.gameName}`, body: `${g.on.what}${g.on.when ? `, ${g.on.when}` : ""}.` } : null;
     return {
       userIds: o.userIds,
       seasonId: o.seasonId,
       message: {
-        title: said?.title ?? `${o.starter} started a game for ${o.show}`,
+        // By its own name; where to join it is where the tap goes, and the bell's row has Join on it.
+        title: said?.title ?? `${o.starter} started ${o.gameName}`,
         // A game over a span says which ("for Games 4–6"); else where it starts.
-        body: said?.body ?? `${o.gameName} on ${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}. Join from the Games tab.`,
+        body: said?.body ?? `${o.label}, ${o.span ? `for ${o.span}` : `from ${o.from}`}.`,
         // A sport's game: its own page (decisions.md 2026-11-30); a show's, its Games tab.
         next: sport ? `/show/${o.seasonId}/game/${o.leagueId}` : `/show/${o.seasonId}/games`,
         tag: `started-${o.leagueId}`,
@@ -1207,10 +1217,7 @@ export function notifyPlanned(o: { planId: string; userIds: string[]; seasonId: 
       seasonId: o.seasonId,
       message: (reader: PushReader) => ({
         // Start now (Tonight's Up next): it's happening, not planned.
-        title: o.now ? `${o.host} is starting ${ep} now` : `${o.host} planned a watch along`,
-        body: o.now
-          ? `${info.label} · Join the watch along: you start at the same moment, anyone can pause.`
-          : `${info.label} · ${ep} · ${o.live ? "the live airing" : "starting together"}, ${readerClock(o.at, reader, info.airTz)}. Are you in?`,
+        ...planAsk({ host: o.host, show: info.label, ep, live: o.live, when: readerWhen(o.at, reader, info.airTz), now: o.now }),
         next: `/show/${o.seasonId}/tonight`,
         tag: `plan-${o.planId}`,
         key: `planned:${o.planId}`,

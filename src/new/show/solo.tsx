@@ -2,16 +2,18 @@
 
 import { Peek } from "@/new/face/peek";
 import { useState } from "react";
-import { Bot, Check, CircleQuestionMark, Shield, Users } from "lucide-react";
+import { DoorOpen, LogOut, Sofa, Users } from "lucide-react";
 import { airTime } from "../clock";
-import { moves, solo, useAfterSolo, usePool, type GameView, type PoolInfo } from "../data";
+import { openCouchSheet } from "../couch/couch-sheets";
+import { DidntLoad, PeopleTable, Said } from "../couch/people-table";
+import { moves, solo, useAfterSolo, usePool, useSeasonStats, type GameView, type PoolInfo } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
-import { Avatar } from "../ui/bars";
+import { RowBox, Rows, Under, ValueRow } from "../settings/rows";
 import { FitName } from "../ui/fit-line";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { HoldSheet } from "../ui/guards";
-import { Btn } from "../ui/parts";
+import { Btn, SectionHead } from "../ui/parts";
 import { toast } from "../ui/toast";
 import { faceIn, first } from "./moves";
 import { Block, Face } from "./parts";
@@ -39,25 +41,26 @@ const day = (iso: string | null) => (iso ? airTime(Date.parse(iso)).split(" ")[0
 /** The pool card's line once you're in: your streak and standing, then the pick (a reveal first, due, or made). */
 function poolLine(g: GameView): string {
   const you = g.you;
-  const bits = [`Streak ${you?.week ?? 0}`];
+  const bits = [inARow(you?.week ?? 0)];
   if (you && scored(g)) bits.push(standing(you.place, g.players));
   if (g.revealFirst) bits.push(`reveal Episode ${g.revealFirst} first`);
-  else if (g.pick?.open && !g.pick.pick) bits.push(day(g.pick.airsAt) ? `pick due ${day(g.pick.airsAt)}` : "pick due");
-  else if (g.pick?.pick) bits.push(`picked ${first(faceIn(g, g.pick.pick)?.name ?? "")}`);
-  return bits.join(" · ");
+  else if (g.pick?.open && !g.pick.pick) bits.push(day(g.pick.airsAt) ? `pick by ${day(g.pick.airsAt)}` : "pick due");
+  else if (g.pick?.pick) bits.push(`${first(faceIn(g, g.pick.pick)?.name ?? "")} to stay`);
+  return bits.join(", ").replace(/^./, (c) => c.toUpperCase());
 }
+/** "4 in a row"; none yet says so. */
+const inARow = (n: number) => (n ? `${n} in a row` : "nothing in a row yet");
+const poolName = (label: string) => `The ${label} pool`;
+const playing = (n: number) => `${n} playing`;
+const others = (n: number) => `${n} other ${n === 1 ? "person" : "people"}`;
+/** Who sees what of you in a pool of people you don't know. */
+const SEEN = "They see your username, nothing else.";
 
-function SoloCard(props: { kicker: string; title: string; line: string; go: string; art?: string | null; bots?: boolean; onClick: () => void; data: Record<string, string> }) {
-  const { kicker, title, line, go, art, bots, onClick, data } = props;
+/** A season's pool as a card: what you do in it, how many are in, or how yours is going. */
+export function PoolCard({ info, art, onOpen }: { info: PoolInfo; art: string | null; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onClick} {...data} className="nd-press mt-2 flex w-full items-center gap-3 rounded-[4px] bg-card p-2.5 text-left first:mt-0">
-      {bots ? (
-        <span className="grid size-16 flex-none grid-cols-2 place-items-center rounded-[3px] bg-secondary p-2 text-muted-foreground" aria-hidden>
-          <Bot className="col-span-2 size-5" />
-          <Bot className="size-5" />
-          <Bot className="size-5" />
-        </span>
-      ) : art ? (
+    <button type="button" data-pool={info.seasonId} onClick={onOpen} className="nd-press mt-2 flex w-full items-center gap-3 rounded-[4px] bg-card p-2.5 text-left first:mt-0">
+      {art ? (
         // eslint-disable-next-line @next/next/no-img-element -- the show's key art, any host
         <img src={art} alt="" className="size-16 flex-none rounded-[3px] object-cover" />
       ) : (
@@ -66,51 +69,46 @@ function SoloCard(props: { kicker: string; title: string; line: string; go: stri
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="type-kicker block text-muted-foreground">{kicker}</span>
-        <b className="type-caption block text-[20px] leading-tight">{title}</b>
-        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
+        <b className="type-row block">{poolName(info.label)}</b>
+        <small className="type-small mt-0.5 block text-pretty text-muted-foreground">
+          {info.game ? poolLine(info.game) : info.full ? `Full, with ${info.players} playing` : `Pick who stays, every week${info.players ? `, against ${others(info.players)}` : ""}`}
+        </small>
       </span>
-      <span className="flex h-10 flex-none items-center rounded-[3px] bg-card px-3.5 text-row font-bold outline-1 -outline-offset-1 outline-input">{go}</span>
+      <span className="flex h-10 flex-none items-center rounded-[3px] bg-card px-3.5 text-body-small font-bold outline-1 -outline-offset-1 outline-input">{info.joined ? "Open" : "Join"}</span>
     </button>
-  );
-}
-
-export function PoolCard({ info, art, onOpen }: { info: PoolInfo; art: string | null; onOpen: () => void }) {
-  return (
-    <SoloCard
-      kicker="Public pool"
-      title={`${info.label} · Everyone`}
-      line={info.game ? poolLine(info.game) : info.full ? `Full: ${info.players} playing` : "Survival Pool and predictions against everyone on the app"}
-      go={info.joined ? "Open" : "Join"}
-      art={art}
-      onClick={onOpen}
-      data={{ "data-pool": info.seasonId }}
-    />
   );
 }
 
 /** Whether a season's pool is worth a card: it's open to you, or you're in it already. */
 export const poolShown = (p: PoolInfo) => p.joined || !p.blocked;
 
+/** The other way to play it, always the better one: with people you know. */
+function WithFriends() {
+  return (
+    <Rows data="with-friends">
+      <ValueRow data="with-friends" icon={Sofa} title="Better with friends" line="Every kind of game, with only people you know" onClick={() => openCouchSheet({ kind: "switch" })} />
+    </Rows>
+  );
+}
+
 // ---------- the Games tab, solo ----------
 
-/** A show's Games tab when you're solo: the season's pool, under a line saying what it is. (The practice couch that sat beside it
+/** A show's Games tab when you're solo: the season's pool, and a couch as the better way. (The practice couch that sat beside it
  *  was retired, 2026-11-18: computer players join any game now, docs/PLAN-start-a-game-redo.md E1.) */
 export function SoloGames({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? "";
   const pool = usePool(seasonId, !!show.header);
   const page = usePushedPage("pool");
-  const name = (show.header?.show.name ?? "this show").replace(/^The /, "");
   const p = pool.data;
-  if (!p) return <div aria-busy className="mx-4 mt-[26px] h-40 animate-pulse rounded-[4px] bg-card" />;
+  if (!p) return <div aria-busy className="mx-4 mt-[26px] h-40 animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
   if (!poolShown(p)) return null;
   return (
     <Block title="On your own" aside="No couch needed">
-      <p className="mb-3 type-body text-muted-foreground" data-solo-lede>
-        Play {name} against everyone on the app. Start a couch any time to play with friends instead.
-      </p>
-      <div>
+      <div data-solo-pool>
         <PoolCard info={p} art={show.header?.show.artUrl ?? null} onOpen={page.show} />
+      </div>
+      <div className="mt-2.5">
+        <WithFriends />
       </div>
     </Block>
   );
@@ -125,10 +123,12 @@ export function PoolPage({ show }: { show: ShowData }) {
   const pool = usePool(seasonId, page.open && !!show.header);
   const label = pool.data?.label ?? (show.header ? `${show.header.show.name.replace(/^The /, "")}${seasonTail(show.header)}` : "");
   return (
-    <PushedPage open={page.open} onClose={page.close} title={`${label} · Everyone`}>
-      <div className="pb-10" data-pool-page={pool.data?.joined ? "in" : "out"}>
-        {!pool.data ? (
-          <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
+    <PushedPage open={page.open} onClose={page.close} title={poolName(label)}>
+      <div className="pb-12" data-pool-page={pool.data?.joined ? "in" : "out"}>
+        {pool.error && !pool.data ? (
+          <DidntLoad again={() => pool.refetch()} />
+        ) : !pool.data ? (
+          <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
         ) : pool.data.game ? (
           <PoolIn info={pool.data} game={pool.data.game} />
         ) : (
@@ -139,73 +139,83 @@ export function PoolPage({ show }: { show: ShowData }) {
   );
 }
 
+/** Not in it: what you'd do, with the faces you'd do it with (as far as you've watched), how it stands, and Join. */
 function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
   const after = useAfterSolo();
-  const [busy, setBusy] = useState(false);
-  const art = show.header?.show.artUrl ?? null;
-  const behind = show.seenThrough != null && show.seenThrough < show.latestAired;
-  async function join() {
-    setBusy(true);
-    try {
-      const r = await solo.join(info.seasonId);
-      await after();
-      toast(`You're in the ${info.label} pool${r.start > 1 ? ` from Episode ${r.start}` : ""}`);
-    } catch (e) {
-      toast.quiet(e instanceof Error ? e.message : "Couldn't join");
-    } finally {
-      setBusy(false);
+  const stats = useSeasonStats(info.seasonId, null).data;
+  const cast = (stats?.cast ?? []).filter((c) => c.out == null);
+  const seen = show.seenThrough;
+  const behind = seen != null && seen < show.latestAired;
+  const next = show.latestAired + 1;
+  // Tap somebody and you join with them picked. Not when you're behind: whether they can be picked would say if they're still in.
+  const [who, setWho] = useState<string | null>(null);
+  const join = async () => {
+    const r = await solo.join(info.seasonId);
+    let picked = false;
+    if (who) {
+      const g = (await solo.read(info.seasonId).catch(() => null))?.game;
+      const id = g?.cast.find((c) => c.name === who)?.id;
+      if (g?.pick?.open && id && g.pick.available.includes(id)) picked = await moves.pick(g.leagueId, g.pick.epId, g.playerId, id).then(() => true, () => false);
     }
-  }
+    await after();
+    toast(`You're in the ${info.label} pool${picked ? `, with ${first(who!)} to stay` : r.start > 1 ? ` from Episode ${r.start}` : ""}`);
+  };
+  const can = !behind && !info.blocked && !info.full;
+  const top = info.look?.top ?? [];
+  const started = (info.look?.through ?? 0) > 0 && top.some((r) => r.total > 0);
+  const left = (show.header?.episodeCount ?? 0) - (info.look?.through ?? 0);
   return (
     <>
-      <section className={`dark relative overflow-hidden text-foreground ${art ? "h-[200px]" : "h-[120px]"}`}>
-        {art && (
-          // eslint-disable-next-line @next/next/no-img-element -- the show's key art, any host
-          <img src={art} alt="" className="absolute inset-0 size-full object-cover" />
-        )}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,14,21,.1),rgba(11,14,21,.95))]" />
-        <div className="absolute inset-x-4 bottom-4">
-          <b className="type-caption block text-[44px] leading-none">Everyone</b>
-          <span className="type-label mt-1 block text-muted-foreground">{info.label} public pool</span>
-        </div>
-      </section>
-      <section className="px-4 pt-5">
-        <ul className="flex flex-col gap-3">
-          {[
-            [Shield, "Survival Pool", "Pick one person a week who survives. No repeats until you've picked everyone still in."],
-            [CircleQuestionMark, "Predictions", "One tap a week on who goes home."],
-            [Users, "Just usernames", "No chat and no reactions: those stay on couches."],
-          ].map(([Icon, title, line]) => {
-            const I = Icon as typeof Shield;
+      <Said line={`${info.players && can ? `You and ${info.players} ${info.players === 1 ? "other" : "others"} on the app pick one person` : "One person"} ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, nobody twice till you’ve picked them all. Wrong, and your streak starts again.`}>Pick who stays</Said>
+      {cast.length > 0 && can && <h3 className="type-body px-4 pb-2.5 font-semibold">{`Who stays in ${show.words.episode} ${next}?`}</h3>}
+      {cast.length > 0 && (
+        <div data-pool-faces={cast.length} className="grid grid-cols-7 gap-1.5 px-4">
+          {cast.slice(0, 14).map((c) => {
+            const on = who === c.name;
+            const Tag = can ? "button" : "span";
             return (
-              <li key={title as string} className="flex gap-3">
-                <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-                  <I className="size-5" aria-hidden />
-                </span>
-                <span>
-                  <b className="block text-row font-semibold">{title as string}</b>
-                  <small className="block text-detail leading-snug text-muted-foreground">{line as string}</small>
-                </span>
-              </li>
+              <Tag key={c.name} data-pool-face={c.name} {...(can ? { type: "button" as const, "aria-pressed": on, onClick: () => setWho(on ? null : c.name) } : {})} className={`block min-w-0 rounded-[3px] text-left ${can ? "nd-press" : ""} ${on ? "outline-2 outline-offset-2 outline-foreground" : ""}`}>
+                <Face src={c.photo} name={c.first} className={`aspect-square w-full rounded-[3px] transition-opacity ${who && !on ? "opacity-60" : ""}`} />
+                <b className="mt-1 block text-badge font-semibold leading-tight">
+                  <FitName px={12}>{c.first}</FitName>
+                </b>
+              </Tag>
             );
           })}
-        </ul>
-        {info.players > 0 && <p className="mt-4 text-detail text-muted-foreground">{info.players === 1 ? "1 person is" : `${info.players} people are`} playing.</p>}
+        </div>
+      )}
+      {/* Asked over them, the faces say the rest; else what they are. */}
+      {cast.length > 0 && (!can || cast.length > 14) && <p className="type-small px-4 pt-2 text-muted-foreground">{[!can && (seen ? `Still in after Episode ${seen}` : `${cast.length} to choose from`), cast.length > 14 && `${can ? "And" : "and"} ${cast.length - 14} more`].filter(Boolean).join(", ")}</p>}
+      <div className="mt-5">
+        {started ? (
+          <PeopleTable data="pool-look" head="Longest streak" first={3} all={info.players > top.length ? `The top ${top.length}` : undefined} rows={top.map((r) => ({ id: r.userId ?? r.name, name: r.name, place: r.place, n: r.total }))} />
+        ) : (
+          <p data-pool-new className="px-4 type-body text-muted-foreground">
+            {info.players ? `${playing(info.players)}, and nobody’s ahead yet.` : "Nobody’s in it yet. You’d be the first."}
+          </p>
+        )}
+        {/* Where you'd come in, joining now, and what they'd see of you. */}
+        {started && <p className="type-small px-4 pt-2 text-muted-foreground">{`After ${show.words.episode} ${info.look!.through}${left > 0 ? `, with ${left} to go` : ""}. ${can ? `Join now and you’re ${top[0].total} behind. ` : ""}${SEEN}`}</p>}
+      </div>
+      <div className="px-4 pt-5">
         {behind && !info.blocked && (
-          <p className="mt-3 rounded-[3px] bg-card p-3 text-detail leading-snug text-muted-foreground" data-pool-behind>
-            You&apos;re on Episode {show.seenThrough}. The pool picks for the next episode to air, so its picks show who&apos;s still in.
+          <p className="type-small mb-3 text-foreground" data-pool-behind>
+            You’re on Episode {seen}. Picking for Episode {next} shows who’s still in.
           </p>
         )}
         {info.blocked ? (
-          <p className="mt-4 text-sm text-muted-foreground">{info.blocked}.</p>
+          <p className="type-body text-muted-foreground">{info.blocked}.</p>
         ) : info.full ? (
-          <p className="mt-4 text-sm text-muted-foreground">The pool is full for this season.</p>
+          <p className="type-body text-muted-foreground">It’s full for this season.</p>
         ) : (
-          <Btn tone="must" wide className="mt-5" disabled={busy} onClick={join} data-pool-join>
-            Join the {info.label} pool
+          <Btn tone="must" wide action={join} data-pool-join>
+            {who ? `Join with ${first(who)}` : "Join"}
           </Btn>
         )}
-      </section>
+        <div className="mt-6">
+          <WithFriends />
+        </div>
+      </div>
     </>
   );
 }
@@ -220,6 +230,9 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
   const pick = g.pick;
   const call = g.call;
   const you = g.you;
+  // Who goes home? opens by itself once your pick is in and it's the thing left; tapped, it's as you left it.
+  const [calling, setCalling] = useState<boolean | null>(null);
+  const callOpen = calling ?? (!!pick?.pick && !!call?.open && !call.call);
   const when = pick?.airsAt ? airTime(Date.parse(pick.airsAt)) : null;
   async function save(kind: "pick" | "call", id: string) {
     if (busy) return;
@@ -227,94 +240,99 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
     try {
       if (kind === "pick" && pick) await moves.pick(g.leagueId, pick.epId, g.playerId, id);
       else await solo.call(info.seasonId, call?.call === id ? null : id);
+      if (kind === "call") setCalling(true);
       await after();
       const name = first(faceIn(g, id)?.name ?? "");
-      toast(kind === "pick" ? `${name} locked in${you?.week ? ` · streak ${you.week} on the line` : ""}` : call?.call === id ? "Call taken back" : `You called ${name} going home`);
+      toast(kind === "pick" ? `${name} to stay${you?.week ? `, for ${you.week + 1} in a row` : ""}` : call?.call === id ? "Call taken back" : `You called ${name} going home`);
     } catch (e) {
       toast.quiet(e instanceof Error ? e.message : "Couldn't save");
     } finally {
       setBusy(null);
     }
   }
+  const face = (id: string | null) => first(faceIn(g, id ?? "")?.name ?? "");
+  const streak = you?.week ?? 0;
+  const place = you && scored(g) ? `${standing(you.place, g.players).replace(/^t/, "T")}. ` : "";
+  const mine = pick?.pick ? face(pick.pick) : null;
+  // What there is to do, then what's riding on it; with nothing to do, how you stand.
+  const head = g.revealFirst ? `Episode ${g.revealFirst} is in` : pick?.open ? (mine ? `${mine} to stay` : "Pick who stays") : streak ? `${streak} in a row` : "Picks are in";
+  const line = g.revealFirst
+    ? "Reveal it, then pick who stays next."
+    : pick?.open
+      ? `Episode ${pick.episode}${mine ? `, yours to change${when ? ` till ${when}` : ""}` : when ? `, by ${when}` : ""}. ${streak ? `Right makes ${streak + 1} in a row.` : place}`
+      : `${place}${pick ? `Episode ${pick.episode} has started.` : "The next pick opens with the next episode."}`;
   return (
     <>
-      <section className="flex items-center gap-4 px-4 pt-5" data-pool-hero>
-        <b className="type-num text-[72px] leading-none">{you?.week ?? 0}</b>
-        <div className="min-w-0">
-          <span className="type-caption block text-row tracking-[0.04em]">
-            Your streak{you && scored(g) ? ` · ${standing(you.place, g.players)}` : ""}
-          </span>
-          <p className="mt-1 text-detail leading-snug text-muted-foreground">
-            {g.revealFirst
-              ? "Results are in that you haven't seen: reveal them, then make this week's pick."
-              : pick?.open
-                ? `Pick who stays in Episode ${pick.episode}${when ? ` by ${when}` : ""}. No repeats until you've picked everyone still in.`
-                : pick
-                  ? `Picks for Episode ${pick.episode} closed when it started.`
-                  : "Picks open with the next episode."}
-          </p>
-        </div>
-      </section>
+      <div data-pool-hero>
+        <Said line={line.trim()}>{head}</Said>
+      </div>
 
       {g.revealFirst ? (
-        <section className="px-4 pt-5">
-          <button type="button" onClick={() => setAsking(true)} data-pool-reveal className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-card px-3 text-left">
-            <span className="min-w-0 flex-1">
-              <b className="block text-row font-semibold">Episode {g.revealFirst} is in</b>
-              <small className="block text-detail text-muted-foreground">Reveal it to make this week&apos;s pick and call.</small>
-            </span>
-            <span className="text-row font-semibold text-chyron-line">Reveal</span>
-          </button>
-        </section>
+        <div className="px-4">
+          <Btn tone="must" wide onClick={() => setAsking(true)} data-pool-reveal>
+            Reveal Episode {g.revealFirst}
+          </Btn>
+        </div>
       ) : (
         <>
           {pick && (
-            <Block title="Your pick" aside={pick.open ? "Closes at airtime" : "Closed"}>
+            <section className="px-4">
+              <SectionHead flush title="Your pick" aside={pick.open ? null : "Closed"} />
               <Tiles seasonId={info.seasonId} g={g} ids={pick.open ? pick.available : pick.pick ? [pick.pick] : []} chosen={pick.pick} busy={busy} disabled={!pick.open} onTap={(id) => save("pick", id)} data="pick" />
-              {pick.open && pick.blocked.length > 0 && (
-                <p className="mt-2 text-detail text-muted-foreground">
-                  Not this week: {pick.blocked.map((b) => first(faceIn(g, b.id)?.name ?? "")).join(", ")} (picked already).
-                </p>
-              )}
-            </Block>
+              {pick.open && pick.blocked.length > 0 && <p className="type-small mt-2.5 text-muted-foreground">You’ve had {pick.blocked.map((b) => face(b.id)).join(", ")}.</p>}
+            </section>
           )}
           {call && (
-            <Block title="Who goes home?" aside={call.right ? `${call.right} called right` : "One tap a week"}>
-              <Tiles seasonId={info.seasonId} g={g} ids={call.open ? call.available : call.call ? [call.call] : []} chosen={call.call} busy={busy} disabled={!call.open} onTap={(id) => save("call", id)} data="call" />
-            </Block>
+            <div className="px-4 pt-5">
+              <Rows data="call">
+                <RowBox data-pool-call={callOpen ? "open" : "shut"}>
+                  <ValueRow icon={DoorOpen} title="And who goes home?" line={call.right ? `${call.right} right so far` : undefined} value={call.call ? face(call.call) : call.open ? "Not yet" : "None"} unfolds={callOpen} onClick={() => setCalling(!callOpen)} />
+                  {callOpen && (
+                    <Under>
+                      <Tiles seasonId={info.seasonId} g={g} ids={call.open ? call.available : call.call ? [call.call] : []} chosen={call.call} busy={busy} disabled={!call.open} onTap={(id) => save("call", id)} data="call" />
+                    </Under>
+                  )}
+                </RowBox>
+              </Rows>
+            </div>
           )}
         </>
       )}
 
-      <Block title="The board" aside="Everyone · usernames only">
-        <div data-pool-board>
-          {g.table.length === 0 && <p className="border-t border-border py-3 text-sm text-muted-foreground">Nobody on the board yet.</p>}
-          {g.table.map((r, i) => (
-            <div key={r.playerId}>
-              {i > 0 && r.place > g.table[i - 1].place + 1 && <div className="border-t border-border py-1 text-center text-muted-foreground" aria-hidden>···</div>}
-              <div className={`flex min-h-14 items-center gap-2.5 border-t ${r.you ? "-mx-2 rounded-[2px] border-transparent bg-secondary px-2" : "border-border"}`} data-board-row={r.name}>
-                <span className="type-num w-[34px] flex-none text-num text-muted-foreground">{r.rank}</span>
-                <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
-                <span className="flex min-w-0 flex-1 items-center gap-1.5 text-row font-semibold">
-                  <span className="truncate">{r.name}</span>
-                  {r.you && <span className="type-caption rounded-[2px] bg-foreground px-1.5 py-0.5 text-[10px] tracking-[0.06em] text-background">You</span>}
-                </span>
-                {r.calls > 0 && <small className="flex-none text-detail text-muted-foreground">{r.calls} called</small>}
-                <b className="type-num min-w-[34px] flex-none text-right text-num">{r.total}</b>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="pt-3 text-detail text-muted-foreground">
-          {g.players === 1 ? "1 person" : `${g.players} people`} · ranked by the longest streak, then right picks.{" "}
-          {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`}
+      <section className="pt-8" data-pool-board={g.players}>
+        <SectionHead title="Everybody" aside={playing(g.players)} />
+        {g.table.length === 0 ? (
+          <p className="type-small px-4 text-muted-foreground">Nobody’s on it yet.</p>
+        ) : (
+          <PeopleTable
+            data="pool"
+            head="Longest streak"
+            all={g.players > g.table.length ? `The top ${Math.min(10, g.table.length)}` : undefined}
+            rows={g.table.map((r, i) => ({
+              id: r.userId ?? r.playerId,
+              name: r.name,
+              place: r.place,
+              you: r.you,
+              n: r.total,
+              // The table's is the longest anybody's had; yours now is what your next pick is for.
+              sub: [r.you ? (streak ? `${streak} now` : "none now") : null, r.calls > 0 ? `${r.calls} going home called` : null].filter(Boolean).join(", ") || null,
+              // The top ten and you are sent (game-view.ts poolTop): people between them are left out.
+              apart: i === 10 && r.place > 11,
+            }))}
+          />
+        )}
+        <p className="type-small px-4 pt-2.5 text-muted-foreground">
+          {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`} {SEEN}
         </p>
-      </Block>
+      </section>
 
-      <section className="px-4 pt-8">
-        <button type="button" onClick={() => setLeaving(true)} className="text-row font-semibold text-muted-foreground" data-pool-leave>
-          Leave the pool
-        </button>
+      <section className="flex flex-col gap-3.5 px-4 pt-7">
+        <WithFriends />
+        <Rows data="leave-pool">
+          <div data-pool-leave>
+            <ValueRow leave icon={LogOut} title="Leave the pool" onClick={() => setLeaving(true)} />
+          </div>
+        </Rows>
       </section>
       <LeaveSheet open={leaving} onOpenChange={setLeaving} label={info.label} seasonId={info.seasonId} />
       {g.revealFirst ? (
@@ -337,9 +355,9 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
 
 function Tiles(props: { seasonId: string; g: GameView; ids: string[]; chosen: string | null; busy: string | null; disabled: boolean; onTap: (id: string) => void; data: "pick" | "call" }) {
   const { seasonId, g, ids, chosen, busy, disabled, onTap, data } = props;
-  if (!ids.length) return <p className="text-sm text-muted-foreground">{disabled ? "None made." : "Nobody to choose."}</p>;
+  if (!ids.length) return <p className="type-small text-muted-foreground">{disabled ? "None made." : "Nobody to choose."}</p>;
   return (
-    <div className="grid grid-cols-4 gap-2">
+    <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
       {ids.map((id) => {
         const c = faceIn(g, id);
         const on = chosen === id;
@@ -351,15 +369,10 @@ function Tiles(props: { seasonId: string; g: GameView; ids: string[]; chosen: st
               aria-pressed={on}
               onClick={() => onTap(id)}
               {...{ [`data-${data}`]: c?.name ?? id }}
-              className={`w-full nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
+              className={`nd-press relative w-full rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-2 outline-foreground" : ""}`}
             >
-              <Face src={c?.photo ?? null} name={c?.name} className="aspect-square w-full rounded-[3px] text-[24px]" />
-              {on && (
-                <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
-                  <Check className="size-3" strokeWidth={3} aria-hidden />
-                </span>
-              )}
-              <b className="type-caption mt-1 block text-body-small">
+              <Face src={c?.photo ?? null} name={c?.name} className={`aspect-square w-full rounded-[3px] text-[24px] ${chosen && !on ? "opacity-60" : ""}`} />
+              <b className="mt-1 block text-body-small font-semibold">
                 <FitName px={14}>{first(c?.name ?? "")}</FitName>
               </b>
             </button>
@@ -380,7 +393,7 @@ function LeaveSheet({ open, onOpenChange, label, seasonId }: { open: boolean; on
       open={open}
       onOpenChange={onOpenChange}
       title="Leave the pool?"
-      subtitle={`${label} · Everyone`}
+      subtitle={poolName(label)}
       consequence="Your picks, calls and streak are deleted for good. You can join again from the next episode, starting over."
       cta="leave the pool"
       restore={null}

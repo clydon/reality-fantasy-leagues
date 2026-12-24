@@ -204,16 +204,21 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await p.locator('[data-couch-page="rankings"]').waitFor({ timeout: 45000 });
         await wait(p, 1000);
       };
-      await door("rank-row", { go: rankings, door: async () => p.locator("[data-rank-row]:not(:disabled)").nth(1), opened: couchPerson, still: '[data-couch-page="rankings"]' });
+      // A row opens what's behind its number; who they are is its last line.
+      const openRow = async (table) => {
+        await p.locator(`${table} [data-person-row]:not([data-you]) button`).first().click();
+        await wait(p, 500);
+      };
+      await door("rank-row", { go: rankings, door: async () => (await openRow('[data-people-table="points"]'), p.locator("[data-see-person]").first()), opened: couchPerson, still: '[data-couch-page="rankings"]' });
       await door("h2h-row", {
         go: async () => {
           await rankings();
           await p.locator('[data-couch-page="rankings"] button:has-text("Head to head")').first().click();
           await wait(p, 700);
         },
-        door: async () => p.locator("[data-h2h]:not(:disabled)").first(),
+        door: async () => (await openRow('[data-people-table="h2h"]'), p.locator("[data-see-person]").first()),
         opened: couchPerson,
-        still: "[data-h2h]",
+        still: '[data-people-table="h2h"]',
       });
       await door("bet-caller", {
         go: async () => {

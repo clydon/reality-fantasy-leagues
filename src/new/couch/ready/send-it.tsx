@@ -70,7 +70,7 @@ export function SendIt({ what, tone = "must", label = "Send it to someone", onSe
         {code && (
           <>
             <span>
-              Or say it: gameyourshow.com/join/
+              Or tell them: gameyourshow.com/join/
               <b data-send-code className="type-num select-all text-body tracking-[0.08em] text-foreground">
                 {code}
               </b>

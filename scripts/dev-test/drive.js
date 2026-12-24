@@ -9,6 +9,7 @@
 //          shot("name", { full })  the picture;  as("alex")  becomes that person (a session of its own on the copy);  phone()  a phone never here before
 //          words()  what the screen says (the sheet on top, else the page);  small()  tap targets under 40 px in view;  overflow()  what's wider than the phone
 //   node scripts/dev-test/drive.js stop [--at=3947]
+//   --db=own is this folder's own database (.env.local), for its made-up zt_ people alone.
 //
 // A restore_ or zt database on this machine only (it makes sessions there, gone when it stops). Shots of a copy hold real people's data: outside the
 // repo or in a gitignored folder. Prints whatever the step returns.
@@ -39,8 +40,9 @@ async function serve() {
   const { open, BASE } = require("./browser");
   const url = new URL(process.env.AUTH_DATABASE_URL);
   if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("a local database only");
-  if (!/^restore_\w+$/.test(arg("db"))) throw new Error("--db=restore_<name>");
-  url.pathname = `/${arg("db")}`;
+  const own = arg("db") === "own";
+  if (!own && !/^restore_\w+$/.test(arg("db"))) throw new Error("--db=restore_<name>, or --db=own");
+  if (!own) url.pathname = `/${arg("db")}`;
   const pool = new Pool({ connectionString: url.toString(), max: 2 });
   const SHOTS = path.resolve(arg("shots", ".ui-atlas/drive"));
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -58,6 +60,7 @@ async function serve() {
       return "a new phone";
     },
     async as(who, o) {
+      if (own && !/^zt_/.test(who)) throw new Error("--db=own: a zt_ person");
       await it.phone(o);
       const u = (await pool.query(`SELECT id FROM "user" WHERE username = $1`, [who])).rows[0];
       if (!u) throw new Error(`nobody called ${who}`);

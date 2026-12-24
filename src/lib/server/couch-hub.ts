@@ -3,7 +3,7 @@ import { hubNotes } from "./episode-notes";
 import StateLogic from "@/lib/game/state-logic.js";
 import { asItStands } from "./answer-points";
 import { repeatedReveals, revealedThrough, type AirTime } from "@/lib/game/chat-fold";
-import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
+import { accoladesOf, fieldOf, playedOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type PlayedGame, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
 import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
 import { ALL, hubCards, madeOf } from "./cards";
@@ -63,8 +63,12 @@ export interface PlayingGame {
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
   of: number;
-  /** Your points in it, in a game counted in points (your record's rows: settings/you-record.tsx); null in any other. */
+  /** Your points in it, in a game won by points (your record's rows: settings/you-record.tsx); null in any other. */
   points?: number | null;
+  /** How many you've won and lost in it, in a game won head to head: what decides it, in place of its points. */
+  record?: { wins: number; losses: number; ties: number } | null;
+  /** Your longest run of right picks in it, in a pool won by one. */
+  run?: number;
   through: number;
   /** How many places you went up (down: under 0) with the last episode you've seen; absent where you held, or there was none before it. */
   moved?: number;
@@ -125,6 +129,9 @@ export interface CouchHub {
   couchId: string;
   rankings: Rankings | null;
   trophies: TrophyShelf | null;
+  /** The games you've all played against each other, with everybody's place as far as you've seen: who's won what, and what's behind a head to
+   *  head (couch-standings.ts winsOf, gamesBetween). */
+  played?: PlayedGame[];
   /** Every game of yours on the couch (Commercial break's "You're playing" is the ones still going; each poster's best). */
   games: PlayingGame[];
   accolades: Accolade[];
@@ -464,7 +471,9 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         rank: me && g.rows.length > 1 && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
-        points: me && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
+        points: me && !me.record && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
+        ...(me?.record && g.from != null && g.through >= g.from ? { record: me.record } : {}),
+        ...(g.pool && me?.best && (g.lead?.module ?? "streak") === "streak" && g.from != null && g.through >= g.from ? { run: me.best } : {}),
         through: g.through,
         ...(moved ? { moved } : {}),
         ended: g.ended,
@@ -490,6 +499,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     couchId,
     rankings,
     trophies,
+    played: playedOf(standings, people),
     games: yours,
     accolades,
     you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },

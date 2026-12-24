@@ -1,68 +1,80 @@
 "use client";
 
-import { Grid3x3, Trophy, Zap } from "lucide-react";
-import { COUCH_POINTS, POINT_GROUPS } from "@/lib/game/couch-standings";
+import { Grid3x3, Zap } from "lucide-react";
+import { againstEach, winsOf } from "@/lib/game/couch-standings";
 import type { CouchHub } from "../data";
+import { AGAINST_HEAD, againstRows, Between, PeopleTable, Said, usualWords, whoLeads } from "../couch/people-table";
+import { PointsFrom } from "../couch/points-from";
 import { ordinal } from "../games";
 import { paths } from "../routes";
-import { Avatar } from "../ui/bars";
 import { FactRow, Rows, RowsHead, ValueRow } from "./rows";
 import { YouPage, type Page } from "./you-page";
 
-// Your record, behind the three numbers on your page (docs/design-round/settings-one-door.md): what you've won first, since that's what
-// people come for (the cold walk: "0 Titles" was a dead box, and the rankings said points aren't for winning), then every game you've
-// finished by season, the ones you're in, you against each of them, and where your Couch points came from. All of it is the couch's own
-// read, up to where you've watched (couch-hub.ts): nothing here can give a result away. Only a game opens anything (its own page): a number
-// that opened something else read as a wrong turn (the cold walk).
+// Your record, behind the three numbers on your page (docs/design-round/settings-one-door.md, look-couch-spec.md): how many you've won of how many,
+// and how you usually finish, said first since that's what people come for; then every game you've finished by season, the ones you're in, you
+// against each of them with the games behind each score, and where your Couch points came from. All of it is the couch's own read, up to where
+// you've watched (couch-hub.ts): nothing here can give a result away.
 
 type Game = CouchHub["games"][number];
 
-const place = (rank: string | null) => (!rank ? "–" : rank.startsWith("T") ? rank : ordinal(Number(rank)));
 const isFirst = (g: Game) => /^T?1$/.test(g.rank ?? "");
 
+/** Your place in a game: its number, never a "T2" (a tie is said beside it). Won in green. */
 function Place({ rank, won }: { rank: string | null; won?: boolean }) {
-  return <span className={`type-num text-num italic leading-none ${won ? "text-accent-2" : ""}`}>{place(rank)}</span>;
+  const at = rank ? Number(rank.replace("T", "")) : null;
+  // ("11th" is wider than the row's first column at the size "7th" is.)
+  return <span className={`type-num ${at && at > 9 ? "text-num-row" : "text-num"} ${won ? "text-good" : ""}`}>{at ? ordinal(at) : "–"}</span>;
 }
 
 /** A game: your place, its name, out of how many and (away from its season's own heading) whose season, your points. */
 function GameRow({ g, season }: { g: Game; season?: boolean }) {
-  const line = [season ? g.label : null, g.of > 1 ? `${g.of} playing` : "Just you"].filter(Boolean).join(" · ");
-  return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} line={line} value={g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null} href={paths.gamePage(g.seasonId, g.leagueId)} />;
+  const line = [season ? g.label : null, g.rank?.startsWith("T") ? "Tied" : null, g.of > 1 ? `${g.of} people` : "Just you"].filter(Boolean).join(" · ");
+  // A game won head to head is decided by who beat whom, so that's its number; a pool by the run.
+  const value = g.run ? `${g.run} right in a row` : g.record ? `Won ${g.record.wins}, lost ${g.record.losses}` : g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null;
+  return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} line={line} value={value} href={paths.gamePage(g.seasonId, g.leagueId)} />;
 }
 
 export function RecordPage({ page, hub, me }: { page: Page; hub: CouchHub | undefined; me: string }) {
   return (
     <YouPage page={page} title="Your record">
-      {!hub ? <div aria-busy className="h-60 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" /> : <Record hub={hub} me={me} />}
+      {hub ? <Record hub={hub} me={me} /> : <div aria-busy className="h-60 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />}
     </YouPage>
   );
 }
 
 function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const y = hub.you;
-  const done = hub.games.filter((g) => g.ended && g.rank);
-  const wins = done.filter(isFirst);
+  // Played on your own there's no place to have, and it's still a game you finished.
+  const done = hub.games.filter((g) => g.ended && (g.rank || g.of < 2));
   const on = hub.games.filter((g) => !g.ended);
-  // By season, in the order the couch's games come (newest first).
-  const seasons = [...new Set(done.map((g) => g.label))].map((label) => ({ label, games: done.filter((g) => g.label === label) }));
+  const played = hub.played ?? [];
+  // By season, the newest first, as the couch's own games are (couch-standings.ts playedOf); one that isn't among those (played alone, together) after them.
+  const at = (label: string) => ((i) => (i < 0 ? played.length : i))(played.findIndex((g) => g.label === label));
+  const seasons = [...new Set(done.map((g) => g.label))].sort((a, b) => at(a) - at(b)).map((label) => ({ label, games: done.filter((g) => g.label === label) }));
+  const wins = winsOf(played, (hub.rankings?.all ?? []).map((r) => ({ userId: r.userId, name: r.name })));
+  const mine = wins.find((w) => w.userId === me);
+  const best = wins.filter((w) => w.place === 1 && w.won > 0);
   const row = (hub.rankings?.year ?? hub.rankings?.all)?.find((r) => r.userId === me);
-  const groups = POINT_GROUPS.map(({ group, name }) => ({ name, points: (row?.byKind ?? []).filter((k) => COUCH_POINTS.find((p) => p.kind === k.kind)?.group === group).reduce((n, k) => n + k.points, 0) })).filter((g) => g.points > 0);
-  const h2h = hub.rankings?.h2h ?? [];
+  const against = againstEach(played, (hub.rankings?.all ?? []).map((r) => ({ userId: r.userId, name: r.name })), me);
+  const lead = whoLeads(best, me);
+  const head = !mine?.of ? (done.length ? `${done.length} ${done.length === 1 ? "game" : "games"} finished` : on.length ? "Nothing finished yet" : "No games yet") : mine.won ? `You’ve won ${mine.won} of ${mine.of} ${mine.of === 1 ? "game" : "games"}` : `${mine.of} ${mine.of === 1 ? "game" : "games"}, none won yet`;
+  const usual = usualWords(mine);
+  const comes = !usual ? null : usual.startsWith("usually") ? `You usually finish ${usual.slice(8)}.` : usual.startsWith("came") ? `You ${usual}.` : `You finish ${usual}.`;
+  const line = !mine?.of
+    ? done.length
+      ? "All on your own. Finish one with a friend and who won is kept here."
+      : on.length
+      ? "What you win stays here, every season after."
+      : "Join a game, and how you did in it stays here."
+    : [comes, best.length && !lead.you ? `${lead.who} ${lead.many ? "have" : "has"} won the most, ${best[0].won}.` : null].filter(Boolean).join(" ");
   return (
     <>
-      {/* No wins is already the 0 on your page: said again only where there'd be nothing else to say. */}
-      {(wins.length > 0 || !hub.games.length) && (
-      <section data-record-wins={wins.length}>
-        <Rows data="wins">
-          {wins.length ? (
-            wins.map((g) => <ValueRow key={g.leagueId} data={`win-${g.leagueId}`} mark={<Trophy className="size-[22px] text-accent-2" aria-hidden />} title={`You won ${g.name || g.gameName}`} value={g.label} href={paths.gamePage(g.seasonId, g.leagueId)} />)
-          ) : (
-            <FactRow data="no-wins" icon={Trophy} title="No wins yet" value={y.bestFinish ? `Best: ${place(y.bestFinish.rank)}` : null} />
-          )}
-        </Rows>
-      </section>
-      )}
-
+      {/* (The page's own gutter is the panels': the sentence and the table bring theirs.) */}
+      <div className="-mx-4 -mb-2">
+        <Said data="record" line={line}>
+          {head}
+        </Said>
+      </div>
       {seasons.map((s) => (
         <section key={s.label} data-record-season={s.label}>
           <RowsHead>{s.label}</RowsHead>
@@ -85,38 +97,20 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
         </section>
       )}
 
-      {h2h.length > 0 && (
-        <section>
-          <RowsHead>You against each of them{on.length ? ", so far" : ""}</RowsHead>
-          <Rows data="h2h">
-            {h2h.map((h) => (
-              <FactRow
-                key={h.userId}
-                data={`h2h-${h.userId}`}
-                mark={<Avatar id={h.userId} name={h.name} size={32} />}
-                title={h.name}
-                value={`${h.won}–${h.lost}${h.tied ? `–${h.tied}` : ""} in ${h.games} ${h.games === 1 ? "game" : "games"}`}
-              />
-            ))}
-          </Rows>
+      {against.rows.length > 0 && (
+        <section data-record-h2h>
+          <PeopleTable data="h2h" title="You and each of them" className="-mx-4" head={AGAINST_HEAD} rows={againstRows(against, (h) => <Between played={played} me={me} them={h.userId} name={h.name} />)} />
         </section>
       )}
 
       {row && (
-        <section>
-          <RowsHead>Couch points{hub.rankings?.year ? " this year" : ""}, for joining in</RowsHead>
-          <Rows data="points">
-            <FactRow data="points-all" mark={<Place rank={row.rank} />} title="On the couch" value={`${row.total} points`} />
-            {groups.map((g) => (
-              <div key={g.name} className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 text-body-small" data-points-from={g.name}>
-                <span className="w-[108px] flex-none truncate text-muted-foreground">{g.name}</span>
-                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-secondary">
-                  <i className="block h-full rounded-full bg-muted-foreground" style={{ width: `${(g.points / Math.max(...groups.map((x) => x.points))) * 100}%` }} />
-                </span>
-                <b className="type-num w-8 flex-none text-right text-num">{g.points}</b>
-              </div>
-            ))}
-          </Rows>
+        <section data-record-points={row.total}>
+          <RowsHead>
+            {row.total} points{hub.rankings?.year ? " this year" : ""}, for joining in
+          </RowsHead>
+          <div className="rounded-[6px] bg-card">
+            <PointsFrom row={row} />
+          </div>
         </section>
       )}
 

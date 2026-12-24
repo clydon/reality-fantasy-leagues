@@ -230,19 +230,19 @@ const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringi
 
     // ---- the hub's By the numbers ----
     await page.goto(`${BASE}/home?page=numbers`, { waitUntil: "networkidle" });
-    await page.locator("[data-numbers-row]").first().waitFor({ timeout: 20_000 });
-    check((await page.locator("[data-stat-deck] button").count()) >= 1 && (await page.locator("[role=dialog] [data-accolade]").count()) >= 1, "By the numbers: stat cards and the couch's accolades");
+    await page.locator("[data-numbers-tile]").first().waitFor({ timeout: 20_000 });
+    check((await page.locator("[data-numbers-tile]").count()) >= 1 && (await page.locator("[role=dialog] [data-accolade-row]").count()) >= 1, "By the numbers: who leads a stat, and the couch's own");
     await fits("By the numbers");
     await shot("hub-numbers");
-    const row = page.locator(`[data-numbers-show="${sid}"] [data-numbers-row]`).first();
-    const rowStat = await row.getAttribute("data-numbers-row");
+    const row = page.locator(`[data-numbers-show="${sid}"] [data-numbers-tile]`).first();
+    const rowStat = await row.getAttribute("data-numbers-tile");
     await row.click();
     await pageOf("stat");
     await page.waitForTimeout(500);
-    check((await page.locator("[data-stat-page]").getAttribute("data-stat-page")) === rowStat && /By the numbers/.test(await page.locator("[data-back]").innerText()), "a row opens that show's stat, and Back says By the numbers", page.url());
+    check((await page.locator("[data-stat-page]").getAttribute("data-stat-page")) === rowStat && /By the numbers/.test(await page.locator("[data-back]").innerText()), "a face opens that show's stat, and Back says By the numbers", page.url());
     await shot("hub-stat");
     await page.locator("[data-back]").click();
-    await page.locator("[data-numbers-row]").first().waitFor({ timeout: 20_000 });
+    await page.locator("[data-numbers-tile]").first().waitFor({ timeout: 20_000 });
     check(new URL(page.url()).searchParams.get("page") === "numbers", "and goes there");
 
     // ---- sam's nights, riley's Traitors ----

@@ -2098,7 +2098,7 @@ export function useTourSeen() {
 export type { Note, ShowNotify } from "@/lib/server/notify-prefs";
 
 export function useNotes(enabled: boolean) {
-  return useQuery({ queryKey: ["new-design", "notes"], queryFn: () => get<{ notes: Note[]; readAt: string | null }>("/api/me/notifications"), enabled, staleTime: 0 });
+  return useQuery({ queryKey: ["new-design", "notes"], queryFn: () => get<{ notes: Note[]; readAt: string | null; asOf?: string }>("/api/me/notifications"), enabled, staleTime: 0 });
 }
 
 export function useShowNotify(seasonId: string, enabled: boolean) {
@@ -2106,18 +2106,21 @@ export function useShowNotify(seasonId: string, enabled: boolean) {
 }
 
 export const notesApi = {
-  /** You've looked: the bell's count starts again. */
-  read: () => post<{ ok: true }>("/api/me/notifications", { read: true }),
+  /** You've looked, as far as the list you looked at (`asOf`): the bell's count starts again. */
+  read: (asOf?: string) => post<{ ok: true }>("/api/me/notifications", { read: true, asOf }),
   /** One of a show's moments on or off for that show alone. */
   show: (seasonId: string, moment: MomentId, on: boolean) => sendJson<ShowNotify>(`/api/seasons/${seasonId}/notifications`, "PUT", { moment, on }),
 };
 
-/** After opening the bell: its count on the home read goes (the home reads again in the background). */
+/** After looking at the bell: its count on the home read is what's left (the home reads again in the background). */
 export function useAfterNotesRead() {
   const qc = useQueryClient();
-  return useCallback(() => {
-    qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, notes: { unread: 0 } } : h));
-  }, [qc]);
+  return useCallback(
+    (left = 0) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, notes: { unread: left } } : h));
+    },
+    [qc]
+  );
 }
 
 // ---- the way in (step 9 part 2; way-in.ts): first run's catalog, open signed out, and saving its shows ----
@@ -2400,6 +2403,8 @@ export function usePool(seasonId: string, enabled = true) {
 
 export const solo = {
   join: (seasonId: string) => post<{ leagueId: string; start: number }>(`/api/seasons/${seasonId}/pool`, { action: "join" }),
+  /** Yours, just joined: read on its own, so a face tapped before joining can be its first pick (show/solo.tsx). */
+  read: (seasonId: string) => getOne<PoolInfo>(`/api/seasons/${seasonId}/pool`),
   leave: (seasonId: string) => post<{ left: true }>(`/api/seasons/${seasonId}/pool`, { action: "leave" }),
   /** Who goes home? for the open episode; null takes it back. */
   call: (seasonId: string, castawayId: string | null) => post<{ call: string | null }>(`/api/seasons/${seasonId}/pool`, { action: "call", castawayId }),

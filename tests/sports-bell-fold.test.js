@@ -34,7 +34,7 @@ test("held: every notice about one matchup is one row, opening the matchup", () 
   const draft = { ...gameEndPush({ game: "Bills at Chiefs", which: "A draft", standing: "You won" }).held, link: "/d", unread: false, on: ON, held: true };
   const other = { title: "New league members", body: "Sam joined", link: "/x", unread: false };
   const rows = foldNotes([held[0], other, ...held.slice(1), draft]);
-  assert.deepEqual(rows.map((r) => [r.title, r.body, r.link, r.folded]), [["Bills at Chiefs is over", "5 results hidden", ON.link, 5], ["New league members", "Sam joined", "/x", undefined]]);
+  assert.deepEqual(rows.map((r) => [r.title, r.body, r.link, r.folded]), [["Bills at Chiefs is over", "Your 5 results are hidden", ON.link, 5], ["New league members", "Sam joined", "/x", undefined]]);
   assert.equal(rows[0].unread, true);
 });
 
@@ -60,7 +60,7 @@ test("the phone buzzes once for a matchup's finals: the first in the folded word
   assert.deepEqual(seer.map((m) => [m.push ?? null, !!m.bellOnly]), [[{ title: "Bills at Chiefs: 2 of 4 right", body: "Right on Mahomes #15 and Bills to win", next: ON.link }, false], [null, true], [null, true], [null, true]]);
   const holder = PICKS.map(([w, p]) => msg(w, p, false));
   foldPushes(holder, "football/nfl");
-  assert.deepEqual(holder[0].push, { title: "Bills at Chiefs is over", body: "4 results hidden", next: ON.link });
+  assert.deepEqual(holder[0].push, { title: "Bills at Chiefs is over", body: "Your 4 results are hidden", next: ON.link });
   // One alone is pushed as it was, and a week of several games is never a matchup's.
   const one = [msg(...PICKS[0], true)];
   foldPushes(one, "football/nfl");

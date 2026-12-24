@@ -193,7 +193,7 @@ const lockWords2 = (v: string, ep: string, picks: boolean) =>
   ({ game: "Each player's game", daily: "Each day's first game", weekly: `The ${ep}'s first game`, start: picks ? "At each game's start" : `As each ${ep} starts` })[v] ?? v;
 
 /** When moves lock (e-stats, e-cats, e-week): the catalog's `lock` change as a row with its value, its ways opening in place. */
-export function LockRow({ gm, spec, pg, onSpec, label, open, onToggle, ep, picks = false }: { gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void; label: string; open: boolean; onToggle: () => void; ep: string; picks?: boolean }) {
+export function LockRow({ gm, spec, pg, onSpec, label, open, onToggle, ep, picks = false, mark }: { mark?: ReactNode;  gm: GM; spec: Spec; pg: PG; onSpec: (s: Spec) => void; label: string; open: boolean; onToggle: () => void; ep: string; picks?: boolean }) {
   const c = gm.changeStates(spec, "details", pg).find((x) => x.id === "lock");
   const k = c?.controls.find((x) => x.id === "closes");
   const opts = ((k?.options ?? []) as unknown as [string, string, string?][]).map(([v]) => v);
@@ -201,7 +201,7 @@ export function LockRow({ gm, spec, pg, onSpec, label, open, onToggle, ep, picks
   const value = String(k.value ?? "start");
   return (
     <>
-      <Row data="lock" label={label} value={lockWords2(value, ep, picks)} open={open} onClick={onToggle} />
+      <Row data="lock" mark={mark} label={label} value={lockWords2(value, ep, picks)} open={open} onClick={onToggle} />
       {open && (
         <Opened data="lock">
           <Seg label={label} data="lock" value={value} cols={opts.length > 2 ? 2 : opts.length} onPick={(v) => onSpec(gm.setControl(spec, "lock", "closes", v, pg))} options={opts.map((v) => [v, lockWords2(v, ep, picks)] as [string, string])} />

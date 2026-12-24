@@ -78,7 +78,7 @@ async function main() {
       check(!(await wide(p)), "alex · the list fits the screen");
       await p.locator(`[data-settings-row="${L.lineup}"]`).click();
       await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 20000 });
-      check((await p.locator("[data-game-settings] [data-gallery-title]").count()) === 1, "alex · the game's page opens on its title card");
+      check(/Lineup League/i.test(await p.locator(".scp-top").last().innerText()), "alex · the page says whose game it is, over the show's picture", await p.locator(".scp-top").last().innerText().catch(() => ""));
       check((await p.locator("[data-game-settings] [data-settings-lock]").count()) === 1, "alex · this episode's lock, first");
       const lines = await p.locator("[data-game-settings] [data-setting-line]").count();
       check(lines >= 5, `alex · the rules as lines (${lines})`);
@@ -89,10 +89,10 @@ async function main() {
       check((await p.locator('[data-setting-line="pace"] [data-settings="pace"]').count()) === 0, "alex · one line open at a time");
       // Round 3a's new parts of the page.
       const page = p.locator(`[data-game-settings="${L.lineup}"]`);
-      check((await p.getByText("Manage this game", { exact: true }).count()) >= 1, "alex · the page is titled Manage this game");
+      check(/Manage this game/.test(await p.locator(".scp-top").last().innerText()), "alex · by the game's name, and under it Manage this game");
       await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).nth(3).waitFor({ timeout: 10000 }).catch(() => {});
       check((await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).count()) === 4, "alex · Who's playing: the game's four people");
-      check((await page.locator("[data-freeze] [data-setting=freeze]").count()) === 1 && !(await page.locator("[data-freeze] [data-setting=freeze]").isDisabled()), "alex · Freeze rules and joining, his to switch");
+      check((await page.locator("[data-freeze] [data-setting=freeze]").count()) === 1 && !(await page.locator("[data-freeze] [data-setting=freeze]").isDisabled()), "alex · Freeze the rules, his to switch");
       check((await page.locator('[data-setting-line="rulebook"] a, [data-setting-line="changes"] a').count()) === 2, "alex · the rulebook and Recent changes, as links");
       check(/Fixed: the draft has started/.test((await page.locator('[data-setting-line="team"]').innerText().catch(() => "")) || "") || (await page.locator('[data-setting-line="team"]').count()) === 0, "alex · Team size, fixed once the draft has started");
       // Rename (A13): the Commissioner's, with the toast's Undo.
@@ -135,7 +135,7 @@ async function main() {
     });
     await as("riley", `/show/${S}/backstage/settings?page=game-settings&game=${L.lineup}`, async (p) => {
       await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 45000 });
-      check(/You help run this game/.test(await p.locator("[data-game-settings] [data-gallery-about]").innerText()), "riley · the title card says she helps run it (a Helper), once");
+      check(/You help run it/.test(await p.locator("[data-manage-helper]").innerText()), "riley · the top says she helps run it (a Helper), and whose the rest is, once");
       check((await p.locator("[data-game-settings] [data-setting-line]:not([data-setting-line=waivers]) button").count()) === 0, "riley · the rules have nothing to open but the waivers");
       await p.locator("[data-setting-line=waivers] > button").click();
       await p.locator("[data-waiver-rule]").waitFor({ timeout: 20000 });
@@ -147,18 +147,18 @@ async function main() {
       check((await p.locator('[data-game-settings] [data-setting-line="rename"]').count()) === 0, "riley · no rename (the Commissioner's)");
       // A Helper reads Freeze as a value (no switch to tap), saying whose it is.
       const freeze = p.locator("[data-game-settings] [data-freeze]");
-      check((await freeze.locator("[data-setting=freeze]:not([disabled])").count()) === 0 && /Freeze rules and joining/i.test(await freeze.innerText()), "riley · Freeze rules and joining isn't hers to switch", await freeze.innerText().catch(() => ""));
+      check((await freeze.locator("[data-setting=freeze]:not([disabled])").count()) === 0 && /Freeze the rules/i.test(await freeze.innerText()), "riley · Freeze the rules isn't hers to switch", await freeze.innerText().catch(() => ""));
     });
     await as("alex", `/show/${S}/backstage/settings?page=game-settings&game=${L.outlast}`, async (p) => {
       await p.locator(`[data-game-settings="${L.outlast}"] [data-job=waivers]`).waitFor({ timeout: 45000 });
-      check(/have picks in/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many picks are in");
+      check(/still (?:has|have) .+ to replace|replaced|Nobody has anybody/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many are still to choose");
       await p.locator("[data-job=waivers] [data-job-toggle]").click();
       await p.locator("[data-waiver-week]").waitFor({ timeout: 10000 });
       check((await p.locator("[data-waiver-week] [data-claim]").count()) >= 2 && (await p.locator("[data-waiver-week] [data-bs-run]").count()) === 1, "alex · it opens in place: who's picked and Run now");
       check((await p.locator("[data-waiver-week] [data-claim-for-open]").count()) >= 1, "alex · Pick for them beside someone with no picks in");
       check(!(await wide(p)), "alex · the week fits the screen");
       const value = await p.locator("[data-setting-line=waivers] > button").innerText();
-      check(/every \d+ episodes|a window every episode|you open windows/.test(value), "alex · Replacing people who leave says how windows come", value.replace(/\n/g, " | "));
+      check(/Pick a new one|If you need one|At set times|None/.test(value), "alex · When one goes home says how it's set, in two or three words", value.replace(/\n/g, " | "));
       await p.locator("[data-setting-line=waivers] > button").click();
       await p.locator("[data-waiver-rule] [data-bs-feel-sheet]").waitFor({ timeout: 10000 });
       check((await p.locator("[data-waiver-rule] [data-feel]").count()) === 3, "alex · it opens in place to the three feels");
@@ -174,12 +174,12 @@ async function main() {
     await as("alex", `/show/${busy.seasonId}/backstage/settings`, async (p) => {
       await p.locator("[data-settings-list]").waitFor({ timeout: 45000 });
       check((await p.locator('[data-settings-fold^="ep-"]').count()) === 1 && (await p.locator('[data-settings-fold="done"]').count()) === 1, "busy · Episode 20's games and the finished folded");
-      check((await p.locator("[data-settings-list] > section:first-child [data-settings-row]").count()) === 3, "busy · Running: the three season games");
+      check((await p.locator("[data-settings-list] > [data-rows=running] [data-settings-row]").count()) === 3, "busy · Running: the three season games");
       await p.locator('[data-settings-fold="done"] button').first().click();
       await p.locator("[data-archive-all]").waitFor({ timeout: 20000 });
-      check(/Archive all 57/.test(await p.locator("[data-archive-all]").innerText()), "busy · Archive all 57");
+      check(/Put all 57 away/.test(await p.locator("[data-archive-all]").innerText()), "busy · Put all 57 away");
       await p.locator("[data-archive-all]").click();
-      await p.getByText(/Archived 57 finished games/).first().waitFor({ timeout: 30000 });
+      await p.getByText(/Put away 57 finished games/).first().waitFor({ timeout: 30000 });
       const archived = async () => (await pool.query("SELECT count(*)::int AS n FROM leagues WHERE slug LIKE 'zt-nd-short-%' AND (state->'settings'->>'archivedAt') IS NOT NULL")).rows[0].n;
       check((await archived()) === 57, "busy · every finished game archived, at once");
       await undo(p);
