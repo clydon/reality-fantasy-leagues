@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { m } from "@/components/motion";
+import { m } from "@/new/ui/motion";
 import { aired, first, names, nth, type Lab } from "./data";
 import { Photo, Tag } from "./parts";
 import { EASE, STEP, T, useLook } from "./motion";

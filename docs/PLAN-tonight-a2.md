@@ -2,7 +2,7 @@
 
 Approved by the user on 2026-12-21, about 2:20 PM, through the main session: "yes, build A 2.0 with those five fixes." The design, its
 check and its story are docs/design-round/tonight-a2/ (README.md first; story https://claude.ai/artifact/EDjzCVUNCah5L4cXdVSPaa). The
-lab that proved it stays at `src/new/dev/tonight-lab/` (`?d=A2`), dev only. This plan builds it as the real Tonight and the Games
+lab that proved it (`src/new/dev/tonight-lab/`, `?d=A2`) went on 2026-12-23, with this live: git has it. This plan builds it as the real Tonight and the Games
 tab's one card a game, on branch `tonight-motion` in C:\Users\conor\rfl-reddit, over several sessions, each part committed and
 handed off. It's part of release 2 (memory: redesign release plan), so nothing here is released by these sessions.
 

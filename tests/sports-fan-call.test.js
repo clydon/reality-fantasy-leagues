@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { CALL_SPEC, pickedKindOf, backingOf, callsRecord, couchOnCalls, callTicks, record3Words, verdictOf } = jiti("../src/lib/sports/fan-call.ts");
-const { RIVALRY_SPEC, isRivalrySpec } = jiti("../src/lib/sports/rivalry.ts");
+const { RIVALRY_SPEC } = jiti("../src/lib/sports/rivalry.ts");
 const Spec = require("../src/lib/game/game-spec/index.js");
 
 const G = "giants";
@@ -20,9 +20,7 @@ test("the call's spec is a valid one-question game with public picks, and isn't 
   const problems = Spec.specProblems(spec, { sport: { league: "football/nfl" } }).filter((x) => /shown/.test(x.path ?? "") || /shown/i.test(x.problem));
   assert.deepEqual(problems, []);
   assert.equal(pickedKindOf(spec), "call");
-  assert.equal(isRivalrySpec(spec), false);
   assert.equal(pickedKindOf(RIVALRY_SPEC), "rivalry");
-  assert.equal(isRivalrySpec(RIVALRY_SPEC), true);
   assert.equal(pickedKindOf({ ask: [{ id: "winner", answer: "side" }] }), null);
 });
 

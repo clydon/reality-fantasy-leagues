@@ -1,19 +1,17 @@
-// Notifications by moment (docs/PLAN-new-design.md step 15 part 2): the moments over classic's notification types
+// Notifications by moment (docs/PLAN-new-design.md step 15 part 2): the moments over the notification types
 // (src/lib/moments.js), and push-core.js's one sender: words worked out per reader, the bell kept for everyone whatever their
-// switches say (once per key), the push only where the reader's switches let it, opening the design the reader is on, and the
-// new design's own moments never pushed to someone on classic. Run with `npm test`.
+// switches say (once per key), and the push only where the reader's switches let it. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const M = require("../src/lib/moments.js");
 const core = require("../src/lib/server/push-core.js");
 
 test("every notification type belongs to exactly one moment, or is retired; every moment's types exist", () => {
-  const ids = core.NOTIFICATION_TYPES.map((t) => t.id);
+  const ids = [...core.TYPE_IDS];
   for (const id of ids) assert.ok(M.momentOf(id) || M.RETIRED.has(id), `${id} has a moment`);
   const all = M.MOMENTS.flatMap((m) => m.types);
   assert.equal(new Set(all).size, all.length, "no type in two moments");
   assert.deepEqual([...all, ...M.RETIRED].sort(), [...ids].sort());
-  for (const t of M.NEW_ONLY) assert.ok(ids.includes(t));
 });
 
 test("a moment is on only while every one of its types is (settings Round 1); invites always; Couch chat's three choices", () => {
@@ -87,19 +85,18 @@ function withFakeWebPush(fn) {
 }
 
 const readers = [
-  { user_id: "alex", ui: "new", tz: "America/Los_Angeles", disabled: {}, chat: null, show_off: null },
-  { user_id: "riley", ui: "classic", tz: null, disabled: {}, chat: "all", show_off: null },
-  { user_id: "sam", ui: "new", tz: null, disabled: { episodeResults: true }, chat: null, show_off: ["early"] },
+  { user_id: "alex", tz: "America/Los_Angeles", disabled: {}, chat: null, show_off: null },
+  { user_id: "riley", tz: null, disabled: {}, chat: "all", show_off: null },
+  { user_id: "sam", tz: null, disabled: { episodeResults: true }, chat: null, show_off: ["early"] },
 ];
 
-test("words per reader, the design each is on, the bell for everyone, the push only where the switches let it", () =>
+test("words per reader, the page it opens, the bell for everyone, the push only where the switches let it", () =>
   withFakeWebPush(async (sent) => {
     const pool = fakePool(readers);
     const seen = { alex: 6, riley: 4, sam: 6 };
     const r = await core.sendPush(pool, ["alex", "riley", "sam"], "episodeResults", (reader) => ({
       title: seen[reader.userId] >= 6 ? "Episode 6: Cristian Chavez went home" : "Episode 6 results are in",
       body: reader.tz || "season zone",
-      url: "/episodes?league=L",
       next: "/show/S/tonight",
       key: "results:S:6",
       spoils: seen[reader.userId] >= 6 ? 6 : null,
@@ -107,8 +104,7 @@ test("words per reader, the design each is on, the bell for everyone, the push o
     assert.equal(r.kept, 3, "everyone's bell keeps it");
     assert.equal(r.sent, 2, "sam has early results off (and off for this show): no push");
     const byUser = Object.fromEntries(sent.map((s) => [s.endpoint.split("/").pop(), s]));
-    assert.equal(byUser.alex.url, "/show/S/tonight", "the new design's page for alex");
-    assert.equal(byUser.riley.url, "/episodes?league=L", "classic's for riley");
+    assert.equal(byUser.alex.url, "/show/S/tonight", "it opens the page it's about");
     assert.equal(byUser.alex.body, "America/Los_Angeles", "a reader's own zone reaches the words");
     assert.equal(byUser.riley.title, "Episode 6 results are in", "the guard's words for someone behind");
     assert.equal(pool.kept.find((k) => k.userId === "alex").spoils, 6);
@@ -117,12 +113,12 @@ test("words per reader, the design each is on, the bell for everyone, the push o
     assert.deepEqual([again.kept, again.sent], [0, 0], "a key someone has already: not kept, not pushed again");
   }));
 
-test("the new design's own moments reach classic readers' bells, never their phones; chat is never kept", () =>
+test("a poll reaches every bell and phone; chat is never kept", () =>
   withFakeWebPush(async (sent) => {
     const pool = fakePool(readers);
     const r = await core.sendPush(pool, ["alex", "riley"], "poll", { title: "riley started a poll", body: "b", next: "/show/S/tonight", key: "poll:1" });
     assert.equal(r.kept, 2);
-    assert.deepEqual(sent.map((s) => s.endpoint.split("/").pop()), ["alex"]);
+    assert.deepEqual(sent.map((s) => s.endpoint.split("/").pop()).sort(), ["alex", "riley"]);
     const chat = await core.sendPush(pool, ["alex"], "chat", { title: "t", body: "b", next: "/show/S/chat" });
     assert.deepEqual([chat.kept, chat.sent], [0, 1]);
     const nobody = await core.sendPush(pool, ["alex", "riley"], "reminder", (reader) => (reader.userId === "alex" ? null : { title: "t", body: "b" }));

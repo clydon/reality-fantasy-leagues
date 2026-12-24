@@ -10,15 +10,11 @@ import { FitLine } from "../../ui/fit-line";
 import { ShowArt } from "../../ui/show-bar";
 import { useShowColour } from "../../tune-in";
 import { colourField } from "../../sports/team-field";
-import { MovesStrip } from "../../show/strip";
 import { useOpenWatch } from "../../show/watch-along";
 import { useOpenReveal } from "../../show/reveal";
 import { openWhere, type ShowData } from "../../screens/show-space";
-import { Avatar } from "../../ui/bars";
-import { useMe } from "../../session";
-import { first, nth, type Lab } from "./data";
-import { EASE, Enter, Roll, Settle, T, useLook } from "./motion";
-import { m } from "@/components/motion";
+import type { Lab } from "./data";
+import { Roll, Settle, useLook } from "./motion";
 
 /** The show's colour, as its field (rest) and lit: the show owns its art as a team owns its half (DESIGN.md, Prime Time). */
 export function useShowField(show: ShowData) {
@@ -88,18 +84,6 @@ export function GlassBar({ right, title, back, menu }: { right?: ReactNode; titl
   );
 }
 
-/** What's yours to do now: the app's own strip (strip.tsx), unchanged. The quick actions stay on Tonight (the user, 2026-12-21). */
-export function Due({ show }: { show: ShowData }) {
-  // The move arriving with the first answer (motion.tsx): it drops the last few pixels into place, short and direct, but it's
-  // never invisible: seen and tappable from the first frame (the critique: a reflex tap must land on something you can see). Once.
-  const { look } = useLook();
-  return (
-    <m.div initial={look === "news" ? { y: -10 } : false} animate={{ y: 0 }} transition={{ duration: T.standard, delay: 0.12, ease: EASE }}>
-      <MovesStrip show={show} tab="tonight" night />
-    </m.div>
-  );
-}
-
 /**
  * A castaway's photo: 2px corners, their tribe's colour as a 3px edge along its foot (DESIGN.md, Cast photos), greyed once they've
  * left. `mark` lays a tag over its top (the episode's news: "Out", "Immune").
@@ -123,21 +107,6 @@ export function Photo({ c, size, className = "", mark, gone, style }: { c: { nam
 export function Tag({ tone = "quiet", children, className = "" }: { tone?: "live" | "good" | "quiet" | "ink"; children: ReactNode; className?: string }) {
   const tones = { live: "bg-live text-live-foreground", good: "bg-good text-good-foreground", quiet: "bg-quiet-tag text-quiet-tag-foreground", ink: "bg-foreground text-background" };
   return <span className={`type-kicker inline-flex items-center py-[3px] pl-1.5 pr-3 [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)] ${tones[tone]} ${className}`}>{children}</span>;
-}
-
-/** Who left in an episode: the show's own Out plate, larger (a lower third: photo, the red tag, their name and how). */
-export function OutPlate({ c, onOpen, big, narrow }: { c: NonNullable<Lab["last"]>["out"] extends (infer T)[] | undefined ? T : never; onOpen?: () => void; big?: boolean; narrow?: boolean }) {
-  return (
-    <button type="button" onClick={onOpen} className={`nd-press flex w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate ${big ? "min-h-[84px]" : "min-h-[64px]"}`}>
-      <Photo c={c} className={`flex-none ${big ? "w-[84px]" : "w-16"}`} gone={false} />
-      <span className="type-caption -mr-[13px] flex items-center bg-live py-0 pl-3 pr-[22px] text-sm tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">Out</span>
-      <span className="flex min-w-0 flex-1 flex-col justify-center py-2 pl-5 pr-1">
-        <b className={`type-caption name-gap leading-none ${narrow ? "text-num" : "text-headline-card"}`}>{c.name}</b>
-        <small className="mt-1 block text-detail text-plate-muted">{[c.method, c.place ? `finished ${nth(c.place)}` : null].filter(Boolean).join(" · ")}</small>
-      </span>
-      <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
-    </button>
-  );
 }
 
 /** Watch along before airtime: a quiet row (the yellow is the strip's; Watch along takes it only while the episode's on). */
@@ -189,35 +158,6 @@ export function MarkDoor({ show, className = "", children }: { show: ShowData; c
   );
 }
 
-/** The couch in one line: their faces where they are, and who's with you (C under its cover; B and D under the answer: the critique,
- *  2026-12-21 v2, "where the couch is" belongs right under "what you've watched"). */
-export function CouchLine({ show, lab, className = "" }: { show: ShowData; lab: Lab; className?: string }) {
-  const me = useMe();
-  const mine = show.seenThrough ?? 0;
-  const people = (show.people ?? []).filter((p) => p.userId !== me.id && (p.watching || p.playing.length));
-  if (!people.length) return null;
-  const level = people.filter((p) => (p.seen ?? 0) >= mine);
-  const behind = people.filter((p) => (p.seen ?? 0) < mine);
-  const done = lab.stage === "complete";
-  return (
-    <div className={`flex items-center gap-2.5 px-4 pb-1 pt-3 ${className}`}>
-      <span className="flex flex-none">
-        {/* The couch sliding in beside you, one face a beat (a micro cascade). */}
-        {people.map((p, i) => (
-          <Enter as="span" key={p.userId} delay={0.5 + i * 0.04} x={-8} className={`relative rounded-[3px] shadow-[0_0_0_2px_var(--background)] ${i ? "-ml-1.5" : ""}`} style={{ zIndex: people.length - i }}>
-            <span className={`block ${(p.seen ?? 0) < mine ? "opacity-50" : ""}`}>
-              <Avatar id={p.userId} name={p.name} size={24} />
-            </span>
-          </Enter>
-        ))}
-      </span>
-      <Enter as="span" delay={0.62} className="min-w-0 type-small text-muted-foreground">
-        {[level.length ? `${level.map((p) => first(p.name)).join(", ")} ${done ? "saw the finale" : `with you on ${mine}`}` : null, behind.length ? `${behind.map((p) => first(p.name)).join(", ")} behind` : null].filter(Boolean).join(" · ")}
-      </Enter>
-    </div>
-  );
-}
-
 /** "You've watched Episode 8" with its number rolling up from your last look's (motion.tsx Roll): the answer says you moved. */
 export function RollWords({ text, delay = 0, lh }: { text: string; delay?: number; lh?: number }) {
   const { priorMark } = useLook();
@@ -240,6 +180,3 @@ export function Head({ children, aside, className = "" }: { children: ReactNode;
     </div>
   );
 }
-
-/** First names under faces, the way a name sits under a face (13px, 600). */
-export const Name = ({ c, className = "" }: { c: { name: string }; className?: string }) => <span className={`block truncate text-detail font-semibold ${className}`}>{first(c.name)}</span>;

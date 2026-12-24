@@ -6,7 +6,6 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
-const { scoringGroups } = jiti("../src/lib/game/scoring-groups.ts");
 const { actionItems } = require("../src/lib/game/action-items.js");
 const S = require("../src/lib/game/state-logic.js");
 
@@ -29,7 +28,6 @@ for (const type of TYPES) {
       for (const p of s.players) actionItems(s, p.id);
       S.SpoilerLogic.viewThrough(s, Math.max(0, cursor - 1));
       S.computeScores(S.SpoilerLogic.viewThrough(s, 0));
-      assert.ok(scoringGroups(s).length > 0);
     }
   });
 }

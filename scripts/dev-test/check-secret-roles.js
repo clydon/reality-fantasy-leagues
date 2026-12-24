@@ -26,6 +26,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -123,14 +124,14 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
         `  the roles route as ${who}: ${holds ? `a Traitor, ${whoOf(mate)} their mate, ${pts} points so far (seen through ${marks[who]})` : "nothing of anyone's"}`, JSON.stringify(r));
     }
     // Dealt: the roles stay as they were dealt (state.secretRolesDealt, the server's stamp, says only that).
-    const marked = (await as.riley.call("GET", `/api/leagues/${L}/state`)).body?.state;
+    const marked = (await Ways.look(as.riley, L)).body?.state;
     const change = await setGame({ score: { by: "place", roles: { ...roles, count: 1 } } });
     check(marked?.secretRolesDealt === true && change.some((p) => p.at === "score.roles") && same((await league()).settings.secretRoles, roles),
       "  dealt (the state says only that): a change to the roles is refused, nothing written", JSON.stringify({ dealt: marked?.secretRolesDealt, change }));
     const again = await rolesAs("alex");
     const { rows: still } = await pool.query("SELECT seed FROM secret_role_deals WHERE league_id = $1", [L]);
     check(same(again, first.alex) && still.length === 1 && still[0].seed === deal.seed, "  read again: the same deal, never dealt again");
-    const before = (await as.alex.call("GET", `/api/leagues/${L}/state`)).body;
+    const before = (await Ways.look(as.alex, L)).body;
     check(before?.state && before.state.secretRoles === undefined && !JSON.stringify(before.state).includes(deal.seed), "  the league's state as read: no roles in it");
     for (const who of ["alex", "sam"]) {
       const { view } = await copies(who, marks[who]);
@@ -153,7 +154,7 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     marks.alex = marks.riley = marks.jordan = 6;
     st = await league();
     check(st.castaways.find((c) => c.id === goner.id)?.status === "eliminated", `Episode 6 through the season sync: ${goner.name} (${whoOf(ownerOf(goner))}'s, no Traitor) voted out`);
-    const read = (await as.sam.call("GET", `/api/leagues/${L}/state`)).body;
+    const read = (await Ways.look(as.sam, L)).body;
     check(same(read?.state?.secretRoles, { at: 6, holders }), "  the league's state as read: the deal stamped, at 6 (as public as its results)", JSON.stringify(read?.state?.secretRoles));
     const samView = S.SpoilerLogic.viewThrough(read.state, read.membership?.resultsSeenThrough ?? 3);
     check(samView.secretRoles === undefined, `  sam's copy as the browser trims it (through ${read.membership?.resultsSeenThrough}): no roles`);

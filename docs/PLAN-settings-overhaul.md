@@ -572,7 +572,7 @@ one batch of fixes.
     back; Results, Waivers and the rulebook are pages a game opens; Recent changes is the couch's as before. Members & roles and
     the old Game settings list are gone (members.tsx deleted). The show's ⋯ row is Games you run here, with a dot while a job waits.
   - **Results** (C27, C30): no runner jobs for them (the bot settles); a runner's fix is a link on each episode's page.
-    Remind them (C31): gone from the screen.
+    Remind them (C31): gone from the screen (and its route and push from the code, 2026-12-23).
   - **Words:** Helper; They ask first; Start a game's waiver words (Whenever one goes home · When your team is short · In set
     windows; Relaxed · Standard · Strict; Claims close; Fewest points); the draft room's A clock on each pick and Someone away; no
     "Add it in Backstage". Change lines say Helper (the desk's own words wait for Round 5).

@@ -23,8 +23,6 @@
 //              ('grid-disagree'); nobody's grid has a week past their mark ('stats-past-mark'); and no answer they read carries
 //              a box score or a final past their mark ('stats-past-mark': an episode's statLines or gameFinal). Its spoiler
 //              token and control are the sport's own after-air chat line (nobody goes home: live-db.cjs seedSocial).
-//   known:     the classic GET /api/leagues/{id}/state returns the whole league state (results past a person's mark);
-//              reported as `known:classic-state-spoiler` so a fix can be proven, not counted as a new failure.
 // Returns a list of { signature, person, detail }; empty means clean (callers treat `known:` signatures apart). Needs the app and the materialized rows (live-db.cjs).
 const { signIn } = require('../ui-atlas/data.cjs');
 const Spec = require('../../src/lib/game/game-spec');
@@ -108,14 +106,6 @@ async function checkCase({ app = 'http://localhost:3000', ids, snap, document, p
         if (game.spec.get?.groups) { const slots = x => [x.twists?.slots ?? null, x.twists?.offered ?? null]; if (JSON.stringify(slots(r)) !== JSON.stringify(slots(m))) add('slots-disagree', person.id, { game: game.id, server: slots(r), runtime: slots(m) }); }
         // An auction (get.order 'auction'): each seat's team as it settled (the server never settles a materialized one again).
         if (game.spec.get?.order === 'auction' || game.spec.extras?.waivers || snap.stores.waivers?.[game.id]) { const teams = x => x.table.map(t => [t.playerId, [...(t.team || [])].sort()]).sort((a, b) => a[0] < b[0] ? -1 : 1); if (JSON.stringify(teams(r)) !== JSON.stringify(teams(m))) add(game.spec.get?.order === 'auction' ? 'auction-teams-disagree' : 'waiver-teams-disagree', person.id, { game: game.id, server: teams(r), runtime: teams(m) }); }
-        // Mid-season waivers: your own claim for the week that's open, as the waivers route reads it back (yours only; held back until
-        // you've revealed the week's episode), against the runtime's store; and (above) each seat's team.
-        if (game.spec.extras?.waivers || snap.stores.waivers?.[game.id]) {
-          const W = require('../../src/lib/game/state-logic').WaiverLogic, st = snap.games[game.id].state, period = W.current(require('./explorer/runtime-waivers.cjs').pacedCopy(st) || st), seen = (snap.contexts[game.contextId].marks.find(x => x.personId === person.id)?.through ?? 0);
-          const want = !period || !st.players.some(p => p.id === person.id) ? { periodId: period?.id ?? null, claim: null, hidden: false } : seen < period.episode ? { periodId: period.id, claim: null, hidden: true } : (pairs => pairs ? { periodId: period.id, pairs, hidden: false } : { periodId: period.id, claim: null, hidden: false })(snap.stores.waivers?.[game.id]?.weeks?.[period.id]?.[person.id]?.claim?.pairs);
-          const w = await get('/api/leagues/' + ids.leagues[game.id] + '/waivers'), got = w.status === 200 ? JSON.parse(w.text) : null, have = got && (got.hidden || !got.claim ? { periodId: got.periodId, claim: got.claim, hidden: got.hidden } : { periodId: got.periodId, pairs: got.claim.pairs, hidden: false });
-          if (JSON.stringify(have) !== JSON.stringify(want)) add('waiver-claim-disagree', person.id, { game: game.id, server: have ?? w.status, runtime: want });
-        }
         // The week as each person's waivers screen reads it (GET /api/seasons/{S}/waivers): the production view (waiver-view.ts waiverWeek)
         // of the runtime's state at their mark against the real route. Its stage, the week's window and swaps (a window opened by
         // hand shows on a game with no waivers of its own), who they may replace, their swaps left, their own spots, the picking
@@ -249,12 +239,6 @@ async function checkCase({ app = 'http://localhost:3000', ids, snap, document, p
         if (peeked.length) add('guess-visible', person.id, { route: url.split('?')[0].replace(season.id, '{season}'), guesses: peeked.slice(0, 3) });
         // A sport's: no box score or final of a game past their mark in the answer, wherever it sits.
         if (sport) { const past = [...new Set(statsPast(parsed(r.text), mark))]; if (past.length) add('stats-past-mark', person.id, { route: url.split('?')[0].replace(season.id, '{season}'), mark, episodes: past }); }
-      }
-      // Known defect, still checked: the classic league state route.
-      for (const g of games) {
-        const classic = await get('/api/leagues/' + ids.leagues[g.id] + '/state');
-        const leaked = secrets.filter(t => classic.text.includes(t)), peeked = openGuesses.filter(t => classic.text.includes(t)), boxes = sport ? [...new Set(statsPast(parsed(classic.text), mark))] : [];
-        if (leaked.length || peeked.length || boxes.length) add('known:classic-state-spoiler', person.id, { game: g.id, mark, results: leaked.length + boxes.length, guesses: peeked.length });
       }
       // Control: an allowed after-air line reaches them through /chat (when the case has a game to carry chat).
       const allowed = world.events.filter(e => e.number <= mark && released(e)).flatMap(e => sport ? [sportLine(e.number)] : facts(e).events.map(x => chatLine(x.castawayId)));

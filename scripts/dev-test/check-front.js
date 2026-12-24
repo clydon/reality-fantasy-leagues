@@ -80,7 +80,7 @@ const CHECKS = {
       const seasons = [...text.matchAll(/\b(Survivor|Traitors|Challenge|Race|Deck|Brother) (\d+)/g)].map((m) => m[0]);
       ok(seasons.every((x) => x === NIGHT.show), `the only season it names is ${NIGHT.show}`, seasons);
       ok(Date.now() - KEPT.facts.starts > 2 * 86_400_000, "its football is over, days ago");
-      const showcase = require("../../src/components/landing/showcase.json").seasons.find((s) => s.slug === "survivor" && s.season === 51);
+      const showcase = require("../../src/new/welcome/showcase.json").seasons.find((s) => s.slug === "survivor" && s.season === 51);
       ok(!showcase.cast.some((c) => text.includes(c.name)), "nobody from a season that's on");
     }),
   fits: async () => {

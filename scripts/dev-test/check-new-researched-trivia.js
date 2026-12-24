@@ -76,7 +76,6 @@ const openExtras = async (page) => {
     const sid = fx.seasonId;
     const A = fx.couchId;
     const U = fx.users;
-    for (const id of Object.values(U)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
     await pool.query("DELETE FROM trivia_plays WHERE user_id = ANY($1::text[])", [Object.values(U)]);
     const cast = (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [sid])).rows.map((r) => r.name);
 

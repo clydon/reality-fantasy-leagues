@@ -177,3 +177,12 @@ export async function setFollow(userId: string, seasonId: string, change: Follow
   );
   return rows[0] as Follow;
 }
+
+/**
+ * Watch these seasons privately, or openly, in one go: a league's switch (settings/you-sees.tsx) covers every season of it you're on, and a few
+ * weeks of football is a dozen. Only what's already on your list: it starts and stops following nothing. Answers how many it changed.
+ */
+export async function setPrivate(userId: string, seasonIds: string[], priv: boolean): Promise<{ changed: number }> {
+  const { rowCount } = await pool.query("UPDATE show_follows SET private = $3, updated_at = now() WHERE user_id = $1 AND season_id = ANY($2::uuid[]) AND private <> $3", [userId, seasonIds, priv]);
+  return { changed: rowCount ?? 0 };
+}

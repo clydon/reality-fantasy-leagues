@@ -46,7 +46,7 @@ function finished(type, number, winner) {
     id: `zt-nd-${number}`, showId: SHOW, showName: "ZT Survivor", seasonName: `ZT Survivor ${number}`, episodeCount: EPISODES,
     players: PEOPLE.map((key) => ({ key, name: key, color: "#888" })),
     castaways: FACES.map((slug, i) => ({
-      key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`,
+      key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`,
       exitEpisode: Math.min(i + 1, EPISODES), exitMethod: i === 17 ? "Sole Survivor" : "Voted Out",
     })),
   };

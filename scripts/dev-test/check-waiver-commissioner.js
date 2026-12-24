@@ -35,14 +35,13 @@
 // that isn't there after the same write; an Undo after which the week has already run again.
 // BACKLOG 57 (fixed 2026-11-14) is a FAIL now: a step after which the lineup that counted for an episode already played is a
 // different one, though nobody saved a lineup for it, or after which a total moved on a waiver move alone (`carried`).
-// Doors (--door, default both): backstage (the app's: POST /api/seasons/{S}/backstage/waivers, and Undo through
-//   /changes/{batch}/undo when a run made a line) and classic (POST /api/leagues/{L}/waivers/window|process|undo).
+// Through the app's own door: POST /api/seasons/{S}/backstage/waivers, and Undo through /changes/{batch}/undo when a run made a line.
 // --control: also proves the comparison sees a difference (the runtime skips one claim: the run must then disagree).
 // --verbose: prints each step's server answer and both shapes.  --keep: leaves the rows up (remove: node
 //   tools/gameplay-bench/live-db.cjs down-all).  --seed=5.
 //
 // Needs: the app on :3000 (npm run dev; BASE to override) and the local dev database (.env.local AUTH_DATABASE_URL).
-// Run:   node scripts/dev-test/check-waiver-commissioner.js [--case=live|window|paced|paced-claim|paced-time|paced-window|paced-undo|paced-swaps|carried|saved|all] [--door=backstage|classic|both] [--control] [--verbose]
+// Run:   node scripts/dev-test/check-waiver-commissioner.js [--case=live|window|paced|paced-claim|paced-time|paced-window|paced-undo|paced-swaps|carried|saved|all] [--control] [--verbose]
 const path = require('path');
 const root = path.resolve(__dirname, '../..');
 const L = require(path.join(root, 'tools/gameplay-bench/live-db.cjs')), R = require(path.join(root, 'tools/gameplay-bench/explorer/runtime.cjs')), D = require(path.join(root, 'tools/gameplay-bench/explorer/document.cjs'));
@@ -214,7 +213,7 @@ function giveaways(st, lowest) {
   return [...new Set(out)];
 }
 
-async function runCase(name, door, control) {
+async function runCase(name, control) {
   const def = CASES[name], s = R.open(def.define()), results = [];
   const note = (ok, text) => { results.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + text); };
   let ids;
@@ -234,7 +233,6 @@ async function runCase(name, door, control) {
       if (a.type === 'claim' && a.forId !== undefined) return backstage(a.personId, { action: 'claimFor', playerId: a.forId, dropId: a.spot.dropId, addIds: a.spot.addIds });
       if (a.type === 'claim') return send(a.personId, 'PUT', '/api/leagues/' + league + '/waivers/claims', a.spot ? { spot: a.spot } : { pairs: a.pairs });
       if (a.type === 'freeAgency') return send(a.personId, 'POST', '/api/leagues/' + league + '/waivers/free-agency', { addId: a.addId, dropId: a.dropId });
-      if (door === 'classic') return send(a.personId, 'POST', '/api/leagues/' + league + '/waivers/' + { waiverWindow: 'window', waiverRun: 'process', waiverUndo: 'undo' }[a.type], a.type === 'waiverWindow' ? { swaps: a.swaps, ...(a.replace === undefined ? {} : { replace: a.replace }) } : undefined);
       if (a.type === 'waiverWindow') return backstage(a.personId, { action: 'window', swaps: a.swaps, ...(a.replace === undefined ? {} : { replace: a.replace }) });
       if (a.type === 'waiverRun') { const r = await backstage(a.personId, { action: 'run' }); if (r.status < 400) batch = r.body?.batch ?? null; return r; }
       if (a.via === 'batch' && batch) return send(a.personId, 'POST', '/api/seasons/' + season + '/changes/' + encodeURIComponent(batch) + '/undo?couch=' + ids.couchId);
@@ -246,7 +244,7 @@ async function runCase(name, door, control) {
       const myClaims = pid => Object.fromEntries(Object.entries(store?.weeks?.[pid] || {}).sort(([a, x], [b, y]) => x.seq - y.seq || (a < b ? -1 : 1)).map(([p, x]) => [p, x.claim.pairs.map(y => y.addId + '>' + y.dropId)]));
       return [shape(server, serverClaims), shape(mine.games.g.state, myClaims)];
     };
-    { const [a, b] = await both(), d = diff(a, b); note(!d.length, name + '/' + door + ': materialized as the runtime has it' + (d.length ? '\n     ' + d.slice(0, 6).join('\n     ') : '')); }
+    { const [a, b] = await both(), d = diff(a, b); note(!d.length, name + ': materialized as the runtime has it' + (d.length ? '\n     ' + d.slice(0, 6).join('\n     ') : '')); }
     // (BACKLOG 57) The lineup that counts for each episode with results, as the engine resolves it on the server's own state, and what
     // the real games route gives each seat in all.
     const markOf = pid => s.snapshot().contexts.show.marks.find(m => m.personId === pid)?.through ?? 0;
@@ -258,9 +256,9 @@ async function runCase(name, door, control) {
       const was = counted((await L.read(ids)).states.get(league)), wasTotals = await totals('p1');
       const played = async (label, saved) => {
         const now = counted((await L.read(ids)).states.get(league)), changed = Object.keys(was).filter(k => k in now && now[k] !== was[k] && k !== saved);
-        if (changed.length) note(false, name + '/' + door + ' BACKLOG 57 (' + label + "): the lineup that counted for an episode already played changed, with no lineup saved for it: " + changed.map(k => 'episode ' + k.split('|')[0] + ' ' + k.split('|')[1] + ' ' + was[k] + ' to ' + now[k]).join('; ') + '. Totals on the real games route (a viewer who has seen it all): ' + JSON.stringify(wasTotals) + ' to ' + JSON.stringify(await totals('p1')));
+        if (changed.length) note(false, name + ' BACKLOG 57 (' + label + "): the lineup that counted for an episode already played changed, with no lineup saved for it: " + changed.map(k => 'episode ' + k.split('|')[0] + ' ' + k.split('|')[1] + ' ' + was[k] + ' to ' + now[k]).join('; ') + '. Totals on the real games route (a viewer who has seen it all): ' + JSON.stringify(wasTotals) + ' to ' + JSON.stringify(await totals('p1')));
         // A waiver move alone moves no total (new results do: a reveal isn't one of these).
-        if (def.steady && ['freeAgency', 'claim', 'waiverRun', 'waiverUndo', 'waiverWindow'].includes(label)) { const t = await totals('p1'); note(JSON.stringify(t) === JSON.stringify(wasTotals), name + '/' + door + ' a ' + label + ' moved no total on the real games route: ' + JSON.stringify(wasTotals) + (JSON.stringify(t) === JSON.stringify(wasTotals) ? '' : ' became ' + JSON.stringify(t))); }
+        if (def.steady && ['freeAgency', 'claim', 'waiverRun', 'waiverUndo', 'waiverWindow'].includes(label)) { const t = await totals('p1'); note(JSON.stringify(t) === JSON.stringify(wasTotals), name + ' a ' + label + ' moved no total on the real games route: ' + JSON.stringify(wasTotals) + (JSON.stringify(t) === JSON.stringify(wasTotals) ? '' : ' became ' + JSON.stringify(t))); }
       };
       if (typeof step === 'function') step = step(s);
       if (step.clock) {
@@ -269,7 +267,7 @@ async function runCase(name, door, control) {
         await send('p1', 'GET', '/api/seasons/' + season + '/waivers?couch=' + ids.couchId); await send('p1', 'GET', '/api/seasons/' + season + '/games?couch=' + ids.couchId);
         const mine = s.apply({ type: 'clock', at }, 'server-comparison'), [a, b] = await both(), d = diff(a, b);
         if (verbose) console.log('     server ' + JSON.stringify(a) + '\n     runtime ' + JSON.stringify(b));
-        note(mine.status === 'accepted' && !d.length, name + '/' + door + ' ' + (i + 1) + '. the clock moves to ' + at + ": the server's waiver clock and the runtime's" + (d.length ? '\n     ' + d.slice(0, 8).join('\n     ') : ' agree (' + a.weeks.map(w => 'episode ' + w.episode + ' ' + w.phase + (w.run ? ': ' + w.run.results.map(x => x.slice(0, 5).filter(Boolean).join(' ')).join('; ') : '')).join(' · ') + ')'));
+        note(mine.status === 'accepted' && !d.length, name + ' ' + (i + 1) + '. the clock moves to ' + at + ": the server's waiver clock and the runtime's" + (d.length ? '\n     ' + d.slice(0, 8).join('\n     ') : ' agree (' + a.weeks.map(w => 'episode ' + w.episode + ' ' + w.phase + (w.run ? ': ' + w.run.results.map(x => x.slice(0, 5).filter(Boolean).join(' ')).join('; ') : '')).join(' · ') + ')'));
         await played('the week ran at its time');
         continue;
       }
@@ -278,7 +276,7 @@ async function runCase(name, door, control) {
       // The control: the runtime never gets one claim, so everything that depends on it must disagree from the next run on.
       const mine = control && isControl ? (skipped = true, { status: 'skipped' }) : s.apply(action, 'server-comparison');
       const [a, b] = await both(), d = diff(a, b), agree = mine.status === 'skipped' ? true : serverOk === (mine.status === 'accepted');
-      const label = name + '/' + door + ' ' + (i + 1) + '. ' + action.type + (action.forId ? ' for ' + action.forId : '') + (via ? ' (' + via + ')' : '') + ' by ' + action.personId + ': server ' + r.status + (serverOk ? '' : ' "' + (r.body?.error || '') + '"') + ' · runtime ' + mine.status + (mine.message ? ' "' + mine.message + '"' : '');
+      const label = name + ' ' + (i + 1) + '. ' + action.type + (action.forId ? ' for ' + action.forId : '') + (via ? ' (' + via + ')' : '') + ' by ' + action.personId + ': server ' + r.status + (serverOk ? '' : ' "' + (r.body?.error || '') + '"') + ' · runtime ' + mine.status + (mine.message ? ' "' + mine.message + '"' : '');
       if (verbose) console.log('     server answered ' + JSON.stringify(r.body).slice(0, 300) + '\n     server ' + JSON.stringify(a) + '\n     runtime ' + JSON.stringify(b));
       if (control && skipped) { if (d.length) sawControl = true; console.log('  ·  ' + label + (d.length ? ' (control: differs, ' + d.length + ')' : '')); continue; }
       note(agree && !d.length, label + (d.length ? '\n     ' + d.slice(0, 8).join('\n     ') : ''));
@@ -293,30 +291,30 @@ async function runCase(name, door, control) {
           const route = (await send(p.id, 'GET', '/api/seasons/' + season + '/games?couch=' + ids.couchId)).body?.games?.find(x => x.leagueId === league)?.lineup;
           const gapped = theirs.length < saved.length;
           note(JSON.stringify(fielded) === JSON.stringify(theirs) && JSON.stringify(route?.starters) === JSON.stringify(theirs) && route?.set === !gapped && (action.type !== 'waiverUndo' || !gapped),
-            name + '/' + door + '   BACKLOG 69: ' + p.id + "'s lineup for episode " + next.number + ' counts ' + JSON.stringify(fielded) + ' of the ' + JSON.stringify(saved) + ' saved' + (gapped ? ' (let go: a slot to fill)' : ' (all theirs)') + '; the games route: ' + JSON.stringify(route && { starters: route.starters, set: route.set }));
+            name + '   BACKLOG 69: ' + p.id + "'s lineup for episode " + next.number + ' counts ' + JSON.stringify(fielded) + ' of the ' + JSON.stringify(saved) + ' saved' + (gapped ? ' (let go: a slot to fill)' : ' (all theirs)') + '; the games route: ' + JSON.stringify(route && { starters: route.starters, set: route.set }));
         }
       }
       if (paced) {
         const db = await L.read(ids), now = db.states.get(league), lowest = Math.min(...s.snapshot().contexts.show.marks.map(m => m.through)), week = S.WaiverLogic.current(now);
         const gave = giveaways(now, lowest).filter(g => !noted.has(g));
         gave.forEach(g => noted.add(g));
-        if (serverOk && ['waiverRun', 'claim'].includes(action.type) || gave.length) note(!gave.length, name + '/' + door + '   BACKLOG 56: nothing run gives away what nobody has seen (everyone is on episode ' + lowest + ')' + (gave.length ? ': ' + gave.join('; ') : ''));
-        if (serverOk && action.type === 'waiverWindow' && action.swaps !== null) note(!!(week && week.window && week.episode === lowest), name + '/' + door + '   BACKLOG 56: the window the server said it opened is open after the write, on everyone\'s episode (weeks: ' + JSON.stringify(a.weeks.map(w => [w.episode, w.phase, w.window])) + ')');
-        if (expect) note(!!week && week.phase === expect, name + '/' + door + '   BACKLOG 83: the week is ' + (week ? week.phase : 'gone') + ' after ' + action.type + ' by ' + action.personId + ' (want ' + expect + ')');
-        if (serverOk && action.type === 'waiverUndo') note(!!week && week.phase === 'open' && week.hold === true, name + '/' + door + '   BACKLOG 56: the run taken back stays taken back, the week open and held' + (week && week.phase === 'processed' ? ' (it ran again in the same write, by ' + week.run.by + ')' : ''));
+        if (serverOk && ['waiverRun', 'claim'].includes(action.type) || gave.length) note(!gave.length, name + '   BACKLOG 56: nothing run gives away what nobody has seen (everyone is on episode ' + lowest + ')' + (gave.length ? ': ' + gave.join('; ') : ''));
+        if (serverOk && action.type === 'waiverWindow' && action.swaps !== null) note(!!(week && week.window && week.episode === lowest), name + '   BACKLOG 56: the window the server said it opened is open after the write, on everyone\'s episode (weeks: ' + JSON.stringify(a.weeks.map(w => [w.episode, w.phase, w.window])) + ')');
+        if (expect) note(!!week && week.phase === expect, name + '   BACKLOG 83: the week is ' + (week ? week.phase : 'gone') + ' after ' + action.type + ' by ' + action.personId + ' (want ' + expect + ')');
+        if (serverOk && action.type === 'waiverUndo') note(!!week && week.phase === 'open' && week.hold === true, name + '   BACKLOG 56: the run taken back stays taken back, the week open and held' + (week && week.phase === 'processed' ? ' (it ran again in the same write, by ' + week.run.by + ')' : ''));
       }
     }
-    if (control) note(sawControl, name + '/' + door + ': control (the runtime skipped a claim) made the comparison disagree');
+    if (control) note(sawControl, name + ': control (the runtime skipped a claim) made the comparison disagree');
     if (flag('keep')) { console.log('Kept zt-gb-' + ids.key + ': ' + Object.values(ids.users).map(u => u.username).join(', ') + ' (password ' + L.PASSWORD + ')'); ids = null; }
-  } catch (e) { note(false, name + '/' + door + ': ' + e.message); }
+  } catch (e) { note(false, name + ': ' + e.message); }
   finally { s.dispose(); if (ids) await L.down(ids.key).catch(e => console.error('Could not remove zt-gb-' + ids.key + ': ' + e.message)); }
   return results;
 }
 
 (async () => {
-  const cases = (arg('case') || 'all') === 'all' ? Object.keys(CASES) : [arg('case')], doors = (arg('door') || 'both') === 'both' ? ['backstage', 'classic'] : [arg('door')];
+  const cases = (arg('case') || 'all') === 'all' ? Object.keys(CASES) : [arg('case')];
   const all = [];
-  for (const name of cases) { if (!CASES[name]) throw Error('Unknown case ' + name); for (const door of doors) { all.push(...await runCase(name, door, false)); if (flag('control') && CASES[name].steps.some(x => x.control)) all.push(...await runCase(name, door, true)); } }
+  for (const name of cases) { if (!CASES[name]) throw Error('Unknown case ' + name); all.push(...await runCase(name, false)); if (flag('control') && CASES[name].steps.some(x => x.control)) all.push(...await runCase(name, true)); }
   await L.close().catch(() => {});
   const failed = all.filter(ok => !ok).length;
   console.log('\n' + (all.length - failed) + ' of ' + all.length + ' agree');

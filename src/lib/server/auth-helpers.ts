@@ -113,12 +113,6 @@ export async function requireAuthSession(req: Request): Promise<Session> {
   return session;
 }
 
-export async function requireSuperAdmin(req: Request): Promise<SessionUser> {
-  const user = await requireAuth(req);
-  if (!isSuperAdminUser(user)) throw new HttpError(403, "Super-admin only");
-  return user;
-}
-
 // A super-admin who ALSO happens to be a real member of this league (e.g. they created it and
 // draft in it themselves) keeps their real playerId, just with commissioner-level permissions
 // layered on top -- only super-admins with no membership at all fall back to a synthetic

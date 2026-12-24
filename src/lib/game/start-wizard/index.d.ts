@@ -138,7 +138,6 @@ export interface Wizard {
 export const KINDS: { id: string; name: string; says: (part: string) => string; base: string }[];
 export const WINS: { id: string; roll: string; label: string; says: (part: string) => string }[];
 export const TWISTS: Record<string, { id: string; step: "before" | "each" | "win"; group: string; label: string; says: string }>;
-export const TWIST_GROUPS: string[];
 export const MONEY: Record<string, [string, string]>;
 export const SCORINGS: Record<string, { name: string; says: (show: string) => string }>;
 export function fresh(): Omit<Choice, "sel" | "row">;
@@ -146,7 +145,6 @@ export function timing(input: WizardInput): Timing;
 export function sayRange(span: Span, input: WizardInput): string;
 export function nTag(span: Span, input: WizardInput): string;
 export function nOf(span: Span, input: WizardInput): number | null;
-export function normalSpan(span: Span, input: WizardInput): Span;
 export function steps(spec: Spec, input: WizardInput): Step[];
 export function plainLine(spec: Spec, input: WizardInput): string;
 export function twistLabel(id: string, times?: number): string;

@@ -26,6 +26,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -75,7 +76,6 @@ const STAGES = {
     const deskId = crypto.randomUUID();
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", role, "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, 'admin', now(), now())`, [deskId, DESK, `${DESK}@example.invalid`]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD)]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
     await pool.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')", [couch, deskId]);
     const as = {};
     for (const who of WHO) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
@@ -188,7 +188,7 @@ const STAGES = {
     r = await stages("riley");
     check(same(r.body.pending?.[0]?.vote, { voted: 1, of: 5, mine: null }) && !("votes" in (r.body.pending?.[0] ?? {})), "  riley sees that one has voted, not how", JSON.stringify(r.body.pending));
     r = await as.riley.call("POST", `/api/leagues/${G}/stage-changes`, { key: KEY, vote: "skip" });
-    const st = await as.riley.call("GET", `/api/leagues/${G}/state`);
+    const st = await Ways.look(as.riley, G);
     const kept = (await pool.query("SELECT player_id, vote FROM stage_change_votes WHERE league_id = $1 AND change_key = $2 ORDER BY player_id", [G, KEY])).rows;
     check(st.status === 200 && !JSON.stringify(st.body.state?.changeStages ?? {}).includes("skip") && !("votes" in (st.body.state?.changeStages ?? {})) && kept.length === 2,
       "  the game's state (which every route returns whole) carries no vote: they're kept apart (stage_change_votes)", JSON.stringify({ status: st.status, changeStages: st.body.state?.changeStages, kept }));

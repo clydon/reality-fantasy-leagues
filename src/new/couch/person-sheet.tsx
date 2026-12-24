@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { cap } from "@/lib/hub/words";
 import { artInUse, type LeagueArt } from "@/lib/sports/league-art";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { useCouchTeams, useGamesOn, useHome, useLeagueArt, useLeagueNames, useOnNow } from "../data";
+import { useCouchTeams, useGamesOn, useHome, useLeagueArt, useLeagueNames, useOnNow, type CouchTeam } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { TeamMark } from "../sports/parts";
@@ -55,15 +55,14 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
   const games = useGamesOn(member ? couchId : null, useNow(false));
   const you = !!home && member?.userId === home.user.id;
   const youShare = home?.user.shareWhere !== false;
-  // Somebody who shares nothing (Who sees what I watch, off) has a sheet that says nothing, the teams they follow included.
-  const open = you || (member?.watching.length ?? 0) > 0;
-  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, open ? follows.data : undefined, open ? games : []) : NOBODY;
+  // (Somebody who shares nothing, Who sees what I watch off, has a sheet that says nothing: the couch's read leaves out the teams they follow too.)
+  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, follows.data, games, you && !youShare) : NOBODY;
   const names = useLeagueNames(leagues.map((l) => l.league));
   const artQ = useLeagueArt(couchId, leagues.length > 0);
   const list = shows.length + leagues.length;
   const seen = leagues.filter((l) => !l.private).map((l) => names[l.league]);
   // What they follow, or a league's name, is still on its way (Home has them already, nearly always): nothing's said to be missing till it's here.
-  const coming = (open && !follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
+  const coming = (!follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
   const count = seen.includes(null) ? "" : countWords(shows.filter((p) => !p.private).length, seen as string[]);
   const name = member?.name ?? "";
   const league = (l: PersonLeague) => (
@@ -81,15 +80,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         </span>
       }
       subtitle={
-        you && youShare
-          ? "What the couch sees of you"
-          : count && !you
-            ? cap(count)
-            : coming
-              ? "\u00a0"
-              : you
-                ? `The couch sees ${count ? `only ${count}` : "none of this"}: your Where I am is off`
-                : "Nothing shared yet"
+        you ? (youShare ? "What the couch sees of you" : "The couch sees none of this: your Where I am is off") : count ? cap(count) : coming ? "\u00a0" : "Nothing shared yet"
       }
     >
       <div data-person-sheet={name}>
@@ -142,28 +133,33 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
 
 const NOBODY: ReturnType<typeof personSheet> = { shows: [], leagues: [] };
 
+/** The teams followed in a league, under its name: their marks, then who they are ("Patriots and Bills"). A person's here, the couch's on its own sheet. */
+export function TeamsFollowed({ teams }: { teams: CouchTeam[] }) {
+  // The ones the words name, so no mark stands there without a name.
+  const marks = teams.slice(0, teams.length > 3 ? 2 : 3);
+  return (
+    <span data-person-teams className="mt-1 flex items-center gap-2">
+      <span className="flex flex-none gap-1">
+        {marks.map((t) => (
+          <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
+        ))}
+      </span>
+      <small className="min-w-0 text-balance text-detail">{namesLine(teams.map((t) => t.short))}</small>
+    </span>
+  );
+}
+
 /** A sport they watch: the league, and the teams they follow there, their own first. It opens the league's page, which has Follow. */
 function LeagueRow({ l, name, art }: { l: PersonLeague; name: string | null; art: LeagueArt | null }) {
-  // The ones the words name, so no mark stands there without a name.
-  const marks = l.teams.slice(0, l.teams.length > 3 ? 2 : 3);
   return (
     <div data-person-league={l.league} className="flex min-h-[68px] items-center border-t border-border py-2 first:border-t-0">
       <NavLink href={paths.league(l.league)} className="nd-press flex min-w-0 flex-1 items-center gap-3 text-left">
         <ShowArt seasonId={`person-${l.league}`} artUrl={art?.src ?? null} position={art?.position} name={l.name} bare className="h-10 w-14 flex-none rounded-[3px]" />
         <span className="min-w-0 flex-1">
           <b className="block truncate text-row font-semibold">{name ?? "\u00a0"}</b>
-          {marks.length > 0 && (
-            <span data-person-teams className="mt-1 flex items-center gap-2">
-              <span className="flex flex-none gap-1">
-                {marks.map((t) => (
-                  <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
-                ))}
-              </span>
-              <small className="min-w-0 text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
-            </span>
-          )}
+          {l.teams.length > 0 && <TeamsFollowed teams={l.teams} />}
           {l.line && (
-            <small data-person-line className={`block text-detail ${marks.length ? "mt-1" : ""} ${l.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
+            <small data-person-line className={`block text-detail ${l.teams.length ? "mt-1" : ""} ${l.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
               {l.line}
             </small>
           )}

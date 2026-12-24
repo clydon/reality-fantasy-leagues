@@ -58,7 +58,7 @@ Update this table (and `docs/HANDOFF.md`) as phases land.
 | `checklist.js` | Research checklist as data; `CORE_FIELDS` every checklist must have (`name`, `leftTheGame`, `exitMethod`, `sources`, `confidence`), `OPTIONAL_FIELDS.juryVotesReceived` | Kept; the compiler emits checklists |
 | `survivor.js`, `traitors.js`, `challenge.js`, `generic.js` | Built-in formats: data half + hand-written code half (wiki schemas close over each file's own `exitMethods`) | Kept as **readers** (their code halves). Their data halves become frozen legacy compiles (4.5) |
 | `season-changes.js` | Additive season deltas layered with gating: `applyChanges`, `withChanges`, `changeProblems` | Superseded by `rulebook-patch.js`; kept until phase 9 for old leagues |
-| `proposal.js`, `season-check.js`, `ruleset-review.js` | Research prompt → parse → review for new formats / season checks / league copies | Superseded by `rulebook-research.js` (phase 6); kept until phase 9 |
+| `proposal.js`, `ruleset-review.js` (and `season-check.js`, gone 2026-12-23) | Research prompt → parse → review for new formats / season checks / league copies | Superseded by `rulebook-research.js` (phase 6); kept until phase 9 |
 
 ### How a league resolves its rules (`src/lib/game/state-logic.js`)
 

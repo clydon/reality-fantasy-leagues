@@ -154,7 +154,6 @@ async function mockPlayers(backup, games) {
         id, name, `${USER(n)}@example.invalid`, USER(n),
       ]);
       await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), id, hash]);
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
     }
     map.set(userId, id);
   }

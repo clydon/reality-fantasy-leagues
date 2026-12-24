@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function AboutPage() {
   return (
     <main className="mx-auto min-h-[100svh] w-full max-w-[672px] px-4 pb-[calc(40px+env(safe-area-inset-bottom,0px))] pt-[calc(14px+env(safe-area-inset-top,0px))]">
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- "/" is another page altogether for a stranger (next.config.ts): a whole load */}
+      {/* A plain link: "/" is another page altogether for a stranger (next.config.ts), so a whole load. */}
       <a href="/" aria-label="Game Your Show" className="nd-press inline-flex min-h-[52px] origin-left scale-[.86] items-center">
         <Wordmark />
       </a>

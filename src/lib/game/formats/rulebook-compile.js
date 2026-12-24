@@ -162,9 +162,6 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   const winner = exitWays.find((w) => w.means === 'winner');
   const winners = [...new Set(exitWays.filter((w) => w.means === 'winner').map(exitName))];
   const endgameExitMethods = inOrder([...new Set(exitWays.filter((w) => FINISH.includes(w.means)).map(exitName))]);
-  if (legacy && Formats.BUILT_IN_READERS.includes(reader)) {
-    for (const x of compiledExits) if (!legacy.exitMethods.includes(x)) warnings.push(`The ${legacy.name} wiki connector won't report "${x}"; research will`);
-  }
 
   // ---------- events ----------
   const secretTwists = twists.filter((t) => t.type === 'secretRole' && list(t.roles).length >= 2);

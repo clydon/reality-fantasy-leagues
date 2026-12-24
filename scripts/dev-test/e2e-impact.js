@@ -98,7 +98,7 @@ function findUnder(dir, name) {
 }
 /** Screens the map's table doesn't list but a game reaches, with their code (the driver reads them). */
 const MORE_SCREENS = [
-  { screen: "Waivers (claims, add/drop windows)", files: ["src/new/show/waivers.tsx", "src/lib/game/waiver-view.ts", "src/lib/game/waiver-words.js", "src/lib/server/season-waivers.ts", "src/components/waivers/"] },
+  { screen: "Waivers (claims, add/drop windows)", files: ["src/new/show/waivers.tsx", "src/lib/game/waiver-view.ts", "src/lib/game/waiver-words.js", "src/lib/server/season-waivers.ts"] },
   { screen: "Tonight's Seen it? ask", files: ["src/new/show/seen-it.tsx"] },
 ];
 /** How E3's driver reads each screen (matched on the screen's name): the marks it's shot at, or why no look reaches it. */
@@ -221,7 +221,7 @@ function analyze(changes) {
     }
     if (ENGINE_FILES.test(f)) return is("engine", "the engine's scoring, spec or results", { bases: "every" });
     if (/^(src\/lib\/server\/(waivers\.js|waiver-actor|waiver-pushes)|db\/waivers\.js)/.test(f)) return is("waivers", "waivers' claims, runs or pushes", { screens: screensOfFile(f), bases: ["fantasy", "bestball", "h2h", "guillotine"] });
-    if (/^(src\/lib\/server\/(push-|remind-moves|backstage-remind|notify-prefs)|db\/reminders\.js)/.test(f)) return is("pushes", "what a notification says, or when it's sent", { screens: ["Notifications"] });
+    if (/^(src\/lib\/server\/(push-|remind-moves|notify-prefs)|db\/reminders\.js)/.test(f)) return is("pushes", "what a notification says, or when it's sent", { screens: ["Notifications"] });
     if (/^(src\/lib\/game\/start-gallery\/|src\/new\/couch\/gallery-bold\/|src\/lib\/game\/start-wizard\/|src\/lib\/game\/make-game\.ts)/.test(f)) return is("making", "Start a game", { screens: ["Start a game, Game settings"] });
     if (/^src\/app\/api\/.*route\.ts$/.test(f)) {
       const writes = decls.filter((d) => /^(POST|PUT|PATCH|DELETE)$/.test(d));
@@ -243,7 +243,7 @@ function analyze(changes) {
     const thru = own.length || !/^src\//.test(f) ? null : screensThrough(f);
     const sc = own.length ? own : thru ? thru.screens : [];
     const via = thru && thru.screens.length ? ` (through ${thru.via.join(", ")})` : "";
-    if (/^src\/(new|components)\/|^src\/app\/\(new\)\/|\.css$|^src\/app\/.*\/(page|layout)\.tsx$/.test(f)) return is("screen", sc.length ? `a screen: ${sc.join(", ")}${via}` : "a screen the map doesn't name", { screens: sc });
+    if (/^src\/new\/|^src\/app\/\(new\)\/|\.css$|^src\/app\/.*\/(page|layout)\.tsx$/.test(f)) return is("screen", sc.length ? `a screen: ${sc.join(", ")}${via}` : "a screen the map doesn't name", { screens: sc });
     if (/^src\/lib\//.test(f)) return is("read", sc.length ? `a read behind ${sc.join(", ")}${via}` : "a server or view read the map doesn't name", { screens: sc });
     return is("other", "not in the impact map (add it to e2e-impact.js)");
   });

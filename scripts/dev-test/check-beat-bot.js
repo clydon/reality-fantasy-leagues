@@ -26,6 +26,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -65,7 +66,6 @@ const QUESTIONS = {
     const deskId = crypto.randomUUID();
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", role, "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, 'admin', now(), now())`, [deskId, DESK, `${DESK}@example.invalid`]);
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD)]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
     await pool.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')", [couch, deskId]);
     const as = {};
     for (const who of WHO) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
@@ -116,7 +116,7 @@ const QUESTIONS = {
     let strict = qOf(body, "strict");
     check(boot?.status === "open" && same(boot.bot, { called: true, answer: null, right: null }) && same(strict?.bot, { called: false, answer: null, right: null }) && boot.people.length === 0,
       "  before the lock riley sees only that the bot has called the first (nothing of what) and not the second", JSON.stringify({ boot: boot && { status: boot.status, bot: boot.bot, people: boot.people.length }, strict: strict?.bot }));
-    const st = await as.riley.call("GET", `/api/leagues/${Q}/state`);
+    const st = await Ways.look(as.riley, Q);
     check(st.status === 200 && !JSON.stringify(st.body).includes("stand-in") && !JSON.stringify(st.body).includes("bot_calls"),
       "  the game's state (which every route returns whole) carries no call: it's kept apart (bot_calls)", `${st.status}`);
 

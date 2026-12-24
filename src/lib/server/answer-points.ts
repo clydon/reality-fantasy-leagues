@@ -11,7 +11,7 @@ import type { AnswerLines, AnswerWalk, StageWalk } from "@/lib/game/state-logic.
 import type { LeagueState } from "@/lib/game/types";
 import type { CallBook } from "@/lib/game/calls";
 import { leagueGroupFacts } from "@db/format-timeline.js";
-import { HttpError, pool } from "./db";
+import { pool } from "./db";
 import { stagesOf } from "./stages";
 import { triviaKeyFor } from "./trivia-key";
 import { episodeFactsFor } from "./episode-facts";
@@ -562,25 +562,4 @@ export async function sheetNights(o: { leagueId: string; state: LeagueState; pla
     if (cover) n.covered = cover;
   }
   return out;
-}
-
-/**
- * Classic's finale routes (step A4): a draft's finale predictions lock when the season's last episode starts (its schedule's
- * episode count says which), and with no finale listed, once the season is over. Returns the check to run on the league's state inside
- * its lock (the state's air times are stamped there): it throws 409 once they're closed.
- */
-export async function finaleLock(leagueId: string, now = new Date()): Promise<(state: LeagueState) => void> {
-  const { leagueSeason } = await import("./push-events");
-  const { seasonSchedules } = await import("./schedule");
-  const { seasonId } = await leagueSeason(leagueId);
-  const finale = finaleEpisode(seasonId ? (await seasonSchedules([seasonId], now)).get(seasonId) : undefined);
-  const n = finale?.number ?? null;
-  const airAt = finale?.airAt ?? null;
-  return (state) => {
-    const q = StateLogic.AnswerLogic.questions(state).find((x) => x.id === "winner" || x.id === "top3");
-    if (!q || !StateLogic.finaleOfGame(state)) throw new HttpError(409, "This game has no finale predictions");
-    if (StateLogic.AnswerLogic.closed(state, q, 0, { now: now.getTime(), finale: n, airAt })) {
-      throw new HttpError(409, n ? `Finale predictions closed when Episode ${n} started` : "Finale predictions are closed: the season is over");
-    }
-  };
 }

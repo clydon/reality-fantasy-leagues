@@ -26,6 +26,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -58,7 +59,6 @@ const WHO = ["jordan", "riley", "sam"];
     const couch = fx.couchId;
     const sid = fx.seasonId;
     await pool.query("UPDATE show_seasons SET results_by = 'admin' WHERE id = $1", [sid]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const q = `?couch=${couch}`;
     const as = {};
     for (const who of WHO) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
@@ -109,7 +109,7 @@ const WHO = ["jordan", "riley", "sam"];
         && h.card.closes === 48 && h.card.hostAnswers === false && G.sameValue(h.card.of.map((m) => m.id), MOMENTS);
       check(ok, `the host route as ${who}: Episode 6's host jordan${who === "jordan" ? " (you)" : ""}, the deadline, then riley, sam, jordan`, JSON.stringify(h));
     }
-    const ep6 = (await as.jordan.call("GET", `/api/leagues/${QG}/state`)).body?.state?.episodes?.find((e) => e.number === 6);
+    const ep6 = (await Ways.look(as.jordan, QG)).body?.state?.episodes?.find((e) => e.number === 6);
     check(!!ep6?.airsAt && airs6.closesAt === new Date(Date.parse(ep6.airsAt) - 48 * 3600e3).toISOString(), `  the deadline: 48 hours before Episode 6 airs (${airs6?.closesAt})`, JSON.stringify({ airsAt: ep6?.airsAt, closesAt: airs6?.closesAt }));
     r = await ask("riley", { answers: { "host.1": "yes" } });
     check(r.status === 409 && /isn't out yet\. The host has until 48 hours before it airs to choose it/.test(r.body?.error ?? ""), "  the card's lines can't be answered yet (409, the host's words)", `${r.status} ${JSON.stringify(r.body)}`);
@@ -125,14 +125,14 @@ const WHO = ["jordan", "riley", "sam"];
     const theirs = await hostAs("riley");
     check(one.status === 200 && two.status === 200 && G.sameValue(mine.next.lines, ["idolFound", "rewardWin"]) && G.sameValue(theirs.next.lines, []),
       "  jordan's one line, then two (an idol found, a reward): kept as his, riley sees none of it", JSON.stringify({ one: one.body, two: two.body, mine: mine.next, theirs: theirs.next }));
-    const asRead = (await as.riley.call("GET", `/api/leagues/${QG}/state`)).body?.state;
+    const asRead = (await Ways.look(as.riley, QG)).body?.state;
     check(asRead && !asRead.episodes.find((e) => e.number === 6).cardChoice, "  the league's state as read: no Episode 6 card (secret until the deadline)", JSON.stringify(asRead?.episodes?.find((e) => e.number === 6)));
     const unfiled = await rows();
     check(G.sameValue(unfiled.map((x) => [x.episode, x.filed, x.player_id, x.moments]), [[6, false, pids.jordan, ["idolFound", "rewardWin"]]]), "  host_cards: jordan's lines, not filed", JSON.stringify(unfiled));
 
     // ---------- The deadline passes ----------
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 2 WHERE id = $1", [sid]);
-    const after = (await as.riley.call("GET", `/api/leagues/${QG}/state`)).body?.state;
+    const after = (await Ways.look(as.riley, QG)).body?.state;
     const stamp = after?.episodes.find((e) => e.number === 6).cardChoice;
     const row6 = (await rows()).find((x) => x.episode === 6);
     check(G.sameValue(stamp, { moments: ["idolFound", "rewardWin"], host: pids.jordan, how: "host" }) && row6?.filed === true && row6.how === "host",

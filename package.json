@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node db/migrate.js && node db/fetch-embedding-model.js && next build",
+    "build": "node db/migrate.js && next build",
     "start": "next start",
     "lint": "eslint --suppressions-location scripts/design-system/style-baseline.json",
     "lint:styles-prune": "eslint --suppressions-location scripts/design-system/style-baseline.json --prune-suppressions src/new",
@@ -17,11 +17,8 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",
     "@base-ui/react": "^1.8.0",
-    "@huggingface/transformers": "^3.8.1",
     "@tanstack/react-query": "^5.103.2",
     "better-auth": "^1.7.5",
-    "class-variance-authority": "^0.7.1",
-    "cn": "^0.4.0",
     "dotenv": "^17.4.2",
     "emoji-picker-react": "^4.22.2",
     "lucide-react": "^1.47.0",
@@ -31,13 +28,14 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "resend": "^6.28.1",
-    "shadcn": "^4.21.0",
     "tw-animate-css": "^1.4.0",
     "web-push": "^3.6.7",
     "zod": "^4.6.5",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^3.8.1",
+    "@modelcontextprotocol/sdk": "^1.30.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",

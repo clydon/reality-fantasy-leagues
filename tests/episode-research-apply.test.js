@@ -1,14 +1,13 @@
-// A commissioner applying staged research to their own league (src/lib/server/episode-research-apply.ts,
-// docs/PLAN-episode-research-compiled-cache.md piece 4), and -- the plan's named risk -- that it and the
-// admin's season-wide accept (src/lib/server/season-decisions.ts syncLeagueDecisions, run for real here
-// against an in-memory ledger) never double-score one decision, in either order. Run with `npm test`.
+// Whether a league has a season's result already (src/lib/server/episode-research-apply.ts inLeague), and a counted result reaching a league
+// (src/lib/server/season-decisions.ts syncLeagueDecisions, run for real here against an in-memory ledger). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 // "@db": season-decisions.ts reaches db/ through push-events.ts and hub-standing.ts (answer-points.ts, @db/format-timeline.js).
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const StateLogic = require("../src/lib/game/state-logic.js");
-const { applyResearchDecisions, inLeague } = jiti("../src/lib/server/episode-research-apply.ts");
+const { ownResultsIn } = require("./fixtures/own-results.js");
+const { inLeague } = jiti("../src/lib/server/episode-research-apply.ts");
 const { syncLeagueDecisions } = jiti("../src/lib/server/season-decisions.ts");
 
 function league() {
@@ -88,83 +87,11 @@ function tally(s) {
   };
 }
 
-test("commissioner applies first, then the admin accepts season-wide: nothing double-applies, and a later reject leaves the commissioner's results", async () => {
-  const s = league();
-  const world = season(s);
-
-  const applied = applyResearchDecisions(s, 1, items(s));
-  assert.equal(applied.eliminations.length, 1);
-  assert.equal(applied.events.length, 1);
-  const once = tally(s);
-  assert.equal(once.eliminationsInEp1, 1);
-  assert.equal(once.eventsInEp1, 1);
-  assert.equal(once.ada.placementOrder, 1);
-
-  // Admin accepts both; the season sync runs over this league.
-  world.accepted = new Set(["d-elim", "d-event"]);
-  const r = await syncLeagueDecisions(fakeClient(world), "league-a", s);
-  assert.deepEqual(tally(s), once, "the admin's accept added nothing on top");
-  assert.equal(r.skipped.length, 0);
-  assert.equal(world.ledger.get("d-elim").detail.preexisting, true);
-  assert.equal(world.ledger.get("d-event").detail.preexisting, true);
-  // Run again (a reveal, another admin click): still nothing.
-  await syncLeagueDecisions(fakeClient(world), "league-a", s);
-  assert.deepEqual(tally(s), once);
-
-  // The admin later rejects both: the sync undoes only what IT added -- which is nothing here.
-  world.accepted = new Set();
-  await syncLeagueDecisions(fakeClient(world), "league-a", s);
-  assert.deepEqual(tally(s), once, "a season-wide reject doesn't take back what this league's commissioner applied");
-  assert.equal(world.ledger.size, 0);
-});
-
-test("the admin's accept reaches the league first, then the commissioner applies: the commissioner's apply is a no-op", async () => {
-  const s = league();
-  const world = season(s);
-  world.accepted = new Set(["d-elim", "d-event"]);
-  await syncLeagueDecisions(fakeClient(world), "league-a", s);
-  const once = tally(s);
-  assert.equal(once.eliminationsInEp1, 1);
-  assert.equal(once.eventsInEp1, 1);
-  assert.equal(world.ledger.get("d-elim").detail.preexisting, undefined, "applied by the sync itself");
-
-  const r = applyResearchDecisions(s, 1, items(s));
-  assert.deepEqual(r.eliminations, []);
-  assert.deepEqual(r.events, []);
-  assert.equal(r.skipped.length, 2);
-  assert.deepEqual(tally(s), once);
-});
-
-test("applying the same rows twice is a no-op the second time", () => {
-  const s = league();
-  applyResearchDecisions(s, 1, items(s));
-  const once = tally(s);
-  const again = applyResearchDecisions(s, 1, items(s));
-  assert.deepEqual(again.eliminations, []);
-  assert.deepEqual(again.events, []);
-  assert.deepEqual(tally(s), once);
-});
-
-test("a correction is held to the league's own format; a name that doesn't resolve is reported", () => {
-  const s = league();
-  const r = applyResearchDecisions(s, 1, [
-    { kind: "elimination", castawayName: "Ada Lovelace", method: "Murdered" },
-    { kind: "event", castawayName: "Grace Hopper", eventType: "notARealEvent" },
-    { kind: "elimination", castawayName: "Nobody Atall", method: "Voted Out" },
-  ]);
-  assert.deepEqual(r.eliminations, []);
-  assert.deepEqual(r.events, []);
-  assert.ok(r.skipped.some((x) => /Murdered/.test(x)));
-  assert.ok(r.skipped.some((x) => /notARealEvent/.test(x)));
-  assert.deepEqual(r.unresolved, ["Nobody Atall"]);
-  assert.equal(s.castaways.every((c) => c.status === "active"), true);
-});
-
 test("inLeague: true once a row's result is in the episode, by whichever path", () => {
   const s = league();
   const row = { kind: "event", castawayName: "Grace", eventType: eventType(s) };
   assert.equal(inLeague(s, 1, row), false);
-  applyResearchDecisions(s, 1, items(s));
+  ownResultsIn(s, 1, items(s));
   assert.equal(inLeague(s, 1, row), true);
   assert.equal(inLeague(s, 1, { kind: "elimination", castawayName: "Ada Lovelace", eventType: "" }), true);
   assert.equal(inLeague(s, 1, { kind: "elimination", castawayName: "Alan Turing", eventType: "" }), false);
@@ -188,11 +115,4 @@ test("a count research reported reaches the league on its event, and a corrected
   world.decisions[0].units = "4";
   await syncLeagueDecisions(fakeClient(world), "league-a", s);
   assert.equal(homeRun().units, 4, "re-research corrected the count on the accepted decision");
-
-  // The commissioner's own apply carries it too.
-  const t = league();
-  t.settings.rulebook = s.settings.rulebook;
-  applyResearchDecisions(t, 1, [{ kind: "event", castawayName: "Grace Hopper", eventType: "inningsPitched", units: 6.67 }]);
-  const innings = t.episodes.find((e) => e.number === 1).scoringEvents.find((e) => e.type === "inningsPitched");
-  assert.equal(innings.units, 6.67);
 });

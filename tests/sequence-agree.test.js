@@ -120,24 +120,3 @@ test("the shapes read what they're meant to: every game played, each kind of lin
   // and the majority's (1 + 1 + 2); Episode 4's and later aren't in.
   assert.deepEqual(read("dq-teams", "bo", 3).rows.map((r) => [r.playerId, r.questions]).sort(), [["ann", 3], ["bo", 4], ["cy", 0], ["di", 0]]);
 });
-
-test("the screens read the sequence: an episode's points (episode lines, the reveal) and the side bets that paid", () => {
-  const path = require("path");
-  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-  const { episodePlayerPoints } = jiti("../src/lib/game/active-roster-rows.ts");
-  const { predictionsRight } = jiti("../src/lib/game/classic-view.ts");
-  const Seq = require("../src/lib/game/sequence/index.js");
-  for (const [name, spec, own, o] of F.shapes(G)) {
-    const s = F.league(S, G, T, spec, own, o);
-    for (const ep of s.episodes) {
-      if (S.gameOf(s).score.by === "moments") {
-        const shown = Object.fromEntries(episodePlayerPoints(s, ep.id).map((r) => [r.player.id, r.points]));
-        assert.deepEqual(shown, Object.fromEntries(s.players.map((p) => [p.id, S.ActiveRosterLogic.episodeScore(s, ep, p.id).total])), `${name} episode ${ep.number}`);
-      }
-      for (const p of s.players.map((x) => x.id)) {
-        const paid = Seq.betLines(ep.bets).filter((l) => l.playerId === p).reduce((n, l) => n + l.points, 0);
-        assert.equal(predictionsRight(s, ep, p).points, S.betsOn(s) ? paid : 0, `${name} episode ${ep.number} ${p}`);
-      }
-    }
-  }
-});

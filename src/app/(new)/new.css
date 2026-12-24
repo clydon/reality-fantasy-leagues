@@ -1,11 +1,8 @@
-/* The new design's own CSS (docs/PLAN-new-design.md step 0c). Its tokens are DESIGN.md's two palettes, the same
-   variables classic sets (globals.css: Night on `.dark`, Studio on :root), so components use the usual utilities
-   (bg-background, bg-card, bg-secondary, border-border, text-muted-foreground, bg-chyron, bg-plate...). Appearance
-   (step 15 part 4) says which: the boot script puts `dark` on <html> for Night before the first paint. Yellow as
-   text, a line or a dot is `chyron-line` (amber on Studio); `chyron` is the fill behind ink. Some surfaces are Night
-   in both themes (over a show's art, the reveal, the watch along): they carry `dark` themselves, so the tokens inside
-   are Night's. Everything else is Tailwind in the components; this file holds what utilities can't say: the phone
-   column, and the motion. */
+/* The new design's own CSS (docs/PLAN-new-design.md step 0c). Its tokens are DESIGN.md's one palette, Night, the same
+   variables classic sets (globals.css), so components use the usual utilities
+   (bg-background, bg-card, bg-secondary, border-border, text-muted-foreground, bg-chyron, bg-plate...). Yellow as
+   text, a line or a dot is `chyron-line`; `chyron` is the fill behind ink. Everything else is Tailwind in the
+   components; this file holds what utilities can't say: the phone column, and the motion. */
 
 /* ---------- the phone column ---------- */
 /* Phone first: on a desktop the new design is a centred 390px column on a backdrop a step darker than the ground
@@ -14,43 +11,21 @@
 html:has(.nd) {
   --nd-col: 390px;
   --nd-inset: max(0px, calc((100vw - var(--nd-col)) / 2));
-  --nd-backdrop: #d9d7e0;
-  --nd-edge: #c9c5d3;
-  /* What sits over a scrolling page (the composer, a sticky bar): the ground, nearly opaque. */
-  --nd-glass: rgba(236, 235, 241, 0.94);
-  background: var(--nd-backdrop);
-}
-html.dark:has(.nd) {
   --nd-backdrop: #06080c;
   --nd-edge: #1a2030;
-  --nd-glass: rgba(11,14,21, 0.95);
+  background: var(--nd-backdrop);
 }
 html:has(.nd) body {
   background: var(--nd-backdrop);
 }
-/* A bright colour as text (a game's, src/new/games.ts gameInk): itself on Night, mixed with the ink on Studio (62% of it), where the
-   bright one is under 3:1. Anything carrying `dark` (art, the watch along, the reveal) is Night inside. */
-/* A row that's out of play (knocked out, undone, still to air) fades: less on Studio, where its muted words would drop under 3:1. */
-/* --nd-good: the good colour as small text on its own tint (`text-(--nd-good)` on `bg-good/15`), the same way: 3.9:1 on Studio
-   as itself. Set in both, so a `dark` piece inside Studio works it out from its own tokens. */
+/* --nd-dim: a row that's out of play (knocked out, undone, still to air) fades. --nd-good: the good colour as small text on its own tint
+   (`text-(--nd-good)` on `bg-good/15`). */
 /* The castaway sheet's four bands of moment, by the show's points for one against its rulebook's typical moment
    (src/lib/game/moment-bands.ts; docs/design-round/drill-person-sheet-scoring-shape.md): great the deeper green, good a lighter one
-   (the user, 2026-11-17: Safe Teal and a mint on Night, a deeper teal and Safe Teal on Studio), neutral a quiet grey, a setback
-   Ember, always drawn under the line; an amount's bars
-   Bone (a darker Bone on Studio, 4.3:1). Validated on the sheet's panel in each mode (colour-blind ΔE 12.5 on Night, 9.5 on
-   Studio; every mark 3:1). */
-:root {
-  --nd-ink-mix: 62%;
-  --nd-dim: 0.75;
-  --nd-good: color-mix(in oklab, var(--good) 62%, var(--foreground));
-  --nd-band-great: #06463f;
-  --nd-band-good: var(--good);
-  --nd-band-neutral: #8e889c;
-  --nd-band-setback: #b4541c;
-  --nd-amount: #7d7566;
-}
+   (the user, 2026-11-17: Safe Teal and a mint), neutral a quiet grey, a setback Ember, always drawn under the line; an amount's bars
+   Bone. Validated on the sheet's panel (colour-blind ΔE 12.5; every mark 3:1). */
+:root,
 .dark {
-  --nd-ink-mix: 100%;
   --nd-dim: 0.6;
   --nd-good: var(--good);
   --nd-band-great: var(--good);
@@ -291,12 +266,6 @@ html[data-nav="calm"]::view-transition-old(root) {
 html[data-nav="fade"]::view-transition-new(root),
 html[data-nav="calm"]::view-transition-new(root) {
   animation: nd-fade-in 0.2s ease-out both;
-}
-
-/* Same people, new places (the Cast explorer's re-sorts, step 3: src/new/ui/flip.tsx). */
-::view-transition-group(.nd-flip) {
-  animation-duration: 0.34s;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Reduced motion: nothing moves; navigation is a short crossfade. */
@@ -755,8 +724,8 @@ html[data-nav="right"] .nd-dock {
     animation: none;
   }
 }
-/* Watch along (show/watch-along.tsx; the mock's .wa, .cm, .fx): the layer rises over the show like a curtain going up, a comment
-   rises into the stream, and a reaction floats up and away with whoever sent it. Reduced motion: they just appear and fade. */
+/* Watch along (show/watch-along.tsx; the mock's .wa, .cm, .fx): the layer rises over the show like a curtain going up.
+   Reduced motion: it just appears. */
 @keyframes nd-wa-in {
   from {
     clip-path: inset(100% 0 0 0);
@@ -765,53 +734,12 @@ html[data-nav="right"] .nd-dock {
     clip-path: inset(0 0 0 0);
   }
 }
-@keyframes nd-wa-rise {
-  from {
-    transform: translateY(14px);
-    opacity: 0;
-  }
-}
-@keyframes nd-wa-float {
-  0% {
-    transform: translate(0, 0) scale(0.4);
-    opacity: 0;
-  }
-  12% {
-    transform: translate(0, -30px) scale(1.1);
-    opacity: 1;
-  }
-  100% {
-    transform: translate(var(--sway, 0px), -280px) scale(0.9);
-    opacity: 0;
-  }
-}
-@keyframes nd-wa-fade {
-  12%,
-  70% {
-    opacity: 1;
-  }
-  0%,
-  100% {
-    opacity: 0;
-  }
-}
 .nd-wa-in {
   animation: nd-wa-in 0.6s cubic-bezier(0.7, 0, 0.2, 1);
 }
-.nd-wa-rise {
-  animation: nd-wa-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.nd-wa-float {
-  animation: nd-wa-float 2.6s cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
-}
 @media (prefers-reduced-motion: reduce) {
-  .nd-wa-in,
-  .nd-wa-rise {
+  .nd-wa-in {
     animation: none;
-  }
-  .nd-wa-float {
-    bottom: 40%;
-    animation: nd-wa-fade 2.6s linear forwards;
   }
 }
 
@@ -1258,7 +1186,7 @@ body:has([data-taps-through]) [data-toast] {
 }
 
 /* A page opened from what this phone kept, while the server's answer is on its way (kept-reads.tsx Updating): a line of light along the
-   very top. White taken against what's under it (difference), so it reads on a show's dark art and on Studio's light page alike.
+   very top. White taken against what's under it (difference), so it reads on a show's dark art and on a bright photo alike.
    Reduced motion: the line stands still. */
 @keyframes nd-updating {
   from { transform: translateX(-100%); }
@@ -1510,13 +1438,6 @@ body:has([data-taps-through]) [data-toast] {
     transform: scaleY(0);
   }
 }
-@keyframes nd-arrive {
-  from {
-    transform: translateY(14px) scale(0.94);
-    opacity: 0;
-    filter: blur(4px);
-  }
-}
 .nd-champ [data-podium] > span:first-child {
   animation: nd-champ-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -1536,14 +1457,9 @@ body:has([data-taps-through]) [data-toast] {
 .nd-champ [data-podium="1"] > .type-num {
   animation-delay: 0.3s;
 }
-.nd-arrive > * {
-  animation: nd-arrive 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 70ms + 0.1s);
-}
 @media (prefers-reduced-motion: reduce) {
   .nd-champ [data-podium] > span:first-child,
-  .nd-champ [data-podium] > .type-num,
-  .nd-arrive > * {
+  .nd-champ [data-podium] > .type-num {
     animation: none;
   }
 }
@@ -1591,8 +1507,7 @@ body:has([data-taps-through]) [data-toast] {
 
 /* Prime Time (DESIGN.md): a section's heading is set in the caps' italic black, on a page and in a sheet (BACKLOG 601), its slant the seam's; never a filled tab (the look
    round's check: a white tab under the pair read as chosen, the brightest thing at night after the hero). */
-h2.type-caption,
-.section-title {
+h2.type-caption {
   font-style: italic;
   font-weight: 900;
 }

@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
 import { catchingUpMark } from "@/lib/server/late-join";
@@ -55,7 +55,7 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     return NextResponse.json({ ok: true });
   }
 
-  const state = await withLeagueLock(leagueId, async (s) => {
+  await withLeagueLock(leagueId, async (s) => {
     // A late joiner catching up (StateLogic.GhostLogic): their week, as they see the league.
     const caught = await catchingUpMark(leagueId, s, playerId);
     // Someone playing at their own pace (docs/PLAN-own-pace-games.md): the aired episode, until they've watched it.
@@ -71,5 +71,5 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     const problem = StateLogic.GhostLogic.applyAs(s, playerId, mark, epId, (v) => StateLogic.setPickEmPick(v, epId, playerId, castawayId, opts), { late: late !== null });
     if (problem) throw new HttpError(400, problem);
   }, forPlayerChange(user.id, membership.playerId, playerId ?? "", "pick", (name) => (second === true ? `Made ${name}'s second pick` : `Made ${name}'s pick`), { kind: "pick", episodeId: epId }));
-  return stateResponse(req, state);
+  return saved(req);
 });

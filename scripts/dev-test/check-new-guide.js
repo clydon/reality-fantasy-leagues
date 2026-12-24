@@ -60,7 +60,6 @@ function check(ok, what, detail = "") {
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/love-island.jpg' WHERE slug = 'zt-gd-same-night'`);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "casey"]) as[who] = await api({ user: fixture.username(who), pass: PASSWORD });
     const home = async (who) => (await as[who].call("GET", "/api/me/home")).body;

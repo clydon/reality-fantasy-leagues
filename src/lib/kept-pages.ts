@@ -57,7 +57,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
 
 /** Home's reads, numbered the same way (kept apart, in localStorage, so Home is there before the first paint). */
 export const HOME_READS: Readonly<Record<string, number>> = {
-  home: 3,
+  // 4: a move no longer carries the older design's address.
+  home: 4,
   "couch-hub": 2,
   "on-now": 1,
   "couch-teams": 1,

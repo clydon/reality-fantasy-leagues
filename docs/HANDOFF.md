@@ -6,7 +6,7 @@ sections by name. It's history: never act on a "waits on" or "not merged" there.
 
 **Read in this order:** this page, then [BACKLOG.md](BACKLOG.md) (everything open, in session-sized groups, and what waits on
 the user), then [PLANS.md](PLANS.md) (every plan's status and the order of the big work), then the plan named for your work.
-`README.md` has the architecture and its history; `CLAUDE.md` and `AGENTS.md` hold the standing rules.
+`README.md` is the map of the code (its history is in [archive/README-until-2026-12-23.md](archive/README-until-2026-12-23.md)); `CLAUDE.md` and `AGENTS.md` hold the standing rules.
 
 There's also a **User Manual & Product Guide** (https://claude.ai/code/artifact/cf6a3dd3-ecd3-4d80-88ea-d71b925a2042), a Claude
 Doc written from the product side (no code). It isn't updated automatically; open it with the Docs tool when you need how the

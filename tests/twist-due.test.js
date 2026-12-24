@@ -38,7 +38,7 @@ const twist = (s, who, seen, twists, now = NOW) => actionItems(s, who, seen, { t
 
 test("due for its chooser alone, by when it closes, until it's chosen", () => {
   const s = league();
-  assert.deepEqual(twist(s, "ann", null, []), { kind: "twist", text: "Choose episode 2's twist", href: "", episode: 2, detail: "You scored most in Ep 1", who: "you", deadline: new Date(AIRS2 - 12 * HOUR).toISOString() });
+  assert.deepEqual(twist(s, "ann", null, []), { kind: "twist", text: "Choose episode 2's twist", episode: 2, detail: "You scored most in Ep 1", who: "you", deadline: new Date(AIRS2 - 12 * HOUR).toISOString() });
   assert.equal(twist(s, "bo", null, []), null);
   assert.equal(twist(s, "ann", null, [{ episode: 2, playerId: "ann", twist: "double", filed: false }]), null, "chosen");
   assert.ok(twist(s, "ann", null, [{ episode: 2, playerId: "bo", twist: "double", filed: false }]), "someone else's choice, from before the results were corrected, isn't hers");

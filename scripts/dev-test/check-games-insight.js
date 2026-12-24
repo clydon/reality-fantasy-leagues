@@ -54,7 +54,6 @@ const signed = (n) => (n > 0 ? `+${round(n)}` : n < 0 ? `−${round(-n)}` : "0")
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex, fx.users.sam]);
 
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(b.close);

@@ -29,7 +29,7 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in fli
    `sports-playoffs` (2.7, 2.8) is merged (1484417a, 2026-11-21).
 7. **Design rounds from the explorer's Designs needed:** answers that settle (BACKLOG 139), waivers (140), then a game in
    stages (141, after `preview` merges).
-8. **After the finale:** remove the classic app (step C, BACKLOG 45), then S3 (177) and R3 (178).
+8. ~~After the finale: remove the classic app (step C, BACKLOG 45)~~ done 2026-12-23 (branch `old-design-out`; its database half is 802); then S3 (177) and R3 (178).
 9. **A15, live calls on the episode's clock** (BACKLOG 179), then the watch-along round (built and live 2026-12-04:
    [PLAN-watch-along-split.md](PLAN-watch-along-split.md)).
 10. **The design round's step 11 and the rest of 12:** the story-show flavor (once a story show can be added and played), then
@@ -77,6 +77,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | [PLAN-settings-overhaul.md](PLAN-settings-overhaul.md) | **One door (2026-12-23): checked and ready in release 4.3 ([RELEASE-4.3.md](RELEASE-4.3.md))** ([design-round/settings-one-door.md](design-round/settings-one-door.md)). Rounds 0-4 done and live: Round 1 2026-11-20 (c440bf5f), Round 2 (ce891ba2), Round 3a (535e2ecf), 3b (af417333) and Round 4, the words and the ripple (03730f59), all 2026-11-21 | Round 5, the site admin's desk, when the user wants it (lane rfl-settings, port 3018). Backstage is retired (each game has Manage this game). The audit: [design-round/settings-audit.md](design-round/settings-audit.md). |
 | [PLAN-tonight-e.md](PLAN-tonight-e.md) | Built 2026-11-28/29 on casual-backend, not pushed: Tonight as marked chapters (mock E): the episode up next on top every night, You last watched as a darker pinned chapter, the season's stats; the couch's games for someone who watches; motion (the flight taken out; a timeline mark tapped goes to its part) | Story https://claude.ai/artifact/Kd4P732XoYziMutstATaSC; waits on the push. |
 | [PLAN-watch-along-talk.md](PLAN-watch-along-talk.md) | Built, and the user's yes (2026-12-23), on branch `watch-along-build`: goes out over release 5 ([RELEASE-WATCH-ALONG.md](RELEASE-WATCH-ALONG.md)). The watch along's chat with friends first and Reddit folded between them, its threads and how much, who's here, and one thing open over it at a time (your games, Tonight, the cast) | The six slices and the shelf. Next: a tap with no signal is never lost (BACKLOG 723 to 725) |
+| [PLAN-lost-signal.md](PLAN-lost-signal.md) | On paper (2026-12-23), for the main session to read; nothing built. What somebody taps in a watch along with no signal: kept on the phone, sent once, and a call answered in time counts up to five minutes after it closes, as in the party's rooms | Slice 1, the queue (BACKLOG 723 to 725) |
 | [PLAN-live-view.md](PLAN-live-view.md) | A plan (2026-11-29), designs drawn (Rounds 2m, 2n), not started: the live view for sports as for shows, and Reddit's live thread in its line and room | Six slices on casual-backend; all can start (Reddit's ID in .env.local since 2026-11-29; Vercel's env before production). |
 | [PLAN-design-system.md](PLAN-design-system.md) | A plan (2026-12-07, the user's go to write it); its proof committed on branch `design-system-proof`; not next | One place for every style and parts Claude can find, no rewrite: the lossless rename to named steps (1), the scale named (2), a ratchet lint rule (3), post-change requirements with a check (4), data.ts split by feature (5), layers and a boundary rule (6), story-then-refactor per shared part (7), the visible consolidation (8). Next: step 1 when the user picks it up. |
 | [PLAN-sports-polish.md](PLAN-sports-polish.md) | A plan (2026-11-29, the user's direction), not started: the NFL's screens fixed and redesigned first, backend tidy first, mini design sessions where a fix can't change what's noticed first; the walkthrough (docs/WALKTHROUGH.md) before and after each step | Next, before the rest of BACKLOG 279-290: step 0 (the backend) can start now. |
@@ -86,8 +87,8 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | What's left |
 |---|---|
 | [PLAN-start-a-game-gpt.md](PLAN-start-a-game-gpt.md) | Its "Where this plan stands" table: A15 (179), R3 (178), S3 (177), C8 (next), C9 (172), L9's IR, FAAB, trades and other sports' slots. |
-| [PLAN-new-design.md](PLAN-new-design.md) | Step C, removing the classic app (BACKLOG 45). Everything else is live. |
-| [PLAN-rulebooks-implementation.md](PLAN-rulebooks-implementation.md) | Phase 9 (retiring show_formats, league_rulesets and season_rule_changes), with step C. |
+| [PLAN-new-design.md](PLAN-new-design.md) | Step C's database half (BACKLOG 802). The classic app itself is out (2026-12-23); everything else is live. |
+| [PLAN-rulebooks-implementation.md](PLAN-rulebooks-implementation.md) | Phase 9 (retiring show_formats, league_rulesets and season_rule_changes): BACKLOG 802. |
 | [PLAN-researched-survivor.md](PLAN-researched-survivor.md) | S3: Survivor 51 off the built-in reader (BACKLOG 177). |
 | [PLAN-cast-properties.md](PLAN-cast-properties.md) | Chunk 7 (the redo plan's E3), and BACKLOG 132 and 138. |
 
@@ -136,7 +137,7 @@ Built, then replaced, or overtaken before being built. Each Status line names wh
 ## Working references
 
 Current, and worth reading for their area:
-- **Product and design:** `README.md` (architecture and history), `PRODUCT.md`, `DESIGN.md`,
+- **Product and design:** `README.md` (the map of the code), `PRODUCT.md`, `DESIGN.md`,
   [ARCHETYPES.md](ARCHETYPES.md), [APP-REVIEW-DESIGN-BRIEF.md](APP-REVIEW-DESIGN-BRIEF.md),
   [DESIGN-PROCESS.md](DESIGN-PROCESS.md), [DESIGN-ROUND-PACKET.md](DESIGN-ROUND-PACKET.md).
 - **Hosting:** [HOSTING.md](HOSTING.md) (behind for 2026-11-16 to 11-19: BACKLOG 154).

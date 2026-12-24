@@ -294,7 +294,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
-      {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
+      {/* On the art. */}
       <div className="dark relative mt-3 text-foreground">
         <GameTitleCard
           kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
@@ -1674,19 +1674,6 @@ let resultsOpenAt: number | null = null;
 
 /** What the results bodies need: the show, the game, its glance, the episode, a way to open a door; `compact` on Tonight's board. */
 type PlaysProps = { show: ShowData; wg: GameView; gl: GlanceM; ep: number; drill: { open: (d: Door) => void }; compact?: boolean };
-
-/**
- * Everyone's plays in an episode by kind (game-compare.md): a box of plays and points, who picked whom, who said what, a pair's
- * starter against starter; the results tab draws it whole, Tonight's opened board row compactly (no "vs you", no why, no foot).
- */
-export function NightPlays(p: PlaysProps) {
-  const k = p.gl.design.compare;
-  if (k === "picked") return <PickedBody {...p} />;
-  if (k === "said" || k === "called") return <SaidBody {...p} />;
-  // An Outlast's night is its boot and who's still in (Tonight's row opened in place, as its Scores).
-  if (outlastOf(p.wg)) return <OutlastNight show={p.show} wg={p.wg} gl={p.gl} ep={p.ep} drill={p.drill} />;
-  return <BoxBody {...p} />;
-}
 
 /** Everyone's plays an episode with their points, the night's best first; yours with why and your bench. Tap anyone for you and them. */
 function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {

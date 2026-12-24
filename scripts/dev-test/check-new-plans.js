@@ -69,7 +69,6 @@ function check(ok, what, detail = "") {
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/pluribus.jpg' WHERE slug = 'zt-gd-drop-show'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/late-night.jpg' WHERE slug = 'zt-gd-late-show'`);
-    for (const u of Object.values(U)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
 
     // A TV listing tomorrow at 9 PM: in the stand-in TVmaze (Add to my shows reads it) and in tv_listings (the guide's Also on).
     const tomorrow9 = new Date();

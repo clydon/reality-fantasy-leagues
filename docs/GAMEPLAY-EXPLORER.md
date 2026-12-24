@@ -247,7 +247,7 @@ The user's decision (plan §3.4): no duplicated response layer, so new screens, 
 
 ### The explorer page (2026-11-12)
 
-`http://127.0.0.1:4400/__atlas/explorer` builds the approved bench-v2 design (mock and shots: `tools/gameplay-bench/design/`; the old bench stays at `/__atlas/bench` until the explorer covers its checks). Code: `tools/gameplay-bench/explorer/page/`.
+`http://127.0.0.1:4400/__atlas/explorer` builds the approved bench-v2 design (its mock and shots, `tools/gameplay-bench/design/`, are in git until 2026-12-23; the old bench stays at `/__atlas/bench` until the explorer covers its checks). Code: `tools/gameplay-bench/explorer/page/`.
 
 - **Open…:** a file (definition, saved explorer run, execution or `execute` result, campaign reproducer, which is replayed with its recorded outcomes so its steps can be walked), the built-in three-game example (`GET runtime/example`), or "Start from a recipe" (the old bench).
 - **Who's watching:** people with their marks, Viewing, and "Reveal N", which opens the real reveal as them.
@@ -366,7 +366,7 @@ The per-capability definition of done (plan §6A item 10), item by item:
   - the page check posts a bet, guesses in the app's real Your moves → Predictions, airs and publishes the episode, then grades; server and runtime agree.
 - **Findings:**
   1. **The new app can't post or settle side bets.** Weekly Lineup has them on by default, but only the classic routes post and grade them; the new app only lets players guess. Bets therefore never appear in practice. The user wants it built, batched into one design round with the other gaps the breadth program finds (see **Designs needed** in the plan, §6A).
-  2. Backlogged by the user (docs/BACKLOG.md item 45). **The classic `GET /api/leagues/{id}/state` returns the whole league to any member**, including results past their mark and others' open guesses (verified for Bo, one behind). The new app doesn't read it, but anyone calling it directly would. The API tier reports it as `known:classic-state-spoiler` (counted apart from failures; 21 of 30 cases still reproduce it), so a fix can be proven.
+  2. Backlogged by the user (docs/BACKLOG.md item 45). **The classic `GET /api/leagues/{id}/state` returns the whole league to any member**, including results past their mark and others' open guesses (verified for Bo, one behind). The new app doesn't read it, but anyone calling it directly would. The API tier reported it as `known:classic-state-spoiler` (counted apart from failures). **Gone since 2026-12-23**: the route went with the older design, and the tier no longer asks it, so the counts of it further down are history.
 
 Also from this step:
 - **Actions queue:** the explorer runs its actions in order instead of dropping one started mid-refresh (a game chosen while a bet was posting used to vanish).
