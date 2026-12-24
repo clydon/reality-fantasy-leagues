@@ -3,7 +3,7 @@
 > **Status (2026-12-23): part 1 done (is it true?), parts 2 and 3 not started.** Branch `games-due`. The brief is `.session-loop/inputs/seed-games-due.md`; the user's word on optional things (the same evening) is under "If you like".
 > Nothing drawn goes live before the user has seen it. The faults part 1 fixed can.
 
-**The aim, and the test of every choice:** Joanna opens the app on any page and within five seconds knows what to do, when it's due, and is one tap from doing it. When she's done it, she knows she's done.
+**The aim, and the test of every choice:** Josie opens the app on any page and within five seconds knows what to do, when it's due, and is one tap from doing it. When she's done it, she knows she's done.
 The smallest change that does that wins: tabs, names, the yellow button, Home and Tonight stay.
 
 ## Part 1. Is what it says true?
@@ -67,7 +67,7 @@ So there are two answers, and they never look alike.
 To settle while drawing: the same thing can be either (waivers with a full team, or with a place empty: the engine knows, and the check holds it); putting it away lasts for that week or window, on her account, with Undo, and it's still in the game's own card;
 it comes back when the next window opens, or sooner if it becomes due; whether it stops coming up by itself after a few weeks put away; somebody who uses waivers every week keeps them, saying what matters ("3 worth a look").
 
-## Part 2. Walk it as Joanna
+## Part 2. Walk it as Josie
 
 Seven moments (one due tonight · two due in two games · due, but an episode behind · nothing till Thursday · missed it · just saved · nothing due, waivers open) by five ways in (a notification, Home, Tonight, the Games tab, a game's page). For each:
 does the first screen say what, when and where; how many taps; which words; where she lands. One table: the before. On the built package, at 390, once there's room on the computer.
