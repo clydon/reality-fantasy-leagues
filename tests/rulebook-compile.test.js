@@ -354,7 +354,7 @@ test("a built-in's reader: its code half, and its roles only with roles", () => 
   const moles = { id: "moles", type: "secretRole", name: "Moles", roles: ["Mole", "Player"], revealed: "atFinale", canSwitch: "never" };
   const withRole = compileRulebook({ ...survivor.blocks, twists: [...survivor.blocks.twists, moles] }, { aliases: survivor.aliases, reader: "survivor" });
   assert.deepEqual(withRole.problems, []);
-  assert.deepEqual(withRole.data.roles, { default: "Player", values: ["Mole"] });
+  assert.deepEqual(withRole.data.roles, { default: "Player", values: ["Mole"], told: "finale" }, "told when the rule says, so nobody's is known by how they left");
   assert.equal(formatForRulebook(withRole.data, "survivor").roles.roleFor("Mole"), "Mole", "the generic roleFor");
   assert.ok(withRole.data.rules.research.some((r) => r.stage === "role" && r.role === "Mole"));
 

@@ -29,7 +29,8 @@ export interface PartRead {
   full: string;
   stats: StatRead[];
   /** The show's vote: its four counts by what they are (got none, got some and stayed, with and against the majority), where it has them. */
-  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null; /** It only puts people up for going home, so nobody survives it. */ up?: true };
+  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null; /** It only puts people up for going home, so nobody survives it. */ up?: true; /** Some of
+   *  them are secretly on another side, so voting the way most did isn't voting right. */ sides?: true };
   /** The part puts everybody in it in order: by a score (`key`, the result whose number it is), or by where they came. */
   board?: { kind: "score" | "order"; key: string };
 }
@@ -94,6 +95,8 @@ export interface Stat {
   most?: boolean;
   /** The lower the better: where they came. */
   low?: boolean;
+  /** How a share's nights are said where it isn't about being right: the ones that count toward it, the ones that don't, and having none of those. */
+  nights?: { hit: string; miss: string; never: string };
   bad?: boolean;
   /** Told only of people who've left, so whoever has the most isn't known: it never says who leads. */
   secret?: boolean;
@@ -295,23 +298,26 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       const put: Stat[] = all && most ? [{ ...all, def: `Every vote against them at ${/^the /i.test(p.full) ? p.full : `the ${p.full}`}`, types: four.stayed ? [four.stayed] : [] }, { ...most, label: "Most votes in a night", def: "Their biggest night", short: "Most in a night", cell: against(() => true) }] : [];
       return { id: p.id, label: p.label, stats: [...put, ...(named ? [chart] : []), ...own.filter((s) => !(counted && s.key === four.stayed))] };
     }
-    // From the names themselves, so this and the voting table can never disagree.
+    // From the names themselves, so this and the voting table can never disagree. Nobody "voted right" by sending home one of their own: where the
+    // show has secret sides it's what the rulebook's moment says it is, voting with the majority, and stands in for that moment's own count.
+    const sides = named && !!four.sides && p.stats.some((s) => s.key === four.right);
     const right: Stat = {
       key: VOTES.right,
-      label: "Voted right",
-      def: "Voted for whoever went home",
-      short: "Voted right",
+      label: four.sides ? "Voted with the majority" : "Voted right",
+      def: `Voted for whoever ${four.sides ? "left" : "went home"}`,
+      short: four.sides ? "With the majority" : "Voted right",
       part: p.label,
       unit: "share",
+      ...(four.sides ? { nights: { hit: "Did", miss: "Didn’t", never: "Every time" } } : {}),
       words: say("voted right correct correctly majority accuracy share percent"),
-      types: [],
+      types: sides ? [four.right!] : [],
       cell: (n, ep) => {
         if (unwritten(ep)) return UNKNOWN;
         const to = wrote.get(ep)?.find(([by]) => by === n)?.[1];
         return to ? (votedOut.get(ep)?.includes(to) ? { k: "yes", v: 1 } : { k: "miss", v: 0 }) : there(n, ep) ? NONE : AWAY;
       },
     };
-    return { id: p.id, label: p.label, stats: [...worked, ...(named ? [chart, right] : []), ...own.filter((s) => !(counted && s.key === four.stayed))] };
+    return { id: p.id, label: p.label, stats: [...worked, ...(named ? [chart, right] : []), ...own.filter((s) => !(counted && s.key === four.stayed) && !(sides && s.key === four.right))] };
   });
   if (read.games.length)
     parts.push({
@@ -408,7 +414,8 @@ export interface Standing extends Person {
   /** A share's tries; for an average, its nights as far as it takes to count (FEW). */
   tries: number;
 }
-/** Everyone with any of it, most first; a share by its rate, whoever had more tries first at a tie. */
+/** Everyone with any of it, most first; a share by its rate, whoever had more tries first at a tie, and nobody on none ahead of somebody with any
+ *  (0 of 3 led 2 of 2). A share nobody has any of is nobody's yet, like any other stat. */
 export function rankOf(s: Stat, people: Person[], eps: number[]): Standing[] {
   const share = s.unit === "share";
   const rows = people.map((p) => ({ ...p, v: totalOf(s, p, eps), tries: share ? triesOf(s, p, eps) : 0 })).filter((r) => (share ? r.tries > 0 : r.v !== 0));
@@ -417,7 +424,11 @@ export function rankOf(s: Stat, people: Person[], eps: number[]): Standing[] {
     const told = rows.map((r) => ({ ...r, tries: Math.min(FEW, triesOf(s, r, eps)) }));
     return told.sort((a, b) => b.tries - a.tries || (s.low ? a.v - b.v : b.v - a.v) || b.last - a.last || a.name.localeCompare(b.name));
   }
-  if (share) return rows.sort((a, b) => Number(b.tries >= FEW) - Number(a.tries >= FEW) || b.v / b.tries - a.v / a.tries || b.tries - a.tries || a.name.localeCompare(b.name));
+  if (share) {
+    if (!rows.some((r) => r.v)) return [];
+    const solid = (r: Standing) => Number(r.v > 0 && r.tries >= FEW);
+    return rows.sort((a, b) => solid(b) - solid(a) || b.v / b.tries - a.v / a.tries || (a.v ? b.tries - a.tries : a.tries - b.tries) || a.name.localeCompare(b.name));
+  }
   return rows.sort((a, b) => b.v - a.v || b.last - a.last || a.name.localeCompare(b.name));
 }
 const same = (a: Standing, b: Standing) => a.v === b.v && a.tries === b.tries;
@@ -473,7 +484,7 @@ export function nightsOf(s: Stat, p: Person, over: number[], ep = "Ep"): string 
   const at = over.filter((e) => e <= p.last).map((e) => ({ e, c: s.cell(p.name, e) }));
   if (s.unit === "share") {
     const wrong = at.filter((x) => x.c.k === "miss").map((x) => x.e);
-    return wrong.length ? `Wrong in ${epsWords(wrong, ep)}` : "Never wrong";
+    return wrong.length ? `${s.nights?.miss ?? "Wrong"} in ${epsWords(wrong, ep)}` : (s.nights?.never ?? "Never wrong");
   }
   const hits = at.filter((x) => valueOf(x.c)).map((x) => ({ e: x.e, v: valueOf(x.c) }));
   if (!hits.length) return "";

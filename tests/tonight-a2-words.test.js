@@ -424,7 +424,18 @@ test("the roster's marks: immunity leads for someone who won both; a mark most o
   assert.equal(most.said.get("Toka"), "Immune, all but 1");
   assert.deepEqual([...most.marks.keys()], ["Flo"]);
   const all = rosterMarks([{ label: "Mission", names: ["Ann", "Bo", "Cy", "Di"] }], [{ name: "—", people: ["Ann", "Bo", "Cy", "Di"] }]);
-  assert.equal(all.said.get("—"), "Mission, all of them");
+  assert.equal(all.said.get("—"), "Won the Mission, all of them");
   // A small group keeps its marks on its faces.
   assert.equal(rosterMarks([{ label: "Mission", names: ["Ann", "Bo"] }], [{ name: "—", people: ["Ann", "Bo", "Cy"] }]).marks.size, 2);
+});
+
+test("a mark too long for a face is said in words beside the group, never cut: Head of Household is HOH, a Block Buster is told", () => {
+  const people = ["Ann Lee", "Bo Diaz", "Cy Roe", "Di Ito", "Ed Poe"];
+  const { marks, said } = rosterMarks([{ label: "Head of Household", names: ["Ann Lee"] }, { label: "Block Buster", names: ["Bo Diaz"] }], [{ name: "—", people }], first);
+  assert.deepEqual([...marks], [["Ann Lee", { label: "HOH", tone: "quiet" }]]);
+  assert.equal(said.get("—"), "Bo won the Block Buster");
+  // Somebody who won both keeps the one a face can wear; each group is told its own.
+  const teams = rosterMarks([{ label: "Dinner Service", names: ["Ann Lee", "Bo Diaz", "Di Ito"] }, { label: "Daily Challenge", names: ["Ann Lee"] }], [{ name: "Red", people: people.slice(0, 3) }, { name: "Blue", people: people.slice(3) }], first);
+  assert.deepEqual([...teams.said], [["Red", "Ann and Bo won the Dinner Service"], ["Blue", "Di won the Dinner Service"]]);
+  assert.deepEqual([...teams.marks], [["Ann Lee", { label: "Daily", tone: "quiet" }]]);
 });

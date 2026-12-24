@@ -118,9 +118,11 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     labels: Object.fromEntries(all.flatMap((m) => [[m.id, m.label], [keyOf(m.id), m.label]])),
     events: aliases?.events ?? {},
     parts: partRules(blocks, aliases),
+    words: { person: blocks.cast?.singular ?? "person" },
     groups: [],
     phases: (blocks.season?.phases ?? []).map((p) => p.id),
   } as unknown as ScoreIt;
+  const sides = (blocks.twists ?? []).some((t) => t.type === "secretRole");
   const named = (xs: unknown) => (xs ?? []) as { id: string; name: string; decidedBy?: string; voters?: string }[];
   const parts: { id: string; seg?: string; label: string; of: typeof all; vote?: string }[] = [
     // (Where everybody came isn't a count of anything: it's the part's board, and its average place.)
@@ -145,7 +147,7 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
     );
     const four = p.vote ? (["ZeroVotes", "SurvivedVotes", "VotedWithMajority", "VotedAgainstMajority"] as const).map((x) => p.of.find((m) => m.id === `${p.vote}${x}`)) : [];
     const [none, stayed, right, wrong] = four.map((m) => (m ? keyOf(m.id) : null));
-    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong, ...(up ? { up: true as const } : {}) } } : {}), ...((b) => (b?.key ? { board: { kind: b.kind, key: b.key } } : {}))(p.seg ? sc.parts?.[p.seg]?.board : undefined) };
+    return { id: p.id, label: sayPart(p.id, p.label), full: p.label, stats: [...stats.values()], ...(p.vote ? { vote: { none, stayed, right, wrong, ...(up ? { up: true as const } : {}), ...(sides ? { sides: true as const } : {}) } } : {}), ...((b) => (b?.key ? { board: { kind: b.kind, key: b.key } } : {}))(p.seg ? sc.parts?.[p.seg]?.board : undefined) };
   });
   if (has.has(OTHER_WAY)) out.find((p) => p.id === "waysOut")!.stats.push({ key: OTHER_WAY, label: "Left another way", full: "Left another way", short: "Another way" });
   // A result the rulebook has no moment for (one its rules dropped since): counted still, by the format's own name for it.

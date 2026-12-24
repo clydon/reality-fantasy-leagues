@@ -9,6 +9,7 @@ import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
 import { boxMoment, boxWords, castGame, finalWords, saysWhat, shortMoment, usuallyLeave, type BoxWords } from "./words";
 import { leans } from "@/lib/game/moment-mark";
+import { partName, resultIn, scoredAt } from "@/lib/game/part-words";
 import { namesIn, writtenAbout, type Named } from "@/lib/game/recap-text";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceHow } from "@/lib/game/modules";
@@ -147,7 +148,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     mark: n ?? 0,
     // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.
     titles: Object.fromEntries([...seen.flatMap((e) => (e.title && !NO_TITLE.test(e.title) ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
-    moments: momentsOf(extra.book ?? null, n ?? 0),
+    moments: momentsOf(extra.book ?? null, n ?? 0, seen),
     short: calledBy(extra.book?.cast ?? extra.stats ?? []),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
     about: aboutsOf(seen, extra.book?.cast ?? extra.stats ?? cast),
@@ -168,15 +169,33 @@ function aboutsOf(seen: EpisodeRow[], people: (Named & { photo: string | null })
   );
 }
 
-/** The night's moments by episode: each stat anyone had in it, who had it, the rarest first (immunity and reward are the episode's
- *  own winners already, so they're left to them), the three rarest an episode. */
-function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
+/** "28.5": a score, never a long tail of decimals. */
+const score = (n: number) => String(Math.round(n * 10) / 10);
+
+/** The night's moments by episode: each stat anyone had in it, who had it, the rarest first, the three rarest an episode. A win the episode
+ *  already names its winner for (`seen`'s own: Immunity, a Daily Challenge) is left to it. What everybody's given is no moment: a part's scores
+ *  are its best three, with what they scored. */
+function momentsOf(book: SeasonStats | null, mark: number, seen: EpisodeRow[]): Lab["moments"] {
   if (!book) return {};
+  const amounts = new Set(book.stats.filter((s) => s.amount).map((s) => s.key));
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
+  const told = new Map(seen.map((e) => [e.number, (e.happened ?? []).map((h) => h.label.toLowerCase())]));
+  const isTold = (ep: number, label: string) => {
+    const won = / ?won the (.+)$/i.exec(label)?.[1].toLowerCase();
+    return /immunity|reward/i.test(label) || (!!won && !!told.get(ep)?.some((l) => won === l || partName(won).toLowerCase() === l));
+  };
   const by = new Map<number, Map<string, string[]>>();
+  const best = new Map<number, { label: string; who: string[] }[]>();
+  for (const s of book.stats) {
+    const part = s.amount ? scoredAt(s.name) : null;
+    if (!part) continue;
+    const at = new Map<number, { n: number; first: string }[]>();
+    for (const c of book.cast) for (const [ep, key, , n] of c.events ?? []) if (key === s.key && ep <= mark) at.set(ep, [...(at.get(ep) ?? []), { n, first: c.first }]);
+    for (const [ep, all] of at) best.set(ep, [...(best.get(ep) ?? []), { label: `Best at the ${part.replace(/^the /i, "")}`, who: all.sort((a, b) => b.n - a.n).slice(0, 3).map((x) => `${x.first} ${score(x.n)}`) }]);
+  }
   for (const c of book.cast)
     for (const [ep, key] of c.events ?? []) {
-      if (ep > mark || key === "points" || !name.has(key) || /immunity|reward/i.test(name.get(key)!)) continue;
+      if (ep > mark || key === "points" || amounts.has(key) || !name.has(key) || isTold(ep, name.get(key)!)) continue;
       const m = by.get(ep) ?? new Map<string, string[]>();
       const who = m.get(key) ?? [];
       if (!who.includes(c.first)) who.push(c.first);
@@ -184,7 +203,10 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
       by.set(ep, m);
     }
   return Object.fromEntries(
-    [...by].map(([ep, m]) => [ep, [...m].sort((a, b) => a[1].length - b[1].length).slice(0, 3).map(([key, who]) => ({ label: name.get(key)!, who }))])
+    [...new Set([...best.keys(), ...by.keys()])].map((ep) => [
+      ep,
+      [...(best.get(ep) ?? []), ...[...(by.get(ep) ?? [])].sort((a, b) => a[1].length - b[1].length).map(([key, who]) => ({ label: name.get(key)!, who }))].slice(0, 3),
+    ])
   );
 }
 
@@ -198,7 +220,13 @@ const calledBy = (cast: CastStat[]): Record<string, string> => Object.fromEntrie
 function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
-  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short && leans(s.short) ? saysWhat(s.name) : s.short)]));
+  // (What a part of the show builds is said with the part: "Won HOH", never "Won".)
+  const short = new Map(book.stats.map((s) => [s.key, resultIn(s.name, book.castOne) ?? shortMoment(s.name, s.short && leans(s.short) ? saysWhat(s.name) : s.short)]));
+  // (A part's score is what they scored: "Scored 36". Any other amount is no moment a box could say.)
+  const amounts = new Set(book.stats.filter((s) => s.amount).map((s) => s.key));
+  const scoreAt = (key: string) => (amounts.has(key) ? scoredAt(name.get(key)!) : null);
+  const says = (e: [number, string, number, number]) => (amounts.has(e[1]) ? (scoreAt(e[1]) ? `Scored ${score(e[3])}` : "") : short.get(e[1])!);
+  const saysLong = (e: [number, string, number, number]) => (scoreAt(e[1]) ? `scored ${score(e[3])} at the ${scoreAt(e[1])}` : name.get(e[1])!);
   // How many had each stat each episode: the rarer, the more it says about the night.
   const seen = new Map<string, number>();
   for (const c of book.cast) for (const [ep, key] of c.events ?? []) if (ep <= mark) seen.set(`${ep}:${key}`, (seen.get(`${ep}:${key}`) ?? 0) + 1);
@@ -211,8 +239,8 @@ function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
       const points = mine.reduce((t, e) => t + (e[2] ?? 0), 0);
       // Their rarest moment that a box can say whole; none does: the rarest, for the label.
       const all = mine.filter((e) => e[1] !== "points" && name.has(e[1])).sort((a, b) => (seen.get(`${ep}:${a[1]}`) ?? 0) - (seen.get(`${ep}:${b[1]}`) ?? 0));
-      const rare = all.find((e) => boxMoment(short.get(e[1])!)) ?? all[0];
-      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? short.get(rare[1])! : null, momentLong: rare ? name.get(rare[1])! : null, points };
+      const rare = all.find((e) => boxMoment(says(e))) ?? all[0];
+      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? says(rare) || null : null, momentLong: rare ? saysLong(rare) : null, points };
     }
     if (best) out[ep] = best;
   }

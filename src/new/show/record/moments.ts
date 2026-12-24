@@ -3,6 +3,7 @@
 // show's own parts in the order its rulebook runs them; and what each was worth in your game, from the lines the game itself scored.
 // Pure (tests/episode-moments.test.js).
 import { FINISHED_IT, type Finish } from "@/lib/game/finished";
+import { partName, wonWords } from "@/lib/game/part-words";
 import { stagesOf } from "@/lib/game/score-stages";
 import { TOLD_LATER_KEY } from "@/lib/game/told-later";
 import { plainStat } from "@/lib/stats/plain";
@@ -78,8 +79,8 @@ export const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.
 export const sum = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) * 100) / 100;
 /** An id as words ("tribeImmunity" → "Tribe immunity"), where the rulebook has none for it. */
 const readable = (id: string) => id.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()).replace(/ (\w)/g, (_, c: string) => ` ${c.toLowerCase()}`);
-/** A part by the show's own name for it: "Reward", "Immunity", "Tribal Council", "Round Table". */
-export const partName = (seg: string) => seg.replace(/\s+(challenge|competition|ceremony)$/i, "");
+/** A part by the show's own name for it: "Reward", "Immunity", "Tribal Council", "Daily Challenge" (lib/game/part-words.ts). */
+export { partName };
 
 // ---------- an event ----------
 
@@ -105,7 +106,7 @@ export function eventOf(sc: ScoreIt, type: string): EventInfo {
     const rule = stage ? sc.parts?.[stage.id] : null;
     const says = !!stage && /^(\w+\s+)?won\b/i.test(full);
     const won = !!rule?.won.includes(type) || (says && ((!rule && entry === stage!.outcome) || full.toLowerCase().includes(partName(stage!.segName).replace(/^the /i, "").toLowerCase())));
-    return { label: won && says ? `Won ${stage!.name}` : plainStat(voteWords({ label: full }, rule?.vote === "up")), full, part: stage ? { id: stage.id, name: partName(stage.segName) } : null, entry, outcome: won };
+    return { label: won && says ? wonWords(stage!.segName, sc.words?.person) : plainStat(voteWords({ label: full }, rule?.vote === "up")), full, part: stage ? { id: stage.id, name: partName(stage.segName) } : null, entry, outcome: won };
   }
   const label = sc.labels[type] ?? readable(type);
   return { label: plainStat(label), full: label, part: null, entry: null, outcome: false };
@@ -230,9 +231,9 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
     }
     const zero = !!night && !night.lines.some(([, t, p]) => t === type && p);
     const units = unitsOf(people, sc, satOut);
-    const rule = e.part ? sc.parts?.[e.part.id]?.board : null;
-    if (rule?.key === type) {
-      add(into, { ...base, key: `${ep}:${type}`, units, minor: true, board: { kind: rule.kind, of: Object.fromEntries(fs.map((f) => [f.name, f.n ?? 1])) }, facts: fs });
+    const [seg, rule] = Object.entries(sc.parts ?? {}).find(([, p]) => p.board?.key === type) ?? [];
+    if (rule) {
+      add(parts.get(seg!) ?? into, { ...base, key: `${ep}:${type}`, units, minor: true, board: { kind: rule.board!.kind, of: Object.fromEntries(fs.map((f) => [f.name, f.n ?? 1])) }, facts: fs });
       continue;
     }
     add(into, { ...base, key: `${ep}:${type}`, units, minor: !e.outcome && (people.length > 3 || e.entry?.type === "votes" || (zero && usual(type))), facts: fs });
@@ -246,7 +247,7 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
     const won = sc.shapes.segments.find((x) => x.id === s.id)?.often === "someEpisodes" ? [] : (sc.parts?.[s.id]?.won ?? []);
     if (here.length && won.length && !finale && !p.moments.some((m) => isOutcome(sc, m)) && usuallyWon(facts, ep, won)) {
       const type = (s.outcome?.moments ?? []).map((m) => sc.events[m] ?? m).find((m) => won.includes(m)) ?? won[0];
-      p.gap = { type, label: s.name };
+      p.gap = { type, label: partName(s.segName) };
     }
   }
   const top = (m: Moment) => Math.max(0, ...(night?.lines ?? []).filter(([n, t]) => t === m.type && m.units[0].people.includes(n)).map(([, , p]) => Math.abs(p)));
@@ -262,7 +263,7 @@ export function partsOf(facts: RecordFact[], ep: number, sc: ScoreIt, night?: Re
 /** What a win is called on its lower third: its part ("Immunity"); where the part was won two ways that night, which ("Mission individually"). */
 export function wonWord(mo: Moment, part: Pick<Part, "name" | "moments">, sc: ScoreIt): string {
   if (part.moments.filter((x) => isOutcome(sc, x)).length < 2) return part.name;
-  const word = mo.label.replace(/^(\w+\s+)?won\s+(the\s+|an?\s+)?/i, "").replace(/\s+(challenge|competition|ceremony)$/i, "");
+  const word = partName(mo.label.replace(/^(\w+\s+)?won\s+(the\s+|an?\s+)?/i, ""));
   return word ? word[0].toUpperCase() + word.slice(1) : part.name;
 }
 

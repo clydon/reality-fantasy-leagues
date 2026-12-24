@@ -9,6 +9,7 @@ import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { m, useInView } from "@/new/ui/motion";
 import { endsOf, wasA, whoWon } from "@/lib/game/finished";
 import { arePairs } from "@/lib/game/pairs";
+import { resultIn } from "@/lib/game/part-words";
 import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";
@@ -197,7 +198,8 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   const ended = endsOf(lab.cast);
   const here = [...lab.stillIn, ...ended.flatMap((x) => x.people)];
   const tribes = tribesOf(here);
-  const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
+  const won = winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) }));
+  const { marks: news, said } = rosterMarks(won, tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })), short);
   const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
   // Pairs are a tile each under one heading, never nine headings.
   const pairs = grouped && arePairs(tribes, lab.phase?.groups?.type);
@@ -234,7 +236,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
         {pairs && (
           <div data-pairs={tribes.length} className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-3">
             {tribes.map((t) => (
-              <PairTile key={t.name} px={12} onOpen={open} pair={{ name: t.name, people: t.people.map((c) => ({ name: c.name, first: short(c.name), photo: c.photo })) }} sub={t.people.map((c) => news.get(c.name)?.label).find(Boolean) ?? undefined} />
+              <PairTile key={t.name} px={12} onOpen={open} pair={{ name: t.name, people: t.people.map((c) => ({ name: c.name, first: short(c.name), photo: c.photo })) }} sub={won.filter((w) => t.people.some((c) => w.names.includes(c.name))).map((w) => resultIn(`Won the ${w.label}`, null, 20)).find(Boolean) || undefined} />
             ))}
           </div>
         )}

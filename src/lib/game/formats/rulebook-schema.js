@@ -439,9 +439,12 @@ function pluralOf(word) {
   return `${w}s`;
 }
 
-/** What one part of the season is called: { singular, plural } ("episode", or a sport's "race"). */
+/**
+ * What one part of the season is called: { singular, plural } ("episode", or a sport's "race"). Only a sport is watched by something else: any other
+ * show is watched an episode at a time, whatever goes on in one (The Amazing Race's leg, which its rundown's heading still says: "Each leg").
+ */
 function partWord(blocks) {
-  const p = blocks && blocks.parts;
+  const p = blocks && kindOf(blocks) === 'sport' ? blocks.parts : null;
   const [s, pl] = KINDS[kindOf(blocks)].part;
   return { singular: (p && isText(p.singular) && p.singular.trim().toLowerCase()) || s, plural: (p && isText(p.plural) && p.plural.trim().toLowerCase()) || pl };
 }

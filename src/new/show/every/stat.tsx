@@ -373,7 +373,7 @@ function SeasonGrid(v: ViewProps) {
       </div>
       <Key
         items={[
-          ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: "Right" }, { mark: <Square style={{ boxShadow: MISS }} />, words: "Wrong" }] : []),
+          ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.nights?.hit ?? "Right" }, { mark: <Square style={{ boxShadow: MISS }} />, words: s.nights?.miss ?? "Wrong" }] : []),
           ...(s.unit === "once" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.label.length > 22 ? "It happened" : s.label }] : []),
           ...(s.unit === "count" ? [{ mark: <Square style={{ background: `linear-gradient(90deg, ${RAMP[0]} 0 33%, ${RAMP[2]} 33% 66%, ${RAMP[4]} 66%)` }} />, words: "Brighter is more" }] : []),
           ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }, { mark: BLANK, words: "No vote known" }] : s.unit === "share" ? [{ mark: DOT, words: "There, vote not known" }] : [{ mark: DOT, words: "Not that night" }]),
@@ -481,7 +481,7 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
           <VoteRow key={p.name} {...v} p={p} voted={voted} W={W} />
         ))}
       </div>
-      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: "Voted right" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")) ? [NOT_IN] : [])]} />
+      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: ctx.book.by.get(VOTES.right)?.label ?? "Voted right" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")) ? [NOT_IN] : [])]} />
       {unnamed.length > 0 && (
         <p data-unnamed className="type-small px-4 pt-3 text-muted-foreground">
           Some votes in {ctx.episode} {listed(unnamed.map(String), 9)} were counted but not named, so they aren’t here.

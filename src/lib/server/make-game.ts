@@ -7,7 +7,7 @@ import { LIBRARY } from "@/lib/game/formats/library/index.js";
 import { compileRulebook } from "@/lib/game/formats/rulebook-compile.js";
 import { howItWorks, type HowItWorks } from "@/lib/game/formats/rulebook-describe.js";
 import { buildRulebookPrompt, parseRulebookAnswer, reviewRulebook } from "@/lib/game/formats/rulebook-research.js";
-import { KINDS, cap, castProperties, withGender, type RulebookBlocks, type RulebookKind } from "@/lib/game/formats/rulebook-schema.js";
+import { KINDS, cap, castProperties, kindOf, withGender, type RulebookBlocks, type RulebookKind } from "@/lib/game/formats/rulebook-schema.js";
 import {
   castFromListing,
   foundLines,
@@ -199,10 +199,10 @@ async function rulesPrompt(show: Show): Promise<string> {
   return buildRulebookPrompt({ show: show.askedAs, season: seasonWords(h), airing: h.status === "airing", template: (await templateOf(show))?.blocks ?? null });
 }
 
-/** What the research says one part of the season is called ("race": the rulebook's "parts", 0142's shows.episode_term), or null
- *  when the show is made of episodes. */
+/** What the research says one part of a sport's season is called ("race": the rulebook's "parts", 0142's shows.episode_term), or null
+ *  when the show is made of episodes, whatever goes on in one (a leg of The Amazing Race is what's raced, never what's watched). */
 function episodeWordOf(blocks: RulebookBlocks): string | null {
-  const word = (blocks as { parts?: { singular?: unknown } }).parts?.singular;
+  const word = kindOf(blocks) === "sport" ? (blocks as { parts?: { singular?: unknown } }).parts?.singular : null;
   return typeof word === "string" && word.trim() && word.trim().length <= 40 ? cap(word.trim()) : null;
 }
 

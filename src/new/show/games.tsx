@@ -210,7 +210,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       )}
       {/* On your own (step 9 part 3): the season's public pool and your practice couch, when you're solo. */}
       {show.solo && <SoloGames show={show} />}
-      {show.ready && <HowRow show={show} name={name} />}
+      {show.ready && <HowRow show={show} name={(show.header?.show.name ?? "this show").replace(/\s*\([^)]*\)\s*$/, "")} />}
       {people.sheets}
       <RulesSheet game={rules} play={show.play ?? []} onGame={setRules} waivers={wv.data?.games ?? []} />
     </LookProvider>

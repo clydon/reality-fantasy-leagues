@@ -96,7 +96,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '  "show": "the show\'s name",',
     '  "tagline": "a few words on what it is, like \'Castaways voted out one by one\'",',
     '  "premise": "two or three sentences a new viewer would understand: who\'s in it, what happens each episode, how it ends",',
-    '  "parts": only if the show isn\'t made of episodes: { "singular": "race", "plural": "races" }. Add "label" for the heading of what happens in each one, if the show has its own ("Each leg", "Each race weekend").',
+    '  "parts": what one part of a sport\'s season is called: { "singular": "race", "plural": "races" }. A show made of episodes leaves those two out, whatever goes on in one (a leg, a round). Any show can give "label", its own heading for what happens in each one ("Each leg", "Each race weekend").',
     '  "cast": {',
     '    "unit": ' + choices('unit'),
     '    "singular": "what one of them is called (castaway, houseguest, driver)",',

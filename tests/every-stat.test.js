@@ -111,6 +111,32 @@ test("Voted right is the voting table's own names, by rate, and a tie takes the 
   assert.ok(!counts.by.has(E.VOTES.right) && !counts.by.has(E.VOTES.chart) && counts.by.has(E.VOTES.stayed));
 });
 
+test("on a show with secret sides nobody 'voted right': it's voting with the majority, said once, and a door to that opens it", () => {
+  const parts = read().parts.map((p) => (p.vote ? { ...p, vote: { ...p.vote, sides: true } } : p));
+  const b = book({ parts });
+  const s = b.by.get(E.VOTES.right);
+  assert.deepEqual([s.label, s.short, s.def], ["Voted with the majority", "With the majority", "Voted for whoever left"]);
+  assert.ok(!b.by.has("right") && b.by.has("wrong"), "the moment's own count isn't listed beside it");
+  assert.equal(b.statOf("right").key, E.VOTES.right);
+  assert.deepEqual([E.nightsOf(s, b.who.get("Cy Kim"), E.allOf(5)), E.nightsOf(s, b.who.get("Ann Moss"), E.allOf(5))], ["Didn’t in Ep 3", "Every time"]);
+  // Its pages never name who voted for whom: the moment's count is all there is.
+  const counts = book({ parts, votes: read().votes.map((v) => ({ ...v, wrote: [] })) });
+  assert.ok(counts.by.has("right") && !counts.by.has(E.VOTES.right));
+});
+
+test("none out of three never leads two out of two, and a share nobody has any of is nobody's yet", () => {
+  // Ann votes for whoever leaves both times she's asked; Cy never does, three times running.
+  const night = (ep, out, wrote) => ({ ep, known: true, against: [[out, 2]], wrote, out: [out] });
+  const people = PEOPLE.map((name, i) => ({ name, first: name.split(" ")[0], photo: null, out: i === 4 ? 1 : i === 3 ? 2 : i === 1 ? 3 : null, finish: null }));
+  const votes = [night(1, 4, [[2, 3], [0, 4]]), night(2, 3, [[2, 0], [0, 3]]), night(3, 1, [[2, 0]])];
+  const b = book({ mark: 3, people, votes, missing: [], left: [[1, 4], [2, 3], [3, 1]] });
+  const r = rank(b, E.VOTES.right);
+  assert.deepEqual(r.map((x) => [x.first, x.v, x.tries]), [["Ann", 2, 2], ["Cy", 0, 3]]);
+  assert.ok(!E.leads(b.by.get(E.VOTES.right), r, "Cy Kim"));
+  const none = book({ mark: 3, people, votes: votes.map((v) => ({ ...v, wrote: v.wrote.filter(([by]) => by === 2) })), missing: [], left: [[1, 4], [2, 3], [3, 1]] });
+  assert.deepEqual(rank(none, E.VOTES.right), []);
+});
+
 test("places and nights in words", () => {
   const b = book();
   const won = b.by.get("won");

@@ -377,7 +377,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     nightsTitle: `${words.episode} by ${words.episode.toLowerCase()}`,
     counts,
     jumps: { nights: `${words.episode}s`, stats: "Stats", story: "Story" },
-    votes: chart && voteRows.length ? { said: ofRight ? `Voted right ${numberOf(right!, ofRight)}` : `${voteRows.length} ${voteRows.length === 1 ? "night" : "nights"}`, rows: voteRows } : null,
+    votes: chart && voteRows.length ? { said: ofRight ? `${right!.label} ${numberOf(right!, ofRight)}` : `${voteRows.length} ${voteRows.length === 1 ? "night" : "nights"}`, rows: voteRows } : null,
     stats: { title: "Every stat", said: count ? `${count} ${count === 1 ? "stat" : "stats"}` : "None yet", groups },
     story: {
       title: "Everything that happened",

@@ -4,6 +4,7 @@
 import { called as shownAs, plainName } from "@/lib/game/cast-name.js";
 import { finishedAs, type Finish } from "@/lib/game/finished";
 import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
+import { didWin, partMark, wonWords } from "@/lib/game/part-words";
 import { someNamed } from "@/lib/game/people-named";
 import { allOutWords } from "@/lib/game/show-words";
 
@@ -135,21 +136,30 @@ export function finalWords(f: { name: string; won: boolean; tied?: boolean; lost
   return by ? `Won ${f.name}${by[1] ?? ""}` : `${how.replace(/^./, (c) => c.toUpperCase())} in ${f.name}`;
 }
 
-/** Which marks the last episode's winners wear on the roster, and which are said once instead: a mark most of a group wears ("Immune", 11
- *  of 13) sorts nobody, so it goes in the group's heading. Immunity leads for someone who won both (the box score has the other). */
-export function rosterMarks(won: { label: string; names: string[] }[], groups: { name: string; people: string[] }[]): { marks: Map<string, { label: string; tone: "good" | "quiet" }>; said: Map<string, string> } {
+/**
+ * Which marks the last episode's winners wear on the roster, and which are said in words beside the group's name instead: one most of a group
+ * would wear ("Immune", 11 of 13) sorts nobody, and one too long for a face ("Block Buster") is never cut to fit. Immunity leads for someone
+ * who won both (the box score has the other). `called` is the name the season uses for someone ("Kilby").
+ */
+export function rosterMarks(won: { label: string; names: string[] }[], groups: { name: string; people: string[] }[], called: (name: string) => string = (n) => n): { marks: Map<string, { label: string; tone: "good" | "quiet" }>; said: Map<string, string> } {
   const immune = (l: string) => /immunity/i.test(l);
   const marks = new Map<string, { label: string; tone: "good" | "quiet" }>();
-  for (const w of [...won].sort((a, b) => Number(immune(b.label)) - Number(immune(a.label)))) for (const n of w.names) if (!marks.has(n)) marks.set(n, { label: immune(w.label) ? "Immune" : w.label, tone: immune(w.label) ? "good" : "quiet" });
   const said = new Map<string, string>();
+  const order = [...won].sort((a, b) => Number(immune(b.label)) - Number(immune(a.label)));
   for (const g of groups) {
-    const by = new Map<string, string[]>();
-    for (const n of g.people) if (marks.has(n)) by.set(marks.get(n)!.label, [...(by.get(marks.get(n)!.label) ?? []), n]);
-    for (const [label, names] of by) {
-      if (names.length < 4 || names.length * 2 <= g.people.length) continue;
-      said.set(g.name, names.length === g.people.length ? `${label}, all of them` : `${label}, all but ${g.people.length - names.length}`);
-      for (const n of g.people) if (marks.get(n)?.label === label) marks.delete(n);
+    const lines: string[] = [];
+    for (const w of order) {
+      const mark = immune(w.label) ? "Immune" : partMark(w.label);
+      const here = g.people.filter((n) => w.names.includes(n));
+      if (here.length >= 4 && here.length * 2 > g.people.length) {
+        lines.push(`${immune(w.label) ? "Immune" : wonWords(w.label)}, ${here.length === g.people.length ? "all of them" : `all but ${g.people.length - here.length}`}`);
+      } else if (!mark) {
+        if (here.length) lines.push(`${someNamed(here.map(called))} ${didWin(w.label)}`);
+      } else {
+        for (const n of here) if (!marks.has(n)) marks.set(n, { label: mark, tone: immune(w.label) ? "good" : "quiet" });
+      }
     }
+    if (lines.length) said.set(g.name, lines.join(" · "));
   }
   return { marks, said };
 }

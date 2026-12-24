@@ -390,6 +390,10 @@ test("every kind reads in its own words", () => {
 
   const race = D.howItWorks(SAMPLES.amazingRace);
   assert.equal(race.rundown.label, "Each leg");
+  // What's raced is a leg; what's watched is an episode, on any show that isn't a sport.
+  const { partWord } = require("../src/lib/game/formats/rulebook-schema.js");
+  const leg = { singular: "leg", plural: "legs", label: "Each leg" };
+  assert.deepEqual([partWord({ kind: "competition", parts: leg }), partWord({ kind: "sport", parts: { singular: "race", plural: "races" } })], [{ singular: "episode", plural: "episodes" }, { singular: "race", plural: "races" }]);
   assert.equal(race.rundown.segments[1].decided, "Each team chooses");
   assert.equal(race.who.line, "11 teams.");
 });

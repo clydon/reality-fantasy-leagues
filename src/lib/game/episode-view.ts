@@ -6,6 +6,7 @@ import type { GamePieces } from "./state-logic.js";
 import { castawayEpisodeStats, rosterAtEpisode } from "./active-roster-rows";
 import { secretEvents } from "./cast-stats";
 import { episodeRecapWins, tribeAtEpisode } from "./episode-recap";
+import { partName } from "./part-words";
 import { calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } from "./game-view";
@@ -151,7 +152,7 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
 function happenedIn(view: LeagueState, ep: Episode): Happened[] {
   // Once the groups are over nobody wins as one, recorded or not (one-group.ts): the finale's immunity said "Dina" over Sharonda and Eric.
   return episodeRecapWins(shownGroups(view), ep).map((w) => ({
-    label: w.label,
+    label: partName(w.label),
     winners: [
       ...w.tribes.map((t) => ({ name: t.tribe.name, colour: t.tribe.color, members: t.members.map((c) => faceIn(view, c, ep.number)) })),
       ...w.castaways.map((c) => ({ name: calledOf(c), colour: null, face: faceIn(view, c, ep.number) })),

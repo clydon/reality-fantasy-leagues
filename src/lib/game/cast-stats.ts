@@ -127,6 +127,8 @@ export interface CastStats {
   /** "tribe", "castaways": the rulebook's words. */
   groupWord: string;
   castWord: string;
+  /** What the show calls one of its people ("baker"). */
+  castOne?: string;
   /** The groups people still in are on now, to group Faces and filter by; empty when there are none. */
   groups: { name: string; colour: string }[];
   /** A secret role is part of this show (shown on someone only once they've left). */
@@ -373,6 +375,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
     from,
     to,
     groupWord: blocks?.cast.groups?.singular ?? format.terms.tribe.toLowerCase(),
+    castOne: blocks?.cast.singular ?? format.terms.castaway.toLowerCase(),
     castWord: blocks?.cast.plural ?? `${format.terms.castaway.toLowerCase()}s`,
     groups,
     roles: !!format.roles,
