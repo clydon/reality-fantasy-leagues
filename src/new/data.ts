@@ -1054,6 +1054,27 @@ export function useLeaguePlayers(league: string | null, hide: string | null, ena
   });
 }
 
+/** One team's players by the numbers (its page's best), last season's before anyone's played. */
+export function useTeamPlayers(league: string, team: string, hide: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "team-players", league, team, hide],
+    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league)}&team=${encodeURIComponent(team)}&last=1${hide ? `&hide=${encodeURIComponent(hide)}` : ""}`),
+    staleTime: 10 * 60_000,
+    enabled,
+  });
+}
+
+/** Who on your couch has whom in a league, by athlete, and who's hurt (GET /api/sports/league/rosters; on no couch, your own games). */
+export function useLeagueRosters(league: string, enabled = true) {
+  const couch = useCurrentCouch(useHome().data)?.id ?? null;
+  return useQuery({
+    queryKey: ["new-design", "league-rosters", league, couch],
+    queryFn: () => get<LeagueRosters>(`/api/sports/league/rosters?league=${encodeURIComponent(league)}${couch ? `&couch=${couch}` : ""}`),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
 /** One player's games this season, oldest first (the person's page: form first). */
 export function usePlayerGames(league: string | null, athlete: string | null, hide: string | null) {
   return useQuery({
@@ -3011,6 +3032,7 @@ export type { GameTimes } from "@/lib/server/sports/mine";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
+import type { LeagueRosters } from "@/lib/sports/roster-book";
 import type { Situation } from "@/lib/sports/situation";
 import type { SportStarted } from "@/lib/server/sports/start";
 

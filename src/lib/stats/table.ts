@@ -36,6 +36,10 @@ export interface TableChip {
   cols: TableCol[];
   /** Who's ranked: at least `n` of these keys (20 carries), said in a few words ("at least 20 carries"). The rest at the foot. */
   qualify?: { of: Record<string, number>; n: number; words: string };
+  /** Who leads a whole season in it: so many of these keys for each game played so far (14 throws, 3.1 trips to the plate), as its league asks. */
+  lead?: { of: Record<string, number>; a: number };
+  /** That, for the season as it stands (leaders.ts seasonBar): at least `n` of them as well. */
+  bar?: { of: Record<string, number>; n: number };
 }
 
 /** Someone's colour square and name (a show's group), or their team's badge (a sport's). */
@@ -171,6 +175,7 @@ export function rateShown(v: number, shows: "percent" | "average" | undefined, d
 export function ranked(chip: TableChip | null, col: TableCol, row: TableRow): boolean {
   if (row.out) return false;
   if (chip?.qualify && sum(chip.qualify.of, row.stats) < chip.qualify.n) return false;
+  if (chip?.bar && sum(chip.bar.of, row.stats) < chip.bar.n) return false;
   if (col.min) {
     const d = divisorOf(col, row);
     if (d === null || d < col.min) return false;
