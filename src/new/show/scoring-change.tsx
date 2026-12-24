@@ -445,7 +445,7 @@ export function SetsSheet({ g, d, c, open, onClose, onName }: { g: GameView; d: 
     else c.pick(key as SetKey, from);
     onClose();
   };
-  const goes = own ? `. This game’s ${mine === 1 ? "own number goes" : `${mine} own numbers go`}` : "";
+  const goes = own ? `. Replaces this game’s ${mine === 1 ? "own number" : `${mine} own numbers`}` : "";
   const option = (key: SetKey | "own", name: string, line: string, from: SavedPoints | null = null) => (
     <button type="button" aria-pressed={on === key} data-set={key} onClick={() => pick(key, from)} className="scp-opt nd-press">
       <span className="min-w-0 flex-1 text-left">
