@@ -1675,8 +1675,6 @@ export const ourRules = {
   better: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", better: id }),
   remove: (seasonId: string, couchId: string, id: string, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "moment", remove: id, preview }),
   update: (seasonId: string, couchId: string, edit: string, take: boolean, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "update", edit, take, preview }),
-  points: (seasonId: string, couchId: string, leagueId: string, points: Record<string, number>, preview = false) =>
-    post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "points", leagueId, points, preview }),
 };
 
 // ---- What scores on the couch's own copy (docs/PLAN-rulebook-research.md, stage two; src/lib/server/our-scores.ts) ----
@@ -2774,6 +2772,19 @@ export function useGameScoring(leagueId: string, enabled: boolean) {
     retry: 1,
   });
 }
+
+/** Changing them, for whoever runs the game: what else it could be scored by, what a draft would do (nothing written), saving it, and
+ *  taking a change back (POST and DELETE on the same address). */
+export const usePointsSets = (leagueId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["new-design", "points", leagueId, "sets"], queryFn: () => getOne<import("@/lib/server/game-points").PointsSets>(`/api/leagues/${leagueId}/points?sets=1`), enabled, staleTime: 60_000, retry: 1 });
+type PointsDraft = import("@/lib/game/scoring-worth").PointsDraft;
+export const gamePoints = {
+  preview: async (leagueId: string, draft: PointsDraft) => (await post<{ effect: import("@/lib/game/scoring-worth").PointsEffect }>(`/api/leagues/${leagueId}/points`, { ...draft, preview: true })).effect,
+  save: (leagueId: string, draft: PointsDraft, keep: { name?: string; into?: string } = {}) => post<{ batch: string | null; named: string | null }>(`/api/leagues/${leagueId}/points`, { ...draft, ...keep }),
+  undo: (leagueId: string, batch: string) => send(`/api/leagues/${leagueId}/points?batch=${encodeURIComponent(batch)}`, "DELETE"),
+  rename: (id: string, name: string) => send(`/api/point-sets/${id}`, "PATCH", { name }),
+  remove: (id: string) => send(`/api/point-sets/${id}`, "DELETE"),
+};
 
 /** A group into one of your slots for an episode (PUT .../episodes/[epId]/group-slots/[playerId]; null empties it). */
 export const setGroupSlot = (leagueId: string, epId: string, playerId: string, slot: number, groupId: string | null) =>

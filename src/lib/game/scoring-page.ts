@@ -88,6 +88,8 @@ export interface ScoringMoment {
   end?: true;
   /** One of the couch's own: our AI looks for it each episode, or a person says who did it. */
   own?: "ai" | "person";
+  /** This game doesn't count it at all, whatever its number (score.only): nobody gives it points here. */
+  out?: true;
   /** It would tell a secret role, so who did it waits till they've left: said of the moment whether or not anybody has. */
   secret?: true;
   /** Who's done it, by episode, the newest first. */
@@ -107,6 +109,24 @@ export interface ScoringRead {
   frozen?: true;
   /** Only some of what happens counts, or a point for each: the game's own way, not the show's points changed. */
   some?: true;
+  /** Each thing done is worth one here, so there's no number to change (score.hits). */
+  fixed?: true;
+  /** The saved name these are exactly ("Mom rules"), or No negative points. */
+  set?: { key: "nominus" } | { key: `saved:${string}`; name: string };
+  /** The game's finished, as far as they've seen: its points stay as they are. */
+  over?: true;
+  /** What whoever runs it last changed, for a couple of weeks. */
+  changed?: PointsChanged;
+}
+export interface PointsChanged {
+  /** Who changed them; null: you. */
+  who: string | null;
+  at: string;
+  things: { id: string; from: number; to: number }[];
+  /** Your season before it and since, where points are what the game's won on. */
+  total?: { was: number; now: number };
+  /** Yours to take back: its batch. */
+  undo?: string;
 }
 
 const A = StateLogic.ActiveRosterLogic;
@@ -128,10 +148,12 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
       if (!ids.includes(c.id)) ids.push(c.id);
     }
   }
-  const score = (StateLogic.gameOf(view) as { score: { only?: unknown; hits?: unknown } }).score;
+  const game = StateLogic.gameOf(view);
+  const score = (game as { score: { only?: unknown; hits?: unknown } }).score;
   const secret = secretEvents(StateLogic.formatOf(view), book);
   // Where only some moments count, or each is a hit, the game's own way isn't the show's points changed.
   const plain = score.only === undefined && score.hits === undefined;
+  const counted = Spec.onlyAt(game) as string[] | undefined;
   const moments = groups.flatMap((g) =>
     g.items.map((i): ScoringMoment => {
       const points = A.pointsFor(view, i.id);
@@ -141,7 +163,8 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
         id: i.id,
         label: i.label,
         points,
-        ...(plain && typeof was === "number" && was !== points ? { was } : {}),
+        ...(score.hits === undefined && (!counted || counted.includes(i.id)) && typeof was === "number" && was !== points ? { was } : {}),
+        ...(counted && !counted.includes(i.id) ? { out: true as const } : {}),
         ...(i.end ? { end: true as const } : {}),
         ...(i.league ? { own: i.ai ? ("ai" as const) : ("person" as const) } : {}),
         ...(secret.has(i.id) ? { secret: true as const } : {}),
@@ -151,6 +174,7 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
   );
   const known = new Set(moments.map((m) => m.id));
   const receipts = playerId ? receiptsOf(view, playerId, book).map((r) => ({ ...r, people: r.people.map((p) => ({ ...p, lines: p.lines.map((l) => (l.id && known.has(l.id) ? { ...l, label: undefined } : l)) })) })) : [];
+  const set = view.settings.pointsSet;
   const outAfter = playerId ? StateLogic.KnockoutLogic.outOf(view, playerId) : null;
   return {
     moments,
@@ -160,8 +184,13 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
     ...(outAfter !== null ? { outAfter } : {}),
     ...(StateLogic.GhostLogic.lockedDown(view) ? { frozen: true as const } : {}),
     ...(plain ? {} : { some: true as const }),
+    ...(score.hits !== undefined ? { fixed: true as const } : {}),
+    ...(set?.id && set.name ? { set: { key: `saved:${set.id}` as const, name: set.name } } : noMinus(moments) ? { set: { key: "nominus" as const } } : {}),
   };
 }
+
+/** The show's points with nothing taking any off, whoever chose them and however. */
+const noMinus = (moments: ScoringMoment[]) => moments.some((m) => m.was !== undefined) && moments.every((m) => m.out || m.points === Math.max(0, m.was ?? m.points));
 
 /** Every episode of a seat's that counts, added up, oldest first. */
 export function receiptsOf(view: LeagueState, playerId: string, book: StatsBook | null): Receipt[] {
@@ -305,10 +334,4 @@ function groupName(view: LeagueState, ep: Episode, id: string | undefined): stri
   if (!id) return null;
   const known = [ep.formatGroups?.played?.groups, StateLogic.GroupSlotLogic.record(view, ep.number - 1)?.end.groups].flatMap((g) => g ?? []);
   return known.find((g) => g.id === id)?.name ?? null;
-}
-
-/** The page's order: what pays most first, and within one worth what's happened most (the show's own order till something has). */
-export function ordered<T extends { points: number; did: [number, string[]][] }>(moments: T[]): T[] {
-  const n = (m: T) => m.did.reduce((t, [, ids]) => t + ids.length, 0);
-  return moments.map((m, i) => ({ m, i })).sort((a, b) => b.m.points - a.m.points || n(b.m) - n(a.m) || a.i - b.i).map(({ m }) => m);
 }

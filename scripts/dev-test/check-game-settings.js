@@ -94,6 +94,7 @@ async function main() {
       check((await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).count()) === 4, "alex · Who's playing: the game's four people");
       check((await page.locator("[data-freeze] [data-setting=freeze]").count()) === 1 && !(await page.locator("[data-freeze] [data-setting=freeze]").isDisabled()), "alex · Freeze the rules, his to switch");
       check((await page.locator('[data-setting-line="rulebook"] a, [data-setting-line="changes"] a').count()) === 2, "alex · the rulebook and Recent changes, as links");
+      check((await page.locator('[data-setting-line="scoring"] a[href*="page=scoring"]').count()) === 1, "alex · Scoring, this game's own page");
       check(/Fixed: the draft has started/.test((await page.locator('[data-setting-line="team"]').innerText().catch(() => "")) || "") || (await page.locator('[data-setting-line="team"]').count()) === 0, "alex · Team size, fixed once the draft has started");
       // Rename (A13): the Commissioner's, with the toast's Undo.
       const was = (await pool.query("SELECT name FROM leagues WHERE id = $1", [L.lineup])).rows[0].name;

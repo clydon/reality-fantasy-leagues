@@ -1,5 +1,7 @@
 import { howItWorks, blockSummaries, type HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import { askedAs } from "@/lib/game/show-asked.js";
+import StateLogic from "@/lib/game/state-logic.js";
+import { holdPoints } from "@/lib/game/scoring-sets";
 import { gamesFor } from "@/lib/game/formats/rulebook-fits.js";
 import type { GameFit } from "@/lib/game/formats/rulebook-fits";
 import { shapeById, shapesOf } from "@/lib/game/formats/rulebook-shapes.js";
@@ -397,7 +399,8 @@ async function libraryOf(r: Rulebook): Promise<DeskRulebook["library"]> {
   };
 }
 
-/** Every league following rulebook `id` gets its version now (or none, while its season's leagues don't play by it). */
+/** Every league following rulebook `id` gets its version now (or none, while its season's leagues don't play by it). One that's been
+ *  scored keeps the points it had: the show changing what something's worth never moves a score its own people didn't move. */
 export async function pushRulebook(id: string): Promise<{ written: number; stayed: string[] }> {
   const using = await leaguesUsing(pool, id);
   let written = 0;
@@ -406,7 +409,10 @@ export async function pushRulebook(id: string): Promise<{ written: number; staye
     try {
       let out: Awaited<ReturnType<typeof syncLeagueRulebook>> | null = null;
       await withLeagueLock(l.id, async (s, client) => {
+        // What the show gave before, for a game that's been scored: its points stay what they were (scoring-sets.ts holdPoints).
+        const was = StateLogic.piecesOf(s).scores === "moments" ? StateLogic.defaultEventPoints(s) : null;
         out = await syncLeagueRulebook(client, l.id, s.settings as never);
+        if (was) holdPoints(s, was);
       });
       const r = out as unknown as Awaited<ReturnType<typeof syncLeagueRulebook>>;
       if (r.written) written++;
