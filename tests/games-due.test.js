@@ -9,6 +9,7 @@ const { nightCell, orderGames } = jiti("../src/new/show/card-words.ts");
 const { missedWords } = jiti("../src/new/show/strip.tsx");
 const { thenWords } = jiti("../src/new/show/pick-words.ts");
 const { likes, likeWords } = jiti("../src/new/show/if-you-like.tsx");
+const { missedHere } = jiti("../src/lib/hub/missed.ts");
 const { putAwayNow } = jiti("../src/lib/server/season-waivers.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
 const { lockTime } = jiti("../src/new/clock.ts");
@@ -71,4 +72,17 @@ test("put away: for that window; three in a row with none used and it stops by i
   assert.equal(putAwayNow(w([run("p3", 3)]), away("p3")), false, "the next window brings it back");
   assert.equal(putAwayNow(w([run("p3", 3), run("p4", 4), run("p5", 5)]), away("p3", "p4", "p5")), true);
   assert.equal(putAwayNow(w([run("p2", 2), run("p3", 3), run("p4", 4), run("p5", 5, true)]), away("p2", "p3", "p4")), false, "one used since starts it again");
+});
+
+test("Home, a pick that never went in: said once it's closed, and not to somebody it isn't true of", () => {
+  const home = (o = {}) => ({ show: { kind: "competition", terms: {} }, upNext: { number: 6, live: true }, latestAired: 6, seenThrough: 5, episodeCount: 13, progress: [{ leagueId: "P", episode: 6, label: "picked", people: [{ userId: "jo", done: false }, { userId: "al", done: true }] }], ...o });
+  const game = (o = {}) => [{ leagueId: "P", life: "on", ...o }];
+  assert.deepEqual(missedHere(home(), [], game(), "jo"), { title: "No pick for Ep 6", line: "The next opens after its results" });
+  assert.equal(missedHere(home({ episodeCount: 6 }), [], game(), "jo").line, null, "nothing opens after the last");
+  assert.equal(missedHere(home(), [], game(), "al"), null, "hers went in");
+  assert.equal(missedHere(home(), [{ leagueId: "P" }], game(), "jo"), null, "still open to her");
+  assert.equal(missedHere(home(), [], game({ out: true }), "jo"), null, "out of the pool");
+  assert.equal(missedHere(home(), [], undefined, "jo"), null, "the couch's read isn't in");
+  assert.equal(missedHere(home({ upNext: { number: 6, live: false }, latestAired: 5 }), [], game(), "jo"), null, "not closed yet");
+  assert.equal(missedHere(home({ seenThrough: 6 }), [], game(), "jo"), null, "she's seen it: the next one's is what's said");
 });
