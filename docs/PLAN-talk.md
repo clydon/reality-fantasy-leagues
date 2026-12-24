@@ -223,6 +223,8 @@ It must fail when `mayRead` is made to say yes, or it isn't looking: it asks eve
 - **"Show the score" on a held game you're watching as if live** does nothing in its league's Chat (true before this: the recording holds it, shown or not). BACKLOG 857.
 - **Home still says how many notes wait** ("left you 2 notes"): they're between two people, and go with slice 6.
 
+- **A link tapped within about half a second of a page loaded whole can go nowhere.** Seen on Tonight, two times in three: the next page is asked for (`_rsc`), comes back, and the app stays where it was; a second later the same tap works. The new card and the recap's own "Ep 11 in full" alike, so
+  it's the app's, not the talk's, and only after a full load (a link from outside, the app opened cold), never moving about in it. Not in BACKLOG yet: it needs a number from the main session.
 - **The story counted 17 watch along lines; 13 were typed.** The other four are quick reactions. Told to the main session.
 - `next` can't be exact and also say nothing. Seventy-five seconds is what's left of it: somebody reading their own phone's traffic can learn that a friend spoke in the next minute.
 - Whoever has an episode as their next may open its watch along at any minute they like and read what's there. That's saying "I'm there", as "I've seen it" is, and it's theirs to say.

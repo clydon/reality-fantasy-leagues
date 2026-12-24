@@ -327,6 +327,8 @@ async function checks(pool, dir) {
   await p.goto(`${S}/tonight`, { waitUntil: "load" });
   await p.locator("[data-night-talk]").waitFor({ timeout: 45_000 });
   check((await p.locator("[data-last-discuss]").count()) === 0 && (await p.locator("[data-night-talk]").getAttribute("data-night-talk")) === "2", "Tonight: two lines on one card, and no Talk about", await p.locator("[data-a2-on-couch]").innerText());
+  // (A link tapped within half a second of a page loaded whole is asked for and never opened, this one or the recap's: PLAN-talk.md, "Noticed".)
+  await p.waitForTimeout(1500);
   await p.locator("[data-night-talk]").click();
   await p.waitForURL(/\/episodes/, { timeout: 15_000 });
   check(true, "which opens the episode");

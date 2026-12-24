@@ -98,7 +98,7 @@ async function swipes() {
     await turn(-1);
     const back = await now();
     check(back.n === n - 1 && back.head === n - 1 && back.lit === n - 1, `swipe: a whole one is Ep ${n - 1}, its title and its box`, back);
-    check((await page.locator("[data-said]").textContent()).startsWith(`Episode ${n - 1}`), "swipe: and it's said to whoever hears the page", await page.locator("[data-said]").textContent());
+    check((await page.locator("p[data-said]").textContent()).startsWith(`Episode ${n - 1}`), "swipe: and it's said to whoever hears the page", await page.locator("p[data-said]").textContent());
     await ready();
     await turn(1);
     check((await now()).n === n, "swipe: the other way is back again");
