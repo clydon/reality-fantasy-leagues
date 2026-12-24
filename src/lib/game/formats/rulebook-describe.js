@@ -166,10 +166,12 @@ function endsWith(blocks) {
  * catalog in its own category order with its own points; without, the moments the blocks build, grouped by
  * where they come from. `points` is a league's own values (settings.eventPoints) over the suggested ones,
  * `ownership` picks a shared-or-exclusive default, and `seen` keeps later changes out (see the header).
+ * `names`: each moment by the rulebook's own name (moment-names.ts: one name everywhere a person reads it), where a format compiled on an
+ * older one keeps its first ("Individual immunity win"); left out, the catalog's own, as whoever edits it reads it.
  * Each item: { id, label, points, auto, league }: auto = known without asking (how they left, a role),
  * league = the league answers it (ai: our AI looks it up first, the league's word over it), end = only the last episode has it.
  */
-function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}) {
+function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names } = {}) {
   const s = seenOf(seen);
   const moments = momentsFor(blocks);
   const legacy = (m) => (aliases && aliases.events && aliases.events[m.id]) || m.id;
@@ -182,7 +184,8 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
     const byId = new Map(compiled.events.map((e) => [e.id, e]));
     // The moment each event is (its first, as the compiler has it), through the rulebook's aliases.
     const momentOf = new Map();
-    for (const m of moments) if (!momentOf.has(legacy(m))) momentOf.set(legacy(m), m.id);
+    const nameOf = new Map();
+    for (const m of moments) if (!momentOf.has(legacy(m))) (momentOf.set(legacy(m), m.id), nameOf.set(legacy(m), m.label));
     return list(compiled.eventCategories)
       .map((c) => ({
         id: c.id,
@@ -195,7 +198,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
             return from === null || from <= s;
           })
           .map((e) => ({
-            id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
+            id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: (names && nameOf.get(e.id)) || e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
             auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}), ...(ends.has(e.id) ? { end: true } : {}),
           })),
       }))
@@ -293,7 +296,7 @@ function howItWorks(blocks, opts = {}) {
   const twistsLabel = blockLabel(b, 'twists');
   const pointsLabel = blockLabel(b, 'points');
   const noPoints = kind === 'talk';
-  const groups = pointGroups(b, opts);
+  const groups = pointGroups(b, { ...opts, names: true });
 
   return {
     kind: { key: kind, name: K.name, start, line: start ? `${K.name} · ${start}` : K.name },

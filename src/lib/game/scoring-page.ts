@@ -88,6 +88,8 @@ export interface ScoringMoment {
   end?: true;
   /** One of the couch's own: our AI looks for it each episode, or a person says who did it. */
   own?: "ai" | "person";
+  /** It would tell a secret role, so who did it waits till they've left: said of the moment whether or not anybody has. */
+  secret?: true;
   /** Who's done it, by episode, the newest first. */
   did: [ep: number, ids: string[]][];
 }
@@ -127,6 +129,7 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
     }
   }
   const score = (StateLogic.gameOf(view) as { score: { only?: unknown; hits?: unknown } }).score;
+  const secret = secretEvents(StateLogic.formatOf(view), book);
   // Where only some moments count, or each is a hit, the game's own way isn't the show's points changed.
   const plain = score.only === undefined && score.hits === undefined;
   const moments = groups.flatMap((g) =>
@@ -141,6 +144,7 @@ export function scoringPage(view: LeagueState, playerId: string | null, groups: 
         ...(plain && typeof was === "number" && was !== points ? { was } : {}),
         ...(i.end ? { end: true as const } : {}),
         ...(i.league ? { own: i.ai ? ("ai" as const) : ("person" as const) } : {}),
+        ...(secret.has(i.id) ? { secret: true as const } : {}),
         did: [...(did.get(i.id) ?? [])].sort((a, b) => b[0] - a[0]),
       };
     })

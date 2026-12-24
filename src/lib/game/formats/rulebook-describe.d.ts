@@ -36,6 +36,8 @@ export interface RulebookUpdate {
 }
 
 export interface PointsOpts {
+  /** Each moment by the rulebook's own name, as every screen a person reads says it (moment-names.ts). */
+  names?: boolean;
   /** The format data the league or season plays by: its catalog and points. */
   compiled?: FormatData;
   aliases?: RulebookAliases;

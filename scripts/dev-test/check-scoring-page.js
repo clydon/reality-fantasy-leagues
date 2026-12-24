@@ -282,7 +282,7 @@ async function change(pool, id, f) {
 
       // ---------- the states ----------
       await scoringAt(soon);
-      check(/It starts \w+day, \w+ \d+/.test(await page.innerText()) && (await page.locator("[data-scoring-why]").count()) === 0, `${width}: a game that hasn't started says when it does`, (await page.innerText()).slice(0, 160));
+      check(/Scoring starts \w+day, \w+ \d+/.test(await page.innerText()) && (await page.locator("[data-scoring-why]").count()) === 0, `${width}: a game that hasn't started says when it does`, (await page.innerText()).slice(0, 160));
       await shot("soon", true);
       await scoringAt(ten, "&ep=5");
       const folded = await page.locator("[data-receipt-person] > button[aria-expanded=false]").count();

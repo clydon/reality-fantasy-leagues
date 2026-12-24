@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -87,13 +87,14 @@ export function PushedPage({ open, onClose, title, back = "Back", end, head, chi
     return () => io.disconnect();
   }, [open]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const named = useId();
   // Only in the browser: the server has no <body> to portal into.
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   useEffect(() => {
     if (!open) return;
     // Focus goes into the page on its heading (Tab reaches Back next), which shows no ring: on Back, a page opened from a link
     // (with nothing tapped first) painted the focus ring on the way out (settings Round 1's check).
-    heading.current?.focus({ preventScroll: true });
+    (top.current?.querySelector<HTMLElement>("h1") ?? heading.current)?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -103,6 +104,7 @@ export function PushedPage({ open, onClose, title, back = "Back", end, head, chi
     <div
       role="dialog"
       aria-modal="true"
+      aria-labelledby={named}
       aria-hidden={!open}
       className={`nd-fixed-x fixed inset-y-0 z-[70] overflow-y-auto bg-background [scrollbar-width:none] transition-[transform,visibility] duration-[450ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
         open ? "visible translate-x-0" : "invisible translate-x-full"
@@ -113,7 +115,7 @@ export function PushedPage({ open, onClose, title, back = "Back", end, head, chi
           <ChevronLeft className="size-5" aria-hidden />
           {back}
         </button>
-        <h3 ref={heading} tabIndex={-1} className={`type-caption min-w-0 flex-1 truncate text-[20px] outline-none transition-opacity duration-200 motion-reduce:transition-none ${over ? "opacity-0" : ""}`}>
+        <h3 ref={heading} id={named} tabIndex={-1} aria-hidden={head ? true : undefined} className={`type-caption min-w-0 flex-1 truncate text-[20px] outline-none transition-opacity duration-200 motion-reduce:transition-none ${over ? "opacity-0" : ""}`}>
           {title}
         </h3>
         {open && end}

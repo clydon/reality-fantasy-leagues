@@ -35,7 +35,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   const row = await rulebookForLeague(pool, { leagueId, settings: state.settings });
   const seen = mark === EVERYTHING ? Infinity : mark;
   const book = row?.blocks ? { blocks: blocksAt(row.blocks, await inForceEdits(pool, row.id), seen), aliases: row.aliases } : rulebookFor(format.id, format.data);
-  const groups = pointGroups(book.blocks, { compiled: format.data, aliases: book.aliases, points: state.settings.eventPoints, ownership: state.settings.ownershipMode, seen });
+  const groups = pointGroups(book.blocks, { compiled: format.data, aliases: book.aliases, points: state.settings.eventPoints, ownership: state.settings.ownershipMode, seen, names: true });
   return NextResponse.json({ scoring: scoringPage(view, seat, groups, book) });
 });
 

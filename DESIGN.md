@@ -289,7 +289,7 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **A bar a moment:** the Plate, 50px at least, cut on a 14px slant at its right end; its worth in `type-num` at 29px on a slanted block of its own, its name in sentence case beside it. Every bar is one length: the number says how much, never a bar's.
 - **Colour is a step of worth:** three greens (3 or more, 1 or more, under 1) and one warm brown for what costs, never Live Red.
 - **Steps, not headings:** 3px between bars of one worth, 10px where the number changes; what happens most comes first within a worth. The smallest fold together under their count and their names.
-- **Yours:** the small face ringed in the ink at the bar's right end, two at most. A bar opens where it is, on who's done it; its number isn't said twice.
+- **Yours:** the small face ringed in the ink at the bar's right end, two at most, for the episode the page is on; on a fold too, where one of yours is inside it, so the faces always come to the number. A bar opens where it is (a down chevron; a right one goes somewhere else), on who's done it; its number isn't said twice.
 
 ### What a rule changes, said once
 A game's own rule is said where it changes what someone does or how they read a number, one mark a line (lane 7 part 17):
