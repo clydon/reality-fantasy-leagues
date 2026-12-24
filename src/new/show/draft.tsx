@@ -2201,7 +2201,7 @@ function DraftSettings({ seasonId, show, game, open, onOpenChange }: { seasonId:
                 {(
                   [
                     ["wait", "Wait for them", "Nobody gets picked for automatically"],
-                    ["queue", "Use their list", `The first ${show.header?.sportsLeague ? "player" : "castaway"} they starred who's still free`],
+                    ["queue", "Use their list", `The first ${show.header?.sportsLeague ? "player" : show.words.person.toLowerCase()} they starred who's still free`],
                   ] as const
                 ).map(([k, t, d]) => (
                   <button

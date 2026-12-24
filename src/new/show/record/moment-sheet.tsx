@@ -495,6 +495,8 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
   const about = one && !one[0].group ? one[0].name : null;
 
   const tribe = mo.units.every((u) => u.group);
+  // Its groups by the show's own word for one ("tribe", "team").
+  const group = sc.words?.group ?? "group";
   const byGroups = !!sc.groups.length && (mo.units.some((u) => u.group) || eventOf(sc, mo.type).entry?.type === "group");
   const outcome = (fix: Fix) => go({ k: "outcome", fix });
   const names = whoOf(units, call, 3);
@@ -514,9 +516,9 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
   const typesOf = (n: string) => [...new Set(facts.filter((x) => x.ep === mo.ep && x.name === n && x.kind === "event").map((x) => x.type))];
   const choices = (
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
-      <Choice icon={UserRound} label={tribe ? "Wrong tribe" : "Wrong person"} attr="person" onClick={() => go(one ? { k: "who", out: one, verb: "person" } : { k: "unit", verb: "person" })} />
-      <Choice icon={TagIcon} label={mo.kind === "group" ? "Another tribe" : "It was something else"} attr="moment" onClick={() => go(one ? { k: "what", units: one } : { k: "unit", verb: "moment" })} />
-      <Choice icon={UsersRound} label={tribe ? "Another tribe too" : "Someone else too"} attr="another" onClick={() => go({ k: "who", out: [], verb: "another" })} />
+      <Choice icon={UserRound} label={tribe ? `Wrong ${group}` : "Wrong person"} attr="person" onClick={() => go(one ? { k: "who", out: one, verb: "person" } : { k: "unit", verb: "person" })} />
+      <Choice icon={TagIcon} label={mo.kind === "group" ? `Another ${group}` : "It was something else"} attr="moment" onClick={() => go(one ? { k: "what", units: one } : { k: "unit", verb: "moment" })} />
+      <Choice icon={UsersRound} label={tribe ? `Another ${group} too` : "Someone else too"} attr="another" onClick={() => go({ k: "who", out: [], verb: "another" })} />
       <Choice icon={Trash2} label="It didn’t happen" attr="remove" onClick={() => (one ? outcome(removeFix(mo, one, facts, sc)) : go({ k: "unit", verb: "remove" }))} />
     </div>
   );
