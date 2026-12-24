@@ -2011,6 +2011,8 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   - **725** A pick before an episode's lock, tapped in time and sent late: it would be fair, and it reaches past the watch along (the plan, "A pick before an episode's lock"). Written down, not built. [M]
   - A result scored with no signal isn't in Tonight's list until it's in: only its toast says so. [S]
   - Your place in a game (`sports/place.ts`) is still sent at its next change, not kept. [S]
+  - Noticed, and there before: **a show's call opens again to somebody who sets their clock back to before it closed**, knowing how it went. A game keeps how far live had told them (`places.ts` seenTo); a show's
+    clock keeps only where it is. `watch_sessions` would need the furthest it's been, and `actOnCall` (show-calls.ts) to hold an answer to it. Points among friends. [S · a migration]
 - **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
 - **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
 - **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"
