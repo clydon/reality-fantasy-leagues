@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { Hub, Person } from "@/lib/hub/channels";
 import { useLook } from "../../show/people-look";
 import { faceUri } from "../../ui/face-art";
+import type { Phone } from "./shares";
 
 /** Whether the channel this is part of is the one on screen, not one drawn beside it: only that one asks for anything, moves, or is said. */
 export const OnScreen = createContext(true);
@@ -62,12 +63,17 @@ export function Faces({ who, size = 28, max = 4, live, count = true }: { who: Pe
   );
 }
 
-/** The phone's size, asked once and again when it changes: asking lays the page out, which another show would each time. */
-let phone: { w: number; h: number } | null = null;
-export function phoneSize() {
-  if (typeof window === "undefined") return { w: 390, h: 844 };
+/** The phone's size with its browser's bars showing, and how much of its top is the phone's own (a notch, the clock) with the page running under it. Asked
+ *  once and again when it changes: asking lays the page out, which another show would each time. */
+let phone: Phone | null = null;
+export function phoneSize(): Phone {
+  if (typeof window === "undefined") return { w: 390, h: 844, notch: 0 };
   if (!phone) {
-    phone = { w: window.innerWidth, h: window.innerHeight };
+    const el = document.createElement("i");
+    el.style.cssText = "position:fixed;visibility:hidden;box-sizing:border-box;height:100svh;padding-top:env(safe-area-inset-top,0px)";
+    document.documentElement.append(el);
+    phone = { w: window.innerWidth, h: el.offsetHeight || window.innerHeight, notch: parseFloat(getComputedStyle(el).paddingTop) || 0 };
+    el.remove();
     window.addEventListener("resize", () => (phone = null), { once: true });
   }
   return phone;
@@ -78,7 +84,8 @@ export function phoneSize() {
 /** Each line's size once it's been measured, by its words and the phone's width: a channel tuned to is drawn at it, with nothing measured. */
 const sizes = new Map<string, number>();
 const sizeKey = (words: string, max: number) => `${words}|${max}|${phoneSize().w}`;
-const sizeIn = (el: HTMLElement, room: number, max: number) => Math.min(max, Math.floor((98 * room) / Math.max(1, el.offsetWidth)));
+/** (Set at 100px, to be measured: with the phone's text at twice its size that's 200, and `max` is still what's seen.) */
+const sizeIn = (el: HTMLElement, room: number, max: number) => Math.min((max * 100) / (parseFloat(getComputedStyle(el).fontSize) || 100), Math.floor((98 * room) / Math.max(1, el.offsetWidth)));
 
 /** Lines measured before they're wanted, all in one go (the row's names, once the page is quiet): measuring one lays the page out, which
  *  going to it would then wait for. `like`: a line that's up, whose type and room these have. */
@@ -130,27 +137,6 @@ export function Fit({ children, max }: { children: string; max: number }) {
       {children}
     </span>
   );
-}
-
-/** A show's name in one line or two, its "The" small above: "THE / TRAITORS", "AMAZING / RACE". */
-export function nameLines(name: string): { the: string | null; lines: string[] } {
-  const the = /^The /.test(name) ? "The" : null;
-  const rest = the ? name.slice(4) : name;
-  return { the, lines: inTwo(rest, 11) };
-}
-
-/** A line past `n` letters as two, as even as its words let them be. */
-export function inTwo(line: string, n: number): string[] {
-  if (line.length <= n || !line.includes(" ")) return [line];
-  const words = line.split(" ");
-  let best = [line];
-  let score = Infinity;
-  for (let i = 1; i < words.length; i++) {
-    const l = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
-    const s = Math.max(...l.map((x) => x.length));
-    if (s < score) [best, score] = [l, s];
-  }
-  return best;
 }
 
 /** A picture's file at another of its host's sizes (TMDB's); any other host's, as it is. */
