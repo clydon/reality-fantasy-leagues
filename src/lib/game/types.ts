@@ -315,7 +315,7 @@ export interface LeagueSettings {
   /** Survival Pool: 'scores' when a pick survives an event by scoring in it (a sport, where nobody goes home: step 10
    *  part 2b); absent, by not going home. */
   poolSurvive?: "scores";
-  /** Archived (step 10 part 2b): when, and by whom. It stays on the couch and the trophy shelf; nothing scores it. */
+  /** Archived (step 10 part 2b): when, and by whom. It stays on the couch and in Who's won; nothing scores it. */
   archivedAt?: string;
   archivedBy?: string;
   bonusEnabled: boolean;

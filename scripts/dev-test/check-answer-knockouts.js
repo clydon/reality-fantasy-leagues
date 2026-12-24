@@ -30,6 +30,7 @@ const { Pool } = require("pg");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
+const { wonGame } = require("./won-game");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
 });
@@ -150,9 +151,9 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     check(r.status === 409 && /ended with Episode 7/.test(r.body?.error ?? ""), "  an answer for 8 refused: the game ended with 7", `${r.status} ${JSON.stringify(r.body)}`);
     const hub = (await as.jordan.call("GET", `/api/couches/${couch}/hub`)).body;
     const mine = (hub.games ?? []).find((x) => x.leagueId === QG);
-    const plaque = (hub.trophies?.plaques ?? []).find((x) => x.leagueId === QG);
-    check(mine?.rank === "1" && mine?.ended === true && plaque?.winners?.length === 1 && plaque.winners[0].userId === fx.users.jordan,
-      "the hub as jordan reads it: first, the game over, the plaque hers", JSON.stringify({ mine, plaque }));
+    const won = wonGame(hub, QG);
+    check(mine?.rank === "1" && mine?.ended === true && !!won?.over && won.winners.length === 1 && won.winners[0] === fx.users.jordan,
+      "the hub as jordan reads it: first, the game over, hers on Who's won", JSON.stringify({ mine, won }));
 
     // ---------- A corrected result ----------
     await pool.query("UPDATE season_decisions SET castaway_name = $3, decided_at = now() WHERE season_id = $1 AND episode_number = 7 AND castaway_name = $2", [sid, Q.name, P.name]);

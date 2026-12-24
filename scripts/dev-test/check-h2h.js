@@ -32,6 +32,7 @@ const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
 const GameSpecs = require("../../db/game-specs.js");
+const { wonGame } = require("./won-game");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
 });
@@ -173,9 +174,9 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     check(r === null || (r.status === 400 && /ended with episode 7/.test(errorOf(r))), `  nothing to set for Episode 8: ${r === null ? "no Episode 8 past the game's end" : "its lineup refused, the game ended with Episode 7"}`, r && `${r.status} ${errorOf(r)}`);
     check(S.MatchupLogic.moveProblem(st, 8) === "This game ended with episode 7" && g?.matchups?.next === null, "  the engine refuses a move for 8, and nobody has a next matchup", JSON.stringify(g?.matchups?.next));
     const hub = (await as.jordan.call("GET", `/api/couches/${fx.couchId}/hub`)).body;
-    const plaque = (hub.trophies?.plaques ?? []).find((x) => x.leagueId === L);
-    check(!!plaque && same(plaque.winners.map((x) => whoIs(x.userId)), [champ]) && plaque.by === null,
-      `the hub as jordan reads it: the plaque is ${champ}'s, the playoffs' winner, with no margin in points`, JSON.stringify(plaque));
+    const won = wonGame(hub, L);
+    check(!!won?.over && same(won.winners.map(whoIs), [champ]) && !/point/.test(won.how ?? ""),
+      `the hub as jordan reads it: on Who's won it's ${champ}'s, the playoffs' winner, with no margin in points`, JSON.stringify(won));
 
     // ---------- a corrected result ----------
     const hiStar = star(st, hi, lo);

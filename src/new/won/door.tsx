@@ -1,0 +1,48 @@
+"use client";
+
+import { Crown } from "lucide-react";
+import { someNamed } from "@/lib/game/people-named";
+import { called, doorLine, doorOf, meIn } from "@/lib/game/whos-won-words";
+import { nobodyScored, winnersOf, winsIn, type Won } from "@/lib/game/whos-won";
+import type { CouchHub, GameView } from "../data";
+import { Rows, ValueRow } from "../settings/rows";
+
+// What Who's won says on the screens it opens from (page.tsx is the page): the same numbers, by the same rule, and light, since these are on every page.
+
+/** Who's won the most, and of how many, for a row that opens it: "Riley, 4 of 7". */
+export const wonDoor = (hub: CouchHub | undefined, me: string): string | null => (hub ? doorOf(hub.won, meIn(hub.won, me)) : null);
+/** And as a sentence: "Riley has won the most, 4 of 7". */
+export const wonSentence = (hub: CouchHub | undefined, me: string): string | null => (hub ? doorLine(hub.won, meIn(hub.won, me)) : null);
+/** Whether a couch has finished a game together: its rows say nothing till then. */
+export const anyWon = (hub: CouchHub | undefined): boolean => !!hub && winsIn(hub.won).total > 0;
+/** Somebody's own, for anywhere that says how many they've won. */
+export const winsFor = (hub: CouchHub | undefined, id: string) => (hub ? winsIn(hub.won).rows.find((r) => r.id === id) : undefined);
+
+/**
+ * A show's Games tab's way in, once a game here is over: who won here. `won`: your own finished games (the tab's read); `others`: the couch's you're not in,
+ * as far as you've seen. Only one-episode games so far: how many of them you won. By name and never a count of everybody's, which the page has.
+ */
+export function WonHere({ won, others = [], me, onClick }: { won: Won | undefined; others?: GameView[]; me: string; onClick: () => void }) {
+  if (!won) return null;
+  const i = meIn(won, me);
+  const n = new Map<string, number>();
+  const add = (name: string) => n.set(name, (n.get(name) ?? 0) + 1);
+  for (const g of won.games) for (const x of winnersOf(g)) add(called(won, x, i));
+  const theirs = others.filter((g) => g.over && g.table.length > 1 && !(g.from !== null && g.from === (g.to ?? g.last)));
+  for (const g of theirs) {
+    const rows = g.table.map((r) => ({ name: r.name, place: r.side?.place ?? r.place, scored: !!r.total || !!r.record?.wins || !!r.side?.points }));
+    if (!g.coop && !nobodyScored(rows)) for (const r of rows) if (r.place === 1) add(r.name);
+  }
+  const names = [...n].sort((a, b) => Number(b[0] === "You") - Number(a[0] === "You") || b[1] - a[1]).map(([name]) => name);
+  const over = won.games.length + theirs.length;
+  const weeks = won.runs.flatMap((r) => r.games);
+  if (!over && !weeks.length) return null;
+  const value = over ? (names.length ? someNamed(names) : won.games.some((g) => g.together) ? "Played together" : "Nobody") : `You won ${weeks.filter((g) => g.who.includes(i)).length || "none"} of ${weeks.length}`;
+  return (
+    <section className="mt-[26px] px-4">
+      <Rows>
+        <ValueRow icon={Crown} title={over ? "Who won here" : "Finished games"} value={value} data="won-here" onClick={onClick} />
+      </Rows>
+    </section>
+  );
+}

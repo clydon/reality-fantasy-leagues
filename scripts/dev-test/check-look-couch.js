@@ -3,8 +3,9 @@
 // look-couch-world.js's couch: what each of its screens is for, done by hand.
 //   The bell        opening marks nothing; who's waiting on you is on top with a yes and a no on the row; I'm in and Let in are done there; going to one row
 //                   leaves the others new; closed after a look, it's read; a held result gives nothing away
-//   Who joins in    what's behind a number adds up to it; everybody's wins; head to head is finished games, with the ones still going beside it
-//   Trophy shelf, By the numbers, Your record   who's won, each stat's own table, won 1 of 5
+//   Who joins in    what's behind a number adds up to it; everybody's wins under their names, as Who's won has them
+//   Who's won       from the couch's own sheet: the number under a face is the squares under it; somebody, you and Back; the older addresses too
+//   By the numbers  each stat's own table
 //   Plan            what's shown before it goes is what lands in a friend's bell
 //   Manage          one rule open at a time, saved as it's tapped, Undo; shut early and open again; Games you run says what's due next
 //   Results         in, and nobody named till Show me; Recent changes: Undo on the row puts it back
@@ -131,14 +132,25 @@ const until = async (fn, ms = 9000) => {
     check(sum === mine.total && (await said(a, "[data-person-row][data-you] [data-person-n]")) === String(mine.total), `what's behind your ${mine.total} points adds up to it`, sum);
     check(/Won 4 of 5 games/.test(await said(a, '[data-person-row="Riley"]')), "wins are under every name: Riley's four of five", await said(a, '[data-person-row="Riley"]'));
     await fits(a, "Who joins in", '[data-couch-page="rankings"]');
-    await a.locator('[data-rank-tab="h2h"]').click();
-    const vs = hub.played.filter((g) => g.at[U.alex] && g.at[U.riley]);
-    const over = vs.filter((g) => g.ended);
-    const want = `${over.filter((g) => g.at[U.alex] < g.at[U.riley]).length}–${over.filter((g) => g.at[U.alex] > g.at[U.riley]).length}`;
-    check((await said(a, '[data-person-row="Riley"] [data-person-n]')) === want && new RegExp(`finished higher in ${over.filter((g) => g.at[U.alex] < g.at[U.riley]).length} of ${over.length}`).test(await said(a, '[data-person-row="Riley"]')), `head to head is finished games (${want}), and in how many of them you came out higher`, await said(a, '[data-person-row="Riley"]'));
-    await go(a, "/home?page=trophies", '[data-people-table="wins"]');
-    check(/^Riley has won the most/i.test(await said(a, '[data-said="won"]')) && (await said(a, '[data-person-row="Riley"] [data-person-n]')) === "4", "Trophy shelf: who's won the most, and everybody's wins");
-    await fits(a, "Trophy shelf", '[data-couch-page="trophies"]');
+    // Who's won (docs/design-round/whos-won.md), by the address the Trophy shelf had.
+    const at = (id) => hub.won.people.findIndex((p) => p.id === id);
+    const vs = hub.won.games.filter((g) => !g.nobody && !g.together && g.at[at(U.alex)] != null && g.at[at(U.riley)] != null);
+    const beat = [vs.filter((g) => g.at[at(U.alex)] < g.at[at(U.riley)]).length, vs.filter((g) => g.at[at(U.alex)] > g.at[at(U.riley)]).length];
+    await go(a, "/home?page=trophies", "[data-board]");
+    await shot(a, "whos-won");
+    check(/Riley has won the most/i.test(await said(a, "[data-leader]")) && (await said(a, "[data-across=Riley] [data-across-n]")) === "4", "Who's won: who's won the most, and everybody's under their face", await said(a, "[data-leader]"));
+    const off = await a.evaluate(() => {
+      const mid = (e) => (e.getBoundingClientRect().left + e.getBoundingClientRect().right) / 2;
+      return [...document.querySelectorAll("[data-across]")].filter((h) => [...document.querySelectorAll("[data-won]")].filter((x) => Math.abs(mid(x) - mid(h)) < 3).length !== Number(h.querySelector("[data-across-n]").textContent)).map((h) => h.dataset.across);
+    });
+    check(!off.length, "the number under each face is the squares under it", off.join(", "));
+    await fits(a, "Who's won", '[data-whos-won="all"]');
+    await a.locator("[data-across=Riley]").click();
+    await a.locator('[data-whos-won="two"] [data-face-off]').waitFor();
+    check((await a.locator("[data-face-off]").getAttribute("data-face-off")) === beat.join("-") && (await a.locator('[data-beat="you"]').count()) === beat[0] && (await a.locator('[data-beat="them"]').count()) === beat[1], `you and Riley: ${beat.join(" to ")}, and a row lit for each`, await a.locator("[data-face-off]").getAttribute("data-face-off"));
+    await a.goBack();
+    await a.waitForTimeout(600);
+    check((await a.locator("[data-face-off]").count()) === 0 && (await a.locator('[data-whos-won="all"]').isVisible()), "Back is everybody's again");
     await go(a, "/home?page=numbers", "[data-accolades]");
     await a.locator("[data-numbers-tile]").first().waitFor().catch(() => {});
     await shot(a, "numbers");
@@ -155,8 +167,11 @@ const until = async (fn, ms = 9000) => {
       check(few <= 5 && (await a.locator("[data-numbers-show]").first().locator("[data-numbers-tile]").count()) === n, `and on the show, ${few} people, then all ${n} a tap away`);
     }
     await fits(a, "By the numbers", '[data-couch-page="numbers"]');
-    await go(a, "/settings?page=record", '[data-said="record"]');
-    check(/^You.ve won 1 of 5 games/i.test(await said(a, '[data-said="record"]')) && /Won \d+, lost \d+/.test(await said(a, '[data-rows="now"]')), "Your record: won 1 of 5, and a game won head to head by who beat whom", await said(a, '[data-rows="now"]'));
+    await go(a, "/settings?page=record", "[data-yours]");
+    check(/^You.ve won 1 of 5/i.test(await said(a, "[data-yours] h2")) && (await a.locator("[data-came-game]").count()) === 5 && (await said(a, "[data-against=Riley]")).includes(String(beat[1])), "Your record: won 1 of 5, all five, and you against each of them", await said(a, "[data-yours]"));
+    await a.locator('[data-row="everybody"]').click();
+    await a.locator('[data-whos-won="all"] [data-board]').waitFor();
+    check(true, "and everybody's from there");
 
     // ---------- plan a watch along ----------
     await go(a, `/show/${S}/tonight`, "[data-show-options]");

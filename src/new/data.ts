@@ -15,7 +15,8 @@ import type { LeagueArtState } from "@/lib/sports/league-art";
 import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
-import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
+import type { ArchivedGame } from "@/lib/server/season-games";
+import type { Won } from "@/lib/game/whos-won";
 import type { FirstSport } from "@/lib/server/sports/first";
 import type { PicksIn } from "@/lib/server/sports/picks-in";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
@@ -116,7 +117,8 @@ export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/l
 export type { SeasonDraft } from "@/lib/server/season-draft";
 export type { CouchHub, FeedItem, PlayingGame } from "@/lib/server/couch-hub";
 export type { WatchingNow } from "@/lib/server/watching-now";
-export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
+export type { Accolade, RankRow, Rankings, YourNumbers } from "@/lib/game/couch-standings";
+export type { Won } from "@/lib/game/whos-won";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 export type { CatchUpMany, CatchUpReveal, PaceNight } from "@/lib/server/season-episodes";
@@ -178,7 +180,7 @@ export interface GameRef {
   yourRole: LeagueRole | null;
   /** A game on no couch (step 9 part 3): a season's public pool, or your practice couch against computer players. */
   solo?: "public" | "practice" | null;
-  /** Archived (step 10 part 2b): on the couch and the trophy shelf as it stood; nothing scores it. */
+  /** Archived (step 10 part 2b): on the couch and in Who's won as it stood; nothing scores it. */
   archived?: boolean;
   /** A game over a span (step 6 of docs/PLAN-sports-data.md): its first and last episode; null or absent to the season's end. */
   span?: { from: number; to: number } | null;
@@ -554,7 +556,7 @@ export function useCloseChamp() {
   );
 }
 
-/** The hub's couch (step 8): power rankings, the trophy shelf, its games, accolades, your numbers and the feed. Read
+/** The hub's couch (step 8): who joins in, who's won, its games, accolades, your numbers and the feed. Read
  *  when the hub opens and kept for a minute; a reveal reads it again (useAfterReveal). */
 export function useCouchHub(couchId: string | null) {
   return useQuery({
@@ -722,29 +724,28 @@ export function useGamesAt(games: { seasonId: string; leagueId: string }[], at: 
   return new Map(reads.flatMap((r) => r.data?.games ?? []).filter((v) => games.some((g) => g.leagueId === v.leagueId)).map((v) => [v.leagueId, v]));
 }
 
-export type { ArchivedGame, SeasonRecord };
+export type { ArchivedGame };
 export interface ArchivePage {
   seenThrough: number | null;
   games: ArchivedGame[];
   more: boolean;
   /** The next page's `before` (null on the last page). */
   next: number | null;
-  kinds?: { kind: string; n: number }[];
-  record?: SeasonRecord;
+  /** Who's won each of your finished games here, all of them, by the one rule (lib/game/whos-won.ts). */
+  won?: Won;
 }
 
 /**
  * Round 3's archive (GET /api/seasons/[id]/archive): your finished games on a show as far as you've seen, newest first, a page at a
- * time (`before` the last page's oldest episode); the first page carries your record and the kinds (`record=1`). `kind`: one kind.
+ * time (`before` the last page's oldest episode); the first page carries who's won every one of them (`record=1`: `won`).
  * `enabled`: the Games tab's results block reads only the first page.
  */
-export function useSeasonArchive(seasonId: string, couchId: string | null, kind: string | null = null, enabled = true) {
+export function useSeasonArchive(seasonId: string, couchId: string | null, enabled = true) {
   return useInfiniteQuery({
-    queryKey: ["new-design", "archive", seasonId, couchId, kind],
+    queryKey: ["new-design", "archive", seasonId, couchId],
     queryFn: ({ pageParam }) => {
       const q = new URLSearchParams();
       if (couchId) q.set("couch", couchId);
-      if (kind) q.set("kind", kind);
       if (pageParam != null) q.set("before", String(pageParam));
       else q.set("record", "1");
       return get<ArchivePage>(`/api/seasons/${seasonId}/archive?${q}`);

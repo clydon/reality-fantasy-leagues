@@ -136,6 +136,8 @@ export interface TableRow {
   outAt?: number | null;
   /** A computer player (bot-logic.js): a practice couch's. */
   bot: boolean;
+  /** Somebody who's left the game: their place stands, by the name they played under. */
+  left?: true;
   /** Round e3f: the episodes this seat still has to play at its own pace (aired, results in, not watched yet): its squares there are
    *  provisional. Absent when none. */
   toPlay?: number[];
@@ -917,6 +919,8 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
   const callsGame = !!pieces.hasCalls || !!pieces.hasBingo || !!pieces.hasQuestions;
   const calls = StateLogic.pickEmCallsOn(view) || callsGame;
   const bots = new Set(view.players.filter((p) => p.automated).map((p) => p.id));
+  // Somebody who's left keeps their place, by the name they played under (the seat's is "disabled_player_4821": state-logic.js disablePlayer).
+  const left = new Map(view.players.filter((p) => p.disabled).map((p) => [p.id, p.formerName ?? p.name]));
   // The engine's own order (StateLogic.rankKey): a pool with lives by who's still standing (step A10 part 2), else its streak; a
   // stock market ranked by worth (part 3c), cash plus the team at today's prices; else the points.
   const worth = !pool && !callsGame && StateLogic.gameOf(view).rank.by === "worth";
@@ -1008,11 +1012,12 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     // (Couch teams share their team's place, by its own number.)
     const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }) : null;
     return {
-      ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(below!.name) } } : {}),
+      ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(left.get(below!.playerId) ?? below!.name) } } : {}),
       ...(rows.length === 1 && spec.rank.by !== "coop" ? { alone: yardstick(r, callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total) } : {}),
       playerId: r.playerId,
       userId: userOf(r.playerId),
-      name: r.name,
+      name: left.get(r.playerId) ?? r.name,
+      ...(left.has(r.playerId) ? { left: true as const } : {}),
       you,
       rank: `${tied ? "T" : ""}${first + 1}`,
       place: first + 1,

@@ -886,7 +886,7 @@ export async function startGame(
 }
 
 /**
- * Play it again on the trophy shelf and a finished show's Games tab: for each finished game of yours on the couch, the show's
+ * Play it again, on Who's won and on a finished season's own page of it: for each finished game of yours on the couch, the show's
  * next season that's set up and still to finish, when the couch has no game of that kind there yet. A game over a span that's
  * over, on a season still airing: its next span there ("ZT Survivor 51 · Episodes 8–9"), until a game of its kind has started
  * there since it ended.

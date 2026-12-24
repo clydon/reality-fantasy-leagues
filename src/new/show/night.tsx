@@ -873,7 +873,7 @@ export function YourNight({ show, open, inChapter = false }: { show: ShowData; o
   const playing = show.games.some((g) => g.yourRole);
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.couch?.id ?? null;
-  const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId && playing);
+  const archive = useSeasonArchive(seasonId, couchId, !!seasonId && playing);
   if (!n || !show.header) return null;
   // Someone who only watches: no game's night (bingo and trivia are Last time's, for everyone).
   if (!playing) return null;

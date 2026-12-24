@@ -13,10 +13,12 @@ import { spanName } from "@/lib/game/spans";
 import { openSeats } from "@/lib/game/still-to-watch";
 import type { CutStand } from "@/lib/game/cut-stand";
 import type { LeagueState } from "@/lib/game/types";
-import { answerStanding, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
+import { copyState } from "@/lib/game/copy-state.js";
+import { answerStanding, asItStands, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
 import { bingoLines } from "./bingo";
 import { callRights, endedThrough } from "./calls";
 import { EVERYTHING } from "./guard";
+import { stampedLeague } from "./league-read";
 import { latestAired, type SeasonSchedule } from "./schedule";
 import type { Game, SeasonHeader } from "./show-space";
 import { seasonTail } from "@/lib/game/season-name.js";
@@ -71,6 +73,8 @@ function standingOf(
     ...(r.record ? { record: { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } } : {}),
     ...(r.split && !r.side ? { split: r.split } : {}),
     ...(r.alone !== undefined ? { alone: r.alone } : {}),
+    ...(r.bot ? { bot: true as const } : {}),
+    ...(r.left ? { left: true as const } : {}),
   })).flatMap((row) => {
     const on = usersOf(row.seat);
     return on.length > 1 ? on.map((u) => ({ ...row, userId: u })) : [row];
@@ -143,6 +147,8 @@ export interface HubStanding {
   line?: GameStanding["line"];
   /** Over for the seat: whose watching could still move it (GameStanding.open). */
   open?: GameStanding["open"];
+  /** Put away further on than the seat has seen (GameStanding.further). */
+  further?: GameStanding["further"];
 }
 
 /** How a game is won, from its compiled page (the game-type plan's lead: modules.ts leadOf), for its words at a glance. */
@@ -256,7 +262,20 @@ export async function standingAt(
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
     ...((l) => (l ? { line: l } : {}))(lineOf(state, me, mark, rows)),
+    ...(state.settings.archivedAt && !now.ended && StateLogic.SpoilerLogic.latestWithResults(state) > now.through ? { further: true as const } : {}),
   };
+}
+
+/**
+ * The same of a sport's game that reads its finals (a pick on who wins, squares, a team scored by stats), from its state with them stamped on, as its own
+ * page reads it: they're never stored, so the stored state has it scoring nothing for good. Who's won's alone (couch-hub.ts): the hub's other lines are of
+ * the game as it's stored, and a sport's have their own reads (sports/results.ts). A game being played isn't counted till it's final. Null for any other
+ * game, and for one with nobody else in it, which Who's won leaves out.
+ */
+export async function finalStandingAt(leagueId: string, state: LeagueState, me: string | null, seen: number, o: Parameters<typeof standingAt>[4]): Promise<HubStanding | null> {
+  if (!StateLogic.StatsLogic.readsGames(state) || state.players.filter((p) => p.active !== false).length < 2) return null;
+  const ready = await stampedLeague(leagueId, copyState(state), { live: false });
+  return standingAt(leagueId, (await asItStands(leagueId, ready, undefined, { userId: "" })).state, me, seen, o);
 }
 
 /** A game's standing as the hub serves it: the standing, with what the read knows of the game and its season. */
@@ -278,7 +297,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     through: s.through,
     // The episode it starts counting with (null: waiting for its phase): no place before it (round 5's check).
     from: s.from,
-    // An archived game (step 10 part 2b) is over where it stood: it keeps its place on the trophy shelf.
+    // An archived game (step 10 part 2b) is over where it stood: it keeps its place in Who's won.
     ended: s.ended || g.archived,
     ownPace: s.ownPace,
     rows: s.rows,
@@ -296,6 +315,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.draft ? { draft: s.draft } : {}),
     ...(s.winner ? { winner: s.winner } : {}),
     ...(s.line ? { line: s.line } : {}),
+    ...(s.further ? { further: s.further } : {}),
   };
 }
 

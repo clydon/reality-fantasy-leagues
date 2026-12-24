@@ -5,12 +5,14 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Plus, RotateCcw } from "lucide-react";
 import { openStartGame } from "../couch/start-game";
 import { airTime, lockTime } from "../clock";
-import { useCouchGames, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame, type SeasonRecord } from "../data";
+import { useCouchGames, useSeasonArchive, type ArchivedGame, type GameView, type JoinGame } from "../data";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Block, moveButton } from "./parts";
 import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool-words";
-import { ArchivePage } from "./finished";
+import { useMe } from "../session";
+import { WonHere } from "../won/door";
+import { SeasonWon } from "../won/page";
 import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -36,8 +38,7 @@ const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epNa
 // The way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md, -check.md; 2026-11-21),
 // after Round 3's "what's on" (docs/design-round/round3-short-games-spec.md, 2026-11-18): the next episode's one-episode games first
 // (yours, the couch's to join, Start one), your longer games a row each, longer games to join, Start, your record. No results: Tonight
-// holds the night, each game's page the season. The archive is a page pushed over the tab: your record across the season's finished
-// games, by kind, then each episode's results, a page at a time.
+// holds the night, each game's page the season. Who won here is a page pushed over the tab (won/page.tsx).
 // One result row everywhere a game has ended.
 
 // ---------- the words of a result ----------
@@ -226,44 +227,6 @@ export function sortGames(show: ShowData) {
 const dueIn = (g: GameView, moves: Map<string, YourMove>) => !!moves.get(g.leagueId)?.due || (!!g.sheet && g.sheet.of > 0 && g.sheet.answered < g.sheet.of);
 const answeredIn = (g: GameView) => !!g.you && (g.sheetIn ?? []).includes(g.you.playerId);
 
-/** Your record: firsts (alone and shared), each opponent's ahead, level and behind, and each kind's firsts; its one line. */
-export function tally(rec: SeasonRecord) {
-  const decided = (g: SeasonRecord["games"][number]) => !g.level && !g.nobody;
-  const ones = (g: SeasonRecord["games"][number]) => Object.values(g.places).filter((p) => p === 1).length;
-  const firstsOf = (games: SeasonRecord["games"]) => games.filter((g) => decided(g) && g.mine === 1);
-  const alone = rec.games.filter((g) => decided(g) && g.mine === 1 && ones(g) === 0).length;
-  const firsts = firstsOf(rec.games).length;
-  const people = rec.people.map((p) => {
-    let above = 0;
-    let level = 0;
-    let below = 0;
-    for (const g of rec.games) {
-      const t = g.places[p.key];
-      if (t == null || g.mine == null || g.nobody) continue;
-      if (g.mine < t) above++;
-      else if (g.mine === t) level++;
-      else below++;
-    }
-    const theirs = rec.games.filter((g) => decided(g) && g.places[p.key] === 1).length;
-    return { ...p, above, level, below, firsts: theirs };
-  });
-  const kinds = new Map<string, { n: number; firsts: number }>();
-  for (const g of rec.games) {
-    const k = kinds.get(g.kind) ?? { n: 0, firsts: 0 };
-    k.n++;
-    if (decided(g) && g.mine === 1) k.firsts++;
-    kinds.set(g.kind, k);
-  }
-  const better = people.filter((p) => !p.bot && p.firsts > firsts);
-  const line =
-    rec.games.length === 0
-      ? "Nothing finished yet"
-      : firsts === 0
-        ? "None won yet"
-        : `You won ${firsts}${people.some((p) => !p.bot) ? ` · ${better.length === 0 ? "most on the couch" : better.length === 1 ? `${first(better[0].name)} has more` : `${ordinal(better.length + 1)} on the couch`}` : ""}`;
-  return { played: rec.games.length, firsts, alone, shared: firsts - alone, people, kinds, line };
-}
-
 /**
  * A sport's Games tab's body, the way into games (docs/design-round/games-launcher-spec.md, -first-view.md, -shape.md; the user, 2026-11-21:
  * Tonight is the night, Games is what you can play, a game's page is the season). The smallest step first:
@@ -273,21 +236,21 @@ export function tally(rec: SeasonRecord) {
  *   2. Your longer games, a row each (`row`), soonest to end first, games starting later last; five, or four and a fold;
  *   3. Longer games to join, a row each;
  *   4. `start`: Start a longer game;
- *   5. Your record: one row to the finished games' page.
+ *   5. Who won here: one row to the season's finished games (won/page.tsx).
  * No leaderboards, no Last picks, no results: Tonight and each game's page hold them. Someone who only watches gets the same page
  * without block 2. `row` draws a longer game (games.tsx LongRow); `oneNight` the episode's extras that aren't games.
  */
 export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData; moves: Map<string, YourMove>; row: (g: GameView) => ReactNode; oneNight: ReactNode; start: ReactNode }) {
+  const me = useMe();
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.couch?.id ?? null;
   const playing = show.games.some((g) => g.yourRole);
   const { next, airing, nights, later, season, eps } = sortGames(show);
-  const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId);
+  const archive = useSeasonArchive(seasonId, couchId, !!seasonId);
   const couchGames = useCouchGames(couchId, !!couchId && !show.solo && !show.readOnly);
   const page0 = archive.data?.pages[0];
   const newest = page0?.games.length ? Math.max(...page0.games.map((g) => g.ended)) : null;
   const last = newest !== null ? (page0?.games ?? []).filter((g) => g.ended === newest && g.from === g.to) : [];
-  const record = page0?.record ? tally(page0.record) : null;
   const door = usePushedPage("archive");
   const [opened, setOpened] = useState<Set<number>>(new Set());
   // Someone in no games sees the episode's extras open: the lightest thing to play (the check, PFD L4).
@@ -437,26 +400,10 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       {start}
       {/* With no episode to start a one-episode game on (a season played out), the extras fold sits on its own. */}
       {home === null && <section className="mt-[26px] px-4">{extrasFold}</section>}
-      {record && record.played > 0 && <RecordRowDoor record={record} onClick={door.show} />}
+      <WonHere won={page0?.won} me={me.id} onClick={door.show} />
       {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
-      <ArchivePage show={show} open={door.open} onClose={door.close} />
+      <SeasonWon seasonId={seasonId} couchId={show.solo || show.readOnly ? null : couchId} own={page0?.won} />
     </div>
-  );
-}
-
-/** Your finished games in a row, the door to their page: how many, and how you've done. */
-export function RecordRowDoor({ record, onClick }: { record: ReturnType<typeof tally>; onClick: () => void }) {
-  return (
-    <section className="mt-[26px] px-4">
-      <button type="button" data-archive-open data-games-record onClick={onClick} className="nd-press flex min-h-16 w-full items-center gap-3 border-y border-border py-2 text-left">
-        <b className="type-num w-10 flex-none text-center text-num-lead leading-none">{record.played}</b>
-        <span className="min-w-0 flex-1">
-          <b className="block text-row font-bold">{record.played === 1 ? "Finished game" : "Finished games"}</b>
-          <small className={`mt-0.5 block truncate text-detail ${record.line.includes("most on the couch") ? "text-good" : "text-muted-foreground"}`}>{record.line}</small>
-        </span>
-        <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-      </button>
-    </section>
   );
 }
 
@@ -652,7 +599,7 @@ export function TonightNights({ show, under = true, part = "all" }: { show: Show
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.couch?.id ?? null;
   const { nights, eps } = sortGames(show);
-  const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId);
+  const archive = useSeasonArchive(seasonId, couchId, !!seasonId);
   const page0 = archive.data?.pages[0];
   const newest = page0?.games.length ? Math.max(...page0.games.map((g) => g.ended)) : null;
   const last = newest !== null && part === "all" ? (page0?.games ?? []).filter((g) => g.ended === newest && g.from === g.to) : [];

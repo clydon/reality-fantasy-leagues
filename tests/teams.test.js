@@ -451,7 +451,9 @@ test("the couch: one team in the field, each member credited with its place, tea
   points(s, 1, { ann: 5, cy: 3 });
   T.settle(s);
   const { tableOf } = jiti("../src/lib/game/game-view.ts");
-  const { fieldOf, rankingsOf, trophiesOf, placePoints } = jiti("../src/lib/game/couch-standings.ts");
+  const { fieldOf, placePoints } = jiti("../src/lib/game/couch-standings.ts");
+  const { betweenIn, winnersOf, winsIn } = jiti("../src/lib/game/whos-won.ts");
+  const { wonFrom } = require("./helpers/won.js");
   // As couch-hub.ts standingOf builds them: each member's place their team's; the seat shared by two (di's) a row each.
   const standingRows = tableOf(s, "ann", (p) => `u-${p}`).flatMap((r) => {
     const row = { userId: r.userId, name: r.name, place: r.side.place, rank: r.side.rank, total: r.total, seat: r.playerId, side: r.side.id };
@@ -460,14 +462,13 @@ test("the couch: one team in the field, each member credited with its place, tea
   assert.equal(fieldOf(standingRows), 2, "two teams, however many rows");
   assert.deepEqual(standingRows.map((r) => [r.userId, r.place]), [["u-ann", 1], ["u-bo", 1], ["u-cy", 2], ["u-di", 2], ["u-di2", 2]]);
   assert.equal(placePoints(1, fieldOf(standingRows)), 10);
-  const game = { leagueId: "l1", name: "L", gameName: "Weekly Lineup", gameType: "active-roster", seasonId: "s1", showId: "sh", showName: "Survivor", label: "Survivor 51", artUrl: null, year: 2026, through: 1, ended: true, rows: standingRows, before: null, teams: true };
+  const game = { leagueId: "l1", name: "L", gameName: "Weekly Lineup", gameType: "active-roster", seasonId: "s1", showId: "sh", showName: "Survivor", label: "Survivor 51", artUrl: null, year: 2026, through: 13, ended: true, rows: standingRows, before: null, teams: true };
   const people = [...PLAYERS.map((p) => ({ userId: `u-${p}`, name: p })), { userId: "u-di2", name: "di2" }];
-  // Power rankings are Couch points since 2026-10-31; head to head still reads the teams' places.
-  const r = rankingsOf([game], people, "u-ann", [], true);
-  assert.deepEqual(r.h2h.map((h) => [h.userId, h.won, h.lost, h.tied]), [["u-cy", 1, 0, 0], ["u-di", 1, 0, 0], ["u-di2", 1, 0, 0]], "bo, a teammate, isn't there");
-  const shelf = trophiesOf([game], people, "u-cy");
-  assert.deepEqual(shelf.plaques[0].winners.map((w) => w.userId), ["u-ann", "u-bo"], "the winning team's members");
-  assert.equal(shelf.plaques[0].by, null, "no margin in anyone's own points");
-  assert.equal(shelf.titles, 0);
-  assert.equal(trophiesOf([game], people, "u-ann").titles, 1, "each member credited");
+  // Who's beaten whom reads the teams' places.
+  const w = wonFrom([game], people);
+  const at = (id) => w.people.findIndex((p) => p.id === id);
+  assert.deepEqual(["u-bo", "u-cy", "u-di", "u-di2"].map((id) => ((b) => [b.games.length, b.you, b.them])(betweenIn(w, at("u-ann"), at(id)))), [[0, 0, 0], [1, 1, 0], [1, 1, 0], [1, 1, 0]], "never bo, a teammate");
+  assert.deepEqual(winnersOf(w.games[0]).map((i) => w.people[i].id), ["u-ann", "u-bo"], "the winning team's members");
+  assert.equal(w.games[0].how, undefined, "no margin in anyone's own points");
+  assert.deepEqual(winsIn(w).rows.map((r) => [r.id, r.won]).filter(([, n]) => n), [["u-ann", 1], ["u-bo", 1]], "each member credited");
 });

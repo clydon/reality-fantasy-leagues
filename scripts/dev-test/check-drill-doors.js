@@ -210,15 +210,18 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await wait(p, 500);
       };
       await door("rank-row", { go: rankings, door: async () => (await openRow('[data-people-table="points"]'), p.locator("[data-see-person]").first()), opened: couchPerson, still: '[data-couch-page="rankings"]' });
-      await door("h2h-row", {
+      // Who's won: somebody's face is the two of you, and their face there is their card.
+      await door("won-face", {
         go: async () => {
-          await rankings();
-          await p.locator('[data-couch-page="rankings"] button:has-text("Head to head")').first().click();
+          await p.goto(`${BASE}/home?page=won`, { waitUntil: "domcontentloaded" });
+          await p.locator("[data-board] [data-across]").nth(1).waitFor({ timeout: 45000 });
+          await wait(p, 700);
+          await p.locator("[data-board] [data-across]").nth(1).click();
           await wait(p, 700);
         },
-        door: async () => (await openRow('[data-people-table="h2h"]'), p.locator("[data-see-person]").first()),
+        door: async () => p.locator("[data-their-card]").first(),
         opened: couchPerson,
-        still: '[data-people-table="h2h"]',
+        still: "[data-face-off]",
       });
       await door("bet-caller", {
         go: async () => {

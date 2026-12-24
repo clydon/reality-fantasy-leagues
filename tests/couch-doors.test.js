@@ -16,7 +16,7 @@ delete pages.break;
 const screens = ["couch/couch-sheets.tsx", ...fs.readdirSync(path.join(root, "hub/channels")).filter((f) => f.endsWith(".tsx")).map((f) => `hub/channels/${f}`)];
 
 test("the couch's pages are the ones we know", () => {
-  assert.deepEqual(Object.keys(pages).sort(), ["numbers", "previously", "rankings", "trophies"]);
+  assert.deepEqual(Object.keys(pages).sort(), ["numbers", "previously", "rankings", "won"]);
 });
 
 test("each has a way in on the Home everybody has", () => {

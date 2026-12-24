@@ -28,8 +28,10 @@ import { Block } from "./parts";
 import { oneGame } from "./this-week";
 import { useOpenWatch } from "./watch-open";
 import { useRevealStakes } from "./seen-it";
-import { ArchivePage } from "./finished";
-import { AgainLine, askOf, LaunchRow, People, QuickRow, RecordRowDoor, sortGames, startWords, tally } from "./whats-on";
+import { useMe } from "../session";
+import { WonHere } from "../won/door";
+import { SeasonWon } from "../won/page";
+import { AgainLine, askOf, LaunchRow, People, QuickRow, sortGames, startWords } from "./whats-on";
 import type { YourMove } from "./your-move";
 
 // A show's Games tab (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md, "The tab's order"): your games, one card
@@ -99,17 +101,17 @@ function MoreRow({ n, names, data, onClick }: { n: number; names: string[]; data
 }
 
 export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }: { show: ShowData; moves: Map<string, YourMove[]>; drafts: DraftGame[]; extras: ReactNode; open: (d: Door) => void; asked: { game: string | null; ep: number | null } }) {
+  const me = useMe();
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.couch?.id ?? null;
   const playing = show.games.some((g) => g.yourRole);
   const seen = latestSeen(show);
   const onCouch = !!couchId && !show.solo && !show.readOnly;
-  const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId);
+  const archive = useSeasonArchive(seasonId, couchId, !!seasonId);
   const couchGames = useCouchGames(couchId, onCouch);
   // The couch's games you're not in, at your own mark; an ended one stays until it's archived.
   const others = useCouchOthers(seasonId, onCouch ? couchId : null, true);
   const page0 = archive.data?.pages[0];
-  const record = page0?.record ? tally(page0.record) : null;
   const door = usePushedPage("archive");
   // Someone in no games sees the episode's extras open: the lightest thing to play.
   const [extras, setExtras] = useState(!playing);
@@ -325,9 +327,9 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
           {extras && oneNight}
         </div>
       </section>
-      {record && record.played > 0 && <RecordRowDoor record={record} onClick={door.show} />}
+      <WonHere won={page0?.won} others={others.data?.games} me={me.id} onClick={door.show} />
       {couchId && <JoinGameSheet couchId={couchId} game={joinSheet} onOpenChange={(o) => !o && setJoinSheet(null)} />}
-      <ArchivePage show={show} open={door.open} onClose={door.close} />
+      <SeasonWon seasonId={seasonId} couchId={onCouch ? couchId : null} own={page0?.won} />
     </div>
   );
 }

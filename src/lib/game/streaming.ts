@@ -34,7 +34,7 @@ export interface StreamShow {
   yours: boolean;
   /** Your mark (seen through), or null when it isn't known: not yours, or spoiler protection off. */
   seen: number | null;
-  /** A game of yours is on it, or one on this couch: a finished season played here is the trophy shelf's, not streaming. */
+  /** A game of yours is on it, or one on this couch: a finished season played here is Who's won's, not streaming. */
   played: boolean;
 }
 

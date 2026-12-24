@@ -421,7 +421,7 @@ function firstNight(leadId: ModuleId, x: { draft: LeagueState; season: TableRow[
 }
 
 /** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer),
- *  said as Home's glance says them (couch-hub.ts glanceOfStanding; lane 7 part 4): episodes won counted, couch teams by the team, the
+ *  said as Home's glance says them (couch-hub.ts standingWords; lane 7 part 4): episodes won counted, couch teams by the team, the
  *  cut with its episode, the end's "Your team won" and "The couch won", and tonight first (head to head's bye or game). `stage`: a game
  *  in stages' stage tonight, named before the fact ("New draft · 2.5 points behind Riley"). `view`: the league as you've seen it, through
  *  the episode before this one: what's settled (whether it's over, how far each seat went, who's next) is read there, never in tonight's
