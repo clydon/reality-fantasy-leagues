@@ -1,6 +1,6 @@
 // A show's own sources (src/lib/game/sources; docs/PLAN-diy.md decision 13): which sources cover a show, the pages ChatGPT
 // is pointed at, and survivoR's tables read into the show's checklist for an episode, on rows cut from the real data
-// (tests/fixtures/sources/survivoR-us51.json: Survivor 51, episodes 5 and 10). Run with `npm test`.
+// (tests/fixtures/sources/survivoR-us51.json: Survivor 51, episodes 5 and 10, and 11's votes). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { z } = require("zod");
@@ -154,6 +154,35 @@ test("a wiki's names: a first name, a nickname or a surname, when only one perso
   const a = Wikis.read({ page: wikipediaPage }, ask(8, ["Lewis Kelly", "Sharonda Cox", "Devin Way", "Jelly Loblack", "Danny Kilby", "Kristin Flickinger", "Carter Krull", "Cristian Chavez", "Eric Macksoud", "Maggie Nestor", "Mike Pinsky", "Thien An Nguyen"]));
   assert.ok(!("wonIndividualImmunity" in by(a, "Lewis Kelly")));
   assert.equal(by(a, "Devin Way").wonIndividualImmunity, "no");
+});
+
+test("being at Tribal is a vote cast, a vote received, or a page that says so: a row in a vote table isn't (Survivor 51 Episode 11, BACKLOG 891)", () => {
+  const still = PEOPLE.filter((p) => !/Maggie|Carter/.test(p));
+  const r = SurvivoR.feed.read({ ...tables, vote_history: [...tables.vote_history, ...tables.vote_history_11] }, ask(11, still));
+  // Sent back to camp by somebody's Safety Without Choice before the vote.
+  assert.deepEqual([by(r, "Devin Way").attendedTribal, by(r, "Devin Way").votesReceived], ["no", null]);
+  // A shot in the dark casts no vote, and it's played there.
+  assert.deepEqual([by(r, "Eric Macksoud").attendedTribal, by(r, "Eric Macksoud").votesReceived], ["yes", 0]);
+  assert.equal(r.people.filter((p) => p.attendedTribal === "yes").length, 6);
+  // The wikis write "Immune" and "None" for both: not known, and never a safe night.
+  const wikis = [wikipediaPage, fandomPage].map((page) => Wikis.read({ page }, ask(11, still)));
+  for (const w of wikis) {
+    for (const name of ["Devin Way", "Eric Macksoud"]) assert.ok(!("attendedTribal" in by(w, name)) && !("votesReceived" in by(w, name)), name);
+    assert.equal(by(w, "Mike Pinsky").attendedTribal, "yes");
+  }
+  const { merged, conflicts } = agree([{ id: "survivoR", answer: r }, { id: "wikipedia", answer: wikis[0] }, { id: "survivor-wiki", answer: wikis[1] }]);
+  assert.deepEqual([by(merged, "Devin Way").attendedTribal, by(merged, "Eric Macksoud").attendedTribal], ["no", "yes"]);
+  assert.ok(!conflicts.some((x) => ["attendedTribal", "votesReceived"].includes(x.key)));
+});
+
+test("at Tribal, by each thing the data says of somebody who cast no vote", () => {
+  const row = (vote_event, vote_event_outcome) => [{ vote_event, vote_event_outcome }];
+  const at = (e, o) => SurvivoR.atTribal(row(e, o), 0);
+  for (const [e, o] of [["Shot in the dark", "Not safe"], ["Deadlock", "Can't vote"], ["Final 3 tribal", "Vote not required"], ["Lost vote on journey", "Lost vote"], ["Rock draw", "Immune"], ["Fire challenge (f4)", "Saved"]]) assert.equal(at(e, o), true, e);
+  for (const [e, o] of [["Exiled", "Removed from tribal"], ["Safety without power", "No vote"], ["Kidnapped", "Removed from tribal"], ["Won immunity challenge", "Removed from tribal"]]) assert.equal(at(e, o), false, e);
+  assert.equal(at("Player quit", "No vote"), undefined);
+  assert.equal(SurvivoR.atTribal([], 0), false);
+  assert.equal(SurvivoR.atTribal(row("Exiled", "Removed from tribal"), 2), true, "a vote received is being there");
 });
 
 test("several sources side by side: what's agreed, what one alone says, and what conflicts", () => {

@@ -10,7 +10,7 @@
 //   the voting history  a column a vote, a row a voter: who each person voted for
 //
 // `read` answers what those two tables settle for one episode: who left and how, who was at Tribal, votes for and against
-// (a second vote kept beside the first), individual immunity and reward, and who was chosen to come along. Everything else on the checklist is named in `unanswered` and stays another source's. Names on a wiki are first
+// (a second vote kept beside the first; "Immune" and "None" in the vote table say no vote was cast and never whether they were there: BACKLOG 891), individual immunity and reward, and who was chosen to come along. Everything else on the checklist is named in `unanswered` and stays another source's. Names on a wiki are first
 // names: a person is matched only when one person on the list has that name, and anyone left over is said in `unmatched`.
 //
 // Pure: `tables.page` is the API's answer for the whole page ({ parse: { text } }). html-table.js turns its tables into grids.
@@ -173,14 +173,17 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
     const targets = cast.flatMap((x) => namesIn(x.said, people, called));
     for (const other of targets.slice(1)) if (other !== targets[0]) repeats.push({ name, key: 'votedFor', value: other });
     const against = votes.reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people, called).includes(name)).length, 0), 0);
+    // There by a vote cast or received, or a word that's only said of somebody at it (the fire, the rocks). No cell of theirs: they weren't.
+    // "Immune", "None" and the like: not known.
+    const there = targets.length || against || cast.some((x) => /^(won|lost|saved)\b/i.test(x.said)) ? true : cast.length ? undefined : false;
     const left = outNames.includes(name);
     const mine = g.went.find((w) => namesIn(w.text, people, called).includes(name));
     const myVote = votes.find((v) => namesIn(v.out, people, called).includes(name));
     const all = {
       leftTheGame: yes(left),
       exitMethod: left ? exitOf(`${mine ? `${mine.finish} ${mine.text}` : ''} ${myVote ? myVote.count : ''}`, exitMethods) : null,
-      attendedTribal: anyVote ? yes(cast.length > 0) : undefined,
-      votesReceived: anyVote ? (cast.length || against ? against : null) : undefined,
+      attendedTribal: anyVote && there !== undefined ? yes(there) : undefined,
+      votesReceived: anyVote && there !== undefined ? (there ? against : null) : undefined,
       votedFor: anyVote ? targets[0] || null : undefined,
       wonIndividualImmunity: wonAlone(g.immunity, name),
       wonIndividualReward: wonAlone(g.reward, name),

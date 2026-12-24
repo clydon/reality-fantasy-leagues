@@ -24,6 +24,19 @@ const plain = (s) =>
 /** A table's rows, whether the file is a bare list or a list under one key. */
 const rowsOf = (table) => (Array.isArray(table) ? table : table && typeof table === 'object' ? Object.values(table).find(Array.isArray) || [] : []);
 
+/**
+ * Whether somebody was at Tribal Council, from their rows of its votes and the votes against them. A row isn't being there (BACKLOG 891: sent back to
+ * camp by a Safety Without Choice in Survivor 51's Episode 11, they counted as safe with no votes): a vote cast is, a vote received is, and so is a row
+ * that says what happened to them at it (a shot in the dark, a rock drawn, no vote to cast). One that says they weren't (exiled, kidnapped, taken out of
+ * it) is a no. Anything else: undefined, not known.
+ */
+const AWAY = /^(safety without (power|choice)|exiled|kidnapped)\b/i;
+function atTribal(mine, against) {
+  if (against > 0 || mine.some((v) => v.vote)) return true;
+  if (!mine.length || mine.every((v) => AWAY.test(v.vote_event || '') || /removed from tribal/i.test(v.vote_event_outcome || ''))) return false;
+  return mine.some((v) => v.vote_event && !AWAY.test(v.vote_event) && !/quit/i.test(v.vote_event)) ? true : undefined;
+}
+
 /** How someone left, in the show's own exits (the checklist's list), from the data's words ("11th voted out", "Runner-up"). */
 function exitFrom(result, exitMethods) {
   const r = String(result || '');
@@ -99,6 +112,7 @@ function read(tables, { show, season, episode, people, called = {}, checklist, e
     const found = moves.filter((m) => m.castaway_id === id && /^found/i.test(m.event || ''));
     const ran = challenges.filter((c) => c.castaway_id === id);
     const any = (key) => ran.some((c) => Number(c[key]) === 1 || c[key] === true);
+    const there = atTribal(mine, against);
     const exit = out.length ? exitFrom(out[out.length - 1].result, exitMethods) : null;
     // A place counts only when the data gives it to one person: it ties everyone it has no order for.
     const places = [];
@@ -114,8 +128,8 @@ function read(tables, { show, season, episode, people, called = {}, checklist, e
     const all = {
       leftTheGame: yes(out.length > 0),
       exitMethod: exit,
-      attendedTribal: yes(mine.length > 0),
-      votesReceived: mine.length || against ? against : null,
+      attendedTribal: there === undefined ? undefined : yes(there),
+      votesReceived: there === undefined ? undefined : there ? against : null,
       votedFor: voted[0] || null,
       juryVotesReceived: exit && finaleExits.includes(exit) ? of('jury_votes').filter((j) => j.finalist_id === id).reduce((n, j) => n + (Number(j.vote) || 0), 0) : null,
       wonIndividualImmunity: yes(any('won_individual_immunity')),
@@ -141,7 +155,7 @@ function read(tables, { show, season, episode, people, called = {}, checklist, e
       shotInTheDarkSafe: asked('shotInTheDarkSafe', mine.filter((v) => /^shot in the dark/i.test(v.vote_event || '') && v.vote_event_outcome === 'Safe').length),
       gaveAwayAdvantage: asked('gaveAwayAdvantage', moves.filter((m) => m.castaway_id === id && m.event === 'Gave').length),
     };
-    return Object.fromEntries(Object.entries(all).filter(([k]) => has.has(k)));
+    return Object.fromEntries(Object.entries(all).filter(([k, v]) => has.has(k) && v !== undefined));
   };
 
   const answered = new Set();
@@ -188,4 +202,5 @@ module.exports = {
   // for tests
   exitFrom,
   matchPeople,
+  atTribal,
 };
