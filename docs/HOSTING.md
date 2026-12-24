@@ -2120,6 +2120,12 @@ never handles it: the user does the reset and the pasting.
   per season (a primary-key lookup, for the job, waivers and the bot's plan), and the plan reads 'bot_usual' once. Our
   usual runs: who went home at the episode's end, full results 1 h and 12 h after, trivia, bingo. Nothing else new polls
   or runs on a schedule.
+- **Reminders about questions, bets, trivia and calls (2026-12-23, `db/sheet-dues.js`):** the hourly job reads these through the app's own TypeScript,
+  loaded with jiti (a dev dependency: the job's `npm ci` installs it), about 195 MB and 7 s, only in an hour when a game that asks questions airs within
+  a day; each person in one is then a few reads. If that code won't load there (a module that needs Next, a missing package), or one person's read
+  fails, the lineup and pick reminders go out all the same, the step stays green, and the log has a warning GitHub shows on the run: "nobody was
+  reminded about questions, bets, trivia or calls this hour (lineups and picks still were): <why>". Nothing is written to `reminder_log` for them, so
+  the next hour tries again. Look for it with `gh run view <id> --log | grep "reminders\]"`.
 - **2026-10-30, pushed to master (`df527fe6`, deployed 9:29 AM ET with migrations 0200-0202).** The engine's track A to A11 part 5b and track F
   (docs/PLAN-start-a-game-gpt.md; docs/STUDY-format-changes.md). **Nothing polls, nothing scheduled, no new pushes, no new
   service.** Two new tables: `game_answers` (0200, with 0201's two small counters: a player's answer to a question in a game

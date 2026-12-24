@@ -18,6 +18,12 @@ function load() {
   return app;
 }
 
+/** sheetDues, its modules loaded first: throws here, once, if they won't. */
+function reader() {
+  load();
+  return sheetDues;
+}
+
 /** What `userId` has still to answer in `games` ({ leagueId, name, seasonId }), as Home lists it. `states`: each game's, by its id. */
 async function sheetDues(userId, games, states, now) {
   const { questionMoves, weeklyCallMoves } = load();
@@ -30,4 +36,4 @@ const close = async () => {
   app = null;
 };
 
-module.exports = { sheetDues, close };
+module.exports = { reader, sheetDues, close };
