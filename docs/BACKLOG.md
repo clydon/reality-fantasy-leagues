@@ -3396,7 +3396,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **910** The watch along's Stats tab shows both teams' season averages before kickoff to somebody who holds scores, where the matchup's own page holds the same numbers. Hold them there too. [S · spoilers]
 - **911** The options sheet of a season with one game can't say that its team's season has a Scores switch of its own. [XS · words]
 
-### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 926; 912 to 919 are the coming-back lane's)
+### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 928; 912 to 919 are the coming-back lane's)
 
 - **920** Ten people picking on one game in the same second wait on each other for good, and with them everything else that needs the database: `sports/calls.ts`, `asks.ts` and `own.ts` each hold a connection while they wait their turn and then ask for a second one, and there are ten in all. Nobody's near ten today. The week's picks had the same and wait outside now (`sports/week-picks.ts`): do the same for the three, and look at every other `pg_advisory_lock` that asks the pool for more inside it. Before any room or public game with many people. [S · server]
 - **921** New Blood has four people out twice, once in the wrong episode. Right: two in Episode 2 and two in Episode 4 (names in the library's notes, never here). A desk correction, or its library file. [XS · data]
@@ -3405,6 +3405,8 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **924** The terms page is a stand-in that says so (`src/app/(new)/terms/page.tsx`). It wants real words before anybody pays or plays from outside the couch, with the small print's (who we aren't, whose pictures they are). [S · words, waits on the user]
 - **925** Somebody with a week's Pick'em and a one-game pick on the same matchup sees one or the other on its Schedule card by chance: `myGames` in `src/lib/server/sports/mine.ts` reads with no ORDER BY. The week's sheet should win. [XS · server]
 - **926** A team's logo that's still on its way leaves nothing in its place on a league's Games tab: a week's games and you-and-a-friend show a tick on an empty square, and a wrong pick (greyed, no tick) looks like no pick at all. The team's letters on its color until the picture's there, as TeamMark has elsewhere. [XS · look]
+- **927** Whoever runs a game at its own pace is asked for the results of the episode they're about to watch: "Fill in Episode 7's results, before you watch" stood first on a newcomer's Home, on a season with none in (`action-items.js`: `paceReach` is one past the furthest mark, for the reveal to have something to open). Where nobody but a person can bring them, ask once they've watched: they know what happened then, and nothing's spoiled. Look at the reveal with none in yet. [S · game]
+- **928** With nothing kept on the phone and no signal, Home says "Loading your couch…" for as long as it lasts, and never that there's no signal. It comes back by itself a few seconds after. [XS · words]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 
