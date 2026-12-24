@@ -24,6 +24,19 @@ const plain = (s) =>
 /** A table's rows, whether the file is a bare list or a list under one key. */
 const rowsOf = (table) => (Array.isArray(table) ? table : table && typeof table === 'object' ? Object.values(table).find(Array.isArray) || [] : []);
 
+/**
+ * Whether somebody was at Tribal Council, from their rows of its votes and the votes against them. A row isn't being there (BACKLOG 891: sent back to
+ * camp by a Safety Without Choice in Survivor 51's Episode 11, they counted as safe with no votes): a vote cast is, a vote received is, and so is a row
+ * that says what happened to them at it (a shot in the dark, a rock drawn, no vote to cast). One that says they weren't (exiled, kidnapped, taken out of
+ * it) is a no. Anything else: undefined, not known.
+ */
+const AWAY = /^(safety without (power|choice)|exiled|kidnapped)\b/i;
+function atTribal(mine, against) {
+  if (against > 0 || mine.some((v) => v.vote)) return true;
+  if (!mine.length || mine.every((v) => AWAY.test(v.vote_event || '') || /removed from tribal/i.test(v.vote_event_outcome || ''))) return false;
+  return mine.some((v) => v.vote_event && !AWAY.test(v.vote_event) && !/quit/i.test(v.vote_event)) ? true : undefined;
+}
+
 /** How someone left, in the show's own exits (the checklist's list), from the data's words ("11th voted out", "Runner-up"). */
 function exitFrom(result, exitMethods) {
   const r = String(result || '');
@@ -65,8 +78,11 @@ function matchPeople(people, cast, called = {}) {
   return { ids, unmatched };
 }
 
+/** The data's own name for a season: "US48". The listings count two old ones for Australia (2002 and 2006) that the data doesn't have (`before`). */
+const vsOf = (show, season) => `${show.version}${String(season - (show.before || 0)).padStart(2, '0')}`;
+
 function read(tables, { show, season, episode, people, called = {}, checklist, episodeFields = [], exitMethods = [], hasMerge = false }) {
-  const vs = `${show.version}${String(season).padStart(2, '0')}`;
+  const vs = vsOf(show, season);
   const of = (t) => rowsOf(tables[t]).filter((r) => r.version_season === vs);
   const cast = of('castaways');
   // The last episode the data has something that HAPPENED in: a vote or a challenge. (boot_mapping runs one ahead: it lists
@@ -91,19 +107,37 @@ function read(tables, { show, season, episode, people, called = {}, checklist, e
   const finaleExits = ['Sole Survivor', 'Lost Final Tribal (Jury Vote)'];
   const repeats = [];
 
+  // Who gave something away this episode: said of the giver, or else of whoever "received" it from the last one to hold it.
+  const handed = of('advantage_movement').sort((a, b) => a.advantage_id - b.advantage_id || a.sequence_id - b.sequence_id);
+  const given = handed.flatMap((m, i) => {
+    if (Number(m.episode) !== Number(episode)) return [];
+    if (m.event === 'Gave') return [m.castaway_id];
+    const last = handed[i - 1];
+    return m.event === 'Received' && last && last.advantage_id === m.advantage_id && last.castaway_id !== m.castaway_id && last.event !== 'Gave' ? [last.castaway_id] : [];
+  });
+
+  const isExile = (b) => /exile/i.test(`${b.game_status || ''} ${b.tribe_status || ''}`);
+  const exileKept = Number(season) >= 41 || of('boot_mapping').some(isExile);
+
   const answersFor = (name, id) => {
     const out = cast.filter((c) => c.castaway_id === id && Number(c.episode) === Number(episode) && c.result);
     const mine = votes.filter((v) => v.castaway_id === id).sort((a, b) => (a.sog_id || 0) - (b.sog_id || 0) || (a.vote_order || 0) - (b.vote_order || 0));
     const against = votes.filter((v) => v.vote_id === id).length;
     const played = moves.filter((m) => m.castaway_id === id && m.event === 'Played');
-    const found = moves.filter((m) => m.castaway_id === id && /^found/i.test(m.event || ''));
+    // Found, or handed to them by the game itself (a journey's prize, a reward's): "received" with nobody holding it before.
+    const found = moves.filter((m) => m.castaway_id === id && (/^found/i.test(m.event || '') || (m.event === 'Received' && Number(m.sequence_id) === 1)));
+    // A Shot in the Dark is an advantage played, and it costs the vote: as Survivor 51 has been scored.
+    const shots = mine.filter((v) => /^shot in the dark/i.test(v.vote_event || ''));
     const ran = challenges.filter((c) => c.castaway_id === id);
     const any = (key) => ran.some((c) => Number(c[key]) === 1 || c[key] === true);
-    const exit = out.length ? exitFrom(out[out.length - 1].result, exitMethods) : null;
+    const there = atTribal(mine, against);
+    // "Eliminated" is said of somebody no vote sent home: by the fire where their row of the council says so, else some other way (a rock, a coin).
+    const burned = mine.some((v) => /^fire challenge/i.test(v.vote_event || '') && v.vote_event_outcome === 'Lost');
+    const exit = out.length ? exitFrom(/^eliminated$/i.test(out[out.length - 1].result) && burned ? 'Lost fire challenge' : out[out.length - 1].result, exitMethods) : null;
     // A place counts only when the data gives it to one person: it ties everyone it has no order for.
     const places = [];
     for (const c of ran.filter((x) => /individual/i.test(x.outcome_type || ''))) {
-      if (Number(c.won_individual_immunity) === 1 || Number(c.won_individual_reward) === 1 || /^won/i.test(c.result || '')) places.push(1);
+      if (Number(c.won_individual_immunity) === 1 || Number(c.won_individual_reward) === 1) places.push(1);
       else {
         const n = Number(c.order_of_finish);
         if ((n === 2 || n === 3) && challenges.filter((x) => x.challenge_id === c.challenge_id && Number(x.order_of_finish) === n).length === 1) places.push(n);
@@ -114,8 +148,8 @@ function read(tables, { show, season, episode, people, called = {}, checklist, e
     const all = {
       leftTheGame: yes(out.length > 0),
       exitMethod: exit,
-      attendedTribal: yes(mine.length > 0),
-      votesReceived: mine.length || against ? against : null,
+      attendedTribal: there === undefined ? undefined : yes(there),
+      votesReceived: there === undefined ? undefined : there ? against : null,
       votedFor: voted[0] || null,
       juryVotesReceived: exit && finaleExits.includes(exit) ? of('jury_votes').filter((j) => j.finalist_id === id).reduce((n, j) => n + (Number(j.vote) || 0), 0) : null,
       wonIndividualImmunity: yes(any('won_individual_immunity')),
@@ -128,20 +162,21 @@ function read(tables, { show, season, episode, people, called = {}, checklist, e
       wonFireMaking: yes(mine.some((v) => /^fire challenge/i.test(v.vote_event || '') && v.vote_event_outcome === 'Won')),
       foundAdvantage: yes(found.length > 0),
       advantageFoundName: found.length ? kinds.get(found[0].advantage_id) || null : null,
-      playedAdvantage: yes(played.length > 0),
-      advantagePlayedName: played.length ? kinds.get(played[0].advantage_id) || null : null,
+      playedAdvantage: yes(played.length > 0 || shots.length > 0),
+      advantagePlayedName: played.length ? kinds.get(played[0].advantage_id) || null : shots.length ? 'Shot in the Dark' : null,
       votesNullified: played.length ? played.reduce((n, m) => n + (Number(m.votes_nullified) || 0), 0) : null,
       advantageUsedAgainstThem: yes(mine.some((v) => v.nullified === true || (/steal a vote|vote blocker/i.test(v.vote_event || '') && /lost vote|can't vote/i.test(v.vote_event_outcome || '')))),
       wentOnJourney: yes(trips.some((t) => t.castaway_id === id)),
-      exiled: yes(here.some((b) => b.castaway_id === id && /exile/i.test(`${b.game_status || ''} ${b.tribe_status || ''}`))),
+      // Kept only since Survivor 50: before that somebody sent there and back between councils has no row that says so, which isn't a no.
+      exiled: exileKept ? yes(here.some((b) => b.castaway_id === id && isExile(b))) : undefined,
       // Moments a couch may have added to its rulebook, by the ids the library gives them.
       satOut: asked('satOut', ran.filter((c) => c.sit_out === true).length),
-      lostVote: asked('lostVote', trips.filter((t) => t.castaway_id === id && t.lost_vote === true).length + mine.filter((v) => /^lost vote/i.test(v.vote_event_outcome || '')).length),
-      playedShotInTheDark: asked('playedShotInTheDark', mine.filter((v) => /^shot in the dark/i.test(v.vote_event || '')).length),
-      shotInTheDarkSafe: asked('shotInTheDarkSafe', mine.filter((v) => /^shot in the dark/i.test(v.vote_event || '') && v.vote_event_outcome === 'Safe').length),
-      gaveAwayAdvantage: asked('gaveAwayAdvantage', moves.filter((m) => m.castaway_id === id && m.event === 'Gave').length),
+      lostVote: asked('lostVote', trips.filter((t) => t.castaway_id === id && t.lost_vote === true).length + mine.filter((v) => /^lost vote/i.test(v.vote_event_outcome || '')).length + shots.length),
+      playedShotInTheDark: asked('playedShotInTheDark', new Set(shots.map((v) => v.sog_id)).size),
+      shotInTheDarkSafe: asked('shotInTheDarkSafe', new Set(shots.filter((v) => v.vote_event_outcome === 'Safe').map((v) => v.sog_id)).size),
+      gaveAwayAdvantage: asked('gaveAwayAdvantage', given.filter((g) => g === id).length),
     };
-    return Object.fromEntries(Object.entries(all).filter(([k]) => has.has(k)));
+    return Object.fromEntries(Object.entries(all).filter(([k, v]) => has.has(k) && v !== undefined));
   };
 
   const answered = new Set();
@@ -179,13 +214,15 @@ module.exports = {
   credit: 'survivoR by Daniel Oehm and contributors (github.com/doehm/survivoR), MIT licence',
   shows: [
     { name: /^survivor$/i, version: 'US' },
-    { name: /^australian survivor$/i, version: 'AU' },
+    { name: /^australian survivor$/i, version: 'AU', before: 2 },
     { name: /^survivor south africa$/i, version: 'SA' },
     { name: /^survivor (nz|new zealand)$/i, version: 'NZ' },
     { name: /^survivor uk$/i, version: 'UK' },
   ],
   feed: { tables: TABLES.map((name) => ({ name, url: `${BASE}/${name}.json` })), read },
   // for tests
+  vsOf,
   exitFrom,
   matchPeople,
+  atTribal,
 };

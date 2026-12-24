@@ -16,6 +16,10 @@
 //   node scripts/library.js try <name> [--go]                  what an import would add here; --go puts it in this local database
 //   node scripts/library.js set <name> [--called="5"] [--show="Love Island USA"]   what its network calls the season; what people call the show
 //   node scripts/library.js art <name>                         every wide picture of the show; then set <name> --backdrop=<one of them>
+//   node scripts/library.js survivor <n|AU14>                a back season of Survivor whole, by program and with no reader (docs/PLAN-back-seasons.md);
+//                                                              what no source could say, by moment
+//   node scripts/library.js challenge <n|AS5|USA2|WC>          a back season of The Challenge as far as its two wikis go (docs/SURVEY-challenge.md): who's in it,
+//                                                              its results where a rulebook can say how it's played, else what happened in facts.json
 //   node scripts/library.js list                               every file, and how far it is
 //   node scripts/library.js front                              what the front page is made from (docs/FRONT-SHOWS.md): <library>/front/seasons.json, each
 //                                                              season's dates by its own episodes, and casts.json, who's in it with a photo each
@@ -182,6 +186,100 @@ const commands = {
     console.log(`${what} is in. Next: node scripts/library.js ask ${name}`);
   },
 
+  /** A back season of Survivor from its own sources (scripts/survivor-season.js). Again as often as you like: what a reader found (answers/gaps.json) stays. */
+  async survivor() {
+    const [, au, digits] = /^(AU)?(\d+)$/.exec(name ?? "") ?? [];
+    const n = Number(digits);
+    if (!n) throw new Error("Which season: survivor 48, or survivor AU14 (Australian Survivor, by the listings' number)");
+    const show = require("./survivor-season.js").SHOWS[au ? "australian-survivor" : "survivor"];
+    const key = `${slug(show.name)}-${n}`;
+    const M = make();
+    if (!fs.existsSync(fileOf(key)) || process.argv.includes("--again")) save(key, { ...(await M.begin(show.tv, n)), ...(fs.existsSync(fileOf(key)) ? { season: { ...(await M.begin(show.tv, n)).season, art: load(key).season.art } } : {}) });
+    if (arg("called")) save(key, ((x) => ((x.season.called = arg("called")), x))(load(key)));
+    const { matchCredit } = server()(path.join(ROOT, "src/lib/game/show-art.ts"));
+    const gapsAt = path.join(dirOf(key), "answers", "gaps.json");
+    const out = await require("./survivor-season.js").build(load(key), n, {
+      make: M,
+      show,
+      photo: (who, credits) => matchCredit(who, credits)?.photo ?? null,
+      gaps: fs.existsSync(gapsAt) ? json(gapsAt) : null,
+    });
+    fs.mkdirSync(path.join(dirOf(key), "answers"), { recursive: true });
+    fs.writeFileSync(path.join(dirOf(key), "answers", "how.json"), JSON.stringify({ shape: out.shape, how: out.how }));
+    const f = out.file;
+    // Hints for a person reviewing one answer: a tie voted on twice has more votes than voters, and somebody swapped and voted out the same night is on no
+    // tribe at its end. Said once, in counts; anything else is wrong. Never by name: what's printed may be read by somebody who hasn't watched.
+    const hint = /votes? counted against people|'s Tribal but was still on/;
+    const wrong = [...new Set(out.read.problems.filter((p) => !hint.test(p)).map((p) => p.replace(/, reader [ab]/, "")))];
+    const kinds = {};
+    for (const p of wrong) for (const k of [p.replace(/^(Episode \d+): .*?: /, "$1: ")]) kinds[k] = (kinds[k] ?? 0) + 1;
+    for (const [k, v] of Object.entries(kinds)) console.log(`  ! ${k}${v > 1 ? ` (${v} of them)` : ""}`);
+    for (const o of out.read.open) console.log(`  ! Episode ${o.n}: ${o.field} still open`);
+    const tally = {};
+    for (const h of out.how) tally[h.how] = (tally[h.how] ?? 0) + 1;
+    console.log(`${show.name} ${n}: ${f.cast.answer.castaways.length} people, ${f.cast.answer.castaways.filter((c) => c.photoUrl).length} with a photo; ${f.episodes.length} episodes; ${out.read.results.reduce((m, x) => m + x.agreed, 0)} results`);
+    console.log(`  answers: ${Object.entries(tally).map(([k, v]) => `${v} ${k}`).join(", ")}`);
+    if (out.shape.comesBack) console.log(`  ${out.shape.comesBack} came back into the game: held until the app can say that (docs/SHOW-GAPS.md, row 1)`);
+    // What nobody could say, counted by question: a line each, and never a no.
+    const blank = {};
+    for (const h of out.how) if (["none", "split"].includes(h.how)) (blank[h.key] ??= new Set()).add(h.n);
+    f.unknown = [...f.unknown.filter((u) => !/^(Not known|Episode)/.test(u)), ...Object.entries(blank).map(([k, eps]) => `Not known: ${k}, in ${eps.size} episode${eps.size === 1 ? "" : "s"}`)];
+    // Write-ups the reader made in the same go.
+    const told = fs.existsSync(gapsAt) ? json(gapsAt) : null;
+    for (const w of told?.episodes ?? []) {
+      const e = f.episodes.find((x) => x.n === w.number);
+      if (e && w.summary) e.recap = { headline: w.headline && w.headline.length <= 45 ? w.headline : null, summary: w.summary };
+    }
+    save(key, f);
+    if (!told) {
+      const { ask } = await M.questions(f, ["recaps"]);
+      console.log(`  to one reader: ${write(key, "gaps.txt", require("./survivor-season.js").gapsQuestion(f, out.how, ask[0]?.text ?? "", show))}, its answer to ${gapsAt}`);
+    }
+    if (wrong.length || out.read.open.length) process.exitCode = 1;
+  },
+
+  /**
+   * A back season of The Challenge as far as its wikis go (scripts/challenge-season.js): its cast, its episodes, and what happened beside the file, in
+   * facts.json; and its rules and results where it's played one way all season. Counts only, never a name with what happened to them.
+   */
+  async challenge() {
+    const C = require("./challenge-season.js");
+    const [tv, n] = C.listed(name);
+    const M = make();
+    const key = { 2100: "the-challenge", 54162: "the-challenge-all-stars", 60545: "the-challenge-usa", 67255: "the-challenge-world-championship" }[tv] + `-${n}`;
+    if (!fs.existsSync(fileOf(key)) || process.argv.includes("--again")) save(key, await M.begin(tv, n));
+    const { matchCredit } = server()(path.join(ROOT, "src/lib/game/show-art.ts"));
+    const out = await C.build(load(key), name, { make: M, photo: (who, credits) => matchCredit(who, credits)?.photo ?? null });
+    const cast = out.file.cast.answer.castaways;
+    const eps = out.file.season.episodes.filter((e) => e.number).length;
+    out.file.unknown = [...out.file.unknown.filter((u) => !/^(Its rules|Whether they're|Not known)/.test(u)), ...(out.made ? [] : ["Its rules and results: what happened is read (facts.json) and waits for the rulebook to say how it's played"])];
+    const gapsAt = path.join(dirOf(key), "answers", "gaps.json");
+    const told = fs.existsSync(gapsAt) ? json(gapsAt) : null;
+    for (const w of told?.episodes ?? []) {
+      const e = out.file.episodes.find((x) => x.n === w.number);
+      if (e && w.summary) e.recap = { headline: w.headline && w.headline.length <= 45 ? w.headline : null, summary: w.summary };
+    }
+    const sexless = cast.filter((c) => !c.properties.gender).length;
+    if (sexless) out.file.unknown.push(`Whether they're a man or a woman, for ${sexless}: no page lists them by it`);
+    save(key, out.file);
+    fs.mkdirSync(path.join(dirOf(key), "answers"), { recursive: true });
+    fs.writeFileSync(path.join(dirOf(key), "facts.json"), JSON.stringify(out.facts, null, 1));
+    console.log(`${key}: ${cast.length} people, ${cast.filter((c) => c.photoUrl).length} with a photo; ${eps} episodes listed, ${out.read.last} on the charts; ${out.facts.facts.length} things that happened`);
+    console.log(`  both pages: ${out.facts.how.agreed} the same, ${out.facts.how.lone} on one only, ${out.facts.how.split} that differ; the week by week guide: ${out.guide.same} the same, ${out.guide.differ.length} it says another way`);
+    const kinds = {};
+    for (const x of out.facts.odd) kinds[x.what] = (kinds[x.what] ?? 0) + 1;
+    for (const [k, v] of Object.entries(kinds)) console.log(`  ! ${k} (${v})`);
+    if (out.made) {
+      const r = out.made.read;
+      console.log(`  its own rules, and ${r.results.reduce((m, x) => m + x.agreed, 0)} results over ${r.results.length} episodes${r.open.length ? `; ${r.open.length} still open` : ""}`);
+      for (const [p, v] of Object.entries(r.problems.reduce((m, p) => ({ ...m, [p.replace(/, reader [ab]/, "").replace(/^(Episode \d+): .*?: /, "$1: ")]: 1 }), {}))) if (v) console.log(`  ! ${p}`);
+      if (!told) {
+        const { ask } = await M.questions(out.file, ["recaps"]);
+        console.log(`  to one reader: ${write(key, "gaps.txt", C.writeUpsQuestion(out.file, ask[0]?.text ?? ""))}, its answer to ${gapsAt}`);
+      }
+    }
+  },
+
   async read() {
     const f = load(name);
     const { out, bad } = answersOf(name);
@@ -233,6 +331,7 @@ const commands = {
     const now = await M.begin(f.show.tv.id, f.season.tv.number);
     for (const e of now.season.episodes.filter((x) => x.number)) {
       const was = f.season.episodes.find((x) => x.number === e.number);
+      if (!was && f.season.leftOut?.includes(e.number)) continue;
       if (!was) out.push(`TVmaze has Episode ${e.number} (${e.airdate}) and the file doesn't: start it again, or add it`);
       else if (was.airdate !== e.airdate) out.push(`Episode ${e.number} airs ${e.airdate} on TVmaze, ${was.airdate} in the file`);
     }

@@ -224,13 +224,22 @@ export const wayWords = (mo: Pick<Moment, "label">) => (/^other$/i.test(mo.label
 
 /** The rulebook's long line for a vote count, short enough to scan; anything else as the rulebook says it. */
 export const voteWords = (mo: Pick<Moment, "label">) => (/^received votes/i.test(mo.label) ? "Got votes and stayed" : /^zero votes/i.test(mo.label) ? "Got no votes" : mo.label);
-/** A moment as a line on a card: the rulebook's own words without their alternatives ("Played an idol", not "an idol or advantage"), or its
+/**
+ * The rulebook's words without their alternatives ("Named a team or side", "Named a team"). An idol is one kind of advantage, so of those two it's the
+ * wider word that stays: a Block a Vote was never "Played an idol" (the walk of Survivor 48, 2026-12-24).
+ */
+export const plainly = (label: string) =>
+  voteWords({ label })
+    .replace(/\ban? idol or advantage\b/gi, "an advantage")
+    .replace(/ or \w+(?=$| (?:that|to|used|from|in|on|privately)\b)/g, "")
+    .replace(/ privately$/, "");
+/** A moment as a line on a card: the rulebook's own words without their alternatives ("Played an advantage", not "an idol or advantage"), or its
  *  mark where those run long ("Cancelled votes") and the mark says the same thing: never one cut off ("Made a service"), nor a bare "Was safe". */
 export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels">): string {
   if (mo.kind === "elimination") return ended(mo) ? "Won the season" : finalist(mo) ? "Finalist" : "For leaving";
   const { marks = {}, labels } = sc;
   const mark = marks[mo.type];
-  const plain = voteWords(mo).replace(/ or \w+(?=$| (?:that|to|used|from|in|on|privately)\b)/g, "").replace(/ privately$/, "");
+  const plain = plainly(mo.label);
   const twin = Object.entries(marks).some(([k, v]) => v === mark && labels[k] !== labels[mo.type]);
   const says = !!mark && /\s/.test(mark) && !/\bthem$/.test(mark) && !/^was \w+$/i.test(mark) && !shortFlags(mark, labels[mo.type] ?? mo.label).length;
   return plain.length > 30 && says && !twin ? mark : plain;

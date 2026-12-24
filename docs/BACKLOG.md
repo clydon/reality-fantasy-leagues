@@ -3410,7 +3410,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 
-- **891** A source counts somebody as at Tribal who wasn't. `src/lib/game/sources/wiki-survivor.js` reads the wikis' "Immune" and "None" in the vote table as being there, and `survivor-r.js` counts any row in its vote table, so in Survivor 51 Episode 11 three sources "agree" that Devin, sent back to camp before the vote, was safe at Tribal with no votes against (worth a point by the show's rules). Take "was there" only from a vote cast, a vote received, or a page that says so; else it's unknown. A test with that episode's own tables. [S · results]
+- **891** done (2026-12-24, branch `library-3`): somebody was at Tribal by a vote cast, a vote received, or a row that says what happened to them there; a row that says they were taken out of it is a no, and the wikis' "Immune" and "None" are not known. tests/show-sources.test.js, on that episode's own tables.
 - **892** The question's list of trusted sites starts with the Survivor fan wiki, which refused all 41 tries from a Claude reader (TV Insider all 30): put what can be read first, and drop what can't for that reader. [XS · research]
 - **893** The library's readings: one whole reading by Sonnet 5.6, then one round on its blanks only, each question asked once for the whole cast; a blank never overwrites an answer (`ask-only-gaps.js` on branch `compare-readers`). Whether the bot's own runs on the site gain from the same second round isn't tried. [S · library]
 

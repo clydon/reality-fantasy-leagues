@@ -415,5 +415,8 @@ test("the roster's marks: immunity leads for someone who won both; a mark most o
   const all = rosterMarks([{ label: "Mission", names: ["Ann", "Bo", "Cy", "Di"] }], [{ name: "—", people: ["Ann", "Bo", "Cy", "Di"] }]);
   assert.equal(all.said.get("—"), "Mission, all of them");
   // A small group keeps its marks on its faces.
+  // One word fits a face; a heading has room for all of it.
+  assert.deepEqual([...rosterMarks([{ label: "Reward challenge", names: ["Ann"] }], [{ name: "Toka", people }]).marks.values()], [{ label: "Reward", tone: "quiet" }]);
+  assert.equal(rosterMarks([{ label: "Reward challenge", names: people }], [{ name: "Toka", people }]).said.get("Toka"), "Reward challenge, all of them");
   assert.equal(rosterMarks([{ label: "Mission", names: ["Ann", "Bo"] }], [{ name: "—", people: ["Ann", "Bo", "Cy"] }]).marks.size, 2);
 });
