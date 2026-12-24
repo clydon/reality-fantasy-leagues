@@ -7,7 +7,7 @@ import { sportsGameName } from "@/lib/sports/play-name";
 import type { Couch, CouchLeague, CouchShow, CouchTeam, Home, HomeShow, OnNow, Space, WatchingNow } from "../data";
 import { ownName } from "../games";
 
-// Where everyone is (the user's picks of the 2026-11-01 mocks, F, C and B): what one person on the couch watches and how far they
+// Who's seen what (the user's picks of the 2026-11-01 mocks, F, C and B): what one person on the couch watches and how far they
 // are in each (the hub's couch row opens it: person-sheet.tsx), who's up to which episode on a show's Episodes tab, and Tonight's
 // header line of numbered faces with the list it opens (where-sheet.tsx). Only
 // what the home and space reads already carry: someone's follows they share Where I am on (guard.ts visibleFollows), so a show
@@ -285,7 +285,7 @@ export type Pace = { aired: number; total: number; ownPace: boolean; word?: stri
 export const atEnd = (seen: number, p: Pace) => p.aired > 0 && seen >= (p.ownPace && p.total > 0 ? p.total : p.aired);
 
 /**
- * Where everyone is on a show, as its header's list has it (the user's pick B, 2026-11-01): one group per place, furthest first,
+ * Who's seen what on a show, as its header's list has it (the user's pick B, 2026-11-01): one group per place, furthest first,
  * in the couch's own words (lib/sharing.ts whereWords' "full": "Caught up · Episode 7", "Up to Episode 6 of 7", "Not started";
  * at your own pace "Finished", "Up to Episode 4 of 8"). Everyone at the end is one group. Who doesn't share follows in the sheet.
  */

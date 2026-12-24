@@ -214,7 +214,7 @@ function fullAnswer(prompt) {
     const applied = await toasted(/Applied to 3 games/);
     check(/Applied to 3 games · nothing shown to you/.test(applied), "the quick check applies on its own to all three games", applied);
     await page.locator("[data-quick=own]").waitFor();
-    check((await page.locator("[data-hidden-face]").count()) === 1 && !(await visibleText()).includes(OUT6), "Results: applied on its own, nobody named");
+    check((await page.locator("[data-quick=own] [data-in]").count()) === 1 && (await page.locator("[data-outs]").count()) === 0 && !(await visibleText()).includes(OUT6), "Results: in, a tick on its row, and nobody named");
     const e1 = await allEp6();
     check(e1.every((e) => e.outs === 1 && e.stage === "early"), "every league: who went home is in, early results", JSON.stringify(e1));
     let rows = await changes();

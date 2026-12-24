@@ -1,4 +1,4 @@
-import type { TableChip, TableCol } from "@/lib/stats/table";
+import { shown, sortRows, valueOf, type TableChip, type TableCol, type TableRow } from "@/lib/stats/table";
 import type { StatDef } from "./sport";
 
 // A league sport's leaders (docs/PLAN-player-stats.md Phase 1.1): what its Players tab and every pick's Stats side show, as data:
@@ -23,6 +23,71 @@ export interface SportLeaders {
    */
   espn: { asks: { category: string | null; games: string }[]; fields: Record<string, LeaderField>; gameLog?: Record<string, string> };
   chips: TableChip[];
+  /** The kinds of player its list is looked at by, in a fan's order. */
+  by: LookBy[];
+  /** The chips its leaders open in, where that isn't the chips' own order. */
+  order?: string[];
+  /** What a chip's leaders are headed, where its first number's name isn't enough on its own ("Wins": a goalie's). */
+  titles?: Record<string, string>;
+}
+
+/** A kind of player ("Running backs"): the positions that are one, the chip whose first number is the one that matters for him (his rushing yards a game),
+ *  and that number's words beside his position, which says the rest ("88.4 yards a game"): what a row of his says, whatever list he's in. */
+export interface LookBy {
+  key: string;
+  label: string;
+  is: string[];
+  chip: string;
+  say: string;
+  /** The same on its own, where his position isn't beside it to say which ("rushing yards a game"). */
+  whole?: string;
+}
+
+/** A row's kind, from his position; null for one the sport doesn't look at (an offensive lineman has no number of his own). */
+export const kindOf = (by: LookBy[], position: string | null | undefined): LookBy | null => by.find((b) => !!position && b.is.includes(position.toUpperCase())) ?? null;
+
+/** A player's own number in words, by his position: "88.4 yards a game", ".301 batting average"; null where the sport has none for him, or he has none yet. */
+export function ownWords(by: LookBy[], chips: TableChip[], row: TableRow): string | null {
+  const k = kindOf(by, row.sub);
+  const col = k && chips.find((c) => c.key === k.chip)?.cols[0];
+  const v = col ? valueOf(col, row) : null;
+  return col && v !== null && row.games > 0 ? `${shown(col, v)} ${k!.say}` : null;
+}
+
+/** A few of a team's best, each once, at a kind of number he's judged by: the sport's first kind, whoever leads it (a center can be their best scorer), then
+ *  the best at each of the others at its own position (its rusher, its receiver, its goalie: never a reliever for a starter). A sport of fewer kinds than
+ *  `n` has the rest from the first (two scorers and a goalie). */
+export function bestOf(by: LookBy[], chips: TableChip[], rows: TableRow[], n = 3): { row: TableRow; chip: TableChip; col: TableCol; value: number }[] {
+  const kinds = [...new Set(by.map((b) => b.chip))]
+    .flatMap((key, i) => {
+      const chip = chips.find((c) => c.key === key);
+      const is = new Set(by.filter((b) => b.chip === key).flatMap((b) => b.is));
+      const pool = i ? rows.filter((r) => is.has((r.sub ?? "").toUpperCase())) : rows;
+      return chip ? [{ chip, top: sortRows(pool, chip, chip.cols[0], { then: chip.cols[1] ?? null }).filter((x) => x.rank !== null && !!x.value), got: [] as { row: TableRow; value: number }[] }] : [];
+    })
+    .filter((k) => k.top.length)
+    .slice(0, n);
+  const taken = new Set<string>();
+  const take = (k: (typeof kinds)[number], m: number) => {
+    for (const x of k.top) {
+      if (m <= 0) return;
+      if (taken.has(x.row.id)) continue;
+      taken.add(x.row.id);
+      k.got.push({ row: x.row, value: x.value! });
+      m--;
+    }
+  };
+  kinds.forEach((k, i) => take(k, i ? 1 : n - kinds.length + 1));
+  // (A kind whose only man was taken gives its place back.)
+  if (kinds.length) take(kinds[0], n - taken.size);
+  return kinds.flatMap((k) => k.got.map((x) => ({ ...x, chip: k.chip, col: k.chip.cols[0] })));
+}
+
+/** A season's lists as the league ranks them: enough of each for the games played so far (its chips' `lead`), so nobody leads the league in batting on 26
+ *  hits. For a whole season's table: a stretch has its own few. Early on, when that asks less than a chip's own few, those stand. */
+export function seasonBar(chips: TableChip[], rows: Pick<TableRow, "games">[]): TableChip[] {
+  const most = rows.reduce((m, r) => Math.max(m, r.games), 0);
+  return chips.map((c) => (c.lead && most ? { ...c, bar: { of: c.lead.of, n: Math.floor(c.lead.a * most) } } : c));
 }
 
 type Defs = StatDef[];

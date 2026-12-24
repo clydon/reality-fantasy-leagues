@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarClock, Check, CircleQuestionMark, KeyRound, Users } from "lucide-react";
+import { CircleQuestionMark, Flag, ListChecks, PencilLine, Users } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import { backstage, useAfterResults, type Backstage, type Correction, type PreviewLine } from "../data";
-import { Block } from "../show/parts";
+import { NoteLook } from "../hub/note-look";
+import { Choice, Choices } from "../manage/choice";
+import { FactRow, RowBox, Rows, RowsHead, Under, UnderRows, ValueRow } from "../settings/rows";
 import { GuardSheet } from "../ui/guards";
-import { Btn, Row } from "../ui/parts";
-import { Recommended } from "../ui/recommended";
-import { Sheet } from "../ui/sheet";
+import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
 
 // Backstage › Results' part of results from everyone (docs/PLAN-new-design.md step 6b; the mock's community.js
@@ -27,13 +27,12 @@ export function correctionTitle(c: Pick<Correction, "name" | "label" | "change" 
   return `Changed: ${what(c.name, c.label)} → ${c.to?.split(" · ").pop() ?? ""}`;
 }
 
-/** Who can fill them in, then each recent episode that someone has filled in, and how far its sources agree. */
-export function FillState({ seasonId, couchId, data }: { seasonId: string; couchId: string; data: Backstage }) {
-  const [choosing, setChoosing] = useState(false);
+type Fold = { open: boolean; onToggle: () => void };
+
+/** Who can put them in, shut to its answer. */
+export function WhoFills({ seasonId, couchId, data, open, onToggle }: { seasonId: string; couchId: string; data: Backstage } & Fold) {
   const refresh = useAfterResults();
-  const runners = [...new Set(data.games.map((g) => g.name))].length;
   const set = async (anyone: boolean) => {
-    setChoosing(false);
     if (anyone === data.fill.anyone) return;
     try {
       await backstage.setFill(seasonId, couchId, anyone);
@@ -49,52 +48,37 @@ export function FillState({ seasonId, couchId, data }: { seasonId: string; couch
     }
   };
   return (
-    <div data-fill-state className="mb-3">
-      <Row
-        icon={Users}
-        title={<span data-who-fills>Who can fill them in</span>}
-        detail={data.fill.anyone ? "Anyone on the couch · one paste covers every game" : "Only people who run games here"}
-        onClick={() => setChoosing(true)}
-      />
-      {data.fill.episodes
-        .filter((e) => e.sources > 0)
-        .map((e) => (
-          <div key={e.episode} data-filled={e.episode} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2">
-            <span className="grid size-10 flex-none place-items-center rounded-full bg-good/20 text-good">
-              <Check className="size-4" strokeWidth={2.6} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <b className="block text-row font-semibold">
-                Episode {e.episode} · {e.here && e.by ? `filled in by ${e.by}` : e.bot ? "filled in by our bot" : "filled in on another couch"}
-              </b>
-              <small className="block text-detail text-muted-foreground">{e.sources >= 2 ? `Confirmed · ${e.sources} sources agree` : "Reported · 1 source so far"}</small>
-            </span>
-          </div>
-        ))}
-      <Sheet open={choosing} onOpenChange={setChoosing} title="Who can fill in results?" subtitle={`One paste covers every game here${runners > 1 ? ` (${runners})` : ""}`}>
-        <div className="flex flex-col gap-2">
-          {[
-            [true, "Anyone on the couch", "Whoever's up first pastes the AI's answer."],
-            [false, "Only people who run games", "The quick check, the full scores and anything that waits stay yours"],
-          ].map(([v, t, d]) => (
-            <button
-              key={String(v)}
-              type="button"
-              data-anyone={String(v)}
-              aria-pressed={data.fill.anyone === v}
-              onClick={() => set(v as boolean)}
-              className={`nd-press rounded-[3px] p-3.5 text-left ${data.fill.anyone === v ? "outline-2 -outline-offset-2 outline-foreground" : "bg-background"}`}
-            >
-              <b className="block text-body">
-                {t}
-                {v === true && <Recommended className="ml-2" />}
-              </b>
-              <small className="text-detail text-muted-foreground">{d}</small>
-            </button>
+    <RowBox data-fill-state="" data-who-fills={data.fill.anyone ? "anyone" : "runners"}>
+      <ValueRow data="who-fills" icon={Users} title="Who can put them in" value={data.fill.anyone ? "Anyone here" : "Who runs a game"} unfolds={open} onClick={onToggle} />
+      {open && (
+        <Under>
+          <Choices label="Who can put them in">
+            <Choice data="fill-anyone" dataset={{ "data-anyone": "true" }} title="Anyone on the couch" recommended line="Whoever’s up first. Once covers every game here." chosen={data.fill.anyone} onPick={() => void set(true)} />
+            <Choice data="fill-runners" dataset={{ "data-anyone": "false" }} title="Only who runs a game" line="You, and anybody who helps you run one." chosen={!data.fill.anyone} onPick={() => void set(false)} />
+          </Choices>
+        </Under>
+      )}
+    </RowBox>
+  );
+}
+
+/** Each recent episode, whose answer it was and how many agree: shut to how many there are. */
+export function CameFrom({ data, open, onToggle }: { data: Backstage } & Fold) {
+  const eps = data.fill.episodes.filter((e) => e.sources > 0);
+  if (!eps.length) return null;
+  return (
+    <RowBox data-came-from={eps.length}>
+      <ValueRow data="came-from" icon={ListChecks} title="Where they came from" value={`${eps.length} ${eps.length === 1 ? "episode" : "episodes"}`} unfolds={open} onClick={onToggle} />
+      {open && (
+        <UnderRows>
+          {eps.map((e) => (
+            <RowBox key={e.episode} data-filled={String(e.episode)}>
+              <FactRow title={`Episode ${e.episode}`} line={e.here && e.by ? `From ${e.by}` : e.bot ? "From our bot" : "From another couch"} value={e.sources >= 2 ? `${e.sources} agree` : "1 so far"} />
+            </RowBox>
           ))}
-        </div>
-      </Sheet>
-    </div>
+        </UnderRows>
+      )}
+    </RowBox>
   );
 }
 
@@ -105,21 +89,11 @@ export function FillState({ seasonId, couchId, data }: { seasonId: string; couch
  */
 export function QuestionCard({ episode, count, tiebreakAt }: { episode: number; count: number; tiebreakAt?: string | null }) {
   const bot = !!tiebreakAt;
-  const some = count === 1 ? "a result" : `${count} results`;
+  const some = count === 1 ? "one thing" : `${count} things`;
   return (
-    <div data-question={episode} data-settling={bot ? "bot" : "desk"} className="rounded-[4px] bg-card p-3.5">
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
-          <CircleQuestionMark className="size-5" aria-hidden />
-        </span>
-        <span className="flex-1">
-          <b className="block text-body">{bot ? `Our bot is checking ${some} again` : `${some.charAt(0).toUpperCase()}${some.slice(1)} ${count === 1 ? "is" : "are"} being settled`}</b>
-          <small className="text-detail leading-snug text-muted-foreground">
-            {bot ? "The answers disagree, so it's taking another look." : "The answers disagree, and the site's admin decides."} Scores stay as they are until it&apos;s settled.
-          </small>
-        </span>
-      </div>
-    </div>
+    <RowBox data-question={String(episode)} data-settling={bot ? "bot" : "desk"}>
+      <FactRow icon={CircleQuestionMark} title={bot ? `Our bot is checking ${some} again` : `${some.charAt(0).toUpperCase()}${some.slice(1)} still being checked`} line="The answers disagree. Points stay as they are till it’s settled" />
+    </RowBox>
   );
 }
 
@@ -129,54 +103,52 @@ function deltaLine(c: Correction): string {
   return parts.length ? `${parts.join(". ")}.` : "Nobody's points moved.";
 }
 
-/** The shared check's corrections to your games, each with Keep our old result or Drop the ruling. */
+/** What's been put right in your games since, each with Keep our old result or Drop the ruling. */
 export function Corrections({ seasonId, couchId, corrections }: { seasonId: string; couchId: string; corrections: Correction[] }) {
   const [keeping, setKeeping] = useState<Correction | null>(null);
   const refresh = useAfterResults();
   if (!corrections.length) return null;
   const drop = async (c: Correction) => {
-    try {
-      await backstage.drop(seasonId, couchId, c.decisionId);
-      await refresh();
-      toast("Ruling dropped · the correction applies");
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    }
+    await backstage.drop(seasonId, couchId, c.decisionId);
+    await refresh();
+    toast("Ruling dropped · the correction applies");
   };
   return (
-    <Block title="Corrections" aside="From the shared check">
-      <div className="flex flex-col gap-2.5">
+    <section>
+      <RowsHead>Put right since</RowsHead>
+      <Rows data="corrections">
         {corrections.map((c) => (
-          <div key={`${c.episode}-${c.decisionId}`} data-correction={c.decisionId} className="flex gap-3 rounded-[4px] bg-card p-3.5">
-            <span className={`type-kicker h-fit flex-none px-2 py-0.5 ${c.ruling ? "bg-chyron text-chyron-foreground" : "bg-good text-background"}`}>{c.ruling ? "Ruling" : "Applied"}</span>
-            <div className="min-w-0 flex-1">
-              <b className="block text-row leading-snug">
-                Episode {c.episode} · {correctionTitle(c)}
-              </b>
-              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{deltaLine(c)}</small>
-              {c.ruling ? (
-                <>
-                  <p data-ruling className="mt-2 flex gap-2 text-detail leading-snug">
-                    <KeyRound className="mt-0.5 size-4 flex-none" aria-hidden />
-                    <span>
-                      <b>House ruling{c.ruling.by ? ` (${c.ruling.by})` : ""}</b> {c.change === "added" ? "It doesn't count in your games." : "The old result still counts in your games."} Your players see this ruling on Episode {c.episode}.
+          <div key={`${c.episode}-${c.decisionId}`} data-correction={c.decisionId} className="border-t border-border px-3.5 first:border-t-0">
+            <NoteLook
+              mark={
+                <span className="grid size-8 place-items-center rounded-[5px] bg-secondary">
+                  <PencilLine className="size-[18px]" aria-hidden />
+                </span>
+              }
+              title={correctionTitle(c)}
+              line={`Episode ${c.episode}. ${deltaLine(c)}`}
+              under={
+                c.ruling ? (
+                  <>
+                    <span data-ruling className="mt-2 block text-detail leading-snug">
+                      <b>{c.ruling.by ? `${c.ruling.by} kept your old result.` : "You kept your old result."}</b> {c.change === "added" ? "It doesn’t count in your games." : "It still counts in your games."} Everybody sees that on Episode {c.episode}.
                     </span>
-                  </p>
-                  <Btn data-drop-ruling className="mt-2.5 h-10 px-3" onClick={() => drop(c)}>
-                    Drop the ruling
+                    <Btn small data-drop-ruling className="mt-2.5" action={() => drop(c)}>
+                      Drop the ruling
+                    </Btn>
+                  </>
+                ) : c.keepable === false ? null : (
+                  <Btn small data-keep-old className="mt-2.5" onClick={() => setKeeping(c)}>
+                    {c.change === "added" ? "Don't count it in our games" : "Keep our old result"}
                   </Btn>
-                </>
-              ) : c.keepable === false ? null : (
-                <Btn data-keep-old className="mt-2.5 h-10 px-3" onClick={() => setKeeping(c)}>
-                  {c.change === "added" ? "Don't count it in our games" : "Keep our old result"}
-                </Btn>
-              )}
-            </div>
+                )
+              }
+            />
           </div>
         ))}
-      </div>
+      </Rows>
       {keeping && <KeepSheet seasonId={seasonId} couchId={couchId} correction={keeping} onClose={() => setKeeping(null)} onDone={refresh} />}
-    </Block>
+    </section>
   );
 }
 
@@ -218,11 +190,11 @@ function KeepSheet({ seasonId, couchId, correction, onClose, onDone }: { seasonI
 }
 
 const FLAG_STATUS: Record<string, string> = {
-  open: "Sent to the shared check",
-  kept: "Settled: the sources say it happened",
-  upheld: "Settled: taken out for everyone",
+  open: "Being checked",
+  kept: "Checked: it happened",
+  upheld: "Checked: taken out for everybody",
   checked: "Looked at again",
-  fixed: "Checked, and fixed for everyone",
+  fixed: "Checked, and fixed for everybody",
   same: "Checked: nothing changed",
 };
 
@@ -230,22 +202,15 @@ const FLAG_STATUS: Record<string, string> = {
 export function CouchFlags({ flags }: { flags: Backstage["flags"] }) {
   if (!flags.length) return null;
   return (
-    <Block title="Flags from your couch">
-      {flags.map((f) => (
-        <div key={f.id} data-couch-flag={f.status} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2 first:border-t-0">
-          <span className="grid size-10 flex-none place-items-center rounded-full bg-secondary">
-            {f.status === "open" ? <CalendarClock className="size-5" aria-hidden /> : <Check className="size-5 text-good" aria-hidden />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <b className="block text-row font-semibold">
-              {f.who} flagged {f.what ? `“${f.what}”` : `something missing from Episode ${f.episode}`}
-            </b>
-            <small className="block text-detail text-muted-foreground">
-              Episode {f.episode} · {FLAG_STATUS[f.status] ?? f.status}
-            </small>
-          </span>
-        </div>
-      ))}
-    </Block>
+    <section>
+      <RowsHead>Flagged from here</RowsHead>
+      <Rows data="flags">
+        {flags.map((f) => (
+          <RowBox key={f.id} data-couch-flag={f.status}>
+            <FactRow icon={Flag} title={f.what ? f.what : "Something missing"} line={`Episode ${f.episode}, by ${f.who}. ${FLAG_STATUS[f.status] ?? f.status}`} />
+          </RowBox>
+        ))}
+      </Rows>
+    </section>
   );
 }

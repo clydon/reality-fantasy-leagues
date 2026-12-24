@@ -256,7 +256,7 @@ function Nobody({ ctx, narrowed, out }: { ctx: Ctx; narrowed: boolean; out: numb
   const { mark } = ctx.book;
   return (
     <div data-nobody className="px-4 pt-8">
-      <b className="type-section block">{narrowed ? "Nobody here" : "None recorded"}</b>
+      <b className="type-section block">{narrowed ? "Nobody here" : "Nobody yet"}</b>
       <p className="type-row mt-2 font-normal text-muted-foreground">{narrowed ? "Nobody has any with this filter." : out.length === mark ? "It isn’t in yet." : `Nobody’s recorded for this one through ${ctx.episode} ${mark}.`}</p>
       {!narrowed && !ctx.show.readOnly && (
         <button type="button" data-add-missing onClick={() => nav.push(paths.episode(ctx.seasonId, mark, { add: true }))} className="nd-press type-button mt-4 flex h-12 items-center gap-2 rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">

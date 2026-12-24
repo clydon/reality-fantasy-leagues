@@ -5,15 +5,15 @@
   },
   "games": {
     "n": 3,
-    "shape": "b552253ab224"
+    "shape": "b35c6a316127"
   },
   "game": {
     "n": 3,
-    "shape": "75ccea23078c"
+    "shape": "e7b606a319ef"
   },
   "games-others": {
     "n": 3,
-    "shape": "4ffdd36acac5"
+    "shape": "200be92d4394"
   },
   "episodes": {
     "n": 1,
@@ -21,7 +21,7 @@
   },
   "archive": {
     "n": 1,
-    "shape": "c20273c0b5df"
+    "shape": "14e64a5acc5e"
   },
   "answers": {
     "n": 2,
@@ -37,7 +37,7 @@
   },
   "stats": {
     "n": 1,
-    "shape": "f76fbdec1378"
+    "shape": "098c1a92d38d"
   },
   "every-stat": {
     "n": 1,
@@ -45,7 +45,7 @@
   },
   "record": {
     "n": 1,
-    "shape": "886f54f872e6"
+    "shape": "2fcf3390cc63"
   },
   "shapes": {
     "n": 1,
@@ -148,8 +148,8 @@
     "shape": "f4e0c6fcacb6"
   },
   "couch-hub": {
-    "n": 2,
-    "shape": "efcd8a836a23"
+    "n": 3,
+    "shape": "48ab1a8b644b"
   },
   "on-now": {
     "n": 1,

@@ -1,6 +1,6 @@
 # Scoring: one page, everywhere (the page spec)
 
-> **Status (2026-12-23, night): Picked; release 1 built and checked, waiting for the user's yes** ([RELEASE-SCORING-1.md](../RELEASE-SCORING-1.md); the story: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). The user: "Scoring I pick Big Numbers." Release 1 is `src/new/show/scoring-page.tsx`, over `src/lib/game/scoring-page.ts`. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
+> **Status (2026-12-24): release 1 is live (5.7); release 2, changing the points, is built and waits for the user's yes** ([RELEASE-SCORING-2.md](../RELEASE-SCORING-2.md), "Release 2, as it's built" at the end). Release 1: ([RELEASE-SCORING-1.md](../RELEASE-SCORING-1.md); the story: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). The user: "Scoring I pick Big Numbers." Release 1 is `src/new/show/scoring-page.tsx`, over `src/lib/game/scoring-page.ts`. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
 > The story: https://claude.ai/artifact/Dsyyc6U1qtLSjDgPY19Mug. To tap through: https://claude.ai/artifact/MgBEGvchu5mGE6bBwBA2tm. The recommendation was By worth; the user picked Big numbers, so that's what's built.
 > The lab: `src/new/dev/scoring-lab/` (`/home/scoring-lab`), or with no server `scripts/dev-test/scoring-lab-world.js`, then `scoring-lab-static.js [--try]` and `scoring-lab-shots.js`. Today's screens: `scoring-before-shots.js`.
 
@@ -172,3 +172,16 @@ Big numbers 5, 6 and 6. Those are from before the fixes, and nobody has read it 
 - "Every 25 passing yards, +8.68": a receipt says what somebody did, "217 passing yards".
 - The button beside the set's name was "Switch points", which one more reader took as flipping everybody's scores, or trading points with somebody: "Pick another set".
 - One of your own could never be taken out. Saving a name didn't say it moved this game too. A setback in "What pays" sounded like money: "Earns points", "Costs points".
+
+## Release 2, as it's built (Dec 24)
+
+What people see is in [RELEASE-SCORING-2.md](../RELEASE-SCORING-2.md); the page is `new/show/scoring-change.tsx` over `scoring-page.tsx`, the sums `lib/game/scoring-sets.ts` (`scoring-worth.ts` is what a phone gets of it), the reads and writes
+`server/game-points.ts` and `point-sets.ts` (migration 0509).
+
+- **Settled:** a game holds only the numbers that differ from the show's. When the desk changes what the show gives, a game that's been scored keeps what it had (`holdPoints`, in `desk-rulebooks.ts pushRulebook`); one that hasn't follows the show.
+  Something the show adds later starts at what the game's points came from (`settings.pointsSet.base`): nothing after Clear all, no less than nothing with No negative points.
+- **What a change would do** is worked out at the reader's own mark, so it tells them nothing they haven't watched, by the same table everybody sees.
+- **Told once:** held while the toast's Undo is up (`TELL_HOLD_MS`), each person in their own numbers (`push-events.ts notifyPointsChanged`); undone after that, the same row of the bell says so.
+- **Different from the drawing, after the review** (two reviewers, one batch): "Pick another set" is "Use other points"; "Undo" beside Save is "Cancel", which can be taken back; "Save" is "Save for everybody"; a set being tried says "Trying: No negative points, Not saved yet"
+  and puts away what the last episode gave; after Clear all, what's counted stays where it is in the list, since each tap moved the next thing from under the thumb; "Tap one to change what it's worth" is over the bars, each with a pencil.
+- **Not yet:** Ask whoever runs it (a player), Start a game's own Scoring, your own moments here.

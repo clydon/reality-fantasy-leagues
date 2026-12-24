@@ -1098,6 +1098,27 @@ export function useLeaguePlayers(league: string | null, hide: string | null, ena
   });
 }
 
+/** One team's players by the numbers (its page's best), last season's before anyone's played. */
+export function useTeamPlayers(league: string, team: string, hide: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "team-players", league, team, hide],
+    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league)}&team=${encodeURIComponent(team)}&last=1${hide ? `&hide=${encodeURIComponent(hide)}` : ""}`),
+    staleTime: 10 * 60_000,
+    enabled,
+  });
+}
+
+/** Who on your couch has whom in a league, by athlete, and who's hurt (GET /api/sports/league/rosters; on no couch, your own games). */
+export function useLeagueRosters(league: string, enabled = true) {
+  const couch = useCurrentCouch(useHome().data)?.id ?? null;
+  return useQuery({
+    queryKey: ["new-design", "league-rosters", league, couch],
+    queryFn: () => get<LeagueRosters>(`/api/sports/league/rosters?league=${encodeURIComponent(league)}${couch ? `&couch=${couch}` : ""}`),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
 /** One player's games this season, oldest first (the person's page: form first). */
 export function usePlayerGames(league: string | null, athlete: string | null, hide: string | null) {
   return useQuery({
@@ -1654,8 +1675,6 @@ export const ourRules = {
   better: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", better: id }),
   remove: (seasonId: string, couchId: string, id: string, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "moment", remove: id, preview }),
   update: (seasonId: string, couchId: string, edit: string, take: boolean, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "update", edit, take, preview }),
-  points: (seasonId: string, couchId: string, leagueId: string, points: Record<string, number>, preview = false) =>
-    post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "points", leagueId, points, preview }),
 };
 
 // ---- What scores on the couch's own copy (docs/PLAN-rulebook-research.md, stage two; src/lib/server/our-scores.ts) ----
@@ -2077,7 +2096,7 @@ export function useTourSeen() {
 export type { Note, ShowNotify } from "@/lib/server/notify-prefs";
 
 export function useNotes(enabled: boolean) {
-  return useQuery({ queryKey: ["new-design", "notes"], queryFn: () => get<{ notes: Note[]; readAt: string | null }>("/api/me/notifications"), enabled, staleTime: 0 });
+  return useQuery({ queryKey: ["new-design", "notes"], queryFn: () => get<{ notes: Note[]; readAt: string | null; asOf?: string }>("/api/me/notifications"), enabled, staleTime: 0 });
 }
 
 export function useShowNotify(seasonId: string, enabled: boolean) {
@@ -2085,18 +2104,21 @@ export function useShowNotify(seasonId: string, enabled: boolean) {
 }
 
 export const notesApi = {
-  /** You've looked: the bell's count starts again. */
-  read: () => post<{ ok: true }>("/api/me/notifications", { read: true }),
+  /** You've looked, as far as the list you looked at (`asOf`): the bell's count starts again. */
+  read: (asOf?: string) => post<{ ok: true }>("/api/me/notifications", { read: true, asOf }),
   /** One of a show's moments on or off for that show alone. */
   show: (seasonId: string, moment: MomentId, on: boolean) => sendJson<ShowNotify>(`/api/seasons/${seasonId}/notifications`, "PUT", { moment, on }),
 };
 
-/** After opening the bell: its count on the home read goes (the home reads again in the background). */
+/** After looking at the bell: its count on the home read is what's left (the home reads again in the background). */
 export function useAfterNotesRead() {
   const qc = useQueryClient();
-  return useCallback(() => {
-    qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, notes: { unread: 0 } } : h));
-  }, [qc]);
+  return useCallback(
+    (left = 0) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, notes: { unread: left } } : h));
+    },
+    [qc]
+  );
 }
 
 // ---- the way in (step 9 part 2; way-in.ts): first run's catalog, open signed out, and saving its shows ----
@@ -2379,6 +2401,8 @@ export function usePool(seasonId: string, enabled = true) {
 
 export const solo = {
   join: (seasonId: string) => post<{ leagueId: string; start: number }>(`/api/seasons/${seasonId}/pool`, { action: "join" }),
+  /** Yours, just joined: read on its own, so a face tapped before joining can be its first pick (show/solo.tsx). */
+  read: (seasonId: string) => getOne<PoolInfo>(`/api/seasons/${seasonId}/pool`),
   leave: (seasonId: string) => post<{ left: true }>(`/api/seasons/${seasonId}/pool`, { action: "leave" }),
   /** Who goes home? for the open episode; null takes it back. */
   call: (seasonId: string, castawayId: string | null) => post<{ call: string | null }>(`/api/seasons/${seasonId}/pool`, { action: "call", castawayId }),
@@ -2431,7 +2455,7 @@ export const make = {
 // or Game settings opens; nothing polls. ----
 
 /** What can start on a season for a couch (start-game.ts startOptions): the season games and whether each fits, why the rest
- *  don't, Run it back's game; `late` from the episode on now, else `start` a later listed one (Starts). */
+ *  don't, Play it again's game; `late` from the episode on now, else `start` a later listed one (Starts). */
 export function useStartOptions(seasonId: string | null, couchId: string | null, again: string | null, enabled = true, late = false, start: number | null = null) {
   return useQuery({
     queryKey: ["new-design", "start", seasonId, couchId, again, late, start],
@@ -2445,7 +2469,7 @@ export function useStartOptions(seasonId: string | null, couchId: string | null,
 
 /** Start a game (docs/PLAN-start-a-game-redo.md B1; start-spec.ts): startOptions plus the page the sheet checks and words games on.
  *  `wizard` is null only when the season can't start a game (`blocked`). `late`: from the episode on now; `start`: an aired episode
- *  to start from at your own pace; `again`: Run it back's game (its spec in `againSpec`). */
+ *  to start from at your own pace; `again`: Play it again's game (its spec in `againSpec`). */
 export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | "here" | null = null, again: string | null = null) {
   return useQuery({
     queryKey: ["new-design", "start-wizard", seasonId, couchId, late, start, again],
@@ -2748,6 +2772,19 @@ export function useGameScoring(leagueId: string, enabled: boolean) {
     retry: 1,
   });
 }
+
+/** Changing them, for whoever runs the game: what else it could be scored by, what a draft would do (nothing written), saving it, and
+ *  taking a change back (POST and DELETE on the same address). */
+export const usePointsSets = (leagueId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["new-design", "points", leagueId, "sets"], queryFn: () => getOne<import("@/lib/server/game-points").PointsSets>(`/api/leagues/${leagueId}/points?sets=1`), enabled, staleTime: 60_000, retry: 1 });
+type PointsDraft = import("@/lib/game/scoring-worth").PointsDraft;
+export const gamePoints = {
+  preview: async (leagueId: string, draft: PointsDraft) => (await post<{ effect: import("@/lib/game/scoring-worth").PointsEffect }>(`/api/leagues/${leagueId}/points`, { ...draft, preview: true })).effect,
+  save: (leagueId: string, draft: PointsDraft, keep: { name?: string; into?: string } = {}) => post<{ batch: string | null; named: string | null }>(`/api/leagues/${leagueId}/points`, { ...draft, ...keep }),
+  undo: (leagueId: string, batch: string) => send(`/api/leagues/${leagueId}/points?batch=${encodeURIComponent(batch)}`, "DELETE"),
+  rename: (id: string, name: string) => send(`/api/point-sets/${id}`, "PATCH", { name }),
+  remove: (id: string) => send(`/api/point-sets/${id}`, "DELETE"),
+};
 
 /** A group into one of your slots for an episode (PUT .../episodes/[epId]/group-slots/[playerId]; null empties it). */
 export const setGroupSlot = (leagueId: string, epId: string, playerId: string, slot: number, groupId: string | null) =>
@@ -3081,6 +3118,7 @@ export type { GameTimes } from "@/lib/server/sports/mine";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
+import type { LeagueRosters } from "@/lib/sports/roster-book";
 import type { Situation } from "@/lib/sports/situation";
 import type { SportStarted } from "@/lib/server/sports/start";
 

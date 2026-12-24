@@ -13,6 +13,7 @@ import { pool, withLeagueLock, HttpError } from "./db";
 import { deletedHere, restoreGame } from "./end-game";
 import { refused } from "./game-writes";
 import { undoRulebookChange } from "./ours";
+import { notifyPointsBack } from "./push-events";
 import { setLeagueRole } from "./roles";
 import { putSeatBack } from "./seat-back";
 import { shareCheck } from "./shared-seats";
@@ -326,6 +327,8 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
       await mark(client);
     });
     if (undo.type === "member") await joinedLeague(r.league_id, undo.userId);
+    // A game's points, put back after its people had been told they'd changed (game-points.ts): they're told that too.
+    if (r.kind === "rules.points") notifyPointsBack({ leagueId: r.league_id, batch: r.batch });
   }
   return { undone: rows.length, text: rows[0].text };
 }

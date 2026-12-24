@@ -751,7 +751,7 @@ export function PlayIt({ show }: { show: ShowData }) {
 
 /**
  * Start a game, under the Games tab's games (the mock's cp-start): any game that fits this show, for anyone on the couch.
- * Once every episode has aired it's Run it back: the same game on the show's next season, when there's one to play.
+ * Once every episode has aired it's Play it again: the same game on the show's next season, when there's one to play.
  */
 function StartRow({ show }: { show: ShowData }) {
   const h = show.header;
@@ -759,7 +759,7 @@ function StartRow({ show }: { show: ShowData }) {
   const opts = useStartOptions(h?.seasonId ?? null, show.couch?.id ?? null, null, over);
   const finished = (show.play ?? []).find((g) => !g.solo);
   const next = opts.data?.nextSeason ?? null;
-  // A season that's over is still a game at your own pace (docs/PLAN-own-pace-games.md), and its next season Run it back.
+  // A season that's over is still a game at your own pace (docs/PLAN-own-pace-games.md), and its next season Play it again.
   if (over) {
     return (
       <>
@@ -784,8 +784,8 @@ function StartRow({ show }: { show: ShowData }) {
           >
             <RotateCcw className="size-6 flex-none" aria-hidden />
             <span>
-              <b className="block text-base">Run it back · {next.label}</b>
-              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it.</small>
+              <b className="block text-base">Play it again on {next.label}</b>
+              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"}, from its first episode. The couch hears about it.</small>
             </span>
           </button>
         )}

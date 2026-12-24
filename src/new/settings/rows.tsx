@@ -26,6 +26,15 @@ export function Rows({ children, data, flat, asleep, className = "" }: { childre
   );
 }
 
+/** A row and what opens under it, as one: its own box (what a check finds it by), the hairline over it as in any list. */
+export function RowBox({ children, ...data }: { children: ReactNode } & Record<`data-${string}`, string | undefined>) {
+  return (
+    <div {...data} className="[&:not(:first-child)>*_[data-row-words]]:border-t">
+      {children}
+    </div>
+  );
+}
+
 /** A few words over a panel, only on a page of a row's own, where two panels need telling apart. */
 export function RowsHead({ children, flat }: { children: ReactNode; flat?: boolean }) {
   return <h2 className={`mb-2 ${flat ? "" : "px-3.5"} text-detail font-semibold text-muted-foreground`}>{children}</h2>;
@@ -59,7 +68,7 @@ function Body({ icon: Icon, mark, title, value, line, due, leave, cta, end }: Ro
         </span>
       )}
       {/* The hairline starts at the words, as every list of settings draws it: the icons stand in one clear column. */}
-      <span className="flex min-h-[54px] min-w-0 flex-1 items-center gap-2.5 border-t border-border py-1.5 group-first/row:border-t-0">
+      <span data-row-words className="flex min-h-[54px] min-w-0 flex-1 items-center gap-2.5 border-t border-border py-1.5 group-first/row:border-t-0">
         {/* The words keep at least their longest one whole; a long value gives way first (a phone set to larger text). */}
         <span className="min-w-min flex-1">
           <span className={`block text-body leading-snug ${leave ? "font-semibold text-live" : "font-medium"}`}>{title}</span>
@@ -129,6 +138,11 @@ export function Under({ children, data }: { children: ReactNode; data?: string }
       {children}
     </div>
   );
+}
+
+/** A list a row opens in place: rows of their own, a shade deeper, one line over the first of them. */
+export function UnderRows({ children }: { children: ReactNode }) {
+  return <div className="nd-unfold border-t border-border bg-background/40 [&>*:first-child_[data-row-words]]:!border-t-0">{children}</div>;
 }
 
 /** A value: as it changes, the old word goes up and out as the new one comes in from under it, so the eye lands on what changed. */

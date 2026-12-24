@@ -74,8 +74,7 @@ const TRIES = [
         await page.goto(`${BASE}/show/${fx.seasonId}/backstage?page=game-settings&game=${fx.leagues.lineup}`, { waitUntil: "load" });
         const end = page.locator(`[data-game-settings="${fx.leagues.lineup}"] [data-end-games]`);
         await end.waitFor({ timeout: 30000 });
-        await end.locator("[data-end-toggle]").click();
-        await end.locator('[data-end="delete"]').click();
+        await end.locator('[data-end="delete"] button').click();
         await page.locator("[data-hold]:not([disabled])").waitFor();
         await page.waitForTimeout(600); // the sheet's rise
         const box = await page.locator("[data-hold]").boundingBox();

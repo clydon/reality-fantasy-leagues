@@ -4,7 +4,8 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { dayDiff } from "../clock";
-import { EpisodeLedger, type WhereSeason } from "../watching/where";
+import { Ladder } from "../watching/ladder";
+import type { WhereSeason } from "../watching/where";
 import { openWhere, type ShowData } from "../screens/show-space";
 import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
@@ -13,6 +14,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { lacksResults } from "./episode-ask";
 import { closeGif, showLabel } from "./react";
+import { useMe } from "../session";
 import { BusyYes } from "./reveal-ask";
 import { prefetchReveal } from "./reveal-prefetch";
 import { epName, type ShowWords } from "@/lib/game/show-words";
@@ -218,6 +220,7 @@ export function StepGuard({
 }) {
   const { go, busy, error, clear } = useStepTo(show, seasonId, seen, play, onReveal);
   const air = useAirDates(open ? seasonId : null);
+  const me = useMe();
   const [asked, setPicking] = useState(false);
   const picking = asked || picker;
   const [draft, setDraft] = useState(seen);
@@ -281,15 +284,17 @@ export function StepGuard({
     >
       {picking ? (
         <div data-step-picker className="flex flex-col gap-2">
-          {/* The ledger's own rows (Where you are's), from the first one out: number, air date, seen or not; a tap moves "You're
-              here". A hairline at its foot: a long run scrolls, and a row cut by the edge mustn't run into the words under it. */}
+          {/* The rows of Where you are (watching/ladder.tsx), from the first one out: a tap puts you on it. A hairline at its foot: a long
+              run scrolls, and a row cut by the edge mustn't run into the words under it. */}
           <div className="border-b border-border">
-            <EpisodeLedger
+            <Ladder
               s={{ aired: latest, epWord: ep, episodeWord: show.words.episode, names: show.words.names } as WhereSeason}
               seen={draft}
               named={seen}
               episodes={air.episodes}
               from={next}
+              you={{ id: me.id, name: me.name }}
+              toggle
               onChange={(n) => setDraft(Math.max(seen, n))}
             />
           </div>

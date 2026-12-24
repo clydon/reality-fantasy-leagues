@@ -81,7 +81,7 @@ Thien An Nguyen on the desk. [M · redesign]
 **840 to 849. Should each of these screens exist, and where?** (2026-12-23; [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) has the verdicts, how often each is opened, and the reasons; drawn: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj). **Answered December 23:** 843 and 846 yes, 841 yes to its aim; **840, 842, 844, 845 and 847 not picked on 2026-12-23** ("I'm not sold on more drastic changes") and still open: bring one back when something new speaks for it (the page has changed, somebody trips over it, a neighbouring piece makes it cheap).
 - **840. (Not picked on 2026-12-23.) Tonight stops at last time:** what's under the recap card is whole on Episodes and Castaways; trivia to Games; one row for the talk (the talk round's). [M · redesign]
 - **841. (Yes to the aim: Josie's "what to do, what's due, and where to go"; branch `games-due`.) A show's Games tab is a line a game,** the one that needs you open; three or fewer stay cards; "Quick ones for Episode 9" unfolded. Takes PERSONA-PASS 16. [M · redesign]
-- **842. (Not picked on 2026-12-23.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Where everyone is are one sheet. Takes PERSONA-PASS 20. [M · redesign]
+- **842. (Not picked on 2026-12-23.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Who's seen what are one sheet. Takes PERSONA-PASS 20. [M · redesign]
 - **843. (Yes, "especially 4 for consistency and predictability"; **built 2026-12-23 on `one-face`**, live once the user has looked at it: https://claude.ai/artifact/LGLHgc6xC9XBLRPELEdJ22; the five shows drawn: https://claude.ai/artifact/Vj4oCnfpTR6iQEQ7hUaChq; the first: https://claude.ai/artifact/HPkW364WLvwMoh4MaZyQJX, [one-face.md](design-round/one-face.md).) A face opens the same card everywhere,** opened on what was tapped; an athlete's too, with their position's line. Takes PERSONA-PASS 15 and 21. [L · redesign]
   - **Left over from it:** (a) The Amazing Race 39 is on the site as 26 people where its rulebook has 13 teams of two (`cast.unit: "pairs"`): each a row like "Erin & Javi" with both in `bio.two`, and the card, the wall and every list show the two of them. [S · the library's import]
   - (b) A race keeps who came first and last each leg, not everybody's place. With the whole order kept (`decides: "fullOrder"`), the card counts "Place each leg" (`castCard`'s `places`, drawn and tested, nothing gives it yet). [M · results]
@@ -564,7 +564,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - "6 replacements due 8 PM tonight · See who" opens the game's settings, not the six who owe one. The job carries how many, not who: it needs their names from backstage.ts (the speed lane's), then a list. [S · looked at in part 21]
   - The order in Draft settings is faces with no names; the page behind it has both. [XS]
   - (Done, part 21.) A large phone text (200%) still cuts what a full-width button says. One given its own height (`h-12`) still does. [XS]
-  - Where everyone is says "Watching Episode 6 now" for anyone whose watch along is open, before it airs too; Tonight waits for it to be out. The fixture put them there; a real one can be early by minutes. [XS]
+  - Who's seen what says "Watching Episode 6 now" for anyone whose watch along is open, before it airs too; Tonight waits for it to be out. The fixture put them there; a real one can be early by minutes. [XS]
   - A cut after a night nobody went home, set to skip it: the next one is still said for its own window. The engine agrees. Not shot. [XS]
   - Not shot: twelve on a couch where several watch together (one clock for all of them); more than twelve.
 - **Part 19 done (session 69): the twist as a move, timed drafts, level places, one person in a game, and light, 320 px and 200% text on the cards and the page** (decisions.md "Lane 7, part 19"; no cell of the
@@ -1885,7 +1885,7 @@ shown (617). Left, none blocking release 2:
   tap your castaway, tap a face) had nothing to tap. Those steps are marked `player` and skipped where the Join tab shows; alex takes
   21 of 21, casey 15 with 6 skipped and none failing. h all 12; route l can't run in this lane's world (its season is
   undefined: "/show/undefined/tonight"), so it needs its world brought up before it checks anything.
-- **Ways to play it on a sport's tile** and on a Run it back game (617's last item): still not shown; decide once a sport's catalog is
+- **Ways to play it on a sport's tile** and on a Play it again game (617's last item): still not shown; decide once a sport's catalog is
   cut.
 [gallery follow-ups · redesign, release 2]
 
@@ -1908,7 +1908,7 @@ play it, Find a game by name, Call the finale early (engine, words, Start a game
   first), so the sentence reads "before the last three episodes" on a game of three. Say "before it starts" when the lock is the
   game's first (describe.js knows the span, not the finale; the gallery's input does).
 - **The nudge's frame** hid under the tab bar in an element shot (gallery-pass-shots.js now centres it; reshoot).
-- **Ways to play it on a sport's tile** and on a Run it back game: not shown (sports keep their own catalog; again opens as it
+- **Ways to play it on a sport's tile** and on a Play it again game: not shown (sports keep their own catalog; again opens as it
   was). Decide whether a sport's tiles get the same once its catalog is cut.
 
 **616. Busy buttons: what's left after the main flows** (the redesign lane, session 45, 2026-12-21; decisions.md "Busy buttons"; the

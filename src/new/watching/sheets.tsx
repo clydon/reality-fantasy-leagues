@@ -28,7 +28,12 @@ import { useReducedMotion } from "../welcome/hooks";
 import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
 import { WhereAsk, type SeasonPick, type WhereSeason } from "./where";
-import { epName, episodeWordFromTitles, type GameLabel } from "@/lib/game/show-words";
+import type { At } from "./ladder";
+import { useSaveWhere } from "./where-save";
+import { outWords } from "./where-words";
+import { WhereYouAre } from "./where-you-are";
+import { openCouchSheet } from "../couch/couch-sheets";
+import { episodeWordFromTitles } from "@/lib/game/show-words";
 import { couchsShows, onShelves } from "@/lib/shelf";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -50,10 +55,11 @@ export type WhereTarget = WhereSeason & {
   following: boolean;
   plays: boolean;
   keepUp?: KeepUp;
-  /** A show's page opened it: the reveal there (the ledger's one action on a season you play). */
-  openReveal?: (n: number) => void;
-  /** The show's settings page opened it (settings Round 2): the sheet doesn't point back there. */
-  fromSettings?: boolean;
+  /** A show's page opened it: the reveal there (moving on, on a season you play), through a later one. */
+  openReveal?: (n: number, o?: { through?: number }) => void;
+  /** Everybody else on the couch who's on it, as far as you may see, and their couch. */
+  people?: At[];
+  couchId?: string | null;
 };
 /** The tour's practice: the show to type in (null: none, search anything), the season to ring, and what to do once it closes.
  *  `demo`: after yours, the shows it adds by itself (the user, 2026-11-01: you don't need a game to add a show), each found by its
@@ -116,62 +122,30 @@ export function WatchingSheets() {
   );
 }
 
-/** "Through Ep 4 on Survivor 51", "The Amazing Race 38 added to your shows" (one name for the mark: settings Round 2's PFD R4). */
-function savedLine(label: string, following: boolean, seen: number, ep = "Ep", names?: Record<number, GameLabel> | null) {
-  if (!following) return `${label} added to your shows`;
-  return seen ? `Through ${epName({ episode: ep, ep, names }, seen, "short")} on ${label}` : `Not started on ${label}`;
-}
-
+/** Where you are in a season, among everybody else on the couch: where-you-are.tsx. */
 function WhereSheet({ target, onOpenChange }: { target: WhereTarget | null; onOpenChange: (o: boolean) => void }) {
-  const refresh = useAfterWatching();
-  const [busy, setBusy] = useState(false);
+  const save = useSaveWhere();
+  const nav = useNav();
   // The last one asked about, kept while the sheet slides away.
   const [shown, setShown] = useState(target);
   if (target && target !== shown) setShown(target);
   const t = target ?? shown;
+  const yours = !!t && (t.following || t.plays);
+  // One name for one thing: with anybody else on it, it's the sheet the faces on Tonight open (couch/where-sheet.tsx).
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange} title={t?.following || t?.plays ? "Episodes you've watched" : "Add to my shows"} subtitle={t ? (t.following || t.plays ? t.label : `Where are you in ${t.show}?`) : undefined}>
+    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Who’s seen what" : "Where you are"} subtitle={t ? (yours ? [t.label, outWords(t)].filter(Boolean).join(" · ") : `Where are you in ${t.show}?`) : undefined}>
       {t && (
-        <WhereAsk
-          s={t}
-          start={t.seen}
-          plays={t.plays}
-          fromSettings={t.fromSettings}
-          ledger
-          onReveal={(n) => {
+        <WhereYouAre
+          t={t}
+          people={t.people}
+          onPerson={t.couchId ? (userId) => (close(), openCouchSheet({ kind: "person", couchId: t.couchId!, userId, back: { kind: "where", couchId: t.couchId!, seasonId: t.seasonId } })) : undefined}
+          onReveal={(from, to) => {
             close();
-            t.openReveal?.(n);
+            // (Opened from its settings, with no show's page under it: Tonight's own reveal.)
+            if (t.openReveal) t.openReveal(from, { through: to });
+            else nav.push(paths.reveal(t.seasonId, from, true));
           }}
-          keepUp={t.keepUp}
-          busy={busy}
-          cta={t.following ? "Save" : "Add to my shows"}
-          onSave={async (seen) => {
-            setBusy(true);
-            try {
-              // Only where you are: what happens as new episodes air is the show's settings page's (settings Round 2, C14). Undo puts
-              // the mark back where it was (moving it back reveals nothing).
-              const was = t.seen;
-              await watching.follow(t.seasonId, { following: true, seenThrough: seen });
-              await refresh();
-              toast(savedLine(t.label, t.following, seen, t.epWord, t.names), {
-                undo: t.following
-                  ? async () => {
-                      try {
-                        await watching.follow(t.seasonId, { seenThrough: was });
-                        await refresh();
-                      } catch (e) {
-                        toast.quiet((e as Error).message);
-                      }
-                    }
-                  : undefined,
-              });
-              close();
-            } catch (e) {
-              toast.quiet((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
+          onSave={async (seen) => (await save(t, seen)) && close()}
         />
       )}
     </Sheet>
@@ -509,7 +483,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
     : step.kind === "demoed"
       ? "Shows you add"
       : step.kind === "ready"
-        ? "Getting it ready"
+        ? "Looking it up"
         : step.kind === "practiced"
         ? step.demo
           ? "Added"

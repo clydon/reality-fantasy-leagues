@@ -37,7 +37,8 @@ import { EmptyState, GuardChip } from "../ui/parts";
 import { RUNNER_JOBS } from "../manage/jobs";
 import { ShowBar, TabBar } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
-import { atEnd, caughtUpLine, knownMark, marksOf, plainName, type Mark, type Pace, type Where } from "../couch/where";
+import { atEnd, caughtUpLine, knownMark, marksOf, namesLine, plainName, type Mark, type Pace, type Where } from "../couch/where";
+import { ownName } from "../games";
 import { PoolPage } from "../show/solo";
 import { MakeGamePage } from "../show/make-game";
 import { GettingReadySheet, ReadyChip, ReadyLine, useFillSync } from "../show/getting-ready";
@@ -54,6 +55,7 @@ import { CastPage, HeldTab } from "../show/every/page";
 import { markGames } from "../ui/fold";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
 import { EpisodesHeader } from "../show/record/header";
+import { CastHeader } from "../show/cast-header";
 import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
@@ -200,7 +202,7 @@ function readOnlyCouch(ro: ReadOnlyGame, space: Space | undefined): Couch {
 }
 
 /** Where you are in this show, for the where sheet (step 10: watching/sheets.tsx). */
-export function whereTarget(show: ShowData): WhereTarget | null {
+export function whereTarget(show: ShowData, me: string | null = null): WhereTarget | null {
   const h = show.header;
   if (!h) return null;
   const name = plainName(h.show.name);
@@ -223,15 +225,21 @@ export function whereTarget(show: ShowData): WhereTarget | null {
     total: h.episodeCount ?? null,
     next: show.upNext && !show.upNext.live ? { number: show.upNext.number, airAt: show.upNext.airAt ?? null } : null,
     reveal: show.plays ? (show.episodes?.reveal?.episode ?? null) : null,
+    // (Every one after it whose results are in too: "hidden" is an episode out with results you haven't seen.)
+    revealTo: show.plays && show.episodes?.reveal ? Math.max(show.episodes.reveal.episode, ...show.episodes.episodes.filter((e) => e.status === "hidden").map((e) => e.number)) : null,
+    couchId: show.couch?.id ?? null,
+    people: (show.people ?? []).filter((p) => p.userId !== me && p.seen != null).map((p) => {
+      const plays = [...new Set(p.playing.flatMap((id) => show.games.filter((g) => g.leagueId === id).map((g) => ownName(g))))];
+      return { userId: p.userId, name: p.name, seen: Math.max(0, p.seen!), line: plays.length ? `Plays ${namesLine(plays, 3)}` : "Watches it" };
+    }),
     outs: Object.fromEntries((show.episodes?.episodes ?? []).filter((e) => e.status === "seen" && e.out?.length).map((e) => [e.number, e.out!.map((c) => ({ name: c.name, photo: c.photo }))])),
   };
 }
 
 /** Open where you are (or Add to my shows, on a show you don't follow). */
-/** `fromSettings`: opened from the show's settings page, so the sheet doesn't point back there. */
-export function openWhere(show: ShowData, openReveal?: (n: number) => void, fromSettings = false) {
-  const target = whereTarget(show);
-  if (target) openWatching({ kind: "where", target: { ...target, openReveal, fromSettings } });
+export function openWhere(show: ShowData, openReveal?: (n: number, o?: { through?: number }) => void) {
+  const target = whereTarget(show, show.home?.user.id ?? null);
+  if (target) openWatching({ kind: "where", target: { ...target, openReveal } });
 }
 
 /** Is this path one of this show's tabs? (Back from a page pushed over the show goes to whichever tab you left.) */
@@ -347,7 +355,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const minute = useNow(false);
   const coming = a2 && !sitAny && comingNow(show, minute);
   const eps = tab === "episodes" && !!show.header && show.header.show.kind !== "sport";
-  const lab = useTonightLab(show, a2 || eps);
+  const lab = useTonightLab(show, a2 || eps || (cast && !inner));
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
   // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
   const me = useMe();
@@ -381,6 +389,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : eps ? (
         <EpisodesHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
+      ) : cast && !inner ? (
+        <CastHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : inner ? null : show.header ? (
         <ShowBar
           show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
@@ -484,7 +494,7 @@ function CouchLine({ show }: { show: ShowData }) {
   const games = show.games.length;
   const watchers = games ? null : (show.people ?? []).filter((p) => p.watching || p.playing.length);
   const faces = watchers ?? show.people;
-  // Where everyone is (the user's pick B, 2026-11-01): once anyone else here shares how far they are and something has aired,
+  // Who's seen what (the user's pick B, 2026-11-01): once anyone else here shares how far they are and something has aired,
   // the faces move into the numbered line under this one (WhereLine), from couchPeople, so the header doesn't grow under you.
   const seasonId = show.header?.seasonId ?? null;
   const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
@@ -537,7 +547,7 @@ function CouchText({ show, faces, watchers, games }: { show: ShowData; faces: Sh
 /**
  * The couch on this show, numbered (the user's pick B of the 2026-11-01 mocks): each face with the last episode they've seen
  * under it (yours ringed, the caught-up in bold, "–" not started), then whoever plays here without their place shown, dimmed and
- * unnumbered; then "3 caught up" over "2 catching up". It opens where everyone is (couch/where-sheet.tsx). On the show's art, so
+ * unnumbered; then "3 caught up" over "2 catching up". It opens who's seen what (couch/where-sheet.tsx). On the show's art, so
  * its words are white on a dark glass, never muted grey (DESIGN.md Show Art).
  */
 function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; quiet: Mark[]; pace: Pace; couchId: string; seasonId: string }) {
@@ -549,7 +559,7 @@ function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; 
       type="button"
       data-where-line
       onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })}
-      aria-label={`Where everyone is: ${top}${under ? `, ${under}` : ""}`}
+      aria-label={`Who’s seen what: ${top}${under ? `, ${under}` : ""}`}
       className="nd-press mx-2 mt-2.5 flex min-h-[60px] items-center gap-3 rounded-[4px] bg-[rgba(16,14,21,.6)] px-2.5 py-2 text-left backdrop-blur-sm"
     >
       <span className="flex flex-none gap-1.5" aria-hidden>

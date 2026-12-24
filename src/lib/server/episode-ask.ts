@@ -393,7 +393,7 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
     );
     const r = await sendResults(
       { seasonId: ask.seasonId, episode: n, source: "quick", userId: ask.userId, couchId: about.couchId, covers: { people: answer.people.map((p) => String(p.name)), kinds: ["elimination"] }, facts, provenance: { via: "link" } },
-      { kind: "results.quick", text: () => `Who went home in Episode ${n} came in with ChatGPT`, detail: { own: true, via: "link" } }
+      { kind: "results.quick", text: () => `Episode ${n}: who went home is in`, detail: { own: true, via: "link" } }
     );
     filed.researchIds.push(r.researchId);
   } else if (round?.whole) {
@@ -409,7 +409,7 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
     const facts = withNobodyOut(factsOf(await researchItems(pool, ask.seasonId, run, run.submitted)), run.format as { exitMethods?: string[] }, true);
     const r = await sendResults(
       { seasonId: ask.seasonId, episode: n, source: "paste", userId: ask.userId, couchId: about.couchId, covers: fullCovers(run, run.submitted), facts, payload: run.submitted, provenance: { ...(run.provenance as unknown as Record<string, unknown>), pastedNotes: undefined, via: "link", parts: round.about.of } },
-      { kind: "results.full", text: (count) => `Episode ${n}'s results came in with ChatGPT (${count})`, detail: { own: true, via: "link" } }
+      { kind: "results.full", text: () => `Episode ${n}: the points are in`, detail: { own: true, via: "link" } }
     );
     filed.researchIds.push(r.researchId);
   }

@@ -1,0 +1,47 @@
+// What a set of points gives each thing (docs/design-round/scoring-spec.md, "Release 2"), said the same on the page while somebody's
+// choosing and by the server as it saves (scoring-sets.ts). No imports: a phone gets this without the engine's scoring sums.
+
+/** The show's own points; the same with nothing taking any off; nothing scoring, to count things one at a time. */
+export type PointsBase = "show" | "nominus" | "clear";
+export type SetKey = PointsBase | `saved:${string}`;
+/** Points somebody saved with a name: a number for everything the show had then, and what they started from, for what it adds later. */
+export interface SavedPoints {
+  id: string;
+  name: string;
+  base: PointsBase;
+  points: Record<string, number>;
+}
+/** What somebody's choosing: a set to start from (null: the game's own as they stand) and the numbers they've changed since. */
+export interface PointsDraft {
+  set: SetKey | null;
+  points: Record<string, number>;
+}
+export const LEAST = -50;
+export const MOST = 50;
+/** What − and + move a number by. */
+export const STEP = 0.5;
+
+/** What a base gives something the show gives `show`. */
+export const baseWorth = (base: PointsBase, show: number) => (base === "clear" ? 0 : base === "nominus" ? Math.max(0, show) : show);
+/** What a set gives one thing. */
+export const setWorth = (set: PointsBase | SavedPoints, id: string, show: number) => (typeof set === "string" ? baseWorth(set, show) : Object.prototype.hasOwnProperty.call(set.points, id) ? set.points[id] : baseWorth(set.base, show));
+
+/** Somebody's place and points before and after a change. */
+export interface EffectRow {
+  playerId: string;
+  place: number;
+  from: number;
+  /** Their points, where points are what the game's won on. */
+  total?: number;
+  was?: number;
+}
+export interface PointsEffect {
+  /** The last episode of yours it moves, else your last one. */
+  ep?: { ep: number; was: number; now: number };
+  you?: EffectRow;
+  /** Everyone, or in a big game the top and those round you. */
+  rows: EffectRow[];
+  more: number;
+}
+/** What a set was, as it's told to people: a saved name, one of the ready-made ones, or null (a number here and there). */
+export type SetSaid = { to: PointsBase } | { name: string } | null;

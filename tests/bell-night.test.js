@@ -70,6 +70,14 @@ const seat = (name, was, now, you = false) => ({ playerId: name, userId: null, n
 const part = (head, standing, o = {}) => ({ table: { leagueId: "L", gameName: "G", rows: [seat("ann", [1, 0], [1, 10], true), seat("bo", [2, 0], [2, 6])], ...(o.table ?? {}) }, match: null, game: null, lineup: null, night: { head, body: o.body ?? standing, standing, cost: false, bench: o.bench ?? null, claim: null }, ...(o.part ?? {}) });
 const lineup = (...xs) => ({ lineup: { gameName: "G", starters: xs.map(([name, points]) => ({ name, points })), total: 0, soFar: false } });
 
+test("alone in a game there's no place, and the line never begins with a dot", () => {
+  const s = league({ preset: "outlast" });
+  // (Its table keeps its nights in place of anybody to stand against: episode-view.ts.)
+  const only = { table: { nights: [{ episode: 5, points: 17 }], rows: [seat("ann", [1, 0], [1, 17], true)] } };
+  const night = bellNight(part("Carter went home", "17 points so far", only), s, "ann", 5);
+  assert.deepEqual([night.head, night.body], ["Carter went home", "17 points so far"]);
+});
+
 test("a place that held is never the title: who scored most for you is", () => {
   const s = league({ preset: "outlast" });
   const at = (p, n = 5) => bellNight(p, s, "ann", n);

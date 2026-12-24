@@ -4,6 +4,7 @@
 // Pure (tests/episode-moments.test.js).
 import { stagesOf } from "@/lib/game/score-stages";
 import { TOLD_LATER_KEY } from "@/lib/game/told-later";
+import { plainStat } from "@/lib/stats/plain";
 import { shortFlags } from "@/lib/stats/words";
 import type { Entry } from "@/lib/game/formats/rulebook-entry";
 import type { RecordFact, RecordNight, ResultsRecord } from "@/lib/server/episode-record";
@@ -96,10 +97,10 @@ export function eventOf(sc: ScoreIt, type: string): EventInfo {
     const full = sc.labels[moment] ?? entry.label;
     // Winning the part itself ("Won the Mission", "Won a Mission individually"), never something else won in it ("Won a special power").
     const won = !!stage && /^(\w+\s+)?won\b/i.test(full) && (entry === stage.outcome || full.toLowerCase().includes(partName(stage.segName).replace(/^the /i, "").toLowerCase()));
-    return { label: won ? `Won ${stage!.name}` : voteWords({ label: full }), full, part: stage ? { id: stage.id, name: partName(stage.segName) } : null, entry, outcome: won };
+    return { label: won ? `Won ${stage!.name}` : plainStat(voteWords({ label: full })), full, part: stage ? { id: stage.id, name: partName(stage.segName) } : null, entry, outcome: won };
   }
   const label = sc.labels[type] ?? readable(type);
-  return { label, full: label, part: null, entry: null, outcome: false };
+  return { label: plainStat(label), full: label, part: null, entry: null, outcome: false };
 }
 
 // ---------- the episode ----------

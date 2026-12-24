@@ -16,7 +16,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Gamepad2, Image as ImageIcon, ListOrdered, MessageCircle, Star, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
-import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
+import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
@@ -30,6 +30,8 @@ import { showGames } from "../sports/held";
 import { useOpenSportLive } from "../sports/live-view";
 import { useWeekPicks } from "../sports/week-picks";
 import type { LeagueNow } from "@/lib/sports/league-now";
+import { dayNow } from "@/lib/sports/schedule-day";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { LeagueScores } from "./league-scores";
 import { LeagueGames } from "./league-games";
 import { LeagueChat } from "./league-chat";
@@ -85,6 +87,18 @@ function useLeague(league: string): { now: LeagueNow | null; name: string; loadi
   return { now, name: now?.leagueName ?? league.split("/").pop()!.toUpperCase(), loading: !!q?.isLoading };
 }
 
+/** Where its season is, under its name: a league that's played in weeks says its week; one played by days its season, or, when nobody plays, when it's
+ *  back (the app's own count of its weeks, "Week 10", isn't anybody's); out of season, when it starts. */
+function seasonLine(now: LeagueNow, at: number): string {
+  if (now.pre) return `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`;
+  if (!now.on) return `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+  if (now.weeks.length) return [now.week, now.season].filter(Boolean).join(" · ");
+  const d = dayNow(now.days, at);
+  const away = d.day && !d.word ? Date.parse(`${d.day}T12:00:00Z`) - at : 0;
+  if (d.day && away > 0) return `Back ${away < 6 * 86_400_000 ? new Date(`${d.day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : shortDay(d.day)}`;
+  return [now.stage === "post" ? "Playoffs" : null, now.season ? `${now.season} season` : null].filter(Boolean).join(" · ") || (now.week ?? "");
+}
+
 /** The (tabs) layout: the league's bar over the tab's content, the tab bar under it. */
 export function LeagueFrame({ league, children }: { league: string; children: ReactNode }) {
   const pathname = usePathname();
@@ -119,13 +133,8 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
       root.style.removeProperty("--league-bar");
     };
   }, []);
-  const sub = !now
-    ? null
-    : now.on
-      ? [now.week, now.season].filter(Boolean).join(" · ")
-      : now.pre
-        ? `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`
-        : `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+  const minute = useNow();
+  const sub = now && seasonLine(now, minute);
   return (
     <>
       {/* The show bar's compact form, with the league's art behind it under the show bar's own fade (league-art.ts: the app's own
@@ -373,11 +382,21 @@ export function useNextGame(league: string, teams: Team[], meId: string, lnow: L
   return g ? { g, mine: g.sides.find((s) => mine.has(s.id))! } : null;
 }
 
-/** Your move in the league, when one's due: the show strip's own form (a white plate, the chyron tag), the page's one yellow. */
+/** Your move in the league, when one's due (league-move.ts: which, and its words): the show strip's own form (a white plate, the chyron tag), the page's one
+ *  yellow. */
 export function MoveStrip({ league }: { league: string }) {
-  const { moves } = useLeagueGames(league);
+  const { moves, yours } = useLeagueGames(league);
+  const times = useMySportsGames(true).data?.times;
   const nav = useNav();
-  const top = leagueMove(moves);
+  const code = league.split("/")[1]?.toUpperCase() ?? "";
+  const top = leagueMove(moves, {
+    next: (m) => times?.find((t) => t.leagueId === m.leagueId)?.next ?? null,
+    // As every list names it, less the league's own name: that's the page's.
+    name: (m) => {
+      const g = yours.find((y) => y.g.leagueId === m.leagueId)?.g;
+      return sportsGameName({ name: g?.name ?? m.leagueName, gameName: g?.gameName, on: g?.on ?? null }).replace(new RegExp(` · ${code}( .*)?$`), "");
+    },
+  });
   if (!top) return null;
   return (
     <section className="pt-3" data-league-move>

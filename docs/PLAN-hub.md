@@ -24,7 +24,7 @@ It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/
 
 | | What ships | What it needs from the server |
 |---|---|---|
-| **1. The page** | The row, the picture and the name (in front of it), what each show says, the one thing to do, where everyone is, its sheet, Where everyone is under the fold, More, the switch. Shows only; the scores strip stays under the row for now. Someone on no couch, and the tour's steps | The home read, plus when each mark last moved, and when mine started and finished. **`show_follows.seen_at`, a new column:** `updated_at` also moves when someone follows or hides. Backfilled from `updated_at` |
+| **1. The page** | The row, the picture and the name (in front of it), what each show says, the one thing to do, where everyone is, its sheet, Who's seen what under the fold, More, the switch. Shows only; the scores strip stays under the row for now. Someone on no couch, and the tour's steps | The home read, plus when each mark last moved, and when mine started and finished. **`show_follows.seen_at`, a new column:** `updated_at` also moves when someone follows or hides. Backfilled from `updated_at` |
 | **2. The living line** | Who just watched and Ask, the last word or GIF, who's in it now, My place in the game. The feed's page goes; On the couch takes its place | From the 40 rows the feed reads: the last one a show, up to my mark, and who has something waiting where. One query beside it for each show's GIFs. Ask posts to the show's chat with the episode on it, as the chat does |
 | **3. I've seen it, from Home** | The bar's second part, my face stepping, Undo | The follows route as it is. **To settle first:** what a mark moved from Home does to a game I play there (its results are waiting: the reveal should be what follows, not a jump past it). A show I play on sends me to the reveal; one I only watch steps on the spot |
 | **4. My team, and the league** | The team's channel before, during and after, held by default; the league's line, taller while games are on. The scores strip and league cards go | Today's strip's reads, asked only by someone who follows a sport; the live game's own light poll while it's the channel on screen |
@@ -140,7 +140,7 @@ Decided while building:
 
 - **On a show I only watch** the bar's second part steps my mark at once (`data.ts useStepMark`): my face steps along, the words over the bar
   settle, Undo for five seconds; one that doesn't save goes back and says so. A second tap within 0.6 s does nothing: the next episode's own
-  I've seen it comes up in the same place. Also on my own row in Where everyone is.
+  I've seen it comes up in the same place. Also on my own row in Who's seen what.
 - **On a show I play** it goes to its reveal, whether the results are in or not. The reveal asks ("Watched all of Episode 8?") and moves
   nothing till then; with no results yet, the Yes opens Get Episode 8's results and the reveal follows. Any seat counts, an archived game's
   too, since the follows route refuses those.
@@ -368,7 +368,7 @@ More's pages is where somebody would look for it: [design-round/home-below.md](d
   Someone who keeps where they are to themselves, or watches that show privately, can neither leave one nor be left one, and the refusal doesn't say which; one they left before opens still, and says nothing till then.
 - **It comes with the couch's own read** (one query more, beside the feed's; nothing with none). Leaving one makes no chat line, no notice, no push. `api/couches/[couchId]/notes` leaves one, takes back one not read, and says one's been shown.
 - **On the page:** a sealed envelope on their face on the line, "Riley left you a note, It opens at Episode 9"; I've seen it, and it opens there. One I've reached is on whichever channel Home opens on until it's been read, then a day and a half on its
-  own. Where everyone is has Leave a note for whoever's behind me (Ask for whoever's level), and the notes between us on that show, mine to take back till it's read. A finished show a friend starts has it as its bar.
+  own. Who's seen what has Leave a note for whoever's behind me (Ask for whoever's level), and the notes between us on that show, mine to take back till it's read. A finished show a friend starts has it as its bar.
 - **Checks:** the unit test (first), `check-episode-notes.js` (both people, a third, an admin as one of them, hidden, private and off the couch, over every read that returns the couch's words, and what's refused), `check-hub-channels.js --only=notes`.
 
 ## The swipe, and what a first look asked for (2026-12-23, branch `hub-finish`)
@@ -396,7 +396,7 @@ The user, on their phone with it on: "The hub should have some swiping between s
   ("Mon 8 PM"). **Finished:** none are, and it's over: its listing says so, or its last one's out with nothing to come (`watchOf` `over`). Gone: "Ep 8 out", "Ep 5 next", "Casey's done", "4 down, 3 to go", "to catch up on".
 - **The shelf:** one finished season is that show: its poster, Finished, and a tap opens it. Two or more are a fanned pile, "3 finished shows", and a tap has them all. Somebody who had seen nothing was shown all of it
   and told each apart.
-- **An edition** ("Australia") is in the name on the page, in Your games, in Where everyone is and across the top of its poster.
+- **An edition** ("Australia") is in the name on the page, in Your games, in Who's seen what and across the top of its poster.
 - **The cut-outs never run the model on production.** One picture peaks at 6.7 GB (measured), a minute and a half, whatever its size. So `show-cuts.js` keeps only what's made on this machine already; `--make`, on a copy,
   makes them one picture a process, held to 7.5 GB in all and 2 of real memory, and doesn't start without twice both free.
 - **Checks:** `tests/hub-turn.test.js`; `check-hub-channels.js --only=swipe`, real touches.

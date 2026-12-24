@@ -201,7 +201,7 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await page.waitForTimeout(700);
       await shot("sheet-from-header");
       const browse = (await page.locator("[data-browse]").count()) ? await page.locator("[data-browse]").innerText() : "";
-      check(/What happened is in|Leg 1 is in|Episode 1 is in/i.test(browse) && /let you know when we.re done/.test(browse) && /look around/i.test(browse), "once the first is in: we'll grab the rest and let you know, look around meanwhile", browse);
+      check(/You don.t have to wait/.test(browse) && /We.ll tell you when it.s all in, about .+ for/.test(browse), "once the first is in: nobody has to wait, and about how long the rest are", browse);
       check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), "nothing wider than the screen");
       check(!A.errors.length, "no page errors", A.errors.slice(0, 3).join(" | "));
       sheet = { page, shot, errors: A.errors };

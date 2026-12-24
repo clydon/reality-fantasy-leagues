@@ -1,3 +1,4 @@
+import { asDoing } from "../game/due-words.js";
 import { someNamed } from "../game/people-named";
 import { num } from "../game/glance";
 import { amountOf, leadOf, leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
@@ -968,7 +969,8 @@ export function chipLines(name: string, number: string | null, second: string | 
 
 /**
  * A week's picks move as a row says it, short enough for its lock beside it at 390 (lane 6 part 12: "Finish your picks (3 to go) ·
- * locks Wed 1…" was cut): "Pick 3 more", "Make your 7 picks"; any other move's words as they are, a bracket's count after a dot.
+ * locks Wed 1…" was cut): "Pick 3 more", "Make your 7 picks"; one question by what you do ("Pick who wins": due-words.js); any other move's
+ * words as they are, a bracket's count after a dot.
  */
 export function moveWords(text: string): string {
   const left = /^Finish your picks \((\d+) to go\)$/.exec(text);
@@ -981,7 +983,7 @@ export function moveWords(text: string): string {
   // Full, but someone in it won't play: "Fix your lineup" (part 58: the league's row said "Fix your episode 12 lineup · 2 to fix").
   const lineup = /^(Set|Fix) your episode \d+ lineup/.exec(text);
   if (lineup) return `${lineup[1]} your lineup`;
-  return text.replace(/ \(([^)]+)\)$/, " · $1");
+  return asDoing(text.replace(/ \(([^)]+)\)$/, " · $1"));
 }
 
 /**

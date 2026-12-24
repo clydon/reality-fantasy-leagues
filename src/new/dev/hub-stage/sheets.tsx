@@ -238,7 +238,7 @@ export function Everyone({ st }: { st: Stage }) {
   if (st.m.friends.length === 0 || rows.length < 2) return null;
   return (
     <section data-everyone className="px-4 pt-12">
-      <h2 className="type-section hs-34">Where everyone is</h2>
+      <h2 className="type-section hs-34">Who’s seen what</h2>
       <div className="mt-2">
         {rows.map((w) => (
           <button key={w.id} type="button" data-show-row={w.s.name} onClick={() => open(w)} className="nd-press flex min-h-[84px] w-full items-center gap-4 text-left">

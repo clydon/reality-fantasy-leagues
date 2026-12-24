@@ -2118,14 +2118,6 @@ async function busyWorld(pool) {
         const y = await p.evaluate(() => Math.round(scrollY));
         return { ok: /\/week/.test(a.path) && Math.abs(y - scrolled) < 120, note: `scroll ${scrolled} → ${y}` };
       } },
-      { you: "Scroll to Standings, tap All standings", expect: "Every division, opening below", do: async (p) => {
-        await p.locator("[data-standings-all]").scrollIntoViewIfNeeded({ timeout: 8000 });
-        await p.locator("[data-standings-all]").click({ timeout: 6000 });
-      }, wait: 1000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-standings-compact]").count()) === 0, note: `${await p.locator("[data-standing-row]").count()} rows` }) },
-      { you: "Tap Fewer standings", expect: "The couch's divisions again, the Standings head in view", do: (p) => p.locator("[data-standings-all]").click({ timeout: 6000 }), wait: 1200, check: async (a, bf, p) => {
-        const y = await headY(p, "[data-standings]");
-        return { ok: (await p.locator("[data-standings-compact]").count()) === 1 && y !== null && y >= 0 && y < 844, note: `head at ${y}` };
-      } },
       { you: "Open the Games tab, tap Playing alone", expect: "The games only one person plays, each joinable", do: async (p) => {
         await p.locator('nav[aria-label="League"] a').filter({ hasText: "Games" }).click({ timeout: 6000 });
         await p.locator("[data-games-alone]").waitFor({ timeout: 20000 });
@@ -2793,7 +2785,7 @@ async function diyWorld(pool, fx) {
       await pool.query("UPDATE season_episodes SET summary = NULL, headline = NULL WHERE season_id = $1 AND number = 6", [sid]);
       await scenario("diy-writeups", "Episode 6 has no write-up", "Joanna's seen it; \"What happened\" has no write-up. Our bot's away, and the clock that writes them isn't running.", j2, [
         { you: "Open the Episodes tab", expect: "Episode 6's write-up, or a way to get one", do: go(`${BASE}/show/${sid}/episodes`), wait: 2000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-recaps]").count()) > 0, note: `"Fill in what happened" card: ${await p.locator("[data-recaps]").count()} (it's drawn only for an episode that has aired, is marked watched and has no results revealed: a game's episode, once revealed, never gets one)` }) },
-        { you: "Tap Episode 6, then What happened at its foot", expect: "What happened, in words, or a way to ask for it", do: async (p) => { await p.locator('[data-strip-ep="6"]').first().click({ timeout: 8000 }); await p.locator('[data-record="6"] [data-foot-story]').first().click({ timeout: 8000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, optional: true, check: async (a, bf, p) => { const st = await fetchAs(p, "GET", `/api/seasons/${sid}/recaps`); return { ok: /ask|write-up|fill in what happened/i.test(await says(p, 3000)), note: `the server's own count of episodes with no write-up: ${JSON.stringify(st.body?.missing ?? st.text).slice(0, 80)}; our bot available: ${st.body?.available}; reads: "${await says(p, 300)}"` }; } },
+        { you: "Tap Episode 6, then Get it now under its title", expect: "What happened, in words, or a way to ask for it", do: async (p) => { await p.locator('[data-strip-ep="6"]').first().click({ timeout: 8000 }); await p.locator('[data-record="6"] [data-no-recap]').first().click({ timeout: 8000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, optional: true, check: async (a, bf, p) => { const st = await fetchAs(p, "GET", `/api/seasons/${sid}/recaps`); return { ok: /ask|write-up|fill in what happened/i.test(await says(p, 3000)), note: `the server's own count of episodes with no write-up: ${JSON.stringify(st.body?.missing ?? st.text).slice(0, 80)}; our bot available: ${st.body?.available}; reads: "${await says(p, 300)}"` }; } },
         { you: "Phone Back", expect: "Episode 6 again, still on Episodes", do: phoneBack, wait: 1500 },
       ]);
 

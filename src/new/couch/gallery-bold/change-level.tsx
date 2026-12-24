@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check } from "lucide-react";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { ChangeState, Control, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
+import { Switch } from "../../settings/controls";
 import { toast } from "../../ui/toast";
 import { bidsOn, waysNow } from "./draft-words";
 import { FOCUS } from "./parts";
@@ -82,8 +82,8 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
     const back = (s: string) => k.options!.find((o) => String(o[0]) === s)?.[0];
     return (
       <div data-control={k.id} className="px-3.5 py-2">
-        <PartLabel aside={k.sub}>{name}</PartLabel>
-        <Seg data={k.id} label={name} cols={all.length === 5 && all.every(([, l]) => l.length <= 5) ? 5 : all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
+        {name && <PartLabel aside={k.sub}>{name}</PartLabel>}
+        <Seg data={k.id} label={name || k.label} cols={all.length === 5 && all.every(([, l]) => l.length <= 5) ? 5 : all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
         {k.other && (other || !known) && (
           <div className="mt-2 flex items-center justify-between gap-3">
             <span className="text-detail text-muted-foreground">
@@ -100,9 +100,7 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
     return (
       <button type="button" role="switch" aria-checked={on} data-control={k.id} onClick={() => onSet(!on)} className={`flex min-h-14 w-full items-center justify-between gap-3 px-3.5 text-left ${FOCUS}`}>
         <span className="text-row font-bold">{name}</span>
-        <i aria-hidden className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${on ? "bg-foreground/[0.14] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "shadow-[inset_0_0_0_1.5px_var(--color-edge)]"}`}>
-          <i className={`absolute top-[4px] size-[22px] rounded-full transition-transform duration-150 ${on ? "translate-x-[26px] bg-foreground" : "translate-x-[4px] bg-muted-foreground"}`} />
-        </i>
+        <Switch on={on} />
       </button>
     );
   }
@@ -163,8 +161,9 @@ export function PicAndCtls({ c, spec, onSet, labels }: { c: ChangeState; spec: S
 
 // ---------- a change as a row ----------
 
-/** A change as a row of a connected group (the mock's .trow): its name and line, a box; on, its picture and controls under it. */
-export function TRow({ c, onToggle, children }: { c: ChangeState; onToggle: () => void; children?: ReactNode }) {
+/** A change as a row of a connected group (the mock's .trow): its name and line, a switch; on, its picture and controls under it. One this game can't
+ *  have has nothing to switch: why, and that's all. One that's part of the game and can't come off (`fixed`) has its values, no switch. */
+export function TRow({ c, onToggle, fixed, children }: { c: ChangeState; onToggle: () => void; fixed?: boolean; children?: ReactNode }) {
   const off = !!c.why && !c.on;
   return (
     <div data-trow={c.id} data-on={c.on ? "" : undefined}>
@@ -173,16 +172,40 @@ export function TRow({ c, onToggle, children }: { c: ChangeState; onToggle: () =
           <b className={`block text-row font-bold leading-snug ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
           <small className="mt-0.5 block text-detail font-medium leading-snug text-muted-foreground">{off ? c.why : c.line}</small>
         </span>
-        <span aria-hidden className={`grid size-[26px] flex-none place-items-center rounded-[7px] ${c.on ? "bg-foreground/[0.1] shadow-[inset_0_0_0_2px_var(--color-foreground)]" : off ? "outline-dashed outline-[1.5px] -outline-offset-[1.5px] outline-edge" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`}>
-          {c.on && <Check className="size-4" strokeWidth={3} />}
-        </span>
+        {!off && !fixed && <Switch on={c.on} />}
       </button>
       {c.on && children && <div className="pb-1.5 animate-in fade-in slide-in-from-top-1.5 duration-200 motion-reduce:animate-none">{children}</div>}
     </div>
   );
 }
 
-/** One of a few ways (the mock's .pick): a ring, the name and its line; the chosen one lifted. Can't be had: dimmed, its why. */
+const cantHave = (c: ChangeState) => !!c.why && !c.on;
+
+/** A change as this season can have it: Who's in the pool offers teams and positions on a sport alone, a kind of person only where the cast has kinds,
+ *  never what's still coming; with nobody left to choose between, it's no setting at all (null). */
+export function asOffered(c: ChangeState, pg: PageFacts): ChangeState | null {
+  if (c.id !== "pool") return c;
+  const sport = !!(pg as { ctx?: { sport?: string } }).ctx?.sport;
+  const kinds = ((pg as { properties?: unknown[] }).properties ?? []).length > 0;
+  const controls = c.controls.map((k) => (k.id === "where" && k.options ? { ...k, options: k.options.filter((o) => String(o[0]) === String(k.value) || (o[2] !== "Coming" && (o[2] !== "A sport" || sport) && (o[0] !== "props" || kinds))) } : k));
+  return controls.some((k) => (k.options?.length ?? 2) > 1) ? { ...c, controls } : null;
+}
+
+/** What this game can't have, shut to how many: each with why, for whoever wonders. `alone`: there's nothing else on the page, so it's open. */
+function CantHave({ list, alone, onPick }: { list: ChangeState[]; alone?: boolean; onPick: (c: ChangeState) => void }) {
+  const [open, setOpen] = useState(!!alone);
+  if (!list.length) return null;
+  return (
+    <div data-cant-have={list.length} className={alone ? "" : "mt-[22px]"}>
+      <Group data="cant-have">
+        <Row data="cant-have" label="Not with this game" value={<span className="font-medium text-muted-foreground">{list.length}</span>} open={open} onClick={() => setOpen(!open)} />
+        {open && list.map((c) => <TRow key={c.id} c={c} onToggle={() => onPick(c)} />)}
+      </Group>
+    </div>
+  );
+}
+
+/** One of a few ways (the mock's .pick): a ring, the name and its line; the chosen one lifted. One that can't be had steps back, with why. */
 function Ways({ items, value, onPick, label, data }: { items: { id: string; name: string; line: string; why?: string | null }[]; value: string | null; onPick: (id: string) => void; label: string; data: string }) {
   return (
     <div role="radiogroup" aria-label={label} data-setup-ways={data} className="overflow-hidden rounded-[14px] bg-background [&>*+*]:border-t [&>*+*]:border-border/70">
@@ -190,7 +213,7 @@ function Ways({ items, value, onPick, label, data }: { items: { id: string; name
         const on = it.id === value;
         return (
           <button key={it.id} type="button" role="radio" aria-checked={on} aria-disabled={it.why ? true : undefined} data-option={it.id} onClick={() => onPick(it.id)} className={`flex min-h-[60px] w-full items-center gap-3 px-3.5 py-2 text-left ${FOCUS} ${on ? "bg-foreground/[0.1]" : ""}`}>
-            <span aria-hidden className={`size-[22px] flex-none rounded-full ${on ? "shadow-[inset_0_0_0_7px_var(--color-foreground)]" : it.why ? "outline-dashed outline-2 -outline-offset-2 outline-edge" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`} />
+            <span aria-hidden className={`size-[22px] flex-none rounded-full ${on ? "shadow-[inset_0_0_0_7px_var(--color-foreground)]" : it.why ? "opacity-0" : "shadow-[inset_0_0_0_2px_var(--color-edge)]"}`} />
             <span className="min-w-0">
               <b className={`block font-bold leading-snug ${it.why ? "text-muted-foreground" : ""}`}>{it.name}</b>
               <small className="block text-detail leading-snug text-muted-foreground">{it.why ?? it.line}</small>
@@ -209,21 +232,20 @@ const WIN_LINE: Record<string, string> = { total: "The highest total", matchups:
 
 /** How you win (d-win): every way as a small picture of how it ends, in one panel; the chosen way's picture and values under it. */
 function WinPart({ states, spec, onPick, onSet }: { states: ChangeState[]; spec: Spec; onPick: (c: ChangeState) => void; onSet: (c: ChangeState, id: string, v: unknown) => void }) {
-  const tiles = [...states].sort((a, b) => (WIN_ORDER.indexOf(a.id) + 99) % 99 - (WIN_ORDER.indexOf(b.id) + 99) % 99);
+  const tiles = states.filter((c) => !cantHave(c)).sort((a, b) => (WIN_ORDER.indexOf(a.id) + 99) % 99 - (WIN_ORDER.indexOf(b.id) + 99) % 99);
   const on = states.find((s) => s.on) ?? null;
   return (
     <div className="flex flex-col">
       <div role="radiogroup" aria-label="How you win" data-setup-wins className="grid grid-cols-2 overflow-hidden rounded-[14px] bg-secondary">
         {tiles.map((c) => {
-          const off = !!c.why && !c.on;
           const v = (id: string) => c.controls.find((k) => k.id === id)?.value;
           return (
-            <button key={c.id} type="button" role="radio" aria-checked={c.on} data-gallery-choice={c.id} data-chosen={c.on ? "" : undefined} data-off={off ? "" : undefined} onClick={() => onPick(c)} className={`nd-press flex min-h-[118px] min-w-0 flex-col gap-[3px] p-3 text-left ${FOCUS} ${c.on ? "rounded-[12px] bg-foreground/[0.1] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "shadow-[inset_-1px_-1px_0_var(--color-border)]"} ${off ? "opacity-70" : ""}`}>
+            <button key={c.id} type="button" role="radio" aria-checked={c.on} data-gallery-choice={c.id} data-chosen={c.on ? "" : undefined} onClick={() => onPick(c)} className={`nd-press flex min-h-[118px] min-w-0 flex-col gap-[3px] p-3 text-left ${FOCUS} ${c.on ? "rounded-[12px] bg-foreground/[0.1] shadow-[inset_0_0_0_1.5px_var(--color-foreground)]" : "shadow-[inset_-1px_-1px_0_var(--color-border)]"}`}>
               <span aria-hidden className="flex h-10 items-center gap-[5px]">
                 <WinArt id={c.id} v={v} />
               </span>
-              <b className={`mt-1.5 text-row font-extrabold leading-tight ${off ? "text-muted-foreground" : ""}`}>{c.name}</b>
-              <small className="text-detail leading-[1.3] text-muted-foreground">{off ? c.why : WIN_LINE[c.id] ?? c.line}</small>
+              <b className="mt-1.5 text-row font-extrabold leading-tight">{c.name}</b>
+              <small className="text-detail leading-[1.3] text-muted-foreground">{WIN_LINE[c.id] ?? c.line}</small>
             </button>
           );
         })}
@@ -233,6 +255,7 @@ function WinPart({ states, spec, onPick, onSet }: { states: ChangeState[]; spec:
           <PicAndCtls c={on} spec={spec} onSet={(id, v) => onSet(on, id, v)} />
         </div>
       )}
+      <CantHave list={states.filter(cantHave)} onPick={onPick} />
     </div>
   );
 }
@@ -286,12 +309,18 @@ export interface LevelProps {
 
 /** A part's level (B3): How you win's tiles; Who's playing's and Over the season's ways; every other row's changes as toggle rows. */
 export function ChangeLevel(p: LevelProps) {
-  const { states, spec, row, gm } = p;
+  const { spec, row, gm } = p;
+  const states = p.states.flatMap((c) => asOffered(c, p.pg) ?? []);
   if (row === "compete") return <WinPart states={states} spec={spec} onPick={p.onPick} onSet={p.onSet} />;
   const one = row === "who" || row === "season";
   if (one) {
-    const ways = row === "who" ? states.filter((c) => ["couch", "teams", "share", "solo"].includes(c.id)) : states;
-    const also = row === "who" ? states.filter((c) => !ways.includes(c)) : [];
+    const every = row === "who" ? states.filter((c) => ["couch", "teams", "share", "solo"].includes(c.id)) : states;
+    const ways = every.filter((c) => !cantHave(c));
+    // The bot's own reason (a game it can't play) is asked of the game, not of the change.
+    const botOff = (c: ChangeState) => c.start === "bot" && !!p.botsWhy && !p.bots;
+    const others = row === "who" ? states.filter((c) => !every.includes(c)) : [];
+    const also = others.filter((c) => !cantHave(c) && !botOff(c));
+    const cant = [...every.filter(cantHave), ...others.filter((c) => !also.includes(c)).map((c) => (botOff(c) ? { ...c, on: false, why: p.botsWhy } : c))];
     const on = ways.find((c) => c.on) ?? null;
     const st = (spec.stages ?? null) as { name?: string; on?: { at?: number } | number }[] | null;
     const split = row === "season" && Array.isArray(st) && st.length > 1 ? (p.stage.at != null ? [p.stage.at] : []) : [];
@@ -300,7 +329,7 @@ export function ChangeLevel(p: LevelProps) {
     return (
       <div className="flex flex-col">
         {row === "season" && on?.id !== "shakeup" && <StageStrip split={split} names={names} />}
-        <Ways data={row} label={row === "who" ? "Who's playing" : "Over the season"} value={on?.id ?? null} onPick={(id) => p.onPick(ways.find((c) => c.id === id)!)} items={ways.map((c) => ({ id: c.id, name: c.name, line: (row === "who" ? WHO_LINE[c.id] : STAGE_LINE[c.id]) ?? c.line, why: c.why && !c.on ? c.why : null }))} />
+        <Ways data={row} label={row === "who" ? "Who's playing" : "Over the season"} value={on?.id ?? null} onPick={(id) => p.onPick(ways.find((c) => c.id === id)!)} items={ways.map((c) => ({ id: c.id, name: c.name, line: (row === "who" ? WHO_LINE[c.id] : STAGE_LINE[c.id]) ?? c.line }))} />
         {on && on.controls.length > 0 && (
           <div data-setup-way-part={on.id} className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary">
             <PicAndCtls c={on} spec={spec} onSet={(id, v) => p.onSet(on, id, v)} />
@@ -329,6 +358,7 @@ export function ChangeLevel(p: LevelProps) {
             </Group>
           </section>
         )}
+        <CantHave list={cant} onPick={p.onPick} />
       </div>
     );
   }
@@ -337,7 +367,8 @@ export function ChangeLevel(p: LevelProps) {
   const sections = sectionsOf(row, p.kind);
   const placed = new Set(sections.flatMap((s) => s.ids));
   const settings = states.filter((c) => settingOf(gm, c) && !["size", "draft"].includes(c.id) && !placed.has(c.id));
-  const rest = states.filter((c) => !settings.includes(c) && !["size", "draft"].includes(c.id));
+  const rest = states.filter((c) => !settings.includes(c) && !["size", "draft"].includes(c.id) && !cantHave(c));
+  const cant = states.filter((c) => cantHave(c) && !["size", "draft"].includes(c.id));
   const groups = sections.map((s, i) => ({ ...s, list: s.ids.length ? rest.filter((c) => s.ids.includes(c.id)) : i === sections.length - 1 ? rest.filter((c) => !placed.has(c.id)) : [] }));
   const leftover = rest.filter((c) => !groups.some((g) => g.list.includes(c)));
   if (leftover.length) groups.push({ label: "More", ids: [], list: leftover });
@@ -355,18 +386,27 @@ export function ChangeLevel(p: LevelProps) {
       {p.after}
       {groups
         .filter((g) => g.list.length)
-        .map((g, i) => (
+        .map((g, i) => g.list.length === 1 && settingOf(gm, g.list[0]) ? (
+          // One setting that's always part of the game: its name once, then its values.
+          <section key={g.label || i} className={i || settings.length || p.top ? "mt-[22px]" : ""}>
+            <PartLabel>{g.list[0].name}</PartLabel>
+            <div data-setup-setting={g.list[0].id} className="overflow-hidden rounded-[14px] bg-secondary">
+              <PicAndCtls c={g.list[0]} spec={spec} labels={g.list[0].controls.length === 1 ? { [g.list[0].controls[0].id]: "" } : undefined} onSet={(id, v) => p.onSet(g.list[0], id, v)} />
+            </div>
+          </section>
+        ) : (
           <section key={g.label || i} className={i || settings.length || p.top ? "mt-[22px]" : ""}>
             {g.label && <PartLabel aside={g.aside}>{g.label}</PartLabel>}
             <Group data={`changes-${i}`}>
               {g.list.map((c) => (
-                <TRow key={c.id} c={c} onToggle={() => p.onPick(c)}>
+                <TRow key={c.id} c={c} fixed={settingOf(gm, c)} onToggle={() => p.onPick(c)}>
                   {c.controls.some((k) => k.kind !== ("moments" as never) && k.kind !== ("stats" as never)) && <PicAndCtls c={c} spec={spec} onSet={(id, v) => p.onSet(c, id, v)} />}
                 </TRow>
               ))}
             </Group>
           </section>
         ))}
+      <CantHave list={cant} alone={!settings.length && !rest.length && !p.top && !p.after} onPick={p.onPick} />
     </div>
   );
 }

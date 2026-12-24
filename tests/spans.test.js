@@ -29,7 +29,7 @@ test("the choices: the rest of the season first, just the next one, and a sport'
   assert.deepEqual(spanEnds(eps, 4).map((e) => e.number), [5, 6, 7], "any later listed one can be the end");
 });
 
-test("run it back: the next series after a series, else the same length again, as far as the listing goes", () => {
+test("play it again: the next series after a series, else the same length again, as far as the listing goes", () => {
   // Games 1-3 Rays and Brewers, 4-6 Rays and Cubs, 7 the Mets.
   const METS = { id: "21", name: "New York Mets" };
   const eps = [1, 2, 3].map((n) => ep(n, [RAYS, BREWERS])).concat([4, 5, 6].map((n) => ep(n, [CUBS, RAYS])), [ep(7, [METS, RAYS])]);

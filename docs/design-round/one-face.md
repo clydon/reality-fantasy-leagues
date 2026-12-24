@@ -107,6 +107,8 @@ The Amazing Race 39 (Leg 6), Below Deck 13 and The Challenge 42 (Episode 4 each)
 - A player's totals count what his league's list only ranks by the game: yards, points a night.
 - A page opened from over the card takes the card with it (`ui/sheet-history.ts`: a navigation shuts every sheet that was up).
 - An athlete has no Compare (there's no page for two of them) and no Fix.
+- An athlete opened on a league's own pages (its Players, a team's best, a matchup's leaders) has no game of yours there to say whose he is, so a line does: "On your team and Riley's." Hurt is his roster's word wherever he's
+  opened (`useLeagueRosters`), whether the row he was tapped on knew it or not.
 
 ## The build order (done, 1 to 6)
 

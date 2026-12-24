@@ -12,7 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") } });
-const { scoreWaits, seasonWaits, sumsWait, teamWaits, gameScoreFor, NO_OWN } = jiti("../src/lib/sports/hide.ts");
+const { scoreWaits, seasonWaits, sumsWait, gameScoreFor, NO_OWN } = jiti("../src/lib/sports/hide.ts");
 
 const NFL = "football/nfl";
 const DAY = 86_400_000;
@@ -68,15 +68,12 @@ test("what adds games up: held where the league waits, and while a game in it th
   assert.equal(sums({ hides: true, own: own({ [NFL]: { waits: null, games: { 7: { waits: false, at: at(-0.1) } } } }) }), true, "one game shown lets no table out");
 });
 
-test("a team's own page: by its games where they all say one thing, else by its league's", () => {
-  const bills = [{ id: "a", at: at(-3) }, { id: "b", at: at(4) }];
-  const packers = [{ id: "b", at: at(4) }, { id: "c", at: at(-4) }];
-  const says = (waits) => own({ [NFL]: { waits: null, games: { a: { waits, at: at(-3) }, b: { waits, at: at(4) } } } });
-  assert.equal(teamWaits({ hides: false, own: says(true) }, NFL, bills, NOW), true, "a switch on the team");
-  assert.equal(teamWaits({ hides: false, own: says(true) }, NFL, packers, NOW), false, "whom they play one week isn't a switch on them");
-  assert.equal(teamWaits({ hides: true, own: says(false) }, NFL, bills, NOW), false);
-  assert.equal(teamWaits({ hides: true, own: says(false) }, NFL, packers, NOW), true);
-  assert.equal(teamWaits({ hides: true, own: NO_OWN }, NFL, [], NOW), true, "no games: the league's, else the account's");
+test("a team's own page: each of its games by its own switch, whatever the rest of it says", () => {
+  const s = { hides: false, own: own({ [NFL]: { waits: null, games: { a: { waits: true, at: at(-1) }, b: { waits: true, at: at(4) } } } }) };
+  const open = (id, days) => gameScoreFor({ id, league: NFL, at: at(days), state: "post", final: true }, { hidden: scoreWaits(s, { id, league: NFL }), shown: false, recording: false, place: null, windowFrom: NOW - 3 * DAY }, NOW).open;
+  assert.equal(open("a", -1), false, "a switch on the team holds the one it's just played");
+  assert.equal(open("a", -9), true, "and not the season before it, seen by its age");
+  assert.equal(open("c", -1), true, "whom they play one week isn't a switch on them");
 });
 
 test("a season alone (the guide's cards): its own, else its league's, else the account's", () => {
@@ -327,7 +324,7 @@ test("a season's own switch is read for a show, or by the one place that knows a
 /** What a phone file asks that comes with scores in it, whoever's asking: the phone holds them. */
 const WITH_SCORES = /\buse(SportsWeek|SportsScores|LeagueWeek|WeekWithScores|LeagueStandings|TeamSchedule|SportsResults|LiveNow|MatchupGames?|Matchup|Laps|CallGames|OwnCalls|LeagueTeams|LeaguePlayers|PlayerGames|LiveGame)\(/;
 /** How it asks whether they may be told. */
-const ASKS = /\buse(GameScores?|HeldFrom|HideSports|SumsWait|ScoreWaits|TeamWaits|HeldGames|HeldRows|OpenLap|Results|MatchupModel)\(/;
+const ASKS = /\buse(GameScores?|HeldFrom|HideSports|SumsWait|ScoreWaits|HeldGames|HeldRows|OpenLap|Results|MatchupModel)\(/;
 /** Those that needn't, each with why. */
 const NEEDNT = {
   "src/new/couch/gallery-bold/bold-sheet.tsx": "the teams' letters and colours",
@@ -349,13 +346,12 @@ test("every screen that's sent scores asks whether they may be told", () => {
 
 test("who goes by the switches alone, and which", () => {
   // What a score is told by is useGameScore, which any screen may ask. These ask a switch, for something that isn't one game's score.
-  const by = Object.fromEntries(["HideSports", "SumsWait", "TeamWaits", "ScoreWaits", "SeasonWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
+  const by = Object.fromEntries(["HideSports", "SumsWait", "ScoreWaits", "SeasonWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
   assert.deepEqual(by, {
     // A record, a table, a season series: of one league.
     HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-games.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx"],
     // Of several.
     SumsWait: ["hub/league-cards.tsx", "show/answer-controls.tsx", "sports/week-scores.ts"],
-    TeamWaits: ["screens/team-page.tsx"],
     // A game known only by its id (its thread, its watch along), a bug's final, the guide's note, and what a season does with nothing chosen on it.
     ScoreWaits: ["screens/league-chat.tsx", "settings/show-options.tsx", "sports/guide.tsx", "sports/live-view.tsx", "sports/scorebug.tsx"],
     SeasonWaits: ["hub/guide.tsx"],

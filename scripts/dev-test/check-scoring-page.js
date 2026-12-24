@@ -7,8 +7,8 @@
 //   the page     at each --widths: How to play has one row to Scoring and no list of points; best at the top, the steps between worths,
 //                the folds saying what's in them; See why's lines come to its number; back and on through the episodes; a line opens its
 //                bar; a bar opens on who's done it, and a row there goes to the episode; Back comes back to the game; the ⋯ has Scoring;
-//                your row in Scores opens See why on that episode; only whoever runs it has Change the points; nothing that changes a
-//                number; How it works lists the show's as the same bars
+//                your row in Scores opens See why on that episode; only whoever runs it can change the points
+//                (check-scoring-change.js does), and nobody else is offered to; How it works lists the show's as the same bars
 //   the states   not started, a team of ten, a show where nothing costs points, one that's over for a seat, a long show name
 // and at every width: nothing wider than the screen, no failed request, no page error.
 //
@@ -221,9 +221,8 @@ async function change(pool, id, f) {
         await settle();
         check((await page.locator("[data-scoring-side=pays] [data-moment]").count()) === bars.length + n, `${width}: and has that many`);
       }
-      // Nothing here changes a number, and only whoever runs it has the way to.
-      check((await page.locator('button[aria-label^="Worth"], input, [role=switch], [role=radio]').count()) === 0 && !/reset|undo|save|ask alex|add your own|pick another/i.test(await page.innerText()), `${width}: nothing that changes a number`);
-      check((await page.locator("[data-change-points]").count()) === 1, `${width}: alex runs it: Change the points`);
+      // Only whoever runs it can change a number, and it says so.
+      check(/You run this game/.test(await page.innerText()) && /Tap one to change what it’s worth/.test(await page.innerText()) && (await page.locator("[data-pick-set]").count()) === 1 && (await page.locator("[data-points-save]").count()) === 0, `${width}: alex runs it, and it says so; nothing to save yet`);
 
       // See why.
       const total = async () => num(await page.locator("[data-scoring-total]").innerText());
@@ -252,7 +251,6 @@ async function change(pool, id, f) {
       await p.waitForTimeout(900);
       check(await page.locator(`[data-moment="${lineId}"]`).evaluate((e) => { const r = e.getBoundingClientRect(); return r.top > 40 && r.bottom < window.innerHeight; }), `${width}: a line opens its moment, in sight`);
       check((await page.locator(`[data-moment-open="${lineId}"] [data-did]`).count()) > 0, `${width}: on who's done it`);
-      check(!/^\s*[+−]/.test(await page.locator(`[data-moment-open="${lineId}"]`).innerText()), `${width}: the number isn't said a second time`);
       await shot("open", true);
       const goes = page.locator(`[data-moment-open="${lineId}"] [data-did]`).first();
       const to = await goes.getAttribute("data-did");
@@ -305,8 +303,8 @@ async function change(pool, id, f) {
       check(!a.odd.length && a.sum === (await total()), `${width}: and one opened has their lines`, JSON.stringify(a));
       await scoringAt(kind);
       check((await page.locator("[data-scoring-side=costs]").count()) === 0 && !/costs points/i.test(await page.innerText()), `${width}: nothing costs points: no such heading`);
-      check((await page.locator("[data-change-points]").count()) === 0 && /Only jordan can change these/i.test(await page.innerText()), `${width}: jordan runs that one, and it says so`, (await page.innerText()).slice(0, 200));
-      check(/own points/.test(await page.locator("[data-scoring-whose]").innerText()) && (await page.locator("[data-scoring-apart]").count()) === 1, `${width}: and that some aren't the show's`);
+      check((await page.locator("[data-pick-set]").count()) === 0 && /Only jordan can change these/i.test(await page.innerText()), `${width}: jordan runs that one, and it says so`, (await page.innerText()).slice(0, 200));
+      check(/No negative points/.test(await page.locator("[data-scoring-whose]").innerText()), `${width}: and that nothing takes points off there`);
       await shot("kind", true);
 
       // A long show name, on the game's page and the page's head.
@@ -336,7 +334,7 @@ async function change(pool, id, f) {
       await b.page.locator("[data-scoring] [data-moment]").first().waitFor({ timeout: 90000 });
       const t = await b.page.locator("[data-scoring]").innerText();
       check(/Episode 3\s*gave you/.test(t) && !/Episode [45]/.test(t), "sam's page is Episode 3's", t.slice(0, 200));
-      check((await b.page.locator("[data-change-points]").count()) === 0, "sam can't change the points, and isn't offered to");
+      check((await b.page.locator("[data-pick-set], [data-points-step]").count()) === 0 && /Only alex can change these/i.test(t), "sam can't change the points, and isn't offered to");
       if (out) await b.page.screenshot({ path: path.join(out, `${widths[0]}-sam.png`) });
       await b.close();
       const c = await as("casey", widths[0]);

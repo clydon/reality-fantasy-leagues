@@ -5,7 +5,8 @@
 // team's page under the call (none yet: the record now and Call the season; called: the record called, at what, and a track of the
 // games it covers; settled: the record it finished and Spot on or Off by 1), and the sheet that makes it: the record now, a stepper
 // whose figure is the season's record it makes, the games left as a track filled by the call (the call drawn, not described), one
-// call a season, Call it. Never the page's yellow on the row; the sheet's one yellow is Call it.
+// guess a season, "Guess" on the row and "That's my guess" in its sheet ("Call it" read as a telephone). Never the page's yellow on the row; the sheet's
+// one yellow is its button.
 //
 // Hide sports scores: the called record stays (made before anything happened); how it's going and how it finished wait for Show the
 // season, as the page's other records do.
@@ -60,25 +61,24 @@ export function SeasonCallRow(p: {
   const [open, setOpen] = useState(false);
   const left = p.season.filter((g) => !g.result && !g.off && (!g.at || Date.parse(g.at) > p.now));
   const record = recordOf(p.season);
-  if (p.loading) return <div data-season-call="loading" className="mt-4 h-[58px] animate-pulse rounded-[4px] bg-card" />;
+  if (p.loading) return <div data-season-call="loading" className="h-[68px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />;
   if (!p.call && !left.length) return null;
   if (!p.call) {
     return (
-      <div data-season-call="none" className="mt-4 flex items-center gap-3 border-t border-border pt-3">
-        {/* The record is the head's and the season chart's just below: the row asks the question (the check). */}
+      <div data-season-call="none" className="flex min-h-[68px] items-center gap-3 rounded-[4px] bg-card py-3 pl-3.5 pr-3">
         <span className="min-w-0 flex-1">
-          <span className="block text-row font-semibold leading-snug">Where do they finish?</span>
-          <span className="block text-detail text-muted-foreground">
-            {left.length} {left.length === 1 ? "game" : "games"} left · one call a season
+          <span className="type-row block">Where do the {p.team.short} finish?</span>
+          <span className="type-small mt-0.5 block text-muted-foreground">
+            {left.length} {left.length === 1 ? "game" : "games"} left
           </span>
         </span>
         <button
           type="button"
           data-season-call-open
           onClick={() => setOpen(true)}
-          className="nd-press inline-flex h-11 flex-none items-center rounded-[4px] px-3.5 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-4 text-row font-bold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
         >
-          Call the season
+          Guess
         </button>
         <SeasonCallSheet open={open} onOpenChange={setOpen} league={p.league} team={p.team} record={p.told ? record : null} left={left.length} />
       </div>
@@ -89,10 +89,10 @@ export function SeasonCallRow(p: {
     .filter((g) => p.call!.games.includes(g.id) && !g.off)
     .map((g) => (p.told && g.result ? g.result : "open") as "W" | "L" | "T" | "open");
   return (
-    <div data-season-call={st.settled && p.told ? "settled" : "called"} className="mt-4 border-t border-border pt-3">
+    <div data-season-call={st.settled && p.told ? "settled" : "called"} className="rounded-[4px] bg-card px-3.5 py-3">
       <div className="flex items-baseline justify-between gap-3">
         <span className="min-w-0">
-          <span className="block text-detail text-muted-foreground">{st.settled && p.told ? "You called" : "Your season call"}</span>
+          <span className="type-row block pb-1.5">You said the {p.team.short} finish</span>
           {/* Hidden: the wins called over the games left, never a record (the record it was made at is a result). */}
           <span data-season-called className="type-num text-num leading-none">{p.told ? recordWords(st.called) : `${p.call.wins} of ${st.count}`}</span>
         </span>
@@ -165,9 +165,9 @@ export function SeasonCallSheet(p: { open: boolean; onOpenChange: (o: boolean) =
         <span className="mt-5">
           <Track cells={Array.from({ length: p.left }, (_, i) => (i < wins ? "call" : "rest"))} label={`${wins} of the ${p.left} games left called as wins`} />
         </span>
-        <p className="mt-4 text-detail text-muted-foreground">One call a season. It&rsquo;s pinned once their next game starts.</p>
+        <p className="mt-4 text-detail text-muted-foreground">One guess a season. It stays once their next game starts.</p>
         <Btn tone="must" wide data-season-call-it disabled={busy} onClick={() => void save()} className="mt-4">
-          {busy ? "Calling…" : "Call it"}
+          {busy ? "Saving…" : "That's my guess"}
         </Btn>
         {failed && (
           <p role="alert" className="mt-2 text-detail font-semibold">
