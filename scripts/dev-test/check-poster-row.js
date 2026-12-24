@@ -178,11 +178,13 @@ const PARTS = {
         const [plus, word] = [b.querySelector("svg").getBoundingClientRect(), b.lastElementChild];
         // (One that isn't lit: the lit one stands a little higher.)
         const poster = row.querySelector("[data-tile]:not([aria-current]) > [data-part=body]").getBoundingClientRect();
+        const says = row.querySelector("[data-tile]:not([aria-current]) > .ch-tag").getBoundingClientRect();
+        const line = word.getBoundingClientRect();
         // How far left of its edge a thumb still has it.
         const y = face.top + 40;
         const edge = Math.max(face.left, r.left);
         const reach = Array.from({ length: 40 }, (_, k) => k).filter((k) => document.elementFromPoint(edge - 0.5 - k, y)?.closest("[data-add]")).length;
-        return { left: Math.round(face.left - r.left), seen: Math.round(Math.min(r.right, face.right) - face.left), size: [face.width, face.height].map(Math.round).join(" by "), off: Math.round((face.top - poster.top) * 10) / 10, plus: Math.round(((plus.left + plus.right) / 2 - face.left) * 10) / 10, word: Number(getComputedStyle(word).opacity), under: Math.round(word.getBoundingClientRect().top - face.bottom), reach, card: b.hasAttribute("data-card"), wide: row.clientWidth };
+        return { left: Math.round(face.left - r.left), seen: Math.round(Math.min(r.right, face.right) - face.left), size: [face.width, face.height].map(Math.round).join(" by "), off: Math.round((face.top - poster.top) * 10) / 10, plus: Math.round(((plus.left + plus.right) / 2 - face.left) * 10) / 10, word: Number(getComputedStyle(word).opacity), under: Math.round(line.top - face.bottom), line: Math.round((line.top + line.bottom - says.top - says.bottom) * 5) / 10, reach, card: b.hasAttribute("data-card"), wide: row.clientWidth };
       });
     const opens = async (x) => {
       await p.press(x);
@@ -226,7 +228,7 @@ const PARTS = {
     await p.end(1);
     await p.page.waitForTimeout(400);
     a = await add();
-    check(a.card && a.seen === 70 && a.size === "70 by 98" && Math.abs(a.off) < 0.6 && Math.abs(a.plus - 35) <= 1 && a.word === 1 && a.under >= 4 && a.wide - a.left - 70 === 16, "at the end, a card a poster's own size: the plus in its middle, its word under it", a);
+    check(a.card && a.seen === 70 && a.size === "70 by 98" && Math.abs(a.off) < 0.6 && Math.abs(a.plus - 35) <= 1 && a.word === 1 && a.under >= 4 && Math.abs(a.line) < 0.6 && a.wide - a.left - 70 === 16, "at the end, a card a poster's own size: the plus in its middle, its word under it on the line of theirs", a);
     check(a.reach <= 1, "and no wider to a thumb than it is", a);
     check(await opens(p.box.x + a.left + 50), "a tap on it opens Add a show");
     const film = await p.page.evaluate(async () => {

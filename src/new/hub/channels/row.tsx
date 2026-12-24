@@ -167,7 +167,7 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
           <span className="relative block h-[98px] overflow-hidden rounded-[4px] bg-card">
             <Poster w={finished[0]} dim={0.4} />
           </span>
-          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">Finished</span>
+          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold leading-tight text-white/80">Finished</span>
         </NavLink>
       )}
       {finished.length > 1 && (
@@ -179,7 +179,7 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
               </span>
             ))}
           </span>
-          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished shows</span>
+          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold leading-tight text-white/80">{finished.length} finished shows</span>
         </button>
       )}
       {/* The row's last card. While there's more to slide to, 28 px of it stand at the row's edge over the posters going by: it may hang 42 px past that edge, and the
@@ -189,7 +189,7 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
         <span className="grid h-[98px] place-items-center rounded-[4px] bg-[rgba(70,70,72,.72)] backdrop-blur-[14px]">
           <Plus className="ch-plus size-6" strokeWidth={2.5} aria-hidden />
         </span>
-        <span className="ch-tag ch-word mt-1.5 block font-semibold text-white/80">Add</span>
+        <span className="ch-tag ch-word mt-1.5 block font-semibold leading-tight text-white/80">Add</span>
       </button>
     </div>
   );
