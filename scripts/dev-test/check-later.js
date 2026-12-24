@@ -193,7 +193,7 @@ const shot = async (p, name) => {
         lost = false;
         if (still) await (i ? again.click() : b.p.evaluate(() => void window.dispatchEvent(new Event("online"))));
         const came = told && (await b.p.locator(x.is).first().waitFor({ timeout: 20_000 }).then(() => true, () => false));
-        say(told && /Try again/.test(words) && still && came, `${name} with no signal: "${words.replace(/s+/g, " ")}", still so tried again with none, and ${i ? "Try again" : "the signal's return"} opens it`, `told ${told}, still ${still}, came ${came}`);
+        say(told && /Try again/.test(words) && still && came, `${name} with no signal: "${words.replace(/\s+/g, " ")}", still so tried again with none, and ${i ? "Try again" : "the signal's return"} opens it`, `told ${told}, still ${still}, came ${came}`);
         await b.close();
       }
 
