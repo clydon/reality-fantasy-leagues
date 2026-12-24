@@ -63,8 +63,9 @@ test("a season's own rules: what it had, and nothing it didn't", () => {
   assert.deepEqual(blocksProblems(own), []);
   const text = JSON.stringify([own.premise, own.season, own.segments, own.twists, own.waysOut, own.customMoments.map((m) => m.label)]);
   assert.match(text, /Eight castaways start in two tribes/);
-  assert.match(text, /from the final two/);
-  assert.doesNotMatch(text, /[Jj]ourney|Exile|[Ff]ire-making|Shot in the Dark|three tribes/);
+  assert.doesNotMatch(text, /[Jj]ourney|Exile|[Ff]ire-making|Shot in the Dark|three tribes|final (two|three)|[Ee]pisode 5/, "nor when anything happens, or how many reach the end");
+  assert.deepEqual(own.season.phases.map((p) => p.starts), [{ type: "episode", n: 1 }, { type: "remaining", n: 5 }]);
+  assert.deepEqual(S.startsOf(h), { merged: 5 });
   const { data, problems } = compileRulebook(own, { aliases, reader: "research", phaseStarts: {} });
   assert.deepEqual(problems, []);
   // The same moments keep the ids every season scores by, at the same worth.
@@ -77,7 +78,8 @@ test("a season's own rules: what it had, and nothing it didn't", () => {
   // Before there were idols, and with a jury that begins later than the merge.
   const early = S.rulesFor({ ...h, idols: false, jury: { episode: 6, size: 3 }, shotInTheDark: false }, blocks);
   assert.deepEqual(blocksProblems(early), []);
-  assert.deepEqual(early.season.phases.map((p) => [p.id, p.starts.n, p.changes]), [["tribes", 1, []], ["merged", 5, ["groupsEnd"]], ["jury", 6, ["juryStarts"]]]);
+  assert.deepEqual(early.season.phases.map((p) => [p.id, p.starts.type, p.changes]), [["tribes", "episode", []], ["merged", "remaining", ["groupsEnd"]], ["jury", "announced", ["juryStarts"]]]);
+  assert.deepEqual(S.startsOf({ ...h, jury: { episode: 6, size: 3 } }), { merged: 5, jury: 6 });
   const without = compileRulebook(early, { aliases, reader: "research", phaseStarts: {} });
   assert.deepEqual(without.problems, []);
   assert.ok(!without.data.events.some((e) => /idol|advantage|votesNegated/i.test(e.id)), "nothing about idols");

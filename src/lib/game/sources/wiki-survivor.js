@@ -157,7 +157,9 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
   const wonAlone = (cells, name) => {
     const lists = cells.map((t) => namesIn(t.replace(/\[[^\]]*\]/g, ''), people, called));
     if (lists.some((n) => n.length === 1 && n[0] === name)) return 'yes';
-    return lists.some((n) => n.length > 1 && n.includes(name)) ? undefined : 'no';
+    // A cell that names somebody else is a no; one that names a side ("Yellow Team") says nothing of who was on it.
+    const side = cells.some((t, i) => !blank(t.replace(/\[[^\]]*\]|\([^)]*\)/g, '')) && !lists[i].length);
+    return side || lists.some((n) => n.length > 1 && n.includes(name)) ? undefined : 'no';
   };
   const cameAlong = (cells, name) => cells.some((t) => namesIn((/\[([^\]]*)\]/.exec(t) || [])[1] || '', people, called).includes(name));
   const named = (cells) => cells.flatMap((t) => namesIn(t, people, called));

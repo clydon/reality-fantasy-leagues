@@ -120,7 +120,7 @@ async function build(file, n, { make, photo, gaps = null }) {
   // The talk after the finale isn't an episode of the game: nobody can play it, and the last episode has to be the one it's won in.
   const reunion = new Set(s.nights.filter((x) => x.kind === "reunion").map((x) => x.n));
   f.season.episodes = f.season.episodes.filter((e) => !reunion.has(e.number));
-  f.season.rules = S.rulesFor(shape, TODAY);
+  f.season.rules = { blocks: S.rulesFor(shape, TODAY), phaseStarts: S.startsOf(shape) };
   const credits = f.cast?.credits?.length ? f.cast.credits : await make.creditsOf(f);
   const cast = S.castOf(s).map((c) => {
     const p = photo(c.name, credits);

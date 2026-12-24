@@ -225,7 +225,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
     // An old season wasn't played as the show is today: its own rules, on a season this file makes and no other.
     if (file.season.rules && added.season && show.set_up_at) {
       const own = await ensureSeasonRulebook(pool, seasonId);
-      const saved = own?.row ? await saveChain(pool, own.row.id, { blocks: file.season.rules as unknown as RulebookBlocks }) : null;
+      const saved = own?.row ? await saveChain(pool, own.row.id, { blocks: file.season.rules.blocks as unknown as RulebookBlocks, ...(file.season.rules.phaseStarts ? { phaseStarts: file.season.rules.phaseStarts } : {}) }) : null;
       if (!saved || "refused" in saved) throw new Refused((saved?.refused ?? [{ message: "there's no rulebook to say it in" }]).map((p) => `How this season was played: ${p.message}`));
       r.adds.push("How it was played that season");
     } else if (file.season.rules && !added.season) r.leaves.push("How it was played that season, as it is here");

@@ -174,7 +174,11 @@ const ADDED = [
   { id: 'searchedAnotherPlayersBag', label: "Searched another player's belongings", counted: 'eachTime', answeredBy: 'research', reliability: 'patchy', points: 0 },
 ];
 
-/** The season's own rulebook: the show's (`base`, the built-in's blocks), with what wasn't so that season taken out or said as it was. */
+/**
+ * The season's own rulebook: the show's (`base`, the built-in's blocks), with what wasn't so that season taken out or said as it was. It's read by
+ * somebody who hasn't seen the season, so nothing in it says when: a phase begins "when about 12 remain", or when the show says so, and which episode that
+ * was is `startsOf`, which the app tells nobody before they get there. Nor does it say how many reach the end, which was a surprise more than once.
+ */
 function rulesFor(shape, base) {
   const b = structuredClone(base);
   const h = shape;
@@ -183,11 +187,11 @@ function rulesFor(shape, base) {
   const merged = b.season.phases.find((p) => p.id === 'merged');
   const together = !h.jury || !h.merge || h.jury.episode === h.merge.episode;
   if (h.merge) {
-    merged.starts = { type: 'episode', n: h.merge.episode };
+    merged.starts = { type: 'remaining', n: h.merge.left };
     merged.changes = together ? ['groupsEnd', 'juryStarts'] : ['groupsEnd'];
-    merged.summary = `No tribes, with ${inWords(h.merge.left)} left. Challenges are individual.${together ? ' Everyone voted out from here sits on the jury.' : ''}`;
+    merged.summary = `No tribes. Challenges are individual.${together ? ' Everyone voted out from here sits on the jury.' : ''}`;
     if (!together) {
-      const jury = { id: 'jury', name: 'The jury', starts: { type: 'episode', n: h.jury.episode }, changes: ['juryStarts'], summary: `Everyone voted out from here sits on the jury: ${inWords(h.jury.size)} in all.` };
+      const jury = { id: 'jury', name: 'The jury', starts: { type: 'announced' }, changes: ['juryStarts'], summary: 'Everyone voted out from here sits on the jury.' };
       const i = b.season.phases.indexOf(merged);
       b.season.phases.splice(h.jury.episode > h.merge.episode ? i + 1 : i, 0, jury);
     }
@@ -195,7 +199,7 @@ function rulesFor(shape, base) {
   b.season.finale = {
     ...b.season.finale,
     finalists: h.finalists,
-    summary: `${h.fireAtFour ? 'Fire-making at the final four decides one finalist. ' : ''}The jury votes for a winner from the final ${inWords(h.finalists)}.`,
+    summary: `${h.fireAtFour ? 'Fire-making at the final four decides one finalist. ' : ''}The jury votes for a winner from those still in at the end.`,
   };
   if (!h.fireAtFour) {
     // Fire was only ever how a tie was broken, or never came up.
@@ -224,6 +228,9 @@ function rulesFor(shape, base) {
   for (const part of ['questions', 'checks', 'notes', 'sentences']) for (const k of Object.keys((b.research || {})[part] || {})) if (gone(k)) delete b.research[part][k];
   return JSON.parse(JSON.stringify(b));
 }
+
+/** Which episode each phase of `rulesFor` began in. */
+const startsOf = (h) => ({ ...(h.merge ? { merged: h.merge.episode } : {}), ...(h.jury && h.merge && h.jury.episode !== h.merge.episode ? { jury: h.jury.episode } : {}) });
 
 const same = (a, b) => a === b || (a == null && b == null) || (typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase());
 
@@ -346,4 +353,4 @@ function topOf(s, n) {
   return top;
 }
 
-module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, settle, stillIn, episodeOf, topOf, ADDED };
+module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, stillIn, episodeOf, topOf, ADDED };
