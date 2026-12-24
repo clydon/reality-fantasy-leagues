@@ -1,0 +1,371 @@
+// Dev-only: the ways in (docs/PLAN-ways-in.md), walked on phones as the people it's for: whoever started a couch, somebody left with just the game they came
+// for, somebody on the couch, somebody with no couch. It taps what they'd tap, takes a picture of each screen, and says when a guest is told anything of the
+// couch's, when something's cut short, or when the page has gone wrong. What every route answers is check-just-this-game.js's; this is what's on the screen.
+//
+//   bash .session-loop/turn.sh "Ways in: the walk" --need=1000 -- node scripts/dev-test/ways-in-walk.js --espn=<kept answers>
+//        [--from=rfl_ways_week] [--sizes=412x760,390x844] [--only=owner,guest,show,own,leave,member,alone] [--out=.ui-atlas/ways-in/walk] [--port=3174]
+//        [--root=<a folder with another commit's src and db>]   what it was before: the same screens, holding it to nothing
+//
+// The world is friend-week-world.js's couch with league-us-scenes-stranger.js's Kit on it, who came by the link to Week 16's picks and landed on the couch
+// (`--from`: a database on this machine with that in it, migrated). Each size walks a copy of its own, made here and dropped after, so nothing needs putting back.
+// The pages are page-here.js's: this checkout's source, no build. Made-up people only. It opens a browser: run it in its turn.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
+"use strict";
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { spawn } = require("child_process");
+const { Pool } = require("pg");
+
+const args = process.argv.slice(2);
+const arg = (k, d = "") => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
+const PORT = Number(arg("port", "3174"));
+const BASE = `http://127.0.0.1:${PORT}`;
+process.env.BASE = BASE;
+process.env.SIGN_IN_RETRY = "1";
+const { open } = require("./browser");
+const { setClock, clockScript } = require("./league-looks-world");
+
+const URL_OF = (db) => (process.env.AUTH_DATABASE_URL || "").replace(/\/[^/?]+(\?|$)/, `/${db}$1`);
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(URL_OF("x"))) throw new Error("ways-in-walk runs against a database on this machine only");
+const [FROM, DB] = [arg("from", "rfl_ways_week"), "rfl_ways_walk"];
+const BEFORE = !!arg("root");
+const OUT = path.resolve(arg("out", BEFORE ? ".ui-atlas/ways-in/before" : ".ui-atlas/ways-in/walk"));
+const CLOCK = path.join(OUT, "clock.json");
+/** Christmas Eve, before the night's game: Week 16 is on its way. */
+const NOW = arg("now", "2026-12-24T17:30:00-05:00");
+const NFL = "football/nfl";
+const PASS = "zt-pass-12345";
+const SIZES = arg("sizes", "412x760,390x844").split(",").map((s) => s.split("x").map(Number));
+
+let failed = 0;
+const ok = (yes, what, more = "") => {
+  if (!yes && !BEFORE) failed++;
+  console.log(`${yes ? "ok  " : BEFORE ? "was " : "FAIL"} ${what}${!yes && more ? `\n       ${more}` : ""}`);
+  return yes;
+};
+const none = (xs, what) => ok(!xs.length, what, xs.slice(0, 8).join("\n       "));
+
+let pool;
+const rows = async (sql, values) => (await pool.query(sql, values)).rows;
+
+// ---------- a phone ----------
+
+/** Anything cut short, past the edge, or too small to tap, on whatever's up. */
+const cut = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const up = [...document.querySelectorAll("[role=dialog]")].filter((d) => getComputedStyle(d).visibility !== "hidden").pop() ?? document.body;
+    if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`the page is ${document.documentElement.scrollWidth} wide`);
+    for (const e of up.querySelectorAll("*")) {
+      const r = e.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.top > innerHeight || r.bottom < 0 || getComputedStyle(e).visibility === "hidden") continue;
+      if (e.closest("[class*='overflow-x-auto'], [class*='snap-x'], [aria-hidden=true], [inert]")) continue;
+      const text = e.children.length ? "" : e.textContent.trim();
+      if (text && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1) out.push(`cut: "${text}"`);
+      if (text && (r.right > innerWidth + 1 || r.left < -1)) out.push(`past the edge: "${text}"`);
+    }
+    return [...new Set(out)];
+  });
+
+let [SIZE, SHOTS] = ["", 0];
+async function phone(who, size, { user = `zt_nd_${who}` } = {}) {
+  const { page, close } = await open({ user, pass: PASS, width: size[0], height: size[1] });
+  await page.context().addInitScript(clockScript(CLOCK));
+  page.setDefaultTimeout(30000);
+  const wrong = [];
+  page.on("pageerror", (e) => wrong.push(String(e.message ?? e).slice(0, 300)));
+  page.on("console", (m) => m.type() === "error" && !/Failed to load resource/.test(m.text()) && wrong.push(m.text().slice(0, 300)));
+  page.on("response", (r) => r.url().includes("/api/") && r.status() >= 400 && wrong.push(`${r.status()} ${r.request().method()} ${r.url().replace(BASE, "")}`));
+  const settled = async (ms = 900) => {
+    await page.waitForFunction(() => !document.querySelector("[aria-busy=true], .animate-pulse"), null, { timeout: 20000 }).catch(() => {});
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(ms);
+  };
+  const p = {
+    page,
+    who,
+    settled,
+    go: async (at) => (await page.goto(BASE + at, { waitUntil: "domcontentloaded" }), await settled()),
+    /** The screen as it is, with what doesn't fit said. */
+    shot: async (name) => {
+      await page.waitForTimeout(250);
+      const f = path.join(OUT, `${SIZE}-${String(++SHOTS).padStart(2, "0")}-${name}.png`);
+      await page.screenshot({ path: f });
+      none(await cut(page), `${who}, ${name}: nothing's cut short`);
+      return f;
+    },
+    /** The whole of the page, however long. */
+    whole: async (name) => {
+      const tall = await page.evaluate(() => ([...document.querySelectorAll("[role=dialog]")].filter((d) => getComputedStyle(d).visibility !== "hidden").pop() ?? document.documentElement).scrollHeight);
+      await page.setViewportSize({ width: size[0], height: Math.min(Math.max(tall, size[1]), 4000) });
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(OUT, `${SIZE}-${String(++SHOTS).padStart(2, "0")}-${name}.png`) });
+      await page.setViewportSize({ width: size[0], height: size[1] });
+      await page.waitForTimeout(200);
+    },
+    /** Every word there is on it, seen or not (a label for a screen reader is told to somebody too). */
+    all: () => page.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll("[aria-label], [alt], [title]")].map((e) => `${e.getAttribute("aria-label") ?? ""} ${e.getAttribute("alt") ?? ""} ${e.getAttribute("title") ?? ""}`)].join("\n")),
+    text: async (sel) => ((await page.locator(sel).count()) ? (await page.locator(sel).first().innerText()).replace(/\s+/g, " ").trim() : ""),
+    has: async (sel) => (await page.locator(sel).count()) > 0,
+    tap: (sel) => page.locator(sel).first().click(),
+    button: (name) => page.getByRole("button", { name, exact: true }).first().click(),
+    at: () => new URL(page.url()).pathname + new URL(page.url()).search,
+    close: async () => (none([...new Set(wrong)], `${who}: nothing went wrong on the pages`), await close()),
+  };
+  return p;
+}
+/** Nothing on it from this list: the couch's name, its other games. */
+const says = async (p, where, words) => {
+  const all = (await p.all()).toLowerCase();
+  return none(words.filter((w) => all.includes(w.toLowerCase())), `${p.who}, ${where}: nothing of the couch's`);
+};
+
+// ---------- the walk ----------
+
+const COUCH = "The Tuesday Couch";
+/** The couch's games on its show, and whatever else is only its people's. */
+const OTHER = [COUCH, "Couch Cup", "Lineup League", "Pool Party", "ZT Extra"];
+
+const facts = async () => {
+  const [couch] = await rows("SELECT id FROM couches WHERE name = $1", [COUCH]);
+  const [week] = await rows(
+    `SELECT l.id, ss.id AS season FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+       JOIN league_memberships m ON m.league_id = l.id JOIN "user" u ON u.id = m.user_id AND u.username = 'kit' WHERE l.couch_id = $1`,
+    [couch.id]
+  );
+  const [lineup] = await rows(
+    "SELECT l.id, ss.id AS season FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.couch_id = $1 AND l.name = 'Lineup League'",
+    [couch.id]
+  );
+  const [{ code }] = await rows("SELECT code FROM couch_invites WHERE couch_id = $1 ORDER BY created_at LIMIT 1", [couch.id]);
+  return { couch: couch.id, week, lineup, code };
+};
+const onCouch = async (F, username) => (await rows(`SELECT 1 FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $1 AND u.username = $2`, [F.couch, username])).length > 0;
+const leftWith = (F, username) => rows(`DELETE FROM couch_members WHERE couch_id = $1 AND user_id = (SELECT id FROM "user" WHERE username = $2)`, [F.couch, username]);
+
+/** To somebody's sheet, the way there is from Home: the couch's name, the couch, them. */
+async function sheetOf(p, name) {
+  await p.go("/home");
+  await p.tap("[data-hub-couch]");
+  await p.page.waitForTimeout(500);
+  if (await p.has("[data-couch-switcher]")) await p.tap("[data-couch-settings]");
+  await p.page.waitForSelector("[data-couch-details]");
+  await p.page.waitForTimeout(400);
+  await p.tap(`[data-member="${name}"]`);
+  await p.page.waitForSelector(`[data-person-sheet="${name}"]`);
+  await p.settled();
+}
+
+const STEPS = {
+  /** Alex started the couch. Kit was only ever meant to be in the week's picks. */
+  async owner(F, size) {
+    const p = await phone("alex", size);
+    await sheetOf(p, "Kit");
+    await p.shot("kits-sheet");
+    const row = "[data-row=just-this-game]";
+    if (!ok(await p.has(row), "Kit's sheet has Just this game")) return p.close();
+    await p.tap(row);
+    await p.page.waitForSelector("[data-just-this-game-ask]");
+    await p.shot("just-this-game");
+    const ask = await p.text("[data-just-this-game-ask]");
+    ok(/Kit keeps Week 16 picks And stops seeing The couch’s Chat What you all watch, and how far you are/i.test(ask) || /NFL\s*Week 16 picks/i.test(ask), "it says what he keeps and what he stops seeing", ask);
+    await p.button("Keep on the couch");
+    await p.page.waitForSelector(row);
+    ok(await onCouch(F, "kit"), "Keep on the couch: he's on it, and it's his sheet again");
+    await p.tap(row);
+    await p.tap("[data-just-this-game-go]");
+    await p.page.waitForSelector("[data-toast=done]");
+    await p.shot("just-this-game-done");
+    ok(!(await onCouch(F, "kit")), "he's off the couch");
+    await p.button("Undo");
+    await p.page.waitForFunction(() => /back on the couch/.test(document.querySelector("[data-toast]")?.textContent ?? ""));
+    ok(await onCouch(F, "kit"), "Undo: he's back on it");
+    await sheetOf(p, "Kit");
+    await p.tap(row);
+    await p.tap("[data-just-this-game-go]");
+    await p.page.waitForSelector("[data-toast=done]");
+    await p.page.waitForTimeout(400);
+    // Home behind it is drawn again without him.
+    await p.go("/home");
+    await p.tap("[data-hub-couch]");
+    await p.page.waitForTimeout(500);
+    if (await p.has("[data-couch-switcher]")) await p.tap("[data-couch-settings]");
+    await p.page.waitForSelector("[data-couch-details]");
+    ok(!(await p.has('[data-member="Kit"]')), "he isn't with the couch's people");
+    await p.shot("the-couch-without-him");
+    // The week's picks have him still, with his face.
+    await p.go(`/show/${F.week.season}/game/${F.week.id}`);
+    ok(/Kit/.test(await p.all()), "the week's picks still have him");
+    await p.whole("alexs-week-with-kit");
+    await p.close();
+  },
+
+  /** Kit, on none of anybody's couches, with one week of picks. */
+  async guest(F, size) {
+    if (!BEFORE) await leftWith(F, "kit");
+    // One pick in, the rest to make: the night he was sent it.
+    await rows(`UPDATE game_answers a SET answer = (SELECT jsonb_object_agg(k, v) FROM (SELECT k, v FROM jsonb_each(a.answer) AS x(k, v) JOIN sports_events e ON e.event_id = x.k AND e.league = $2 ORDER BY e.starts_at, k LIMIT 1) y)
+                 WHERE a.league_id = $1 AND a.player_id = (SELECT m.player_id FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = 'kit')`, [F.week.id, NFL]);
+    const p = await phone("kit", size, { user: "kit" });
+    await p.go("/home");
+    await p.shot("his-home");
+    await p.whole("his-home-whole");
+    await says(p, "Home", OTHER);
+    // What he's asked to do, tapped.
+    await p.go("/games");
+    await p.shot("his-games");
+    await says(p, "Games", OTHER);
+    await p.go(`/show/${F.week.season}/game/${F.week.id}`);
+    await p.shot("his-week");
+    await p.whole("his-week-whole");
+    await says(p, "the week's picks", OTHER);
+    const free = p.page.locator("[data-slate-pick][aria-pressed=false]").nth(3);
+    if (await free.count()) {
+      await free.click();
+      await p.page.waitForTimeout(1800);
+      ok((await p.page.locator("[data-slate-pick][aria-pressed=true]").count()) >= 2, "a tap is a pick");
+    }
+    // Its menu: he can leave, and it isn't his to send on.
+    await p.tap("[data-game-menu-open]");
+    await p.page.waitForSelector("[data-game-menu]");
+    await p.shot("his-weeks-menu");
+    ok(await p.has("[data-leave-game]"), "he can leave it");
+    ok(!(await p.has("[data-send-it]")), "and it isn't his to send on");
+    for (const tab of ["schedule", "games", "players", "chat"]) {
+      await p.go(`/league/${NFL}/${tab}`);
+      await p.shot(`nfl-${tab}`);
+      await says(p, `the NFL's ${tab}`, OTHER);
+    }
+    // The link he came by, opened again.
+    await p.go(`/join/${F.code}?game=${F.week.id}`);
+    await p.shot("the-link-again");
+    await says(p, "the link he came by", OTHER);
+    await p.go(`/join/${F.code}`);
+    await p.shot("the-couchs-link");
+    await says(p, "the couch's link", OTHER);
+    await p.go("/settings");
+    await p.shot("his-settings");
+    await says(p, "Settings", OTHER);
+    ok(!(await onCouch(F, "kit")), "after all of that he's still on no couch");
+    await p.close();
+  },
+
+  /** Sam plays the couch's three games on the show, and comes off the couch: it's his show, at his own pace, and nothing else. */
+  async show(F, size) {
+    if (!BEFORE) await leftWith(F, "zt_nd_sam");
+    const words = [COUCH, "ZT Extra", "Week 16 picks"];
+    const p = await phone("sam", size);
+    await p.go("/home");
+    await p.shot("sams-home");
+    await p.whole("sams-home-whole");
+    await says(p, "Home", words);
+    await p.go(`/show/${F.lineup.season}/tonight`);
+    await p.shot("sams-show");
+    const tabs = (await p.page.locator("nav a, [role=tablist] a, [data-tabbar] a").allInnerTexts()).map((t) => t.trim());
+    console.log(`     its tabs: ${tabs.join(", ")}`);
+    ok(!tabs.some((t) => /chat/i.test(t)), "no Chat tab");
+    await says(p, "the show", words);
+    for (const tab of ["games", "episodes", "cast", "chat"]) {
+      await p.go(`/show/${F.lineup.season}/${tab}`);
+      await p.shot(`sams-${tab}`);
+      await says(p, `the show's ${tab}`, words);
+    }
+    await p.go(`/show/${F.lineup.season}/game/${F.lineup.id}`);
+    await p.shot("sams-game");
+    await says(p, "a game of his", words);
+    ok(!(await onCouch(F, "zt_nd_sam")), "after all of that he's still on no couch");
+    await p.close();
+  },
+
+  /** Kit starts a couch of his own: its name's at the top, and the picks are still one of the things on his Home. */
+  async own(F, size) {
+    await leftWith(F, "kit");
+    const p = await phone("kit", size, { user: "kit" });
+    await p.go("/settings");
+    await p.page.evaluate(() => window.scrollTo(0, 0));
+    const start = p.page.locator("[data-row=couch], [data-row=start-couch]").first();
+    if (!(await start.count())) return ok(false, "Settings has a way to start a couch"), p.close();
+    await start.click();
+    await p.page.waitForTimeout(700);
+    await p.shot("a-couch-of-his-own");
+    await p.close();
+  },
+
+  /** Kit leaves the picks: nothing's left, and Home is somebody's with nothing yet. */
+  async leave(F, size) {
+    await leftWith(F, "kit");
+    const p = await phone("kit", size, { user: "kit" });
+    await p.go(`/show/${F.week.season}/game/${F.week.id}`);
+    await p.tap("[data-game-menu-open]");
+    await p.tap("[data-leave-game]");
+    await p.page.waitForTimeout(900);
+    await p.shot("leave-asked");
+    await says(p, "Leave", OTHER);
+    await p.close();
+  },
+};
+
+// ---------- all of it ----------
+
+const up = () =>
+  new Promise((done, no) => {
+    const early = ["fake-clock.cjs", "espn-kept.cjs"].flatMap((f) => ["--require", path.join(__dirname, f)]);
+    const kid = spawn(process.execPath, [...early, path.join(__dirname, "page-here.js"), `--port=${PORT}`, `--db=${DB}`, ...(BEFORE ? [`--root=${path.resolve(arg("root"))}`] : [])], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, PAGE_HERE: "1", GYS_CLOCK_FILE: CLOCK, GYS_ESPN_KEPT: path.resolve(arg("espn")), GYS_ESPN_ONLY: "1" },
+    });
+    let log = "";
+    const hear = (d) => {
+      log += d;
+      fs.appendFileSync(path.join(OUT, "server.log"), d);
+      if (/up: http/.test(log)) done(kid);
+    };
+    kid.stdout.on("data", hear);
+    kid.stderr.on("data", hear);
+    kid.on("exit", (code) => no(new Error(`the pages didn't come up (${code}): ${log.slice(-800)}`)));
+    setTimeout(() => no(new Error("the pages weren't up in two minutes")), 120000).unref();
+  });
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  if (!arg("espn")) throw new Error("--espn=<the folder of kept answers> (espn-kept.cjs)");
+  const only = arg("only") ? arg("only").split(",") : Object.keys(STEPS);
+  const admin = new Pool({ connectionString: URL_OF("postgres"), max: 1 });
+  let kid = null;
+  const bye = async (code) => {
+    if (kid) await new Promise((done) => (kid.once("exit", done), kid.kill(), setTimeout(done, 5000).unref()));
+    await pool?.end().catch(() => {});
+    await admin.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`).catch(() => {});
+    await admin.end().catch(() => {});
+    process.exit(code);
+  };
+  setTimeout(() => (console.log("out of time"), bye(1)), Number(arg("max-minutes", "14")) * 60000).unref();
+  try {
+    for (const size of SIZES) {
+      [SIZE, SHOTS] = [size.join("x"), 0];
+      for (const step of only) {
+        // Each its own copy, so one's changes aren't another's world. (The server's put up again with it: it keeps what it's read.)
+        if (kid) await new Promise((done) => (kid.removeAllListeners("exit"), kid.once("exit", done), kid.kill()));
+        kid = null;
+        await pool?.end();
+        await admin.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);
+        await admin.query(`CREATE DATABASE ${DB} TEMPLATE ${FROM}`);
+        pool = new Pool({ connectionString: URL_OF(DB), max: 2 });
+        pool.on("error", () => {});
+        setClock(NOW, CLOCK);
+        const F = await facts();
+        kid = await up();
+        const from = Date.now();
+        console.log(`\n--- ${step}, ${SIZE}`);
+        await STEPS[step](F, size).catch((e) => ok(false, `${step} got to its end`, String(e.stack ?? e).split("\n").slice(0, 5).join("\n       ")));
+        console.log(`    ${Math.round((Date.now() - from) / 1000)} s`);
+      }
+    }
+  } catch (e) {
+    failed++;
+    console.log(`FAIL it ran\n       ${e.stack ?? e}`);
+  }
+  console.log(`\n${failed ? `${failed} wrong` : "all right"}; pictures in ${OUT}`);
+  await bye(failed ? 1 : 0);
+})();

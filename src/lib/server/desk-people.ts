@@ -190,7 +190,7 @@ export interface DeskPerson extends PersonRow {
   stop: { since: string | null; by: string | null; byYou: boolean; why: string | null } | null;
   /**
    * Their couches, each with the games they have a seat in there: started it, on it, or only a seat there (a couch they
-   * aren't on, which a join that didn't finish can leave); games on no couch last, as one with no id.
+   * aren't on, a guest in its games: docs/PLAN-ways-in.md); games on no couch last, as one with no id.
    */
   couches: {
     id: string | null;

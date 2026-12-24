@@ -64,6 +64,8 @@ export interface SeatIn {
   alone: boolean;
   /** Their other games on the couch (Take out's "and in its other game"). */
   otherGames: number;
+  /** They play it and aren't on its couch (docs/PLAN-ways-in.md). */
+  guest?: true;
 }
 
 /** A seat nobody's signed in to. */
@@ -208,6 +210,7 @@ export async function gameSeats(user: SessionUser, leagueId: string): Promise<Ga
       role: roleOf(m.role),
       alone: m.role === "commissioner" && commissioners === 1,
       otherGames: other.get(m.id) ?? 0,
+      ...(g.couch_id && !onCouch.has(m.id) ? { guest: true as const } : {}),
     };
   });
 
