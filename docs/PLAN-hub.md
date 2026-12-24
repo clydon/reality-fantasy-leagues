@@ -411,8 +411,14 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
   show, a tap on the one you're on opens it, and a tap that stops a moving row only stops it.
 - **The row follows by itself** (`row.tsx`, `follower`) when the show changes, by a swipe of the picture (as it starts to turn), a tap, a key, or as Home opens again: its poster comes whole into the row by the shortest way, with a
   piece of the next beside it, and one that's whole already moves nothing. Never under a thumb, never back once it has been slid away; a row still running on is left to come to rest first.
-- **The gaps** are what's left when four and six tenths of a poster fill the row: 5.5 px at 360, 13 from 390 on (the page is no wider than that). So as Home opens the edge cuts the fifth poster, 42 of its 70 px in sight (28 where
-  what only the others watch begins there), and there's plainly more. With 8 px between them it had 62 and read as the end. Only a row that fits, or all but, says nothing: two or three shows beside a pile of finished ones.
+- **Add is the row's last card** (the user, 2026-12-24: "Personally the sliver, then if you scroll all the way to the right it's a full card"; it was a slab at the edge, over the posters' words too). While there's more to slide to,
+  only its left 28 px are in sight at the row's edge, over the posters going by, the plus in them. At the row's end it's a card of a poster's size, the plus in its middle and "Add" under it, as the posters have their words. Where the
+  row has nowhere to slide it's that card from the first paint, right after the last poster.
+- **How** (`row.tsx`): sticky, its right side allowed 42 px past the row's, so the browser alone slides it in and nothing runs as a thumb moves. An IntersectionObserver marks it (`data-card`) once 52 of its 70 px are in sight: the plus
+  goes over to the middle and the word comes in, 0.2 s, at once with less motion. It's 44 px to a thumb as an edge too, 16 of those over the poster beside it. Come to with Tab, or by the tour, the row goes to its end. Its fill is the
+  drawing's (white at .13) as that comes out on the page, but dark enough that the plus is 4.5 to 1 on the palest poster going by behind it.
+- **The gaps** are what's left when four posters and 32 px of a fifth fill the row up to Add's edge: 5 px at 360, 8.5 from 390 on (the page is no wider than that); under 360, three and six tenths. So as Home opens that edge cuts a
+  poster and there's plainly more.
 - **No snap.** On a copy of the row in this PC's Chrome, `proximity` brought the same flick to rest at 156 px once and at 546 the next time, sped the row up after the thumb had gone, and stopped a hard one at 312 that runs to the end
   (882) by itself. Without it the same flick comes to rest in the same place. (`mandatory` was the version before: a fling runs four frames before Chrome looks for a stop, and `scrollTo` while it runs is a tug of war.)
 - **What it costs:** nothing on the page is written as it goes, and nothing's asked of the server. In `check-hub-channels.js --only=thumb` (a thumb there and back twice, the processor slowed four times; the release before and this one in turn, six
