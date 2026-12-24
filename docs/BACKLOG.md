@@ -221,6 +221,10 @@ release, while about 19 cards were made. Two causes:
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
 
+~~**881. A link tapped in the first half second after a page is loaded goes nowhere**~~ **done** (2026-12-23, branch `after-5.5`; found on branch `talk-round`, where the entry is). Not Next's router: the page of a phone that has kept the show guards against an answer
+pushing something under the finger (kept-reads.tsx `onTap`), and it held every tap against the page as it was before the first answer (docs/PLAN-speed.md, "Nothing jumps under a thumb"). A phone that had kept nothing never had it. A tap that was meant for a link opens that link now, even
+if something else has just come in where it was.
+
 ~~**746. ESPN mends a box score minutes after a final, and we read it again a day later**~~ **done** (2026-12-23, branch `after-5.5`; Thunder at Pelicans on a made-up couch: a player's second block came in within 20 minutes of the final, so his
 draft points stood 3 low). A team game somebody plays on is read again by the first hourly job past half an hour and past an hour and a half (finals.ts `SOON_MS`), then a day later as before. A mend reaches people as one always has: the tables follow, and nobody's sent
 anything, so somebody holding the score hears nothing. The job runs GitHub's copy of the code, so it starts with the push to master, not the release. Whoever won is still told at the final, and a close one can still turn over within the two hours after.
@@ -3333,7 +3337,8 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 - **880** A slide of the thumb along the row makes the page work about twice as long on its styles as it did (0.9 s to 1.7 in the thumb drill, the processor four times slower; 19 in 20 frames in 117 to 131 ms, 82 to 105 before).
   The browser moves the row, so the row itself doesn't wait, but turn.ts's rule is that nothing may cost a frame under a thumb. A leaner version was begun and made the row jump back a show
-  (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
+  (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Looked at again on 2026-12-23 and left: the cost is the hold itself, and every way of holding less changes when the browser may
+  have the row back, which is the feel. Not before it's been felt on a real phone. Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 
