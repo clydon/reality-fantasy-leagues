@@ -177,6 +177,9 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
   const legacy = (m) => (aliases && aliases.events && aliases.events[m.id]) || m.id;
   const leagueAnswers = new Set(moments.filter((m) => m.answeredBy === 'league').map(legacy));
   const aiLooks = new Set(moments.filter((m) => m.aiFrom).map(legacy));
+  // Looked for, and recaps often leave it out: whoever gives it points should know it can go unseen. (One a person answers has no such trouble.)
+  const rarely = (m) => m.reliability === 'patchy' && m.answeredBy !== 'league' && !m.aiFrom;
+  const rare = new Set(moments.filter(rarely).map(legacy));
   const atEnd = endsWith(blocks);
   const ends = new Set(moments.filter(atEnd).map(legacy));
   const value = (id, def) => (points && Number.isFinite(points[id]) ? points[id] : pointsOf(def, ownership));
@@ -203,7 +206,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
           })
           .map((e) => ({
             id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: (names && nameOf.get(e.id)) || e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
-            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}), ...(ends.has(e.id) ? { end: true } : {}),
+            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}), ...(rare.has(e.id) ? { rare: true } : {}), ...(ends.has(e.id) ? { end: true } : {}),
           })),
       }))
       .filter((g) => g.items.length);
@@ -212,7 +215,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
   const into = (id, label, m) => {
     let g = groups.find((x) => x.id === id);
     if (!g) groups.push((g = { id, label, items: [] }));
-    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}), ...(atEnd(m) ? { end: true } : {}) });
+    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}), ...(rarely(m) ? { rare: true } : {}), ...(atEnd(m) ? { end: true } : {}) });
   };
   const segName = (id) => (list(blocks.segments).find((x) => x.id === id) || {}).name;
   const twistName = (id) => (list(blocks.twists).find((x) => x.id === id) || {}).name;
