@@ -8,7 +8,7 @@ const W = 390;
 const H = 780;
 const who = {
   riley: { name: "Riley", a: "panda", c: "#5089c9" },
-  jo: { name: "Jo", a: "owl", c: "#a76bb0" },
+  jo: { name: "Nell", a: "owl", c: "#a76bb0" },
   sam: { name: "Sam", a: "fox", c: "#8db85e" },
   dad: { name: "Dad", a: "bear", c: "#cfc8bb" },
   theo: { name: "Theo", a: "otter", c: "#f2804b" },
@@ -24,11 +24,12 @@ const team = {
   HOU: ["Texans", "03202f", "5W 9L", "68%"], PHI: ["Eagles", "004c54", "4W 10L", "32%"], GB: ["Packers", "203731", "8W 6L", "40%"], CHI: ["Bears", "0b162a", "11W 3L", "60%"],
   BUF: ["Bills", "00338d", "12W 2L", "59%"], DEN: ["Broncos", "fb4f14", "11W 3L", "41%"], LAR: ["Rams", "003594", "8W 6L", "40%"], SEA: ["Seahawks", "002244", "9W 5L", "60%"],
   LV: ["Raiders", "101010", "3W 11L", "30%"], DAL: ["Cowboys", "003594", "9W 6L", "55%"], WSH: ["Commanders", "5a1414", "7W 8L", "45%"], BAL: ["Ravens", "241773", "10W 5L", "57%"],
-  CIN: ["Bengals", "fb4f14", "9W 6L", "43%"], KC: ["Chiefs", "e31837", "10W 5L", "52%"], LAC: ["Chargers", "0080c6", "9W 6L", "48%"],
+  CIN: ["Bengals", "fb4f14", "9W 5L", "71%"], IND: ["Colts", "002c5f", "4W 10L", "29%"], KC: ["Chiefs", "e31837", "10W 5L", "52%"], LAC: ["Chargers", "0080c6", "9W 6L", "48%"],
 };
 /** src/new/sports/team-field.ts, by hand. */
 const field = (k, state = "rest") => {
   const css = `#${team[k][1]}`;
+  if (state === "ask") return `oklch(from ${css} clamp(0.36, l, 0.46) max(c, 0.075) h)`;
   if (state === "lit") return `oklch(from ${css} clamp(0.46, l, 0.6) max(c, min(0.1, calc(c * 4))) h)`;
   return `oklch(from ${css} clamp(0.22, calc(l * 0.62), 0.32) calc(c * 0.8) h)`;
 };
@@ -56,7 +57,7 @@ const Wordmark = ({ k = 1 }) => (
   </span>
 );
 const Phone = ({ id, children, bg = "bg-background" }) => (
-  <section id={id} data-shot className={`dark relative isolate overflow-hidden text-foreground ${bg}`} style={{ width: W, height: H }}>
+  <section id={id} data-shot className={`dark relative isolate overflow-hidden text-foreground ${bg}`} style={{ width: W, height: `var(--phone-h, ${H}px)` }}>
     {children}
   </section>
 );
@@ -121,14 +122,14 @@ const Names = ({ ps, side }) => (
             <Face key={p} p={p.replace("*", "")} size={18} className={p.endsWith("*") ? "outline-[1.5px] outline-offset-1 outline-white" : ""} />
           ))}
         </span>
-        <span className="truncate">{ps.map((p) => (p.endsWith("*") ? "You" : who[p].name)).join(", ")}</span>
+        <span className="truncate">{ps.length > 2 ? `${ps[0].endsWith("*") ? "You" : who[ps[0]].name} +${ps.length - 1}` : ps.map((p) => (p.endsWith("*") ? "You" : who[p].name)).join(", ")}</span>
       </>
     ) : side === "away" ? (
       <span className="text-muted-foreground">No picks yet</span>
     ) : null}
   </span>
 );
-const Game = ({ a, h, time, net, yours, away = [], home = [], band = true }) => (
+const Game = ({ a, h, time, net, yours, away = [], home = [], band = true, says = {} }) => (
   <div className="overflow-hidden rounded-[2px]" style={{ background: `linear-gradient(90deg, ${field(a, yours === a ? "lit" : "rest")} 0 40%, ${field(h, yours === h ? "lit" : "rest")} 60% 100%)` }}>
     <div className="relative grid h-14 grid-cols-2">
       {[[a, "away"], [h, "home"]].map(([k, side]) => (
@@ -137,7 +138,7 @@ const Game = ({ a, h, time, net, yours, away = [], home = [], band = true }) => 
           <span className={`flex h-full flex-col justify-center ${side === "away" ? "items-end pr-[46px]" : "items-start pl-[46px]"}`}>
             <span className="type-caption text-[19px] text-white">{team[k][0]}</span>
             <span className="type-num mt-1 whitespace-nowrap text-[12.5px] text-white">
-              {team[k][2].replace(" ", "")} · {team[k][3]}
+              {says[k] ?? `${team[k][2].replace(" ", "")} · ${team[k][3]}`}
             </span>
           </span>
         </span>
@@ -163,11 +164,11 @@ const Stadium = ({ h, fade = 0.4, pos = "50% 40%" }) => (
   </span>
 );
 const Label = ({ children }) => <p className="mb-1.5 mt-4 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{children}</p>;
-const Week = ({ n, mine, left, back = "Home", children }) => (
+const Week = ({ n, mine, left, back = "Home", go, children }) => (
   <>
     <Stadium h={128} fade={0.5} />
     <div className="flex items-center justify-between px-4 pt-4 text-row font-semibold">
-      <span className="flex items-center gap-1">
+      <span data-go={go} className="flex items-center gap-1">
         <ChevronLeft className="-ml-1 size-5" />
         {back}
       </span>
@@ -228,7 +229,7 @@ const SendAfter = ({ id = "send-after", on = false }) => (
       <div data-go={on ? "send-after" : "send-on"} className="mt-3 flex min-h-[76px] items-center gap-3 rounded-[4px] bg-background px-3.5 py-3">
         <span className="min-w-0 flex-1">
           <b className="type-head block">Invite to the couch too?</b>
-          <span className="mt-0.5 block text-body-small text-muted-foreground">{on ? "Yes, onto The Sunday Couch" : "No, just these picks"}</span>
+          <span className="mt-0.5 block text-body-small text-muted-foreground">{on ? "Yes, onto The Sunday Couch" : "No, just the weekly picks"}</span>
         </span>
         <Switch on={on} />
       </div>
@@ -260,9 +261,9 @@ const LinkToday = () => (
         <span className="type-num grid size-[30px] place-items-center rounded-[3px] text-body text-[#0b0e15]" style={{ background: who.riley.c }}>
           R
         </span>
-        Riley, Jo and 1 more are playing
+        Riley, Nell and 1 more are playing
       </p>
-      <Btn tone="must" className="mt-5">
+      <Btn tone="must" className="mt-5" go="home-today">
         Play it
       </Btn>
       <p className="mt-3 text-center text-detail text-muted-foreground">
@@ -273,11 +274,11 @@ const LinkToday = () => (
   </Phone>
 );
 const Half = ({ k, side, yours, lost, go }) => (
-  <span data-go={go} className="relative block h-full" style={{ background: field(k, yours ? "lit" : "rest"), clipPath: side === "away" ? "polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)" : "polygon(22px 0,100% 0,100% 100%,0 100%)", marginLeft: side === "home" ? -20 : 0, opacity: lost ? 0.55 : 1 }}>
+  <span data-go={go} className="relative block h-full" style={{ background: field(k, yours ? "lit" : lost ? "rest" : "ask"), clipPath: side === "away" ? "polygon(0 0,100% 0,calc(100% - 22px) 100%,0 100%)" : "polygon(22px 0,100% 0,100% 100%,0 100%)", marginLeft: side === "home" ? -20 : 0, opacity: lost ? 0.55 : 1 }}>
     {yours && <span className="absolute inset-x-0 top-0 h-[3px] bg-white" />}
-    {yours && <span className="type-label absolute right-0 top-[3px] bg-[rgba(6,8,12,.72)] px-2.5 py-1 text-[11px]">Your pick</span>}
+    {yours && <span className={`type-label absolute top-[3px] bg-[rgba(6,8,12,.72)] px-2.5 py-1 text-[11px] ${side === "away" ? "left-0" : "right-0"}`}>Your pick</span>}
     <span className={`absolute bottom-4 ${side === "away" ? "left-3.5" : "right-3.5 text-right"}`}>
-      <b className="type-caption block text-[31px] text-white">{team[k][0]}</b>
+      <b className="type-caption block text-[34px] text-white">{team[k][0]}</b>
       <span className="mt-1 block text-detail font-semibold text-white/75">{team[k][2]}</span>
     </span>
   </span>
@@ -293,13 +294,13 @@ const LinkPage = ({ picked }) => (
       <h1 className="type-title mt-2 text-[52px]">Week 16 picks</h1>
       <p className="mt-3.5 flex items-center gap-2.5 text-body-small font-semibold text-foreground/85">
         <Stack ps={["riley", "jo", "sam"]} size={28} />
-        Riley, Jo and Sam are playing
+        Riley, Nell and Sam are playing
       </p>
     </div>
     <h2 className="px-4 pt-7 text-[24px] font-extrabold leading-tight tracking-[-0.01em]">Who wins tonight?</h2>
     <div className="relative mt-3 grid h-[176px] grid-cols-2">
-      <Half k="HOU" side="away" lost={!!picked} go="name-after" />
-      <Half k="PHI" side="home" yours={!!picked} go="name-after" />
+      <Half k="HOU" side="away" yours={picked === "HOU"} lost={picked === "PHI"} go="name-after-hou" />
+      <Half k="PHI" side="home" yours={picked === "PHI"} lost={picked === "HOU"} go="name-after" />
       <span className="absolute left-1/2 top-[34px] flex h-[56px] w-[104px] -translate-x-1/2 flex-col items-center justify-center bg-background shadow-plate [clip-path:polygon(12px_0,100%_0,calc(100%-12px)_100%,0_100%)]">
         <b className="type-num text-num">8:15 PM</b>
         <span className="text-badge font-semibold text-muted-foreground">Prime Video</span>
@@ -310,7 +311,10 @@ const LinkPage = ({ picked }) => (
       <div className="flex flex-col gap-1.5">
         <Game a="GB" h="CHI" time="1 PM" net="Netflix" band={false} />
         <Game a="BUF" h="DEN" time="4:30 PM" net="Netflix" band={false} />
+        <Game a="LAR" h="SEA" time="8:15 PM" net="Fox" band={false} />
       </div>
+      <Label>Then Saturday</Label>
+      <Game a="CIN" h="IND" time="4:30 PM" net="NFL Net" band={false} />
     </div>
   </>
 );
@@ -319,9 +323,9 @@ const LinkAfter = () => (
     <LinkPage />
   </Phone>
 );
-const NameAfter = () => (
-  <Phone id="name-after">
-    <LinkPage picked />
+const NameAfter = ({ pick = "PHI", x = "" }) => (
+  <Phone id={`name-after${x}`}>
+    <LinkPage picked={pick} />
     <Sheet title="Who are you?">
       <div className="flex items-end gap-3">
         <span className="relative">
@@ -338,7 +342,7 @@ const NameAfter = () => (
           </span>
         </span>
       </div>
-      <Btn tone="must" className="mt-5 h-14 text-body" go="in-after">
+      <Btn tone="must" className="mt-5 h-14 text-body" go={`in-after${x}`}>
         That&rsquo;s me
       </Btn>
       <p className="mt-3.5 text-center text-body-small text-muted-foreground">
@@ -347,12 +351,12 @@ const NameAfter = () => (
     </Sheet>
   </Phone>
 );
-const InAfter = () => (
-  <Phone id="in-after">
-    <Week n={16} mine="1" left={<>of 16 picked · <b className="text-foreground">the next locks tomorrow, 1 PM</b></>}>
+const InAfter = ({ pick = "PHI", x = "" }) => (
+  <Phone id={`in-after${x}`}>
+    <Week n={16} mine="1" go={`home-day1${x}`} left={<>of 16 picked · <b className="text-foreground">the next locks tomorrow, 1 PM</b></>}>
       <div className="px-4">
         <Label>Today</Label>
-        <Game a="HOU" h="PHI" time="8:15 PM" net="Prime Video" yours="PHI" away={["riley", "jo"]} home={["dad*", "sam"]} />
+        <Game a="HOU" h="PHI" time="8:15 PM" net="Prime Video" yours={pick} away={pick === "HOU" ? ["dad*", "riley", "jo"] : ["riley", "jo"]} home={pick === "HOU" ? ["sam"] : ["dad*", "sam"]} />
         <Label>Tomorrow</Label>
         <div className="flex flex-col gap-2">
           <Game a="GB" h="CHI" time="1 PM" net="Netflix" away={["jo"]} home={["riley", "sam"]} />
@@ -375,7 +379,7 @@ const Strip = ({ a, h, time, yours, dim = 0 }) => (
         style={{ background: field(k, yours === k ? "lit" : "rest"), justifyContent: side === "away" ? "flex-start" : "flex-end", clipPath: side === "away" ? "polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%)" : "polygon(16px 0,100% 0,100% 100%,0 100%)", marginLeft: side === "home" ? -16 : 0 }}
       >
         {yours === k && <span className="absolute inset-x-0 top-0 h-[3px] bg-white" />}
-        <b className="type-caption text-[24px] text-white">{team[k][0]}</b>
+        <b className={`type-caption text-white ${team[k][0].length > 9 ? "text-[20px]" : "text-[24px]"}`}>{team[k][0]}</b>
       </span>
     ))}
     <span className="absolute left-1/2 top-1/2 flex h-7 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap rounded-[3px] bg-[rgba(6,8,12,.78)] px-2.5 text-body-small font-bold text-white">{time}</span>
@@ -404,8 +408,8 @@ const HomeTop = ({ me, couch, games }) => (
     </span>
   </header>
 );
-const Bar = ({ title, line }) => (
-  <span className="relative isolate flex h-[70px] items-center gap-3 px-4 text-chyron-foreground">
+const Bar = ({ title, line, go }) => (
+  <span data-go={go} className="relative isolate flex h-[70px] items-center gap-3 px-4 text-chyron-foreground">
     <span className="absolute inset-0 -z-10 bg-chyron [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
     <span className="min-w-0 flex-1">
       <b className="type-caption block text-[26px]">{title}</b>
@@ -438,7 +442,7 @@ const AddTile = () => (
     <span className="grid h-[98px] place-items-center rounded-[4px] bg-white/[.13]">
       <Plus className="size-6" strokeWidth={2.5} />
     </span>
-    <span className="mt-1.5 block text-[12px] font-semibold text-white/80">Add</span>
+    <span className="mt-1.5 block text-[12px] font-semibold leading-tight text-white/80">Add</span>
   </span>
 );
 const NFL = "#2a5aa0";
@@ -482,7 +486,7 @@ const HomeToday = () => (
     <div className="px-4 pt-3">
       <Bar title="Make your picks" line="Week 16, by 8:15 PM tonight" />
     </div>
-    <Fifth left={<Stack ps={["riley", "jo"]} size={36} round />} b="Riley and Jo follow it too" s="4 of you on the couch" />
+    <Fifth left={<Stack ps={["riley", "jo"]} size={36} round />} b="Riley and Nell follow it too" s="4 of you on the couch" />
     <div className="flex gap-2 px-4 pt-4">
       <Tile name="NFL" tag="Tonight" on bg={NFL} />
       <Tile img="survivor" name={"Survivor\n51"} tag="13 episodes" faces={["riley", "jo"]} pos="62% 50%" />
@@ -492,23 +496,23 @@ const HomeToday = () => (
     </div>
   </Phone>
 );
-const HomeDay1 = () => (
-  <Phone id="home-day1" bg="bg-[#06080c]">
+const HomeDay1 = ({ pick = "PHI", x = "" }) => (
+  <Phone id={`home-day1${x}`} bg="bg-[#06080c]">
     <HomeBack />
     <HomeTop me="dad" />
     <div className="px-4 pt-[92px]">
-      <h1 className="type-title whitespace-nowrap text-[62px]">Week 16 picks</h1>
+      <h1 className="type-title whitespace-nowrap text-[60px]">Week 16 picks</h1>
     </div>
     <div className="mt-6 flex flex-col gap-1">
-      <Strip a="HOU" h="PHI" time="8:15 PM" yours="PHI" />
+      <Strip a="HOU" h="PHI" time="8:15 PM" yours={pick} />
       <Strip a="GB" h="CHI" time="Fri 1 PM" dim={0.2} />
       <Strip a="BUF" h="DEN" time="Fri 4:30 PM" dim={0.45} />
     </div>
-    <Says b="You said Eagles tonight" s="15 more to pick" />
+    <Says b={`You said ${team[pick][0]} tonight`} s="15 more to pick" />
     <div className="px-4 pt-3">
-      <Bar title="Make your picks" line="The next one locks Friday, 1 PM" />
+      <Bar title="Make your picks" line="The next one locks Friday, 1 PM" go="ask-riley" />
     </div>
-    <Fifth left={<Stack ps={["riley", "jo", "sam"]} size={36} round />} b="Riley, Jo and Sam are in it" s="4 of you playing" />
+    <Fifth left={<Stack ps={["riley", "jo", "sam"]} size={36} round />} b="Riley, Nell and Sam are in it" s="4 of you playing" />
     <div className="flex gap-2 px-4 pt-4">
       <Tile name="NFL" tag="Tonight" on bg={NFL} />
       <AddTile />
@@ -520,14 +524,14 @@ const HomeNext = () => (
     <HomeBack />
     <HomeTop me="dad" />
     <div className="px-4 pt-[92px]">
-      <h1 className="type-title whitespace-nowrap text-[62px]">Week 17 picks</h1>
+      <h1 className="type-title whitespace-nowrap text-[60px]">Week 17 picks</h1>
     </div>
     <div className="mt-6 flex flex-col gap-1">
       <Strip a="DAL" h="WSH" time="Thu 8:15 PM" />
       <Strip a="BAL" h="CIN" time="Sun 1 PM" dim={0.2} />
       <Strip a="KC" h="LAC" time="Sun 4:25 PM" dim={0.45} />
     </div>
-    <Says b="11 of 16 last week" s="1st of 4, one ahead of Riley" />
+    <Says b="11 of 16 last week" s="1st of 5, one ahead of Riley" />
     <div className="px-4 pt-3">
       <Bar title="Make your picks" line="Week 17, by 8:15 PM Thursday" />
     </div>
@@ -585,7 +589,7 @@ const LouSheet = () => (
         </span>
       </div>
       <div className="mt-3 rounded-[4px] bg-background">
-        <Row icon={Gamepad2} title="Just this game" line="Keeps the picks, and comes off the couch" />
+        <Row icon={Gamepad2} title="Just this game" line="Keeps the picks, and comes off the couch" go="lou-ask" />
       </div>
       <p className="mt-4 text-detail leading-snug text-muted-foreground">Only what Lou shares. A show watched privately never shows here.</p>
     </Sheet>
@@ -595,7 +599,6 @@ const Gone = ({ icon: I, children }) => (
   <li className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 text-row first:border-t-0">
     <I className="size-5 flex-none text-muted-foreground" />
     <span className="flex-1">{children}</span>
-    <X className="size-[18px] flex-none text-muted-foreground" strokeWidth={2.75} />
   </li>
 );
 const LouAsk = () => (
@@ -606,7 +609,6 @@ const LouAsk = () => (
       <div className="flex min-h-[56px] items-center gap-3 rounded-[4px] bg-background px-3.5">
         <NflTile w={44} h={32} px={15} />
         <b className="type-row flex-1">The weekly picks</b>
-        <Check className="size-5 text-good" strokeWidth={3} />
       </div>
       <p className="type-head mb-2 mt-5">And stops seeing</p>
       <ul className="rounded-[4px] bg-background">
@@ -615,10 +617,10 @@ const LouAsk = () => (
         <Gone icon={Gamepad2}>Your 6 other games</Gone>
       </ul>
       <div className="mt-5 grid grid-cols-2 gap-2.5">
-        <Btn className="h-[50px]">Leave it</Btn>
+        <Btn className="h-[50px] whitespace-nowrap px-2">Keep on the couch</Btn>
         <Btn className="h-[50px]">Just this game</Btn>
       </div>
-      <p className="mt-3 text-center text-body-small text-muted-foreground">Nobody&rsquo;s sent a message about it.</p>
+      <p className="mt-3 text-center text-body-small text-muted-foreground">Nobody gets a message about it.</p>
     </Sheet>
   </Phone>
 );
@@ -680,10 +682,10 @@ const TabBar = ({ on, tabs }) => (
 );
 const Table = ({ me }) => (
   <div className="mx-4 mt-5 overflow-hidden rounded-[4px] bg-card">
-    <Standing n={1} p="riley" you={me === "riley"} pts="22" ep={me === "riley" ? "" : "on Episode 6"} />
-    <Standing n={2} p="jo" pts="21" ep="on Episode 5" />
-    <Standing n={3} p="theo" you={me === "theo"} pts="18" ep={me === "theo" ? "" : "on Episode 5"} />
-    <Standing n={4} p="sam" pts="16.5" ep="on Episode 5" />
+    <Standing n={1} p="riley" you={me === "riley"} pts={me === "riley" ? "26.5" : "22"} ep={me === "riley" ? "" : "on Episode 7"} />
+    <Standing n={2} p="jo" pts="21" ep="on Episode 6" />
+    <Standing n={3} p="theo" you={me === "theo"} pts="18" ep={me === "theo" ? "" : "on Episode 6"} />
+    <Standing n={4} p="sam" pts="16.5" ep="on Episode 6" />
   </div>
 );
 const TheoGame = () => (
@@ -761,7 +763,8 @@ const AskRiley = () => (
       <Place n={1} p="dad" right={11} />
       <Place n={2} p="riley" right={10} you />
       <Place n={3} p="jo" right={9} />
-      <Place n={4} p="sam" right={7} />
+      <Place n={4} p="lou" right={8} />
+      <Place n={5} p="sam" right={7} />
     </div>
     <div className="mx-4 mt-5 rounded-[4px] bg-card p-4">
       <span className="flex items-center gap-2">
@@ -771,14 +774,14 @@ const AskRiley = () => (
         <Empty />
       </span>
       <p className="mt-4 text-[22px] font-extrabold leading-[1.15] tracking-[-0.01em]">
-        Dad picked all 16.
+        Dad made every pick.
         <br />
         Invite him to the couch?
       </p>
       <Btn tone="must" className="mt-4" go="dad-seat">
         Invite him
       </Btn>
-      <p className="type-row pt-4 text-center text-muted-foreground">Not now</p>
+      <p data-go="home-next" className="type-row pt-4 text-center text-muted-foreground">Just the picks</p>
     </div>
   </Phone>
 );
@@ -797,17 +800,17 @@ const DadSeat = () => (
         </span>
       </span>
       <p className="mt-5 text-[20px] font-bold">The Sunday Couch</p>
-      <p className="mt-0.5 text-row text-white/85">What they&rsquo;re watching</p>
+      <p className="mt-0.5 text-row text-white/85">What they&rsquo;re watching. They&rsquo;d see yours too.</p>
       <span className="mt-3 flex gap-2">
         <Tile img="survivor" name={"Survivor\n51"} on pos="62% 50%" />
         <Tile img="below-deck" name={"Below\nDeck"} on pos="30% 50%" />
         <Tile img="challenge" name={"The\nChallenge"} on pos="60% 40%" />
         <Tile img="traitors" name={"The\nTraitors"} on />
       </span>
-      <Btn tone="must" className="mt-7 h-14 text-body">
+      <Btn tone="must" className="mt-7 h-14 text-body" go="home-today">
         Join them
       </Btn>
-      <p className="type-row pt-4 text-center text-white/85">Just the picks, thanks</p>
+      <p data-go="home-next" className="type-row pt-4 text-center text-white/85">Just the picks, thanks</p>
     </div>
   </Phone>
 );
@@ -876,16 +879,16 @@ const WaParty = () => (
         Throw a party
       </span>
     </div>
-    <Chips items={[["Week 16 picks", "2nd", true], ["Betting pool", "1st"], ["Questions", "At kickoff"]]} />
+    <Chips items={[["Week 17 picks", "2nd", true], ["Betting pool", "1st"], ["Questions", "At kickoff"]]} />
     <div className="mx-4 mt-2 rounded-[3px] bg-card p-3">
-      <Game a="DEN" h="LV" time="4:25" net="CBS" yours="DEN" away={["riley*", "jo"]} home={["sam"]} />
+      <Game a="DEN" h="LV" time="4:25" net="CBS" yours="DEN" away={["riley*", "jo"]} home={["dad", "sam", "lou"]} says={{ DEN: "12W3L · 78%", LV: "3W12L · 22%" }} />
     </div>
     <div className="pt-5">
       <Rule>Before the game</Rule>
     </div>
     <div className="flex flex-col gap-4 px-4 pt-4">
-      <Line p="jo" t="Mo and Bea want in on this one" />
-      <Line p="sam" t="Gran too. She’s never used the app" />
+      <Line p="jo" t="Mo, Bea and Kit want in on this one" />
+      <Line p="sam" t="Gran and Ivy too. They’re new to it" />
       <Line p="riley" t="Hang on, I’ll throw a party" />
     </div>
     <Say>Say something</Say>
@@ -930,7 +933,7 @@ const PartyLobby = () => (
       Go to gameyourshow.com/play and enter
       <Eye className="size-5" />
     </p>
-    <b className="type-score block px-3.5 text-[100px] tracking-[.02em]" style={{ lineHeight: 0.92 }}>
+    <b className="type-score block px-3.5 text-[84px] tracking-[.02em]" style={{ lineHeight: 1.02 }}>
       KQRM
     </b>
     <div className="mt-2 flex gap-1.5 px-4">
@@ -942,20 +945,20 @@ const PartyLobby = () => (
         <b className="type-num text-[26px]">8</b>here
         <ChevronDown className="size-4 self-center" />
       </span>
-      <span className="text-body-small font-semibold text-white/85">Jo and Sam came with you</span>
+      <span className="text-body-small font-semibold text-white/85">Nell and Sam came with you</span>
     </p>
-    <div className="relative mt-2 h-[182px]">
-      <Pet p="riley" x={18} y={92} you />
-      <Pet p="jo" x={91} y={92} />
-      <Pet p="sam" x={164} y={92} />
-      <Pet p="mo" x={237} y={92} />
-      <Pet p="gran" x={310} y={92} />
-      <Pet p="bea" x={91} y={30} name={false} />
-      <Pet p="kit" x={164} y={30} name={false} />
-      <Pet p="ivy" x={310} y={30} name={false} />
-      <span className="absolute left-[176px] top-[-14px] z-[2] flex items-center gap-2 whitespace-nowrap rounded-[3px] bg-plate px-2 py-1.5 text-body-small font-bold">
+    <div className="relative mt-2 h-[214px]">
+      <Pet p="riley" x={16} y={118} you />
+      <Pet p="jo" x={90} y={118} />
+      <Pet p="sam" x={164} y={118} />
+      <Pet p="mo" x={238} y={118} />
+      <Pet p="gran" x={312} y={118} />
+      <Pet p="bea" x={90} y={56} name={false} />
+      <Pet p="kit" x={164} y={56} name={false} />
+      <Pet p="ivy" x={312} y={56} name={false} />
+      <span className="absolute right-4 top-[14px] z-[2] flex items-center gap-2 whitespace-nowrap rounded-[3px] bg-plate px-2 py-1.5 text-body-small font-bold">
         <Face p="gran" size={20} />
-        Who&rsquo;s on my head
+        I&rsquo;m in!
       </span>
     </div>
     <div className="mx-3 bg-[#0b1018]">
@@ -982,6 +985,7 @@ const PartyLobby = () => (
         <ChevronRight className="absolute right-5 size-7" strokeWidth={2.75} />
       </span>
     </div>
+    <div className="absolute inset-x-4 bottom-3 flex h-12 items-center rounded-full bg-[#06080c]/65 pl-4 text-body text-white/80 outline-1 -outline-offset-1 outline-white/45">Say something to all 8</div>
   </Phone>
 );
 const Coin = ({ n, c, on }) => (
@@ -1043,7 +1047,7 @@ const Asked = ({ id, me, chips, say }) => (
       </div>
     </div>
     <div className="flex flex-col gap-3.5 px-4 pt-5">{say}</div>
-    <Say>Say something</Say>
+    <Say>Say something to all 8</Say>
   </Phone>
 );
 const talk = (
@@ -1052,13 +1056,16 @@ const talk = (
     <Line p="jo" t="We are, Gran" />
   </>
 );
-const AskCouch = () => <Asked id="ask-couch" me="jo" say={talk} chips={<Chips items={[["Week 16 picks", "2nd"], ["Betting pool", "1st"], ["This party", "200", true]]} />} />;
+const AskCouch = () => <Asked id="ask-couch" me="jo" say={talk} chips={<Chips items={[["Week 17 picks", "3rd"], ["Betting pool", "2nd"], ["This party", "200", true]]} />} />;
 const AskGuest = () => <Asked id="ask-guest" me="mo" say={talk} chips={null} />;
 
+/** The same, had he said Texans: only for the page to tap through. */
+const HOU = { pick: "HOU", x: "-hou" };
+export const OTHERS = [() => <NameAfter {...HOU} />, () => <InAfter {...HOU} />, () => <HomeDay1 {...HOU} />];
 export const SCREENS = [SendToday, SendAfter, SendOn, LinkToday, LinkAfter, NameAfter, InAfter, HomeToday, HomeDay1, HomeNext, LouSheet, LouAsk, TheoGame, TheoSeen, AskRiley, DadSeat, WaParty, PartyLobby, AskCouch, AskGuest];
 export const All = () => (
   <main className="flex flex-wrap gap-6 p-6">
-    {SCREENS.map((S, i) => (
+    {[...SCREENS, ...OTHERS].map((S, i) => (
       <S key={i} />
     ))}
   </main>

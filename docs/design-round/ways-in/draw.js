@@ -3,7 +3,8 @@
 // with its pictures beside it, to publish. No server and none of the app's code: the app's own styles, made-up people. A one-off for this round.
 //
 //   node docs/design-round/ways-in/draw.js build               .ui-atlas/ways-in/{frames.html,frames.css,art,cast,faces}
-//   node docs/design-round/ways-in/draw.js shots [--only=a,b]  .ui-atlas/ways-in/shots/<id>.png, and what's cut off or too wide
+//   node docs/design-round/ways-in/draw.js shots [--only=a,b]  .ui-atlas/ways-in/shots/<id>.png, and what's cut off or too wide; then page, and a look at it:
+//                                                              look/ has the story at 390 and at 1280, and the screens tapped through, every door
 //   node docs/design-round/ways-in/draw.js page                .ui-atlas/ways-in/page/: story.html as index.html, its pictures, and the screens to tap through
 //
 // The pictures of shows, a stadium and a football field come from other sessions' folders (never committed); one that isn't there is a grey box.
@@ -33,12 +34,12 @@ async function build() {
   const js = path.join(out, "screens.cjs");
   await esbuild.build({ entryPoints: [path.join(__dirname, "screens.jsx")], bundle: true, platform: "node", format: "cjs", outfile: js, jsx: "automatic", external: ["react", "react/jsx-runtime", "lucide-react"], logLevel: "error" });
   delete require.cache[js];
-  const { All, SCREENS } = require(js);
+  const { All, SCREENS, OTHERS } = require(js);
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
   const html = renderToStaticMarkup(React.createElement(All));
   fs.writeFileSync(path.join(out, "frames.html"), `<!doctype html><html class="dark"><head><meta charset="utf-8"><title>Ways in</title>${FONTS}<link rel="stylesheet" href="frames.css"></head><body>${html}</body></html>`);
-  fs.writeFileSync(path.join(out, "screens.json"), JSON.stringify(SCREENS.map((S) => renderToStaticMarkup(React.createElement(S)))));
+  fs.writeFileSync(path.join(out, "screens.json"), JSON.stringify([...SCREENS, ...OTHERS].map((S) => renderToStaticMarkup(React.createElement(S)))));
   // The app's own styles, only what the screens use.
   const postcss = require("postcss");
   const tailwind = require("@tailwindcss/postcss");
@@ -57,7 +58,13 @@ async function build() {
   }
   // A real play's field, off a picture of a room as it's built (rfl-calls, night-ask at 390).
   const room = "C:/Users/conor/rfl-calls/.ui-atlas/rooms-shots/after/night-ask-390x844.png";
-  if (fs.existsSync(room)) await sharp(room).extract({ left: 0, top: 336, width: 780, height: 278 }).webp({ quality: 88 }).toFile(path.join(out, "art", "field.webp"));
+  if (fs.existsSync(room)) {
+    const field = await sharp(room).extract({ left: 0, top: 336, width: 780, height: 272 }).png().toBuffer();
+    // The player's name comes out of it (nobody real is named), and his team's mark moves over to the words.
+    const mark = await sharp(field).extract({ left: 433, top: 36, width: 58, height: 34 }).png().toBuffer();
+    const blank = { create: { width: 182, height: 36, channels: 3, background: { r: 10, g: 10, b: 15 } } };
+    await sharp(field).composite([{ input: blank, left: 430, top: 35 }, { input: mark, left: 548, top: 36 }]).webp({ quality: 88 }).toFile(path.join(out, "art", "field.webp"));
+  }
   console.log(`${SCREENS.length} screens, ${Math.round(fs.statSync(path.join(out, "frames.css")).size / 1024)} KB of styles`);
 }
 
@@ -90,13 +97,62 @@ async function shots() {
       await b.page.locator(`#${id}`).screenshot({ path: path.join(out, "shots", `${id}.png`) });
       console.log(`${id}${bad.length ? `  ${bad.slice(0, 5).join(" | ")}` : ""}`);
     }
+    await page();
+    await look(b, pathToFileURL);
   } finally {
     await b.close();
   }
 }
 
-/** The screens with something to tap in them, one at a time: Dad's way in, sending it, and a party. */
-const TRY = ["send-after", "send-on", "link-today", "link-after", "name-after", "in-after", "home-day1", "home-next", "ask-riley", "dad-seat", "wa-party", "party-lobby", "ask-couch", "ask-guest"];
+/** The page as it'll be read, and every door in the one to tap through opened. */
+async function look(b, pathToFileURL) {
+  const to = path.join(out, "look");
+  fs.rmSync(to, { recursive: true, force: true });
+  fs.mkdirSync(to, { recursive: true });
+  const at = (f) => pathToFileURL(path.join(out, "page", f)).href;
+  const wide = async (say) => {
+    const w = await b.page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (w > 1) console.log(`${say}: ${w}px too wide`);
+  };
+  for (const width of [390, 1280]) {
+    await b.page.setViewportSize({ width, height: 844 });
+    await b.page.goto(at("index.html"), { waitUntil: "load" });
+    await b.page.evaluate(async () => {
+      for (const i of document.images) i.loading = "eager";
+      await document.fonts.ready;
+      await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+    });
+    await b.page.waitForTimeout(400);
+    await wide(`story ${width}`);
+    await b.page.screenshot({ path: path.join(to, `story-${width}.png`), fullPage: true });
+    const gone = await b.page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.getAttribute("src")));
+    if (gone.length) console.log(`story ${width}: no picture ${gone.join(", ")}`);
+  }
+  for (const [w, h] of [[390, 660], [360, 560]]) {
+    await b.page.setViewportSize({ width: w, height: h });
+    await b.page.goto(at("try.html"), { waitUntil: "load" });
+    await b.page.evaluate(() => document.fonts.ready);
+    const walked = [];
+    const walk = async (way, doors) => {
+      await b.page.locator(`[data-way=${way}]`).click();
+      for (const [k, d] of doors.entries()) {
+        await b.page.locator(`[data-shot].on [data-go="${d}"], [data-shot].on[data-go="${d}"]`).first().click({ timeout: 4000 });
+        const on = await b.page.locator("[data-shot].on").getAttribute("id");
+        walked.push(on);
+        if (on !== d) console.log(`try ${w}: ${d} went to ${on}`);
+        await b.page.waitForTimeout(150);
+        await wide(`try ${w}, ${d}`);
+        await b.page.screenshot({ path: path.join(to, `try-${w}-${way}-${k + 1}-${d}.png`) });
+      }
+    };
+    await walk("picks", ["send-on", "send-after", "link-after", "name-after-hou", "in-after-hou", "home-day1-hou", "ask-riley", "dad-seat", "home-next"]);
+    await walk("party", ["party-lobby", "ask-couch", "ask-guest"]);
+    console.log(`try ${w}x${h}: ${walked.length} doors`);
+  }
+}
+
+/** The screens the page to tap through has (try.html): Dad's way in, sending it, and a party. */
+const TRY = ["send-after", "send-on", "link-today", "link-after", "name-after", "name-after-hou", "in-after", "in-after-hou", "home-day1", "home-day1-hou", "home-today", "home-next", "ask-riley", "dad-seat", "wa-party", "party-lobby", "ask-couch", "ask-guest"];
 
 async function page() {
   const sharp = require("sharp");
@@ -112,7 +168,11 @@ async function page() {
   };
   keep("index.html", story);
   for (const id of new Set([...story.matchAll(/shots\/([\w-]+)\.webp/g)].map((m) => m[1]))) keep(`shots/${id}.webp`, await sharp(path.join(out, "shots", `${id}.png`)).webp({ quality: 82 }).toBuffer());
-  for (const f of new Set([...story.matchAll(/(?:art|faces)\/[\w-]+\.(?:webp|svg)/g)].map((m) => m[0]))) keep(f, fs.readFileSync(path.join(out, f)));
+  const screens = JSON.parse(fs.readFileSync(path.join(out, "screens.json"), "utf8")).filter((s) => TRY.some((id) => s.includes(`id="${id}"`)));
+  const live = fs.readFileSync(path.join(__dirname, "try.html"), "utf8").replace("<!--SCREENS-->", screens.join("\n"));
+  keep("try.html", live);
+  keep("frames.css", (await require("esbuild").transform(fs.readFileSync(path.join(out, "frames.css"), "utf8"), { loader: "css", minify: true })).code);
+  for (const f of new Set([...`${story}${live}`.matchAll(/(?:art|faces|cast)\/[\w-]+\.(?:webp|svg)/g)].map((m) => m[0]))) keep(f, fs.readFileSync(path.join(out, f)));
   fs.writeFileSync(path.join(to, "files.json"), JSON.stringify(files));
   const size = files.reduce((n, f) => n + fs.statSync(path.join(to, f)).size, 0);
   console.log(`${files.length} files, ${Math.round(size / 1024)} KB`);
