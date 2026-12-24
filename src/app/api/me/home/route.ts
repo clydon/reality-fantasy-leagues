@@ -29,6 +29,7 @@ import { seasonMarks } from "@/lib/server/marks";
 import { ASK_COLUMNS } from "@/lib/server/watch-ask";
 import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
+import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
 import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
@@ -113,7 +114,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
+      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds, ${ownSwitches("u.id")} AS own_scores,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
               ${ASK_COLUMNS}
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
@@ -165,7 +166,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
           couchId: [face.rows[0].hub_couch, asked].find((id) => couchIds.includes(id)) ?? busiest(couchIds, (id) => [couchGames.filter((g) => g.couchId === id).length, members.get(id)?.length ?? 0]),
           tz: ((tz) => (isTimeZone(tz) ? tz : null))(query.get("tz")),
           games: myGames,
-          holds: face.rows[0].holds !== false,
+          scores: { hides: face.rows[0].holds !== false, own: ownOf(face.rows[0].own_scores) },
           // Without it the page asks for itself, as it did.
         })).catch((e) => void console.error("[home] first:", e))
       : null;

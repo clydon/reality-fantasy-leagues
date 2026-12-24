@@ -213,7 +213,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const home = useHome().data;
   const { teams, solo, meId } = useTableTeams(league);
   const mine = useMySportsGames(true).data?.games;
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   // Nothing drawn until Hide sports scores is known: a moment's open row would be a spoiler (scores.tsx useHideSportsKnown).
   const known = useHideSportsKnown();
   const scores = useGameScores();

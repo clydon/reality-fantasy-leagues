@@ -3371,7 +3371,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
-### Checks left behind by the screens (2026-12-24, after the old design came out; 902 to 904)
+### Checks left behind by the screens (2026-12-24, after the old design came out; 905 to 907)
 
 - **905** `check-new-show.js` fails five steps, the same on 5.6 as on the branch after it, so none came with that branch. It expects: a lineup's button on a move row (`[data-move^="lineup-"]`), so "Tonight and your moves" stops there; "N of 4 lineups set · N of 4 picks made" on the next episode's page; one `[data-foot-games]` and somebody's exit when Ep 4's box on the strip is tapped; a Rules button on a game's table on the Games tab; and "N of 4" (`[data-progress]`) on Home's Up next. For each: read where the app says it now and look there, or drop the step if it's gone. [S · checks]
 - **906** `check-own-pace-start.js` passes its rules and today's Start a game (48), then stops: Manage this game, opened from Backstage's settings on the game at its own pace, doesn't show the line "How moves lock" the check waits for (`[data-setting-line="pace"]`). Look at what's on the page there, then the last steps (a made-for game with teams of its own), which nobody has run since the gallery changed. [S · checks]

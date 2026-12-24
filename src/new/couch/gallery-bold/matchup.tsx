@@ -7,10 +7,10 @@ import * as MG from "@/lib/sports/make-game";
 import * as Explain from "@/lib/game/start-gallery/explain.js";
 import { describeSpec } from "@/lib/game/game-spec/index.js";
 import type { HowItem } from "./how-it-plays";
-import { useOwnCalls, useSportsHeld, type MakePlayer } from "../../data";
+import { useOwnCalls, type MakePlayer } from "../../data";
 import { useTableTeams } from "../../screens/league-page";
 import { SeasonCallSheet } from "../../sports/season-call";
-import { useHideSports, useNow } from "../../sports/scores";
+import { useGameScores, useHideSports, useNow } from "../../sports/scores";
 import { paceWins } from "@/lib/sports/own-calls";
 import { Face } from "../../show/parts";
 import { TeamMark } from "../../sports/parts";
@@ -304,7 +304,7 @@ export function TeamSeasonSquares({ league, chosen, marks, onEvery }: { league: 
   const mine = chosen.sides.find((s) => teams.some((t) => t.id === s.id && t.followers.some((f) => f.id === meId))) ?? chosen.sides.find((s) => s.home) ?? chosen.sides[1];
   const m = mine ? markOf(marks, mine) : null;
   const own = useOwnCalls(league, mine ? [mine.id] : [], !!mine).data;
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   const [calling, setCalling] = useState(false);
   const now = useNow();
   if (!mine || !m) return null;
@@ -362,14 +362,12 @@ export function MakeSetup({ league, event, d, setD, input, onPlayer, foot, tells
   const counted = d.kind === "pool" ? MG.countedOf(league, d.stat) : null;
   const sideName = (id: string) => M.sides.find((s) => s.id === id)?.short ?? "";
   // His last five, the games you've seen: a game still held from you (the spoiler shield) is left out.
-  const held = useSportsHeld(!!p).data;
+  const scores = useGameScores(!!p);
   const last = useMemo(() => {
-    const from = held?.windows[league] ? Date.parse(held.windows[league]) : null;
-    const shown = new Set(held?.shown ?? []);
     const all = M.fetched?.last ?? [];
-    const games = all.filter((g) => from == null || !g.at || Date.parse(g.at) < from || shown.has(g.event));
+    const games = all.filter((g) => scores({ id: g.event, league, at: g.at, state: "post", final: true }).open);
     return { five: games.slice(-5).map((g, i) => ({ ep: i + 1, n: g.value, tag: g.opponent ?? "?" })), seen: games, held: games.length < all.length };
-  }, [M.fetched, held, league]);
+  }, [M.fetched, scores, league]);
   // His average from the games you've seen (a held game's numbers never reach the line's note: B5's check), else the season's when
   // the log can't say.
   const seenAvg = last.seen.length ? last.seen.reduce((n, g) => n + g.value, 0) / last.seen.length : null;
