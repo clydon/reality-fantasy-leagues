@@ -453,13 +453,16 @@ async function part3(pool, ids) {
     await shot("3-rookies");
     await page.locator('[data-property-chips] [data-chip=""]').click();
     await page.locator('[data-face-wall] [data-cast="Ana"]').click();
-    await page.locator("[data-person-bio]").waitFor({ timeout: 10000 });
+    // One card for a face (docs/design-round/one-face.md): what they do under their name, who they are in their story.
+    const card = page.locator("[role=dialog]").filter({ has: page.locator("[data-face-card]") }).last();
+    await card.locator("[data-face-card]").waitFor({ timeout: 10000 });
     await page.waitForTimeout(600);
-    const head = await page.locator("[data-person-group]").innerText();
-    const bio = await page.locator("[data-person-bio]").innerText();
-    const line = await page.locator("[data-person-line]").innerText();
-    check(/Interior · Chief stew · Veteran · Woman/.test(head) && bio === "Ocean City, NJ · 31 · Chief stewardess" && /five-star hotel/.test(line), "3: a face opens who they are, before any results", `${head} | ${bio} | ${line}`);
-    check((await page.locator("[data-compare-with]").count()) === 0, "3: no Compare before there are numbers");
+    const story = card.locator('[data-fold="story"]');
+    if ((await story.getAttribute("aria-expanded")) !== "true") await story.click();
+    await page.waitForTimeout(400);
+    const says = (await card.innerText()).replace(/\s+/g, " ");
+    check(/Chief stew\b/.test(says) && /31, Chief stewardess, Ocean City, NJ/.test(says), "3: a face opens who they are, before any results", says.slice(0, 400));
+    check((await card.locator("[data-compare]").count()) === 0, "3: no Compare before there are numbers");
     await shot("3-sheet");
     check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), "3: nothing wider than the screen");
   } finally {

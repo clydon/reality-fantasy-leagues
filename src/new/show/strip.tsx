@@ -459,6 +459,9 @@ export function useStripGo(show: ShowData): (s: StripState) => void {
     const open = show.moves.filter(isRequired);
     const lead = open[0];
     const href = lead ? (moveCard(lead, seasonId, false).href ?? null) : null;
+    // Your turn in a draft leads what's due, and it's a page of its own with others waiting on it: straight there, never a list with it in.
+    const turn = open.find((m) => m.kind === "draftTurn");
+    if (turn && s.tone === "due" && s.tag !== "Draft" && (s.todo ? s.todo.leagueId === turn.leagueId : isSport(show) && !s.open && !s.href)) return nav.push(moveCard(turn, seasonId, false).href!);
     // A due move opens its own sheet, and every other due move follows it, back where you were at the end (moves-run.tsx; the user,
     // 2026-12-19: saving landed on the game page beside its Reveal). A draft's and an episode night's plates keep their own ways in.
     if (show.header?.show.kind !== "sport" && s.tone === "due" && (!s.night || !!s.todo) && s.tag !== "Draft" && ((s.todo && startRun(show, s.todo.leagueId)) || (s.open && startRun(show, s.open.leagueId)) || (!s.todo && startRun(show)))) return;
