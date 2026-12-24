@@ -1452,7 +1452,10 @@ export async function homeList(
   let worked: number[] = [];
   try {
     const schedule = airings ? await scheduleOf() : undefined;
-    worked = [...clockMoments(s1, o.clock), ...clockMoments(s0), ...scheduleMoments(schedule, StateLogic.endEpisode(s0) ?? (running ? null : StateLogic.lastEpisode(s0)))];
+    // The season's next game isn't one of a game's own once its own are all over (liveFor): made again at every kickoff since, whoever opened the NFL's
+    // Games tab at 8:16 waited 9 s for last week's. (At your own pace a seat moves on by the season's games, its own or not.)
+    const over = !StateLogic.StatsLogic.on(s0) && !G.ownPace(s0) && atRest(o.clock, StateLogic.endEpisode(s0)) !== null;
+    worked = [...clockMoments(s1, o.clock && over ? { ...o.clock, next: null } : o.clock), ...clockMoments(s0), ...scheduleMoments(schedule, StateLogic.endEpisode(s0) ?? (running ? null : StateLogic.lastEpisode(s0)))];
   } catch (e) {
     console.error(`[cards] moments ${leagueId}:`, e);
     caught = true;
