@@ -56,6 +56,18 @@ test("everybody in the order they went, two in one night and the finale's too", 
   assert.deepEqual(S.outOrder(S.seasonOf(swapped, 60, LISTING)).slice(0, 2), ["Hal Ford", "Gus Weir"]);
 });
 
+test("an exit both wikis have a night later is that night's: a cliffhanger isn't told early", () => {
+  const guide = (outs) => ({ parse: { text: `<table><tr><th>Episode</th><th>Reward</th><th>Immunity</th><th>Eliminated</th></tr>${Object.entries(outs).map(([n, who]) => `<tr><td>${n}</td><td>Red</td><td>Red</td><td>${who}</td></tr>`).join("")}</table>` } });
+  // The data has Eli going in its 4th; both guides leave that one open, and have Eli in the 5th.
+  const pages = { wikipedia: guide({ 2: "Fay", 4: "To be continued", 5: "Eli" }), "survivor-wiki": guide({ 2: "Fay", 4: "TBD", 5: "Eli" }) };
+  const dated = S.datedBy(s, pages);
+  assert.equal(dated.moved, 1);
+  assert.deepEqual([s, dated].map((x) => x.tables.castaways.find((c) => c.full_name === "Eli Hall").episode), [5, 6]);
+  // One of them alone moves nobody, and neither does a name on a night the listing has as two.
+  assert.equal(S.datedBy(s, { wikipedia: pages.wikipedia }).moved, 0);
+  assert.equal(S.datedBy(s, { wikipedia: guide({ 1: "Hal" }), "survivor-wiki": guide({ 1: "Hal" }) }).moved, 0);
+});
+
 test("a reunion only the listing has is left out, and the finale stays the finale", () => {
   const data = { ...TABLES, episodes: TABLES.episodes.filter((e) => e.episode_label !== "Reunion") };
   const { nights } = S.seasonOf(data, 60, LISTING.map((e) => (e.number === 7 ? { ...e, name: "Reunion Show" } : e)));

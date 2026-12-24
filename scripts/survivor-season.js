@@ -158,8 +158,8 @@ async function wikiFaces(cast, n, show, page) {
 }
 
 async function build(file, n, { make, photo, gaps = null, show = SHOWS.survivor }) {
-  const s = S.seasonOf(await tables(), n, file.season.episodes, sourceShow(show));
   const ps = await pages(n, show);
+  const s = S.datedBy(S.seasonOf(await tables(), n, file.season.episodes, sourceShow(show)), ps);
   const shape = S.shapeOf(s, ps);
   const f = structuredClone(file);
   // The talk after the finale isn't an episode of the game: nobody can play it, and the last episode has to be the one it's won in.

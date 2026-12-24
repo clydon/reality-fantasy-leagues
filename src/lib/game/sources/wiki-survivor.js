@@ -275,6 +275,21 @@ const fandom = {
   },
 };
 
+/** Which of the page's own episodes its guide has each person going in: Map(name → number). Somebody it has going twice (a way back) isn't in it. */
+function outsBy(page, people, called = {}) {
+  const html = page && page.parse ? page.parse.text : '';
+  const guide = gridWith(gridsIn(typeof html === 'string' ? html : (html && html['*']) || ''), [/immunity/i, /reward/i, /eliminated/i]);
+  const out = new Map();
+  const twice = new Set();
+  for (const n of uniq((guide || []).map((r) => (r[0] && /^\d+$/.test(r[0].text) ? Number(r[0].text) : 0))))
+    for (const name of uniq(guideFor(guide, n).out.flatMap((t) => namesIn(t, people, called)))) {
+      if (out.has(name)) twice.add(name);
+      else out.set(name, n);
+    }
+  for (const name of twice) out.delete(name);
+  return out;
+}
+
 /** Whether a season's episode guide has a column for people sent to Exile: a season that had one. */
 function hasExile(page) {
   const html = page && page.parse ? page.parse.text : '';
@@ -282,4 +297,4 @@ function hasExile(page) {
   return !!guide && guide.slice(0, 2).some((row) => row.some((c) => c && /^exile/i.test(c.text)));
 }
 
-module.exports = { wikipedia, fandom, NAMED, hasExile, read, namesIn, guideFor, votesFor, exitOf };
+module.exports = { wikipedia, fandom, NAMED, hasExile, outsBy, read, namesIn, guideFor, votesFor, exitOf };

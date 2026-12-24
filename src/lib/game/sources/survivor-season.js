@@ -275,6 +275,30 @@ function outOrder(s) {
     .map((x) => x.name);
 }
 
+/**
+ * The night each person went, where both wikis' guides have it on another than the data does: theirs, since two agree (somebody taken out by a doctor
+ * between two episodes is told of in the second, and saying it an episode early gives it away). Answers the season with those exits moved, and how many.
+ */
+function datedBy(s, pages) {
+  const people = s.tables.castaways.map(splitName);
+  const called = Object.fromEntries(s.tables.castaways.map((c) => [splitName(c), String(c.castaway || '')]));
+  const theirs = ['wikipedia', 'survivor-wiki'].map((id) => (pages[id] ? Wikis.outsBy(pages[id], people, called) : new Map()));
+  // One of the data's nights the listing has in two hours is told apart by the votes, and by nothing on a wiki.
+  const at = (was) => {
+    const nights = s.nights.filter((x) => x.was.includes(was));
+    return nights.length === 1 ? nights[0].n : null;
+  };
+  let moved = 0;
+  const castaways = s.tables.castaways.map((c) => {
+    const [a, b] = theirs.map((m) => m.get(splitName(c)));
+    const n = a && a === b ? at(a) : null;
+    if (!n || c.episode == null || n === c.episode || Math.abs(n - c.episode) > 1) return c;
+    moved++;
+    return { ...c, episode: n };
+  });
+  return { ...s, tables: { ...s.tables, castaways }, moved };
+}
+
 /** Who's still in as episode `n` begins, by name. */
 const stillIn = (s, n) => s.tables.castaways.filter((c) => c.episode != null && c.episode >= n).map(splitName);
 
@@ -389,4 +413,4 @@ function topOf(s, n) {
   return top;
 }
 
-module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, stillIn, episodeOf, topOf, ADDED };
+module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stillIn, episodeOf, topOf, ADDED };
