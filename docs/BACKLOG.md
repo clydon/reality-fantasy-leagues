@@ -218,6 +218,10 @@ release, while about 19 cards were made. Two causes:
   Each change was a change to every game still to play, so to every season with one that week and every card on it. It never showed on a copy because ESPN hadn't happened to change while anyone watched. **Mended:** a line whose numbers haven't moved stays as it was kept (sports/matchup.ts `storeEvents`; check-finals.js proves it by the
   season's version). The hourly job needs it as much as the server: it goes live there with the push to master. **Close this once a morning's first Home and the night's `moved` lines are clean.**
 
+  **The morning of December 24, not clean:** the lines are (none all night, then rosters and finals, never `slates`), and nobody had anything to make at the switch to a release (890 worked). But the first Home, at 10:30 AM, 55 minutes after release 5.12, took about 10 s: 5 of its 35 cards and 7 of the couch page's 41 were
+  to make, "its season moved" (home 6.3 s, 5.2 of it those; the couch's page 6.6). A minute and a half later the same two took 0.33 and 0.38. A season had moved while nobody was on, by the library's import (9:38 to 9:41) or the hourly job, and whoever looks first pays. **Next:** the server makes a card again in the quiet, a
+  minute or two after whatever moved it; the sports part joins the warm-up beside a release (19 of 19 to make: "no such part", 3.8 s); an import puts out only the cards of seasons it changed for somebody. The bar: well under 2 s.
+
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
 
