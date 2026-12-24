@@ -78,6 +78,8 @@ interface Was {
   member: Record<string, unknown>;
   roles: { leagueId: string; userId: string; role: string }[];
   plans: Record<string, unknown>[];
+  /** Their own codes for the couch that still worked, and what each was to stop at. */
+  codes: { code: string; expires_at: string | null }[];
   hubCouch: boolean;
 }
 
@@ -94,7 +96,7 @@ export async function leaveWithGames(user: SessionUser, couchId: string, userId:
     const { rows: row } = await client.query("SELECT to_jsonb(m) AS row, m.role FROM couch_members m WHERE m.couch_id = $1 AND m.user_id = $2 FOR UPDATE", [couchId, userId]);
     if (!row.length) throw new HttpError(409, `${name} isn't on the couch now`);
     if (row[0].role === "owner") throw new HttpError(409, "They started the couch");
-    const was: Was = { member: row[0].row, roles: [], plans: [], hubCouch: false };
+    const was: Was = { member: row[0].row, roles: [], plans: [], codes: [], hubCouch: false };
     const { rows: seats } = await client.query<{ league_id: string; user_id: string; role: string; here: boolean; mine: boolean }>(
       `SELECT m.league_id, m.user_id, m.role, m.user_id = $3 AS mine, EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = $2 AND cm.user_id = m.user_id) AS here
          FROM league_memberships m WHERE m.league_id = ANY($1::uuid[]) ORDER BY m.created_at, m.user_id FOR UPDATE OF m`,
@@ -116,6 +118,13 @@ export async function leaveWithGames(user: SessionUser, couchId: string, userId:
       await give(leagueId, userId, "member", theirs.role);
     }
     await client.query("DELETE FROM couch_members WHERE couch_id = $1 AND user_id = $2", [couchId, userId]);
+    // Whoever they've sent the couch's link to would still come onto it by theirs: that's for the people on it to say.
+    const { rows: codes } = await client.query(
+      `UPDATE couch_invites i SET expires_at = now() FROM couch_invites had
+        WHERE had.code = i.code AND i.couch_id = $1 AND i.created_by = $2 AND (i.expires_at IS NULL OR i.expires_at > now()) RETURNING i.code, had.expires_at`,
+      [couchId, userId]
+    );
+    was.codes = codes;
     // The couch's planned nights still to come go on without them: nobody's invited, and nobody's told if one's called off.
     const { rows: plans } = await client.query(
       `DELETE FROM watch_plan_people x USING watch_plans p WHERE p.id = x.plan_id AND p.couch_id = $1 AND x.user_id = $2 AND p.created_by IS DISTINCT FROM $2 AND p.starts_at > now() - interval '1 day' RETURNING to_jsonb(x) AS row`,
@@ -189,6 +198,7 @@ export async function backOnCouch(user: SessionUser, couchId: string, userId: st
     await client.query("INSERT INTO couch_members SELECT r.* FROM jsonb_populate_record(NULL::couch_members, $1::jsonb) r ON CONFLICT DO NOTHING", [JSON.stringify(was.member)]);
     for (const r of was.roles) await client.query("UPDATE league_memberships SET role = $3 WHERE league_id = $1 AND user_id = $2", [r.leagueId, r.userId, r.role]);
     for (const p of was.plans) await client.query("INSERT INTO watch_plan_people SELECT r.* FROM jsonb_populate_record(NULL::watch_plan_people, $1::jsonb) r ON CONFLICT DO NOTHING", [JSON.stringify(p)]);
+    for (const c of was.codes) await client.query("UPDATE couch_invites SET expires_at = $3 WHERE code = $1 AND couch_id = $2", [c.code, couchId, c.expires_at]);
     if (was.hubCouch) await client.query("UPDATE user_settings SET hub_couch = $2 WHERE user_id = $1 AND hub_couch IS NULL", [userId, couchId]);
     await client.query("COMMIT");
   } catch (e) {
