@@ -78,10 +78,10 @@ function Number_({ c, quiet, tight }: { c: DoingCell; quiet?: boolean; tight: bo
 
 /**
  * `aside`: beside the heading, as of when ("After Episode 3"). `what`: what the numbers count, over the names ("Picked right"). `most`: past one more than
- * this many, the best few and you stand and the rest are a tap on. `foot`: a line under them all. `show`: what's held of these numbers, and the one way to
+ * this many, the best few and you stand and the rest are a tap on. `order`: how the list goes, under `what`, where a column could mislead. `foot`: a line under them all. `show`: what's held of these numbers, and the one way to
  * see it. `doors`: the ways on, along the foot (two at most).
  */
-export function HowWereDoing({ title = "How we’re doing", aside, what, cols, people, most = 5, foot, show, doors = [] }: { title?: string; aside?: ReactNode; foot?: ReactNode; what: string; cols: DoingColumn[]; people: DoingPerson[]; most?: number; show?: { label: string; onShow: () => void } | null; doors?: DoingDoor[] }) {
+export function HowWereDoing({ title = "How we’re doing", aside, what, order, cols, people, most = 5, foot, show, doors = [] }: { title?: string; aside?: ReactNode; foot?: ReactNode; what: string; order?: string | null; cols: DoingColumn[]; people: DoingPerson[]; most?: number; show?: { label: string; onShow: () => void } | null; doors?: DoingDoor[] }) {
   const [all, setAll] = useState(false);
   const top = people.slice(0, most - 1);
   const few = people.length > most + 1 && !all ? [...top, ...(top.some((p) => p.you) ? people.slice(most - 1, most) : people.filter((p) => p.you))] : people;
@@ -94,8 +94,15 @@ export function HowWereDoing({ title = "How we’re doing", aside, what, cols, p
         {aside && <span className="flex-none text-detail text-muted-foreground">{aside}</span>}
       </div>
       <div className="@container mt-4 overflow-hidden rounded-[4px] bg-card">
-        <div className={`flex h-10 items-center font-semibold text-muted-foreground ${open ? `pr-[38px] ${tight ? "@max-[300px]:pr-3.5" : ""}` : "pr-3.5"} ${tight ? "text-badge" : "text-detail @max-[340px]:text-badge"}`}>
-          <span className="min-w-0 flex-1 truncate pl-3.5">{what}</span>
+        <div className={`flex min-h-10 items-center py-1.5 font-semibold text-muted-foreground ${open ? `pr-[38px] ${tight ? "@max-[300px]:pr-3.5" : ""}` : "pr-3.5"} ${tight ? "text-badge" : "text-detail @max-[340px]:text-badge"}`}>
+          <span className="min-w-0 flex-1 pl-3.5 leading-tight">
+            <span className="block truncate">{what}</span>
+            {order && (
+              <span data-doing-order className="block text-badge font-medium @max-[340px]:text-balance">
+                {order}
+              </span>
+            )}
+          </span>
           {cols.map((c) => (
             <span key={c.key} className={`flex-none whitespace-nowrap text-right ${tight ? "@max-[340px]:whitespace-normal @max-[340px]:leading-tight @max-[340px]:pl-2" : ""} ${roomOf(tight, c.quiet)}`}>
               {c.label}
