@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Game
 import { calledOf } from "@/lib/game/cast-name.js";
 import { againstEach, COUCH_POINTS, leadWorthNaming, winsOf, type Against, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
 import {
+  useCouchHub,
   useSeasonEpisodes,
   useSeasonStats,
   useEveryStatFor,
