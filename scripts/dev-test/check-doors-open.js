@@ -97,9 +97,17 @@ async function walk(pool, port) {
         await p.waitForTimeout(500);
       }
   };
+  /** Till the page stands still: nothing on it loading, and the same twice, half a second apart (a page somebody's tapped to can take a while to come). */
   const settle = async () => {
-    await p.waitForTimeout(700);
-    for (let i = 0; i < 20 && (await ask(state)).waits; i++) await p.waitForTimeout(300);
+    await p.waitForTimeout(500);
+    let was = "";
+    for (let i = 0; i < 24; i++) {
+      const s = await ask(state);
+      const now = JSON.stringify([s, (await ask(buttons)).length]);
+      if (!s.waits && now === was) return;
+      was = now;
+      await p.waitForTimeout(500);
+    }
   };
   try {
     for (const [name, at] of Object.entries(pages)) {
@@ -124,7 +132,8 @@ async function walk(pool, port) {
           await settle();
         }
         const s = await ask(state);
-        dirty = path.length > 1 || JSON.stringify(s) !== clean;
+        // (One that opened nothing may have started something still on its way.)
+        dirty = path.length > 1 || !s.sheet || JSON.stringify(s) !== clean;
         return s;
       };
       for (const d of doors) {
@@ -158,12 +167,14 @@ async function walk(pool, port) {
   await pool.end();
   if (OUT) fs.writeFileSync(OUT, JSON.stringify(Object.fromEntries(PORTS.map((p, i) => [p, runs[i]])), null, 1));
   const [a, z] = [runs[0], runs.at(-1)];
+  // (What's in a sheet can be dealt at random, a bingo card or a trivia round: the sheet, and how many things there are to tap in it.)
+  const same1 = (s) => (s?.sheet ? `${s.sheet} ${s.doors.length}` : is(s));
   const is = (s) => (s ? (Array.isArray(s) ? s.join(" | ") : s.sheet ? `"${s.sheet}" [${s.doors.join(", ")}]` : `no sheet, at ${s.at}`) : "not there");
   let bad = 0;
   let same = 0;
   for (const k of new Set([...Object.keys(a), ...Object.keys(z)])) {
     const failed = z[k]?.failed || / errors$/.test(k);
-    if (!failed && is(a[k]) === is(z[k])) same++;
+    if (!failed && same1(a[k]) === same1(z[k])) same++;
     else {
       bad++;
       console.log(`FAIL  ${k}\n        before  ${is(a[k])}\n        after   ${is(z[k])}`);
