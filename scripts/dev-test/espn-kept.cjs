@@ -5,6 +5,8 @@
 //   GYS_ESPN_KEPT=<folder> NODE_OPTIONS="--require <abs path>/scripts/dev-test/espn-kept.cjs" node server.js
 //   one file an address: <host>-<sha1 of the address>.json { url, status, type, body, at }; <folder>/kept.log has each address the first time it's asked
 //   GYS_ESPN_ONLY=1: never asks ESPN: an address not kept answers 404 (a round that must be the same twice)
+//   GYS_ESPN_ON=3.2: a game that started less than so many hours before the clock is on, though what's kept of it is its final: so many of its periods
+//   played, the score they came to, and nobody's won it. A Sunday afternoon looked at on a Thursday.
 //   A game that starts after the clock's moment (fake-clock.cjs's, or the real one) is given back as one still to come: set the clock to the afternoon
 //   and the night's games haven't begun, so a couch can make its games and picks on them through the real routes (league-looks-world.js).
 //
@@ -21,6 +23,14 @@ if (dir && !globalThis.__gysEspnKept) {
   const going = new Map();
   const fileOf = (url) => path.join(dir, `${new URL(url).hostname.split(".").slice(0, 2).join("-")}-${crypto.createHash("sha1").update(url).digest("hex").slice(0, 20)}.json`);
   const TO_COME = { clock: 0, displayClock: "0:00", period: 0, type: { id: "1", name: "STATUS_SCHEDULED", state: "pre", completed: false, description: "Scheduled", detail: "Scheduled", shortDetail: "Scheduled" } };
+  const ON = Number(process.env.GYS_ESPN_ON || 0) * 3600_000;
+  /** Its periods so far by this clock, the one being played not counted yet, or null where it isn't on. */
+  const soFar = (c, date, now) => {
+    const gone = now - Date.parse(c?.date ?? date);
+    const of = Math.max(0, ...(c?.competitors ?? []).map((x) => x.linescores?.length ?? 0));
+    return ON && gone > 0 && gone < ON && of ? { played: Math.min(of - 1, Math.floor((gone / ON) * of)), of } : null;
+  };
+  const nth = (n) => ["1st", "2nd", "3rd", "4th"][n - 1] ?? `${n}th`;
   /** An answer as it would have read now: a game that starts later than this process's clock, with nothing of how it went. */
   const asOf = (k) => {
     if (k.status !== 200 || !/"(competitions|events)"/.test(k.body) || !/scoreboard|schedule|summary/.test(k.url)) return k.body;
@@ -32,6 +42,19 @@ if (dir && !globalThis.__gysEspnKept) {
       return k.body;
     }
     let changed = false;
+    const inPlay = (c, date) => {
+      const s = c && soFar(c, date, now);
+      if (!s) return null;
+      changed = true;
+      const said = `7:30 - ${nth(s.played + 1)}`;
+      for (const x of c.competitors) {
+        x.linescores = (x.linescores ?? []).slice(0, s.played);
+        x.score = String(x.linescores.reduce((n, p) => n + Number(p.value ?? p.displayValue ?? 0), 0));
+        for (const f of ["winner", "leaders", "statistics"]) delete x[f];
+      }
+      for (const f of ["situation", "leaders", "headlines", "highlights"]) delete c[f];
+      return (c.status = { clock: 450, displayClock: "7:30", period: s.played + 1, type: { id: "2", name: "STATUS_IN_PROGRESS", state: "in", completed: false, description: "In Progress", detail: said, shortDetail: said } });
+    };
     const unplay = (c, date) => {
       if (!c || Date.parse(c.date ?? date) <= now || (c.status?.type?.state ?? "pre") === "pre") return;
       changed = true;
@@ -40,7 +63,11 @@ if (dir && !globalThis.__gysEspnKept) {
       for (const f of ["situation", "leaders", "headlines", "highlights"]) delete c[f];
     };
     for (const e of j.events ?? []) {
-      for (const c of e.competitions ?? []) unplay(c, e.date);
+      for (const c of e.competitions ?? []) {
+        unplay(c, e.date);
+        const on = inPlay(c, e.date);
+        if (on) e.status = on;
+      }
       if (e.status && Date.parse(e.date) > now) e.status = TO_COME;
     }
     if (j.header) {

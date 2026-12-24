@@ -104,7 +104,8 @@ export interface OftenLine {
   /** One a person, in their order; `null`: still being asked. */
   cells: ({ right: number; of: number } | null)[];
 }
-/** How often each of us is right, a question a line, each share with the count it's made of. Whoever's clearly ahead is lit, and nobody where it's close. */
+/** How often each of us is right, a question a line, each share with the count it's made of. Whoever's clearly ahead is lit, and nobody where it's close; a
+ *  question none of us has anything to say to isn't asked. */
 export function HowOften({ title, people, lines }: { title: string; people: { id: string; name: string }[]; lines: OftenLine[] }) {
   const cell = people.length > 3 ? "w-[62px]" : "w-[72px]";
   return (
@@ -117,7 +118,7 @@ export function HowOften({ title, people, lines }: { title: string; people: { id
           </span>
         ))}
       </div>
-      {lines.map((l) => {
+      {lines.filter((l) => l.cells.some((c) => c === null || c.of > 0)).map((l) => {
         const best = aheadOf(l.cells);
         return (
           <div key={l.key} data-often={l.key} className="flex min-h-[56px] items-center border-t border-border px-3.5 py-2">

@@ -185,9 +185,16 @@ export function lengthOf(o: { event: string | null; what: string | null; weeks: 
   if (o.event || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what)) return { long: "day", week: null };
   return o.weeks.includes(what) || /^Week \d+$/.test(what) ? { long: "week", week: what } : { long: "season", week: null };
 }
-/** A game's name on its line: what it is, then the real game it's on ("Squares, Bills at Packers"). `name`: as every list has it, "Squares · Bills at
- *  Packers" (play-name.ts sportsGameName). */
-export const lineName = (name: string) => name.replace(/ · /, ", ");
+/** A game's name on its line, from the one every list has ("Squares · Bills at Packers": play-name.ts sportsGameName): what it is and the real game it's on,
+ *  "Squares, Bills at Packers"; one that's a question after the game it's of, "Bills at Packers: More than 48 points?"; one over a week or the season by
+ *  what it is alone, since its heading says how long. */
+export function lineName(name: string, long: OurGame["long"] = "day"): string {
+  const at = name.indexOf(" · ");
+  if (at < 0) return name;
+  const [kind, on] = [name.slice(0, at), name.slice(at + 3)];
+  if (long === "week" || (long === "season" && !/^(Every|\d+) /.test(on))) return kind;
+  return kind.endsWith("?") ? `${on}: ${kind}` : `${kind}, ${on}`;
+}
 
 /** A game's picture, by what it's called (couch/gallery-bold/icons.tsx; the same ones it wears in Start a game). */
 const ICONS: [RegExp, string][] = [

@@ -33,14 +33,15 @@ export interface SheetLine {
 const NAME = 158;
 const CELL = 52;
 
-function Head({ h }: { h: SheetHead }) {
+/** `mark`: there's room by a name for the mark that says it opens. */
+function Head({ h, mark }: { h: SheetHead; mark: boolean }) {
   const c = h.count;
   const inside = (
     <>
       <Avatar id={h.id} name={h.name} size={34} />
       <span className={`mt-1.5 flex max-w-full items-center text-detail ${h.you ? "font-extrabold" : "font-semibold"}`}>
         <span className="truncate">{h.name}</span>
-        {h.onOpen && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground @max-[340px]:hidden" aria-hidden />}
+        {mark && h.onOpen && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground @max-[340px]:hidden" aria-hidden />}
       </span>
       {c.held ? <HeldCount className="mt-1.5 h-[22px] w-8" /> : c.n !== null ? <b className={`type-num mt-1.5 text-num-lead ${c.lit ? "" : "text-foreground/60"}`}>{c.n}</b> : <span className="mt-1.5 h-[22px]" aria-hidden />}
       <span className="whitespace-nowrap text-badge leading-[1.5] text-muted-foreground">{h.under || " "}</span>
@@ -74,7 +75,7 @@ export function Everybodys({ what, heads, lines, data }: { what: string; heads: 
               {what}
             </span>
             {heads.map((h) => (
-              <Head key={h.id} h={h} />
+              <Head key={h.id} h={h} mark={n < 4} />
             ))}
           </div>
           {lines.map((l, i) => (

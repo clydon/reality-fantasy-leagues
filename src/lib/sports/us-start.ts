@@ -41,6 +41,13 @@ export function kindsFor(league: string): StartKindOf[] {
   return KINDS.filter((k) => (k.sports ?? TEAMS).includes(sport)).map((k) => ({ id: k.id, icon: k.icon, long: k.long, name: said(k.name, league), line: said(k.line, league) }));
 }
 
+/** The real game Start a game opens on: one of this turn's before any later one (`soon`: football's week, the next days of a league with a game most
+ *  nights), and of those yours against one of theirs, then yours, then two of theirs, then whatever's next. */
+export function firstGame<G>(games: G[], o: { soon: (g: G) => boolean; yours: (g: G) => boolean; between: (g: G) => boolean }): G | null {
+  const best = (xs: G[]) => xs.find((g) => o.yours(g) && o.between(g)) ?? xs.find(o.yours) ?? xs.find(o.between) ?? xs[0] ?? null;
+  return best(games.filter(o.soon)) ?? best(games);
+}
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 /** "September 9". */
 export const monthDay = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;

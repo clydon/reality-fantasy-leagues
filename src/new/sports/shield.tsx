@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { EyeOff, Eye } from "lucide-react";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { toast } from "../ui/toast";
 
 // The spoiler shield's parts (docs/design-round/spoiler-shield-journey.md, direction B; the design-system proof of 2026-12-07): a
 // league's scores held by default. The shield row says the state and the count, with Show all; a held score wears a still, hatched
@@ -136,6 +137,10 @@ export function HeldCover({ name, onShow, className = "relative" }: { name: stri
 /** Show all asks first, naming the games: a spoiler can't be taken back. */
 export function ShowAllSheet({ open, onOpenChange, names, onShow }: { open: boolean; onOpenChange: (o: boolean) => void; names: string[]; onShow: () => void }) {
   const n = names.length;
+  // (The plate for one just shown sits right where this one's answers are.)
+  useEffect(() => {
+    if (open) toast.dismiss();
+  }, [open]);
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={`Show all ${n} hidden ${n === 1 ? "score" : "scores"}?`} subtitle="Records and standings move with them.">
       <div data-show-all-ask className="flex flex-col gap-2.5 pb-1">

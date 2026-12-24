@@ -78,7 +78,7 @@ export function useCouchToJoin(league: string) {
     // A game on one game that has started is closed to new picks: not offered (BACKLOG 424 e).
     // Soonest first (lane 6 part 11: in the couch's own order, made-first, Tuesday's game led while today's waited under "13 more").
     const soon = (g: JoinGame) => (g.kickoff ? Date.parse(g.kickoff) : Infinity);
-    const open = (games ?? []).filter((g) => g.seasonId && here.has(g.seasonId) && joinable(g) && !g.you?.playing && !(g.kickoff && Date.parse(g.kickoff) <= now)).sort((a, b) => soon(a) - soon(b));
+    const open = (games ?? []).filter((g) => g.seasonId && here.has(g.seasonId) && joinable(g) && !g.you?.playing && !g.played && !(g.kickoff && Date.parse(g.kickoff) <= now)).sort((a, b) => soon(a) - soon(b));
     return { shared: open.filter((g) => g.faces.length >= 2), alone: open.filter((g) => g.faces.length < 2), all: open };
   }, [games, seasons, yours, league, now]);
 }

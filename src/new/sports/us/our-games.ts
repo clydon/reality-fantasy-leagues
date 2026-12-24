@@ -55,7 +55,7 @@ export function useOurGames(league: string, lnow: LeagueNow | null, picks: Reado
     return {
       ...long,
       id: r.leagueId,
-      name: lineName(r.name),
+      name: lineName(r.name, long.long),
       mine: true,
       at: t?.event ? at : (t?.next ?? t?.last ?? null),
       live: !!t?.event && begun && !done,
@@ -72,7 +72,7 @@ export function useOurGames(league: string, lnow: LeagueNow | null, picks: Reado
     .map((g): OurLine => {
       const name = sportsGameName({ name: g.name, on: g.on, event: g.event ?? null });
       const long = lengthOf({ event: g.event ?? null, what: g.on?.what ?? null, weeks });
-      return { ...long, id: g.leagueId, name: lineName(name), mine: false, at: g.kickoff ?? null, live: false, over: false, icon: iconOf(name.split(" · ")[0]), href: paths.gamePage(g.seasonId!, g.leagueId), says: `${whosIn(g.faces.map((f) => f.name))}${g.underway && long.long !== "day" ? ". It’s under way" : ""}`, due: false, join: g };
+      return { ...long, id: g.leagueId, name: lineName(name, long.long), mine: false, at: g.kickoff ?? null, live: false, over: false, icon: iconOf(name.split(" · ")[0]), href: paths.gamePage(g.seasonId!, g.leagueId), says: `${whosIn(g.faces.map((f) => f.name))}${g.underway && long.long !== "day" ? ". It’s under way" : ""}`, due: false, join: g };
     });
   const last = yours.filter((g) => g.over && g.at).map((g) => g.at!).sort().pop();
   const day = last ? eastDay(Date.parse(last)) : null;

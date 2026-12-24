@@ -12,6 +12,7 @@ test("the move is an action; what's missing goes on the quiet line", () => {
   assert.deepEqual([dueTitle("Pick who stays"), dueNote("Pick who stays")], ["Pick who stays", null]);
   assert.deepEqual([dueTitle("Answer 1 more (3 of 4 answered)"), dueNote("Answer 1 more (3 of 4 answered)")], ["Answer 1 more", "3 of 4 answered"]);
   assert.equal(dueNote("Place your bets (100 bonus bets)"), "100 bonus bets");
+  assert.deepEqual([dueTitle("Who wins? · +1"), dueTitle("Who goes home? · +3")], ["Pick who wins", "Who goes home?"], "what it's worth is the game's to say");
 });
 
 test("the push's time and the screen's are the same words, hour by hour across the clocks going back", () => {

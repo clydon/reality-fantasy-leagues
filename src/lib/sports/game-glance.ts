@@ -495,7 +495,8 @@ export interface GlanceBank {
  * A Betting pool's row (lane 6 part 49, the bank module's G: "Bank 640 · 2 bets open"): your bank, never one of your bets as if it were
  * the game's pick ("Your pick: Under 47.5", "You were wrong · Under 47.5"). Before and while it's on, your bets and what's riding
  * ("3 bets · 250 riding": every bet settles at the final, so nothing's won till then); held, the shield's words; at a final you've seen,
- * your bank and place ("Bank 550 · up 50 · tied 2nd"). No bets before the start: null (the row's move says it); after, "No bets".
+ * your bank and place ("Bank 550 · up 50 · tied 2nd"; one played alone has nobody to be placed against, and is settled once every bet
+ * says how it went). No bets before the start: null (the row's move says it); after, "No bets".
  */
 export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null {
   const g = x.games.find((y) => y.id === x.events[0]);
@@ -506,9 +507,11 @@ export function bankGlance(x: SportGlanceIn, b: GlanceBank): SportGlance | null 
   const riding = `${b.bets} ${b.bets === 1 ? "bet" : "bets"} · ${n(b.staked)} riding`;
   if (!begun) return line(riding, `${n(b.staked)} riding`);
   if (x.held(g!.id)) return line(`${riding} · score hidden`, "Hidden");
-  const me = (x.seats ?? []).find((s) => s.you);
+  const alone = x.players < 2 && x.picks.length > 0 && x.picks.every((p) => p.outcome !== "waiting") ? { points: x.you.points, place: null } : undefined;
+  const me = (x.seats ?? []).find((s) => s.you) ?? alone;
   if (!x.over || !me) return line(`${riding} · ${g!.final ? "settling" : "under way"}`, `${n(b.staked)} riding`);
   const d = me.points - b.start;
+  if (me.place === null) return line(`Bank ${n(me.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"}`, `Bank ${n(me.points)}`);
   const tied = (x.seats ?? []).filter((s) => s.place === me.place).length > 1;
   const words = `Bank ${n(me.points)} · ${d > 0 ? `up ${n(d)}` : d < 0 ? `down ${n(-d)}` : "even"} · ${tied ? "tied " : ""}${ordinal(me.place)}`;
   return { ...line(words, `Bank ${n(me.points)}`), outcome: me.place === 1 && !tied ? "right" : null };

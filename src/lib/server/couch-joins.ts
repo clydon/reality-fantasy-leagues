@@ -380,6 +380,13 @@ function lateFromOf(s: LeagueState, schedule: SeasonSchedule | undefined): numbe
   return rank?.by === "coop" ? null : to;
 }
 
+/** The episode a sport's game is on, where it's on one alone: its span's, or the only one its season has. A matchup's own season is one game, and a game on
+ *  it has no end set: a betting pool on December 3's stood as one to join on the 24th. */
+const oneGame = (s: LeagueState, schedule: SeasonSchedule | undefined): number | null => {
+  const from = StateLogic.startEpisode(s);
+  return from !== null && from === (StateLogic.endEpisode(s) ?? schedule?.episodeCount ?? null) ? from : null;
+};
+
 /** Every game on a couch with who may join it, in the couch's order. */
 async function couchGameList(viewer: SessionUser | null, couchId: string, says = false): Promise<JoinGame[]> {
   // A stage of a game in stages is part of its game (joined with it, opened from its page's stages), never a game of its own on the
@@ -457,16 +464,13 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
       ...(g.seasonId && sports.has(g.seasonId)
         ? {
             sport: true,
-            kickoff:
-              StateLogic.startEpisode(s) !== null && StateLogic.startEpisode(s) === StateLogic.endEpisode(s)
-                ? (schedules.get(g.seasonId)?.episodes.find((e) => e.number === StateLogic.startEpisode(s))?.airAt ?? null)
-                : null,
+            kickoff: oneGame(s, schedules.get(g.seasonId)) !== null ? (schedules.get(g.seasonId)?.episodes.find((e) => e.number === StateLogic.startEpisode(s))?.airAt ?? null) : null,
           }
         : {}),
     });
   }
   // Each one-game sports game's game (season_events: its episode's one linked game).
-  const one = out.filter((g) => g.sport && g.span && g.span.from === g.span.to && g.seasonId);
+  const one = out.flatMap((g) => ((n) => (g.sport && g.seasonId && n !== null ? [{ g, n }] : []))(oneGame(stands.get(g.leagueId) as LeagueState, g.seasonId ? schedules.get(g.seasonId) : undefined)));
   if (one.length) {
     const { rows } = await pool.query(
       // An episode's game may be linked once a part (a half, a quarter: Make a game's parts), so it's the distinct games that count.
@@ -476,15 +480,15 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
          JOIN unnest($1::uuid[], $2::int[]) AS w(season_id, episode) ON e.season_id = w.season_id AND e.episode = w.episode
          LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
         GROUP BY e.season_id, e.episode`,
-      [one.map((g) => g.seasonId), one.map((g) => g.span!.from)]
+      [one.map((x) => x.g.seasonId), one.map((x) => x.n)]
     );
     const eventOf = new Map(rows.filter((r) => r.n === 1).map((r) => [`${r.season_id}|${r.episode}`, r.event_id as string]));
     const playedOf = new Set(rows.filter((r) => r.played).map((r) => `${r.season_id}|${r.episode}`));
     const daysOf = new Set(rows.filter((r) => r.days && r.n === 1).map((r) => `${r.season_id}|${r.episode}`));
-    for (const g of one) {
-      g.event = eventOf.get(`${g.seasonId}|${g.span!.from}`) ?? null;
-      if (playedOf.has(`${g.seasonId}|${g.span!.from}`)) g.played = true;
-      if (daysOf.has(`${g.seasonId}|${g.span!.from}`)) g.days = true;
+    for (const { g, n } of one) {
+      g.event = eventOf.get(`${g.seasonId}|${n}`) ?? null;
+      if (playedOf.has(`${g.seasonId}|${n}`)) g.played = true;
+      if (daysOf.has(`${g.seasonId}|${n}`)) g.days = true;
     }
   }
   return out;

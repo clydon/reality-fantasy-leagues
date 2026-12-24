@@ -270,7 +270,7 @@ async function down(pool) {
   await forget(pool);
 }
 
-module.exports = { up, down, setClock, clockScript, FOLLOWS, NIGHT, BEFORE, CLOCK };
+module.exports = { up, down, setClock, clockScript, draftOut, FOLLOWS, NIGHT, BEFORE, CLOCK };
 
 if (require.main === module) {
   const [mode, ...rest] = process.argv.slice(2);

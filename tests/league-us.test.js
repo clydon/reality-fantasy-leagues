@@ -187,7 +187,7 @@ test("how long a game lasts, from what it's on; its name on its line, its pictur
   const weeks = ["Week 16", "Wild Card"];
   const long = (event, what) => ((x) => [x.long, x.week])(lengthOf({ event, what, weeks }));
   assert.deepEqual([long("1", "Bills at Packers"), long(null, "Week 16"), long(null, "Wild Card"), long(null, "Wed, Dec 23"), long(null, "Every Patriots game"), long(null, "3 Patriots games"), long(null, null)], [["day", null], ["week", "Week 16"], ["week", "Wild Card"], ["day", null], ["season", null], ["season", null], ["season", null]]);
-  assert.equal(lineName("Squares · Bills at Packers"), "Squares, Bills at Packers");
+  assert.deepEqual([lineName("Squares · Bills at Packers"), lineName("More than 48 points? · Lions at Vikings"), lineName("Season league · NFL 2026", "season"), lineName("Prop sheet · Every Patriots game", "season"), lineName("Pick'em · Wild Card", "week"), lineName("Every Patriots game", "season")], ["Squares, Bills at Packers", "Lions at Vikings: More than 48 points?", "Season league", "Prop sheet, Every Patriots game", "Pick'em", "Every Patriots game"]);
   const named = { "Squares · Bills at Packers": "s-squares", "Who wins · Bills at Packers": "picks", "Week 16 picks": "picks", "Every Patriots game": "picks", "Head-to-head pick'em": "h2hpicks", "Confidence pool": "confidence", "More than 37 points?": "overunder", "Over/under": "overunder", "Pick a few": "most", "Most passing yards": "most", "Betting pool": "bank", "A draft · Bills at Packers": "fantasy", "Season league": "fantasy", "Guillotine league": "guillotine", "Best ball": "bestball", "Mo's thing": "sheet" };
   assert.deepEqual(Object.fromEntries(Object.keys(named).map((n) => [n, iconOf(n)])), named);
   assert.deepEqual([whosIn(["Riley"]), whosIn(["Riley", "Mo"]), whosIn(["Riley", "Mo", "Sam", "Jo"])], ["Riley’s in", "Riley and Mo are in", "Riley, Mo and 2 more are in"]);
@@ -219,6 +219,21 @@ test("Start a game offers only what the catalog has for that sport, as the catal
   const weeks = ["Week 16", "Week 17", "Week 18", "Wild Card"].map((label) => ({ label, from: "", to: "" }));
   const now = { pre: false, back: null, stage: "regular", week: "Week 16", weeks, regular: { from: "2026-09-09", to: "2027-01-10", weeks: 18 } };
   assert.deepEqual([seasonCovers(now), seasonCovers({ ...now, week: "Week 18" }), seasonCovers({ ...now, stage: "post", week: "Wild Card" }), seasonCovers({ ...now, weeks: [], week: "Week 9" }), seasonCovers({ ...now, pre: true, back: "2026-09-09" }), seasonCovers(null)], ["Week 16 to Week 18", "Week 18", "The playoffs", "From now to January 10", "It starts September 9", "From now to the end"]);
+});
+
+test("Start a game opens on one of this turn's games, yours against a friend's first", () => {
+  const { firstGame } = jiti("../src/lib/sports/us-start.ts");
+  const g = (id, sides, soon = true) => ({ id, sides, soon });
+  const who = { NE: "me", NYJ: "riley", DAL: "sam", NYG: "jordan" };
+  const o = { soon: (x) => x.soon, yours: (x) => x.sides.some((s) => who[s] === "me"), between: (x) => x.sides.every((s) => who[s]) };
+  const first = (...games) => firstGame(games, o)?.id ?? null;
+  const [tonight, monday, theirs, next] = [g("tonight", ["DET", "MIN"]), g("monday", ["NE", "KC"]), g("theirs", ["DAL", "NYG"]), g("next", ["NE", "NYJ"], false)];
+  assert.equal(first(tonight, monday, theirs, next), "monday", "your own game this week before your rivalry the next");
+  assert.equal(first(tonight, monday, theirs, { ...next, soon: true }), "next", "your team against a friend's, in the same week");
+  assert.equal(first(tonight, theirs, next), "theirs", "yours has played: two of theirs");
+  assert.equal(first(tonight, next), "tonight", "none of ours is left this week: whatever's on tonight, never next week's");
+  assert.equal(first(g("a", ["DET", "MIN"], false), next), "next", "nothing left this week: the same order over the next");
+  assert.equal(first(), null);
 });
 
 test("a day is the reader's own, across a clock change too", () => {

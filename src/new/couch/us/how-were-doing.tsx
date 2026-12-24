@@ -9,10 +9,13 @@ import { Avatar } from "../../ui/bars";
 
 /** One number of somebody's. */
 export interface DoingCell {
-  /** The count; null: none (`yet`: there could still be one, so it says so; else the place is left empty, since a nought reads as a bad week). */
-  n: number | null;
+  /** The count, or a word that stands for one ("1st", "Out"); null: none (`yet`: there could still be one, so it says so; else the place is left empty,
+   *  since a nought reads as a bad week). */
+  n: number | string | null;
   /** What it's out of ("of 15"), where it's out of something. */
   of?: number | null;
+  /** A few words under it, where it isn't: what a place was won with ("22 points"). */
+  note?: string;
   yet?: boolean;
   /** Theirs, and nobody's told you yet. */
   held?: boolean;
@@ -44,52 +47,57 @@ export interface DoingDoor {
   onOpen: () => void;
 }
 
+/** A column's room. Where there are three of them, or the phone's a narrow one, "9" stands over "of 15" and the columns close up: a name keeps its room,
+ *  and is never cut to a letter. */
+const roomOf = (tight: boolean, quiet?: boolean) => (tight ? (quiet ? "w-14 @max-[340px]:w-11" : "w-[62px] @max-[340px]:w-12") : "w-[84px] @max-[340px]:w-[62px]");
 /** A count nobody's told you yet: the app's still hatch, never a blur. */
 export const HeldCount = ({ className = "h-6 w-11" }: { className?: string }) => <span role="img" aria-label="hidden" className={`held-hatch inline-block flex-none rounded-[3px] ${className}`} />;
 
 /** What a cell says to somebody who hears it. */
-const said = (c: DoingCell) => (c.held ? "hidden" : c.n === null ? (c.yet ? "not yet" : "none") : c.of != null ? `${c.n} of ${c.of}` : String(c.n));
+const said = (c: DoingCell) => (c.held ? "hidden" : c.n === null ? (c.yet ? "not yet" : "none") : c.of != null ? `${c.n} of ${c.of}` : [c.n, c.note].filter((x) => x != null).join(", "));
 
 function Number_({ c, quiet, tight }: { c: DoingCell; quiet?: boolean; tight: boolean }) {
   if (c.held) return <HeldCount />;
   if (c.n === null) return c.yet ? <span className="text-detail text-muted-foreground">Not yet</span> : null;
-  const n = <b className={`type-num ${quiet ? "text-num" : "text-num-lead"} ${c.lit ? "text-foreground" : "text-foreground/60"}`}>{c.n.toLocaleString("en-US")}</b>;
-  if (c.of == null) return n;
-  // Three columns: "9" stands over "of 15", so a name keeps its room.
-  if (tight)
+  const n = <b className={`type-num ${quiet ? "text-num" : "text-num-lead"} ${c.lit ? "text-foreground" : "text-foreground/60"}`}>{typeof c.n === "number" ? c.n.toLocaleString("en-US") : c.n}</b>;
+  if (c.of == null && !c.note) return n;
+  if (tight || c.note)
     return (
-      <span className="flex flex-col items-end">
+      <span className="flex max-w-full flex-col items-end">
         {n}
-        <span className="mt-1 text-badge leading-none text-muted-foreground">{`of ${c.of}`}</span>
+        <span className="mt-1 max-w-full truncate text-badge leading-none text-muted-foreground">{c.note ?? `of ${c.of}`}</span>
       </span>
     );
   return (
-    <span className="whitespace-nowrap">
+    <span className="flex items-baseline gap-1 whitespace-nowrap @max-[340px]:flex-col @max-[340px]:items-end">
       {n}
-      <span className="text-detail text-muted-foreground">{` of ${c.of}`}</span>
+      <span className="text-detail text-muted-foreground @max-[340px]:text-badge @max-[340px]:leading-none">{`of ${c.of}`}</span>
     </span>
   );
 }
 
 /**
- * `what`: what the numbers count, over the names ("Picked right"). `most`: past one more than this many, the best few and you stand and the rest are a tap
- * on. `show`: what's held of these numbers, and the one way to see it. `doors`: the ways on, along the foot (two at most).
+ * `aside`: beside the heading, as of when ("After Episode 3"). `what`: what the numbers count, over the names ("Picked right"). `most`: past one more than
+ * this many, the best few and you stand and the rest are a tap on. `foot`: a line under them all. `show`: what's held of these numbers, and the one way to
+ * see it. `doors`: the ways on, along the foot (two at most).
  */
-export function HowWereDoing({ title = "How we’re doing", what, cols, people, most = 5, show, doors = [] }: { title?: string; what: string; cols: DoingColumn[]; people: DoingPerson[]; most?: number; show?: { label: string; onShow: () => void } | null; doors?: DoingDoor[] }) {
+export function HowWereDoing({ title = "How we’re doing", aside, what, cols, people, most = 5, foot, show, doors = [] }: { title?: string; aside?: ReactNode; foot?: ReactNode; what: string; cols: DoingColumn[]; people: DoingPerson[]; most?: number; show?: { label: string; onShow: () => void } | null; doors?: DoingDoor[] }) {
   const [all, setAll] = useState(false);
   const top = people.slice(0, most - 1);
   const few = people.length > most + 1 && !all ? [...top, ...(top.some((p) => p.you) ? people.slice(most - 1, most) : people.filter((p) => p.you))] : people;
   const tight = cols.length > 2;
-  const wide = (c: DoingColumn) => (tight ? (c.quiet ? 56 : 62) : 84);
   const open = people.some((p) => p.onOpen);
   return (
     <section className="pt-8" data-doing={people.length}>
-      <h2 className="type-section">{title}</h2>
+      <div className="flex items-end justify-between gap-3">
+        <h2 className="type-section">{title}</h2>
+        {aside && <span className="flex-none text-detail text-muted-foreground">{aside}</span>}
+      </div>
       <div className="@container mt-4 overflow-hidden rounded-[4px] bg-card">
-        <div className={`flex h-10 items-center font-semibold text-muted-foreground ${open ? "pr-[38px]" : "pr-3.5"} ${tight ? "text-badge" : "text-detail"}`}>
+        <div className={`flex h-10 items-center font-semibold text-muted-foreground ${open ? `pr-[38px] ${tight ? "@max-[300px]:pr-3.5" : ""}` : "pr-3.5"} ${tight ? "text-badge" : "text-detail @max-[340px]:text-badge"}`}>
           <span className="min-w-0 flex-1 truncate pl-3.5">{what}</span>
           {cols.map((c) => (
-            <span key={c.key} className="flex-none whitespace-nowrap text-right" style={{ width: wide(c) }}>
+            <span key={c.key} className={`flex-none whitespace-nowrap text-right ${tight ? "@max-[340px]:whitespace-normal @max-[340px]:leading-tight @max-[340px]:pl-2" : ""} ${roomOf(tight, c.quiet)}`}>
               {c.label}
             </span>
           ))}
@@ -108,7 +116,7 @@ export function HowWereDoing({ title = "How we’re doing", what, cols, people, 
           );
           const row = "flex min-h-[62px] min-w-0 flex-1 items-center gap-3 pl-3.5 text-left";
           return (
-            <div key={p.id} data-doing-row={p.id} data-you={p.you || undefined} className={`flex items-stretch border-t border-border ${open ? "pr-2.5" : "pr-3.5"}`}>
+            <div key={p.id} data-doing-row={p.id} data-you={p.you || undefined} className={`flex items-stretch border-t border-border ${open ? `pr-2.5 ${tight ? "@max-[300px]:pr-3.5" : ""}` : "pr-3.5"}`}>
               {p.onOpen ? (
                 <button type="button" data-doing-open onClick={p.onOpen} className={`nd-press ${row} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}>
                   {who}
@@ -118,20 +126,19 @@ export function HowWereDoing({ title = "How we’re doing", what, cols, people, 
               )}
               {p.cells.map((c, i) => {
                 const col = cols[i];
-                const cls = "flex flex-none items-center justify-end";
+                const cls = `flex flex-none items-center justify-end ${roomOf(tight, col.quiet)}`;
                 const label = `${p.name}, ${col.label}: ${said(c)}`;
-                const style = { width: wide(col) };
                 return c.onOpen ? (
-                  <button key={col.key} type="button" data-doing-cell={col.key} aria-label={label} onClick={c.onOpen} className={`nd-press ${cls} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`} style={style}>
+                  <button key={col.key} type="button" data-doing-cell={col.key} aria-label={label} onClick={c.onOpen} className={`nd-press ${cls} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}>
                     <Number_ c={c} quiet={col.quiet} tight={tight} />
                   </button>
                 ) : (
-                  <span key={col.key} data-doing-cell={col.key} aria-label={label} role="img" className={cls} style={style}>
+                  <span key={col.key} data-doing-cell={col.key} aria-label={label} role="img" className={cls}>
                     <Number_ c={c} quiet={col.quiet} tight={tight} />
                   </span>
                 );
               })}
-              {open && (p.onOpen ? <button type="button" tabIndex={-1} aria-hidden onClick={p.onOpen} className="grid w-7 flex-none place-items-center justify-items-end"><ChevronRight className="size-4 text-muted-foreground" /></button> : <span className="w-7 flex-none" />)}
+              {open && (p.onOpen ? <button type="button" tabIndex={-1} aria-hidden onClick={p.onOpen} className={`grid w-7 flex-none place-items-center justify-items-end ${tight ? "@max-[300px]:hidden" : ""}`}><ChevronRight className="size-4 text-muted-foreground" /></button> : <span className={`w-7 flex-none ${tight ? "@max-[300px]:hidden" : ""}`} />)}
             </div>
           );
         })}
@@ -141,6 +148,7 @@ export function HowWereDoing({ title = "How we’re doing", what, cols, people, 
             <ChevronDown className="size-[18px]" aria-hidden />
           </button>
         )}
+        {foot && <p className="border-t border-border px-3.5 py-2.5 text-pretty text-detail text-muted-foreground">{foot}</p>}
         {show && (
           <button type="button" data-doing-show onClick={show.onShow} className="nd-press flex min-h-12 w-full items-center justify-center gap-2 border-t border-border text-row font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
             <Eye className="size-[18px]" aria-hidden />

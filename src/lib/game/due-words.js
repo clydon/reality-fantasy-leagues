@@ -2,9 +2,11 @@
 // the walk, 2026-12-23, found five names for one pick). Home, Channels, the strip, the Games tab, the sheet and the push all say these.
 // Plain CommonJS so the hourly job (db/reminders.js) can require it under bare node, as move-words.js is; types in due-words.d.ts.
 
-/** The move, as an action: "Set your episode 6 lineup (1 empty slot)" is "Set your lineup", "Answer 1 more (3 of 4 answered)" "Answer 1 more". */
+/** The move, as an action: "Set your episode 6 lineup (1 empty slot)" is "Set your lineup", "Answer 1 more (3 of 4 answered)" "Answer 1 more", and the one
+ *  question of a game that asks who wins ("Who wins? · +1") "Pick who wins". */
 function dueTitle(text) {
-  return String(text || "").replace(/ episode \d+/i, "").replace(/\s*\([^()]*\)$/, "");
+  const t = String(text || "").replace(/ episode \d+/i, "").replace(/\s*\([^()]*\)$/, "").replace(/ · \+\d+$/, "");
+  return t === "Who wins?" ? "Pick who wins" : t;
 }
 
 /** What's missing, for the quiet line: "1 place empty", "3 of 4 answered", "100 bonus bets"; null when the move says it all. */
