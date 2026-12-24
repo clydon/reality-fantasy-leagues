@@ -4,7 +4,7 @@
 //   /home                                    the hub (depth 0)
 //   /show/[seasonId]/[tab]                   a show space's five tabs (depth 1)
 //   /show/[seasonId]/backstage|draft|blind|waivers|scoring   pushed over the show (depth 2; a Backstage page is 3)
-//   /show/[seasonId]/cast/stats|people|table/... a stat, a person, two side by side, the table: under Castaways, inside its tab (depth 2;
+//   /show/[seasonId]/cast/stats|people|table/... a stat, two people side by side, the table: under Castaways, inside its tab (depth 2;
 //                                            docs/PLAN-every-stat.md)
 //   /show/[seasonId]/game/[leagueId]         a game's own page, pushed over the show (depth 2; docs/PLAN-start-a-game-gpt.md U1)
 //   /welcome                                 the landing, for anyone signed out (depth 0; step 9 part 2)
@@ -106,13 +106,15 @@ export const paths = {
   /** Castaways on its Stats side (docs/PLAN-every-stat.md). */
   castStats: (seasonId: string) => `/show/${seasonId}/cast?view=stats`,
   /** One of the season's stats, by a moment's id as the results name it ("idolPlayed"), or one worked out (lib/stats/every.ts VOTES).
-   *  `who`: their row in the middle, and `ep` that night of theirs marked; `sheet`: opened on them. */
-  stat: (seasonId: string, stat: string, at: { who?: string | null; ep?: number | null; by?: "totals" | "episode"; sheet?: boolean } = {}) => {
-    const qs = new URLSearchParams([...(at.who ? [["who", at.who]] : []), ...(at.ep ? [["ep", String(at.ep)]] : []), ...(at.by ? [["by", at.by]] : []), ...(at.sheet ? [["sheet", "1"]] : [])]);
+   *  `who`: their row in the middle, and `ep` that night of theirs marked. */
+  stat: (seasonId: string, stat: string, at: { who?: string | null; ep?: number | null; by?: "totals" | "episode" } = {}) => {
+    const qs = new URLSearchParams([...(at.who ? [["who", at.who]] : []), ...(at.ep ? [["ep", String(at.ep)]] : []), ...(at.by ? [["by", at.by]] : [])]);
     return `/show/${seasonId}/cast/stats/${encodeURIComponent(stat)}${qs.size ? `?${qs}` : ""}`;
   },
-  /** Someone's whole season, by their full name; with `and`, the two of them side by side. */
-  person: (seasonId: string, name: string, and?: string | null) => `/show/${seasonId}/cast/people/${encodeURIComponent(name)}${and ? `/with/${encodeURIComponent(and)}` : ""}`,
+  /** Somebody, by their full name: Castaways with their card over it (src/new/face). On a screen, openFace(...) puts it over that screen. */
+  person: (seasonId: string, name: string) => `/show/${seasonId}/cast?who=${encodeURIComponent(name)}`,
+  /** Two of them side by side. */
+  two: (seasonId: string, name: string, and: string) => `/show/${seasonId}/cast/people/${encodeURIComponent(name)}/with/${encodeURIComponent(and)}`,
   /** Everyone by everything. */
   castTable: (seasonId: string) => `/show/${seasonId}/cast/table`,
   /** A game's own page (U1), over the show: its title card, your move, where you stand, the couch, what happened, how it plays. */

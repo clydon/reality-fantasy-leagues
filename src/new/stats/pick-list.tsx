@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronLeft } from "lucide-react";
 import { barOf, shown, sortRows, type TableCol, type TableRow } from "@/lib/stats/table";
+import { WhoMark } from "../face/card";
 import { Face } from "../show/parts";
 import { RowTag, TwoWay } from "./stats-table";
 
@@ -39,7 +40,7 @@ export function PickStatsSwitch({ view, onView, picked }: { view: "pick" | "stat
 }
 
 /** Who can be picked when nothing counts them (no numbers for this league, or none read yet): by name, saying so; nothing pretends. */
-export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }: { rows: TableRow[]; first: (row: TableRow) => boolean; picked: (row: TableRow) => boolean; onToggle: (row: TableRow) => void; line: string; restLabel: (n: number) => string }) {
+export function PlainPickList({ rows, first, picked, onToggle, onOpen, line, restLabel }: { rows: TableRow[]; /** Their card, by the i on their face: the row picks. */ onOpen?: (row: TableRow) => void; first: (row: TableRow) => boolean; picked: (row: TableRow) => boolean; onToggle: (row: TableRow) => void; line: string; restLabel: (n: number) => string }) {
   const [open, setOpen] = useState(false);
   const by = (a: TableRow, b: TableRow) => Number(!!a.out) - Number(!!b.out) || a.name.localeCompare(b.name);
   // Whoever usually does it first (a pool's positions), the rest folded; a pick already made shows wherever it is.
@@ -48,7 +49,7 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
   const item = (r: TableRow) => {
     const on = picked(r);
     return (
-      <li key={r.id} className={`border-b border-border ${r.out && !on ? "opacity-55" : ""}`}>
+      <li key={r.id} className={`relative border-b border-border ${r.out && !on ? "opacity-55" : ""}`}>
         <button type="button" aria-pressed={on} data-ring={r.id} data-answer-face={r.id} data-answer-name={r.name} disabled={!!r.out && !on} onClick={() => onToggle(r)} className="nd-press flex min-h-16 w-full items-center gap-3 px-4 text-left">
           {/* The face plate, as the numbers' list has it: no list of people is names alone (the user, 2026-12-04). */}
           <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
@@ -61,6 +62,11 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
           </span>
           <i aria-hidden className={`grid size-7 flex-none place-items-center rounded-full ${on ? "bg-foreground text-background" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>{on && <Check className="size-4 stroke-[3]" />}</i>
         </button>
+        {onOpen && (
+          <span className="pointer-events-none absolute left-4 top-1/2 size-9 -translate-y-1/2 [&>button]:pointer-events-auto">
+            <WhoMark small name={r.short || r.name} onOpen={() => onOpen(r)} />
+          </span>
+        )}
       </li>
     );
   };

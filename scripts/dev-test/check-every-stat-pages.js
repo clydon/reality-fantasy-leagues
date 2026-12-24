@@ -1,9 +1,9 @@
 // Dev-only: Castaways' Stats pages by use (docs/PLAN-every-stat.md part 2), on Survivor 51's stage (episodes-lab-world.js up
 // --stage=complete), as someone who plays: any stat in two taps and at once (with the server held for 3 s), Back by the name of where you
 // were and to the same place down the page, the phone's own back, a sheet and what's under it, another stat in one's place, a reload and a link
-// straight to each page, a link asking for someone's night, an older ?rank= link, a stat and a person that aren't there; the doors (Tonight's
-// stat of the week, a board's name and its people, All N stats; the hub's By the numbers; a castaway's sheet and its stat board), each opening
-// on what was tapped with Back to where it was; 320 to 430 px wide with nothing cut sideways.
+// straight to each page, a link asking for someone's night, an older ?rank= link, a stat that isn't there; somebody's card (src/new/face) over a
+// stat, open on the night touched, and from an older link to a person's page; the doors (Tonight's stat of the week, a board's name and its
+// people, All N stats; the hub's By the numbers; a stat on somebody's card), each opening on what was tapped with Back to where it was; 320 to 430 px wide with nothing cut sideways.
 //
 //   BASE=http://localhost:3032 node scripts/dev-test/check-every-stat-pages.js [--world=.ui-atlas/ti/world.json]
 //
@@ -75,29 +75,29 @@ const check = (ok, words, more = "") => {
     await page("stat");
     await p.locator('[data-by="episode"]').click();
     await p.locator('[data-cell="Devin Way:8"]').click();
-    await p.locator('[data-readout="8"]').waitFor();
-    check(/8 votes against/.test(await p.locator("[data-readout]").innerText()), "the night touched is the night open");
-    await p.locator("[data-night-next]").click();
-    check((await p.locator("[data-readout]").getAttribute("data-readout")) === "9", "the next night");
+    const card = p.locator('[data-face-card="Devin Way"]');
+    await card.locator('[data-receipt="8"]').waitFor();
+    await settle();
+    const night = card.locator('[data-receipt] button[aria-label="The next one"]');
+    await night.click();
+    check((await card.locator("[data-receipt]").getAttribute("data-receipt")) === "9", "the next night");
     await p.goBack();
     await settle(700);
-    check((await p.locator("[data-spot]").count()) === 0 && /votes:stayed/.test(at()), "the phone's back closes the sheet and stays on the stat", at());
+    check((await p.locator("[data-face-card]").count()) === 0 && /votes:stayed/.test(at()), "the phone's back closes the card and stays on the stat", at());
     await p.locator('[data-grid-row="Devin Way"]').click({ position: { x: 40, y: 20 } });
-    await p.locator('[data-door="person"]').click();
-    await page("person");
+    await card.waitFor();
     await settle();
-    check((await back()) === "Votes survived", "Back says the stat you came from", await back());
-    await p.locator('[data-their-stat="wentOnJourney"]').click();
-    await page("stat");
-    await settle();
-    check((await back()) === "Devin" && (await p.locator("[data-stat-page]").getAttribute("data-stat-page")) === "wentOnJourney", "a stat of theirs, and Back says Devin", await back());
+    await card.locator('[data-jump="stats"]').click();
+    await settle(700);
+    await card.locator('[data-stat="wentOnJourney"] button').first().click();
+    await card.locator('[data-everybody="wentOnJourney"]').click();
+    await p.locator('[data-stat-page="wentOnJourney"]').waitFor({ timeout: 15000 });
+    await settle(700);
+    check((await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "a stat of theirs, everybody's: the card's gone");
     await p.locator("[data-back]").click();
-    await page("person");
-    await settle();
-    await p.locator("[data-back]").click();
-    await page("stat");
-    await settle();
-    check((await p.locator('[data-by="episode"]').getAttribute("aria-selected")) === "true", "Back on the stat, by episode still");
+    await p.locator('[data-stat-page="votes:stayed"]').waitFor({ timeout: 15000 });
+    await settle(700);
+    check((await p.locator('[data-by="episode"]').getAttribute("aria-selected")) === "true" && (await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "Back on the stat, by episode still, nothing over it");
     await p.locator("[data-back]").click();
     await page("home");
     check(true, "and on Stats again");
@@ -117,10 +117,11 @@ const check = (ok, words, more = "") => {
 
     console.log("side by side");
     await p.goto(`${base}/people/${encodeURIComponent("Devin Way")}`, { waitUntil: "load" });
-    await page("person");
-    check((await back()) === "Stats", "from a link, Back says Stats", await back());
-    await p.locator('[data-door="compare"]').click();
-    await p.locator('[data-pick="Sharonda Cox"]').click();
+    await p.locator('[data-face-card="Devin Way"]').waitFor({ timeout: 30000 });
+    check(/\/cast$/.test(new URL(p.url()).pathname) && !new URL(p.url()).searchParams.get("who"), "an older link to somebody's page is Castaways with their card over it", p.url());
+    await settle(700);
+    await p.locator("[data-compare]").click();
+    await p.locator('[data-face-wall] button[data-cast="Sharonda"], [data-pick="Sharonda Cox"]').last().click();
     await page("two");
     await settle(700);
     await p.locator('[data-swap="b"]').click();
@@ -128,8 +129,8 @@ const check = (ok, words, more = "") => {
     await p.waitForURL(/Pinsky/);
     await settle(700);
     await p.locator("[data-back]").click();
-    await page("person");
-    check(/Devin Way$/.test(at()), "swapping one, then Back, is the person", at());
+    await p.waitForURL((u) => /\/cast$/.test(u.pathname));
+    check(true, "swapping one, then Back, is Castaways");
 
     console.log("links");
     for (const [to, k, sees] of [
@@ -137,7 +138,6 @@ const check = (ok, words, more = "") => {
       ["/stats/survivedVotes?by=totals", "stat", "Votes survived"],
       ["/table", "table", "Sorted by"],
       ["/stats/nothingLikeIt", "none", "Not here yet"],
-      ["/people/Nobody%20Here", "none", "Not here yet"],
     ]) {
       await p.goto(base + to, { waitUntil: "load" });
       await page(k);
@@ -197,18 +197,18 @@ const check = (ok, words, more = "") => {
     // The sheet every other screen opens a castaway in.
     await tonight();
     await p.locator("[data-a2-best] button").first().click();
-    await p.locator("[data-whole-person]").click();
-    await page("person");
+    await p.locator("[data-face-card]").waitFor();
+    await settle();
+    await p.goBack();
     await settle(700);
-    check((await y()) === 0, "at the top of it", String(await y()));
-    check((await back()) === "Tonight" && (await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "a castaway's sheet leads to their page, the sheet gone, and Back says Tonight", await back());
-    await p.locator("[data-back]").click();
+    check((await p.locator("[data-face-card]").count()) === 0 && /\/tonight$/.test(new URL(p.url()).pathname), "a castaway's card on Tonight, and the phone's back is Tonight", p.url());
     await p.locator("[data-a2-best] button").first().click();
-    await p.locator("[data-stat-open]").first().click();
-    await p.locator("[data-stat-door]").first().click();
-    await p.locator("[data-stat-nights]").click();
+    await p.locator('[data-face-card] [data-jump="stats"]').click();
+    await settle(700);
+    await p.locator("[data-face-card] [data-stat] button").first().click();
+    await p.locator("[data-face-card] [data-everybody]").first().click();
     await settled();
-    check((await p.locator("[data-season-grid]").count()) === 1 && !!new URL(p.url()).searchParams.get("who"), "its stat's board leads to the stat, night by night, on them", at());
+    check((await p.locator("[data-season-grid]").count()) === 1 && !!new URL(p.url()).searchParams.get("who"), "a stat on it leads to everybody's, night by night, on them", at());
     await p.goto(`${BASE}/home?page=numbers`, { waitUntil: "load" });
     const row = p.locator(`[data-numbers-show="${W.seasonId}"] [data-numbers-row]`).first();
     await row.waitFor({ timeout: 20000 });
@@ -224,7 +224,7 @@ const check = (ok, words, more = "") => {
     for (const w of [320, 360, 430]) {
       await p.setViewportSize({ width: w, height: 780 });
       const wide = [];
-      for (const to of ["?view=stats", "?view=faces", "/stats/votes%3Astayed?by=episode", "/stats/votes%3Astayed?by=totals", "/stats/votes%3Achart", "/people/Sharonda%20Cox", "/people/Sharonda%20Cox/with/Cristian%20Chavez", "/table"]) {
+      for (const to of ["?view=stats", "?view=faces", "/stats/votes%3Astayed?by=episode", "/stats/votes%3Astayed?by=totals", "/stats/votes%3Achart", "/people/Sharonda%20Cox/with/Cristian%20Chavez", "/table"]) {
         await p.goto(base + to, { waitUntil: "load" });
         await p.locator("[data-every-stat], [data-face-wall]").first().waitFor({ timeout: 15000 });
         await settle(500);

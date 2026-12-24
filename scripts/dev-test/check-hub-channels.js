@@ -12,13 +12,15 @@
 //   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
 //                 a name on two lines, the desk's switch, another picture since, and pictures that don't come: the name in front
 //   twice         a double tap on the row or the bar does one thing
-//   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
+//   addresses     ?start=1, ?page=break, ?page=rankings, and ?page=guide, which is the week on Home now; the bell, the couch switcher, your picture
 //   where         everyone on it, and someone opened from there
 //   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
 //                 to say closes its room
 //   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
 //                 is the chat after
-//   on the couch  the GIFs, the words, who to ask, what waits, and each one's way in
+//   on the couch  the GIFs, the words, what waits, and each one's way in
+//   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
+//                 opening their shelf; Couch points from the couch's name, the story so far from who's on a show; and no More
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
@@ -75,6 +77,13 @@ const shut = async (page) => {
 };
 const ids = Object.fromEntries(Object.entries(WORLD.seasons).map(([k, s]) => [k, s.seasonId]));
 
+/** A thumb on a poster, slid into sight first and the row at rest: Add stands over one that's at its edge, and a tap on a moving row only stops it. */
+const tapTile = async (page, id) => {
+  const tile = page.locator(`[data-tile="${id}"]`);
+  await tile.evaluate((e) => ((r, w) => (r.left < w.left || r.right > w.right - 62) && e.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" }))(e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()));
+  await page.waitForTimeout(300);
+  await tile.tap();
+};
 const PARTS = {
   kept: async () => {
     const { page, close } = await phone("alex");
@@ -110,12 +119,12 @@ const PARTS = {
       const was = await order(page);
       check((await channel(page)) === ids.survivor && was[0] === ids.survivor, "it opens on the soonest move due");
       check((await page.locator("[data-act]").evaluate((e) => getComputedStyle(e.firstElementChild).backgroundColor)) !== "" && (await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) === "rgb(255, 255, 255)", "the bar has the yellow, so Games' count is white");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(700);
       check((await channel(page)) === ids["the-traitors"], "a tap on another poster tunes to it");
       check((await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) !== "rgb(255, 255, 255)", "nothing's due here: Games' count is the yellow");
       check(JSON.stringify(await order(page)) === JSON.stringify(was), "the row holds its order");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "a second tap on the lit poster goes in");
       const fold = page.locator(".nd-showbar").first();
@@ -311,7 +320,7 @@ const PARTS = {
       check(/\/home/.test(page.url()) && (await on()) === row[1], "a swipe that begins on the bar turns the show, and isn't a tap on it", page.url());
 
       // A poster further along, the keys, and a team's own channel.
-      await page.locator(`[data-tile="${row[3]}"]`).tap();
+      await tapTile(page, row[3]);
       await page.waitForTimeout(140);
       const mid = await stands(row[1]);
       check(mid.name[0] < -4 && mid.name[0] >= -390, "a tap on a poster further along makes the same journey", mid.name);
@@ -447,18 +456,13 @@ const PARTS = {
         await page.waitForURL(/\/home$/, { timeout: 8000 }).catch(() => {});
         check(says.test(await sheet(page).innerText()) && !/start=1|page=break/.test(page.url()), `${ask} opens Games, and the address is Home's again`, page.url());
       }
-      for (const [ask, sel] of [["?page=guide", "text=/TV guide/i"], ["?page=rankings", '[data-couch-page="rankings"]']]) {
-        await home(page, ask);
-        check(await page.locator(sel).first().waitFor({ timeout: 15000 }).then(() => true, () => false), `${ask} opens its page`);
-      }
-      await home(page);
-      await page.waitForTimeout(800);
-      await page.locator('[data-way="guide"]').tap();
-      await page.waitForTimeout(700);
-      check(/page=guide/.test(page.url()), "More's TV guide opens it");
-      await page.goBack();
+      await home(page, "?page=rankings");
+      check(await page.locator('[data-couch-page="rankings"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false), "?page=rankings opens its page");
+      await home(page, "?page=guide&day=1");
+      await page.waitForURL(/\/home$/, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(500);
-      check(/\/home$/.test(page.url()) && (await page.locator("[data-channels]").count()) === 1, "and back closes it onto Home");
+      const week = page.locator('[data-below="week"]');
+      check(/\/home$/.test(page.url()) && Math.abs((await week.boundingBox())?.y ?? 999) < 60 && /^Tomorrow/i.test(await week.locator("h2").innerText()), "the TV guide's old address is the week on Home, at the day it asked for", [page.url(), (await week.boundingBox())?.y, await week.locator("h2").innerText()]);
       await page.evaluate(() => scrollTo(0, 0));
       for (const [what, sel] of [["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();
@@ -496,9 +500,12 @@ const PARTS = {
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
       await shot(page, "person");
       await shut(page);
-      await page.locator("[data-show-row]").nth(1).scrollIntoViewIfNeeded();
-      await page.locator("[data-show-row]").nth(1).tap();
-      check(await page.locator("[data-who-row]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "and from Where everyone is, under the fold");
+      await page.locator("[data-where]").tap();
+      await page.locator("[data-who-story]").tap();
+      check(await page.locator('[data-couch-page="previously"]').waitFor({ timeout: 15000 }).then(() => true, () => false) && /page=previously&show=/.test(page.url()), "the story so far, of the show it was asked on", page.url());
+      await page.goBack();
+      await page.waitForTimeout(500);
+      check(/\/home$/.test(page.url()), "and back is Home", page.url());
     } finally {
       await close();
     }
@@ -620,7 +627,7 @@ const PARTS = {
       await life.waitFor({ timeout: 15000 });
       const words = await life.innerText();
       check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
-      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
+      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-below-person]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "each of us, two said something, two with something waiting", words);
       check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
       check(/Watch The Traitors, Episode 9 to see it/.test(words) && /said something/.test(words) && !/sent \d+ things/.test(words), "what waits: whose and where, never how much");
       await life.scrollIntoViewIfNeeded();
@@ -628,6 +635,61 @@ const PARTS = {
       await life.locator("[data-ahead]").first().tap();
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "it opens on the way there: the next one of mine", page.url());
+    } finally {
+      await close();
+    }
+  },
+
+  below: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      const week = page.locator('[data-below="week"]');
+      await week.scrollIntoViewIfNeeded();
+      const title = () => week.locator("h2").innerText();
+      const first = await title();
+      const days = week.locator("[data-below-day]");
+      await days.nth(1).tap();
+      await page.waitForTimeout(900);
+      check((await title()) !== first && (await days.nth(1).getAttribute("aria-pressed")) === "true", "a day tapped: its title, and its place lit", [first, await title()]);
+      await shot(page, "week");
+      await week.locator("[data-week-rest]").nth(1).tap();
+      const list = page.locator("[data-day-list]");
+      await list.waitFor({ timeout: 8000 });
+      const was = await list.getAttribute("data-day-list");
+      await shot(page, "day");
+      check((await list.locator("[data-yours] [data-day-plan]").count()) > 0 && (await list.locator("[data-yours] [data-day-add]").count()) === 0, "the whole day: a show of mine can be planned, never added");
+      await list.locator("[data-yours] [data-day-plan]").first().tap();
+      await page.waitForTimeout(900);
+      check((await page.locator("[role=dialog][data-open]").count()) >= 1 && /watch along|together/i.test(await page.locator("[role=dialog][data-open]").last().innerText()), "Watch together opens planning that one");
+      await shot(page, "plan");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      if (!(await list.count())) await week.locator("[data-week-all]").tap();
+      await sheet(page).locator("[data-sheet-next]").tap();
+      await page.waitForTimeout(700);
+      check((await list.getAttribute("data-day-list")) !== was, "› is the next day");
+      await shut(page);
+      const riley = page.locator("[data-below-person]").first();
+      await riley.scrollIntoViewIfNeeded();
+      await riley.locator("[aria-expanded]").tap();
+      check(await riley.locator("[data-below-shelf]").waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on one of us opens everything they're on, there");
+      await page.waitForTimeout(400);
+      await shot(page, "shelf");
+      const add = riley.locator("[data-below-add]");
+      if (await add.count()) {
+        await add.first().tap();
+        check(await page.locator("[data-where-ask]").waitFor({ timeout: 10000 }).then(() => true, () => false), "Add asks where I am in it");
+        await shut(page);
+      }
+      check((await page.locator("[data-more-couch]").count()) === 0, "there's no More");
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator("[data-hub-couch]").tap();
+      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Couch points")).first();
+      await points.waitFor({ timeout: 10000 });
+      await points.tap();
+      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Couch points, from the couch's name");
     } finally {
       await close();
     }
@@ -782,7 +844,7 @@ const PARTS = {
     try {
       await home(page);
       await page.waitForTimeout(900);
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(600);
       const put = (state, min) => page.evaluate(([s, m]) => {
         const at = Date.now() + m * 60_000;
@@ -824,7 +886,7 @@ const PARTS = {
         await page.locator("[data-tour-skip-step], [data-tour-next]").first().click();
       }
       const steps = said.map((x) => x[0]);
-      check(["home", "shows", "more", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
+      check(["home", "shows", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
       check(said.filter(([s]) => s !== "done").every(([, lit]) => lit === "on"), "each step lighting something of Channels'", said);
     } finally {
       await close();

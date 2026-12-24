@@ -220,7 +220,7 @@ const differ = (page, a, b) =>
           for (let i = 0; i < 3 && (await page.locator("[role=dialog][data-open]").count()); i++) { await page.keyboard.press("Escape"); await page.waitForTimeout(500); }
         }
         // On the couch.
-        const life = page.locator("[data-gifs], [data-said], [data-ahead], [data-moved]");
+        const life = page.locator("[data-gifs], [data-said], [data-ahead], [data-below-person]");
         console.log(`      person ${n}, on the couch: ${(await life.allInnerTexts()).join(" / ").replace(/\s*\n\s*/g, " | ").slice(0, 500)}`);
         if (await life.count()) { await life.first().scrollIntoViewIfNeeded(); await page.waitForTimeout(600); await snap("couch"); }
         say(!real(errors).length, `person ${n}: no error${real(errors).length ? ` ${[...new Set(real(errors))].slice(0, 3).join(" / ").slice(0, 300)}` : ""}`);

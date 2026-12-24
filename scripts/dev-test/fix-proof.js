@@ -182,7 +182,7 @@ function paths(a, b, at = "") {
     const numberWas = await page.locator(`${card} .type-num`).first().textContent();
     await shot("their-card");
     await page.locator(card).first().click();
-    await page.locator(`[data-record-night] ${M(TYPE)}`).click();
+    await page.locator(`[data-face-card] ${M(TYPE)}`).click();
     await page.locator('[data-moment-sheet="main"]').waitFor();
     await page.locator("[data-moment-sheet] [data-worth-game] .type-num").first().waitFor();
     await shot("the-moment");

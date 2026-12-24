@@ -1248,6 +1248,10 @@ never handles it: the user does the reset and the pasting.
   - **Nothing of the database goes:** no column or table is dropped, so going back is `rollback.sh` alone.
   - **A sign-in that has run out** now goes to /signin on every phone that still holds one. Before, a phone without the new design's cookie went to the front page; that cookie went with the old design.
   - **Caddy's line is up too** (12:03 AM, `scripts/server/caddy.sh --go`, a reload): an `x-gys-ahead` header that comes from outside is dropped.
+- **2026-12-23 (branch `home-below`, not released; migration 0502 adds three columns to user_settings).** Home's week on TV for whoever is on the new
+  Home: `/api/listings/week` is now asked on their first Home of each hour, not only when the guide opened: one query (150 to 900 rows), kept five
+  minutes in the server's memory. The daily listings job asks Reddit one thing more a day (last night's most commented episode threads) and keeps five
+  show ids with counts in app_settings `tv_talk`. No new polling, schedule or service.
 - **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
   - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
     (`/was/…`); an /api address with no route answers in words with no database at all.
@@ -2146,6 +2150,8 @@ never handles it: the user does the reset and the pasting.
   per season (a primary-key lookup, for the job, waivers and the bot's plan), and the plan reads 'bot_usual' once. Our
   usual runs: who went home at the episode's end, full results 1 h and 12 h after, trivia, bingo. Nothing else new polls
   or runs on a schedule.
+- **"If you like", put away (0511 `put_away`, 2026-12-24):** a row of about 80 bytes a tap on its ×, a week at most for trivia and one an episode for calls; not backed up. Its read (`/likes`) is five small ones as the Games tab opens, kept a minute.
+- **A sports game's next week (2026-12-24, sport-pace-clock.ts `openNextWeeks`):** the hourly sports job readies each game whose last week is over and next isn't made, once a week a game.
 - **Reminders about questions, bets, trivia and calls (2026-12-23, `db/sheet-dues.js`):** the hourly job reads these through the app's own TypeScript,
   loaded with jiti (a dev dependency: the job's `npm ci` installs it), about 195 MB and 7 s, only in an hour when a game that asks questions airs within
   a day; each person in one is then a few reads. If that code won't load there (a module that needs Next, a missing package), or one person's read

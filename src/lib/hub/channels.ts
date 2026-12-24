@@ -19,6 +19,7 @@ import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";
 import { gameDoor, toTheMove } from "@/new/sports/door";
 import { wonWords } from "./ended";
+import { missedHere } from "./missed";
 import { readyQuestions } from "./questions";
 import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
 import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
@@ -203,6 +204,8 @@ export interface Hub {
   /** The channel it opens on, whatever the row's order became. */
   lead: string | null;
   row: Chan[];
+  /** What the phone has of my sport; null with none, or while it's on its way. */
+  sports: Sports | null;
   /** Each league of mine in one line, under the row. */
   leagues: LeagueLine[];
   /** Seasons everyone's done with: the shelf at the row's end. */
@@ -509,6 +512,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     watches,
     lead: row[0]?.id ?? null,
     row,
+    sports,
     leagues: sports ? leagueLines(sports, sport, now) : [],
     finished: yours.filter(done).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0)),
     dueCount: moves.length,
@@ -685,10 +689,12 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const place = many ?? (how && playing.length > 1 && game!.leagueId !== due ? `${game!.name}: ${how.replace(/^You’re/, "you’re")}` : how);
   // Mine's done and the next one's to come: who else is ready.
   const going = near != null && w.left === 0 ? w.home?.progress.find((p) => p.of > 1) : undefined;
+  // On now, and one of mine closed with nothing in it: said once, quietly, till the next opens.
+  const missed = live && w.home ? missedHere(w.home, x.due.map((y) => y.m), x.read ? x.games : undefined, x.you) : null;
   const set = going ? `${going.done} of ${going.of} ${going.label}` : null;
   const under =
     starter ? (w.finishedAt ? `You finished it ${finishedWords(w.finishedAt, now)}` : null)
-    : live ? (w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
+    : live ? (missed ? [missed.title, missed.line].filter(Boolean).join(". ") : w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
     : w.old && w.left > 0 ? `From ${w.year}, any night is its night`
     : w.out === 0 ? nextLine
     : w.over && w.left === 0 ? (w.finishedAt ? `Finished ${finishedWords(w.finishedAt, now)}, all ${eps(w, w.total)}` : null)
@@ -877,11 +883,10 @@ export const SAID_SOMETHING = "said something";
 
 // ---------- on the couch ----------
 
-/** The couch's life past the first thing: the GIFs two people sent for one episode, what was said, who I could ask, what waits for me. */
+/** The couch's life past the first thing: the GIFs two people sent for one episode, what was said, what waits for me. */
 export interface Life {
   gifs: { w: Watch; n: number; who: Said[] } | null;
   said: Said[];
-  ask: News[];
   ahead: Ahead[];
 }
 
@@ -899,11 +904,9 @@ export function lifeOf(h: Hub): Life | null {
   const life: Life = {
     gifs: gifs[0] ?? null,
     said: once(h.said.filter((x) => x.text && x.key !== first), 2),
-    // Nobody I'd have to catch up with first: the show itself says that.
-    ask: once(h.news.filter((x) => x.open && !(line?.kind === "news" && line.news.key === x.key)), 2),
     ahead: once(h.ahead.filter((x) => !(line?.kind === "ahead" && line.ahead.p.id === x.p.id && line.ahead.w.id === x.w.id && !!line.ahead.note === !!x.note)), 2),
   };
-  return life.gifs || life.said.length || life.ask.length || life.ahead.length ? life : null;
+  return life.gifs || life.said.length || life.ahead.length ? life : null;
 }
 
 // ---------- my games ----------

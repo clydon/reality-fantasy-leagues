@@ -11,6 +11,7 @@ import { paths } from "../routes";
 import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
+import { WatchAsk } from "../hub/watch-ask";
 import { Feed, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { ChampionPlate, championOf } from "../hub/champion";
 import { NextUp } from "../hub/next-thing";
@@ -99,7 +100,7 @@ export function HomeScreen() {
           <Tour home={home} hub={hub} solo={shape === "solo"} />
         </LookProvider>
         <CouchPages home={home} couch={couch} hub={hub} />
-        {home && <GuidePage home={home} couch={couch} />}
+        {home && <WatchAsk home={home} />}
       </div>
     );
   return (
@@ -127,6 +128,7 @@ export function HomeScreen() {
       )}
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <GuidePage home={home} couch={couch} />}
+      {home && <WatchAsk home={home} />}
     </div>
   );
 }

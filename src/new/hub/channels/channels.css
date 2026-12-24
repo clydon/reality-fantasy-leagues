@@ -7,6 +7,9 @@
 .ch-ep { font-size: 17px; }
 .ch-tag { font-size: 12px; }
 .ch-head { font-size: 34px; }
+@media (max-width: 359px) {
+  .ch-head { font-size: 28px; }
+}
 .ch-more { font-size: 20px; }
 .ch-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
 .ch-big { font-size: 96px; line-height: 0.86; }

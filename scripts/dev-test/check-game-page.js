@@ -242,7 +242,7 @@ async function doors(page, g) {
     await face.scrollIntoViewIfNeeded();
     await face.click();
     await page.waitForTimeout(900);
-    if (!(await top().locator("[data-cast-sheet]").count())) bad.push("a face didn't open its castaway");
+    if (!(await top().locator("[data-face-card]").count())) bad.push("a face didn't open its castaway");
     else if ((await dialogs()) < 2) bad.push("the castaway didn't open over the person");
     await page.waitForTimeout(600);
     await sheetWords("a castaway's sheet");

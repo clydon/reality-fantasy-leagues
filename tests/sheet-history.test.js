@@ -117,6 +117,20 @@ test("a link in a sheet that has a way back goes where it goes, with no sheet up
   assert.deepEqual([history.at, history.state], [1, { page: "the NFL" }], "the page has the sheet's entry, so Back is Home");
 });
 
+test("a link in a sheet over another goes with neither up over the page, and Back is the page they were on", async () => {
+  const { history, said, sheet } = sheets(0);
+  const [card, compare] = [sheet("card"), sheet("compare")];
+  card(true);
+  compare(true);
+  window.history.pushState({ page: "side by side" }, "", "/show/s1/cast/people/a/with/b");
+  await wait(30);
+  assert.deepEqual(said, ["compare closed", "card closed"]);
+  card(false);
+  compare(false);
+  await wait(30);
+  assert.deepEqual(history.state, { page: "side by side" }, "and closing them doesn't leave it");
+});
+
 test("a sheet closed by its own button takes its entry with it: no dead Back", async () => {
   const { history, said, sheet } = sheets(80);
   const one = sheet("one");
