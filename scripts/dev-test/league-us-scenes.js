@@ -91,7 +91,8 @@ module.exports = (t) => {
     await page.waitForFunction(() => !document.querySelector("[data-season] .animate-pulse"));
     await settle(page);
     const often = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-often]")].map((l) => [l.dataset.often, [...l.children].slice(1).map((c) => c.innerText.replace(/\s+/g, " ").trim())])));
-    ok(often.every?.join() === "41% 9 of 22,60% 9 of 15" && ["favorite", "underdog", "own"].every((k) => often[k]?.length === 2), "how often each of us is right, on everything and by what we picked", JSON.stringify(often));
+    // (Nobody kept these games' odds here, so the favorite and the underdog have nothing to say, and aren't asked.)
+    ok(often.every?.join() === "41% 9 of 22,60% 9 of 15" && often.own?.length === 2 && !often.favorite && !often.underdog, "how often each of us is right, on everything and on our own teams' games", JSON.stringify(often));
     ok((await page.locator("[data-won]").evaluateAll((xs) => xs.map((x) => x.getAttribute("aria-label")))).join() === "Week 12: nobody,Week 13: You,Week 14: nobody,Week 15: Riley", "who won each week", (await page.locator("[data-won]").evaluateAll((xs) => xs.map((x) => x.getAttribute("aria-label")))).join());
     none(await cut(page), "the season: nothing cut");
     await whole(page, "owner-7-season");
