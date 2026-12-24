@@ -667,15 +667,17 @@ function Beats({
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
         // A stage of the season that begins tonight comes before what depends on it (docs/design-round/every-show.md, R4).
         ...(r.night?.began ? [{ key: "began", node: <NewStage b={r.night.began} /> }] : []),
-        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
+        ...(r.summary && !r.out.length && !r.back?.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
         ...(r.happened.length || (r.night?.boards && !finale) ? [{ key: "happened", node: <Challenges r={r} boards={finale ? [] : r.night?.boards} /> }] : []),
+        // Somebody back in the game (docs/PLAN-returns.md): the night's own news, before who went home.
+        ...(r.back?.length ? [{ key: "back", node: <BackCards r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
         // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
         // Nor on a show people hardly ever leave ("Nobody went home", every week of Below Deck).
-        ...(r.out.length || (!league && r.night?.leaves !== false && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
+        ...(r.out.length || (!league && r.night?.leaves !== false && !r.back?.length && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
         // A finale's order gives away who won it, so it's told after.
         ...(finale && r.night?.boards ? [{ key: "boards", node: <Challenges r={{ ...r, happened: [] }} boards={r.night.boards} /> }] : []),
-        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
+        ...(r.summary && (r.out.length || r.back?.length) ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
       ]
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
@@ -1409,6 +1411,39 @@ function Challenges({ r, boards = [] }: { r: SeasonReveal; boards?: NonNullable<
   );
 }
 
+/** One face the night turned on, a slide's own size (two or more: half each), with how it went for them on it and what's to say under their name. */
+function NightPlate({ c, two, tag, data, children }: { c: { name: string; photo: string | null; tribe?: { colour?: string | null } | null }; two: boolean; tag: ReactNode; data: Record<string, string>; children?: ReactNode }) {
+  return (
+    <div {...data} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+      <div className="relative">
+        <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
+        {tag}
+      </div>
+      <div className="relative px-3 pb-3 pr-9 pt-2">
+        <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
+        {children}
+        <Wedge colour={c.tribe?.colour} wide />
+      </div>
+    </div>
+  );
+}
+
+/** Whoever came back into the game that night: their plate in colour, as who went home has theirs, and how long they were gone. */
+function BackCards({ r }: { r: SeasonReveal }) {
+  const back = r.back!;
+  const two = back.length > 1;
+  return (
+    <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
+      {back.map((c) => (
+        <NightPlate key={c.id} c={c} two={two} data={{ "data-back": c.name }} tag={<FateTag tone="good" big>Back in the game</FateTag>}>
+          <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
+          {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
+        </NightPlate>
+      ))}
+    </div>
+  );
+}
+
 function VoteCards({ r }: { r: SeasonReveal }) {
   if (!r.out.length) {
     return (
@@ -1522,22 +1557,22 @@ function VoteCards({ r }: { r: SeasonReveal }) {
   return (
     <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
       {r.out.map((c) => (
-        <div key={c.id} data-out={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
-          <div className="relative">
-            <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
-            {/* Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag. */}
+        <NightPlate
+          key={c.id}
+          c={c}
+          two={two}
+          data={{ "data-out": c.name }}
+          tag={
+            // Red only for someone knocked out (lib/game/exits.ts): a finalist leaving keeps the quiet tag.
             <span className={`type-caption absolute bottom-0 left-0 py-1.5 pl-3 pr-6 text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)] ${c.knocked ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
               {c.method ?? exitTag(c).word}
             </span>
-          </div>
-          <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
-            {wasA(c.role, c.method) && <small data-was={c.role} className="mt-1 block text-sm font-semibold">{upper(wasA(c.role, c.method)!)}</small>}
-            {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
-            {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
-            <Wedge colour={c.tribe?.colour} wide />
-          </div>
-        </div>
+          }
+        >
+          {wasA(c.role, c.method) && <small data-was={c.role} className="mt-1 block text-sm font-semibold">{upper(wasA(c.role, c.method)!)}</small>}
+          {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
+          {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
+        </NightPlate>
       ))}
     </div>
   );
@@ -1808,7 +1843,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
             i={i}
             dense={faces.length > 8}
             fate={f.fate === "final" ? "in" : f.fate}
-            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
+            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : f.back ? "Back" : undefined}
           />
         ))}
       </div>

@@ -106,7 +106,11 @@ export const longName = () => castCard({ ...madeUp(7), games: [], name: "Barthol
 /** Thirty episodes. */
 export const thirty = (from: From = {}) => castCard({ ...madeUp(30), games: [], name: "Maren Oduya", from });
 /** Sent home, then back in. */
-export const cameBack = () => castCard({ ...madeUp(9), games: [], name: "Tobias Quill", back: { out: 3, back: 6 }, from: { night: 7 } });
+export const cameBack = () => {
+  const m = madeUp(9);
+  const cast = m.stats.cast.map((c) => (c.name === "Tobias Quill" ? { ...c, away: [{ out: 3, how: "Voted out", back: 6 }] } : c));
+  return castCard({ ...m, stats: { ...m.stats, cast }, games: [], name: "Tobias Quill", from: { night: 7 } });
+};
 
 // ---------- an athlete ----------
 

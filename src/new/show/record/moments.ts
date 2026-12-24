@@ -8,6 +8,7 @@ import { rankedBy, type Ranked } from "@/lib/game/night-board";
 import { pairedWith } from "@/lib/game/pairs";
 import { partName, wonWords } from "@/lib/game/part-words";
 import { stagesOf } from "@/lib/game/score-stages";
+import { isReturn } from "@/lib/game/stints.js";
 import { TOLD_LATER_KEY } from "@/lib/game/told-later";
 import { plainStat } from "@/lib/stats/plain";
 import { shortFlags } from "@/lib/stats/words";
@@ -149,6 +150,8 @@ const wayIn = (sc: ScoreIt, method: string | null): { word: string; finish: Fini
   const word = Object.values(sc.labels).find((l) => l.toLowerCase() === said.toLowerCase()) ?? (said || "Out");
   return sc.ways?.[said.toLowerCase()] ?? { word, finish: sc.ways ? null : /sole survivor|winner|^won/i.test(word) ? "won" : /final tribal|jury|runner|finalist/i.test(word) ? "final" : null };
 };
+/** Somebody back in the game that night (docs/PLAN-returns.md): news of the size of somebody leaving. */
+export const cameBack = (m: Pick<Moment, "kind" | "type">) => m.kind === "event" && isReturn(m.type);
 export const isVote = (sc: ScoreIt, m: Moment) => m.kind === "event" && eventOf(sc, m.type).entry?.type === "votes";
 export const isOutcome = (sc: ScoreIt, m: Moment) => m.kind === "event" && eventOf(sc, m.type).outcome;
 

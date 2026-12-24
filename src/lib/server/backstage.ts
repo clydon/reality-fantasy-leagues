@@ -1,6 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { askedToReplace } from "@/lib/game/seat-done.js";
-import { applyDecision, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
+import { applyDecision, inTurn, orderPlacementsByEpisode, type CastRef, type DecisionFact } from "@/lib/game/decision-apply";
 import { draftKind, type DraftKind } from "@/lib/game/draft-view";
 import { draftStartDue } from "@/lib/game/action-items.js";
 import { exitMethodFor, previewLines, QUICK_DOUBTS, quickVerdict, type PreviewLine, type QuickDoubt } from "@/lib/game/results-changes";
@@ -285,9 +285,9 @@ function asRow(state: LeagueState, d: StagedResearchDecision, refs: CastRef): Re
 
 /** Who's still in going into episode n (and whoever left in it), for entering who went home by hand. */
 function castGoingInto(state: LeagueState, n: number): Face[] {
-  const ep = state.episodes.find((e) => e.number === n);
+  const stints = StateLogic.StintLogic.at(state);
   return state.castaways
-    .filter((c) => c.status !== "eliminated" || (ep && c.exitEpisodeId === ep.id))
+    .filter((c) => stints.playedIn(c, n))
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -540,7 +540,7 @@ function applyFacts(state: LeagueState, n: number, facts: Fact[], refs: CastRef,
   let applied = 0;
   const skipped: string[] = [];
   let outs = false;
-  for (const f of facts) {
+  for (const f of inTurn(facts, state.castaways.filter((c) => c.status === "eliminated").map((c) => c.name))) {
     const { detail, skip } = applyDecision(state, f, refs);
     if (!detail) skipped.push(`${f.castaway_name}: ${skip}`);
     else if (!detail.preexisting) {

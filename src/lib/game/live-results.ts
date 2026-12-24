@@ -1,5 +1,5 @@
 import StateLogic from "./state-logic.js";
-import { applyDecision, type CastRef, type DecisionFact } from "./decision-apply";
+import { applyDecision, inTurn, type CastRef, type DecisionFact } from "./decision-apply";
 import type { EntryShapes } from "./formats/rulebook-entry.js";
 import type { LeagueState } from "./types";
 import { LATE_MS } from "./watch-along";
@@ -752,6 +752,6 @@ export function draftState(state: LeagueState, episode: number, counted: (Pick<L
       else if (!had) facts.set(key, f);
     }
   }
-  for (const f of facts.values()) applyDecision(copy, f, cast);
+  for (const f of inTurn([...facts.values()], state.castaways.filter((c) => c.status === "eliminated").map((c) => c.name))) applyDecision(copy, f, cast);
   return copy;
 }

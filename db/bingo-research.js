@@ -18,6 +18,7 @@
 // The prompts and parses are pure (tests/bingo-research.test.js); bingoContext, storeBank and hasBank read and write the database.
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { whoIsIn } = require("./who-is-in.js");
 const { askedSeason } = require("../src/lib/game/season-name.js");
 const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
 const { kindOf, partWord } = require("../src/lib/game/formats/rulebook-schema.js");
@@ -347,16 +348,12 @@ async function bingoContext(pool, seasonId, episode, { airAt = null, title, note
     avoid,
   };
   if (episode == null) return { ...base, episode: null };
-  const [{ rows: ep }, { rows: exits }] = await Promise.all([
+  const [{ rows: ep }, at] = await Promise.all([
     pool.query("SELECT title, note FROM season_episodes WHERE season_id = $1 AND number = $2", [seasonId, episode]),
-    pool.query(
-      `SELECT DISTINCT castaway_name FROM season_decisions
-        WHERE season_id = $1 AND kind = 'elimination' AND status <> 'rejected' AND episode_number < $2`,
-      [seasonId, episode]
-    ),
+    whoIsIn(pool, seasonId, { through: episode - 1, staged: true }),
   ]);
   const roster = rosterOf(cast.map((c) => c.name), base.called);
-  const gone = new Set(exits.map((e) => (StateLogic.Core.findCastawayByName(roster, e.castaway_name).castaway || {}).name).filter(Boolean));
+  const gone = new Set(at.names.filter((name) => at.gone(name)).map((name) => (StateLogic.Core.findCastawayByName(roster, name).castaway || {}).name).filter(Boolean));
   return {
     ...base,
     episode,

@@ -1,5 +1,6 @@
 import StateLogic from "./state-logic.js";
 import type { Episode, LeagueState } from "./types";
+import { isReturn } from "./stints.js";
 import { orderPlacementsByEpisode, undoDetail, type LedgerDetail } from "./decision-apply";
 import { tableOf, type TableRow } from "./game-view";
 import { publicMediaSrc } from "./selectors";
@@ -94,10 +95,12 @@ export function undoResults(state: LeagueState, undo: ResultsUndo) {
   for (const d of [...undo.added].reverse()) undoDetail(state, d);
   if (undo.removed.length) {
     const ep = StateLogic.ensureEpisodeNumber(state, undo.episode, false);
-    for (const r of undo.removed) {
+    // Somebody who'd left is back in before they can go again that night (the event puts them back); one who went that night first, after.
+    const back = undo.removed.filter((r) => r.kind === "event" && isReturn(r.eventType));
+    const first = back.filter((r) => "castawayId" in r && StateLogic.getCastaway(state, r.castawayId)?.status === "eliminated");
+    for (const r of [...first, ...undo.removed.filter((x) => !back.includes(x)), ...back.filter((x) => !first.includes(x))]) {
       if (r.kind === "elimination") {
-        const c = StateLogic.getCastaway(state, r.castawayId);
-        if (c && c.status !== "eliminated") StateLogic.addElimination(state, ep.id, r.castawayId, r.method, r.juryVotes);
+        StateLogic.addElimination(state, ep.id, r.castawayId, r.method, r.juryVotes);
       } else if (r.kind === "event") StateLogic.ActiveRosterLogic.addEvent(state, ep.id, r.eventType, r.castawayId, r.units);
       else if (r.kind === "role") StateLogic.addRole(state, ep.id, r.castawayId, r.role);
       else if (r.kind === "group") StateLogic.addGroupChange(state, ep.id, r.castawayId, r.tribeId);
@@ -228,6 +231,10 @@ export function previewLines(before: LeagueState, after: LeagueState, gameName: 
       change: owners.length ? `${and(owners)} ${owners.length === 1 ? "loses" : "lose"} them` : "",
       dir: null,
     });
+  }
+  const outNow = new Set(after.castaways.filter((c) => c.status === "eliminated").map((c) => c.id));
+  for (const c of after.castaways.filter((x) => x.stints && outBefore.has(x.id) && !outNow.has(x.id))) {
+    lines.push({ face: { kind: "castaway", name: c.name, photo: publicMediaSrc(c.photoUrl) }, label: `${c.name} back in · ${gameName}`, change: "", dir: null });
   }
   // Nobody went home (step 6c): said once, whatever the game.
   const hadNoExit = (n: number) => !!before.episodes.find((y) => y.number === n)?.noExit;

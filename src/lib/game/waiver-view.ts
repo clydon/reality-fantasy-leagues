@@ -188,14 +188,16 @@ function faceOf(view: LeagueState, c: CastFace | undefined, scored: FactsOf | nu
 }
 
 /** A castaway's points by episode at the game's own scoring (castawayEventStats' count, one episode at a time): the last eight
- *  through the latest with results, null after the episode they left in. */
+ *  through the latest with results, null after the episode they left in (while they were gone, for one who came back). */
 function ownWeeks(view: LeagueState, castawayId: string, out: number | null): (number | null)[] {
   const latest = StateLogic.SpoilerLogic.latestWithResults(view);
   const byNumber = new Map(view.episodes.map((e) => [e.number, e]));
   const weeks: (number | null)[] = [];
+  const c = StateLogic.getCastaway(view, castawayId);
+  const stints = c?.stints ? StateLogic.StintLogic.at(view) : null;
   for (let n = Math.max(1, latest - 7); n <= latest; n++) {
     const ep = byNumber.get(n);
-    if (out != null && n > out) weeks.push(null);
+    if (stints ? !stints.playedIn(c, n) : out != null && n > out) weeks.push(null);
     else if (!ep || !StateLogic.inPlay(view, n)) weeks.push(0);
     else
       weeks.push(

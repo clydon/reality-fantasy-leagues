@@ -20,6 +20,8 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`, over looks-live; [PLAN-returns.md](PLAN-returns.md), "As built"). No migration. The user said yes to its
+  five answers (December 24, 5:38 PM); to go live December 25. To reuse: `check-returns.js`, `check-exit-turns.js` (nobody accepted as out twice), `returns-look.js`, and golden's `--after=<ref>` and `--views`.
 - **Scoring, release 2: changing the points, built** (2026-12-24, branch `scoring-round`, over 5.8; migration 0509; [RELEASE-SCORING-2.md](RELEASE-SCORING-2.md)). It waits for the user's yes. To reuse: `check-scoring-change.js`, `points-change-real.js` (every real game on a backup, read only: what a change does and doesn't), and
   `scoring-page-static.js`, which works out a draft too.
 - **One Scoring page: picked, being built** (2026-12-23, branch `scoring-round`, joined with 5.3; [scoring-spec.md](design-round/scoring-spec.md)). The user picked Big numbers. Release 1 of six, "See it", for everybody and

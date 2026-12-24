@@ -4,6 +4,7 @@
 // last week's answers one tap down), the roster and Gone (B's wall, the user's pick, with the gone as small greyed faces: the user
 // struck out the big Out cards), the final order (B's, crowned), Best on the night (B's bars) and the season's stats (two side by
 // side, names whole). Dev only (the lab).
+import { backIn } from "@/lib/game/away";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { m, useInView } from "@/new/ui/motion";
@@ -204,6 +205,9 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   // Pairs are a tile each under one heading, never nine headings.
   const pairs = grouped && arePairs(tribes, lab.phase?.groups?.type);
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
+  // Where the show keeps whoever's left until they're back or out for good, under its own name for it (docs/PLAN-returns.md).
+  const waiting = gone.filter((c) => c.waits);
+  const home = gone.filter((c) => !c.waits);
   const word = show.words.people.toLowerCase();
   const { look } = useLook();
   // No cast known (a show nobody's set up): no heading over nothing.
@@ -211,6 +215,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   const tile = (c: LabCast, gone?: boolean) => {
     const mark = news.get(c.name);
     const fresh = gone && c.out === lab.mark && look === "news";
+    const back = !gone && backIn(c, lab.mark);
     return (
       <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 self-start text-left">
         {fresh && c.photo ? (
@@ -219,7 +224,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
             <ColourShift src={c.photo} mode="drain" to={0} delay={0.15} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" inView />
           </span>
         ) : (
-          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
+          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={back ? <Tag tone="good" className="absolute bottom-[3px] left-0 text-badge">Back</Tag> : mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
         )}
         <span className={`mt-1 block text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>
           <FitName px={11}>{short(c.name)}</FitName>
@@ -256,10 +261,16 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
           ))}
         </div>}
       </section>
-      {gone.length > 0 && (
+      {waiting.length > 0 && (
+        <section className="mt-7 px-4" data-a2-waiting>
+          <Head aside={`${waiting.length} could come back`}>{waiting[0].waits}</Head>
+          <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">{waiting.map((c) => tile(c, true))}</div>
+        </section>
+      )}
+      {home.length > 0 && (
         <section className="mt-7 px-4" data-a2-gone>
-          <Head aside={`${gone.length} gone`}>Gone</Head>
-          <div className="mt-3">{isCrowd(gone) ? <Crowd people={gone} first={12} onOpen={(c) => open(c.name)} line={(c) => (c.out ? `Ep ${c.out}` : null)} label={`All ${gone.length} gone`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{gone.map((c) => tile(c, true))}</div>}</div>
+          <Head aside={`${home.length} gone`}>Gone</Head>
+          <div className="mt-3">{isCrowd(home) ? <Crowd people={home} first={12} onOpen={(c) => open(c.name)} line={(c) => (c.out ? `Ep ${c.out}` : null)} label={`All ${home.length} gone`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{home.map((c) => tile(c, true))}</div>}</div>
         </section>
       )}
     </>

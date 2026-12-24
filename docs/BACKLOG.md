@@ -3416,6 +3416,9 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **933** Tonight's Stats were seen twice as empty grey boxes in pictures at 412 px. Find what they were waiting on, and draw nothing till there's something. [XS · look]
 - **934** `tests/cards.test.js` ("0480's way back") fails now and then when another run is on the same database. Give it a season of its own. [XS · tests]
 - **935** A rule that's a surprise is told from Episode 1: How it works, Scoring and Start a game's questions show a season's whole rulebook, so a twist the show springs halfway is given away. A rule with "told from Episode N", kept off all three till somebody's watched that far. Row 26 of [SHOW-GAPS.md](SHOW-GAPS.md). [S · engine, spoilers]
+  *Looked at beside returns (2026-12-24):* half of it is there. A rule change kept with "from Episode N" (`rulebook_edits`, `blocksAt`) is already held back on How it works (`how-it-works.ts`), Scoring (`game-points.ts`), the
+  stats and Backstage till somebody's seen that episode. So the way back can be such a change, never a new kind of rule. Left: a season's file and the importer can carry a change from Episode N; Start a game reads the season's rules
+  at the person's episode, not whole; and How it works doesn't count a change nobody's to know of ("1 change you haven't seen" gives it away by itself).
 - ~~**936**~~ **done** (release 5.17). Football Squares' set-up card, for tonight's one game, says "When you play: Your own pace, each of you plays as you watch" and "Lineups lock: As each part starts". A sport's game is always live and squares has no lineup. Look at every sport's own games' set-up cards for the same two lines. [XS · words]
 - ~~**937**~~ **done** (release 5.17). Home's "Tomorrow", for somebody here only for football, listed none of the next day's three NFL games (seen on December 24, on a made-up couch). [S · Home]
 - **938** `check-new-show.js` has fallen behind the app: five of its lines fail on what's live (your moves' rows, the next episode's page, a box on the episode strip, a game's Rules button, Up next). [S · checks]
@@ -3490,9 +3493,14 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **777. A coming season's picture** can be years old, with somebody in it who isn't: TMDB's first wide picture of the show. The library's files are chosen by hand
   (`library.js set --backdrop=`); a show somebody adds by themselves still takes the first. The daily art sweep (`fillShowArt`) may fill a blank one again: check that before relying on it.
 
-- **778. Somebody who leaves, comes back and leaves again** is out from the first time in every game: the engine keeps one exit a person. What they do after it's read and scores, but they can't be picked
-  again, and **one who comes back and wins isn't the winner**. What the engine needs, what to settle with the user first and in what order: [PLAN-returns.md](PLAN-returns.md). In the library it's The Circle 8, Love Island USA 8,
-  Beast Games 3 and All Stars 11; no season on the site has such a rulebook today.
+- **778. Somebody who leaves and comes back: built, not released** (2026-12-24, branch `returns`; [PLAN-returns.md](PLAN-returns.md), "As built"). The user said yes to the plan's five
+  answers (December 24, 5:38 PM); to go live December 25. After it's out: look again at the library's seasons held for it (The Circle 8, Love Island USA 8, Beast Games 3, All Stars 11), each with its comeback named in its rules.
+- **912. The strip's box for an episode** on Tonight says who went and not who came back (`src/new/show/tonight/strip.tsx`): one small face a box, and the night's own page says it. Left as it was. [XS · screens]
+- **913. A game already going when a season's first CameBack comes in from before this** has them back at its next sync, which moves its scores then. No season on the site has one; before one is put
+  up with games on it, sync it and read what moved (`check-returns.js` covers the move itself). [XS · release]
+- **914. One place a show** (`place` on the comeback twist). A show with two (a Redemption and a separate jury house) says the first. Wait for a show that needs it. [S · rulebook]
+- **915. A crowd that leaves unnamed** (Beast Games 3): PLAN-returns.md, "Beside it". Not built. [M · research, results]
+- **916. Somebody in as out twice from before the guard** is listed on the desk, a line each and an Inbox item an episode, and nothing moves by itself: whoever runs the desk takes the wrong one out. [XS · the desk]
 - **779. A cast in the order they went out** says who went when. The library's are in order of name now where a season's begun (`library.js take cast`); the live site's own seasons,
   whose casts our bot found, haven't been looked at.
 - **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** What it needs is built and its file is made (2026-12-24). Left: putting it on the site, steps 5 to 7 of

@@ -88,8 +88,9 @@ export async function overBook(seasonId: string): Promise<NonNullable<ScoreBook>
   return { blocks: plain.blocks, aliases: null, phaseStarts: plain.phaseStarts };
 }
 
-/** An episode's shapes by a rulebook's blocks (scoreItFor's, and the Episodes tab's for one that's over: episode-record.ts). */
-export async function shapesOf(seasonId: string, n: number, book: NonNullable<ScoreBook>): Promise<ScoreIt> {
+/** An episode's shapes by a rulebook's blocks (scoreItFor's, and the Episodes tab's for one that's over: episode-record.ts). `told`: for one
+ *  that's over, to somebody who's seen it: whoever came back in it was in it. */
+export async function shapesOf(seasonId: string, n: number, book: NonNullable<ScoreBook>, told = false): Promise<ScoreIt> {
   const blocks = book.blocks as RulebookBlocks;
   const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
   const labels: Record<string, string> = {};
@@ -102,7 +103,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
   }
   const shapes = entryShapes(blocks);
   const [at, colors, photos, left, twice, season] = await Promise.all([
-    groupsAt(seasonId, n, n - 1),
+    groupsAt(seasonId, n, n - 1, told),
     groupColors(seasonId),
     pool.query<{ name: string; goes_by: string | null; photo_url: string | null }>("SELECT name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
     pool.query<{ name: string; episode: number; method: string | null; grp: string | null }>(

@@ -10,7 +10,7 @@ import { askByRun, createAsk, keepLook, serverRand, type Ask, type Book } from "
 import { saveBrief } from "./ai-briefs";
 import { askBot, askBotConfigured } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
-import { lockEpisode, saidSince, settleIn, withNobodyOut, type SubmittedFact } from "./community-results";
+import { lockEpisode, placedBy, saidSince, settleIn, turnExits, withNobodyOut, type SubmittedFact } from "./community-results";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { closeRound, roundAnswers } from "./episode-ask";
 import { seenThrough } from "./guard";
@@ -617,6 +617,7 @@ export async function restoreFix(changeId: string, u: Record<string, unknown>, u
     const ids = list.map((x) => x.id);
     const again = !made || (await saidSince(client, line.season, line.episode, ids, line.at)) ? ids : made;
     if (again.length) await settleIn(client, line.season, line.episode, new Set(again));
+    await turnExits(line.season, await placedBy(client, ids), client);
     // One sent from the Episodes tab (result-fixes.ts) is taken back with it.
     if (fixId) await client.query("UPDATE result_fixes SET state = 'back', settled_by = $2, settled_at = now() WHERE id = $1", [fixId, userId]);
     await client.query("UPDATE admin_changes SET undone_at = now(), undone_by = $2 WHERE id = $1", [changeId, userId]);

@@ -149,7 +149,7 @@ function twistLine(twist) {
   const join = (xs) => xs.map((x, i) => (i ? lowerFirst(x) : x)).join(', ');
   if (t.type === 'secretRole') return `${list(t.roles).join(' and ')}. Revealed ${lowerFirst(labelOf('revealed', t.revealed))}.`;
   if (t.type === 'advantage') return `${cap(t.oneIsCalled || 'One')}: ${lowerFirst(labelOf('gotBy', t.gotBy))}. ${join(list(t.does).map((d) => labelOf('does', d)))}.`.replace(/\. \.$/, '.');
-  if (t.type === 'comeback') return `${labelOf('comebackWho', t.who)}: ${lowerFirst(labelOf('comebackHow', t.how))}.`;
+  if (t.type === 'comeback') return `${labelOf('comebackWho', t.who)}: ${lowerFirst(labelOf('comebackHow', t.how))}.${t.place ? ` They wait on ${t.place}.` : ''}`;
   if (t.type === 'sideTrip') return `${cap(t.oneIsCalled || 'One')}: ${lowerFirst(labelOf('tripWho', t.who))}.`;
   return '';
 }
