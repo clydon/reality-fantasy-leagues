@@ -79,7 +79,7 @@ test("with a signal: sent once, nothing shows, and it's told what came back", as
   await calm();
   assert.deepEqual(await done, { id: "r1" });
   assert.deepEqual(urls(p), ["a"]);
-  assert.deepEqual(p.box.state(), { lost: false, since: null, waiting: [], all: [], sent: null });
+  assert.deepEqual(p.box.state(), { lost: false, since: null, waiting: [], all: [], back: null, sent: null });
   assert.equal(p.store.kept.ann, undefined);
 });
 
@@ -104,6 +104,7 @@ test("no signal: kept, tried again further and further apart, and all sent in or
   assert.equal(p.box.state().waiting.length, 0);
   assert.equal(p.box.state().lost, false);
   assert.ok(p.box.state().sent != null, "and it can say so");
+  assert.equal(p.box.state().back.to - p.box.state().back.from, 40_000, "and how long it was gone");
 });
 
 test("each carries when the thumb came down, by the server's clock", async () => {

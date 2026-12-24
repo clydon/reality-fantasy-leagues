@@ -6,6 +6,7 @@ import { countedSquares, fullLines, lineState, LINES } from "@/lib/game/bingo";
 import { airTime, dayDiff, dayOf } from "../clock";
 import { bingoApi, postToCouch, useAfterBingo, useEpisodeBingo, useRefreshBingo, type EpisodeBingo, type Truth } from "../data";
 import { useMe } from "../session";
+import { orWaiting, takenOut, useOutbox } from "../outbox";
 import { Avatar, useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -179,7 +180,16 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const live = b.status === "open";
+  // Ticks still to send stand, whatever the server's last answer had.
+  const unsent = useOutbox().all;
+  const here = `bingo:${target.seasonId}:${b.episode}:${target.couchId}:`;
   const ticked = new Set(mine);
+  for (const e of unsent) {
+    const t = e.kind === "bingo" && e.slot?.startsWith(here) ? (e.body as { square?: number; ticked?: boolean }) : null;
+    if (t?.square == null) continue;
+    if (t.ticked) ticked.add(t.square);
+    else ticked.delete(t.square);
+  }
   const full = fullLines(b.squares, ticked);
   const calledLines = b.called.map((c) => c.line).filter((l) => full.includes(l));
   // A card dealt from a bank: a line made asks to be called. The first such line is the one asked about.
@@ -203,8 +213,10 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
     // An older card's line counts by itself: Bingo! at once. A bank's waits to be called.
     if (on && made.length && !b.calls && !sips) cheer(made.flatMap((l) => LINES[l]));
     try {
-      after(await bingoApi.tick(target.seasonId, target.couchId, b.episode, i, on), target.couchId);
+      const card = (await bingoApi.tick(target.seasonId, target.couchId, b.episode, i, on).done) as unknown as EpisodeBingo;
+      if (card.squares) after(card, target.couchId);
     } catch (e) {
+      if (takenOut(e)) return;
       setMine([...ticked]);
       toast.quiet((e as Error).message);
     }
@@ -212,8 +224,14 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
   const call = async (line: number) => {
     setCalling(true);
     try {
-      after(await bingoApi.call(target.seasonId, target.couchId, b.episode, line), target.couchId);
+      const sent = bingoApi.call(target.seasonId, target.couchId, b.episode, line);
+      const got = await orWaiting<EpisodeBingo>(sent);
       cheer(LINES[line]);
+      if (got === "waiting") {
+        void sent.done.then((card) => card.squares && after(card as unknown as EpisodeBingo, target.couchId), (e: Error) => takenOut(e) || toast.quiet(e.message));
+        return toast("Called. Goes to the couch when you’re back");
+      }
+      if (got.body.squares) after(got.body, target.couchId);
       toast(`Called · ${lineWord(b.called.length + 1)}${target.couchId && !target.solo && !b.alone ? " · the couch hears once they've seen it" : ""}`);
     } catch (e) {
       toast.quiet((e as Error).message);

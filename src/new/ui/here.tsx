@@ -21,8 +21,8 @@ const FACES = 4;
 
 /** `alone`: what's said with nobody else on it (nothing until it's known). `note`: what the list says first (you're watching privately). With
  *  no signal nobody knows who's here: that's said in their place (signal.tsx). */
-export function Here({ on, ...p }: { on: "show" | "game"; here: InIt[]; alone: string | null; note?: string | null; onCatchUp?: (h: InIt) => void }) {
-  const line = useSignalLine();
+export function Here({ on, missed, ...p }: { on: "show" | "game"; missed?: (from: number, to: number) => number; here: InIt[]; alone: string | null; note?: string | null; onCatchUp?: (h: InIt) => void }) {
+  const line = useSignalLine(missed);
   return (
     <>
       <span role="status" className="sr-only">

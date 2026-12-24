@@ -2797,12 +2797,14 @@ export function useEpisodeBingo(seasonId: string | null, couchId: string | null,
 }
 
 export const bingoApi = {
+  /** Kept till it's answered (src/new/outbox.ts): the square stays ticked with no signal. `done` is the card. */
   tick: (seasonId: string, couchId: string | null, episode: number, square: number, ticked: boolean) =>
-    post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { square, ticked }),
+    outbox.put({ kind: "bingo", slot: `bingo:${seasonId}:${episode}:${couchId}:${square}`, url: seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), body: { square, ticked } }),
   /** A new card, until your first tick (at most two): the bingo bank's rerolls. */
   reroll: (seasonId: string, couchId: string | null, episode: number) => post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { reroll: true }),
   /** Call BINGO on a line you've ticked all of (only a called line counts; the couch hears of it). */
-  call: (seasonId: string, couchId: string | null, episode: number, line: number) => post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { call: line }),
+  call: (seasonId: string, couchId: string | null, episode: number, line: number) =>
+    outbox.put({ kind: "bingo", slot: `bingo:${seasonId}:${episode}:${couchId}:line${line}`, url: seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), body: { call: line } }),
   /** "This square's unfair": flag a square on your card (on: false takes it back). */
   flag: (seasonId: string, couchId: string | null, episode: number, square: string, on: boolean) =>
     post<EpisodeBingo>(seasonUrl(seasonId, `/bingo/${episode}`, couchQuery(couchId)), { flag: square, on }),

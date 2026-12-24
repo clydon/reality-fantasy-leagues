@@ -498,6 +498,8 @@ export function useMidgame(o: {
     turnOff,
     leave,
     reopen,
+    /** How many of the couch's calls came up between two times and closed without you. */
+    missed: (from: number, to: number) => (live ? list.filter((x) => !x.mine && x.shut && x.item.at > from && x.item.at < to).length : 0),
     /** Everyone's answers on the one that's up, yours alone till it's set; who's in before you are. */
     said: up?.phase === "said" || up?.phase === "result" ? (shown?.said ?? []) : [],
     ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown, !!bet) ?? (up.item?.play && !bet && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,

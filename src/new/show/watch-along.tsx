@@ -106,7 +106,8 @@ import { LookProvider, usePeopleLook } from "./people-look";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { orWaiting, outbox, takenOut, useOutbox } from "../outbox";
+import { noSignal, orWaiting, outbox, takenOut, useOutbox } from "../outbox";
+import { steady } from "@/lib/steady";
 import type { Errand } from "@/lib/outbox";
 import { winBack } from "@/lib/late-words";
 import { useWakeLock } from "../ui/keep-awake";
@@ -184,8 +185,6 @@ const wallClock = () => Date.now();
 const POLL_MS = 5000;
 /** A result scored, or a line said, that isn't in yet, by the key it's waiting under. */
 const UNSENT = "unsent:";
-/** Nothing came back, rather than a no. */
-const noSignal = (e: unknown) => !(e as { status?: number }).status;
 /** Whether this one had to wait, for how its no is said. */
 const sayLate = (sent: { key: string; done: Promise<unknown> }) => {
   let waited = false;
@@ -610,7 +609,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
           for (const x of r.reactions) seen.current.add(x.id);
           // One from a moment you'd passed (a slow signal, a friend behind you) goes in at it, quietly: there's nothing new at the foot.
-          const news = (x: Reaction) => x.runtimeMs > from;
+          // Nor is what came while there was no signal: it's all there at once.
+          const news = (x: Reaction) => x.runtimeMs > from && !outbox.justBack();
           if (added.some((x) => !x.mine && news(x)) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
             setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
@@ -847,6 +847,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const s = tgRef.current;
       if (!s || !couchId) return;
       active.current = Date.now();
+      // No signal: this phone's alone. Minutes late it would stop everybody else's television; back, the shared clock is theirs again.
+      const hereOnly = () => {
+        tgRef.current = { ...s, version: -1 };
+        toast.quiet(change === "pause" ? "Paused here only, no signal" : "Here only, no signal");
+      };
+      if (outbox.lost()) return hereOnly();
       writing.current = true;
       if (pending.current) clearTimeout(pending.current);
       pending.current = setTimeout(
@@ -861,7 +867,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             adopt(r.together, true);
           } catch (e) {
             writing.current = false;
-            toast.quiet((e as Error).message);
+            if (noSignal(e)) hereOnly();
+            else toast.quiet((e as Error).message);
           }
         },
         change === "start" ? 0 : 300
@@ -2061,6 +2068,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             left={
               <Here
                 on="show"
+                missed={(from, to) => {
+                  // Between those two times, by where your clock was then.
+                  if (clock.since === null) return 0;
+                  const [a, z] = [from, to].map((t) => pos - (steady() - t));
+                  return (calls?.calls ?? []).filter((v) => !v.yours && !v.maker.you && v.madeAtMs > a && v.closesAtMs < z).length;
+                }}
                 here={inHere}
                 note={scopeLine}
                 alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : talk.some((t) => "line" in t && !t.line.mine) ? "Just you now" : "Just you so far")}

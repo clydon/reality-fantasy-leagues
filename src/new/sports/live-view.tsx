@@ -13,7 +13,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useOnGame, useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, roomUnsent, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, RedditPlace, RoomChat, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -63,6 +63,7 @@ import { noteSeen, showScore, useHideSports, useHideSportsKnown, useNow, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
+import { outbox, useOutbox } from "../outbox";
 import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
@@ -361,6 +362,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // default) or open; kept per person on this phone for sports. A door (the bar's Plays and Stats, the row's door, a call) widens it
   // for one look.
   const sp = useStops("sport", useMe().id ?? null);
+  const { lost } = useOutbox();
   const widen = sp.widen;
   // The overview: your games and calls on this matchup (the matchup screen's model), the chosen chip kept per game on this phone; the
   // pinned overview and its row, measured for the stops; the part a door opened.
@@ -957,9 +959,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           {/* A long start ("PUCK DROP 2:00 PM", "FIRST PITCH 7:05 PM") breaks before its time rather than run under the home team's mark (the NHL live test). */}
           <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
-            {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
+            {clock?.mode === "live" && !atEnd && started && !lost && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
             {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
-            {stateWord}
+            {/* With no signal it isn't live: the time of the last play stays, and nothing's said twice (the talk's edge has it). */}
+            {lost && clock?.mode === "live" && !atEnd && started ? "\u00a0" : stateWord}
           </small>
         </div>
         <button type="button" data-sport-sync aria-label="Where you are in the game" onClick={() => setSync(true)} disabled={!started} className="grid size-11 place-items-center rounded-full outline-1 -outline-offset-1 outline-border disabled:opacity-40">
@@ -2191,7 +2194,7 @@ function LiveChat(p: {
     // Said further on in the game than you are: it waits for your moment. Yours too, as on a show (a moment's grace, for one just sent): what
     // you said live, before going back, sat after everything here and Reddit was folded away behind it.
     if (!p.live && at > p.moment + (mine ? 2000 : 0)) continue;
-    const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt };
+    const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt && !outbox.justBack() };
     lines.push(
       m.call
         ? {
@@ -2280,7 +2283,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here on="game" here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
+        left={<Here on="game" missed={p.mid.missed} here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
         finder={{
           subs: p.reddit?.subs ?? [],
           at: p.eventAt ? Date.parse(p.eventAt) : null,

@@ -68,6 +68,8 @@ export interface OutboxState {
   waiting: Errand[];
   /** Everything not answered yet, those on their way too. */
   all: Errand[];
+  /** The last time it was gone and came back, by the steady clock. */
+  back: { from: number; to: number } | null;
   /** Everything that was waiting went, once the signal was back: when, by the steady clock. */
   sent: number | null;
 }
@@ -115,6 +117,7 @@ export class Outbox {
   private since: number | null = null;
   private sent: number | null = null;
   private owed = false;
+  private wasGone: { from: number; to: number } | null = null;
   private eager = false;
   private stopWait: (() => void) | null = null;
   private failed: "signal" | "server" | null = null;
@@ -122,7 +125,7 @@ export class Outbox {
   private tryEnds: (() => void)[] = [];
   /** What's been asked and not answered since anything last was: when the first of it was, and the timer on it. */
   private quiet: { from: number; stop: () => void } | null = null;
-  private snap: OutboxState = { lost: false, since: null, waiting: [], all: [], sent: null };
+  private snap: OutboxState = { lost: false, since: null, waiting: [], all: [], back: null, sent: null };
 
   constructor(private w: Wires) {
     this.read();
@@ -163,6 +166,7 @@ export class Outbox {
     }
     this.unasked();
     const was = this.lost;
+    if (was) this.wasGone = { from: this.since ?? this.w.steady(), to: this.w.steady() };
     this.lost = false;
     this.since = null;
     // What was waiting for a signal goes at once.
@@ -376,7 +380,7 @@ export class Outbox {
   };
   state = (): OutboxState => this.snap;
   private say() {
-    this.snap = { lost: this.lost, since: this.since, waiting: this.lost ? [...this.list] : this.list.filter((x) => x.tries > 0), all: [...this.list], sent: this.sent };
+    this.snap = { lost: this.lost, since: this.since, waiting: this.lost ? [...this.list] : this.list.filter((x) => x.tries > 0), all: [...this.list], back: this.wasGone, sent: this.sent };
     for (const f of this.looks) f();
   }
 }

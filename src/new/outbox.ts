@@ -11,7 +11,7 @@ import { toast } from "./ui/toast";
 // under the account's id, sent by fetch, one tab at a time. Started once, by the signed-in layout (OutboxHost), so what was tapped before the
 // app was closed goes as it opens, on any page. A write that's a tap somebody shouldn't have to notice was lost goes through `outbox.put`.
 
-const NOTHING: OutboxState = { lost: false, since: null, waiting: [], all: [], sent: null };
+const NOTHING: OutboxState = { lost: false, since: null, waiting: [], all: [], back: null, sent: null };
 let box: Outbox | null = null;
 let whose: string | null = null;
 let stop: () => void = () => {};
@@ -104,14 +104,20 @@ function start(who: string) {
 const CALLS = ["mid", "call"] as const;
 /** The watch alongs' own reads and heartbeats. */
 const WATCHING = /^\/api\/(night\/|seasons\/[^/]+\/watch\b|sports\/(midgame|league\/chat)\b|screen\?.*%2Fwatch\b)/;
-/** One of those that never comes back is given up, so the next can ask. */
+/** One of those that never comes back is given up, so the next can ask; a shared clock's sooner, since a pause minutes late would stop everybody. */
 const READ_MS = 20_000;
+const SHARED_MS = 8_000;
 
 export const outbox = {
   /** To send, from now till it's answered (src/lib/outbox.ts put). */
   put: (e: NewErrand) => (box ? box.put(e) : { key: "", done: Promise.reject(new Error("That didn't go through")) }),
   /** Undone on the phone. False: it may have got in. */
   takeOut: (key: string) => box?.takeOut(key) ?? false,
+  /** The signal came back just now: what's come meanwhile isn't news, one after another. */
+  justBack: () => {
+    const b = box?.state().back;
+    return !!b && steady() - b.to < 5_000;
+  },
   /** Whether there's no signal, for what can't be done without one. */
   lost: () => box?.state().lost ?? false,
   /** The page is going with one just put in. */
@@ -121,11 +127,10 @@ export const outbox = {
 /** fetch for the app's own reads and writes: it's how a signal's known, and in a watch along nothing's read before what's been tapped is said. */
 export async function ask(path: string, init?: RequestInit): Promise<Response> {
   const mine = WATCHING.test(path);
-  const read = !init?.method || init.method === "GET";
   if (mine && box) await box.saidFirst(CALLS);
   const heard = mine ? box?.asked() : undefined;
   try {
-    const res = await fetch(path, mine && read && !init?.signal && typeof AbortSignal.timeout === "function" ? { ...init, signal: AbortSignal.timeout(READ_MS) } : init);
+    const res = await fetch(path, mine && !init?.signal && typeof AbortSignal.timeout === "function" ? { ...init, signal: AbortSignal.timeout(path.includes("/together") ? SHARED_MS : READ_MS) } : init);
     if (heard) heard({ ok: true, date: dateOf(res) });
     else box?.answered(dateOf(res));
     return res;
@@ -155,6 +160,9 @@ export function orWaiting<T>(sent: { key: string; done: Promise<unknown> }): Pro
     look();
   });
 }
+/** Nothing came back, rather than a no: what can't be done says so in words of its own, or this. */
+export const noSignal = (e: unknown) => !(e as { status?: number } | null)?.status;
+export const NO_SIGNAL = "No signal. Try when you’re back";
 /** Changed or undone before it went: nothing to say. */
 export const takenOut = (e: unknown) => e instanceof TakenOut;
 
