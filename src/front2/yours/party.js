@@ -57,12 +57,18 @@ export function party(el) {
   const pets = $$(".p-pet", el).map((x, i) => ({ el: x, of: all[i], face: x.firstElementChild, name: x.children[1], hat: $(".p-crown", x), q: $("q:not(.after)", x), after: $("q.after", x), won: $("em", x) }));
   let mine = "yes";
   const answer = (x) => (x.of.you ? mine : x.of.says);
-  let [from, to] = [[], []];
+  let [from, to, named] = [[], [], false];
   const clock = timed([1600, 960, 800], draw);
   function measure() {
     const [w, high] = [scene.clientWidth, scene.clientHeight];
     const [most, tile] = sizes();
-    const big = Math.min(most, (high - (lobby.offsetHeight + (shortScreen() ? 26 : 34))) / 2 - 14);
+    // Whoever's on somebody else has their name over their head (over the crown, for whoever has it), and what they say over that, where there's room for it all;
+    // a bit smaller, if that's all it takes.
+    const fits = (b) => high - 22 - b * 2 - lobby.offsetHeight > 84;
+    const full = Math.min(most, (high - (lobby.offsetHeight + (shortScreen() ? 26 : 34))) / 2 - 14);
+    const big = !fits(full) && fits(full - 9) ? full - 9 : full;
+    named = fits(big);
+    pets.forEach((x, i) => x.q && (x.q.style.bottom = named ? `calc(100% + ${x.hat ? 47 : i === 4 ? 41 : 28}px)` : ""));
     from = piles.map(([x, up]) => ({ x: 4 + x * (w - 8) - 40, y: high - 20 - big - up * (big + 1), k: big / 80 }));
     const box = scene.getBoundingClientRect();
     // (Where the answers will be, not where they are on their way in.)
@@ -108,8 +114,9 @@ export function party(el) {
       const k = mix(a.k, b.k, t);
       put(x.el, { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t) - (1 - land) * 260 - Math.sin(t * Math.PI) * 30 - right * (right > 0 ? 18 : 6), o: clamp(land * 4) });
       put(x.face, { s: k, o: answer(x) === "yes" ? 1 : 1 - between(over, 0.2, 0.5) * 0.5 });
-      // In a pile there's no room for a name but the top one's and yours; at an answer, everybody has theirs.
-      put(x.name, { y: 80 * k - 80 + (t < 0.5 ? 0 : 3), o: t < 0.5 ? (piles[i][1] ? 0 : 1) * (1 - clamp(t * 4)) * land : x.won && over > 0.2 ? 0 : clamp(t * 4 - 3) });
+      // Under them, or over their heads if they're on somebody's; at an answer, everybody has theirs under them.
+      const above = piles[i][1] && t < 0.5;
+      put(x.name, { y: above ? (x.hat ? -123 : -104) : 80 * k - 80 + (t < 0.5 ? 0 : 3), o: t < 0.5 ? (above ? Number(named) : 1) * (1 - clamp(t * 4)) * land : x.won && over > 0.2 ? 0 : clamp(t * 4 - 3) });
       if (x.hat) put(x.hat, { y: (1 - out(between(come, 0.84, 1))) * -40, r: -7, o: between(come, 0.84, 0.92) * (1 - clamp(t * 4)) });
       if (x.q) put(x.q, { s: mix(0.6, 1, out(between(come, i === 1 ? 0.66 : 0.88, i === 1 ? 0.8 : 1))), o: clamp(between(come, i === 1 ? 0.66 : 0.88, i === 1 ? 0.76 : 0.96) * 2) * (1 - clamp(calls * 8)) });
       if (x.after) put(x.after, { s: mix(0.6, 1, out(between(over, 0.5, 0.75))), o: clamp(between(over, 0.5, 0.7) * 2) });
