@@ -78,7 +78,7 @@ export function bigSays(o: { games: number; open: number; mine: number; others: 
   if (!o.open) return null;
   const them = o.others.length ? ` ${someNamed(o.others)} ${o.others.length === 1 ? "has" : "have"} picked.` : "";
   if (!o.mine) return `Tap who you think wins.${them}`;
-  if (o.mine >= o.games) return o.games === 1 ? `You’ve picked it. Change it until it starts.${them}` : `All ${o.games} picked. Change one until it starts.`;
+  if (o.mine >= o.games) return o.games === 1 ? "You’ve picked it. Change it until it starts." : `All ${o.games} picked. Change one until it starts.`;
   return `You’ve picked ${o.mine} of ${o.games}.${them}`;
 }
 /** Nothing due at all: what's next, or null where nobody knows. */

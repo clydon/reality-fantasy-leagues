@@ -40,7 +40,7 @@ export function SportFirst({ home, couch, rest }: { home: Home; couch: Couch | n
       <button type="button" data-games-show onClick={() => openWatching({ kind: "add" })} className="nd-press mt-10 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-3.5 py-2 text-left">
         <span className="min-w-0 flex-1">
           <b className="block text-row font-bold">Something to play on a show</b>
-          <span className="block text-pretty text-detail text-muted-foreground">Add one you watch, and its games play themselves out here</span>
+          <span className="block text-pretty text-detail text-muted-foreground">Add one you watch, and play along with it</span>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -85,7 +85,8 @@ function OneLeague({ league, lnow, couch, alone, lead }: { league: string; lnow:
           </>
         )
       )}
-      <Btn tone={lead ? "must" : "optional"} wide data-games-start={league} className="mt-5" onClick={() => setOpen(true)}>
+      {/* On the game that's over the button, whoever's it is: said to be tonight, it opened on two friends' teams on Sunday. */}
+      <Btn tone={lead ? "must" : "optional"} wide data-games-start={league} className="mt-5" onClick={() => (setAt({ long: "night", game: next.games[0]?.id ?? null }), setOpen(true))}>
         {alone ? "Start a game" : `Start a game on the ${name}`}
       </Btn>
       <StartHere league={league} name={name} lnow={lnow} at={at} onAt={setAt} open={open} onOpenChange={setOpen} onPicks={couch && t?.unit === "week" ? () => void toPicks() : null} />

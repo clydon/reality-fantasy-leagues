@@ -65,7 +65,7 @@ test("a day everybody knows: what a pick is, who else has picked, then how many 
   assert.equal(says({ mine: 2, others: ["Riley"] }), "You’ve picked 2 of 5. Riley has picked.");
   assert.equal(says({ mine: 5, others: ["Riley"] }), "All 5 picked. Change one until it starts.");
   assert.equal(says({ open: 0, mine: 5 }), null, "all of them begun: the rows say the rest");
-  assert.equal(says({ games: 1, open: 1, mine: 1, others: ["Riley"] }), "You’ve picked it. Change it until it starts. Riley has picked.", "a night with one game is never \"All 1\"");
+  assert.equal(says({ games: 1, open: 1, mine: 1, others: ["Riley"] }), "You’ve picked it. Change it until it starts.", "a night with one game is never \"All 1\"");
 });
 
 test("a league nobody's ever made the list of: what's due by the phone's own", () => {
