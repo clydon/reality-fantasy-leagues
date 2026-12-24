@@ -109,7 +109,8 @@ function GamesYouRun({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const bs = useBackstage(seasonId, couchId, null, { enabled: show.runs.length > 0 });
   const data = useGameSettings(seasonId, couchId);
   const one = useGameSettingsPage();
-  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id));
+  // (A week of replacements about to close is on its game's own row, with who still has to: said over the list too, it was said twice.)
+  const jobs = (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id) && n.waivers?.kind !== "closing");
   if (!data.data || !couchId) return <div aria-busy className="mx-4 mt-5 h-64 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   return (
     <div data-games-you-run className="flex flex-col gap-3.5 px-4 pb-12 pt-5">

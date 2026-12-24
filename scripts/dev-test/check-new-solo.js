@@ -274,7 +274,10 @@ const until = async (fn, ms = 12000) => {
     setClose(j.close);
     await j.page.goto(`${BASE}/show/${sid}/games?page=pool`, { waitUntil: "networkidle" });
     check(await j.page.locator('[data-pool-page="out"] [data-pool-join]').waitFor({ timeout: 30000 }).then(() => true, () => false), "jordan (left it): the pool's page offers Join");
-    check((await j.page.locator("[data-pool-faces] > *").count()) >= 12 && (await j.page.locator('[data-people-table="pool-look"] [data-person-row]').count()) >= 1, "with who's still in to choose from, and how it stands");
+    // (The faces are the show's own read, a moment after the pool's.)
+    await j.page.locator("[data-pool-face]").first().waitFor({ timeout: 20000 }).catch(() => {});
+    const has = { faces: await j.page.locator("[data-pool-faces] > *").count(), rows: await j.page.locator('[data-people-table="pool-look"] [data-person-row]').count(), nobodyAhead: await j.page.locator("[data-pool-new]").count() };
+    check(has.faces >= 12 && has.rows + has.nobodyAhead >= 1, "with who's still in to choose from, and how it stands", JSON.stringify(has));
     await shot(j.page, "08-pool-join");
     await j.page.locator("[data-pool-join]").click();
     check(await toast(j.page, /You're in the ZT Solo 51 pool from Episode 7/), "Join: You're in, from Episode 7");

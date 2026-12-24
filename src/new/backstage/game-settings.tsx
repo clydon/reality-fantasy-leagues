@@ -4,9 +4,9 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeftRight, CalendarRange, ClipboardList, History, Lock, PencilLine, Sparkles, Star, Timer, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { lockTime } from "../clock";
-import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useGameSettings, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings } from "../data";
+import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useGameSettings, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings, type WaiverAdminGame } from "../data";
 import { DidntLoad } from "../couch/people-table";
-import { JobRow, RUNNER_JOBS } from "../manage/jobs";
+import { JobRow, RUNNER_JOBS, toReplace } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
 import { FactRow, RowBox, Rows, RowsHead, ToggleRow, Under, UnderRows, ValueRow } from "../settings/rows";
@@ -40,14 +40,11 @@ export function useGameSettingsPage() {
 const joinWords = { open: "Anyone here", ask: "They ask first", locked: "Nobody new" } as const;
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
-/** A game's open window for replacements: when they go in, and how many people still have somebody to replace, of how many. */
+/** A game's open window for replacements: when they go in, and who still has somebody to replace. */
 interface DueWindow {
   due: string;
-  out: number;
-  of: number;
+  owing: NonNullable<WaiverAdminGame["owing"]>;
 }
-/** "All 4 still have somebody to replace", "2 of 4 still have somebody to replace", or that everybody has; alone, you. */
-export const toReplace = (out: number, of: number) => (of === 1 ? (out ? "You’ve somebody to replace" : "You’ve replaced yours") : !out ? "Everybody’s replaced theirs" : `${out === of ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} somebody to replace`);
 
 /** What a game's next waiting on, who still has to, and when: a window for replacements before the episode's own moves, else that it's in, or how far it
  *  runs. */
@@ -55,7 +52,7 @@ function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { val
   if (g.span.over) return { value: "Over" };
   if (g.span.from === null) return { value: `Starts with ${g.span.phase?.name ?? "its phase"}` };
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
-  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: `by ${lockTime(Date.parse(window.due))}`, what: toReplace(window.out, window.of) };
+  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: `by ${lockTime(Date.parse(window.due))}`, what: toReplace(window.owing) };
   if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
   // Whoever runs it is asked on their own pages, so it's the others: "The other 3 still to pick", "2 of the other 3 still to set a lineup".
   const n = g.missing?.people.length ?? 0;
@@ -82,7 +79,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
   // An open window for replacements comes due before the episode does.
-  const windows = new Map((useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null).data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due ? [[w.leagueId, { due: w.period.due, out: w.claims.filter((x) => !x.in).length, of: w.claims.length }] as const] : [])));
+  const windows = new Map((useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null).data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due && w.owing ? [[w.leagueId, { due: w.period.due, owing: w.owing }] as const] : [])));
   const windowOf = (g: GameSettings) => windows.get(g.leagueId) ?? null;
   const running = games.filter((g) => !g.span.over && !oneEpisode(g));
   const nights = games.filter((g) => !g.span.over && oneEpisode(g));
@@ -276,7 +273,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
             {jobs.map((n, i) => (
               <JobRow key={`${n.id}-${n.request?.id ?? ""}`} seasonId={seasonId} couchId={couchId} need={n} must={i === 0} here />
             ))}
-            {window_ && waivers && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} said={toReplace(waivers.claims.filter((x) => !x.in).length, waivers.claims.length)} />}
+            {window_ && waivers && <WaiverJob seasonId={seasonId} couchId={couchId} g={waivers} must={!jobs.length} said={waivers.owing ? toReplace(waivers.owing) : "Nobody has anybody to replace"} />}
           </div>
         </Rows>
       )}

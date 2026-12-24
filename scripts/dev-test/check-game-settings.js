@@ -78,7 +78,7 @@ async function main() {
       check(!(await wide(p)), "alex · the list fits the screen");
       await p.locator(`[data-settings-row="${L.lineup}"]`).click();
       await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 20000 });
-      check(/Lineup League/.test(await p.locator(".scp-top").last().innerText()), "alex · the page says whose game it is, over the show's picture", await p.locator(".scp-top").last().innerText().catch(() => ""));
+      check(/Lineup League/i.test(await p.locator(".scp-top").last().innerText()), "alex · the page says whose game it is, over the show's picture", await p.locator(".scp-top").last().innerText().catch(() => ""));
       check((await p.locator("[data-game-settings] [data-settings-lock]").count()) === 1, "alex · this episode's lock, first");
       const lines = await p.locator("[data-game-settings] [data-setting-line]").count();
       check(lines >= 5, `alex · the rules as lines (${lines})`);
@@ -151,7 +151,7 @@ async function main() {
     });
     await as("alex", `/show/${S}/backstage/settings?page=game-settings&game=${L.outlast}`, async (p) => {
       await p.locator(`[data-game-settings="${L.outlast}"] [data-job=waivers]`).waitFor({ timeout: 45000 });
-      check(/still (?:has|have) somebody to replace/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many are still to choose");
+      check(/still (?:has|have) .+ to replace|replaced|Nobody has anybody/.test(await p.locator("[data-job=waivers]").innerText()), "alex · Outlast's open week is a job on Manage this game, with how many are still to choose");
       await p.locator("[data-job=waivers] [data-job-toggle]").click();
       await p.locator("[data-waiver-week]").waitFor({ timeout: 10000 });
       check((await p.locator("[data-waiver-week] [data-claim]").count()) >= 2 && (await p.locator("[data-waiver-week] [data-bs-run]").count()) === 1, "alex · it opens in place: who's picked and Run now");

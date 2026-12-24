@@ -35,12 +35,20 @@ function jobHref(seasonId: string, need: Need): string {
 export const manageHref = (seasonId: string, leagueId: string, line?: string) =>
   `${paths.backstage(seasonId)}?page=game-settings&game=${leagueId}&from=games${line ? `&line=${line}` : ""}`;
 
-/** A waiver job's words: "Replacements go in Tue 7 PM", "3 of 5 have chosen, in Lineup League"; or "2 teams are short · Open a waiver window". */
+/** "All 4 still have Carter to replace", "2 of 4 still have somebody to replace", or that everybody has; on your own, that you do. */
+export function toReplace({ out, of, who, you }: { out: number; of: number; who: string | null; you?: boolean }): string {
+  const whom = who ?? "somebody";
+  if (!out) return who ? `Everybody’s replaced ${who}` : "Everybody’s replaced theirs";
+  if (of === 1 && you) return `You’ve ${whom} to replace`;
+  return `${out === of && of > 1 ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} ${whom} to replace`;
+}
+
+/** A waiver job's words: "3 of 5 still have somebody to replace", "Lineup League, due Tue 7 PM"; or "2 teams are short · Open a waiver window". */
 export function waiverJobWords(need: Need): { title: string; detail: string } {
   const w = need.waivers;
   if (!w) return { title: need.title, detail: need.detail };
   const game = need.title.replace(/^Waivers close in /, "");
-  if (w.kind === "closing") return { title: `Replacements go in ${w.due ? airTime(Date.parse(w.due)) : "soon"}`, detail: `${w.picked} of ${w.of} have chosen, in ${game}` };
+  if (w.kind === "closing") return { title: toReplace({ out: w.of - w.picked, of: w.of, who: null }), detail: `${game}, due ${w.due ? airTime(Date.parse(w.due)) : "soon"}` };
   return { title: need.title, detail: need.detail };
 }
 

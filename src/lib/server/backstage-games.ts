@@ -3,12 +3,14 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
 import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import type { PointGroup } from "@/lib/game/formats/rulebook-describe";
+import { calledOf } from "@/lib/game/cast-name.js";
 import { castOf } from "@/lib/game/game-view";
 import { previewLines, type PreviewLine } from "@/lib/game/results-changes";
 import { compileGame } from "@/lib/game/game-page/compile";
 import { gameRules } from "@/lib/game/game-rules";
 import { headLine } from "@/lib/game/page-parts";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
+import { askedToReplace } from "@/lib/game/seat-done.js";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
 import { windowLine } from "@/lib/game/waiver-words.js";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
@@ -168,6 +170,9 @@ export interface WaiverAdminGame {
   /** BACKLOG 71: the game's over as far as you've seen (crowned, or its span's last episode in): no window to open. */
   over: boolean;
   claims: { playerId: string; userId: string | null; name: string; in: boolean; you: boolean }[];
+  /** Who still has somebody to replace in the open week, as far as you've watched: how many, of how many who had to, who left where it's the same one
+   *  for all of them, and whether you're one of them. Null with no week open, nobody to replace, or an episode of it you haven't seen. */
+  owing: { out: number; of: number; who: string | null; you: boolean } | null;
   run: {
     periodId: string;
     episode: number;
@@ -202,6 +207,18 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
   const w = c.waiverWindows;
   const feelWord = FEEL_NAMES[c.waiverFeel as keyof typeof FEEL_NAMES] ?? c.waiverFeel;
   const recommended = W.isRecommended(s);
+  // Read as the runner's jobs are (backstage.ts waiverJob): a loss past where you've watched isn't there to count.
+  const all = StateLogic.GhostLogic.viewFor(s, null, mark);
+  const open = W.current(all);
+  const owe =
+    open?.phase === "open" && !hidden
+      ? W.rotation(all)
+          .filter((id) => !all.players.find((p) => p.id === id)?.automated)
+          .map((id) => ({ id, ...askedToReplace(all, id, open) }))
+          .filter((x) => x.count > 0)
+      : [];
+  const left = owe.filter((x) => !(open?.claimsIn ?? []).includes(x.id));
+  const lost = [...new Set((left.length ? left : owe).flatMap((x) => x.lossIds))];
   // When they start: the phase by its name, and where it started only once you've seen it (`at` below).
   const starts = W.startsAt(view);
   const startName = starts ? (phases.find((p) => p.id === starts.phase)?.name ?? starts.phase) : null;
@@ -245,6 +262,7 @@ function waiverAdmin(l: Loaded, me: string, mark: number | null, users: Map<stri
         : null,
     revealFirst: hidden ? current!.episode : null,
     over: StateLogic.gameOver(view),
+    owing: owe.length ? { out: left.length, of: owe.length, who: lost.length === 1 ? calledOf(faces.get(lost[0]) ?? all.castaways.find((x) => x.id === lost[0])) || null : null, you: left.some((x) => users.get(x.id) === me) } : null,
     claims: current
       ? W.rotation(s).map((id) => ({ playerId: id, userId: users.get(id) ?? null, name: nameOf(id), in: current.claimsIn.includes(id), you: users.get(id) === me }))
       : [],

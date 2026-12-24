@@ -190,10 +190,10 @@ export function WaiverJob({ seasonId, couchId, g, must, said }: { seasonId: stri
   const [open, setOpen] = useState(false);
   const p = g.period;
   if (p?.phase !== "open") return null;
-  const out = g.claims.filter((c) => !c.in).length;
+  const out = g.owing?.out ?? 0;
   // Nobody else playing: it's yours to choose, and the way to it, never a list of who hasn't.
   const alone = g.claims.length === 1 && g.claims[0].you;
-  const yours = g.claims.some((c) => c.you && !c.in);
+  const yours = !!g.owing?.you;
   const week = (
     <Btn small data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
       {open ? "Close" : alone ? "More" : "See who"}

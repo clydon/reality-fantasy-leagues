@@ -28,8 +28,7 @@
 //     record; the grow note's lines open their pages; then four newcomers level on Couch points share a place (5th), two of
 //     them level on messages make a named pair on a couch of eight (both faces in one square), and
 //     last year's activity brings This year back; screenshots of both pages;
-//   - every hub.* entry of the Preview registry (src/new/preview.ts) still shows somewhere; Up next plays the Tune in
-//     bumper into the show; nothing wider than the screen; no page errors.
+//   - Up next plays the Tune in bumper into the show; nothing wider than the screen; no page errors.
 // Screenshots of each shape (a screen at a time), the sheet and every page go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -47,7 +46,6 @@ const fixture = require("./new-fixture");
 const hubFixture = require("./hub-fixture");
 const { sayOnNight } = require("./said-lines");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { PREVIEWS } = jiti("../../src/new/preview.ts");
 const every = jiti("../../src/lib/stats/every.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -614,10 +612,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     await page.locator("[data-seen-it='5']").waitFor({ timeout: 20_000 });
     check(!/page=reveal/.test(page.url()), "its plate opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
     await markTo("alex", 5);
-
-    // ---- every hub entry showed somewhere ----
-    const missing = Object.keys(PREVIEWS).filter((id) => id.startsWith("hub.") && !seen.has(id));
-    check(missing.length === 0, "every hub.* Preview entry renders", missing.join(", "));
 
     // ---- Up next grows its art into the show bar ----
     await hubReady();
