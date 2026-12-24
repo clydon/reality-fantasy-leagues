@@ -164,13 +164,10 @@ With no server: `check-said-doors.js`, `check-line-places.js`, `check-backup-res
 On the built package (37b6402a6) with no dev server, `scripts/dev-test/serve-routes.js --pages=`: the routes from this checkout with their stand-ins, the pages as they're shipped. **All pass:** `check-late-line.js`, `check-here.js`, `check-talk.js`; the API
 halves of `check-new-watch-along.js` and `check-new-sharing.js`, and the league room in `check-sports-couch.js`. Looked at, at 390: Chat for somebody caught up and somebody behind, a league's held row, Home's "said something" (Channels), Watch from.
 
-**To run once more, on a package from the last commit:**
+**Run again on a package with slice 3 in it (65b45406e, 2026-12-23, from 9:20 PM):** `check-new-chat.js` and `check-night-asks.js` pass whole. `check-new-streaming.js` has one fail, the "Drops in 3 days" below, which isn't the talk's. `check-new-watch-along.js` passes as far as its last part (216 checks: the talk, a line taken back, a GIF, together with a friend, live TV); that part looks for a planned night on Tonight while a later episode is on air, when Tonight doesn't draw one. Home's On now, which it also looked for, went with Channels.
 
-- `check-new-chat.js`: everything passed but what waits for the new words ("Opens once you've seen Ep 4", "Show it anyway") and two assertions since put right.
-- `check-new-streaming.js`: the same words, then By the numbers' First to finish after them.
-- `check-new-watch-along.js`'s browser half: passed as far as its own clock being set; then a tap on Set, and in the next run the start itself, didn't take in time with the PC out of memory. Look at whether a tap on Set just after starting is lost for a person too (the page
-  holds taps while a write is on its way).
-- `check-night-asks.js`: its one expectation the late-line fix turned round (a friend's line behind you now comes) is rewritten and hasn't been run.
+- **A tap on Set just after starting a watch along can be lost for a person, in the first two or three seconds.** Not to the page's hold: no write holds it there. The sheet "Your clock" gets its question about ads once the episode's length has been read, and grows upward as it does, so Set moves from under the thumb. BACKLOG 859,
+  the lost signal's file (watch-along.tsx).
 
 **Fails that aren't the talk's,** seen on the way: `check-sports-couch.js` (the Eagles' schedule has 4 games for 7, meetings, Pick'em on the rest of a season, a computer player's pick, "sports live by default", and its browser half looks for a card Home hasn't had since the redesign);
 `check-new-sharing.js`'s Settings row; `check-new-streaming.js`'s "Drops in 3 days", said as 4 in the evening.

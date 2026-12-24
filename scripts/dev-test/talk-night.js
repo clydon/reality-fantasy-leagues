@@ -5,6 +5,7 @@
 //   node scripts/dev-test/talk-night.js up [--case=few|busy|plain|empty]     the couch up; what was said put on it
 //   node scripts/dev-test/talk-night.js say --case=<case>                    the couch as it is, what was said changed for another case
 //   node scripts/dev-test/talk-night.js shots <outDir> [--case=few] [--as=before]   the pages at 390, whole and as they open
+//   node scripts/dev-test/talk-night.js slow <outDir> [--held=11]            the page while its reads are held back: 1, 4 and 10 seconds, then whole
 //   node scripts/dev-test/talk-night.js check <outDir>                       the page's behaviour, in a browser; exit 1 on a failure
 //   node scripts/dev-test/talk-night.js down
 //
@@ -204,6 +205,30 @@ async function shots(pool, dir) {
   }
 }
 
+/** The page with what was said on it slow to come (`--held=8` seconds): what stands there meanwhile, at 1, 4 and 10 seconds, and then the page. */
+async function slow(pool, dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const w = await found(pool);
+  await say(pool, w, "few");
+  const ms = Number(arg("held", "11")) * 1000;
+  const b = await browse("alex");
+  const p = b.page;
+  await p.route(/\/api\/seasons\/[^/]+\/(talk|record)/, async (r) => {
+    await new Promise((done) => setTimeout(done, ms));
+    await r.continue().catch(() => {});
+  });
+  await p.goto(`${BASE}/show/${w.seasonId}/episodes?page=ep${EP}`, { waitUntil: "commit" });
+  const t0 = Date.now();
+  for (const s of [1, 4, 10]) {
+    await p.waitForTimeout(Math.max(0, t0 + s * 1000 - Date.now()));
+    await p.screenshot({ path: path.join(dir, `slow-${s}.png`) });
+  }
+  await p.locator("[data-talk-at]").first().waitFor({ timeout: 60_000 });
+  await p.waitForTimeout(1200);
+  await p.screenshot({ path: path.join(dir, "slow-in.png") });
+  await b.close();
+}
+
 async function checks(pool, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const w = await found(pool);
@@ -245,6 +270,8 @@ async function checks(pool, dir) {
   const { rows } = await pool.query("SELECT said_in, episode, at_ms FROM chat_messages WHERE season_id = $1 AND text = 'Said from the box'", [w.seasonId]);
   check(rows.length === 1 && rows[0].said_in === "episode" && rows[0].episode === EP && rows[0].at_ms === null, "kept on Episode 11, at no minute", rows);
   await mine.locator("button").first().click();
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: path.join(dir, "back.png") });
   await p.locator("[data-unsay]").click();
   await mine.waitFor({ state: "detached", timeout: 15_000 }).catch(() => {});
   check((await mine.count()) === 0 && !(await pool.query("SELECT 1 FROM chat_messages WHERE season_id = $1 AND text = 'Said from the box'", [w.seasonId])).rows.length, "taken back: gone from the page and the table");
@@ -253,6 +280,39 @@ async function checks(pool, dir) {
   await p.locator("[data-composer] textarea").fill("Not sent yet");
   await at(EP - 1);
   check(/Don.t give away Episode 11\. Sam hasn.t seen it/.test(await p.locator("[data-behind]").innerText().catch(() => "")), "Episode 10's box says Sam hasn't seen 11", await p.locator("[data-composer]").innerText());
+  // Three behind, one of them hiding where they are; then only that one.
+  const seen10 = (who, seen, shares = true) =>
+    pool.query("UPDATE show_follows SET seen_through = $3 WHERE season_id = $1 AND user_id = $2", [w.seasonId, w.users[who], seen]).then(() =>
+      pool.query("INSERT INTO user_settings (user_id, share_where) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET share_where = $2", [w.users[who], shares]));
+  const warned = async () => (await p.locator("[data-behind]").count()) ? (await p.locator("[data-behind]").innerText()).replace(/\s+/g, " ") : null;
+  await seen10("casey", EP - 1);
+  await seen10("riley", EP - 1, false);
+  await pool.query("UPDATE league_memberships SET results_seen_through = $2 WHERE user_id = ANY($1::text[])", [[w.users.jordan, w.users.riley], EP - 1]);
+  await seen10("jordan", EP - 1);
+  await at(EP - 1);
+  const three = await warned();
+  check(/^Don.t give away Episode 11\. \w+, \w+ and \w+ haven.t seen it$/.test(three ?? "") && !/Riley/.test(three), "three behind: all three by name, and nothing of Riley, who hides where they are", three);
+  await p.screenshot({ path: path.join(dir, "behind-three.png") });
+  await seen10("casey", EP);
+  await seen10("jordan", EP);
+  await seen10("sam", EP);
+  await at(EP - 1);
+  check((await warned()) === null, "only Riley behind: nobody named, and nothing said", await warned());
+  await seen10("sam", EP - 1);
+  await seen10("riley", EP);
+  await pool.query("UPDATE league_memberships SET results_seen_through = $2 WHERE user_id = ANY($1::text[])", [[w.users.jordan, w.users.riley], EP]);
+  await at(EP - 1);
+  // What the box asks, on the smallest phone: on one line, whole.
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.waitForTimeout(400);
+  const asks = await p.locator("[data-composer] textarea").evaluate((el) => {
+    const c = document.createElement("canvas").getContext("2d");
+    const s = getComputedStyle(el);
+    c.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+    return { wide: Math.ceil(c.measureText(el.placeholder).width), room: el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) };
+  });
+  check(asks.wide <= asks.room, "what the box asks fits on one line at 320", asks);
+  await p.setViewportSize({ width: 390, height: 844 });
   // By the strip, as a person goes: a page of its own, and words not sent are there on coming back.
   await p.locator("[data-composer] textarea").fill("Kept for ten");
   await p.locator(`[data-strip-ep="${EP}"]`).click();
@@ -302,9 +362,10 @@ if (require.main === module)
         console.log(`up: /show/${w.seasonId}/episodes?page=ep${EP}, as zt_nd_alex (password ${nf.PASSWORD})`);
       } else if (args[0] === "say") await say(pool, await found(pool), arg("case", "few"));
       else if (args[0] === "shots") await shots(pool, args[1]);
+      else if (args[0] === "slow") await slow(pool, args[1]);
       else if (args[0] === "check") failed = await checks(pool, args[1]);
       else if (args[0] === "down") await nf.down(pool);
-      else throw new Error("up, say, shots, check or down: see the top of this file");
+      else throw new Error("up, say, shots, slow, check or down: see the top of this file");
     } finally {
       await pool.end();
     }

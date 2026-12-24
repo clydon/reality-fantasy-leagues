@@ -239,7 +239,10 @@ async function swipes() {
       await landed();
       await ready();
     }
-    const five = [...asked];
+    // (What was said on an episode is asked for with its shapes, each once.)
+    const talk = asked.filter((p) => /^\/talk\/\d+$/.test(p));
+    const five = asked.filter((p) => !talk.includes(p));
+    check(new Set(talk).size === talk.length, "swipe: and what was said on each once", talk);
     check((await now()).n === n - 5 && most <= 3, "swipe: five in a row, and never more than three drawn", { most, ...(await now()) });
     const shapes = five.filter((p) => /^\/record\/\d+$/.test(p));
     check(shapes.length <= 6 && new Set(shapes).size === shapes.length && five.length - shapes.length <= 1, "swipe: they ask for each episode ahead once, and nothing else", five);
@@ -373,7 +376,7 @@ async function swipes() {
       for (const e of ["requestfinished", "requestfailed"]) page.on(e, (r) => log.filter((l) => l.r === r).forEach((l) => (l.end = Date.now())));
       return log;
     };
-    const FIRST = (n) => ["/record", `/record/${n}`, "/fixes"];
+    const FIRST = (n) => ["/record", `/record/${n}`, `/talk/${n}`, "/fixes"];
     for (const way of ["address", "tonight"]) {
       const { page, close, quiet } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true });
       try {

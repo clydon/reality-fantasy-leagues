@@ -572,7 +572,7 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: 
           placeholder={placeholder}
           aria-label="Message"
           enterKeyHint="send"
-          className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[3px] border border-input bg-card px-3 py-[11px] text-base leading-snug outline-0 placeholder:text-muted-foreground focus:border-chyron-line"
+          className="min-h-[46px] min-w-0 flex-1 resize-none rounded-[3px] border border-input bg-card px-3 py-[11px] max-[350px]:px-2 text-base leading-snug outline-0 placeholder:text-muted-foreground focus:border-chyron-line"
         />
         <button type="submit" aria-label="Send" disabled={!draft.trim() || busy} className="grid size-[46px] flex-none place-items-center rounded-[3px] bg-secondary disabled:text-muted-foreground">
           <Send className="size-5" aria-hidden />
