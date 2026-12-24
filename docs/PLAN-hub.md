@@ -457,7 +457,7 @@ The user, asked whether everybody on the couch should have it: "The pages look m
 - **Friends can ask each other what they watch** (0512, unless the desk has turned it off): [design-round/home-below.md](design-round/home-below.md), "Ask them", with who it isn't put to and what counts as once.
 - **Two things had waited for the tour,** which nobody new is shown by itself any more: that question, and the next show leaning in to say there's one that way. Neither does now.
 - **Home stays when only its refresh fails.** On a bad signal it was replaced after a few tries by "Couldn't load your couch", on the older Home's page; it stays, as a show's pages do, and says when it's from.
-- **The one thing to do is said whole on any phone.** The bar's words were sized for a phone 390 across, and cut on every narrower one (at 375 and at 360 too: "Watch the fina…"). They're sized by the phone's own width now, nothing measured,
+- **The one thing to do is said whole on any phone.** The bar's words were sized for a phone 390 across, and cut on every narrower one: at 375 and at 360 "Watch Episode 9" had lost its number. They're sized by the phone's own width now, nothing measured,
   and never smaller than the line under them; under 360 the face beside them gives them its room. `check-hub-channels.js --only=door` reads it on seven phones.
 - **The checks' people are on the older Home** for as long as it's there, set in one place: `scripts/dev-test/older-home.js` (`new-fixture.js` and `solo-fixture.js` use it).
 
