@@ -306,7 +306,7 @@ async function change(pool, id, f) {
       await scoringAt(kind);
       check((await page.locator("[data-scoring-side=costs]").count()) === 0 && !/costs points/i.test(await page.innerText()), `${width}: nothing costs points: no such heading`);
       check((await page.locator("[data-change-points]").count()) === 0 && /Only jordan can change these/i.test(await page.innerText()), `${width}: jordan runs that one, and it says so`, (await page.innerText()).slice(0, 200));
-      check(/changed/.test(await page.locator("[data-scoring-whose]").innerText()), `${width}: and that its points are changed`);
+      check(/own points/.test(await page.locator("[data-scoring-whose]").innerText()) && (await page.locator("[data-scoring-apart]").count()) === 1, `${width}: and that some aren't the show's`);
       await shot("kind", true);
 
       // A long show name, on the game's page and the page's head.

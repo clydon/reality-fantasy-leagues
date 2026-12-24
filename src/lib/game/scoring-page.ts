@@ -82,7 +82,7 @@ export interface ScoringMoment {
   id: string;
   label: string;
   points: number;
-  /** What the show gives it, where this game's been changed. */
+  /** What the show gives it now, where this game doesn't: changed by somebody, or held since the game was made (nothing here says which). */
   was?: number;
   /** Only the last episode has it. */
   end?: true;

@@ -18,6 +18,8 @@ Built 2026-12-23 on branch `scoring-round` (folder `C:\Users\conor\rfl-r3`), ove
 
 Whoever runs a game changes points where they did before: Scoring has a button there, Change the points. A sport's games, and games not scored by what people do, are as they were.
 
+11. **A game with its own numbers says "This game's own points",** how many aren't the show's, and what the show gives. It never says "changed": The Challenge 42's game holds nine numbers from when it was made that aren't the show's any more, and nobody changed them.
+
 ## To put it live
 
 `bash scripts/server/release.sh` from the commit. To take it back, put the release before it back ([DEPLOY.md](DEPLOY.md)); the database is the same for both.
@@ -29,6 +31,8 @@ Whoever runs a game changes points where they did before: Scoring has a button t
 - **The sums:** `tests/scoring-page.test.js`, over all 51 shapes in the fixtures that are scored by what people do, as each person, at every episode. A Traitors result that tells a secret role stays out until they've left.
 - **The unit set:** 4,492 passed, none failed, 2 skipped. **Types:** clean. **Lint:** clean on the changed files.
 - **The look:** the page beside the picked drawing on the same made-up team, with the same 5½ (`scripts/dev-test/scoring-page-static.js`, the real page with no server; thirteen states at both widths). `impeccable critique`, two reviewers, then one batch of fixes.
+- **Every real game:** `scripts/dev-test/scoring-real-games.js` on the December 22 backup, read only: ten games scored by what people do, 608 pages, as each seat and a watcher at every mark. Every episode comes to the engine's number, and every season to the table's.
+- **After the package above,** the words of 11 were put right (this note's commit): the unit test, types and pictures again, not a new package.
 - No golden, blind or rehearsal: nothing scores differently.
 
 ## Known, and left
