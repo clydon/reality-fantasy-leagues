@@ -69,17 +69,17 @@ in the story.
 |---|---|---|
 | The bell | "What's new, and who's waiting on me." | Waiting on you, then New |
 | Who joins in (was Power rankings) | "Who joins in the most, win or lose." | its name, the sentence on top, then the points; who's won most is under the table |
-| Head to head | "How I do against each of my friends." | who you beat most, then a score each, by finished games |
+| Head to head | "How I do against each of my friends." | who you beat most, then how many of your games you came out higher in, each |
 | Trophy shelf | "Who's won what." | who's won the most, then everybody's wins |
-| By the numbers | "Who's best at what: us, then the people on TV." | the couch's own few, then each show's faces |
+| By the numbers | "Who's best at what: us, then the people on TV." | the couch's own few under its name, then four faces on the show with how many times and who's next |
 | Your record | "How I've done in every game." | won 1 of 5, then each game by season |
 | Plan a watch along | "I'm asking everybody to watch this one together." | which, when, their faces, what they'll get, Ask |
 | Manage this game | "Everything about this game I can change." | what needs you, then every rule with how it's set |
 | Games you run | "The games I'm in charge of." | what needs you, then the games |
-| Results | "Whether last night's results are in." | "Episode 5 is in" |
-| Recent changes | "Who changed what in our games, and when." | today's, then yesterday's |
-| Start a game's settings | "Every rule of this game, and what else it could be." | seven rules, each with how it's set and its "or" |
-| The public pool | "Pick who stays each week, against everybody on the app." | Pick who stays, the faces, who's ahead |
+| Results | "Whether last night's results are in." | "Episode 5's results are in" |
+| Recent changes | "Who changed what in our games, and when." | "2 changes today", to your games, then who, by day |
+| Start a game's settings | "Every rule of this game, and what else it could be." | the game in a sentence, then six of its settings with how each is set |
+| The public pool | "Pick who stays each week, against everybody on the app." | Pick who stays, "Who stays in Episode 6?" over the faces, who's ahead |
 
 **Two pages have the same sentence.** The Trophy shelf and Your record both say who's won what, one for everybody and one for you: your row on the shelf opens onto the very games Your
 record lists. Head to head is on two pages, whole (Who joins in's third tab, and Your record). And who's won the most is said on three. The move, not built: **one page, Who's won**

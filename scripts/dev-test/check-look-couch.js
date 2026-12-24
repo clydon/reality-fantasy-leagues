@@ -207,6 +207,8 @@ const until = async (fn, ms = 9000) => {
     const asked = await join();
     await a.locator("[data-change]").filter({ hasText: "New people ask before they join" }).locator("[data-undo]").click();
     check(await until(async () => (await join()) !== asked), "Recent changes: Undo on the row puts it back", `${asked} -> ${await join()}`);
+    // (Measured once the pressed button has come back up to its size.)
+    await a.waitForTimeout(900);
     await fits(a, "Recent changes", "[data-changes]");
 
     // ---------- start a game's settings ----------
