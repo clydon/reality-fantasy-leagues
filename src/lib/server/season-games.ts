@@ -581,7 +581,9 @@ function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether" | "your
     const gl = glanceOf(g);
     const how = glanceHow(gl, g);
     const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
-    return { yourEnd: endOf(gl, g.page.facts.bank != null), wonBy: how, wonTogether: togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null }) };
+    const wonTogether = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+    // In the order its card's come back in, so the archive reads the same byte for byte either way (cards-misses.js).
+    return { wonBy: how, wonTogether, yourEnd: endOf(gl, g.page.facts.bank != null) };
   } catch (e) {
     console.error(`[season-games] how league ${g.leagueId} was won:`, e);
     return { wonBy: null, wonTogether: null, yourEnd: null };
