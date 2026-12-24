@@ -224,7 +224,9 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
     from: found.from,
     signedIn: !!viewer,
     onIt: !!viewer && members.some((m) => m.userId === viewer.id),
-    seasons: await bySeason(list.filter((g) => !g.ended)),
+    // What there is to join: a sport's game that's been played out keeps its row on the couch, and is nothing to a stranger (a couch's own invitation listed
+    // 28 of them, a season each, on 2026-12-24).
+    seasons: await bySeason(list.filter((g) => !g.ended && !g.played)),
   };
 }
 
