@@ -7,3 +7,6 @@ export function winBack(why: string | null, waited: boolean, bet: number | null)
   if (/begun|closed|under way|decided|started/i.test(why ?? "")) return waited ? `It had closed by then${back}` : "Too late: it's under way";
   return why || "That didn't go through";
 }
+
+/** "Riley's came in late"; null with none. */
+export const cameLate = (names: string[]): string | null => (!names.length ? null : names.length === 1 ? `${names[0]}’s came in late` : `${names.length} came in late`);

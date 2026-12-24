@@ -1,5 +1,6 @@
 "use client";
 
+import { cameLate } from "@/lib/late-words";
 import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Eye, MoreHorizontal, Plus, UserRound, X as Cross, Zap } from "lucide-react";
@@ -599,9 +600,6 @@ export function scoreFor(v: CallView, answer: string): ScoreAdd | null {
   if (v.form === "wins") return v.answers === "groups" ? { entry: v.entry, moment: v.scoreMoment ?? undefined, group: answer, call: v.id, at: 0 } : { entry: v.entry, moment: v.scoreMoment ?? undefined, people: [answer], call: v.id, at: 0 };
   return null;
 }
-
-/** "Riley's came in late"; null with none. */
-export const cameLate = (names: string[]): string | null => (!names.length ? null : names.length === 1 ? `${names[0]}’s came in late` : `${names.length} came in late`);
 
 /** Calls undecided at your point that Score it can settle (its Calls waiting). */
 export const waitingOf = (calls: CallView[]) => calls.filter((v) => v.openness !== "notYet" && !v.decision && !v.letGo && !v.carriedTo && !!v.entry && v.form !== "own");

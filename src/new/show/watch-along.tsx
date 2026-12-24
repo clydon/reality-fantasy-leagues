@@ -110,6 +110,7 @@ import { noSignal, orWaiting, outbox, takenOut, useOutbox } from "../outbox";
 import { steady } from "@/lib/steady";
 import type { Errand } from "@/lib/outbox";
 import { winBack } from "@/lib/late-words";
+import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
@@ -388,7 +389,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const [callsRead, setCalls] = useState<CallsRead | null>(null);
   // An answer still to send stands on its call as yours (a read meanwhile hasn't heard of it).
   const { waiting: unsent, all: unanswered } = useOutbox();
-  const calls = useMemo(() => withUnsent(callsRead, unsent), [callsRead, unsent]);
+  const calls = useMemo(() => withUnsent(callsRead, unanswered), [callsRead, unanswered]);
   const [makeOpen, setMakeOpen] = useState(false);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
@@ -1341,6 +1342,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   };
   const cardActs: CardActs = {
     answer: (v, a) => {
+      // A double tap is one answer: its second never takes it back.
+      if (a === null && secondTap()) return;
       // Yours as you tap; what the server says of it is read after.
       setCalls((r) => r && { ...r, calls: r.calls.map((x) => (x.id === v.id ? answered(x, a) : x)) });
       tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()) }));
