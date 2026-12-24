@@ -6,6 +6,8 @@
 // On a copy of production: each season with games at rest and one still to come has that one put on now, fed by a stand-in ESPN with a recorded game's middle
 // (tests/fixtures/espn), its players renamed as that game's own. Every seat's card, every screen's part, made with the feed and without it, and compared
 // whole. And that the feed is read at all: the live game's own score, in what every one of these games is graded from, is there with it and not without.
+// And what isn't over: a game tonight's counts for (this week's, one over several weeks, one to the season's end, one whose last week isn't on the calendar yet) is live while
+// it's on, never kept; and once tonight's is final every card on its season is stale by its version, the ones kept through it too, so all are made again.
 // A restore_ copy on this machine only; the one row it changes is put back. Prints counts, game ids, seats and paths.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
@@ -47,7 +49,7 @@ const paths = (x, y, at = "", got = []) => {
 };
 
 async function main() {
-  const { homeList, cardContexts, seasonClocks, atRest, ALL } = load("src/lib/server/cards.ts");
+  const { homeList, cardContexts, seasonClocks, atRest, liveFor, ALL } = load("src/lib/server/cards.ts");
   const { setLiveBase, forgetLiveLines } = load("src/lib/server/sports/live-lines.ts");
   const { leagueGames } = load("src/lib/server/sports/score.ts");
   const { inRequest } = load("src/lib/server/request-once.ts");
@@ -59,7 +61,7 @@ async function main() {
     [LEAGUE]
   );
   const seasons = [...new Set(rows.map((r) => r.season))];
-  const said = { ended: 0, seasons: 0, fed: 0 };
+  const said = { counts: 0, ended: 0, seasons: 0, fed: 0 };
   let off = 0;
   for (const season of seasons) {
     const clock = (await seasonClocks([season])).get(season);
@@ -104,6 +106,35 @@ async function main() {
               console.log(`DIFFERS game ${r.id} seat ${seat} mark ${mark}: ${p.join(", ")}`);
             }
           }
+      // The same game run on to tonight's and past it: every way one can still move with it.
+      const to = (end) => {
+        const s = copyState(over[0].state);
+        if (s.settings.game?.span) s.settings.game.span = { ...s.settings.game.span, to: end };
+        if (end === null) delete s.settings.endEpisode;
+        else s.settings.endEpisode = end;
+        return s;
+      };
+      const on = (await cardContexts([over[0].id])).get(over[0].id);
+      const ends = [["this week's or up to it", ev.episode], ["to the season's end", null], ["to a week not listed yet", 999]];
+      for (const [what, end] of ends) {
+        said.counts++;
+        if (!liveFor(on.live, on.of.clock, to(end))) {
+          off++;
+          console.log(`KEPT though tonight's counts for it: ${what}`);
+        }
+      }
+      if (over.some((r) => liveFor(on.live, on.of.clock, r.state))) {
+        off++;
+        console.log("a game over is called live");
+      }
+      const v = async () => (await pool.query("SELECT v FROM season_versions WHERE season_id = $1", [season])).rows[0]?.v;
+      const before = await v();
+      await pool.query("UPDATE sports_events SET state = 'post', final = true WHERE provider = $1 AND league = $2 AND event_id = $3", [ev.provider, ev.league, ev.event_id]);
+      if ((await v()) === before) {
+        off++;
+        console.log("tonight's final moved nothing on its season");
+      }
+      await pool.query("UPDATE sports_events SET state = 'in', final = false WHERE provider = $1 AND league = $2 AND event_id = $3", [ev.provider, ev.league, ev.event_id]);
       const score = async (b) => {
         setLiveBase(b);
         const g = await leagueGames(copyState(over[0].state), { live: true });
@@ -120,7 +151,7 @@ async function main() {
       setLiveBase(undefined);
     }
   }
-  console.log(`${said.ended} cards of games over: ${off} differ; the feed was read on ${said.fed} of ${said.seasons} seasons`);
+  console.log(`${said.ended} cards of games over: ${off} differ; ${said.counts} games tonight's counts for, live every one; every card's season moves with its final; the feed was read on ${said.fed} of ${said.seasons} seasons`);
   process.exit(off || !said.ended || said.fed < said.seasons ? 1 : 0);
 }
 main().catch((e) => {
