@@ -10,7 +10,7 @@
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
 // Which pages: ROUTES below, a line each: Home, Games, Settings, a show's tabs and its pages, a game's own, the league's tabs, a matchup, the desk; and OUTSIDE,
-// the ones anybody can open: signing in, first run, an invite, About, Terms. Any other address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
+// the ones anybody can open: signing in, first run, an invite (a game's own too, ?game=), About, Terms; an account made there walks into the app. Any other address says which it was, so a tap that leaves can be checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
@@ -63,8 +63,8 @@ const NEXT = {
 const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
 const ENTRY = `
   import { createRoot } from "react-dom/client";
-  import { Suspense } from "react";
-  import { usePathname } from "next/navigation";
+  import { Suspense, useEffect, useState } from "react";
+  import { usePathname, useSearchParams } from "next/navigation";
   import { QueryProvider } from "@/new/app/query-provider";
   import { MotionProvider } from "@/new/ui/motion";
   import { NewShell } from "@/new/shell";
@@ -120,7 +120,7 @@ const ENTRY = `
   const OUTSIDE = [
     [/^\\/signin$/, () => <SignInScreen way={way} next={null} error={null} forgot={false} />],
     [/^\\/start\\/(\\d)$/, (m) => <StartScreen key={m[1]} step={Number(m[1])} way={way} asked={false} error={null} />],
-    [/^\\/join\\/([A-Za-z0-9]+)$/, (m) => <JoinScreen code={m[1]} way={way} welcome={false} game={null} />],
+    [/^\\/join\\/([A-Za-z0-9]+)$/, (m, q) => <JoinScreen code={m[1]} way={way} welcome={q.get("welcome") === "1"} game={q.get("game")} />],
     [/^\\/about$/, () => <About />],
     [/^\\/terms$/, () => <Terms />],
   ];
@@ -130,19 +130,23 @@ const ENTRY = `
     const hit = at1(ROUTES, at);
     return hit ? hit[1](hit[0]) : <p data-elsewhere={at} style={{ padding: 24 }}>{at}</p>;
   }
+  /** (Somebody who's made an account since the page came is asked for as they go in, as the signed-in layout reads who it is.) */
   function App({ children }) {
-    const out = at1(OUTSIDE, usePathname());
-    return out ? <Suspense fallback={null}>{out[1](out[0])}</Suspense> : children;
+    const [out, q] = [at1(OUTSIDE, usePathname()), useSearchParams()];
+    const [me, setMe] = useState(globalThis.__ME);
+    const ask = !out && !me;
+    useEffect(() => void (ask && fetch("/__me").then((r) => r.json()).then((x) => x && setMe(x))), [ask]);
+    return out ? <Suspense fallback={null}>{out[1](out[0], q)}</Suspense> : me ? children(me) : null;
   }
   createRoot(document.getElementById("root")).render(
-    <QueryProvider><MotionProvider><NewShell><App>
-      <SessionProvider me={globalThis.__ME}>
+    <QueryProvider><MotionProvider><NewShell><App>{(me) => (
+      <SessionProvider me={me}>
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
         <StartGameSheets /><QuestionSheets /><PlanSheets /><BingoSheets /><CallSheets /><PollSheets /><EpisodeGifSheets /><TriviaSheets />
       </SessionProvider>
-    </App></NewShell></MotionProvider></QueryProvider>
+    )}</App></NewShell></MotionProvider></QueryProvider>
   );`;
 
 /** The page's script and styles, from the source as it stands. */
@@ -167,7 +171,7 @@ async function build() {
   // The app's styles in one go, each sheet a page brings with it included.
   const read = (f) => fs.readFileSync(f, "utf8").replace(/^@import "(\..*\.css)";\s*$/gm, (_, f2) => read(path.join(path.dirname(f), f2)));
   const from = path.join(ROOT, "src", "app", "globals.css");
-  const css = require("postcss")([require("@tailwindcss/postcss")()]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${read(path.join(ROOT, "src", "new", "hub", "channels", "channels.css"))}`, { from, to: path.join(ROOT, "page-here.css") });
+  const css = require("postcss")([require("@tailwindcss/postcss")({ base: fs.existsSync(path.join(ROOT, "package.json")) ? ROOT : HERE })]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${read(path.join(ROOT, "src", "new", "hub", "channels", "channels.css"))}`, { from, to: path.join(ROOT, "page-here.css") });
   return { js: (await js).outputFiles[0].text, css: (await css).css };
 }
 
@@ -220,6 +224,7 @@ async function serve({ port = 3158, db } = {}) {
       }
       const { way = null, ...who } = (await meOf(q.headers)) ?? {};
       const me = way && who;
+      if (at.pathname === "/__me") return r.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(JSON.stringify(me));
       // (Google's button is a production key's.)
       const outside = /^\/(signin|start|join|about|terms)\b/.test(at.pathname);
       const wayIn = { me: way, google: false, reset: door.resetBy(), signups: await door.signupMode() };
