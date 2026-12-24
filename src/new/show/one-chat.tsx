@@ -195,6 +195,7 @@ function Top({ couch, data, seasonId, show }: { couch: Couch; data: OneChat | nu
   const nav = useNav();
   const row = useRef<HTMLDivElement>(null);
   const has = !!data;
+  const name = seasonId ? data?.shows.find((s) => s.seasonId === seasonId)?.name : null;
   // The one that's picked, brought into view where the row's longer than the phone.
   useLayoutEffect(() => {
     const [r, on] = [row.current, row.current?.querySelector<HTMLElement>("[aria-current]")];
@@ -208,7 +209,13 @@ function Top({ couch, data, seasonId, show }: { couch: Couch; data: OneChat | nu
         <button type="button" aria-label="Back" onClick={back} className="nd-press grid size-11 flex-none place-items-center">
           <ChevronLeft className="size-5" aria-hidden />
         </button>
-        <h1 className="type-bar-title min-w-0 flex-1 truncate">Chat</h1>
+        <span className="min-w-0 flex-1">
+          <h1 className="type-bar-title truncate">Chat</h1>
+          {/* What it is, for somebody who's been handed the phone. */}
+          <span data-chat-says className="type-small block truncate text-muted-foreground">
+            {name ? `About ${name}` : "Every show, no spoilers"}
+          </span>
+        </span>
         <button type="button" data-chat-people aria-label={`${couch.name}: who's on it`} onClick={() => openCouchSheet({ kind: "details", couchId: couch.id })} className="nd-press flex h-11 flex-none items-center">
           {couch.members.slice(0, 4).map((m, i) => (
             <span key={m.userId} className={`rounded-[3px] shadow-[0_0_0_2px_var(--panel-menu)] ${i ? "-ml-1" : ""}`}>

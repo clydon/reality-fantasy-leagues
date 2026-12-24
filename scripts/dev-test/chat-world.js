@@ -2,7 +2,7 @@
 // Dev-only: the couch's one Chat (docs/PLAN-talk.md slice 4), to look at: talk-night.js's couch on Survivor 51 through Episode 11, with a second show
 // some of them watch, a third nobody's said a word about, and a sport's game two of them follow. The people and what they say are made up.
 //
-//   node scripts/dev-test/chat-world.js up [--case=few|busy|quiet|sport|long]     the couch up; what was said put on it
+//   node scripts/dev-test/chat-world.js up [--case=few|busy|quiet|sport|long|none]     the couch up; what was said put on it
 //   node scripts/dev-test/chat-world.js say --case=<case>                         the couch as it is, another case
 //   node scripts/dev-test/chat-world.js shots <outDir> [--as=before] [--only=few,busy]   the pages at 390 (and 320), every case, or before slice 4's page
 //   node scripts/dev-test/chat-world.js slow <outDir> [--held=11]                 Chat while its read is held back: 1, 4 and 10 seconds, then whole
@@ -12,10 +12,12 @@
 //   busy    a finale's worth: talk-night.js's forty lines on Episode 11
 //   quiet   nobody's said a thing
 //   sport   the week of few, and a game talked about
+//   none    the week of few, and Casey watches none of the shows any more
 //   long    long names, long lines, a GIF, a run of three, somebody who's left, a hundred lines behind them
 //
 // Alex, Riley and Jordan have seen Episode 11; Casey too, and watches only that show; Sam's on 10. On The Traitors, Alex has seen 4, Riley 4, Jordan 2.
-// Needs what talk-night.js needs. check-new-chat.js drives it.
+// Needs what talk-night.js needs. check-new-chat.js drives it. With no server and no build: `node scripts/dev-test/page-here.js --port=3134`, then
+// BASE=http://127.0.0.1:3134 on any of these (--root=<a checkout from before> there, and --as=before here, for what it was).
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -87,7 +89,7 @@ async function found(pool) {
 
 /** Everything said, for a case; what was there before goes. */
 async function say(pool, w, name) {
-  if (!["few", "busy", "quiet", "sport", "long"].includes(name)) throw new Error("--case is few, busy, quiet, sport or long");
+  if (!["few", "busy", "quiet", "sport", "long", "none"].includes(name)) throw new Error("--case is few, busy, quiet, sport, long or none");
   const q = (s, v) => pool.query(s, v).then((r) => r.rows);
   await night.say(pool, w, name === "busy" || name === "quiet" ? (name === "busy" ? "busy" : "empty") : "few");
   await q("DELETE FROM chat_messages WHERE couch_id = $1 AND season_id IS DISTINCT FROM $2", [w.couchId, w.seasonId]);
@@ -95,6 +97,7 @@ async function say(pool, w, name) {
   await q("DELETE FROM league_chat_reads WHERE couch_id = $1", [w.couchId]);
   await q("UPDATE couch_members SET chat_read_at = NULL WHERE couch_id = $1", [w.couchId]);
   await q("DELETE FROM league_follows WHERE league = $1 AND user_id = ANY($2::text[])", [LEAGUE, Object.values(w.users)]);
+  await q("UPDATE show_follows SET following = $2 WHERE user_id = $1 AND season_id = $3", [w.users.casey, name !== "none", w.seasonId]);
   if (name === "quiet") return new Map();
   // A night's lines as they were said: at their minute after it aired, and what came after it the next morning.
   const aired = async (season, n) => (await q("SELECT ((premiere_date + 7 * ($2::int - 1)) + air_time) AT TIME ZONE COALESCE(air_tz, 'America/New_York') AS at FROM show_seasons WHERE id = $1", [season, n]))[0].at;
@@ -169,7 +172,7 @@ async function shots(pool, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const w = await found(pool);
   const as = arg("as", "after");
-  const only = arg("only", "few,busy,quiet,sport,long").split(",");
+  const only = arg("only", "few,none,busy,quiet,sport,long").split(",");
   const show = (id) => `/show/${id}/chat`;
   // [case, who, page, the picture's name, its width]
   const LIST = [
@@ -178,9 +181,11 @@ async function shots(pool, dir) {
     ["few", "alex", show(w.quietSeasonId), "empty"],
     ["few", "sam", "/chat", "behind"],
     ["few", "casey", "/chat", "one-show"],
+    ["few", "sam", show(w.seasonId), "show-behind"],
     ["few", "alex", "/home", "home"],
     ["few", "alex", "/chat", "all-320", 320, 640],
     ["few", "alex", show(w.seasonId), "show-320", 320, 640],
+    ["none", "casey", "/chat", "no-shows"],
     ["busy", "alex", "/chat", "all"],
     ["busy", "alex", show(w.seasonId), "show"],
     ["quiet", "alex", "/chat", "all"],

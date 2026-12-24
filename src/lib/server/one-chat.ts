@@ -48,6 +48,8 @@ interface Asking {
   /** How far each of the others is on a show, of those who share it. */
   others: Map<string, { id: string; seen: number }[]>;
   outs: Map<string, { number: number; at: number }>;
+  /** The shows they watch privately: never named to the couch as what a line waits for. */
+  quiet: Set<string>;
   leagues: string[];
 }
 
@@ -61,14 +63,14 @@ async function askingOf(user: SessionUser, couchId: string, season: string | nul
     games(user.id, { couchIds: [couchId] }),
     // What each of the couch follows, where they share it, and what I play here; never a sport's season, whose talk is its league's.
     pool.query(
-      `SELECT f.user_id, f.season_id, f.seen_through AS seen FROM show_follows f JOIN couch_members cm ON cm.user_id = f.user_id AND cm.couch_id = $1
+      `SELECT f.user_id, f.season_id, f.seen_through AS seen, f.private FROM show_follows f JOIN couch_members cm ON cm.user_id = f.user_id AND cm.couch_id = $1
          JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id
         WHERE f.following AND s.kind <> 'sport' AND (f.user_id = $2 OR ${sharesSql("where", "f.user_id", "f.season_id")})
        UNION ALL
-       SELECT m.user_id, ss.id, NULL FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
+       SELECT m.user_id, ss.id, NULL, false FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
         WHERE m.user_id = $2 AND l.couch_id = $1 AND l.deleted_at IS NULL AND s.kind <> 'sport'
        UNION ALL
-       SELECT NULL, ss.id, NULL FROM show_seasons ss WHERE ss.id = $3::uuid`,
+       SELECT NULL, ss.id, NULL, false FROM show_seasons ss WHERE ss.id = $3::uuid`,
       [couchId, user.id, season]
     ),
     leaguesTalked(user.id, couchId),
@@ -90,6 +92,7 @@ async function askingOf(user: SessionUser, couchId: string, season: string | nul
     runs: new Set([...on].filter(([, gs]) => gs.some((g) => g.yourRole === "commissioner" || g.yourRole === "admin")).map(([id]) => id)),
     others,
     outs: new Map(mine.flatMap((id) => ((last) => (last ? [[id, last] as const] : []))(lastOutOf(schedules.get(id)?.episodes ?? [])))),
+    quiet: new Set(rows.filter((r) => r.user_id === user.id && r.private).map((r) => r.season_id as string)),
     leagues,
   };
 }
@@ -271,7 +274,7 @@ export async function readOneChat(
     ...(season ? [] : leagues.flatMap((l) => l.state.held.flatMap((h) => (h.event ? row(`held:${l.league}:${h.event}`, h.at, heldNames(h), { league: l.league, event: h.event, name: h.name }) : [])))),
   ];
 
-  const boxed = season || a.role === "viewer" ? null : boxFor([...a.shows.keys()].map((id) => ({ seasonId: id, out: a.outs.get(id)?.number ?? 0, airedAt: a.outs.get(id)?.at ?? 0, others: a.others.get(id) ?? [] })));
+  const boxed = season || a.role === "viewer" ? null : boxFor([...a.shows.keys()].filter((id) => !a.quiet.has(id)).map((id) => ({ seasonId: id, out: a.outs.get(id)?.number ?? 0, airedAt: a.outs.get(id)?.at ?? 0, others: a.others.get(id) ?? [] })));
   const box = boxed && { ...boxed, behind: a.people.filter((p) => boxed.behind.includes(p.userId)).map((p) => ({ id: p.userId, name: p.name })) };
   // On another show's tab, a dot that comes: not on this one's, which is being read.
   const dots = season ? unread.filter((s) => s !== season).map(String).sort() : [];

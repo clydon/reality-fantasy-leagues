@@ -9,7 +9,7 @@
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
-// Which pages: ROUTES below, a line each: the league's tabs, a matchup, a game's own page. Any other address says which it was, so a tap that leaves can be
+// Which pages: ROUTES below, a line each: Home, the couch's Chat, a show's tabs, the league's tabs, a matchup, a game's own page. Any other address says which it was, so a tap that leaves can be
 // checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -61,6 +61,8 @@ const NEXT = {
 
 /** Where the live view's opened from: its own small module since release 5.13, the view itself before. */
 const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
+/** The couch's one Chat is there (docs/PLAN-talk.md slice 4). */
+const ONE_CHAT = fs.existsSync(path.join(ROOT, "src/new/screens/couch-chat.tsx"));
 const ENTRY = `
   import { createRoot } from "react-dom/client";
   import { Suspense } from "react";
@@ -79,10 +81,17 @@ const ENTRY = `
   import { LeagueFrame, LeagueTabScreen } from "@/new/screens/league-page";
   import { MatchupScreen } from "@/new/sports/matchup/screen";
   import { GamePageScreen } from "@/new/show/game-page";
+  import { HomeScreen } from "@/new/screens/home";
+  import { SpaceFrame, TabScreen } from "@/new/screens/show-space";
+  import { EpisodeGifSheets } from "@/new/show/react";
+  ${ONE_CHAT ? 'import { CouchChat } from "@/new/screens/couch-chat";' : "const CouchChat = null;"}
   const league = (m) => decodeURIComponent(m[1] + "/" + m[2]);
   const ROUTES = [
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/(schedule|games|players|chat)$/, (m) => <LeagueFrame key={league(m)} league={league(m)}><LeagueTabScreen league={league(m)} tab={m[3]} /></LeagueFrame>],
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <MatchupScreen key={m[0]} league={league(m)} event={decodeURIComponent(m[3])} />],
+    [/^\\/home$/, () => <HomeScreen />],
+    ...(CouchChat ? [[/^\\/chat$/, () => <CouchChat />]] : []),
+    [/^\\/show\\/([^/]+)\\/(tonight|episodes|games|cast|chat)$/, (m) => <SpaceFrame key={m[1]} seasonId={m[1]}><TabScreen seasonId={m[1]} tab={m[2]} /></SpaceFrame>],
     [/^\\/show\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <GamePageScreen key={m[0]} seasonId={m[1]} leagueId={m[2]} />],
   ];
   function Page() {
@@ -96,7 +105,7 @@ const ENTRY = `
         <Suspense fallback={null}><Page /></Suspense>
         <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
         <Suspense fallback={null}><SportLivePage /></Suspense>
-        <StartGameSheets /><QuestionSheets />
+        <StartGameSheets /><QuestionSheets /><EpisodeGifSheets />
       </SessionProvider>
     </NewShell></MotionProvider></QueryProvider>
   );`;
