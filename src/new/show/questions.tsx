@@ -1,5 +1,6 @@
 "use client";
 
+import { firstOut, type Away } from "@/lib/game/away";
 import { called as first } from "@/lib/game/cast-name.js";
 import { momentMark, payWords } from "@/lib/game/watch-line";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -802,15 +803,16 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
 // ---------- lane 5, part 4: a game of season calls (l5-shape.md C12, C14) ----------
 
 /** A castaway as the game's view sees them at your mark (GameView.cast): gone home or not, when, where they finished. */
-export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; knocked?: boolean; out: number | null; place: number | null };
+export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; knocked?: boolean; out: number | null; away?: Away[]; place: number | null };
 type CallKind = "winner" | "top" | "order" | "other";
 const callKindOf = (q: QuestionView): CallKind =>
   q.answer === "order" ? "order" : q.answer === "person" && (q.pick ?? 1) > 1 ? "top" : q.answer === "person" && /\bwin/i.test(q.ask) ? "winner" : "other";
 const callTitle = (q: QuestionView) => ({ winner: "Winner", top: `Final ${["", "one", "two", "three", "four", "five"][q.pick ?? 0] ?? q.pick}`, order: "Boot order", other: q.ask })[callKindOf(q)];
 export const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
 const gone = (c: CallCast | undefined) => !!c && c.left && !c.won;
-/** Who has gone home so far as you've seen, first out first (place: the first boot finished last). */
-export const bootsOf = (cast: CallCast[]) => cast.filter(gone).sort((a, b) => (a.out ?? 99) - (b.out ?? 99) || (b.place ?? 0) - (a.place ?? 0));
+/** Who has gone home so far as you've seen, first out first (place: the first boot finished last). Somebody who came back is there for the
+ *  first time they went, in the game now or not. */
+export const bootsOf = (cast: CallCast[]) => cast.filter((c) => gone(c) || !!c.away).sort((a, b) => (firstOut(a) ?? 99) - (firstOut(b) ?? 99) || (b.place ?? 0) - (a.place ?? 0));
 
 /** A game of season calls before a point (C13): the most each person's calls can still score at your mark (a call's points for each pick still
  *  standing; the boot order's for each place still in reach), the most first, and whom each picked to win. Empty while none has locked. */
@@ -825,7 +827,7 @@ export function stillIn<P extends { playerId: string; you: boolean }>(d: GameQue
     qs.reduce((n, q) => {
       const ids = saidOf(q, pid);
       const k = callKindOf(q);
-      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
+      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id) && !boots.some((b) => b.id === id))).length * q.points;
       if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
       return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
     }, 0);
@@ -850,7 +852,7 @@ export function callStands(q: QuestionView, mine: unknown, cast: CallCast[]): st
   if (k === "order") {
     const boots = bootsOf(cast);
     const right = boots.filter((b, i) => ids[i] === b.id).length;
-    const next = ids.slice(boots.length).find((id) => !gone(by.get(id)));
+    const next = ids.slice(boots.length).find((id) => !gone(by.get(id)) && !boots.some((b) => b.id === id));
     return `${right} of ${boots.length} in place${next ? ` · you said ${first(by.get(next)?.name ?? "someone")} next` : ""}`;
   }
   const alive = ids.filter((id) => !gone(by.get(id)));
@@ -1052,7 +1054,7 @@ function BootBoard({ q, cast, order, said, who, onCast }: { q: QuestionView; cas
               <b className="font-semibold text-foreground">{lit.name}</b>
             )}
             {" · "}
-            {gone(lit) ? `went home ${ordinal(boots.findIndex((b) => b.id === lit.id) + 1)}` : "still in"}
+            {boots.some((b) => b.id === lit.id) ? `went home ${ordinal(boots.findIndex((b) => b.id === lit.id) + 1)}${gone(lit) ? "" : ", back in since"}` : "still in"}
             {" · "}
             {order.map((p) => (placeOf(p.playerId) ? `${who(p)} ${ordinal(placeOf(p.playerId))}` : null)).filter(Boolean).join(", ")}
           </>

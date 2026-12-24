@@ -1,6 +1,6 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Seq from "@/lib/game/sequence/index.js";
-import { callKeys, callQuestions, isRight, settleSays, verdictOf, type CallBook, type CallFace, type CallQuestion, type EpisodeFacts, type MadeCall, type Verdict } from "@/lib/game/calls";
+import { callKeys, callQuestions, goneBefore, isRight, settleSays, verdictOf, type CallBook, type CallFace, type CallQuestion, type EpisodeFacts, type MadeCall, type Verdict } from "@/lib/game/calls";
 import { poolCallOf, type GameCalls } from "@/lib/game/game-view";
 import { episodesByPlayer } from "@/lib/game/game-plays";
 import { pickWindow } from "@/lib/game/pool-view";
@@ -16,6 +16,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { fnvUnit } from "@/lib/game/fnv.js";
+import { isReturn } from "@/lib/game/stints.js";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
@@ -145,14 +146,15 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
   const idOf = new Map(people.map((c) => [norm(c.name), c.id]));
   const wins = winnerMethods(book);
   const finals = new Set<number>(full.map((r) => r.n as number));
-  const byEp = new Map<number, { out: string[]; noexit: boolean; events: Set<string> }>();
+  const byEp = new Map<number, { out: string[]; back: string[]; noexit: boolean; events: Set<string> }>();
   for (const r of rows) {
-    const e = byEp.get(r.n) ?? { out: [], noexit: false, events: new Set<string>() };
+    const e = byEp.get(r.n) ?? { out: [], back: [], noexit: false, events: new Set<string>() };
     if (r.kind === "elimination" && !wins.has(r.method)) e.out.push(idOf.get(norm(r.name ?? "")) ?? `name:${r.name}`);
     if (r.kind === "noexit") e.noexit = true;
     if (r.kind === "event" && r.event && (r.units == null || Number(r.units) > 0)) {
       e.events.add(r.event);
       finals.add(r.n);
+      if (isReturn(r.event)) e.back.push(idOf.get(norm(r.name ?? "")) ?? `name:${r.name}`);
     }
     byEp.set(r.n, e);
   }
@@ -162,15 +164,15 @@ export async function episodeFacts(seasonId: string, book: CallBook, through: nu
     out.set(n, {
       out: e && e.out.length ? e.out : e?.noexit || final ? [] : null,
       events: final ? (e?.events ?? new Set()) : null,
+      ...(e?.back.length ? { back: e.back } : {}),
     });
   }
   return out;
 }
 
-/** Who's still in going into episode `n`: the season's cast, less who went home before it. */
+/** Who's still in going into episode `n`: the season's cast, less who went home before it (and hasn't come back). */
 function stillInAt(cast: SeasonCastRow[], facts: Map<number, EpisodeFacts>, n: number): CallFace[] {
-  const gone = new Set<string>();
-  for (const [ep, f] of facts) if (ep < n) for (const id of f.out ?? []) gone.add(id);
+  const gone = goneBefore(facts, n);
   return cast.filter((c) => !gone.has(c.id)).map((c) => ({ id: c.id, name: c.name, ...(c.goesBy ? { goesBy: c.goesBy } : {}), photo: c.photo }));
 }
 
@@ -545,11 +547,11 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
   if (to < from) return [];
   const cast = await castOf(seasonId);
   const out: MadeCall[] = [];
-  const gone = new Set<string>();
   for (let n = 1; n <= to; n++) {
     if (n >= from) {
       const keys = callKeys(book, n, cast.length > 0);
-      const still = cast.filter((c) => !gone.has(c.id));
+      const gone = facts ? goneBefore(facts, n) : null;
+      const still = cast.filter((c) => !gone?.has(c.id));
       for (const b of bots) {
         const lean = b.level === "sharp" ? 0.3 : b.level === "casual" ? 0.5 : 0.4;
         for (const key of keys) {
@@ -559,7 +561,6 @@ async function botCalls(seasonId: string, book: CallBook, bots: { playerId: stri
         }
       }
     }
-    for (const id of facts?.get(n)?.out ?? []) gone.add(id);
   }
   return out;
 }

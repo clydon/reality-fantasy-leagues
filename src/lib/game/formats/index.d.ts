@@ -98,6 +98,8 @@ export interface FormatData {
   recap: { label: string; events: string[]; tribeEvents?: string[] }[];
   hasMerge: boolean;
   hasGroups: boolean;
+  /** Where people who've left wait to come back (docs/PLAN-returns.md), and the moments that say somebody's back from it, or out of it. */
+  wayBack?: { place: string; back: string; gone: string };
   roles?: { default: string; values: string[]; becomes?: Record<string, string>; told?: "finale" };
   wiki: {
     version?: number;
@@ -148,6 +150,8 @@ export interface GameFormat {
   hasMerge: boolean;
   /** Whether players are in tribes/teams that can change during the season. */
   hasGroups: boolean;
+  /** Where people who've left wait to come back (docs/PLAN-returns.md), and the moments that say somebody's back from it, or out of it. */
+  wayBack?: { place: string; back: string; gone: string };
   /** Secret roles (The Traitors). Absent for shows without them. */
   roles?: FormatRoles;
   research: {

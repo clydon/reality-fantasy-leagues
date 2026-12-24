@@ -86,7 +86,7 @@ async function saidOf(seasonId: string, n: number, rec: LiveRecord, body: AddBod
   // A group's win: the group as the season has it at the episode, and its members then.
   if ((rec.wants === "group" || rec.wants === "groupOrOne") && body.group !== undefined) {
     const named = words(body.group).toLowerCase();
-    const members = [...(await groupsAt(seasonId, n))].filter(([, g]) => !!g && g.toLowerCase() === named);
+    const members = [...(await groupsAt(seasonId, n, n, false))].filter(([, g]) => !!g && g.toLowerCase() === named);
     if (!named || !members.length) throw new HttpError(400, "That group isn't in the game now");
     return { ...said, group: members[0][1], people: members.map(([name]) => name).sort() };
   }

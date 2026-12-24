@@ -571,7 +571,8 @@ async function phaseCues(db, seasonId, blocks) {
     [seasonId]
   );
   const { rows: results } = await db.query(
-    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out
+    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out,
+            count(DISTINCT castaway_name) FILTER (WHERE kind = 'event' AND event_type LIKE '%CameBack')::int AS back
        FROM season_decisions WHERE season_id=$1 AND status='accepted' GROUP BY episode_number ORDER BY episode_number`,
     [seasonId]
   );
@@ -588,7 +589,8 @@ async function phaseCues(db, seasonId, blocks) {
       if (r.merged && p === ends) cue(p, r.n, "results");
       if (p.starts.type === "remaining" && cast > 0 && left <= p.starts.n) cue(p, r.n, "left", left);
     }
-    left -= r.out;
+    // Somebody who came back is in again (docs/PLAN-returns.md).
+    left += (r.back || 0) - r.out;
   }
   return cues;
 }

@@ -2,6 +2,7 @@
 // says about somebody on a show, worked out from the reads the app already has (their season, every stat, your games). Pure. An athlete's card
 // is the same shape from other reads. The parts have one order, whatever was tapped; what was tapped only says which is open and marked.
 import type { SeasonStats } from "@/lib/server/season-stats";
+import { goneFor, lastAway } from "@/lib/game/away";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import { bandOf, type Band } from "@/lib/game/moment-bands";
@@ -207,12 +208,10 @@ export interface About {
   words?: { episode: string; ep: string };
   /** A show nobody's voted off (a boat): what they do says more than "still in". */
   noExits?: boolean;
-  /** Out, then back in. */
-  back?: { out: number; back: number } | null;
   places?: Places | null;
 }
 
-export function castCard({ stats: d, every, games, name, from = {}, words = { episode: "Episode", ep: "Ep" }, noExits = false, back = null, places = null }: About): FaceCard | null {
+export function castCard({ stats: d, every, games, name, from = {}, words = { episode: "Episode", ep: "Ep" }, noExits = false, places = null }: About): FaceCard | null {
   const c: CastStat | undefined = d.cast.find((x) => same(x.name, name));
   if (!c) return null;
   // A team of two race (or dance) as one: both of them, by their whole names.
@@ -239,6 +238,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const told = (word: string) => (c.role ? `${a} ${c.role}, ${word.charAt(0).toLowerCase()}${word.slice(1).replace(",", "")}` : word);
   // What they are tonight: who's won or been named since anybody last left.
   const now = holds && c.out === null ? holding(holds, c, Math.max(0, ...d.cast.map((x) => x.out ?? 0))) : null;
+  const back = lastAway(c);
 
   const standing: FaceCard["standing"] =
     c.finish === "won"
@@ -248,9 +248,9 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
         : c.finish === "end"
           ? { word: told(ended), tone: "final" }
           : c.out !== null
-            ? { word: told(`${how}, ${words.episode} ${c.out}`), tone: "out" }
+            ? { word: `${told(`${how}, ${words.episode} ${c.out}`)}${c.waits ? `. On ${c.waits}` : ""}`, tone: "out" }
             : back
-              ? { word: `Back in since ${words.episode} ${back.back}`, tone: "in" }
+              ? { word: `Out in ${words.episode} ${back.out}, back since ${words.episode} ${back.back}`, tone: "in" }
               : { word: noExits ? (job ?? "") : d.through ? `Still in${now ? `, ${now}` : ""}` : `Starts ${words.episode} 1`, tone: "in" };
 
   // The thing they've done most of anyone, where there is one.
@@ -278,7 +278,9 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const hit = m && inLens && at >= 0 ? (m.of[inLens]?.[at] ?? []).find(([l]) => (m.keys?.[l] ?? "") === key || m.labels[l] === raw) : null;
     return hit ? hit[1] : own;
   };
-  const away = (n: number) => !!back && n > back.out && n < back.back;
+  // The nights between leaving and coming back, and what the night itself says of it (docs/PLAN-returns.md).
+  const away = (n: number) => (c.away ?? []).some((a) => n > a.out && n < a.back);
+  const wentIn = (n: number) => (c.away ?? []).find((a) => a.out === n) ?? null;
   const nights = over.map((n): Night => {
     const title = `${words.episode} ${n}`;
     if (c.out !== null && n > c.out) return { n, title, state: "gone", bars: {}, top: null, total: null, moments: [] };
@@ -291,8 +293,10 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
       .map(([, k, p, u]): Moment => ({ type: k, label: ((name) => (amount.has(k) && scoredAt(name) ? `Scored ${plain(u)}` : `${shortly(name)}${amount.has(k) ? `: ${plain(u)}` : ""}`))(d.stats.find((x) => x.key === k)?.name ?? label(k)), times: amount.has(k) ? 1 : u || 1, points: lens ? there(n, k, p) : null, band: lens ? ofSign(there(n, k, p)) : band.get(k)! }))
       .sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     // What the moments don't come to is said too, so a night always adds up: leaving, the finish, else that game's own rules.
+    const went = wentIn(n);
     const rest = total === null ? 0 : Math.round((total - moments.reduce((t, m) => t + (m.points ?? 0), 0)) * 100) / 100;
     if (n === c.out) moments.push({ type: LEFT, label: c.finish === "won" ? "Won the season" : c.finish === "final" ? `Made the final ${finals}` : c.finish === "end" ? ended : HOW_SHORT(c.how), times: 1, points: lens ? rest : null, band: c.finish ? "good" : lens && !rest ? "neutral" : "setback" });
+    else if (went) moments.push({ type: LEFT, label: HOW_SHORT(went.how), times: 1, points: lens ? rest : null, band: lens && !rest ? "neutral" : "setback" });
     else if (rest) moments.push({ label: d.roles && c.out === null ? "Told once they’ve left" : `${lens!.name || lens!.gameName}’s own rules`, times: 1, points: rest, band: rest > 0 ? "good" : "setback" });
     moments.sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     const bars: Night["bars"] = {};
@@ -339,7 +343,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const right = book.by.get(VOTES.right);
   const person = (n: string) => ({ name: book.who.get(n)?.first ?? n, photo: book.who.get(n)?.photo ?? null });
   const voteRows = over
-    .filter((n) => n <= (c.out ?? n))
+    .filter((n) => !goneFor(c, n))
     .map((n): VoteRow => {
       const wrote = book.wrote.get(n) ?? [];
       const to = wrote.find(([a]) => a === c.name)?.[1];
@@ -358,7 +362,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
       label: p.label,
       rows: p.stats
         .filter((s) => mine(s) && s.unit !== "faces")
-        .map((s): StatRow => ({ key: s.key, label: s.label, place: s.secret ? (s.def ?? "") : of(placeWords(s, rank.get(s.key)!, c.name)), number: numberOf(s, mine(s)!), nights: over.map((n) => (n > (c.out ?? n) ? -1 : ["away", "unknown"].includes(s.cell(c.name, n).k) ? null : valueOf(s.cell(c.name, n)))), bad: !!s.bad })),
+        .map((s): StatRow => ({ key: s.key, label: s.label, place: s.secret ? (s.def ?? "") : of(placeWords(s, rank.get(s.key)!, c.name)), number: numberOf(s, mine(s)!), nights: over.map((n) => (goneFor(c, n) ? -1 : ["away", "unknown"].includes(s.cell(c.name, n).k) ? null : valueOf(s.cell(c.name, n)))), bad: !!s.bad })),
     }))
     .filter((g) => g.rows.length);
   const count = groups.reduce((t, g) => t + g.rows.length, 0);

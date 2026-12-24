@@ -2,6 +2,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
+import { whoIsInOf } from "@db/who-is-in.js";
+import { isReturn } from "@/lib/game/stints.js";
 import { EVERYTHING, seenThrough } from "./guard";
 import { HttpError } from "./http-error";
 import { calendar, seedOf } from "./preview-season";
@@ -83,6 +85,7 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
       [seasonId, mark]
     ),
   ]);
+  const at = whoIsInOf(real.rows.filter((x) => x.kind === "elimination" || isReturn(x.type)).map((x) => ({ n: x.n, name: x.name, method: x.method, back: x.kind !== "elimination" })));
   const last = Math.max(opts.wizard.last ?? 0, ...listed.rows.map((e) => e.number as number), opts.from + 4);
   const season: PreviewSeason = {
     label: pack.page || `${s.show} ${s.season_number}`,
@@ -92,8 +95,9 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
     number: s.season_number,
     cast: builder().mixTribes(cast.rows.map((c) => ({ name: c.name as string, photoUrl: (c.photo_url as string) || null, tribe: (c.tribe_name as string) || null }))),
     episodes: calendar(listed.rows.map((e) => ({ number: e.number, airAt: e.air_at ? new Date(e.air_at).toISOString() : null })), last, pack.episodes?.next ?? null),
-    // Somebody leaves once: one murdered in the night is told of again at the next breakfast, and results can have them leaving in both.
-    real: real.rows.filter((x, i, all) => x.kind !== "elimination" || all.findIndex((y) => y.kind === "elimination" && y.name === x.name) === i),
+    // Somebody leaves once until they're back: one murdered in the night is told of again at the next breakfast, and results can have them
+    // leaving in both.
+    real: real.rows.filter((x, i, all) => x.kind !== "elimination" || (at.leftIn(x.name, x.n) && all.findIndex((y) => y.kind === "elimination" && y.name === x.name && y.n === x.n) === i)),
     mark,
     from: opts.from,
     page,

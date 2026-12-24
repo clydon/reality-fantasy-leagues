@@ -46,7 +46,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | Status | What's next |
 |---|---|---|
 | [PLAN-show-library.md](PLAN-show-library.md) | Built, with release 5 joined in (2026-12-23, branch `show-library`); its release page is [RELEASE-LIBRARY.md](RELEASE-LIBRARY.md) | The release (Thursday, Dec 24), then the first five seasons on the user's word; an agent's way in after it |
-| [PLAN-returns.md](PLAN-returns.md) | Written 2026-12-23, nothing built | Somebody who leaves and comes back, in the engine; five answers from the user first |
+| [PLAN-returns.md](PLAN-returns.md) | Built 2026-12-24 on branch `returns`, not released | Somebody who leaves and comes back, in the engine and on the pages; the user said yes to its five answers on December 24; to go live December 25 |
 | [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) | Should each screen not redone yet exist, and where: a verdict each, eight choices drawn (2026-12-23). Answered: 4 and 7 yes, 2 its aim, the rest not picked that day and still open |
 | [PERSONA-PASS.md](PERSONA-PASS.md) | The whole app walked as Grandma and the data lover, scored and ranked (2026-12-23); its small fixes, and the own-pace reveal's full night, are on branch `persona-pass`, not released | 700 and 701 (its first and third) are built on the same branch; then the user's order for 702 to 709 in BACKLOG |
 | [PLAN-game-types.md](PLAN-game-types.md) | Lanes 1 to 5 built on `redesign` (2026-12-21, lane 5's end cuts release 1); lane 6 (sports) on its branch; the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd | The gallery pass and short games (BACKLOG 614) on `redesign`; lane 6's remaining parts |

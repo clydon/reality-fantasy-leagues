@@ -83,6 +83,8 @@ const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<s
     out: c.out,
     // (No place where nobody wins: the stats say one wherever there is one.)
     place: c.place ?? null,
+    ...(c.away ? { away: c.away } : {}),
+    ...(c.waits ? { waits: c.waits } : {}),
     points: null,
   }));
 };

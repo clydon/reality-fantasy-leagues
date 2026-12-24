@@ -248,12 +248,15 @@ function applyFacts(world, state) {
     if (facts.length !== 1) throw Error('A released event needs exactly one coherent fact bundle: ' + event.id);
     const data = facts[0].data;
     if (!data || !Array.isArray(data.events) || !Array.isArray(data.scoringEvents)) throw Error('Event facts need events and scoringEvents arrays');
-    if (Object.keys(data).some(k => !['events', 'scoringEvents', 'noExit', 'resultsStage', 'votes', 'trivia', 'episodeFacts'].includes(k))) throw Error('Event fact contains an unconnected field');
+    if (Object.keys(data).some(k => !['events', 'scoringEvents', 'returns', 'noExit', 'resultsStage', 'votes', 'trivia', 'episodeFacts'].includes(k))) throw Error('Event fact contains an unconnected field');
     if (data.votes !== undefined && (!Array.isArray(data.votes) || data.votes.some(v => !J.object(v) || Object.keys(v).some(k => !['castawayId', 'votedFor', 'votesReceived'].includes(k)) || !state.castaways.some(c => c.id === v.castawayId) || (v.votedFor != null && !state.castaways.some(c => c.id === v.votedFor)) || (v.votesReceived !== undefined && !Number.isInteger(v.votesReceived))))) throw Error('Votes name participants: { castawayId, votedFor, votesReceived }');
     if (data.noExit !== undefined && typeof data.noExit !== 'boolean') throw Error('noExit must be boolean');
     if (data.noExit && data.events.length) throw Error('noExit contradicts an elimination');
     if (data.resultsStage !== undefined && data.resultsStage !== (event.resultStatus === 'partial' ? 'early' : 'final')) throw Error('Fact stage contradicts event availability');
     const eliminated = new Set();
+    // Who came back into the game in it (docs/PLAN-returns.md): before the night's exits, or after them for one who went in it.
+    if (data.returns !== undefined && (!Array.isArray(data.returns) || data.returns.some(id => !state.castaways.some(c => c.id === id)))) throw Error('Returns name participants');
+    const later = (data.returns || []).filter(id => !S.addReturn(state, ep.id, id));
     for (const out of data.events) {
       if (Object.keys(out).some(k => !['castawayId', 'method', 'juryVotes'].includes(k))) throw Error('Unconnected elimination fact field');
       const participant = state.castaways.find(c => c.id === out.castawayId);
@@ -262,6 +265,7 @@ function applyFacts(world, state) {
       eliminated.add(out.castawayId);
       S.addElimination(state, ep.id, out.castawayId, out.method, out.juryVotes);
     }
+    for (const id of later) if (!S.addReturn(state, ep.id, id)) throw Error('Somebody who never left can\'t come back');
     ep.scoringEvents = J.clone(data.scoringEvents);
     const ids = new Set();
     for (const item of ep.scoringEvents) {

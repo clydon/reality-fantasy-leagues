@@ -17,7 +17,7 @@ import { EASE, EASE_IN_OUT, T } from "../tonight/motion";
 import { Tag, useShowField } from "../tonight/parts";
 import { newsFor, newsOf } from "./fixes";
 import { News, StateTag } from "./fixing";
-import { broughtBy, chipOf, ended, heldOf, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
+import { broughtBy, cameBack, chipOf, ended, heldOf, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
 
 /** What every part of an episode's page reads. */
 export interface Ctx {
@@ -199,12 +199,13 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
   const calm = !!useReducedMotion() || !!still || !ctx.play;
   const won = ended(mo);
   const out = leaving(mo);
-  const tagged = out || won;
+  const back = cameBack(mo);
+  const tagged = out || won || back;
   const news = foot ? newsOf(ctx.fixes, mo) : undefined;
   const units = mo.units;
   const tribes = units.every((u) => u.group);
   const ns = units.flatMap((u) => u.people);
-  const ground = out ? GONE : won ? "color-mix(in oklab, var(--good) 34%, #0b0e15)" : field.lit;
+  const ground = out ? GONE : won || back ? "color-mix(in oklab, var(--good) 34%, #0b0e15)" : field.lit;
   const seen = { viewport: { once: true, amount: 0.35 }, transition: { duration: T.slow, ease: EASE } };
   const longest = Math.max(...ns.map((n) => ctx.call(n).length));
   const size = ns.length > 2 && !tribes ? "text-num" : big && longest < (ns.length > 1 ? 9 : 14) ? "text-headline" : "text-headline-card";
@@ -273,7 +274,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
             <m.span className="absolute left-0 top-3 flex items-center gap-2.5" initial={calm ? false : { x: -40, opacity: 0 }} whileInView={{ x: 0, opacity: 1 }} viewport={{ once: true }} transition={{ duration: T.standard, delay: 0.5, ease: EASE }}>
               <Tag tone={out ? "live" : "good"} className="!py-1.5 !pl-3.5 !pr-5">
                 {won && <Crown className="mr-1.5 size-3.5" aria-hidden />}
-                {out ? wayWords(mo) : mo.label}
+                {out ? wayWords(mo) : back ? "Back in" : mo.label}
               </Tag>
               <Worth mo={mo} ctx={ctx} flat className="[text-shadow:0_1px_8px_rgba(0,0,0,.8)]" />
             </m.span>
