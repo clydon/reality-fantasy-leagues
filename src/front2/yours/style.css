@@ -272,7 +272,7 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
 .m-half.a { padding: 46px 0 0 10px; background: radial-gradient(90% 120% at 26% 60%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 58%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 54px), 0 100%); margin-bottom: -27px; z-index: 1; }
 .m-half.b { padding: 20px 10px 0 0; justify-content: flex-end; background: radial-gradient(90% 120% at 74% 50%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 56%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 54px, 100% 0, 100% 100%, 0 100%); margin-top: -27px; }
 /* Which league it is, and whether it's on. */
-.y-sport .y-say { position: absolute; z-index: 3; inset: auto 0 0; height: calc(var(--foot) + 206px); padding: 20px 16px 0; background: #07080c; }
+.y-sport .y-say { position: absolute; z-index: 3; inset: auto 0 0; height: calc(var(--foot) + var(--words)); padding: 20px 16px 0; background: #07080c; }
 .y-sport .y-say h2 { font-size: min(9.8vw, 54px); white-space: nowrap; }
 .y-sport .y-say p { margin-top: 9px; font-size: 17px; }
 .y-other { width: 72px; height: 108px; background: #fff; color: #121018; font-weight: 800; font-size: 15px; line-height: 1.15; }
@@ -445,7 +445,7 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
   .y-clock { bottom: calc(var(--foot) + 10px); }
   .n-ask h2 { font-size: 42px; }
   .n-ask p { font-size: 16px; margin: 8px 0 14px; }
-  .y-sport .y-say { height: calc(var(--foot) + 158px); padding-top: 14px; }
+  .y-sport .y-say { padding-top: 14px; }
   .y-sport .y-say p { font-size: 15.5px; margin-top: 6px; }
   .y-line { margin-bottom: 10px; min-height: 44px; }
   .y-stats .pin { padding-top: 77px; }
@@ -529,13 +529,18 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
 .g-lanes span { padding: 13px 19px 9px 15px; background: rgba(8, 10, 16, .46); font-size: 27px; white-space: nowrap; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
 /* Sports, once */
 /* (One screen and not a pixel more; a flick stops on it, so the match is seen whole.) */
-.m-fields { position: absolute; inset: 0 0 calc(var(--foot) + 206px); overflow: hidden; }
-.m-field { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; }
+.y-sport { --words: 206px; --band: 142px; --half: calc((100svh - var(--foot) - var(--words) - var(--band)) / 2); }
+.m-fields { position: absolute; inset: 0 0 calc(var(--foot) + var(--words)); overflow: hidden; }
+.m-field { position: absolute; inset: 0; display: grid; grid-template-rows: calc(var(--band) + var(--half)) 1fr; }
 .m-field .m-half { transition: transform .62s var(--out); }
 .m-field:not(.on) .a, .y-sport:not(.in) .m-field .a { transform: translate3d(-112%, 0, 0); }
 .m-field:not(.on) .b, .y-sport:not(.in) .m-field .b { transform: translate3d(112%, 0, 0); }
-.y-sport .m-half.a { padding-top: 106px; }
-.y-sport .m-mark { width: min(66vw, 29svh); }
+/* The leagues have a band of their own, and the two sides share what is left of it, down to the words: their letters are as big as that lets them be. */
+.y-sport .m-half.a { padding: var(--band) 0 30px 10px; }
+.y-sport .m-half.b { padding: 24px 10px 0 0; }
+.y-sport .m-mark { width: min(66vw, calc(var(--half) * 1.36)); }
+/* (The one that is picked is the bright one: a line along its foot would be cut to a sliver by the slant.) */
+.y-sport .m-half::after { content: none; }
 .m-leagues { position: absolute; z-index: 3; left: 10px; right: 16px; top: 94px; display: flex; align-items: center; }
 .m-leagues button { min-height: 44px; padding: 4px 13px 0; font-size: 27px; text-shadow: 0 1px 10px rgba(0, 0, 0, .45); }
 .m-leagues [aria-pressed="true"] { padding: 4px 16px 0 14px; background: #fff; color: #121018; text-shadow: none; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
@@ -608,13 +613,11 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
   .v-bet b { font-size: 44px; }
   .g-count p.cap > span { font-size: 36px; }
   .g-lanes span { font-size: 21px; padding: 9px 15px 6px 12px; }
-  .m-fields { bottom: calc(var(--foot) + 158px); }
+  .y-sport { --words: 158px; --band: 139px; }
   .m-leagues { top: 91px; }
   .m-leagues button { padding: 3px 9px 0; font-size: 23px; }
   .m-leagues [aria-pressed="true"] { padding: 3px 13px 0 11px; }
   .m-leagues span { font-size: 13.5px; white-space: nowrap; }
-  .y-sport .m-half.a { padding-top: 116px; }
-  .y-sport .m-mark { width: 23svh; }
   .y-party .pin { padding-top: 77px; }
   .p-ask { font-size: 29px; }
   .p-came { bottom: 10px; font-size: 15.4vw; }
@@ -653,8 +656,9 @@ body:not(.up) .y-part > .pin { content-visibility: hidden; }
   .g-lanes span { font-size: 30px; padding: 13px 22px 9px 17px; }
   .m-fields { bottom: 240px; }
   .m-field { grid-template-rows: none; grid-template-columns: 1fr 1fr; }
-  .y-sport .m-half.a { padding-top: 0; }
-  .y-sport .m-mark { width: 34vw; }
+  .y-sport .m-half.a { padding: 110px 0 0 48px; }
+  .y-sport .m-half.b { padding: 110px 48px 0 0; }
+  .y-sport .m-mark { width: min(34vw, calc((100svh - 390px) * 1.2)); }
   .m-leagues { left: 40px; right: auto; top: 98px; }
   .m-leagues button { font-size: 38px; padding: 6px 20px 0; }
   .m-leagues span { margin-left: 24px; font-size: 20px; }
