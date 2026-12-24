@@ -178,7 +178,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       check((await page.locator("[data-no-stats] [data-cast]").count()) === 6 && (await page.locator("[data-no-stats] img").count()) === 6, "the Cast tab with nothing counted: the six faces, with photos");
       check((await page.getByText("Nothing to show yet").count()) === 0, "not \"Nothing to show yet\"");
       await page.locator("[data-recaps]").waitFor({ timeout: 10_000 });
-      check(/have no results yet/.test(await page.locator("[data-recaps]").innerText()) && (await page.locator("[data-recaps-ask]").count()) === 1, "its card: no results yet, Ask ChatGPT for me");
+      check(/aren.t ready yet/i.test(await page.locator("[data-recaps]").innerText()) && (await page.locator("[data-recaps-ask]").count()) === 1, "its card: they aren't ready yet, and one button gets them");
       check((await wide(page)) <= width, "the Cast tab fits the screen");
       await shot(page, "2-cast-nothing-counted");
     }
@@ -222,11 +222,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.goto(`${BASE}/show/${sid}/episodes`);
       await page.locator("[data-results-now]").waitFor({ timeout: 10_000 }).catch(() => {});
       const nowText = (await page.locator("[data-results-now]").count()) ? await page.locator("[data-results-now]").innerText() : "";
-      const lit = await page.locator('[data-results-rail="6"] [data-seg="on"]').count();
+      const tile = await page.locator('[data-result-ep="1"][data-status="asking"]').first().getAttribute("style").catch(() => null);
       check(
-        /Ep 1/i.test(nowText) && /\d of 6 written up/i.test(nowText) && lit >= 1 && lit <= 6 && (await page.locator('[data-result-ep="1"] [data-chip-meter]').count()) === 1,
-        "in the browser: the roll call (\"Ep 1 · n of 6 written up\", a lit segment per person so far) and Episode 1's chip filling",
-        `${nowText} · ${lit} lit`
+        /Ep 1/i.test(nowText) && /\d of 6 [a-z ]+ written up/i.test(nowText) && /gradient/.test(tile ?? ""),
+        "in the browser: what's being got now (\"Ep 1 · n of 6 castaways written up\") and Episode 1's tile filling as it comes",
+        `${nowText} · ${tile}`
       );
       await shot(page, "3b-episodes-progress");
     }
@@ -243,7 +243,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.goto(`${BASE}/show/${sid}/episodes`);
       await page.locator("[data-results-progress]").waitFor({ timeout: 20_000 });
       check(
-        (await page.locator('[data-result-ep="1"][data-status="done"]').count()) === 1 && (await page.locator('[data-result-ep="4"][data-status="waiting"]').count()) === 1 && /1 of 4 in/.test(await page.locator("[data-results-count]").innerText()) &&
+        (await page.locator('[data-result-ep="1"][data-status="done"]').count()) === 1 && (await page.locator('[data-result-ep="4"][data-status="waiting"]').count()) === 1 && /1 of 4/.test(await page.locator('[data-slate="results"]').innerText()) &&
           /Ep 2[\s\S]*Starting/i.test((await page.locator("[data-results-now][data-queued]").count()) ? await page.locator("[data-results-now][data-queued]").innerText() : ""),
         "the Episodes tab's card: 1 of 4 in, the rest waiting, and between runs the next one already showing as starting"
       );
@@ -302,8 +302,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.locator("[data-results-now][data-queued]").waitFor({ timeout: 5_000 }).catch(() => {});
       const startText = (await page.locator("[data-results-now][data-queued]").count()) ? await page.locator("[data-results-now][data-queued]").innerText() : "";
       check(
-        /Ep 3[\s\S]*Starting/i.test(startText) && (await page.locator('[data-result-ep="3"] svg.animate-spin').count()) === 1,
-        "the moment it's tapped: Episode 3 shows as starting (its plate, its chip spinning) before the bot's clock picks it up",
+        /Ep 3[\s\S]*Starting/i.test(startText) && (await page.locator('[data-result-ep="3"].nd-tally').count()) === 1,
+        "the moment it's tapped: Episode 3 shows as starting (its line, its tile lit) before the bot's clock picks it up",
         startText
       );
       await shot(page, "4b-try-again-starting");
