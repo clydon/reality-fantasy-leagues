@@ -48,7 +48,7 @@ function heldAgainstItself(file) {
     // (A dozen can go in one night of a dating show, and no write-up names them all.)
     if (!e.recap || e === eps[eps.length - 1] || people.filter((c) => c.leftTheGame === "yes").length > 3) continue;
     const went = people.filter((c) => c.leftTheGame === "yes").map((c) => cast.find((x) => x.name === c.name) || { name: c.name });
-    const missed = went.filter((c) => ![c.goesBy, ...String(c.name).split(/[\s&]+/)].map(plain).some((w) => w && told.includes(` ${w} `))).length;
+    const missed = went.filter((c) => ![c.goesBy, ...String(c.name).split(/[\s&]+/)].map(plain).some((w) => w && (told.includes(` ${w} `) || (w.length > 4 && told.replace(/ /g, "").includes(w.replace(/ /g, "")))))).length;
     if (missed) odd.push(`Episode ${e.n}: its write-up doesn't name ${missed} of the ${went.length} its results say went`);
   }
   // Only a season that's over has an end to hold it to: everything listed has aired, and it's all in.
