@@ -391,7 +391,7 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
           aria-pressed={starred}
           aria-label={starred ? `Take the star off ${nm.name(face.name)}` : `Star ${nm.name(face.name)}`}
           onClick={onStar}
-          className="absolute right-0 top-0 grid size-9 place-items-center"
+          className="absolute -right-1 -top-1 grid size-11 place-items-center"
         >
           <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-chyron-line text-chyron-foreground" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
             <Star className="size-[14px]" fill={starred ? "currentColor" : "none"} aria-hidden />
@@ -697,7 +697,7 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
           aria-selected={value === k}
           data-seg={k}
           onClick={() => onChange(k)}
-          className={`h-9 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press h-11 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
         >
           {label}
         </button>
@@ -887,7 +887,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
 
       {/* Whoever runs the game can always pick for someone; it's a button on the clock once their turn drags on. */}
       {live && clock && !mine && game.runs && !slow && !forWho && (
-        <p className="px-4 pt-1.5 text-right text-detail text-muted-foreground">
+        <p className="px-4 text-right text-detail text-muted-foreground">
           Helping {first(onClock)}?{" "}
           <button
             type="button"
@@ -896,7 +896,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               setForWho(clock.playerId);
               setView("board");
             }}
-            className="h-8 font-bold text-foreground underline underline-offset-2"
+            className="nd-press h-11 font-bold text-foreground underline underline-offset-2"
           >
             Pick for them
           </button>
@@ -961,7 +961,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               render={tile}
               aside={
                 game.made > 0 ? (
-                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
+                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-11 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
                     {showTaken ? "Hide taken" : "Show taken"}
                   </button>
                 ) : null

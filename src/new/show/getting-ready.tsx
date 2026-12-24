@@ -366,7 +366,7 @@ export function RetryButton({ seasonId }: { seasonId: string }) {
 export function ReadyChip({ f }: { f: FillState }) {
   const short = f.status === "stuck" ? "Stopped partway" : f.step === "episodes" && f.episodes.length ? `${f.words.episodes} ${litOf(f)}/${f.episodes.length}` : f.step ? TITLE[f.step](f.words) : "Almost there";
   return (
-    <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="-my-1.5 -mx-[9px] flex items-center gap-1.5 px-[9px] py-1.5">
+    <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
       <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />
       Getting ready · {short}
     </button>

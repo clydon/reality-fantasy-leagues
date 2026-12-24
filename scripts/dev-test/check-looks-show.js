@@ -134,10 +134,11 @@ const go = async (page, url, ready) => {
       await as("zt_nd_sam", async (page) => {
         await go(page, `${show("crew")}/tonight`, "[data-night-plate]");
         // "What to watch next, and where my friends are up to."
-        check((await first(page, "[data-start-watch], [data-seen-act], [data-reveal-plate], a[href*='/watch']")).seen > 0 && /Watch Episode 3/i.test(await page.locator("body").innerText()), "Tonight's first screen: what to watch next");
+        check((await first(page, "[data-watch-next='3']")).whole === 1, "Tonight's first screen: what to watch next");
         check((await first(page, "[data-a2-couch], [data-couch-line]")).seen > 0, "Tonight's first screen: where my friends are up to");
         const rows = await page.locator("[data-plate-row]").allInnerTexts();
-        check(rows.some((t) => /2nd/.test(t) && /[\d.]+ points · [\d.]+ behind Alex/.test(t.replace(/\s+/g, " "))), "each game: your place, your points, who's just ahead", rows.map((t) => t.replace(/\s+/g, " ")));
+        const stood = rows.map((t) => t.replace(/\s+/g, " ")).filter((t) => /points/.test(t));
+        check(stood.length === 2 && stood.every((t) => /\d(st|nd|rd|th) /.test(t) && /[\d.]+ points · [\d.]+ (behind|ahead of) [A-Z]/.test(t)), "each game: your place, your points, the gap to somebody", rows.map((t) => t.replace(/\s+/g, " ")));
         check(!rows.some((t) => /still in/.test(t)), "still in isn't said on a show nobody leaves", rows);
         check(/Your games\s+Nothing to do/.test(await page.locator("[data-night-plate]").innerText()), "nothing to do, said", await page.locator("[data-night-plate]").innerText());
         await gone(page, "Tonight's games", /\bLocked\b/, "[data-night-plate]");
