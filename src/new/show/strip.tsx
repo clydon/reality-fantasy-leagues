@@ -648,16 +648,17 @@ const missedIn = (g: NightGroup) => (g.kind === "pick" || g.kind === "lineup") &
 const unsetWords = (g: NightGroup) =>
   `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : g.captainless ? "no captain" : "not set for this episode"}`;
 
-/** The plate's line under "Before you watch": how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't
- *  "All set", and a pick that never went in isn't either. */
+/** The plate's line: how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't "All set", and a pick that
+ *  never went in isn't either; with nothing you could still change, there's nothing to do, and it says that (never "Locked"). */
 export function plateWords(groups: NightGroup[]): string {
   const unset = groups.filter(unsetIn).length;
   const asks = groups.filter((g) => g.kind !== "none");
   if (unset) return `${unset} to set`;
   const missed = asks.filter(missedIn);
-  if (missed.length) return missed.length === 1 ? `Locked · nothing in for ${missed[0].name}` : `Locked · nothing in for ${missed.length} games`;
-  return !asks.length ? "Nothing to set" : asks.every((g) => g.locked) ? "Locked" : "All set";
+  if (missed.length) return missed.length === 1 ? `Nothing went in for ${missed[0].name}` : `Nothing went in for ${missed.length} games`;
+  return asks.every((g) => g.locked) ? NOTHING : "All set";
 }
+const NOTHING = "Nothing to do";
 
 /** The plate's rows under its head, at most: past them the rest fold into one row (the user, 2026-11-18: "keep the vertical real
  *  estate in check... who's to know how many games could be going on"). Three games show three rows, as before; seven show two and
@@ -693,7 +694,7 @@ function NightRow({ g, stand, plate, all, onGo }: { g: NightGroup; /** Its first
     <button
       type="button"
       data-plate-row={g.kind}
-      aria-label={[g.name, stand?.chip, stand?.moved ? `${stand.moved > 0 ? "up" : "down"} ${Math.abs(stand.moved)}` : null, lead, under, g.locked ? "Locked" : verb].filter(Boolean).join(". ")}
+      aria-label={[g.name, stand?.chip, stand?.moved ? `${stand.moved > 0 ? "up" : "down"} ${Math.abs(stand.moved)}` : null, lead, under, g.locked ? "Too late to change" : verb].filter(Boolean).join(". ")}
       onClick={() => onGo(g)}
       className={`nd-press block min-h-[60px] w-full border-t px-3 py-2.5 text-left ${plate ? "border-plate-foreground/10" : "border-border"}`}
     >
@@ -775,7 +776,8 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
         <div className="flex min-h-[60px] items-stretch">
           <StripTag s={s} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
-            <b className="type-head">{missed ? missed.title : "Before you watch"}</b>
+            {/* Something to do before the next one, or only how your games stand. */}
+            <b className="type-head">{missed ? missed.title : plateWords(groups) === NOTHING ? "Your games" : "Before you watch"}</b>
             <small className={`text-detail leading-tight ${muted}`}>{missed ? missed.line : [plateWords(groups), due ? s.by : null].filter(Boolean).join(" · ")}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}
@@ -811,7 +813,7 @@ export function NightPlate({ show, s, settled, seasonId, lockable = true }: { sh
                 ))}
                 {rest.length > restTiles.length && <span className={`type-num text-num-row font-bold ${muted}`}>+{rest.length - restTiles.length}</span>}
               </span>
-              <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{restUnset ? `${restUnset} to set` : "All set"}</span>
+              <span className="min-w-0 flex-1 text-row font-semibold leading-snug">{restUnset ? `${restUnset} to set` : rest.every((g) => g.locked || g.kind === "none") ? "" : "All set"}</span>
               <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
                 Show
                 <ChevronDown className="size-4" aria-hidden />

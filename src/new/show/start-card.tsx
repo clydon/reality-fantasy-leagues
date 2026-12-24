@@ -351,7 +351,7 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
           open: 0,
           due: false,
           locked: false,
-          note: `Locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"} · ${a.has ? "your lineup carries over" : "nothing set yet"}`,
+          note: a.locksAt ? `${a.has ? "Your lineup’s in. Change it" : "Set it"} by ${lockTime(Date.parse(a.locksAt))}` : `${a.has ? "Your lineup’s in. Change it" : "Set it"} before it airs`,
           go: () => open.game(g.leagueId),
         });
       }
