@@ -587,6 +587,15 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
   const holdings = list(b.twists)
     .filter((t) => isObj(t) && t.type === 'advantage' && typeof t.id === 'string')
     .map((t) => ({ twist: t.id, name: String(t.name || t.id), oneIsCalled: String(t.oneIsCalled || t.name || 'an advantage') }));
+  // The episodes everyone's in pairs, where a phase says so: who's with whom is recorded as a group's moves are (format-state.js movesFromState).
+  const pairs = [];
+  for (const p of phaseById.values()) {
+    if (!isObj(p) || !isObj(p.groups) || p.groups.type !== 'couples' || !ranges[p.id]) continue;
+    // Until a later phase puts them in something else.
+    const from = ranges[p.id].from;
+    const next = [...phaseById.values()].filter((x) => phaseGroups(x) !== undefined && ranges[x.id] && ranges[x.id].from > from).map((x) => ranges[x.id].from);
+    pairs.push({ fromEpisode: from, untilEpisode: next.length ? Math.min(...next) - 1 : null });
+  }
   // Somewhere for anything else that happened to someone, and for what the sources disagree on (the research prompt says
   // so when the checklist has it, db/episode-research.js buildPrompt), as every built-in has: unless the rulebook asks it
   // itself (a question asked besides, above). Not on a base (its own questions stay), nor a talk show's (about the night),
@@ -875,6 +884,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
       ...(groupVotes && groupVotes.length ? { groupVotes } : {}),
       ...(propChanges.length ? { propChanges } : {}),
       ...(holdings.length ? { holdings } : {}),
+      ...(pairs.length ? { pairs } : {}),
     },
     rules: { research, implied },
   };

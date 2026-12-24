@@ -202,3 +202,18 @@ test("a show of teams of two: a row a team, each of them named, and one person a
   // On any other show a name with an "and" in it is only a name.
   assert.equal(C.parseCastImport({ castaways: [{ name: "Butter & Grit" }] }, generic).castaways[0].bio, null);
 });
+
+test("a dancer's pro is asked for beside them, never as one of the cast, and kept with them", () => {
+  const dance = { ...generic, partner: "pro", terms: { ...generic.terms, castaway: "Celebrity" } };
+  const s = C.buildCastPrompt(dance, { showName: "The Dance" });
+  assert.match(s, /"partner": \{\s+"name": "Full name of the pro with them this season/);
+  assert.match(s, /Each of them has a pro with them, who isn't one of the cast/);
+  assert.doesNotMatch(C.buildCastPrompt(generic, {}), /"partner"/);
+  const p = C.parseCastImport(
+    { castaways: [{ name: "Ann Moss", partner: { name: "Kai Lund", photoUrl: "https://x/k.jpg" }, bio: { occupation: "Skater" } }, { name: "Bo Reed", partner: { name: "Lena Voss", photoUrl: "nope" } }, { name: "Cy Vale", partner: { name: "unknown" } }] },
+    dance
+  );
+  assert.deepEqual(p.castaways.map((c) => c.bio), [{ occupation: "Skater", partner: { name: "Kai Lund", photo: "https://x/k.jpg" } }, { partner: { name: "Lena Voss", photo: null } }, null]);
+  // By name alone too, as the desk sends it.
+  assert.deepEqual(C.cleanBio({ partner: " Kai  Lund " }, [], "bio"), { partner: { name: "Kai Lund", photo: null } });
+});

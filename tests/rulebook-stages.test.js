@@ -49,6 +49,19 @@ test("teams, then pairs, then each on their own, then a final over days (season 
   assert.equal(groupsLine(b), "In teams, in pairs from Pairs, then each on their own from On their own.");
 });
 
+test("in pairs, who's with whom is recorded as a group's moves are; never where the rules don't say pairs", () => {
+  const { movesFromState } = require("../src/lib/game/formats/format-state.js");
+  const b = season(TEAM, [phase("teams", "Teams", 1), phase("pairs", "Pairs", 6, { groups: PAIR }), phase("late", "Two weeks in", 7), phase("alone", "On their own", 9, { groups: null })], [daily(), arena()]);
+  assert.deepEqual(good(b).data.research.pairs, [{ fromEpisode: 6, untilEpisode: 8 }]);
+  assert.equal(good(season(PAIR, [phase("a", "All", 1)], [daily(), arena()])).data.research.pairs, undefined, "a season that starts in pairs is as it was");
+  const state = { groups: [{ members: ["Bo Lund", "Ann Moss"] }, { members: ["Cy Kim", "Di Vale"] }, { name: "The Twins", members: ["Ann Reed", "Ed Reed"] }] };
+  const team = { "Ann Moss": "Red", "Bo Lund": "Gold", "Cy Kim": "Red", "Di Vale": "Red", "Ann Reed": "Gold", "Ed Reed": "Gold" };
+  assert.equal(movesFromState(state, team).size, 0);
+  const moves = movesFromState(state, team, { pairs: true });
+  assert.deepEqual([moves.get("Ann Moss"), moves.get("Cy Kim"), moves.get("Ed Reed")], ["Ann Moss & Bo", "Cy & Di", "The Twins"], "both first names, a shared one whole, and a name of its own");
+  assert.equal(movesFromState(state, { ...team, "Cy Kim": "Cy & Di", "Di Vale": "Cy & Di" }, { pairs: true }).get("Cy Kim"), null, "and the same pair next week is no move");
+});
+
 test("season 29's: teams, two sides, then each on their own", () => {
   const b = season(TEAM, [phase("one", "One team", 1), phase("two", "Champions arrive", null, { groups: { type: "sides", singular: "side", change: "never" }, changes: ["arrivals"] }), phase("alone", "On their own", null, { groups: null })], [daily(), arena()]);
   good(b);
