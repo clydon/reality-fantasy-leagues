@@ -2,8 +2,8 @@
 
 // Where everybody is on a season (docs/design-round/looks-show.md, 4), one look for both sheets that say it (Where you are, watching/sheets.tsx;
 // Where everyone is, couch/where-sheet.tsx) and for "Seen up to which?" (show/step-through.tsx): the season strip stood up. An episode a row, the
-// latest first, so whoever's caught up leads; in its own box ("Ep 4", over who left, greyed, once you've seen it), then who's there and how far
-// behind they are, and their faces, yours ringed in white. (Two rounds of cold readers took the big bare numbers for places in a league.) A tap on a
+// latest first, so whoever's caught up leads; in its own box ("Ep 4", over who left, greyed, once you've seen it), then who's there and how many
+// they've still to watch, and their faces, yours ringed in white. (Two rounds of cold readers took the big bare numbers for places in a league.) A tap on a
 // row puts you there, your face with it; nothing's saved until the foot says what that does.
 import { useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -79,7 +79,7 @@ export function Ladder({
   // Picking what you've seen since (`from`), the next one leads instead.
   const picking = from > 1;
   const order = Array.from({ length: Math.max(0, aired - from + 1) }, (_, i) => (picking ? from + i : aired - i));
-  const stays = (n: number) => all || picking || aired <= FEW || n === seen || n === named + 1 || at(n).length > 0;
+  const stays = (n: number) => all || picking || aired <= FEW || n === seen || n === named || n === named + 1 || at(n).length > 0;
   const rows: { from: number; to: number; run: boolean }[] = [];
   for (const n of order) {
     const last = rows.at(-1);
@@ -99,7 +99,8 @@ export function Ladder({
     // Which one it is in words, past its number: a team's game by name, else its title, who left, or when it aired.
     const which = n === 0 ? "Not started" : ((s.names ? nameOf(s, n) : known ? e?.title : null) ?? (outs.length ? `${outs.map((c) => calledOf(c)).join(" and ")} left` : null) ?? day ?? nameOf(s, n));
     const now = here.find((p) => p.now);
-    const far = n === 0 ? null : n >= aired ? "All caught up" : `${aired - n} behind`;
+    // As the show's own top says it, of anybody: never "2 behind" (at your own pace nobody's late).
+    const far = n === 0 ? null : n >= aired ? "All caught up" : `${aired - n} to watch`;
     const waits = !!fixed && n > upTo && n > named;
     const watching = now?.line ? (here.length === 1 ? now.line : `${now.name.split(" ")[0]} is ${now.line[0].toLowerCase()}${now.line.slice(1)}`) : null;
     const line = !names ? (waits ? "Results aren’t in yet" : which === day || n === 0 ? null : day) : picking || n === 0 ? which : (watching ?? far);

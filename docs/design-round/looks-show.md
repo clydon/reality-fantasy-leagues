@@ -56,7 +56,7 @@ on the stat's own page. What nobody has done yet is one line at the end that say
 
 **4. Where everybody is** (`watching/ladder.tsx`, `where-you-are.tsx`, `where-save.ts`, `where-words.ts`). One sheet for "Episodes you've watched", "Where
 everyone is" and "Seen up to which?": the season strip stood up, an episode a row, the latest first, everybody's name and face on the one they're up to with how
-far behind that is. An episode is "Ep 4", never a bare number (two rounds of cold readers took those for places in a league), and in a long season the runs
+many they've still to watch ("2 to watch", as the show's own top says it). An episode is "Ep 4", never a bare number (two rounds of cold readers took those for places in a league), and in a long season the runs
 nobody's on are one row each. A tap moves your face there and the foot says what that shows or hides before the button that saves it. On a season you play, going on is its reveal, and there's no going back.
 
 **5. A draft in turns** (`draft-turn.tsx`, `draft.tsx`). Whose turn is the page's biggest thing ("Riley's turn"); under it how many picks until yours, as a number and as the

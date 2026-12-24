@@ -211,7 +211,7 @@ const go = async (page, url, ready) => {
           // Two rounds of readers took big bare numbers for places in a league.
           const rows = (await page.locator(`${sheet} [data-ledger-row]`).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
           check(rows.length > 1 && rows.every((t) => /^ep \d+ \D/i.test(t)), `${name}: each row says which episode, never a bare number`, rows);
-          check(/All caught up|\d+ behind/.test(rows[0]) && rows.some((t) => /\d+ behind/.test(t)), `${name}: the furthest first, and how far behind the rest are`, rows);
+          check(/All caught up|\d+ to watch/.test(rows[0]) && rows.some((t) => /\d+ to watch/.test(t)) && !rows.some((t) => /behind/.test(t)), `${name}: the furthest first, and how many the rest have still to watch`, rows);
           if (door === "[data-mark-door]") {
             // A long season folds the runs nobody's on: a tap opens them.
             if (await page.locator(`${sheet} [data-ledger-older]`).count()) await page.locator(`${sheet} [data-ledger-older]`).last().click();
