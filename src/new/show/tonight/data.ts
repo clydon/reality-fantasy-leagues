@@ -181,7 +181,7 @@ function momentsOf(book: SeasonStats | null, mark: number, seen: EpisodeRow[]): 
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
   const told = new Map(seen.map((e) => [e.number, (e.happened ?? []).map((h) => h.label.toLowerCase())]));
   const isTold = (ep: number, label: string) => {
-    const won = / ?won the (.+)$/i.exec(label)?.[1].toLowerCase();
+    const won = / ?won (?:the )?(.+)$/i.exec(label)?.[1].toLowerCase();
     return /immunity|reward/i.test(label) || (!!won && !!told.get(ep)?.some((l) => won === l || partName(won).toLowerCase() === l));
   };
   const by = new Map<number, Map<string, string[]>>();

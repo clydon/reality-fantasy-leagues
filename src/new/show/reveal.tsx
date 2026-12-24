@@ -1237,7 +1237,8 @@ function PlateHero({ f, i, n }: { f: Plated; i: number; /** What they scored, or
       <div className={`nd-strip relative flex min-w-0 flex-1 justify-center overflow-hidden rounded-r-[3px] bg-plate pl-4 text-plate-foreground ${n ? "items-center gap-3 pr-4" : "flex-col pr-9"}`}>
         <span className={n ? "min-w-0 flex-1" : "contents"}>
           <b className="type-caption block text-[44px] leading-[.9]">
-            <FitLine two className="name-gap" sizes={[44, 38, 32, 28, ...(n ? [24, 21] : [])]}>{first(f.name)}</FitLine>
+            {/* (Beside a number a pair takes two lines, never a name smaller than whoever came second's.) */}
+            <FitLine two className="name-gap" sizes={[44, 38, 32, 28]} {...(n ? { least: 21, leading: 0.95 } : {})}>{first(f.name)}</FitLine>
           </b>
           {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
         </span>
@@ -1433,7 +1434,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
               <div className="relative">
                 <Face src={winner.photo} name={winner.name} className={`max-h-[30dvh] w-full ${winners.length > 1 ? "aspect-[4/5] text-headline" : "aspect-[16/10] text-[64px]"}`} />
                 <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
-                  Won{winners.length === 1 && winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
+                  Won{winners.length === 1 && winner.method && !/^won\b|\bwinners?$/i.test(winner.method) ? ` · ${winner.method}` : ""}
                 </span>
               </div>
               <div className="relative px-3 pb-3 pr-9 pt-2">
@@ -1459,7 +1460,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
                 <b className="type-caption block text-body leading-none">
                   <FitName px={16}>{first(c.name)}</FitName>
                 </b>
-                <small className="mt-0.5 block truncate text-[11.5px] text-plate-muted">{[c.mine && mixed ? "On your team" : (c.method ?? "Out").replace(/,.*$/, ""), wasA(c.role, c.method)].filter(Boolean).join(" · ")}</small>
+                <small className="mt-0.5 block text-[11.5px] leading-tight text-plate-muted">{[c.mine && mixed ? "On your team" : (c.method ?? "Out").replace(/,.*$/, ""), wasA(c.role, c.method)].filter(Boolean).join(" · ")}</small>
               </div>
             </div>
           ))}

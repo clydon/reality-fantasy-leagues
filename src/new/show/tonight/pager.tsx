@@ -49,7 +49,7 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const short = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
   const outs = e.out ?? [];
   const won = whoWon(outs);
-  if (won.length) return won.length === 1 ? `${short(won[0])} wins` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
+  if (won.length) return won.length === 1 ? `${short(won[0])} ${/\s(?:&|and)\s/.test(short(won[0])) ? "win" : "wins"}` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
   const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
   if (gone.length === 1) return `${short(gone[0])} out`;
   if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;

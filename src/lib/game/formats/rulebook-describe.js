@@ -195,13 +195,17 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
   const value = (id, def) => (points && Number.isFinite(points[id]) ? points[id] : pointsOf(def, ownership));
   if (compiled && Array.isArray(compiled.events)) {
     const byId = new Map(compiled.events.map((e) => [e.id, e]));
+    // (Where somebody came is recorded, and never worth points: momentsFor leaves it out, and the rules a game plays by hold it.)
+    const places = new Set(momentsFor(blocks, { places: true }).filter((m) => m.place).map(legacy));
     // The moment each event is (its first, as the compiler has it), through the rulebook's aliases.
     const momentOf = new Map();
     const nameOf = new Map();
+    // (A season's one ending is said as somebody's own: "Finished the season", not "Season Ends", as part-rules.ts wayRules has it.)
+    const endings = list(blocks.waysOut).filter((w) => w.means === 'ending');
     for (const m of moments) {
       if (momentOf.has(legacy(m))) continue;
       momentOf.set(legacy(m), m.id);
-      nameOf.set(legacy(m), m.label);
+      nameOf.set(legacy(m), endings.length === 1 && m.from.wayOut === endings[0].id ? 'Finished the season' : m.label);
     }
     return list(compiled.eventCategories)
       .map((c) => ({
@@ -209,7 +213,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
         label: c.label,
         items: list(c.events)
           .map((id) => byId.get(id))
-          .filter((e) => e && !(Number.isInteger(e.retiredFrom) && e.retiredFrom <= Math.max(1, s)))
+          .filter((e) => e && !places.has(e.id) && !(Number.isInteger(e.retiredFrom) && e.retiredFrom <= Math.max(1, s)))
           .filter((e) => {
             const from = startsFrom(e.id, compiled);
             return from === null || from <= s;
@@ -344,7 +348,8 @@ function howItWorks(blocks, opts = {}) {
     who: {
       label: blockLabel(b, 'cast'),
       count: Number.isInteger(opts.castCount) ? opts.castCount : (b.cast && b.cast.usualSize) || null,
-      line: whoLine(b, opts.castCount),
+      // (What they're in, once: "24 challengers." then "In teams, then in pairs, then each on their own.")
+      line: whoLine(list(b.season && b.season.phases).some((p) => p && p.groups !== undefined) ? { ...b, cast: { ...b.cast, groups: null } } : b, opts.castCount),
       groups: groupsLine(b),
     },
     waysOut: waysLabel && (ways.length || finaleLine(b))

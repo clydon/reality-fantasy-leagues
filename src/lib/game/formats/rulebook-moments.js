@@ -35,8 +35,9 @@ const { kindOf, partWord, cap, groupKinds, hasGroupWin, winsOf } = require('./ru
 const list = (v) => (Array.isArray(v) ? v : []);
 // "Won the Immunity challenge" -> "won the Immunity challenge": a label inside a question.
 const lc = (s) => (s && !/^[A-Z]{2}/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s || '');
-// "the Immunity challenge", and "the race" for a segment the show calls "The race".
-const the = (name) => `the ${String(name || '').replace(/^the\s+/i, '')}`;
+// "the Immunity challenge", and "the race" for a segment the show calls "The race"; a numbered one has none ("First in Day One": part-words.ts too).
+const NUMBERED = /^(?:day|night|round|week|part|stage|heat|game|leg|match)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i;
+const the = (name) => ((bare) => (NUMBERED.test(bare) ? bare : `the ${bare}`))(String(name || '').replace(/^the\s+/i, ''));
 // An item's id inside a moment id: "tribalCouncil" -> "TribalCouncil".
 const up = (id) => (id ? id.charAt(0).toUpperCase() + id.slice(1) : '');
 

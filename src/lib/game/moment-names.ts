@@ -1,6 +1,7 @@
 import StateLogic from "./state-logic.js";
 import { rulebookFor } from "./formats/blocks/index.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
+import { FINISHED_IT } from "./finished";
 import { scoredAt } from "./part-words";
 import { nth } from "@/lib/stats/every";
 import { plainStat } from "@/lib/stats/plain";
@@ -28,6 +29,9 @@ function namesOf(format: Format): Map<string, string> {
   } catch {
     // A format no rulebook reads: its own labels.
   }
+  // A season nobody wins just ends ("Season Ends"), and somebody who was there at it finished it, as the show's own pages say (part-rules.ts wayRules).
+  const { endgameExitMethods: ends = [], winnerExitMethod: win } = format as { endgameExitMethods?: string[]; winnerExitMethod?: string | null };
+  if (win == null && ends.length === 1) for (const [id, label] of names) if (label === ends[0]) names.set(id, FINISHED_IT);
   memo.set(format, names);
   return names;
 }

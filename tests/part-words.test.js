@@ -29,6 +29,11 @@ test("in a box's one line, a result is said with the part it was at, never by th
   assert.deepEqual(["Won the Lip Sync Smackdown", "Lost the Extraordinarily Long Tournament", "First in the Extraordinarily Long Tournament"].map((l) => said(l)), ["", "", "Came first"]);
 });
 
+test("one of several by its number takes no the", () => {
+  assert.deepEqual(["Day One", "Round 2", "The Last Leg", "Day Trip"].map((s) => wonWords(s)), ["Won Day One", "Won Round 2", "Won the Last Leg", "Won the Day Trip"]);
+  assert.equal(resultIn("First in Day One"), "First, Day One");
+});
+
 test("a title named for one of the show's people is something they're named, and a contest that only mentions them isn't", () => {
   assert.deepEqual([wonWords("Star Baker", "baker"), wonWords("Chef of the Week", "chef"), wonWords("Team Relay", "team"), wonWords("Star Baker", null)], ["Named Star Baker", "Named Chef of the Week", "Won the Team Relay", "Won the Star Baker"]);
 });

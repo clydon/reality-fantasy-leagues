@@ -60,6 +60,17 @@ Found on the second look, in the reveal and a lineup, and mended the same way:
 | 25 | A finale's own parts weren't on its page, nor in Score it that night | They are, on the season's last episode |
 | 26 | A crew's last night was "8 people" on a panel | Their faces, under "8 finished the season" |
 
+And on the last pictures, once the made-up games played by their season's rulebook as every real one does:
+
+| # | It said | Now |
+| --- | --- | --- |
+| 27 | How it works had a season's five stages side by side, a word a line, and said "24 challengers, in teams. Teams change at set points." | One under another, each you've come to with what's different in it; "24 challengers. In teams, then in pairs, then each on their own." |
+| 28 | Whoever led the night, on its reveal, had a smaller name than whoever came second, and "The Final · 1st" beside it | The biggest name on the slide, a pair on two lines; the group's name only while there are several |
+| 29 | "Won · Season Winner", "Katie & Charlotte wins", "Season Ends" among a lineup's reasons | "Won", "Katie & Charlotte win", "Finished the season" |
+| 30 | "First in the Day One" | "First in Day One" (one of several by its number takes no "the") |
+| 31 | A place was listed with points ("Place in the Pit Stop 0") on How it works and Scoring | It's recorded and never listed for points |
+| 32 | A team of two had an empty picture on its card, unless each of them came with one | The one of them together |
+
 ## What a rulebook can say now
 
 Each is optional, and a rulebook without it reads as it did. Our bot's question about the rules asks them, an import carries them, the desk edits them.
@@ -100,7 +111,7 @@ A place is a result to record and to draw, never one offered for points, a call 
 
 - `scripts/dev-test/check-every-show.js`: eleven made-up or finished seasons, read through the server at every episode of each by somebody who only watches:
   nothing from ahead, a role only once it's told, who won crowned and nobody else, no half of a name on a box, a stage's slide on its night and no other.
-  6,178 things held; the code before fails 66 of them on five shows.
+  7,232 things held; the code before fails 66 of them on five shows.
 - `scripts/dev-test/check-desk-stages.js`: the six fields on the desk, on a phone.
 - `tests/`: finish, part-rules, part-words, stage-line, pairs, moment-names, rulebook-stages, tonight-a2-words, tonight-moments, every-stat,
   episode-moments, cast-stats, face-card, game-week.

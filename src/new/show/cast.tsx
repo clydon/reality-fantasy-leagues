@@ -423,7 +423,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
             </div>
             )}
             {isCrowd(list) ? (
-              <Crowd people={list} first={60} onOpen={bare ? undefined : onTap} line={(c) => [mine(c) ? "Yours" : null, mainValue(c.props, d.properties) ?? c.position ?? null, goneHome(c) ? `Ep ${c.out}` : finishWord(c), worth ? `${plain(worth.by.get(c.name) ?? 0)} pts` : null].filter(Boolean).join(" · ") || null} label={`All ${list.length}`} />
+              <Crowd people={list} first={60} onOpen={bare ? undefined : onTap} line={(c) => [mine(c) ? "Yours" : null, mainValue(c.props, d.properties) ?? c.position ?? null, goneHome(c) ? `Ep ${c.out}` : finishWord(c) === name ? null : finishWord(c), worth ? `${plain(worth.by.get(c.name) ?? 0)} pts` : null].filter(Boolean).join(" · ") || null} label={`All ${list.length}`} />
             ) : (
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
               {/* The most points first, else yours; who's gone stays in the order they went, and the finalists the winner first. */}
@@ -432,6 +432,8 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                 const n = worth ? (worth.by.get(c.name) ?? 0) : null;
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;
                 const mate = c.bio?.partner?.name ?? null;
+                // (Said over all of them already: "Finished the season".)
+                const how = out ? `Ep ${c.out}` : finishWord(c) === name ? null : finishWord(c);
                 const body = (
                   <>
                     <span className="relative mb-1 block overflow-hidden rounded-[3px]">
@@ -441,7 +443,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                     <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
                       <FitName px={14}>{c.first}</FitName>
                     </b>
-                    {(out || what || c.finish || mate) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, mate && `with ${mate}`, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
+                    {(what || how || mate) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, mate && `with ${mate}`, how].filter(Boolean).join(" · ")}</small>}
                     {c.role && <small data-was={c.role} className="block text-detail font-semibold leading-tight">{c.role}</small>}
                     {/* In words, never a bare number over the photo: a cold reader took those for their ages. */}
                     {n != null && (

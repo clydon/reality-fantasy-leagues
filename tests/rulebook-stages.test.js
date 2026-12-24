@@ -7,7 +7,7 @@ const { blocksProblems, dropMisfitRefinements, optionsFor } = require("../src/li
 const { momentsFor } = require("../src/lib/game/formats/rulebook-moments.js");
 const { compileRulebook, groupsAt, groupsEndAt, phaseRanges, segmentRange } = require("../src/lib/game/formats/rulebook-compile.js");
 const { entryShapes } = require("../src/lib/game/formats/rulebook-entry.js");
-const { segmentLine, groupsLine, whoLine } = require("../src/lib/game/formats/rulebook-describe.js");
+const { segmentLine, groupsLine, whoLine, howItWorks } = require("../src/lib/game/formats/rulebook-describe.js");
 const { reviewRulebook } = require("../src/lib/game/formats/rulebook-research.js");
 
 const TEAM = { type: "sides", singular: "team", change: "never" };
@@ -47,6 +47,10 @@ test("teams, then pairs, then each on their own, then a final over days (season 
   assert.deepEqual([5, 6, 9, 16].map((n) => groupsEndAt(b, {}, n)), [false, false, true, true]);
   assert.equal(groupsAt(b, {}, 7).from, 6);
   assert.equal(groupsLine(b), "In teams, then in pairs, then each on their own.");
+  // How it works says what they're in once, and each stage with its own line.
+  const how = howItWorks(b, { seen: 7, castCount: 24, episodeCount: 16 });
+  assert.equal([how.who.line, how.who.groups].join(" "), "24 players. In teams, then in pairs, then each on their own.");
+  assert.deepEqual(how.season.phases.slice(0, 3).map((p) => [p.name, p.started]), [["Teams", true], ["Pairs", true], ["On their own", false]]);
 });
 
 test("in pairs, who's with whom is recorded as a group's moves are; never where the rules don't say pairs", () => {

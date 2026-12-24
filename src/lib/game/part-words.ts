@@ -8,6 +8,9 @@ const PRIZE = /^(?:(?:individual|tribe|tribal|team|group|solo|golden)\s+)?(?:imm
 /** A name that's an event, so it's won and not worn ("Team Relay" on a show of teams). */
 const EVENT = /(?:challenge|competition|contest|race|relay|battle|duel|off|round|game|mission|trial|task|leg|stop|quest|test|vote|show|showdown|final|finals)$/i;
 
+/** One of several by its number, which nobody says "the" of: "Won Day One", "First in Round 2" (rulebook-moments.js has the same). */
+const NUMBERED = /^(?:day|night|round|week|part|stage|heat|game|leg|match)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)$/i;
+
 /** A part by its name as people say it: "Reward", "Immunity", "Tribal Council", "Daily Challenge". */
 export function partName(seg: string): string {
   const bare = seg.replace(/\s+(?:challenge|competition)$/i, "");
@@ -19,7 +22,7 @@ export function wonWords(seg: string, person?: string | null): string {
   const name = partName(seg).replace(/^the\s+/i, "");
   if (PRIZE.test(name)) return `Won ${name}`;
   if (person && !EVENT.test(name) && new RegExp(`\\b${person.replace(/[^\w ]/g, "")}\\b`, "i").test(name)) return `Named ${name}`;
-  return `Won the ${name}`;
+  return NUMBERED.test(name) ? `Won ${name}` : `Won the ${name}`;
 }
 
 /** Somebody winning it, after their name: "won the Block Buster", "was named Star Baker". */
@@ -56,7 +59,7 @@ export function resultIn(label: string, person?: string | null, fit = 16): strin
   }
   const lost = /^lost the (.+)$/i.exec(label)?.[1];
   if (lost) return fits(...at("Lost", lost));
-  const place = /^(first|last|2nd|3rd) in the (.+)$/i.exec(label);
+  const place = /^(first|last|2nd|3rd) in (?:the )?(.+)$/i.exec(label);
   if (place) return fits(`${place[1]}, ${bare(place[2])}`, `Came ${place[1].toLowerCase()}`);
   if (/^among the (?:best|worst) at /i.test(label)) return label.split(/ at /i)[0];
   if (/^(?:put )?at risk at /i.test(label)) return "At risk";

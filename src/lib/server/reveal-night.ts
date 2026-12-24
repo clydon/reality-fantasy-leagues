@@ -35,9 +35,12 @@ export async function revealNight(user: SessionUser, seasonId: string, couchId: 
   const here = f.decided.filter((d) => d.episode_number === n);
   const did = here.filter((d) => d.kind === "event").map((d) => ({ name: d.applied?.castawayName || d.castaway_name, type: d.applied?.eventType || d.event_type || "", n: d.units == null ? null : Number(d.units) }));
   const rules = partRules(f.book.blocks, f.book.aliases);
+  // (Their group beside them only while there are several: "The Final · 1st" of a day of it reads as having won it.)
+  const groupsNow = new Set(f.facts.castaways.filter((c) => c.status !== "eliminated").map((c) => faceIn(f.facts, c, n).tribe?.name ?? null));
+  const ledBy = (name: string) => faceOf(name).map((face) => (groupsNow.size > 1 ? face : { ...face, tribe: null }));
   const boards = (f.book.blocks.segments ?? []).flatMap((s): RevealBoard[] => {
     const rows = rules[s.id]?.board && rankedBy(rules[s.id].board!, did);
-    const top = (rows || []).filter((r) => r.place <= 3).slice(0, TOP).flatMap((r) => faceOf(r.name).map((face) => ({ face, n: r.n, place: r.place })));
+    const top = (rows || []).filter((r) => r.place <= 3).slice(0, TOP).flatMap((r) => ledBy(r.name).map((face) => ({ face, n: r.n, place: r.place })));
     return top.length ? [{ label: partName(s.name), kind: rules[s.id].board!.kind, top }] : [];
   });
   const groups = new Map<string, RevealFace[]>();

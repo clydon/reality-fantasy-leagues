@@ -90,14 +90,16 @@ const WENT = [
 /** A made-up night in a few plain sentences, and its line. */
 function writeUp(night, call, words) {
   const say = [];
+  // ("Won Day One": a numbered part takes no "the", part-words.ts.)
+  const the = (seg) => (/^(?:day|round) \w+$/i.test(seg) ? seg : `the ${seg.replace(/^the /i, "")}`);
   for (const w of night.won.slice(0, 2)) {
     const seg = w.seg.name.replace(/^the /i, "");
     if (w.over && Array.isArray(w.over)) say.push(w.group ? `${w.group} beat ${w.overGroup} in the ${seg}.` : `${nameList(w.names.map(call))} beat ${nameList(w.over.map(call))} in the ${seg}.`);
     // (A score that's money for everybody's pot is nobody's.)
     else if (w.score && w.seg.onTheLine !== "points") continue;
     else if (w.score) say.push(`${nameList(w.names.map(call))} had the best score of the night, ${w.score} out of 30.`);
-    else if (w.group) say.push(`${w.group} won the ${seg}.`);
-    else say.push(`${call(w.names[0])} won the ${seg}.`);
+    else if (w.group) say.push(`${w.group} won ${the(seg)}.`);
+    else say.push(`${call(w.names[0])} won ${the(seg)}.`);
   }
   const out = night.out.filter((o) => o.means === "out" || /^Cut/.test(o.way));
   for (const o of out) {
@@ -112,7 +114,7 @@ function writeUp(night, call, words) {
   const won = night.out.filter((o) => o.means === "winner");
   if (won.length) say.push(`${nameList(won.map((o) => call(o.name)))} won it.`);
   if (!out.length && !won.length) say.push(`${words.nobody ?? "Nobody went home"}.`);
-  const head = won.length ? `${nameList(won.map((o) => call(o.name)))} won` : out.length ? `${nameList(out.map((o) => call(o.name)))} left` : night.won[0] ? `${night.won[0].group ?? call(night.won[0].names[0])} won the ${night.won[0].seg.name.replace(/^the /i, "")}` : null;
+  const head = won.length ? `${nameList(won.map((o) => call(o.name)))} won` : out.length ? `${nameList(out.map((o) => call(o.name)))} left` : night.won[0] ? `${night.won[0].group ?? call(night.won[0].names[0])} won ${the(night.won[0].seg.name)}` : null;
   return { headline: head && head.length <= 45 ? head : null, summary: say.join(" ").slice(0, 990) };
 }
 
@@ -304,6 +306,10 @@ async function up(pool, app, { source, keys, stage }) {
     };
     const insert = async (tail, name, st) => {
       const league = (await one("INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", [name, `${slug}-${tail}`, id().slice(0, 6).toUpperCase(), JSON.stringify(st), users.alex, couch])).id;
+      // On its season's rulebook, as every game made in the app is (new-game.ts): How it works and Scoring read the season's own from it.
+      const on = await require("../../db/rulebooks.js").syncLeagueRulebook(pool, league, st.settings, { on: true });
+      if (!on.written) console.log(`[every-show] ${key} ${tail}: not on its rulebook, ${on.reason ?? on.mismatch}`);
+      await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [league, JSON.stringify(st)]);
       for (const who of PLAYS) await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role, results_seen_through) VALUES ($1, $2, $3, $4, $5)", [league, users[who], st.players.find((p) => p.name === Cap(who)).id, who === "alex" ? "commissioner" : "member", marks[who]]);
       return league;
     };

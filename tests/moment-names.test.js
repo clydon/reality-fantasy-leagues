@@ -61,3 +61,25 @@ test("a lineup's lines leave out what another says already, unless it scored", (
   worth.place = 1;
   assert.deepEqual(nightItems(night, says, item).map((i) => [i.label, i.points]), [["place", 1], ["said first", 2]], "a line that scored always stands, so its lines add up");
 });
+
+test("a season's one ending is something somebody did, in a game's words and in its points; a place is never worth any", () => {
+  const { pointGroups } = require("../src/lib/game/formats/rulebook-describe.js");
+  const blocks = {
+    schema: 1, kind: "series", show: "Made up", tagline: "A made-up crew", premise: "A crew works a season.",
+    cast: { singular: "crew member", plural: "crew", unit: "people", usualSize: 8, groups: null },
+    season: { phases: [{ id: "all", name: "All of it", starts: { type: "episode", n: 1 }, changes: [], summary: "One long season." }], finale: { decidedBy: "nobody", summary: "It ends." } },
+    segments: [{ id: "race", name: "Day One", decidedBy: "result", decides: "fullOrder", places: "place", takesPart: "everyone", onTheLine: "nothing", often: "everyEpisode", summary: "The order in." }],
+    waysOut: [{ id: "out", name: "Dismissed", means: "out", cause: "story" }, { id: "ends", name: "Season Ends", means: "ending" }],
+    twists: [], points: {}, leftOut: [], customMoments: [],
+  };
+  const { data } = compileRulebook(blocks);
+  const state = S.defaultState();
+  state.settings = { ...state.settings, showFormat: "made-up-crew", showFormatData: { ...data, id: "made-up-crew" } };
+  const type = data.events.find((e) => e.label === "Season Ends").id;
+  assert.equal(momentName(state, type), "Finished the season");
+  assert.equal(data.events.some((e) => e.label === "Place in Day One"), true, "it's recorded");
+  const said = pointGroups(blocks, { compiled: data, names: true }).flatMap((g) => g.items.map((i) => i.label));
+  assert.equal(said.includes("Finished the season"), true);
+  assert.equal(said.some((l) => /^Place in|Season Ends/.test(l)), false);
+  assert.equal(said.includes("First in Day One"), true);
+});

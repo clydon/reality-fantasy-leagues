@@ -5,6 +5,7 @@ import type { SeasonStats } from "@/lib/server/season-stats";
 import type { CastStat } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import { bandOf, type Band } from "@/lib/game/moment-bands";
+import { scoredAt } from "@/lib/game/part-words";
 import { finishWord } from "@/new/show/finish";
 import { voteWords } from "@/new/show/record/moments";
 import { VOTES, allOf, type Holds, bookOf, leads, nth, numberOf, placeWords, rankOf, valueOf, type Book, type EveryStat, type Stat } from "@/lib/stats/every";
@@ -287,7 +288,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     const total = lens && inLens && at >= 0 ? (lens.castWeeks!.points[inLens]?.[at] ?? 0) : null;
     const moments = did
       // (An amount, a share of the tip, is said and not counted: it's one thing that happened, not twelve hundred.)
-      .map(([, k, p, u]): Moment => ({ type: k, label: `${shortly(d.stats.find((x) => x.key === k)?.name ?? label(k))}${amount.has(k) ? `: ${plain(u)}` : ""}`, times: amount.has(k) ? 1 : u || 1, points: lens ? there(n, k, p) : null, band: lens ? ofSign(there(n, k, p)) : band.get(k)! }))
+      .map(([, k, p, u]): Moment => ({ type: k, label: ((name) => (amount.has(k) && scoredAt(name) ? `Scored ${plain(u)}` : `${shortly(name)}${amount.has(k) ? `: ${plain(u)}` : ""}`))(d.stats.find((x) => x.key === k)?.name ?? label(k)), times: amount.has(k) ? 1 : u || 1, points: lens ? there(n, k, p) : null, band: lens ? ofSign(there(n, k, p)) : band.get(k)! }))
       .sort((a, b) => ORDER[a.band] - ORDER[b.band] || (b.points ?? 0) - (a.points ?? 0));
     // What the moments don't come to is said too, so a night always adds up: leaving, the finish, else that game's own rules.
     const rest = total === null ? 0 : Math.round((total - moments.reduce((t, m) => t + (m.points ?? 0), 0)) * 100) / 100;
@@ -367,7 +368,8 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     id: c.name,
     called: c.first,
     name: two ? two.map((x) => x.name).join(" and ") : c.name,
-    photos: two ? [...new Set(two.map((x) => x.photo))] : [c.photo],
+    // (A picture each only where both of them have one: most teams of two come with the one of them together.)
+    photos: two?.every((x) => x.photo) ? [...new Set(two.map((x) => x.photo))] : [c.photo],
     colour: d.groups.find((g) => g.name === c.group)?.colour ?? null,
     sub: [c.group, c.bio?.partner ? `With ${c.bio.partner.name}` : null, ...(noExits ? traits.slice(1) : [c.position, ...traits]), c.finish || c.out === null ? null : c.place ? `${nth(c.place)} of ${d.cast.length}`.replace(/ /g, "\u00a0") : null].filter(Boolean).join(" · ") || null,
     standing,
