@@ -921,7 +921,7 @@ export async function runItBack(
       const schedule = schedules.get(f.seasonId);
       const from = startFrom(schedule, now);
       // nextSpan reads the linked games' teams, never a title.
-      const to = nextSpan(await spanEpisodes(f.seasonId, schedule, false), from, f.span!);
+      const to = nextSpan(spanEpisodes((await eventsOn(f.seasonId)).rows, schedule, false), from, f.span!);
       if (to === null) continue;
       const w = showWords({ episode: season.episode_term });
       out.push({ leagueId: f.leagueId, seasonId: f.seasonId, label: `${plain(season.name)}${seasonTail({ seasonNumber: season.season_number, seasonCalled: season.called })} · ${spanName(from, to, { singular: w.episode.toLowerCase(), plural: w.episodes.toLowerCase() })}` });

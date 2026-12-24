@@ -16,7 +16,7 @@ import { untilQuiet } from "./looks";
 // One line logged. CARDS_WARM=off turns it off with the cards'. Between releases cards-quiet.ts asks the same for whoever has something its own making
 // couldn't name (a card at a new mark, a new game), those people alone.
 
-const DAYS = 8;
+const DAYS = 14;
 const PEOPLE = 40;
 const MINUTES = 8;
 /** Shows and sports a person's Tonight is made for: those on now or soonest, as Home has them. */
