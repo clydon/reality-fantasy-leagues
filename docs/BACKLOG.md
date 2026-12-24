@@ -243,6 +243,12 @@ is switched off. [XS, with the new Home] And check-sports-finals.js's "the desk'
 **744. A game's own page takes 0.65 s longer than on 4.4, on a phone that's kept nothing** (2026-12-23, page-speed.js: 5.3 against 4.4, turn about, half this PC's core, 16 ms a trip, medians of six). Game 2.9 to 3.6 s.
 Level: Home 4.2 to 4.5, Tonight 4.5 to 4.6, a show's Games 3.6 to 3.3, the Games page 2.6 to 2.9. The server's big read is the same; the page has 156 KB more script (2,029 KB sent, from 1,873) and starts 0.36 s later, and its last call
 now brings the couch's games and an invite link too. Ask for the link when somebody goes to send it. The old design's code going should take the script down. A matchup and the Schedule weren't measured (they go on asking, so never stood still). [S]
+**Weighed (2026-12-23, `page-scripts.js`):** the old design going does it. The game's page is 1,871 KB on 4.4, 2,029 on 5.5 and 1,906 with the old design out (a matchup 1,864, 1,957 and 1,835). The couch's games and the link are asked for only where Send it to someone is on the page: by whoever
+is alone in a game, the person this was timed as among them. Time it once more once the old design is out.
+
+**883. Every signed-in page brings 1.5 MB of script it mostly isn't using** (2026-12-23, `page-scripts.js`, on the package with the old design out). Of a page's 1.9 MB (zipped), its own part is about 90 KB; 1,477 are the signed-in layout's (`(in)/layout.tsx`): twelve sheets nobody has opened, Start a game,
+a sport's live view and the game engine with them. On a phone that's kept nothing it's most of the wait before anything is drawn. Bring each sheet once the page is quiet, or as it's opened. What opens one (`openCouchSheet` and the like) sits in the sheet's own file, so each wants splitting in two first; do the largest
+first and weigh after each. After the old design is out: the same files. [M · one sheet at a time]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
