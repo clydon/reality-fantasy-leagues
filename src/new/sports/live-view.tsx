@@ -957,7 +957,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           <b data-sport-where className="type-caption block text-balance text-[17px] leading-tight">{where}</b>
           <small data-sport-clock={clock?.mode ?? "none"} className="flex items-center justify-end gap-1.5 whitespace-nowrap text-detail text-muted-foreground">
             {clock?.mode === "live" && !atEnd && started && <RefreshDot dot="bg-live" ring="text-live" askedAt={game.askedAt} nextAt={game.nextAt} />}
-            {clock?.mode === "synced" && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
+            {clock?.mode === "synced" && !atEnd && <RefreshDot dot={clock.running ? "bg-good" : "bg-muted-foreground"} ring={clock.running ? "text-good" : "text-muted-foreground"} askedAt={game.askedAt} nextAt={game.nextAt} />}
             {stateWord}
           </small>
         </div>

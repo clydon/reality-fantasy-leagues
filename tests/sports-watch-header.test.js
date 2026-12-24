@@ -60,6 +60,8 @@ test("your own clock, away, and ESPN not yet answered", () => {
   assert.equal(headerWords({ ...own, behindMs: 90 * 60_000 }).state, "1 h 30 min behind");
   assert.equal(headerWords({ ...own, clock: { mode: "synced", running: false } }).state, "Paused");
   assert.deepEqual(headerWords({ ...own, awayMs: 5 * 60_000 }), { where: "Hidden", state: "Away 5 min" });
+  // Its end reached fifteen minutes after everyone: nothing left to be behind on, the clock running or not.
+  for (const running of [true, false]) assert.deepEqual(headerWords({ ...own, clock: { mode: "synced", running }, over: true, atEnd: true, behindMs: 15 * 60_000 }), { where: "Final", state: "Over" });
   assert.equal(headerWords({ ...base, started: true, asked: false }).where, "");
   // Not asked yet is unknown, never "Not started": a game in its 1st quarter said so for the first moment of a visit (lane 6 part 61).
   assert.equal(headerWords({ ...base, started: false, asked: false }).state, "");

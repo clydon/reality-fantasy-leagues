@@ -16,7 +16,8 @@
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
 const VERSION = "v7";
 const CACHE = `rfl-offline-${VERSION}`;
-const PRECACHE = ["/offline.html", "/icons/icon-192.png"];
+const ICON = "/icons/icon-192.png";
+const PRECACHE = ["/offline.html", ICON];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
@@ -51,7 +52,9 @@ self.addEventListener("fetch", (event) => {
   }
   // Only top-level page loads get the offline fallback. Everything else -- API calls, JS chunks,
   // images -- goes straight to the network untouched, so the app behaves exactly as it does without
-  // a service worker whenever there IS a connection.
+  // a service worker whenever there IS a connection. The offline page's own picture is kept with it (2026-12-23: it was
+  // precached and never served, so the page showed a broken picture).
+  if (new URL(req.url).pathname === ICON) return event.respondWith(fetch(req).catch(() => caches.match(ICON)));
   if (req.mode !== "navigate") return;
   event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
 });

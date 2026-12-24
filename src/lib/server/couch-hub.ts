@@ -306,8 +306,30 @@ export async function gameWordsAt(userId: string, leagueId: string, seen: number
 
 export async function couchHub(user: SessionUser, couchId: string, opts:{ providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean; /** Theirs to read: not an admin looking as them. */ notes?: boolean } = {}): Promise<CouchHub> {
   const sw = opts.quiet ? stopwatch("hub-shadow", Infinity) : stopwatch("hub");
-  await requireCouch(user, couchId);
-  const [members, everything] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
+  // What waits on nothing, all asked at once (docs/PLAN-speed.md: a read is its trips in a row), the door first to be waited for: a refusal
+  // is the answer whatever the rest say.
+  const door = requireCouch(user, couchId);
+  const membersRead = couchMembers([couchId]);
+  const gamesRead = games(user.id, { couchIds: [couchId] });
+  const behindRead = momentsIn(user.id);
+  const watchingRead = sw.time(
+    "watching",
+    door.then(() => watchingNow(user, couchId, opts.providers)).catch((e) => {
+      console.error("[couch-hub] watching now:", e);
+      return [] as WatchingNow[];
+    })
+  );
+  // Your bingos (the gallery pass, part 3): every line you've called, on any show's card (bingo comes with every episode, not a game).
+  const linedRead = pool.query<{ n: string | null }>("SELECT sum(jsonb_array_length(called_lines))::text AS n FROM bingo_cards WHERE user_id = $1", [user.id]);
+  const notesRead = opts.notes
+    ? sw.time("notes", door.then(() => hubNotes(user, couchId))).catch((e) => {
+        console.error("[couch-hub] notes:", (e as Error).message);
+        return null;
+      })
+    : null;
+  for (const p of [door, membersRead, gamesRead, behindRead, watchingRead, linedRead]) p.catch(() => {}); // each awaited below
+  await door;
+  const [members, everything] = await Promise.all([membersRead, gamesRead]);
   sw.mark("games");
   // A call (BACKLOG 308) is a moment of its game's watch along, not one of the couch's games.
   const all = everything.filter((g) => !g.liveCall);
@@ -319,21 +341,29 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   // Through cards (cards.ts), each game's standing and moves are its card's, served while nothing it was made from has moved: the
   // games aren't read in full, nor their seats, answers or calls. Your marks are kept marks (marks.ts) in place of seenThrough's, and
   // your seat in each game is the card's. Games in stages, Weekly Calls and Weekly Bingo are read today's way (a card's `hub.today`).
+  const headersRead = seasonHeaders(seasonIds);
+  const schedulesRead = seasonSchedules(seasonIds);
+  // Through cards your marks are kept ones, asked now (seasonMarks reads a season's schedule only for one worked out again).
+  const keptRead = via ? seasonMarks(user.id, seasonIds, schedulesRead, { readOnly: via.readOnly }) : null;
+  // Behind live on one of a sport's games on your own clock (lane 6 part 64), its week waits for you here too: who won a game on it moves
+  // the couch's standings.
+  const markedBy = (of: Iterable<readonly [string, number]>, on: Awaited<typeof behindRead>) => new Map([...of].map(([id, m]) => [id, Math.min(m, on.get(id)?.before ?? EVERYTHING)] as const));
+  const feedRead = keptRead ? sw.time("feed", feedFor(user, couchId, people, list, Promise.all([keptRead, behindRead]).then(([m, on]) => markedBy(m, on)), schedulesRead, headersRead)) : null;
+  const accoladesRead = sw.time("accolades", accoladesFor(user, couchId, people, list));
+  for (const p of [headersRead, schedulesRead, keptRead, feedRead, accoladesRead]) p?.catch(() => {}); // each awaited below
   const [headers, cold, seated, schedules, points, behind] = await Promise.all([
-    seasonHeaders(seasonIds),
+    headersRead,
     via ? null : today(ids, user.id, seasonIds),
     via && ids.length
       ? pool.query("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
       : null,
-    seasonSchedules(seasonIds),
+    schedulesRead,
     couchPointCounts(couchId, people.map((p) => p.userId)),
-    momentsIn(user.id),
+    behindRead,
   ]);
   const mine = new Map<string, string>();
   for (const r of cold ? cold.seats : (seated?.rows ?? [])) if (r.user_id === user.id && r.player_id) mine.set(r.league_id, r.player_id);
-  // Behind live on one of a sport's games on your own clock (lane 6 part 64), its week waits for you here too: who won a game on it moves
-  // the couch's standings.
-  const marks = new Map([...(cold ? cold.marks : await seasonMarks(user.id, seasonIds, schedules, { readOnly: via?.readOnly }))].map(([id, m]) => [id, Math.min(m, behind.get(id)?.before ?? EVERYTHING)] as const));
+  const marks = markedBy(cold ? cold.marks : await keptRead!, behind);
   const cards = via
     ? await hubCards(
         list.filter((g) => !g.stageOf).map((g) => ({ leagueId: g.leagueId, seat: mine.get(g.leagueId) ?? "", markOf: () => cardMark(marks.get(g.seasonId) ?? 0) })),
@@ -446,24 +476,12 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId));
   sw.mark("rank");
   const [accolades, { feed, talk }, again, watching, lined, notes] = await Promise.all([
-    sw.time("accolades", accoladesFor(user, couchId, people, list, standings)),
-    sw.time("feed", feedFor(user, couchId, people, list, marks, schedules)),
+    accoladesRead.then((of) => of(standings)),
+    feedRead ?? sw.time("feed", feedFor(user, couchId, people, list, Promise.resolve(marks), schedulesRead, headersRead)),
     sw.time("again", runItBack(user, couchId, finished.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, gameType: g.gameType, span: g.span ?? null })))),
-    sw.time(
-      "watching",
-      watchingNow(user, couchId, opts.providers).catch((e) => {
-        console.error("[couch-hub] watching now:", e);
-        return [] as WatchingNow[];
-      })
-    ),
-    // Your bingos (the gallery pass, part 3): every line you've called, on any show's card (bingo comes with every episode, not a game).
-    pool.query<{ n: string | null }>("SELECT sum(jsonb_array_length(called_lines))::text AS n FROM bingo_cards WHERE user_id = $1", [user.id]),
-    opts.notes
-      ? sw.time("notes", hubNotes(user, couchId)).catch((e) => {
-          console.error("[couch-hub] notes:", (e as Error).message);
-          return null;
-        })
-      : null,
+    watchingRead,
+    linedRead,
+    notesRead,
   ]);
   sw.done();
   return {
@@ -516,12 +534,14 @@ export async function stillWatching(standings: GameStanding[], archived: Readonl
  * 15 part 3's What your couch sees, as their reactions and who's on now are heard), counted, never which. First to finish (step 14
  * part 2): each streaming season's earliest on the couch to reach its last episode (show_follows.finished_at), among you and those
  * who follow it openly and share Where I am, only on seasons you've finished yourself (so it says nothing your finale's verdict
- * doesn't) and two or more of them watch.
+ * doesn't) and two or more of them watch. Read beside the games' standings, and made of both once those are in.
  */
-async function accoladesFor(user: SessionUser, couchId: string, people: Person[], list: Game[], standings: GameStanding[]): Promise<Accolade[]> {
-  const follows = (await followsOf(user.id, people.map((p) => p.userId))).filter((f) => f.following && !f.private);
-  const [headers, { rows }, { rows: reacted }, { rows: along }, { rows: finishes }] = await Promise.all([
-    seasonHeaders(follows.map((f) => f.seasonId)),
+async function accoladesFor(user: SessionUser, couchId: string, people: Person[], list: Game[]): Promise<(standings: GameStanding[]) => Accolade[]> {
+  const [{ follows, headers }, { rows }, { rows: reacted }, { rows: along }, { rows: finishes }] = await Promise.all([
+    followsOf(user.id, people.map((p) => p.userId)).then(async (all) => {
+      const follows = all.filter((f) => f.following && !f.private);
+      return { follows, headers: await seasonHeaders(follows.map((f) => f.seasonId)) };
+    }),
     pool.query(
       `SELECT user_id, count(*)::int AS n FROM chat_messages
         WHERE type = 'message' AND created_at > now() - interval '30 days'
@@ -558,7 +578,7 @@ async function accoladesFor(user: SessionUser, couchId: string, people: Person[]
       [[...new Set([user.id, ...people.map((p) => p.userId)])], user.id]
     ),
   ]);
-  return accoladesOf({
+  return (standings) => accoladesOf({
     firstFinishes: finishes.map((r) => ({
       userId: r.user_id as string,
       showName: (r.show_name as string).replace(/^The /, ""),
@@ -596,20 +616,60 @@ async function feedFor(
   couchId: string,
   people: Person[],
   list: (Game & { seasonId: string })[],
-  marks: Map<string, number>,
-  schedules: Awaited<ReturnType<typeof seasonSchedules>>
+  marksRead: Promise<Map<string, number>>,
+  schedulesRead: ReturnType<typeof seasonSchedules>,
+  headersRead: ReturnType<typeof seasonHeaders>
 ): Promise<{ feed: FeedItem[]; talk: CouchTalk }> {
   // A sport's seasons (a team's, a league's slate, a matchup's) and their games are left out from the start (the shield, above).
-  const { rows: sporting } = await pool.query(
-    "SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.kind = 'sport' AND ss.id = ANY($1::uuid[])",
-    [[...new Set(list.map((g) => g.seasonId))]]
-  );
-  const sport = new Set(sporting.map((r) => r.id as string));
-  const shows = list.filter((g) => !sport.has(g.seasonId));
+  const on = await headersRead;
+  const shows = list.filter((g) => on.get(g.seasonId)?.show.kind !== "sport");
   const seasonOf = new Map(shows.map((g) => [g.leagueId, g.seasonId]));
   const ids = shows.map((g) => g.leagueId);
+  // Who joined the couch lately, who started a game, and who started watching something openly that they don't play: a show, or a
+  // sport's league; never a season made for a game (a team's season, a matchup: sports_matchups), which is a game's scope, not
+  // something anyone set out to watch (the user, 2026-11-29: "noise the couch doesn't need to know about").
+  const member = new Map(people.map((p) => [p.userId, p.name]));
+  const newsRead = Promise.all([
+    // Someone joining a couch that was already going: not its founders (on it from the start), and not you.
+    pool.query(
+      `SELECT m.user_id, m.joined_at FROM couch_members m JOIN couches c ON c.id = m.couch_id
+        WHERE m.couch_id = $1 AND m.user_id <> $2 AND m.joined_at > now() - interval '60 days' AND m.joined_at > c.created_at + interval '1 minute'`,
+      [couchId, user.id]
+    ),
+    pool.query(
+      `SELECT f.user_id, f.season_id, f.created_at FROM show_follows f
+        WHERE f.user_id = ANY($1::text[]) AND f.following AND NOT f.private AND ${switchOn("where", "f.user_id")} AND f.created_at > now() - interval '60 days'
+          AND NOT EXISTS (SELECT 1 FROM sports_matchups sm WHERE sm.season_id = f.season_id)
+          AND f.season_id NOT IN (${SPORT_SEASONS})
+          AND NOT EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id
+                           JOIN shows s ON s.slug = l.settings->>'showId'
+                           JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+                          WHERE m.user_id = f.user_id AND ss.id = f.season_id)`,
+      [people.map((p) => p.userId)]
+    ),
+    // Games started in the new design (step 10 part 2b): their first line in Recent changes.
+    pool.query(
+      `SELECT c.league_id, c.user_id, c.created_at, l.name, l.settings->>'leagueTypeId' AS type FROM league_changes c JOIN leagues l ON l.id = c.league_id
+        WHERE c.league_id = ANY($1::uuid[]) AND c.kind = 'game.start' AND c.created_at > now() - interval '60 days'`,
+      [ids]
+    ),
+    // Planned nights (step 11 part 3): never a title, only when and who's in.
+    plansLately(couchId),
+    // A line called (bingo step 3), as the call's notice goes: on a show you follow, an episode you've seen (lane 5, C24: held until
+    // then, a card of your own no exception), by someone who shares their games on it. Their card is spoiler-guarded.
+    pool.query(
+      `SELECT c.user_id, c.season_id, c.episode, (SELECT min((x->>'at')::timestamptz) FROM jsonb_array_elements(c.called_lines) x) AS at
+         FROM bingo_cards c
+        WHERE c.user_id = ANY($1::text[]) AND c.user_id <> $2 AND jsonb_array_length(c.called_lines) > 0 AND ${sharesSql("play", "c.user_id", "c.season_id")}
+          AND EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = $2 AND f.season_id = c.season_id AND f.following
+                        AND f.seen_through >= c.episode)`,
+      [people.map((p) => p.userId), user.id]
+    ),
+  ]);
+  newsRead.catch(() => {}); // awaited below
+
   // How far each author is on it, where they share that (couch-talk.ts: the episode their words are said with), never sent as it is.
-  const [{ rows: said }, gifs] = await Promise.all([
+  const [{ rows: said }, gifs, out, marks, schedules] = await Promise.all([
     pool.query(
       `SELECT id, league_id, season_id, user_id, author_name, type, text, gif, created_at, ${AUTHOR_SEEN},
               CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN (SELECT f.seen_through FROM show_follows f
@@ -621,17 +681,19 @@ async function feedFor(
       [ids, couchId, user.id, shows.map((g) => g.seasonId)]
     ),
     couchGifs(user.id, couchId),
-  ]);
-  // Seasons a chat mentions that the couch has no game on (a show it only watches) need their own marks and schedules.
-  const extra = [...new Set([...said.map((m) => m.season_id as string | null), ...gifs.map((g) => g.seasonId)].filter((id): id is string => !!id && !marks.has(id)))];
-  const [moreMarks, moreSchedules, headers, out] = await Promise.all([
-    Promise.all(extra.map(async (id) => [id, await seenThrough(user.id, id)] as const)),
-    seasonSchedules(extra),
-    seasonHeaders([...new Set([...shows.map((g) => g.seasonId), ...extra])]),
     // Per season, as its chat decides (couch-chat.ts chatScope): out of the conversation of the couch's games there.
     Promise.all(
       [...new Set(shows.map((g) => g.seasonId))].map(async (id) => [id, (await hiddenFromGroup(shows.filter((g) => g.seasonId === id).map((g) => g.leagueId))).has(user.id)] as const)
     ).then((xs) => new Set(xs.filter(([, o]) => o).map(([id]) => id))),
+    marksRead,
+    schedulesRead,
+  ]);
+  // Seasons a chat mentions that the couch has no game on (a show it only watches) need their own marks and schedules.
+  const extra = [...new Set([...said.map((m) => m.season_id as string | null), ...gifs.map((g) => g.seasonId)].filter((id): id is string => !!id && !marks.has(id)))];
+  const [moreMarks, moreSchedules, headers] = await Promise.all([
+    Promise.all(extra.map(async (id) => [id, await seenThrough(user.id, id)] as const)),
+    seasonSchedules(extra),
+    seasonHeaders([...new Set([...shows.map((g) => g.seasonId), ...extra])]),
   ]);
   const markOf = new Map([...marks, ...moreMarks]);
   const label = (seasonId: string) => {
@@ -682,47 +744,7 @@ async function feedFor(
     }
   }
 
-  // Who joined the couch lately, who started a game, and who started watching something openly that they don't play: a show, or a
-  // sport's league; never a season made for a game (a team's season, a matchup: sports_matchups), which is a game's scope, not
-  // something anyone set out to watch (the user, 2026-11-29: "noise the couch doesn't need to know about").
-  const member = new Map(people.map((p) => [p.userId, p.name]));
-  const [{ rows: joined }, { rows: watching }, { rows: started }, planned, { rows: called }] = await Promise.all([
-    // Someone joining a couch that was already going: not its founders (on it from the start), and not you.
-    pool.query(
-      `SELECT m.user_id, m.joined_at FROM couch_members m JOIN couches c ON c.id = m.couch_id
-        WHERE m.couch_id = $1 AND m.user_id <> $2 AND m.joined_at > now() - interval '60 days' AND m.joined_at > c.created_at + interval '1 minute'`,
-      [couchId, user.id]
-    ),
-    pool.query(
-      `SELECT f.user_id, f.season_id, f.created_at FROM show_follows f
-        WHERE f.user_id = ANY($1::text[]) AND f.following AND NOT f.private AND ${switchOn("where", "f.user_id")} AND f.created_at > now() - interval '60 days'
-          AND NOT EXISTS (SELECT 1 FROM sports_matchups sm WHERE sm.season_id = f.season_id)
-          AND f.season_id NOT IN (${SPORT_SEASONS})
-          AND NOT EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id
-                           JOIN shows s ON s.slug = l.settings->>'showId'
-                           JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-                          WHERE m.user_id = f.user_id AND ss.id = f.season_id)`,
-      [people.map((p) => p.userId)]
-    ),
-    // Games started in the new design (step 10 part 2b): their first line in Recent changes.
-    pool.query(
-      `SELECT c.league_id, c.user_id, c.created_at, l.name, l.settings->>'leagueTypeId' AS type FROM league_changes c JOIN leagues l ON l.id = c.league_id
-        WHERE c.league_id = ANY($1::uuid[]) AND c.kind = 'game.start' AND c.created_at > now() - interval '60 days'`,
-      [ids]
-    ),
-    // Planned nights (step 11 part 3): never a title, only when and who's in.
-    plansLately(couchId),
-    // A line called (bingo step 3), as the call's notice goes: on a show you follow, an episode you've seen (lane 5, C24: held until
-    // then, a card of your own no exception), by someone who shares their games on it. Their card is spoiler-guarded.
-    pool.query(
-      `SELECT c.user_id, c.season_id, c.episode, (SELECT min((x->>'at')::timestamptz) FROM jsonb_array_elements(c.called_lines) x) AS at
-         FROM bingo_cards c
-        WHERE c.user_id = ANY($1::text[]) AND c.user_id <> $2 AND jsonb_array_length(c.called_lines) > 0 AND ${sharesSql("play", "c.user_id", "c.season_id")}
-          AND EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = $2 AND f.season_id = c.season_id AND f.following
-                        AND f.seen_through >= c.episode)`,
-      [people.map((p) => p.userId), user.id]
-    ),
-  ]);
+  const [{ rows: joined }, { rows: watching }, { rows: started }, planned, { rows: called }] = await newsRead;
   for (const s of started) {
     const seasonId = seasonOf.get(s.league_id) as string;
     items.push({

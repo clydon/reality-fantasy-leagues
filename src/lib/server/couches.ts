@@ -111,9 +111,9 @@ export function stayedOnCouch(leagueId: string, userId: string): Promise<void> {
  * Puts right this person's couches before the new design reads them: a league of theirs with no couch gets
  * one (its group's, if the group has one; else a new one, named as 0101 names them), and they're on the couch
  * of every league they're in. A read with nothing to fix costs one query. A solo game (a public pool, a practice
- * couch: leagues.solo, step 9 part 3) is on no couch on purpose and is left alone.
+ * couch: leagues.solo, step 9 part 3) is on no couch on purpose and is left alone. Answers whether anything was put right.
  */
-export async function healCouches(userId: string): Promise<void> {
+export async function healCouches(userId: string): Promise<boolean> {
   const { rows } = await pool.query(
     `SELECT l.id, l.couch_id, (cm.user_id IS NOT NULL) AS on_couch
        FROM league_memberships m JOIN leagues l ON l.id = m.league_id
@@ -157,6 +157,7 @@ export async function healCouches(userId: string): Promise<void> {
       await ensureOwner(c, couchId);
     });
   }
+  return rows.length > 0;
 }
 
 export type CouchRole = "owner" | "member";
