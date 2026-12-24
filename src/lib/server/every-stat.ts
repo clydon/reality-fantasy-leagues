@@ -155,10 +155,23 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
 /** Each night's votes from the season's research, the answers vote-records.ts reads who voted for whom from, with the count beside them: the
  *  pages often give a count without every name. */
 async function votesIn(seasonId: string, mark: number, state: LeagueState, did: EveryStat["did"], missing: number[], parts: PartRead[], at: Map<string, number>): Promise<VoteNight[]> {
+  const vote = parts.find((p) => p.vote)?.vote;
+  if (!vote) return [];
+  const nights = await ballotsIn(seasonId, mark, state, at);
+  return nights
+    .filter(({ ep }) => !missing.includes(ep))
+    .map((v) => {
+      const voted = v.out.length > 0 || did.some(([n, , type]) => n === v.ep && (type === vote.stayed || type === vote.right));
+      return { ...v, known: !voted || v.against.length > 0 };
+    });
+}
+
+/** Who voted for whom on each night through `mark`, as the season's research says it, whether or not the show counts votes for anything
+ *  (a stat's page and the Episodes tab read it alike). `at`: each of the cast's place in the caller's own list. None for a show nobody votes on. */
+export async function ballotsIn(seasonId: string, mark: number, state: LeagueState, at: Map<string, number>): Promise<Omit<VoteNight, "known">[]> {
   const format = StateLogic.formatOf(state);
   const defs = Formats.votesOf(format);
-  const vote = parts.find((p) => p.vote)?.vote;
-  if (!defs.length || !vote || mark < 1) return [];
+  if (!defs.length || mark < 1) return [];
   const { rows } = await pool.query<{ ep: number; cast: unknown }>(
     `SELECT er.episode_number AS ep, ${votesSql("er.payload", "$3")} AS cast FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
       WHERE ss.id = $1 AND er.source = 'combined' AND er.episode_number <= $2`,
@@ -174,7 +187,6 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
   const exits = new Set(defs.flatMap((d) => d.exitMethods.map((x) => x.toLowerCase())));
   const seat = new Map(state.castaways.map((c) => [c.id, at.get(c.name)]));
   return Array.from({ length: mark }, (_, i) => i + 1)
-    .filter((n) => !missing.includes(n))
     .map((ep) => {
       const against = new Map<number, number>();
       const wrote: [number, number][] = [];
@@ -191,8 +203,7 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
         }
       }
       const out = (state.episodes.find((e) => e.number === ep)?.events ?? []).filter((x) => exits.has((x.method ?? "").toLowerCase())).flatMap((x) => seat.get(x.castawayId) ?? []);
-      const voted = out.length > 0 || did.some(([n, , type]) => n === ep && (type === vote.stayed || type === vote.right));
-      return { ep, known: !voted || against.size > 0, against: [...against], wrote, out };
+      return { ep, against: [...against], wrote, out };
     });
 }
 

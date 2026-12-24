@@ -4,6 +4,8 @@ import * as Spec from "@/lib/game/game-spec/index.js";
 import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, type AnswerRow } from "./answer-points";
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
+import { glanceOf, num, recordWords, type GlanceM } from "@/lib/game/glance";
+import { amountOf, glanceHow, togetherWords } from "@/lib/game/modules";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "./auth-helpers";
 import { leagueBingo } from "./bingo";
@@ -549,8 +551,44 @@ export interface ArchivedGame {
   /** Everyone level at the end (nobody won outright), and whether nobody scored at all (Round 3: "Nobody scored", never a win). */
   level: boolean;
   nobody: boolean;
+  /** How it was won, where something says more than the winner's name (modules.ts glanceHow: "won by 6 points", "reached 50 first",
+   *  "won · last one standing"), and a game won or lost together said whole ("The couch won with 1 life left"). Null: nothing does. */
+  wonBy: string | null;
+  wonTogether: string | null;
+  /** What you ended on in the game's own measure ("41 points", "6 in a row"), where it has one. */
+  yourEnd: string | null;
   /** Your place and total, or null when you didn't play it (read-only). */
   you: { rank: string; place: number; total: number } | null;
+}
+
+/** What somebody ended on, in the measure the game is won by. */
+function endOf(gl: GlanceM, bank: boolean): string | null {
+  const me = gl.you;
+  const v = gl.design.value;
+  if (!me) return null;
+  if (v === "streak") return `${num(me.value)} in a row`;
+  if (v === "weeks") return `${num(me.value)} ${me.value === 1 ? "episode" : "episodes"} won`;
+  if (v === "record") return me.record ? recordWords(me.record) : null;
+  return amountOf(me.value, bank ? "bank" : v === "lines" || v === "calls" || v === "worth" ? v : "points");
+}
+
+/** How a finished game was won and, one won together, the whole line: from its view, or as its card kept them. A game whose words can't
+ *  be made is still a finished game, only without them. */
+function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether" | "yourEnd"> {
+  const kept = g as GameView & Partial<Pick<ArchivedGame, "wonBy" | "wonTogether" | "yourEnd">>;
+  if (kept.wonBy !== undefined) return { wonBy: kept.wonBy, wonTogether: kept.wonTogether ?? null, yourEnd: kept.yourEnd ?? null };
+  if (!g.over || !g.page) return { wonBy: null, wonTogether: null, yourEnd: null };
+  try {
+    const gl = glanceOf(g);
+    const how = glanceHow(gl, g);
+    const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
+    const wonTogether = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+    // In the order its card's come back in, so the archive reads the same byte for byte either way (cards-misses.js).
+    return { wonBy: how, wonTogether, yourEnd: endOf(gl, g.page.facts.bank != null) };
+  } catch (e) {
+    console.error(`[season-games] how league ${g.leagueId} was won:`, e);
+    return { wonBy: null, wonTogether: null, yourEnd: null };
+  }
 }
 
 /** A finished game kept small (the archive's row, the reveal's night beat): from its view at your mark. */
@@ -569,6 +607,7 @@ export function archivedOf(g: GameView, ended: number): ArchivedGame {
     winners: top.map((r) => ({ name: r.name, you: r.you, id: r.userId ?? r.playerId, bot: !!r.bot })),
     level: g.table.length > 1 && top.length === g.table.length,
     nobody: g.table.every((r) => r.total === 0 && !r.record?.wins),
+    ...howWon(g),
     you: mine ? { rank: mine.rank, place: mine.place, total: mine.total } : null,
   };
 }
@@ -903,6 +942,10 @@ export interface SeenView {
   ended: number;
   table: { place: number; rank: string; total: number; you: boolean; name: string; userId: string | null; playerId: string; bot: boolean; wins: number }[];
   you: { rank: string; place: number; total: number } | null;
+  /** How it was won (archivedOf's), once it's over. */
+  wonBy: string | null;
+  wonTogether: string | null;
+  yourEnd: string | null;
 }
 
 /** Why a game is read today's way on the Games tab and the archive, from its state (GamesPart `today`); null: it's carded. */
@@ -986,6 +1029,7 @@ export async function gamesCard(
     ended: endedOf(walked.state),
     table: view.table.map((r) => ({ place: r.place, rank: r.rank, total: r.total, you: r.you, name: r.name, userId: r.userId ?? null, playerId: r.playerId, bot: !!r.bot, wins: r.record?.wins ?? 0 })),
     you: view.you ? { rank: view.you.rank, place: view.you.place, total: view.you.total } : null,
+    ...howWon(view),
   };
   const rest = Object.fromEntries(Object.entries(view).filter(([k]) => !REF_KEYS.has(k)));
   return { part: { today: null, made, ...stored, seen, waits }, view: JSON.stringify(rest), caught };
@@ -1189,6 +1233,9 @@ export async function seasonArchiveViaCards(user: SessionUser, seasonId: string,
       over: c.part.seen.over,
       table: c.part.seen.table.map(({ wins, ...r }) => ({ ...r, record: { wins } })),
       you: c.part.seen.you,
+      wonBy: c.part.seen.wonBy ?? null,
+      wonTogether: c.part.seen.wonTogether ?? null,
+      yourEnd: c.part.seen.yourEnd ?? null,
     }) as unknown as GameView;
   return archiveFrom(
     {

@@ -20,6 +20,7 @@ import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { againWords, TurnCard, turnWords } from "./draft-turn";
 import { first } from "./moves";
 import { draftRoomPage } from "./draft-words";
 import { AuctionOpening } from "./auction-opening";
@@ -65,7 +66,8 @@ const CastNames = createContext<{ name: (n: string | null | undefined) => string
 /** What each of a show's cast has scored so far by the show's own points, as far as you've seen, while the game itself has scored nothing
  *  ("+11 so far": ten people all on "0 points" told nobody apart). Null once the game's own points say it, and on a sport. */
 const SoFar = createContext<Map<string, number> | null>(null);
-const soFarWords = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10} so far`;
+/** Before a season starts, how old each of its cast is, where they're billed with it: the one number there is. */
+const Ages = createContext<Map<string, number> | null>(null);
 const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
 
 /** A sport's draft by its name's two parts: what it is ("A draft", "Jordan's draft") and what it's on ("Cowboys at Giants, Week 12"). */
@@ -161,14 +163,16 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   // cut), and its chips only what tells them apart.
   const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
-  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.kind !== "auction" && kind === "snake" ? "Picking teams" : null, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" || kind === "snake" || (game.seats?.length ?? 2) < 2 ? null : "shared"].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
   const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
   const soFar = fresh && scored?.some((c) => c.points) ? new Map(scored.map((c) => [c.name, c.points])) : null;
+  const ages = !soFar && scored?.some((c) => c.bio?.age) ? new Map(scored.flatMap((c) => (Number(c.bio?.age) ? [[c.name, Number(c.bio!.age)] as [string, number]] : []))) : null;
 
   return (
     <SoFar.Provider value={soFar}>
+    <Ages.Provider value={ages}>
     <CastNames.Provider value={names}>
     {/* Opaque (round e3r §7: it slid in see-through over the game page, two layers of words at once). */}
     <div className="flex min-h-dvh flex-col bg-background pb-28" data-draft={kind}>
@@ -253,6 +257,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
       {game && <DraftSettings seasonId={seasonId} show={show} game={game} open={settings} onOpenChange={setSettings} />}
     </div>
     </CastNames.Provider>
+    </Ages.Provider>
     </SoFar.Provider>
   );
 }
@@ -347,7 +352,7 @@ function YourSlots({ game, ids, needs, onFace, small = false }: { game: DraftGam
               )}
             </button>
           ) : (
-            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-num-row text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
+            <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-num-row text-muted-foreground outline-1 -outline-offset-1 outline-input">
               {k + 1}
             </span>
           );
@@ -375,8 +380,10 @@ function holds(ids: string[], cast: DraftFace[], role: (n: string) => string | n
 /** A castaway on the wall (step 5's face wall, four to a row): the photo, a star on its corner, the first name, and a line. */
 function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabled }: { face: DraftFace; selected?: boolean; /** Your bid on them (an auction): the price on their photo, and the white ring that says yours. */ price?: number; taken?: { name: string; id: string } | null; starred?: boolean; onTap?: () => void; onStar?: () => void; disabled?: boolean }) {
   const nm = useContext(CastNames);
-  const been = useContext(SoFar)?.get(face.name);
-  const sub = taken ? first(taken.name) : been !== undefined ? soFarWords(been) : face.points != null ? pts(face.points) : nm.role(face.name);
+  const been = useContext(SoFar)?.get(face.name) ?? face.points;
+  const age = useContext(Ages)?.get(face.name);
+  // One number a face, in words under the name as the cast's own wall has it: what they've scored so far; before a season starts, how old they are.
+  const sub = taken ? first(taken.name) : been != null ? pts(been).replace("-", "−") : age != null ? `Age ${age}` : nm.role(face.name);
   return (
     <div className="relative min-w-0">
       <button
@@ -388,16 +395,15 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
         onClick={onTap}
         className="nd-press block w-full min-w-0 text-left disabled:opacity-100"
       >
-        <Face
-          src={face.photo}
-          name={face.name}
-          className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}
-        />
+        <span className={`relative mb-1 block overflow-hidden rounded-[3px] transition-shadow duration-200 ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}>
+          <Face src={face.photo} name={face.name} className={`aspect-[4/5] w-full ${taken ? "opacity-45 grayscale" : ""}`} />
+        </span>
         {price !== undefined && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{`$${price}`}</span>}
         <b className={`type-caption block text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>
           <FitName px={14}>{nm.name(face.name)}</FitName>
         </b>
-        {sub && <small className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
+        {/* Its place is kept with nothing in it: the ages and the points come in on a read of their own, and the faces mustn't move as they land. */}
+        <small data-so-far={!taken && been != null ? been : undefined} className="block truncate text-[12px] leading-tight text-muted-foreground">{sub || "\u00a0"}</small>
       </button>
       {!taken && onStar && (
         <button
@@ -406,9 +412,9 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
           aria-pressed={starred}
           aria-label={starred ? `Take the star off ${nm.name(face.name)}` : `Star ${nm.name(face.name)}`}
           onClick={onStar}
-          className="absolute right-0 top-0 grid size-9 place-items-center"
+          className="absolute -right-1 -top-1 grid size-11 place-items-center"
         >
-          <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-chyron-line text-chyron-foreground" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
+          <span className={`grid size-[26px] place-items-center rounded-full ${starred ? "bg-foreground text-background" : "bg-[rgba(16,14,21,.62)] text-white/80"}`}>
             <Star className="size-[14px]" fill={starred ? "currentColor" : "none"} aria-hidden />
           </span>
         </button>
@@ -420,12 +426,12 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
 /** The star at a name's end, where a cast is names (crowd.tsx). */
 const RowStar = ({ face, on, onStar }: { face: DraftFace; on: boolean; onStar: () => void }) => (
   <button type="button" data-star={face.id} aria-pressed={on} aria-label={on ? `Take the star off ${face.name}` : `Star ${face.name}`} onClick={onStar} className="grid size-11 place-items-center">
-    <Star className={`size-[18px] ${on ? "text-chyron-line" : "text-muted-foreground"}`} fill={on ? "currentColor" : "none"} aria-hidden />
+    <Star className={`size-[18px] ${on ? "text-foreground" : "text-muted-foreground"}`} fill={on ? "currentColor" : "none"} aria-hidden />
   </button>
 );
 
 /** Who's free, on a show: the wall by tribe (step 5), taken ones only when asked. */
-function Wall({ list, tribes, render, aside, crowd }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** A cast too big for faces (crowd.tsx): who's chosen, what a tap does, what's said of each, and the star. */ crowd: { on: string[]; onTap: (c: DraftFace) => void; line?: (c: DraftFace) => string | null; end?: (c: DraftFace) => ReactNode } }) {
+function Wall({ list, tribes, render, aside, taken, crowd }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** Drafted as they go: a group's number is how many are left of it, and says so. */ taken?: (c: DraftFace) => boolean; /** A cast too big for faces (crowd.tsx): who's chosen, what a tap does, what's said of each, and the star. */ crowd: { on: string[]; onTap: (c: DraftFace) => void; line?: (c: DraftFace) => string | null; end?: (c: DraftFace) => ReactNode } }) {
   if (isCrowd(list)) {
     const of = new Map(list.map((c) => [c.id, c]));
     return (
@@ -450,8 +456,8 @@ function Wall({ list, tribes, render, aside, crowd }: { list: DraftFace[]; tribe
             <div className="mb-2 flex min-h-9 items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
               {name && <b className="type-caption text-[17px] leading-none">{name}</b>}
-              {name && <small className="text-detail text-muted-foreground">{faces.length}</small>}
-              {i === 0 && aside && <span className="ml-auto">{aside}</span>}
+              {name && <small className="text-detail text-muted-foreground">{taken ? `${faces.filter((c) => !taken(c)).length} left` : faces.length}</small>}
+              {i === 0 && aside && <span className="ml-auto flex items-center">{aside}</span>}
             </div>
           )}
           <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">{faces.map(render)}</div>
@@ -730,7 +736,7 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
           aria-selected={value === k}
           data-seg={k}
           onClick={() => onChange(k)}
-          className={`h-11 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press h-11 flex-1 rounded-[2px] text-detail font-bold ${value === k ? "chosen" : "text-muted-foreground"}`}
         >
           {label}
         </button>
@@ -835,10 +841,8 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   const until = game.you ? game.turns.slice(game.made).indexOf(game.you) : -1;
   const lastPick = game.picks.at(-1);
   const lastLine = lastPick?.castawayId
-    ? `${seatOf(game, lastPick.playerId)?.you ? "You" : first(seatOf(game, lastPick.playerId)?.name ?? "someone")} took ${nm.name(faces.get(lastPick.castawayId)?.name)} with pick ${lastPick.n}${lastPick.by ? `, made by ${lastPick.by}` : ""}${lastPick.auto ? ", from their queue" : ""}`
-    : live
-      ? "The draft is open"
-      : null;
+    ? `${seatOf(game, lastPick.playerId)?.you ? "You" : first(seatOf(game, lastPick.playerId)?.name ?? "someone")} took ${nm.name(faces.get(lastPick.castawayId)?.name)}${lastPick.by ? `, made by ${lastPick.by}` : ""}${lastPick.auto ? ", from their starred ones" : ""}`
+    : null;
   const whereYou = until === 1 ? "You're next" : until > 1 ? `${until} picks until yours` : game.you ? "Your team is full" : null;
   const mineIds = game.teams.find((t) => t.playerId === game.you)?.castawayIds ?? [];
   const tile = (c: DraftFace) => {
@@ -859,21 +863,24 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
   return (
     <>
       {live && clock ? (
-        <ClockCard
+        <TurnCard
+          game={game}
           tone={mine ? "you" : slow ? "away" : "quiet"}
-          lead={<SeatFace game={game} playerId={clock.playerId} size={44} />}
-          kick={mine ? "You're up" : slow ? `${onClock} hasn't picked yet` : `${onClock} is picking`}
-          line={
-            mine
-              ? `Round ${clock.round} · pick ${clock.n}${ends != null ? ` · ${timeUp ? "time's up" : `${calm(ends, now)} left`}` : ""}`
-              : slow
-                ? `${clock.nudged ? "Nudged · waiting for them" : timeUp ? "Time's up · waiting for them" : `Their turn since ${timeOf(since!)}`}`
-                : [whereYou, ends != null ? `${calm(ends, now)} left` : `Round ${clock.round} · no timer`].filter(Boolean).join(" · ")
-          }
-          sub={lastLine}
-          end={
-            !mine && game.runs && slow ? (
-              <div className="flex flex-none flex-col gap-1.5">
+          kick={mine ? "Your turn" : turnWords(onClock)}
+          line={[
+            mine ? "Tap whoever you want" : againWords(game, onClock),
+            `pick ${clock.n} of ${game.turns.length}`,
+            slow ? (clock.nudged ? "nudged, waiting for them" : timeUp ? "time’s up, waiting for them" : `their turn since ${timeOf(since!)}`) : ends != null ? (timeUp ? "time’s up" : `${calm(ends, now)} left`) : "no timer",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+            .replace(/^./, (c) => c.toUpperCase())}
+          until={until}
+          note={!mine && until < 0 && game.you ? "Your team is full" : null}
+          last={lastLine ? { face: lastPick?.castawayId ? (faces.get(lastPick.castawayId) ?? null) : null, words: lastLine } : null}
+        >
+          {!mine && game.runs && slow ? (
+              <>
                 {!clock.nudged && (
                   <button
                     type="button"
@@ -881,7 +888,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     onClick={async () => {
                       if (await write(game.leagueId, { action: "nudge", n: clock.n })) toast(`Nudged ${onClock}: "You're up in the ${game.name} draft"`);
                     }}
-                    className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
+                    className="nd-press h-11 flex-1 rounded-[3px] bg-card px-3 text-row font-bold outline-1 -outline-offset-1 outline-input"
                   >
                     Nudge
                   </button>
@@ -894,22 +901,21 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                       setForWho(clock.playerId);
                       setView("board");
                     }}
-                    className="h-9 rounded-[3px] bg-card px-3 text-detail font-bold outline-1 -outline-offset-1 outline-input"
+                    className="nd-press h-11 flex-1 rounded-[3px] bg-card px-3 text-row font-bold outline-1 -outline-offset-1 outline-input"
                   >
                     Pick for {first(onClock)}
                   </button>
                 )}
-              </div>
-            ) : null
-          }
-        />
+              </>
+          ) : null}
+        </TurnCard>
       ) : (
         <WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />
       )}
 
       {/* Whoever runs the game can always pick for someone; it's a button on the clock once their turn drags on. */}
       {live && clock && !mine && game.runs && !slow && !forWho && (
-        <p className="px-4 pt-1.5 text-right text-detail text-muted-foreground">
+        <p className="px-4 text-right text-detail text-muted-foreground">
           Helping {first(onClock)}?{" "}
           <button
             type="button"
@@ -918,7 +924,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               setForWho(clock.playerId);
               setView("board");
             }}
-            className="h-8 font-bold text-foreground underline underline-offset-2"
+            className="nd-press h-11 font-bold text-foreground underline underline-offset-2"
           >
             Pick for them
           </button>
@@ -961,7 +967,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
 
       {view === "board" && live && !acting && game.you && queue.length === 0 && (
         <p data-queue-hint className="px-4 pt-2.5 text-detail text-muted-foreground">
-          Tap a {sport ? "player" : "face"} to see them; the star keeps them for your turn.
+          Star the ones you want: they&rsquo;ll be ready when it&rsquo;s your turn.
         </p>
       )}
       {view === "board" &&
@@ -981,6 +987,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
             <Wall
               list={list}
               tribes
+              taken={(c) => !!ownerOf(c.id)}
               render={tile}
               crowd={{
                 on: selected ? [selected.id] : [],
@@ -995,7 +1002,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               }}
               aside={
                 game.made > 0 ? (
-                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
+                  <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-11 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
                     {showTaken ? "Hide taken" : "Show taken"}
                   </button>
                 ) : null
@@ -1041,8 +1048,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {view === "queue" && (
         <div className="pt-3">
           <p className="px-4 text-detail leading-snug text-muted-foreground">
-            Star {sport ? "players" : "castaways"} on the board. When you&rsquo;re up, they&rsquo;re here.{" "}
-            {game.timer && game.away === "queue" ? "If your time runs out, the first of them still free is drafted for you." : "Nobody's drafted from here on their own."}
+            {game.timer && game.away === "queue" ? "If your time runs out, the first one here still free is picked for you." : `The ${sport ? "players" : show.words.people.toLowerCase()} you star are here when it’s your turn.`}
           </p>
           <div className="mt-2">
             {queue.map((id, i) => {
@@ -1076,7 +1082,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 </div>
               );
             })}
-            {!queue.length && <p className="px-4 py-4 text-muted-foreground">Nobody starred yet.</p>}
+            {!queue.length && <p className="type-row px-4 py-4 font-normal text-muted-foreground">Nobody starred yet</p>}
           </div>
         </div>
       )}
@@ -1099,7 +1105,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
           ) : (
             <>
               <span className="flex-1">
-                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
+                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "Your turn"}</small>
                 <b className="text-base">{view === "board" ? "Tap" : "Choose"} a {sport ? "player" : show.words.person.toLowerCase()}</b>
               </span>
               {/* On Picks or Queue there's nobody to tap: the way to them (the check). */}

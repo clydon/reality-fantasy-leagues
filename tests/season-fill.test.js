@@ -88,9 +88,9 @@ test("the call sheet's line says what's happening, in the show's words", () => {
   assert.equal(line({ step: "cast" }), "Finding the challengers");
   assert.equal(line({ step: "episodes", tiles: ["done", "done", "asking", "waiting"] }), "Catching up on Episode 3 of 4");
   assert.equal(line({ step: "episodes", tiles: ["asking", "asking", "asking"] }), "Looking up what happened in 3 episodes");
-  assert.equal(line({ step: "episodes", tiles: ["done", "half", "half"] }), "Results: 1 of 3 episodes in");
+  assert.equal(line({ step: "episodes", tiles: ["done", "half", "half"] }), "1 of 3 episodes in, the rest on the way");
   assert.equal(line({ step: "episodes", tiles: ["done", "none", "waiting"] }), "2 of 3 episodes in");
-  assert.equal(line({ step: "cast", away: true }), "Waiting for our bot to come back");
+  assert.equal(line({ step: "cast", away: true }), "On hold for now. It carries on by itself.");
   assert.equal(line({ status: "stuck" }), "Stopped partway. Try again.");
   assert.equal(line({ status: "done" }), "All set");
   assert.equal(line({ status: "done", tiles: ["done", "none"] }), "All set", "a sport's older game nobody wrote up: nothing more is coming");

@@ -3,9 +3,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
-import { airTime, calm, dayDiff, justAired, ticks } from "../clock";
-import { openEpisodeAsk } from "./episode-ask";
-import { NoRecap } from "./episodes";
+import { airTime, calm, dayDiff, ticks } from "../clock";
+import { NoRecap, ResultsComing } from "./coming";
 import { AskAiSheet, checkFull } from "../backstage/ask-ai";
 import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteResult } from "../data";
 import { ordinal } from "../games";
@@ -16,11 +15,10 @@ import { useMe } from "../session";
 import { namesOf } from "../hub/sections";
 import { PlayIt } from "./games";
 import { Avatar, useNow } from "../ui/bars";
-import { useFinalWhen } from "../final-words";
-import { epName, type ShowWords } from "@/lib/game/show-words";
+import { epName } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { Block, Face, IconBox } from "./parts";
+import { Face, IconBox } from "./parts";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
 import { CatchUpSheet, CatchUpStrips } from "../couch/join-game";
@@ -360,32 +358,6 @@ function Following({ show }: { show: ShowData }) {
 
 // ---------- after an episode, before you've seen its results ----------
 
-/** The three stages of an episode's results, for the wait and early results. */
-function StageBar({ episode, stage, airAt, finalAt, words }: { episode: number; stage: "waiting" | "early" | "final"; airAt: string | null; finalAt: string | null; words: ShowWords }) {
-  // When the final results come (final-words.ts: 12:00 noon the day after it airs, in your own time).
-  const finalWhen = useFinalWhen(stage === "final" ? null : finalAt);
-  const steps: [typeof stage, string, string][] = [
-    ["waiting", "Aired", airAt ? (justAired(airAt) ? "Just now" : airTime(Date.parse(airAt))) : "It's out"],
-    ["early", "Early results", "Who went home"],
-    ["final", "Final results", finalWhen ?? "Every point"],
-  ];
-  const at = steps.findIndex((s) => s[0] === stage);
-  return (
-    <div data-stage-bar={stage} className="mt-3 rounded-[4px] p-3.5 outline-1 -outline-offset-1 outline-border">
-      <span className="type-caption block text-detail tracking-[0.04em] text-muted-foreground">{epName({ ...words, ep: words.episode }, episode, "tag")} results</span>
-      <div className="mt-2.5 grid grid-cols-3 gap-2">
-        {steps.map(([k, title, line], i) => (
-          <div key={k} aria-current={i === at ? "step" : undefined}>
-            <i className={`block h-1 rounded-[2px] ${i < at ? "bg-foreground/70" : i === at ? "bg-foreground" : "bg-secondary"}`} />
-            <b className={`mt-2 block text-row ${i <= at ? "" : "text-muted-foreground"}`}>{title}</b>
-            <small className="block text-xs leading-snug text-muted-foreground">{line}</small>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** An episode's results on their way, in Last time's place: waiting for them, early ones in (still to reveal), or the morning
  *  update's final scores after an early reveal. The reveal itself is the progress control's. */
 function AfterEpisode({ show }: { show: ShowData }) {
@@ -394,33 +366,13 @@ function AfterEpisode({ show }: { show: ShowData }) {
   if (!eps || !show.plays || show.upNext?.live) return null;
   if (eps.reveal?.stage === "early") {
     const r = eps.reveal;
-    return (
-      <Block title={epName(show.words, r.episode, "tag")} aside="Early results">
-        <StageBar episode={r.episode} stage="early" airAt={eps.episodes.find((e) => e.number === r.episode)?.airAt ?? null} finalAt={r.finalAt} words={show.words} />
-      </Block>
-    );
+    return <ResultsComing show={show} n={r.episode} stage="early" airAt={eps.episodes.find((e) => e.number === r.episode)?.airAt ?? null} finalAt={r.finalAt} ask={false} />;
   }
   if (eps.reveal) return null;
   // Partway through a season (one of the commonest people here), results on their way for an episode they're not up to yet are nobody's
   // news: it reads once it's the next one they'd watch, or they've seen it.
   if (eps.waiting && (eps.seenThrough ?? eps.waiting.episode) >= eps.waiting.episode - 1) {
-    return (
-      <Block title={epName(show.words, eps.waiting.episode, "tag")} aside={justAired(eps.waiting.airAt) ? "Just aired" : "Aired"}>
-        <div data-waiting={eps.waiting.episode} className="flex items-start gap-3 rounded-[4px] bg-card p-4">
-          <span className="mt-1 grid size-6 flex-none place-items-center rounded-full bg-foreground/10">
-            <i className="size-2.5 animate-pulse rounded-full bg-foreground/70" />
-          </span>
-          <span>
-            <b className="type-caption block text-[24px] leading-none">Waiting for results</b>
-            <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">They usually land by themselves a little after the episode. Anyone here can get them sooner.</small>
-          </span>
-        </div>
-        <Btn wide data-waiting-get={eps.waiting.episode} onClick={() => openEpisodeAsk(eps.waiting!.episode)} className="mt-2.5">
-          Get the results
-        </Btn>
-        <StageBar episode={eps.waiting.episode} stage="waiting" airAt={eps.waiting.airAt} finalAt={eps.waiting.finalAt ?? null} words={show.words} />
-      </Block>
-    );
+    return <ResultsComing show={show} n={eps.waiting.episode} stage="waiting" airAt={eps.waiting.airAt} finalAt={eps.waiting.finalAt ?? null} ask />;
   }
   if (eps.final) {
     const n = eps.final.episode;

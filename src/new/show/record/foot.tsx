@@ -1,10 +1,10 @@
 "use client";
 
-// Under an episode's page: what else today's episode page held, a row each (docs/PLAN-episodes-tab.md, part 0). What happened in words, your
-// games that night, the waiver week it opened, its corrections, and the reveal again. (Its GIFs and what was said on it: talk.tsx.) A row with nothing in it
+// Under an episode's page: what else today's episode page held, a row each (docs/PLAN-episodes-tab.md, part 0). (What happened in words is under
+// the episode's title: what-happened.tsx.) Your games that night, the waiver week it opened, its corrections, and the reveal again. (Its GIFs and what was said on it: talk.tsx.) A row with nothing in it
 // isn't there.
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
-import { ChevronRight, FileText, Gamepad2, History, Play, RotateCcw } from "lucide-react";
+import { ChevronRight, Gamepad2, History, Play, RotateCcw } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { useCouchMoments, useEpisodeResults, useSeasonWaivers, useShowChange } from "../../data";
 import { paths } from "../../routes";
@@ -15,9 +15,8 @@ import { BingoResults } from "../bingo";
 import { CallResults } from "../calls";
 import { CouchMomentsCard } from "../couch-moments";
 import { openEpisodeAsk } from "../episode-ask";
-import { GameLine, NoRecap } from "../episodes";
+import { GameLine } from "../episodes";
 import { SheetResultRow } from "../questions";
-import { writeUpOf } from "../tonight/words";
 import { showLabel, type GifTarget } from "../react";
 import { useOpenReveal } from "../reveal";
 import { ShowChangeCard } from "../show-change";
@@ -73,7 +72,7 @@ function useReached(beside: boolean, now: boolean) {
 function FootHeld({ ref }: { ref?: Ref<HTMLDivElement> }) {
   return (
     <div ref={ref} data-foot-held aria-hidden className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
-      {[84, 52, 52].map((h, i) => (
+      {[52, 52].map((h, i) => (
         <div key={i} className="flex items-center gap-3 border-b border-border last:border-b-0" style={{ height: h }}>
           <span className="size-5 flex-none rounded-[2px] bg-secondary" />
           <span className="h-3 w-36 rounded-[2px] bg-secondary" />
@@ -88,7 +87,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
   const couchId = show.couch?.id ?? null;
   const n = e.number;
   const openReveal = useOpenReveal();
-  const [open, setOpen] = useState<"story" | "games" | null>(null);
+  const [open, setOpen] = useState(false);
   const ro = !!show.readOnly;
   // One you've swiped on from stays drawn beside the next, and asks for nothing more.
   const here = useOnScreen();
@@ -121,8 +120,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
     const k = c.ruling || c.hereOnly || !c.batch ? c.decisionId : c.batch;
     saves.set(k, [...(saves.get(k) ?? []), c]);
   }
-  if (waiting || (!had && !calls.asked)) return <FootHeld />;
-  const story = e.summary ? writeUpOf(e, (e.out ?? []).map((c) => c.name), "").sentence ?? e.summary : ro ? "No recap yet" : "No recap yet. Anyone here can get one";
+  if (waiting || moves.isLoading || (!had && !calls.asked)) return <FootHeld />;
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
@@ -133,12 +131,17 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name}${seasonTail(show.header)}`} />
         </div>
       )}
+      {/* The one thing here with a time on it comes first. */}
+      {weeks.length > 0 && (
+        <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
+          {weeks.map(({ w, r }) => (
+            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} plain />
+          ))}
+        </section>
+      )}
       <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
-        <FootRow icon={FileText} data-foot-story small={story} onClick={() => (e.summary || ro ? setOpen("story") : openEpisodeAsk(n))}>
-          What happened
-        </FootRow>
         {plays && (
-          <FootRow icon={Gamepad2} data-foot-games onClick={() => setOpen("games")}>
+          <FootRow icon={Gamepad2} data-foot-games onClick={() => setOpen(true)}>
             Your games that night
           </FootRow>
         )}
@@ -157,13 +160,6 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           </FootRow>
         )}
       </section>
-      {weeks.length > 0 && (
-        <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
-          {weeks.map(({ w, r }) => (
-            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} plain />
-          ))}
-        </section>
-      )}
       {/* Once all that's over it is in, so it never moves under a thumb either. */}
       {!moves.isLoading && <Neighbours n={n} last={last} />}
       {changes && (
@@ -176,24 +172,8 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           </div>
         </Sheet>
       )}
-      {open === "story" && (
-        <Sheet open onOpenChange={(o) => !o && setOpen(null)} title="What happened" subtitle={`Episode ${n}`}>
-          <div data-episode-story className="pb-2">
-            {e.summary ? (
-              <>
-                {e.headline && <b className="type-head block leading-snug">{e.headline}</b>}
-                <p className="type-body mt-2 leading-[1.5] text-foreground/90">{e.summary}</p>
-              </>
-            ) : ro ? (
-              <p className="type-row text-muted-foreground">No recap yet</p>
-            ) : (
-              <NoRecap n={n} inCard />
-            )}
-          </div>
-        </Sheet>
-      )}
-      {open === "games" && (
-        <Sheet open onOpenChange={(o) => !o && setOpen(null)} title="Your games" subtitle={`Episode ${n}`}>
+      {open && (
+        <Sheet open onOpenChange={(o) => !o && setOpen(false)} title="Your games" subtitle={`Episode ${n}`}>
           <div data-episode-games className="pb-2 [&>a:first-child]:border-t-0">
             {lines.map((l) => (
               <GameLine key={`${l.leagueId}-${l.gameType}`} l={l} href={paths.game(seasonId, l.leagueId, n)} />

@@ -38,8 +38,8 @@ export type CouchSheet =
   | { kind: "handOn"; couchId: string }
   /** Someone on the couch: what they watch and how far they are (person-sheet.tsx). `back`: the sheet it was opened from. */
   | { kind: "person"; couchId: string; userId: string; back?: { kind: "details"; couchId: string } | { kind: "where"; couchId: string; seasonId: string } }
-  /** Where everyone is on a show (where-sheet.tsx): Tonight's header line of numbered faces opens it. */
-  | { kind: "where"; couchId: string; seasonId: string };
+  /** Where everyone is on a show (where-sheet.tsx): Tonight's line about the couch opens it, with the page's own way to a reveal. */
+  | { kind: "where"; couchId: string; seasonId: string; openReveal?: (n: number, o?: { through?: number }) => void };
 
 // The open sheet, and how many times each kind has opened: a sheet is keyed by its count, so each opening starts fresh
 // (and a closing one keeps its key until it's gone).
@@ -113,7 +113,7 @@ export function CouchSheets() {
         }
         onOpenChange={close}
       />
-      <WhereSheet couchId={sheet?.kind === "where" ? sheet.couchId : null} seasonId={sheet?.kind === "where" ? sheet.seasonId : null} onOpenChange={close} />
+      <WhereSheet couchId={sheet?.kind === "where" ? sheet.couchId : null} seasonId={sheet?.kind === "where" ? sheet.seasonId : null} openReveal={sheet?.kind === "where" ? sheet.openReveal : undefined} onOpenChange={close} />
     </>
   );
 }

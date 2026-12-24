@@ -1,5 +1,6 @@
 import { fold } from "@/lib/game/formats/cast-listed.js";
 import { listed, partName, sum, voteWords } from "@/new/show/record/moments";
+import { plainStat, saysLess } from "./plain";
 
 // Every stat of a season (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md), worked out of one read of it
 // (server/every-stat.ts): what someone has on a night (a cell), what that adds up to, who leads it and where anyone stands. The list is what
@@ -142,6 +143,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The rulebook's sentence as a person says it over a season, its part by the name people use ("Tribe won the Immunity challenge": "Tribe won
  *  Immunity"). `part`: the part's own whole name. */
 export function sayStat(label: string, part = ""): string {
+  return plainStat(sayPartIn(label, part));
+}
+function sayPartIn(label: string, part: string): string {
   const said = label
     .replace(/^received votes at .+ and survived$/i, "Got votes and stayed")
     .replace(/^zero votes at .+$/i, "Nights with no votes")
@@ -209,7 +213,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       return {
         key: s.key,
         label: s.label,
-        ...(s.secret ? { def: "Told once someone has left", secret: true } : four && p.vote ? sayVote(four, s.key) : {}),
+        ...(s.secret ? { def: "Told once someone has left", secret: true } : four && p.vote ? sayVote(four, s.key) : saysLess(s.label, s.full) && !s.full.toLowerCase().includes(p.full.toLowerCase()) ? { def: s.full } : {}),
         short: s.short,
         part: p.label,
         unit: many ? "count" : "once",
