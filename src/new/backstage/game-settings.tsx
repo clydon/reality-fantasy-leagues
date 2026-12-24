@@ -38,13 +38,13 @@ export function useGameSettingsPage() {
 const joinWords = { open: "Anyone here", ask: "They ask first", locked: "Nobody new" } as const;
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
-/** What a game's waiting on, for its row in the list: when it locks, that it's locked, or how far it runs. */
+/** What a game's waiting on, for its row in the list: when its moves are due, that they're in, or how far it runs. */
 function waitsOn(g: GameSettings, word: string): string {
   if (g.span.over) return "Over";
   if (g.span.from === null) return `Starts with ${g.span.phase?.name ?? "its phase"}`;
   if (!g.lock) return g.draftStarted || !g.team ? "Running" : "Not drafted yet";
   const at = g.lock.airsAt ? lockTime(Date.parse(g.lock.airsAt)) : null;
-  return g.lock.closed ? `${word} ${g.lock.episode} locked` : at ? `Locks ${at}` : "Open";
+  return g.lock.closed ? `${word} ${g.lock.episode} is in` : at ? `Due ${at}` : "Open";
 }
 
 // ---------- the list ----------
@@ -256,7 +256,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         {sport ? (
           <SettingLine id="pace" icon={Timer} label="Moves are due" value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you’ve caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} />
         ) : (
-          <SettingLine {...row("pace")} icon={Timer} label="Moves are due" value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" ? undefined : "Everybody on the same episode"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
+          <SettingLine {...row("pace")} icon={Timer} label="Moves are due" value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" ? undefined : "You all play it together"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
             <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
           </SettingLine>
         )}
@@ -275,7 +275,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
                   waits
                   title={L.kickoff ? `Hide lineups until ${startWord(league)}` : "Hide lineups until it starts"}
                   line="Others see that you’ve set yours, not who’s in it"
-                  onChange={(to) => write(g, { set: { hideStartersUntilLock: to }, text: `${g.name}: ${to ? "lineups hidden until it starts" : "lineups shown as they're set"}` }, to ? "Saved: lineups hidden until it starts" : "Saved: lineups shown as they’re set")}
+                  onChange={(to) => write(g, { set: { hideStartersUntilLock: to }, text: to ? "Lineups hidden until it starts" : "Lineups shown as they're set" }, to ? "Saved: lineups hidden until it starts" : "Saved: lineups shown as they’re set")}
                 />
               </div>
             )}

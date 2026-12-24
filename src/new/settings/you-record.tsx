@@ -42,9 +42,10 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const y = hub.you;
   const done = hub.games.filter((g) => g.ended && g.rank);
   const on = hub.games.filter((g) => !g.ended);
-  // By season, in the order the couch's games come (newest first).
-  const seasons = [...new Set(done.map((g) => g.label))].map((label) => ({ label, games: done.filter((g) => g.label === label) }));
   const played = hub.played ?? [];
+  // By season, the newest first, as the couch's own games are (couch-standings.ts playedOf); one that isn't among those (played alone, together) after them.
+  const at = (label: string) => ((i) => (i < 0 ? played.length : i))(played.findIndex((g) => g.label === label));
+  const seasons = [...new Set(done.map((g) => g.label))].sort((a, b) => at(a) - at(b)).map((label) => ({ label, games: done.filter((g) => g.label === label) }));
   const wins = winsOf(played, (hub.rankings?.all ?? []).map((r) => ({ userId: r.userId, name: r.name })));
   const mine = wins.find((w) => w.userId === me);
   const best = wins.filter((w) => w.place === 1 && w.won > 0);

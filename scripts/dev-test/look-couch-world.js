@@ -202,7 +202,7 @@ async function changes(pool) {
   const at = `/api/seasons/${w.seasonId}/backstage`;
   await pool.query("DELETE FROM league_changes WHERE league_id = ANY($1::uuid[]) AND kind <> 'settings'", [Object.values(w.leagues)]);
   if (w.users.riley) ok(await alex.call("PUT", `${at}/members/${encodeURIComponent(w.users.riley)}?couch=${w.couchId}`, { role: "admin", leagueIds: [w.leagues.W3] }), "riley helps");
-  ok(await alex.call("PATCH", `${at}/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { hideStartersUntilLock: true }, text: "Lineup League: lineups hidden until it starts" }), "lineups hidden");
+  ok(await alex.call("PATCH", `${at}/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { hideStartersUntilLock: true }, text: "Lineups hidden until it starts" }), "lineups hidden");
   await pool.query("UPDATE league_changes SET created_at = created_at - interval '3 days' WHERE league_id = $1 AND kind = 'role'", [w.leagues.W3]);
   // As recordChange keeps them (change-log.ts): nobody's, over every game here, too late to undo.
   for (const [kind, text, ago] of [["results.full", "Episode 5's results came in on their own (21)", 27 * 60], ["results.quick", "Who went home in Episode 5 came in on its own", 28 * 60]]) {
