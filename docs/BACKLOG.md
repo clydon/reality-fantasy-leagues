@@ -3291,8 +3291,8 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
 server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build, in six slices. 1 is written on `talk-round` (one reader, `src/lib/server/said.ts`), to be checked on a server and released; 2 is next: 0510 and every line knowing its place, the episode's page, the one Chat, answering, the notes. [L]
-- **851** (slice 3) What's said in a show's watch along is shown nowhere else (`watch_reactions`): not in Chat, on the episode's page, on Home or in the bell. True today whichever way is picked. If the build is far off, one row on the
+- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be checked on a server and released; 3 is next: the episode's page, then the one Chat, answering, the notes. [L]
+- **851** (slice 3) What's said in a show's watch along is shown nowhere else: not in Chat, on the episode's page, on Home or in the bell. True today whichever way is picked. If the build is far off, one row on the
   episode's page ("What you said") would let it out. [S]
 - **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
 - **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]

@@ -1,7 +1,8 @@
 # Plan: talk as one conversation
 
-> **Status (2026-12-23, evening): slice 1 is written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Its door check passes with no server; **types, eslint, the
-> unit set and the browser checks are still to run** (the machine was the basketball's until 10:30 PM). BACKLOG 850 to 859, migration **0510**. Slice 2 is next.
+> **Status (2026-12-23, evening): slices 1 and 2 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Their checks that need no server pass; **types, eslint, the
+> unit set and the browser checks are still to run** (the machine was the basketball's until 10:30 PM), and slice 2 still wants the late-line fix joined in (2d7bbeb20: `nightLines` takes its `heard` already). BACKLOG 850 to 859, migration
+> **0510**. Slice 3 is next, and is the first anybody sees.
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
 
@@ -52,6 +53,8 @@ the watch along, an emoji, an answer) asks it. (`src/lib/talk.ts` is the watch a
 
 ## The columns (0510, additive, safe to run twice)
 
+As drawn; what was built differs where slice 2's entry says so.
+
 ```sql
 ALTER TABLE chat_messages
   ADD COLUMN IF NOT EXISTS episode int CHECK (episode >= 0),              -- 0: said to everybody, waits for nobody
@@ -93,9 +96,29 @@ What it does beyond the list above, and what was decided:
 - **Words** (impeccable clarify): "Riley and Casey talked after Ep 6 aired", "It opens when you've seen it"; "Riley talked about Zetas at Omegas", "Since it started"; Home's "Riley said something" for one thing or ten; Watch from says who, not how many lines.
 - **What it costs** is in HOSTING.md, by `scripts/dev-test/said-cost.js`.
 
-**2. Every line knows its place.** (`nightLines` in said.ts already takes `heard`, the late-line fix's; `lineOf` there is where a row's episode, minute and `said_in` come in.) 0510; `writeLine(db, line)` in `src/lib/server/said-write.ts`, the only insert, used by `sayAt`, `postCouchChat` and `postRoom`; the watch along reading and writing `chat_messages`; the 13 and the 42 filled in.
+**2. Every line knows its place. Written.** 0510; `writeLine(db, line)` in `src/lib/server/said-write.ts`, the only insert, used by `sayAt`, `postCouchChat` and `postRoom`; the watch along reading and writing `chat_messages`; the 13 and the 42 filled in.
 **Chat leaves out `said_in` watch and note until slice 4,** or they'd turn up there by date with nothing said about what they're on. Nothing on a screen changes.
-*Whole when* `check-watch-along`, `check-late-line.js`, `check-talk.js` and `check-here.js` pass on the new table and a copy of production has every count it had (points, accolades, badges, visits).
+*Whole when* `check-new-watch-along.js`, `check-late-line.js`, `check-talk.js` and `check-here.js` pass on the new table (**to run**) and a copy of production has every count it had (points, accolades, badges, visits: **it does**).
+
+What was built, and decided:
+
+- **The proof on production's own** (`check-said-same.js`, a throwaway copy of December 22's backup): 1,381 answers asked of the code before and of this, compared whole: Chat, its badge, Tonight's card and the watch along for everybody on a couch
+  at every episode they could be on, Home, the couch, profiles, the desk's visits, a league's Chat. All the same. `check-line-places.js` holds the migration to the app (its air times, 42 old lines, 13 copied) and runs it twice.
+- **A line in a show's Chat is on the last episode out when it's typed,** which is just what its airtime lock said. On a season at its own pace, on how far its writer had seen; if they hide where they are, the last one out. A question asked from Home
+  about an episode is *on* it, known (`said_in` episode), so slice 3 shows it there.
+- **`author_seen` stays empty on a line in a show's Chat that goes by airtime.** The table above says every line; but Home, the push and the held row word themselves by it ("from further along"), and the old readers hold such a line by its airtime
+  anyway. Lines *on* an episode always carry it.
+- **An old line with its writer's mark** is on that episode, never past the last one out: the last one out alone would have closed lines that are open today.
+- **An account deleted** takes what it said watching alone with it (`deleteAccount`); a line on a couch keeps its writer's name.
+- **Taken back, a line goes from both tables,** or the copy run again would bring it back.
+- **The night's index starts with the season** (season, episode, couch, minute), so a person's own lines on an episode are counted by it too.
+- **Two checks in the database** beside the drawing's: a line in a watch along has a minute, and a line that says where it was typed says its episode (a sport's goes by its game). A mistake of ours is refused as it's written, not lost to everybody but
+  its writer.
+- **The quick reactions** are refused now: no screen has sent one since the split. The old ones still count, from their own table.
+- **A backup from before 0510** has its lines filled in as it's restored (`backup-common.js` REFILLS). A `--group` backup takes lines said alone and lines on no show.
+
+**For the release:** 0510 and its code go up together. **Between the migration and the switch** (a minute) the code before shows the 13 watch along lines in Chat, by their date; and so it would if this release were put back: to people who've seen that episode,
+a private watcher's too. A line said in a watch along in that minute stays in the old table: **slice 3's migration runs 0510's last statement again, for rows since 0510 was applied** (`schema_migrations.applied_at`, less a few minutes).
 
 **3. The episode, with what you said.** The first thing anybody sees. The episode's page tells the night with the talk in it, "How was it?" at its end holding the GIFs, and one box. "Talk about Episode N" goes. Tonight's "on the couch" becomes the one card (the structure audit
 leaves that slot for it).
@@ -131,7 +154,7 @@ Their yes, 2026-12-23, to who writes what for a line:
 - **An answer to a line not sent yet** (slice 5, after their slice 3): the phone sends the key, the server finds it in `sent_lines` for that same person. If the line was taken back meanwhile, the answer goes in as a line of its own at its own
   minute, never lost.
 - Nobody uses the "N messages wait further on" count but the words themselves.
-- Also reading `watch_reactions`: `sayAt`'s own limits, `couchCount` and `saidNext` (watch-along.ts), couch-hub.ts, couch-points.ts, desk-visits.ts, profile.ts. The night's ask needs nothing: 0479's trigger already fires for a chat row with a season and a couch.
+- Since slice 2 only the counts read `watch_reactions`, for its quick reactions. The night's ask needs nothing: 0479's trigger already fires for a chat row with a season and a couch.
 
 ## The check that tries to get past it
 
@@ -145,6 +168,7 @@ door is asked and the whole answer searched for any of those words, for a count,
 - the episode's page and every read under it; the GIFs; the polls
 - the push, for "Skip possible spoilers" and for "Every message"; the bell
 - a league's chat holding the scores, and behind on your own clock
+- a line of every `said_in`, typed long before the episode aired; one on the episode after; one said to everybody, which is there; and what each way of saying something writes
 - asked again after the one behind marks it seen, then **unmarks** it: gone again
 - the row for a held night the same to the letter with one line in it and with fifty, a GIF among them
 
