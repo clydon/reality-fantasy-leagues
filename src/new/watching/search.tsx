@@ -26,9 +26,11 @@ const DAYS: Record<string, string> = { Mon: "Mondays", Tue: "Tuesdays", Wed: "We
 
 const country = (code: string | null) => (code && code !== "US" ? (code === "GB" ? "UK" : code) : null);
 
-/** "Season 51 · Wednesdays", "Season 9 · Coming up", "Finished · ZT Two · UK" (a listing's network told apart; a show with one season says no season). */
-export function seasonLine(s: CatalogSeason, more: boolean) {
-  return [more ? s.season : null, whenLine(s), s.network, country(s.country)].filter(Boolean).join(" · ");
+/** Under a season's own name: what it's called where the name has only its number ("Cutthroat"), when it's on, and where ("Finished · ZT Two · UK": a
+ *  listing's network told apart). */
+export function seasonLine(s: CatalogSeason) {
+  const called = /^Season \d+$/.test(s.season) || s.label.includes(s.season) ? null : s.season;
+  return [called, whenLine(s), s.network, country(s.country)].filter(Boolean).join(" · ");
 }
 /** When it's on: all a card says under a name that has the season in it. */
 export const whenLine = (s: CatalogSeason) =>
@@ -98,7 +100,10 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
           ? [seasonsLine(f, mine, who), ...(twin ? where : [])].filter(Boolean).join(" · ")
           : who.length && !mine.has(s.seasonId)
             ? [watchedBy(who), ...where].filter(Boolean).join(" · ")
-            : seasonLine(s, f.more),
+            : // First run takes the row's season as it is, so the row says how to get another.
+              !picks && f.more && !f.named
+              ? `${whenLine(s)} · or type another season’s number`
+              : seasonLine(s),
         art: s.artUrl,
         position: s.artPosition,
         // On your list with nothing else to add; a show with other seasons still has those.
@@ -110,7 +115,7 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
       rows.push({ kind: "listing", key: `tv:${h.tvmazeId}`, hit: h, title: h.name, sub: listingLine(h), art: h.thumb, position: "center", state: known(h, catalog) ? "season" : "new" });
     }
     const key = nameKey(q);
-    const exact = rows.some((r) => nameKey(r.kind === "season" ? r.season.show : r.hit.name) === key);
+    const exact = rows.some((r) => (r.kind === "season" ? [r.season.show, r.season.label] : [r.hit.name]).some((n) => nameKey(n) === key));
     return { rows, exact, loading: (asked !== q || listings.isFetching) && t.length >= 2, unavailable: !!listings.data?.unavailable };
   }, [t, q, asked, catalog, mine, watchers, picks, listings.data, listings.isFetching]);
 }
@@ -154,17 +159,6 @@ export function SearchRows({ rows, onPick, picked, ringed }: { rows: SearchRow[]
         </button>
       ))}
     </div>
-  );
-}
-
-/** First run takes the season a row names, with nowhere to pick another: how to get one, once, where a show found has others. */
-export function OtherSeasons({ rows }: { rows: SearchRow[] }) {
-  const r = rows.find((x) => x.kind === "season" && x.more);
-  if (!r || r.kind !== "season" || !r.season.seasonNumber) return null;
-  return (
-    <p data-other-seasons className="mt-3 text-detail text-muted-foreground">
-      Another season? Type its number too: “{r.season.show} {Math.max(1, r.season.seasonNumber - 1)}”.
-    </p>
   );
 }
 

@@ -492,7 +492,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
           ? `Add ${step.name}?`
           : step.kind === "league"
               ? step.leagueName
-              : "How far are you?";
+              : // On your list already, or not begun: which one is all there is to ask.
+                step.kind === "season" && !practice && (mine.has(step.s.seasonId) || step.s.aired === 0)
+                ? "Which season?"
+                : "How far are you?";
   const subtitle = !step
     ? practice
       ? "Everything on TV. Playing is optional."

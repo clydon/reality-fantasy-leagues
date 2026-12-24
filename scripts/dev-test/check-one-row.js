@@ -4,8 +4,8 @@
 //
 //   node scripts/dev-test/check-one-row.js --db=restore_<name> --shots=<a folder outside the repo> [--port=3158] [--w=390] [--h=844]
 //
-// Runs on a restore_ copy with the back seasons in it (scripts/library.js try <name> --go --db=...), as two people of its own (zt_onerow_new, who follows
-// nothing, and zt_onerow_has, on the season that's on). The pages are this checkout's source (page-here.js): no build, no dev server. The TV listings are
+// Runs on a restore_ copy with the back seasons in it (scripts/library.js try <name> --go --db=...), as two people of its own (zt_onerow_new, new
+// to Survivor, and zt_onerow_has, on the season that's on). The pages are this checkout's source (page-here.js): no build, no dev server. The TV listings are
 // asked for real. What it adds it takes out. One browser at a time: run it through the turn queue.
 const crypto = require("crypto");
 const fs = require("fs");
@@ -38,6 +38,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
   await down();
   const seasonOf = async (slug, n) => (await q("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", [slug, n]))[0]?.id;
   const on = await seasonOf("survivor", 51);
+  const other = await seasonOf("the-challenge", 42);
   let app, b;
   try {
     const cookies = {};
@@ -48,6 +49,8 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
       cookies[id] = encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`);
     }
     await q("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ('zt_onerow_has', $1, 3)", [on]);
+    // Somebody with nothing at all has no Add a show: Home sends them to first run, which is the last part here. This one has another show.
+    await q("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ('zt_onerow_new', $1, 1)", [other]);
     app = await require("./page-here").serve({ port: PORT, db: DB });
     const { open } = require("./browser");
     b = await open({ width: W, height: H });
@@ -65,7 +68,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     };
     const find = async (words) => {
       await page.goto(`${process.env.BASE}/home`, { waitUntil: "domcontentloaded" });
-      await page.locator("[data-add-show-poster], [data-add-a-show]").first().click({ timeout: 40000 });
+      await page.locator("[data-add-show-poster]").first().click({ timeout: 40000 });
       await sheet.locator("[data-add-input]").fill(words);
       await sheet.locator("[data-hit]").first().waitFor({ timeout: 20000 });
       await quiet(700, 20000).catch(() => undefined);
@@ -88,7 +91,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     say((await picker.inputValue()) === "51" && (await box("[data-where-season]")) < (await box("[data-where]")), "a tap asks which season first, on the one that's on now");
     const options = await picker.locator("option").allInnerTexts();
     say(options.length >= 51 && options.filter((o) => !/ · (\d{4}|On now|Coming)/.test(o)).length === 0, `all ${options.length} of them, each with its year: ${options.find((o) => /^Season 20\b/.test(o))}`);
-    const what = () => sheet.locator("[data-where-look-up]").innerText();
+    const what = () => sheet.locator("[data-setting='where-look-up']").innerText();
     const before = await what();
     await picker.selectOption("20");
     await page.waitForFunction(() => /20$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 20000 });
@@ -102,16 +105,16 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     // And back to one that hasn't started: asked, never added behind the picker.
     await picker.selectOption("52");
     await page.waitForFunction(() => /52$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 30000 });
-    say((await sheet.locator("[data-where-look-up]").count()) === 0 && !(await q("SELECT 1 FROM show_follows WHERE user_id = 'zt_onerow_new'")).length, "one that hasn't started says so, and nothing's added by looking");
+    say((await sheet.locator("[data-setting='where-look-up']").count()) === 0 && !(await q("SELECT 1 FROM show_follows WHERE user_id = 'zt_onerow_new' AND season_id <> $1", [other])).length, "one that hasn't started says so, and nothing's added by looking");
     await picker.selectOption("20");
     await page.waitForFunction(() => /20$/.test(document.querySelector("[data-add-show] [data-where]")?.getAttribute("data-where") ?? ""), null, { timeout: 20000 });
     await sheet.locator("[data-where-save]").click();
-    for (let i = 0; i < 40 && !(await q("SELECT 1 FROM show_follows WHERE user_id = 'zt_onerow_new'")).length; i++) await page.waitForTimeout(250);
-    say((await q("SELECT season_id FROM show_follows WHERE user_id = 'zt_onerow_new'"))[0]?.season_id === (await seasonOf("survivor", 20)), "Season 20 is what's on their list");
+    for (let i = 0; i < 40 && !(await q("SELECT 1 FROM show_follows WHERE user_id = 'zt_onerow_new' AND season_id <> $1", [other])).length; i++) await page.waitForTimeout(250);
+    say((await q("SELECT season_id FROM show_follows WHERE user_id = 'zt_onerow_new' AND season_id <> $1", [other]))[0]?.season_id === (await seasonOf("survivor", 20)), "Season 20 is what's on their list");
 
     rows = await find("Survivor 12");
     await shot("4-survivor-12");
-    say(rows[0].title === "Survivor 12" && /^Season 12 · Finished/.test(rows[0].sub) && rows.filter((r) => r.kind === "season").length === 1, `a season by its number: ${rows[0].title} (${rows[0].sub})`);
+    say(rows[0].title === "Survivor 12" && /^Finished · CBS$/.test(rows[0].sub) && rows.filter((r) => r.kind === "season").length === 1 && !(await sheet.locator("[data-add-new]").count()), `a season by its number: ${rows[0].title} (${rows[0].sub})`);
     await sheet.locator("[data-hit]").first().click();
     await picker.waitFor({ timeout: 20000 });
     say((await picker.inputValue()) === "12", "and the picker is on that one");
@@ -123,7 +126,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     await sheet.locator("[data-hit]").first().click();
     await picker.waitFor({ timeout: 20000 });
     await shot("6-coming-up-asked");
-    say((await q("SELECT count(*)::int AS n FROM show_follows WHERE user_id = 'zt_onerow_new'"))[0].n === 1, "asks which, and adds nothing by itself");
+    say((await q("SELECT count(*)::int AS n FROM show_follows WHERE user_id = 'zt_onerow_new'"))[0].n === 2, "asks which, and adds nothing by itself");
 
     // A show with one season.
     const one = (await q("SELECT s.name FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE s.kind IS DISTINCT FROM 'sport' AND s.tvmaze_id IS NOT NULL GROUP BY s.id, s.name HAVING count(*) = 1 AND max(ss.season_number) = 1 ORDER BY s.name LIMIT 1"))[0]?.name.replace(/\s*\([^)]*\)\s*$/, "");
@@ -155,7 +158,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     await quiet(700, 20000).catch(() => undefined);
     await shot("10-first-run");
     const first = await page.locator("[role=dialog] [data-hit]").first().innerText();
-    say(/^Survivor 51/.test(first) && /Type its number too: “Survivor 50”/.test(await page.locator("[data-other-seasons]").innerText()), `first run names the season it takes, and says how to get another: ${first.replace(/\n/g, " / ")}`);
+    say(/^Survivor 51\n.+ · or type another season’s number$/.test(first), `first run names the season it takes, and says how to get another: ${first.replace(/\n/g, " / ")}`);
   } catch (e) {
     bad++;
     console.log("FAIL ", e.message.split("\n").slice(0, 3).join(" "));

@@ -200,12 +200,14 @@ export const PickerPlate = () => <span aria-hidden data-where-picking className=
 
 /** Which season: the phone's own picker (a select), each season as seasonChoiceLine says it, latest first. */
 function SeasonPicker({ pick }: { pick: SeasonPick }) {
+  const on = pick.seasons.find((c) => c.number === pick.number);
   return (
     <label
       data-where-season={pick.number}
       className="mb-4 flex min-h-12 items-center gap-2.5 rounded-[4px] bg-background px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-chyron"
     >
-      <span className="flex-none text-body-small font-semibold">Season</span>
+      {/* ("Season 51: The Open Era" says it already; "New Blood" doesn't.) */}
+      {on && !/^Season /.test(seasonChoiceLine(on)) && <span className="flex-none text-body-small font-semibold">Season</span>}
       <select
         data-where-season-pick
         aria-label="Which season"

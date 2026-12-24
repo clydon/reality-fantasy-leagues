@@ -248,7 +248,7 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     await p.locator("[data-search-shows]").click();
     await dialog(p).locator("[data-search-input]").fill("way in");
     await dialog(p).locator("[data-hit-season='ZT Way In 7']").waitFor();
-    check((await dialog(p).locator("[data-hit]").count()) === 1 && (await dialog(p).locator("[data-other-seasons]").count()) === 1, "search finds the show once, on the season that's on, and says how to get another");
+    check((await dialog(p).locator("[data-hit]").count()) === 1 && /or type another season’s number/.test(await dialog(p).locator("[data-hit]").first().innerText()), "search finds the show once, on the season that's on, and says how to get another");
     await dialog(p).locator("[data-search-input]").fill("Not A Real Show Zz");
     await dialog(p).locator("[data-add-new]").waitFor();
     check((await dialog(p).locator("[data-hit]").count()) === 0, "no match, here or in the listings: Add it as a new show (step 10)");
