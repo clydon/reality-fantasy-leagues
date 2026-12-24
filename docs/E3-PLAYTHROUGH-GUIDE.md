@@ -14,6 +14,13 @@ never happens again ... that was a huge time waste"). Run `plan` after a change:
 `run --again` on a run that has checkpoints refuses unless `--gate` (that final gate) or `--remake` (the making or the draft changed).
 A new case (a new `--waivers=` or base) is the only full season you play before its first look: play it once, then look.
 
+**No server, no build and little memory: a page from the source.** `node scripts/dev-test/page-here.js --db=<database> --port=<port>` puts up a
+checkout's own pages in under a minute (esbuild for the browser, the app's own routes run in the same process, about 400 MB), so a change is seen a minute
+after it's made; `--root=<another checkout>` draws what it was before. It works where `node_modules` is a link to another folder's, where Next mustn't run.
+Which pages: `ROUTES` in it, a line each. **What it can't show:** the server's own first paint (what stands before the page's script runs), the installed
+app's service worker and no signal, what a phone keeps between visits, what the edge caches, how long anything takes, or how big a page is. Those, and the
+last look before a release, are on a package.
+
 ## A playthrough design round
 
 The whole process for one game has a name (the user, 2026-12-11): a **playthrough design round**. In order:
