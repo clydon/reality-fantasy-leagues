@@ -656,7 +656,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
           <span className={`type-caption flex ${bare ? "max-w-full" : "max-w-[calc(100%+26px)]"} items-center gap-1 text-[19px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]`}>
             {won && !away && <Check className="size-4 flex-none stroke-[3.5]" aria-label="Won" />}
             <span className="min-w-0 flex-1">
-              <FitName px={19} least={13}>
+              <FitName px={19} least={bare ? 13 : 11}>
                 {s?.short ?? q.name}
               </FitName>
             </span>
