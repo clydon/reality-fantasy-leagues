@@ -22,7 +22,7 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
-import { useOpenTogether } from "../../show/watch-along";
+import { useOpenTogether } from "../../show/watch-open";
 import { useOpenSportLive } from "../../sports/live-open";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";

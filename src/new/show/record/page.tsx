@@ -36,7 +36,7 @@ import { rowReveal } from "../reveal-route";
 import type { Lab } from "../tonight/data";
 import { useTonightLab } from "../tonight/header";
 import { T } from "../tonight/motion";
-import { useOpenWatch } from "../watch-along";
+import { useOpenWatch } from "../watch-open";
 import { WatchOrSeen } from "../next-watch";
 import { stripState } from "../strip";
 import { Foot } from "./foot";

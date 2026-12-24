@@ -1,9 +1,7 @@
 "use client";
 
 import { called } from "@/lib/game/cast-name.js";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Lock, Pause, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
@@ -80,14 +78,11 @@ import {
   type LiveSeen,
   type ScoreIt,
 } from "../data";
-import { useNav } from "../nav";
 import { paths } from "../routes";
 import { useMe } from "../session";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
-import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
-import { SportLiveForEpisode } from "../sports/live-open";
 import { useNameCover, useRedditText } from "../ui/reddit-words";
 import { ChatCallLine, ChatNote, Seam, useStops, type CallLineStatus } from "../ui/live-chat";
 import { ShelfPanels, UNDER, useShelf, useShelfLayout } from "../ui/shelf";
@@ -104,7 +99,6 @@ import { useShowColour } from "../tune-in";
 import { colourField } from "../sports/team-field";
 import { Backdrop } from "./game-page-parts";
 import { Face } from "./parts";
-import { LookProvider, usePeopleLook } from "./people-look";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -132,7 +126,7 @@ import { openStartGame } from "../couch/start-game";
 import { openGif, showLabel } from "./react";
 import { useOpenReveal, useRevealAsk } from "./reveal";
 import { movedIn, moveWordOf, paceReveal, usePaceReveal } from "./pace-plate";
-import { SeenAlready, usePassedStart, useSeenAlready } from "./seen-already";
+import { SeenAlready, useSeenAlready } from "./seen-already";
 import { buzz } from "./buzz";
 
 // Watch along (docs/PLAN-new-design.md step 13 part 1; the mock's index.html openWatch and watching.js's wrap of it): the one name
@@ -155,26 +149,6 @@ import { buzz } from "./buzz";
 // results), the couch and Reddit's episode thread in one chat under the seam, held to your moment, and the chat bar at the bottom
 // with Score it at the thumb. The quick reactions and the room sheet went with it (text and GIFs carry the chat), and Bingo's door.
 
-/** Opening the watch along from inside the show space: your next episode, or `ep`; `make`, with Make a game open once you're
- *  watching (show calls: Tonight's and the Games tab's door; a call needs your point in the episode, which only the live view has). */
-export function useOpenWatch() {
-  const page = usePushedPage("watch", ["ep", "plan", "make"]);
-  return (ep?: number | null, opts: { make?: boolean } = {}) => page.showWith({ ...(ep ? { ep: String(ep) } : {}), ...(opts.make ? { make: "1" } : {}) });
-}
-
-/** Opening a planned night's watch along, together (step 13 part 3): over its show when you're in it, else the show with it open. */
-export function useOpenTogether() {
-  const page = usePushedPage("watch", ["ep", "plan", "make"]);
-  const pathname = usePathname();
-  const nav = useNav();
-  return (p: { seasonId: string; episode: number; id: string }) => {
-    if (pathname.startsWith(`/show/${p.seasonId}/`)) page.showWith({ ep: String(p.episode), plan: p.id });
-    else nav.push(paths.watch(p.seasonId, p.episode, p.id));
-  };
-}
-
-// From anywhere else (the hub): paths.watch, the show's Tonight with its watch along open.
-
 const isLine = (r: Reaction) => r.kind === "text" || r.kind === "gif" || r.kind === "note";
 /** A line of the chat as it's kept here: `fresh` once it arrived after the chat opened (it rises in). */
 type Line = Reaction & { fresh?: boolean };
@@ -186,50 +160,6 @@ const AGAIN_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
 
 // ---------- the layer ----------
-
-const noop = () => () => {};
-
-/** The watch along, over the show space while `?page=watch` (mounted in its frame). */
-export function WatchAlongPage({ show }: { show: ShowData }) {
-  const page = usePushedPage("watch", ["ep", "plan", "make"]);
-  const params = useSearchParams();
-  const asked = Number(params.get("ep")) || null;
-  const plan = (asked && params.get("plan")) || null;
-  const seasonId = show.header?.seasonId ?? null;
-  const couchId = show.couch?.id ?? null;
-  const card = useWatchCard(seasonId, couchId, page.open && !asked);
-  const mounted = useSyncExternalStore(noop, () => true, () => false);
-  const episode = asked ?? card.data?.episode ?? null;
-  // The couch's people each in a colour of their own here (the chat's names and faces), as the game page gives its seats: two whose
-  // ids land on one colour get two (PFD's check: Riley and Jordan were one green).
-  const look = usePeopleLook((show.couch?.members ?? []).map((m) => ({ id: m.userId, name: m.name })));
-  const passed = usePassedStart(seasonId, episode, page.open, page.close);
-  if (!mounted || !page.open || !show.header || passed) return null;
-  return createPortal(
-    episode && show.header.show.kind === "sport" ? (
-      // A sport's season: the game itself, live (docs/PLAN-live-view.md slice 1), not a clock beside the TV.
-      <SportLiveForEpisode seasonId={show.header.seasonId} episode={episode} onClose={page.close} />
-    ) : episode ? (
-      <LookProvider look={look}>
-        <WatchAlong key={`${seasonId}:${episode}:${plan ?? ""}`} show={show} episode={episode} planId={plan} make={params.get("make") === "1"} onClose={page.close} />
-      </LookProvider>
-    ) : (
-      <Layer>
-        <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          {card.isPending ? (
-            <div aria-busy className="h-40 w-full animate-pulse rounded-[4px] bg-card" />
-          ) : (
-            <>
-              <p className="text-row text-muted-foreground">Nothing to watch along here right now: you&rsquo;re caught up and nothing&rsquo;s next on the schedule.</p>
-              <Btn onClick={page.close}>Back</Btn>
-            </>
-          )}
-        </div>
-      </Layer>
-    ),
-    document.body
-  );
-}
 
 /** Where you'd got to. `clock` (since 2026-12-02): the clock itself, so coming back carries on as if you'd never left (running on
  *  through the time away, or paused where you paused it); `ad`, in an ad break; `lagMs`, how far behind live (Live TV); `runtimeMs`, for knowing it's over before it reads. */
@@ -288,7 +218,7 @@ const usePlace = (liveOff: number | null, airAt: number, runtimeMs: number, copy
 const WATCHING = { maxMs: Infinity };
 
 
-function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
+export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
   const header = show.header!;
   const seasonId = header.seasonId;
   // The show's own colour (sampled from its art, tune-in.tsx), a field from the head's leading edge as every tab's bar wears it.

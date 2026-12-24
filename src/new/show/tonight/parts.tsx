@@ -10,7 +10,7 @@ import { FitLine } from "../../ui/fit-line";
 import { ShowArt } from "../../ui/show-bar";
 import { useShowColour } from "../../tune-in";
 import { colourField } from "../../sports/team-field";
-import { useOpenWatch } from "../../show/watch-along";
+import { useOpenWatch } from "../../show/watch-open";
 import { useOpenReveal } from "../../show/reveal";
 import { openWhere, type ShowData } from "../../screens/show-space";
 import type { Lab } from "./data";

@@ -42,7 +42,7 @@ import { PoolPage } from "../show/solo";
 import { MakeGamePage } from "../show/make-game";
 import { GettingReadySheet, ReadyChip, ReadyLine, useFillSync } from "../show/getting-ready";
 import { openWatching, type WhereTarget } from "../watching/sheets";
-import { WatchAlongPage } from "../show/watch-along";
+import { WatchAlongPage } from "../show/watch-open";
 import { EpisodeAskHost } from "../show/episode-ask";
 import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";

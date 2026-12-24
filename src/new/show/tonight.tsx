@@ -36,7 +36,7 @@ import { PollRow } from "./polls";
 import { bingoEpisode as toBingo, BingoRow, openBingo, type BingoTarget } from "./bingo";
 import { RemindRow } from "./remind";
 import { SeenItCard } from "./seen-it";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { TonightNights } from "./whats-on";
 import { CouchGames, EpisodeExtras, JoinRows, latestSeen, YourNight } from "./night";
 import { PastChapter } from "./chapters";

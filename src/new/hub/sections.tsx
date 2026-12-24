@@ -39,7 +39,7 @@ import { lineupDueLine } from "@/lib/sports/lineup-words";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
-import { useOpenTogether } from "../show/watch-along";
+import { useOpenTogether } from "../show/watch-open";
 import { usePracticeShows } from "../tour/practice-shows";
 import { epName, showWords, type GameLabel } from "@/lib/game/show-words";
 import { moveCard } from "../show/moves";

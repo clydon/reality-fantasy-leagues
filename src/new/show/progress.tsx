@@ -15,7 +15,7 @@ import { useOpenReveal } from "./reveal";
 import { upNextEpisode } from "./up-next";
 import { WatchedSheet } from "./reveal-ask";
 import { useCatchingUp } from "./behind-ask";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { paceReveal, usePaceReveal } from "./pace-plate";
 import { stripState, WatchLockSheet } from "./strip";
 import { useWatchCard } from "../data";
