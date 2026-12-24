@@ -49,7 +49,7 @@ const SHOWS = {
   oz: {
     show: "the-traitors-2", season: 3, eps: 12, mid: 6, change: 10, finalists: 4, winners: 2, quiet: [], seed: 31,
     // (The rulebook has two ways to be banished, by what they turned out to be.)
-    fix: (d, role) => (d.kind === "elimination" && /^Banished/.test(d.method) ? { ...d, method: role.get(d.name) === "Traitor" ? "Banished as a Traitor" : "Banished as a Faithful" } : d),
+    fix: (d, role) => (d.kind === "elimination" && /^Banished/.test(d.method) ? { ...d, method: role.get(d.name) === "Traitor" ? "Banished as a Traitor" : "Banished as a Faithful" } : d.type === "selectedAsInitialTraitor" && role.get(d.name) !== "Traitor" ? null : d),
     never: ["votedToEndGame", "votedToBanishAgain", "intrudersArrived"], only: { selectedAsInitialTraitor: [1] },
   },
   race: { show: "the-amazing-race", season: 39, eps: 12, mid: 6, change: 9, finalists: 3, quiet: [3, 7], seed: 5, says: placed("pitStop"), never: ["driversSeatPickedFirst", "driversSeatNotPicked"] },
@@ -119,6 +119,17 @@ function writeUp(night, call, words) {
 /** Dancers nobody has heard of, one for everybody in a show of couples. */
 const PROS = ["Nadia Brook", "Theo Marsh", "Lena Duarte", "Marco Vance", "Ivy Calder", "Rafe Linden", "Suri Halden", "Cole Arden", "Mira Stone", "Felix Moran", "Tess Okoro", "Dario Quill", "Anya Frost", "Jonah Pike", "Carmen Vale", "Leo Hart", "Wren Abbot", "Milo Sand"];
 
+/** Several win a show with a secret side only once nobody of it is left: whoever still was at the end hands it to whoever was last voted out. */
+function oneSide(made, blocks, eps) {
+  const t = (blocks.twists ?? []).find((x) => x.type === "secretRole");
+  const still = t && made.decisions.find((d) => d.kind === "elimination" && d.ep === eps && made.role.get(d.name) === t.roles[0])?.name;
+  const out = still && made.decisions.filter((d) => d.kind === "elimination" && d.ep < eps && /^Banished/.test(d.method)).at(-1);
+  if (!out) return made.decisions;
+  made.role.set(still, t.roles[1]).set(out.name, t.roles[0]);
+  const theirs = (d) => d.name === still && (d.kind === "role" || new RegExp(`^${t.id}(Fooled|Caught|Recruited)`).test(d.type));
+  return made.decisions.flatMap((d) => (!theirs(d) ? d : d.ep < out.ep ? { ...d, name: out.name } : []));
+}
+
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
 async function down(pool) {
@@ -183,7 +194,8 @@ async function up(pool, app, { source, keys, stage }) {
     const one = async (sql, p) => (await pool.query(sql, p)).rows[0];
     const showId = (await one("SELECT show_id FROM show_seasons WHERE id = $1", [seasonId])).show_id;
     const fromShow = (await src.query("SELECT id, name FROM shows WHERE slug = $1", [s.show])).rows[0];
-    await pool.query("UPDATE shows SET name = $2 WHERE id = $1", [showId, fromShow.name]);
+    // (Its word for an episode as 0520 leaves it: a copy older than that calls a race's a Leg.)
+    await pool.query("UPDATE shows SET name = $2, episode_term = CASE WHEN kind IS DISTINCT FROM 'sport' THEN 'Episode' ELSE episode_term END WHERE id = $1", [showId, fromShow.name]);
     await pool.query("UPDATE show_seasons SET called = $2, name = NULL WHERE id = $1", [seasonId, s.called ?? null]);
     if (s.own) await ownRulebook(pool, seasonId, s.own);
     if (s.says) await saveRules(pool, seasonId, (b) => ({ ...b, segments: b.segments.map(s.says) }));
@@ -224,7 +236,7 @@ async function up(pool, app, { source, keys, stage }) {
         });
         let i = 0;
         const at = Date.now() - 400 * DAY;
-        const rows = made.decisions.map((d) => (s.fix ? s.fix(d, made.role) : d));
+        const rows = (s.winners > 1 ? oneSide(made, book.blocks, s.eps) : made.decisions).flatMap((d) => (s.fix ? (s.fix(d, made.role) ?? []) : d));
         // (Research says a person's thing of a night once.)
         const seen = new Set();
         for (const d of rows) {

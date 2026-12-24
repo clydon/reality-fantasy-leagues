@@ -290,7 +290,7 @@ function StatRow({ s, ctx, rank, on, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
   // Everyone tied on one each: how many people is the news, not the one.
   const flat = !chart && top.length === rank.length && rank.length > 2;
   const faces = chart ? ctx.book.people.slice().sort((a, b) => b.last - a.last) : top;
-  const who = chart ? "Every vote" : flat ? `${rank.length} people` : top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "");
+  const who = chart ? "Every vote" : flat ? `${rank.length} ${ctx.show.words.people.toLowerCase()}` : top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "");
   // ("then": a name beside a name read as somebody who had to do with it.)
   const next = chart || flat || top.length > 1 ? "" : nextFew(s, rank, 20 - who.length);
   return (

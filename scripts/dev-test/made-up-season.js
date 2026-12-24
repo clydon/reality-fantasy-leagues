@@ -49,6 +49,9 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
   const exitName = (w) => aliases.exits?.[w.id] ?? w.name;
   const ways = list(blocks.waysOut);
   const secret = list(blocks.twists).find((t) => t.type === "secretRole");
+  // A second and a third in an order, where a rulebook has them by hand: whoever came second and third in it, never by chance.
+  const ordered = new Set(list(blocks.segments).filter((s) => s.decides === "fullOrder").map((s) => s.id));
+  const ranked = moments.flatMap((m) => ((i) => (m.custom && i > 0 && ordered.has(m.from.segment) ? [[m, i]] : []))(["", "second", "third"].indexOf(/^(second|third) in\b/i.exec(m.label)?.[1].toLowerCase() ?? "none")));
   const decisions = [];
   const ballots = {};
   const nights = [];
@@ -194,6 +197,7 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
           did(`${s.id}First`, order[0]);
           did(`${s.id}Last`, order.at(-1));
           order.forEach((x, i) => did(`${s.id}Place`, x, i + 1));
+          for (const [m, i] of ranked) if (m.from.segment === s.id && order[i]) did(m.id, order[i]);
           night.won.push({ seg: s, names: [order[0]] });
           if (home) for (const x of order.slice(order.length - share())) leave(x, R.pick(wayOf(s)));
         } else if (asGroups) {
@@ -295,7 +299,7 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
       if (only[m.id] ? !only[m.id].includes(n) : !R.yes(m.reliability === "patchy" ? rare / 2 : rare)) continue;
       if (m.from.segment && !ran.has(m.from.segment)) continue;
       const people = alive.length ? alive : night.out.map((o) => o.name);
-      for (const x of R.some(people, only[m.id] ? 1 : R.int(1, 2))) did(m.id, x, m.ask?.type === "number" ? R.int(2, 9) * (m.per ?? 1) : m.ask?.type === "integer" ? 1 : null);
+      for (const x of R.some(people, only[m.id] ? 1 : R.int(1, 2))) if (!ranked.some(([r]) => r.id === m.id)) did(m.id, x, m.ask?.type === "number" ? R.int(2, 9) * (m.per ?? 1) : m.ask?.type === "integer" ? 1 : null);
     }
 
     if (finale) {
@@ -323,6 +327,11 @@ function madeUp({ blocks, aliases = {}, cast, episodes, seed = 1, finalists, win
       }
       // The end: whoever's left finishes in some order, the winner last said.
       const order = R.some(alive, alive.length);
+      // (Several win only as one side: the secret one where it has the numbers, else the others.)
+      if (secret && winners > 1) {
+        const side = [hidden(), order.filter((x) => role.get(x) !== secret.roles[0])].find((s) => s.length >= winners);
+        if (side) order.sort((a, b) => Number(side.includes(b)) - Number(side.includes(a)));
+      }
       const won = order.slice(0, winners);
       const ends = ways.filter((w) => w.means === "finalist" && !w.cause);
       const rest = order.slice(won.length).reverse();

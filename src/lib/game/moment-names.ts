@@ -1,6 +1,9 @@
 import StateLogic from "./state-logic.js";
 import { rulebookFor } from "./formats/blocks/index.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
+import { scoredAt } from "./part-words";
+import { nth } from "@/lib/stats/every";
+import { plainStat } from "@/lib/stats/plain";
 import type { LeagueState } from "./types";
 
 // One name for each moment everywhere it's shown (the user's pick, 2026-11-22, BACKLOG 251): the rulebook's, as the show's stats,
@@ -38,4 +41,34 @@ export function momentName(state: LeagueState, type: string): string {
 export function momentNamer(state: LeagueState): (type: string) => string {
   const names = namesOf(StateLogic.formatOf(state));
   return (type) => names.get(type) ?? type;
+}
+
+/** What somebody came where in, by the name of a result that says it ("Place in the Pit Stop", "First in the Pit Stop": "in the Pit Stop"). A game has
+ *  its rules' names for its results and not the rules themselves. */
+const placedIn = (label: string) => /^place (in|at|on) (.+)$/i.exec(label);
+const rankedIn = (label: string) => /^(?:first|second|third|last|2nd|3rd) (?:in|at|on) (.+)$/i.exec(label)?.[1].toLowerCase();
+
+/**
+ * Somebody's night as a game's own pages say it, a line for each thing they did, in the words the episode's cards have (docs/design-round/
+ * every-show.md): what they scored ("Scored 28", never "Each point at the Judges' Total"), where they came ("4th in the Pit Stop"), the rest as a
+ * person says it (stats/plain.ts). Null for what another line says already: a place, where they came first or last in it.
+ */
+export function nightSays(state: LeagueState): (evs: readonly { type: string; units?: number | null }[]) => (string | null)[] {
+  const names = namesOf(StateLogic.formatOf(state));
+  return (evs) => {
+    const told = new Set(evs.map((e) => rankedIn(names.get(e.type) ?? "")));
+    return evs.map((e) => {
+      const label = names.get(e.type);
+      if (!label) return e.type;
+      const at = placedIn(label);
+      if (at) return e.units && !told.has(at[2].toLowerCase()) ? `${nth(e.units)} ${at[1]} ${at[2]}` : null;
+      return scoredAt(label) && e.units != null ? `Scored ${Math.round(e.units * 10) / 10}` : plainStat(label.replace(/^received votes at .+ and survived$/i, "Got votes and stayed").replace(/^zero votes at .+$/i, "Got no votes"));
+    });
+  };
+}
+
+/** Whether a result is where somebody came, whose number is their place: never a thing they did so many times. */
+export function isPlace(state: LeagueState): (type: string) => boolean {
+  const names = namesOf(StateLogic.formatOf(state));
+  return (type) => !!placedIn(names.get(type) ?? "");
 }

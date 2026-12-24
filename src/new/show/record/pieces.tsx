@@ -232,7 +232,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
     </span>
   ) : ns.length > 4 ? (
     <span className={`absolute inset-0 flex flex-col justify-between p-3.5 ${tagged ? "pt-12" : ""}`}>
-      <PlateName size={size} calm={calm}>{`${ns.length} people`}</PlateName>
+      <PlateName size={size} calm={calm}>{`${ns.length} ${ctx.show.words.people.toLowerCase()}`}</PlateName>
       <FaceRow names={ns} ctx={ctx} size={40} max={9} on={ground} />
     </span>
   ) : (
@@ -323,7 +323,7 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
   const sizes = names.length > 1 && Math.max(...names.map((n) => n.length)) > 7 ? WON_SMALL : WON;
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}${worthWords(mo, ctx)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
-      <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
+      <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 10 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
       {mo.units.every((u) => u.group) ? (
         // A tribe: its colour with its name on it, its people beside it.
         <span className="flex min-w-0 flex-1 flex-col">
@@ -444,7 +444,9 @@ export function VoteBoard({ moments, ctx, onOpen }: { moments: Moment[]; ctx: Ct
 export function linesOn(night: Moment[], ctx: Ctx, name: string): { mo: Moment; points: number }[] {
   const all = night.map((mo) => ({ mo, points: pointsFor(mo, ctx.night, name, ctx.facts) })).filter((x) => !leaving(x.mo) || x.points);
   // (Where they came, or what they scored, is theirs to say whatever it was worth.)
-  const theirs = (x: { mo: Moment }) => !!x.mo.board;
+  // First, last, and a second or a third said by hand, are where they came already ("1st in the Pit Stop" over "First in the Pit Stop").
+  const placed = new Set(all.filter((x) => !x.mo.board && /^(first|second|third|last) in\b/i.test(x.mo.label)).map((x) => x.mo.part));
+  const theirs = (x: { mo: Moment }) => !!x.mo.board && !(x.mo.board.kind === "order" && placed.has(x.mo.part));
   const said = [...all.filter((x) => leaving(x.mo)), ...all.filter(theirs), ...all.filter((x) => !x.mo.minor && !leaving(x.mo)), ...all.filter((x) => x.mo.minor && x.points && !theirs(x))];
   return said.length || night.some(leaving) ? said : all.slice(0, ctx.night ? 1 : 2);
 }

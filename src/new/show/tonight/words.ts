@@ -218,11 +218,12 @@ export function boxMoment(said: string, fit = 16): string | null {
 }
 
 /** The names on a box's plate, a line each entry: two share a line where they fit ("Kristin & Kilby"), else stand on two ("Alexis &" /
- *  "Linnea"), so neither is cut. A box is 84 px of type, and letters differ too much to count them (those two are 15 letters each):
+ *  "Linnea"), so neither is cut; two pairs, whose names have an "&" of their own, stand on two with nothing between them. A box is 84 px of type, and letters differ too much to count them (those two are 15 letters each):
  *  each letter's width at the plate's 13 px, near enough. */
 export function plateLines(names: string[], fit = 90): string[] {
   const one = names.join(" & ");
   const wide = [...one].reduce((w, c) => w + (/[iljtfrI' ]/.test(c) ? 4 : /[mwMW@]/.test(c) ? 11 : /[A-Z&]/.test(c) ? 9 : 7), 0);
+  if (names.length > 1 && names.some((n) => n.includes("&"))) return names;
   return names.length < 2 || wide <= fit ? [one] : [`${names[0]} &`, ...names.slice(1)];
 }
 

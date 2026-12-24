@@ -24,8 +24,8 @@ import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
 import { exitWord, finishOf, placeOf, publicMediaSrc, type Finish } from "./selectors";
-import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
-import { momentNamer } from "./moment-names";
+import { nightItems, scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
+import { momentNamer, nightSays } from "./moment-names";
 import { telling, toldItems } from "./episode-view";
 import { pageSeasonOf, type PageSeason } from "./page-season";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
@@ -1186,6 +1186,7 @@ function cardDays(view: LeagueState, next: number | null): { next: CardDay | nul
  *  earned, and why), oldest first. Only scored episodes, so nobody's picks show before their episode has results. */
 function pickWeeksOf(view: LeagueState, playerId: string): LineupWeek[] {
   const nameOf = momentNamer(view);
+  const says = nightSays(view);
   const tells = telling(view);
   const held = (id: string) => { const c = view.castaways.find((x) => x.id === id); return (type: string) => !!c && tells(c, type); };
   return [...scoredEpisodes(view)]
@@ -1193,7 +1194,7 @@ function pickWeeksOf(view: LeagueState, playerId: string): LineupWeek[] {
     .map((ep) => {
       const sc = StateLogic.ActiveRosterLogic.episodeScore(view, ep, playerId) as { total: number; lines: { castawayId: string; points: number }[] };
       const evs = StateLogic.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
-      const why = (id: string) => whyOf(toldItems(evs.filter((e) => e.castawayId === id).map((e) => ({ type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })), held(id)));
+      const why = (id: string) => whyOf(toldItems(nightItems(evs.filter((e) => e.castawayId === id), says, (e) => ({ type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })), held(id)));
       return { episode: ep.number, total: sc.total, predictions: 0, started: sc.lines.map((l) => ({ id: l.castawayId, points: l.points, why: why(l.castawayId) })), bench: [] };
     })
     .filter((w) => w.started.length > 0);

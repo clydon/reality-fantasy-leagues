@@ -128,10 +128,24 @@ test("a night's scores, or its order, are one board: the best first, ties togeth
   const mine = M.partsOf(facts, 1, s).flatMap((p) => p.moments).filter((m) => m.board);
   assert.ok(mine.length === 2 && mine.every((m) => m.minor));
   assert.deepEqual(mine.map((m) => M.chipOf(m, s, "Ann")), ["Scored 36", "2nd in the Pit Stop"]);
-  // Two known isn't an order, and a show that names only its first three has a board of three.
+  // Two known isn't an order.
   assert.deepEqual(M.boardsOf(facts.slice(0, 2), 1, s), []);
-  s.parts.immunity.board = { kind: "order", ranks: ["immunityWon", "second", "third"] };
-  assert.deepEqual(M.boardsOf([ev("Di", "third"), ev("Ann", "immunityWon"), ev("Bo", "second")], 1, s)[0].rows.map((r) => [r.place, r.name]), [[1, "Ann"], [2, "Bo"], [3, "Di"]]);
+  // A part the season holds in one stage has its board whenever its results are in, whatever the stages say is on.
+  Object.assign(s.shapes.segments.find((x) => x.id === "leg"), { often: "onePhase", phase: "finale" });
+  assert.deepEqual(M.boardsOf(facts, 1, s).map((b) => b.name), ["Judges' Total", "Pit Stop"]);
+});
+
+test("a pair's card says who with, a place goes without its 'Challenge', and a way out is its own word", () => {
+  const s = sc();
+  s.cast = [["Ann", "Ann & Bo"], ["Bo", "Ann & Bo"], ["Cy", "Cy & Di"], ["Di", "Cy & Di"], ["Ed", "Ed & Flo"], ["Flo", "Ed & Flo"]].map(([name, group]) => ({ name, group, photo: null }));
+  const joined = { kind: "group", type: "group:Ann & Bo", label: "Joined Ann & Bo", units: [], part: "moved", facts: [], minor: false };
+  assert.equal(M.chipOf(joined, s, "Bo"), "With Ann");
+  // On a night of teams it's the team they joined.
+  s.cast = s.cast.map((c, i) => ({ ...c, group: i < 3 ? "Red" : "Blue" }));
+  assert.equal(M.chipOf({ ...joined, type: "group:Red", label: "Joined Red" }, s, "Bo"), "Joined Red");
+  const place = { kind: "event", type: "techPlace", label: "Place in the Technical Challenge", board: { kind: "order", of: { Ann: 4 } }, units: [], part: "tech", facts: [], minor: true };
+  assert.equal(M.chipOf(place, s, "Ann"), "4th in the Technical");
+  assert.deepEqual(["Eliminated", "Eliminated at the Pit Stop", "Cut on day one of the final", "Quit the competition", "Lost the elimination"].map((label) => M.wayOf({ label })), ["Eliminated", "Eliminated", "Cut", "Quit", "Out"]);
 });
 
 test("votes at a vote that only puts people up are votes got, not survived", () => {

@@ -1,6 +1,7 @@
 import { telling } from "./episode-view";
 import { TOLD_LATER, TOLD_LATER_KEY } from "./told-later";
-import { momentNamer } from "./moment-names";
+import { isPlace, momentNamer } from "./moment-names";
+import { plainStat } from "@/lib/stats/plain";
 import StateLogic from "./state-logic.js";
 import type { LeagueState } from "./types";
 import * as Seq from "./sequence/index.js";
@@ -150,6 +151,7 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
     row[i] = StateLogic.roundPoints(row[i] + p);
   };
   const nameOf = momentNamer(view);
+  const place = isPlace(view);
   const tells = telling(view);
   const byId = new Map(view.castaways.map((c) => [c.id, c]));
   const labels: string[] = [];
@@ -171,12 +173,15 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
       const who = byId.get(ev.castawayId);
       const later = !!who && tells(who, ev.type);
       if (later && p === 0) continue;
-      // The moment in the show's words (the Started card's reason is the same string), one entry a name and its count.
-      const label = later ? TOLD_LATER : nameOf(ev.type);
-      let at = labels.indexOf(label);
+      // (Where they came that week is no thing they've done so many times.)
+      if (p === 0 && place(ev.type)) continue;
+      // The moment in the show's words (the Started card's reason is the same string), one entry a moment and its count.
+      const label = later ? TOLD_LATER : plainStat(nameOf(ev.type));
+      const key = later ? TOLD_LATER_KEY : ev.type;
+      let at = keys.indexOf(key);
       if (at < 0) {
         at = labels.push(label) - 1;
-        keys.push(later ? TOLD_LATER_KEY : ev.type);
+        keys.push(key);
       }
       const week = ((of[ev.castawayId] ??= eps.map(() => []))[i] ??= []);
       const had = week.find((x) => x[0] === at);

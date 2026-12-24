@@ -10,6 +10,14 @@ export function arePairs(groups: readonly { people: readonly unknown[] }[], type
   return type === "couples" || (!type && some.length > 2 && some.filter((g) => g.people.length === 2).length >= Math.max(1, some.length - 1));
 }
 
+/** Who somebody plays beside, by the groups everybody's in that night: nobody on a night of teams, or once the other has gone. */
+export function pairedWith<T extends { name: string; group?: string | null }>(cast: readonly T[], name: string): T | null {
+  const by = new Map<string, T[]>();
+  for (const c of cast) if (c.group) by.set(c.group, [...(by.get(c.group) ?? []), c]);
+  const mine = by.get(cast.find((c) => c.name === name)?.group ?? "");
+  return mine && arePairs([...by.values()].map((people) => ({ people }))) ? (mine.find((c) => c.name !== name) ?? null) : null;
+}
+
 /** What a pair's tile says: the pair's own name where it has one ("Ann & Bo" is the two of them, and so is their team's name); somebody left without
  *  the other, their own. */
 export const pairName = (group: string, people: readonly string[]): string => (people.length > 1 ? group : (people[0] ?? group));

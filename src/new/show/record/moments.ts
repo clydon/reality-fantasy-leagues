@@ -2,7 +2,10 @@
 // as they're stored (a person each) into moments as a person says them (a tribe's win once, two winners of one thing as two), under the
 // show's own parts in the order its rulebook runs them; and what each was worth in your game, from the lines the game itself scored.
 // Pure (tests/episode-moments.test.js).
+import { calledOf } from "@/lib/game/cast-name.js";
 import { FINISHED_IT, type Finish } from "@/lib/game/finished";
+import { rankedBy, type Ranked } from "@/lib/game/night-board";
+import { pairedWith } from "@/lib/game/pairs";
 import { partName, wonWords } from "@/lib/game/part-words";
 import { stagesOf } from "@/lib/game/score-stages";
 import { TOLD_LATER_KEY } from "@/lib/game/told-later";
@@ -156,22 +159,17 @@ export interface Board {
   part: string;
   name: string;
   kind: "score" | "order";
-  rows: { name: string; n: number; place: number }[];
+  rows: Ranked[];
 }
 /** The night's boards, in the show's own order: one a part, wherever its rules put people in order (part-rules.ts) and three or more of them are
  *  known. */
 export function boardsOf(facts: RecordFact[], ep: number, sc: ScoreIt): Board[] {
   const here = facts.filter((f) => f.ep === ep && f.kind === "event");
-  return stagesOf(sc).flatMap((s): Board[] => {
+  return sc.shapes.segments.flatMap((s): Board[] => {
     const rule = sc.parts?.[s.id]?.board;
     if (!rule) return [];
-    const said = rule.ranks ? rule.ranks.flatMap((type, i) => here.filter((f) => f.type === type).map((f) => [f.name, i + 1] as const)) : here.filter((f) => f.type === rule.key).map((f) => [f.name, f.n ?? 1] as const);
-    // (Somebody told twice keeps the first.)
-    const of = new Map([...said].reverse());
-    if (of.size < 3) return [];
-    const better = (a: number, b: number) => (rule.kind === "score" ? a > b : a < b);
-    const rows = [...of].map(([name, n]) => ({ name, n, place: 1 + [...of.values()].filter((x) => better(x, n)).length })).sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
-    return [{ part: s.id, name: partName(s.segName), kind: rule.kind, rows }];
+    const rows = rankedBy(rule, here);
+    return rows ? [{ part: s.id, name: partName(s.name), kind: rule.kind, rows }] : [];
   });
 }
 const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
@@ -282,7 +280,7 @@ export function together(moments: Moment[]): Moment[] {
 export function wayOf(mo: Pick<Moment, "label">): string {
   if (mo.label.length <= 9 && !/^other$/i.test(mo.label)) return mo.label;
   // "Banished at the Round Table": the way itself.
-  return /^\w{5,8}ed\s/.exec(mo.label)?.[0].trim() ?? "Out";
+  return /^(?:\w{5,8}ed|cut|quit|left)(?=\s|$)/i.exec(mo.label)?.[0] ?? "Out";
 }
 /** The whole of it, on their picture. */
 export const wayWords = (mo: Pick<Moment, "label">) => (/^other$/i.test(mo.label) ? "Went home" : mo.label);
@@ -292,10 +290,13 @@ export const wayWords = (mo: Pick<Moment, "label">) => (/^other$/i.test(mo.label
 export const voteWords = (mo: Pick<Moment, "label">, up = false) => (/^received votes/i.test(mo.label) ? (up ? "Got votes" : "Got votes and stayed") : /^zero votes/i.test(mo.label) ? "Got no votes" : mo.label);
 /** A moment as a line on a card (`name`: whose): the rulebook's own words without their alternatives ("Played an idol", not "an idol or advantage"), or its
  *  mark where those run long ("Cancelled votes") and the mark says the same thing: never one cut off ("Made a service"), nor a bare "Was safe". */
-export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels">, name?: string): string {
-  // Their own score, or where they came ("4th in the Pit Stop").
+export function chipOf(mo: Moment, sc: Pick<ScoreIt, "marks" | "labels"> & Partial<Pick<ScoreIt, "cast">>, name?: string): string {
+  // Their own score, or where they came ("4th in the Pit Stop", "7th in the Technical").
   const n = name ? mo.board?.of[name] : undefined;
-  if (mo.board && n !== undefined) return mo.board.kind === "score" ? `Scored ${n}` : `${nth(n)} ${/^place (?=in|at|on)/i.test(mo.label) ? mo.label.slice(6) : ""}`.trim();
+  if (mo.board && n !== undefined) return mo.board.kind === "score" ? `Scored ${n}` : `${nth(n)} ${/^place (?=in|at|on)/i.test(mo.label) ? mo.label.slice(6).replace(/ (?:challenge|competition)$/i, "") : ""}`.trim();
+  // Put in a pair, whose name is theirs already: who with.
+  const mate = mo.kind === "group" && name ? pairedWith(sc.cast ?? [], name) : null;
+  if (mate) return `With ${calledOf(mate)}`;
   if (mo.kind === "elimination") return ended(mo) ? "Won the season" : finalist(mo) ? "Finalist" : mo.finish === "end" ? mo.label || FINISHED_IT : "For leaving";
   const { marks = {}, labels } = sc;
   const mark = marks[mo.type];

@@ -56,7 +56,7 @@ export function NightBoard({ b, ctx, left, onFace }: { b: Board; ctx: Ctx; /** T
                 </span>
                 {b.kind === "score" && (
                   <>
-                    <span aria-hidden className={`relative h-2 flex-none overflow-hidden rounded-[1px] bg-secondary ${big ? "w-[24%]" : "w-[30%]"}`}>
+                    <span aria-hidden className={`relative h-2 flex-none overflow-hidden rounded-[1px] bg-secondary ${big ? "w-14" : "w-16"}`}>
                       <i className={`absolute inset-y-0 left-0 ${out ? "bg-foreground/35" : "bg-foreground/70"}`} style={{ width: `${Math.max(0, r.n / top) * 100}%` }} />
                     </span>
                     <b className={`type-num w-9 flex-none text-right ${big ? "text-headline-card" : "text-num"}`}>{r.n}</b>

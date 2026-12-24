@@ -20,8 +20,8 @@ import { categoriesOf, rotoPlaces, weekFor } from "../sports/categories-view";
 import { exitWord, finishThatNight, isBetSettled, isKnockedOut, placeOf, publicMediaSrc, toldRole, wentOutThatNight, type Finish } from "./selectors";
 import { groupTag } from "./page-season";
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
-import { momentNamer } from "./moment-names";
-import { teamEpisodeBreakdown, wholeTeamScores } from "./team-episode-breakdown";
+import { momentNamer, nightSays } from "./moment-names";
+import { nightItems, teamEpisodeBreakdown, wholeTeamScores } from "./team-episode-breakdown";
 import { TOLD_LATER } from "./told-later";
 import { someNamed, teamNamed } from "./people-named";
 import type { Split } from "./level-split";
@@ -733,6 +733,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     if (pick?.castawayId) {
       const score = StateLogic.ActiveRosterLogic.episodeScore(after, ep, me) as { total: number; lines: { castawayId: string; points: number }[] } | null;
       const nameOf = momentNamer(after);
+      const says = nightSays(after);
       const tells = telling(after);
       const evs = StateLogic.ActiveRosterLogic.episodeEvents(after, ep);
       const times = StateLogic.ActiveRosterLogic.timesFor(after, ep.number);
@@ -743,7 +744,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
           const c = after.castaways.find((x) => x.id === id);
           if (!c) return [];
           const line = score?.lines.find((l) => l.castawayId === id);
-          const items = toldItems(evs.filter((e) => e.castawayId === id).map((e) => ({ type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(after, e, ep.number) as number })), (t) => tells(c, t));
+          const items = toldItems(nightItems(evs.filter((e) => e.castawayId === id), says, (e) => ({ type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(after, e, ep.number) as number })), (t) => tells(c, t));
           return [{ name: c.name, ...goes(c), ...athleteOf(full, c.id), photo: publicMediaSrc(c.photoUrl), points: line?.points ?? 0, why: items.filter((i) => i.points !== 0).map((i) => i.label).join(" · "), items, ...(times !== 1 ? { tag: { word: `×${times}` } } : {}), ...(exitNumber(after, c) === n && isKnockedOut(after, c) ? { out: true } : {}), tribe: tribeIn(after, c, n) }];
         }),
         total: score?.total ?? 0,

@@ -101,7 +101,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     if (events[m.id]) labels[events[m.id]] = m.label;
   }
   const shapes = entryShapes(blocks);
-  const [at, colors, photos, left, twice] = await Promise.all([
+  const [at, colors, photos, left, twice, season] = await Promise.all([
     groupsAt(seasonId, n, n - 1),
     groupColors(seasonId),
     pool.query<{ name: string; goes_by: string | null; photo_url: string | null }>("SELECT name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
@@ -115,6 +115,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
       [seasonId, n]
     ),
     twiceOn(seasonId, n, shapes, events),
+    pool.query<{ last: number | null }>("SELECT episode_count AS last FROM show_seasons WHERE id = $1", [seasonId]),
   ]);
   // A secret role's show (the Traitors) can carry the faction as a cast member's group: never a group here, as the stats' guard
   // (cast-stats.ts rolesNamed): a group named for a role, or any group on a show whose rulebook has no real groups.
@@ -144,7 +145,8 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     cast,
     gone,
     groups,
-    phases: Object.entries(ranges).filter(([, r]) => isOn(r)).map(([id]) => id),
+    // (A part held in the finale, a race's last leg, is the last night's.)
+    phases: [...Object.entries(ranges).filter(([, r]) => isOn(r)).map(([id]) => id), ...(season.rows[0]?.last === n ? ["finale"] : [])],
     ...(off.length ? { off } : {}),
     waysOut: waysOf(book).map((w) => w.id),
     parts: partRules(blocks, book.aliases as Parameters<typeof partRules>[1]),

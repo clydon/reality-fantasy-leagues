@@ -358,6 +358,8 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     p.stats.find((s) => s.key === VOTES.stayed) ??
     p.stats.find((s) => s.key === VOTES.against) ??
     p.stats.find((s) => /^won /i.test(s.label) && tallies.get(s)) ??
+    // (Scored every week, or put in order: who's best at it over the season, never whose numbers come to the most.)
+    p.stats.find((s) => s.unit === "average" && tallies.get(s)) ??
     (p.id.startsWith("twist:") ? (p.stats[0] ?? null) : (p.stats.filter((s) => !s.bad).sort((a, b) => tallies.get(b)! - tallies.get(a)!)[0] ?? null));
   // Someone has to lead it: a thing six people did once each says nothing about anyone.
   const led = (s: Stat) => {
@@ -439,8 +441,9 @@ export function placesOf(read: EveryStat, name: string): { kind: "score" | "orde
   const who = read.people.findIndex((x) => x.name === name);
   if (!p?.board || who < 0) return null;
   const rows = read.did.filter(([, , key]) => key === p.board!.key);
-  if (rows.length < 3) return null;
   const nights = allOf(read.mark);
+  // (A part of a night or two, the final's first day, is no count of a season.)
+  if (rows.length < 3 || new Set(rows.map(([ep]) => ep)).size * 2 < nights.length) return null;
   return {
     kind: p.board.kind,
     part: p.label,

@@ -17,9 +17,9 @@ export interface PartRule {
   /** What a night of it puts everybody in it in order by (BoardRule); absent where it doesn't. */
   board?: BoardRule;
 }
-/** A part that ends in a score (its result's number is it) or an order: everybody's place as one result's number (`key`), or, where only the first
- *  few are known, a result a place, the first one first (`ranks`). */
-export type BoardRule = { kind: "score" | "order"; key: string; ranks?: undefined } | { kind: "order"; ranks: string[]; key?: undefined };
+/** A part that ends in a score (its result's number is it) or an order (its number is where they came): everybody's, by one result. One that only says
+ *  its first three (Survivor's Immunity) isn't a board of everybody: it's won, and a second and a third are theirs on their own cards. */
+export type BoardRule = { kind: "score" | "order"; key: string };
 /** A way out: its words, and how somebody who left by it finished (null: they went home). */
 export interface WayRule {
   word: string;
@@ -34,8 +34,7 @@ export function partRules(blocks: RulebookBlocks, aliases?: Aliases): Record<str
   const boardOf = (id: string, decides: string | undefined): BoardRule | null => {
     if (decides === "score" && on.has(`${id}PerPoint`)) return { kind: "score", key: ev(`${id}PerPoint`) };
     if (decides === "fullOrder" && on.has(`${id}Place`)) return { kind: "order", key: ev(`${id}Place`) };
-    const ranks = [`${id}Won`, `${id}Second`, `${id}Third`];
-    return decides === "topThree" && ranks.every((x) => on.has(x)) ? { kind: "order", ranks: ranks.map(ev) } : null;
+    return null;
   };
   const sendsHome = new Set((blocks.waysOut ?? []).flatMap((w) => (w.means === "out" && w.cause && typeof w.cause === "object" ? [w.cause.segment] : [])));
   return Object.fromEntries(
