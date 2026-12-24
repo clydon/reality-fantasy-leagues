@@ -6,7 +6,7 @@ import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { sendPush, type PushMessage } from "../push-core";
 import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
-import { gameQuestions } from "../answers";
+import { gameQuestions, summaryOf } from "../answers";
 import { callDuePush, pickLeftPush, picksOpenPush, picksWaitPush } from "@/lib/sports/game-push";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
@@ -127,7 +127,8 @@ export async function pushSportsPicks(opts: { now?: Date; only?: string[]; provi
           continue;
         }
         const each = q.questions.find((x) => x.each === "game" && x.status === "open" && x.games?.length);
-        if (!each) continue;
+        // One winner tapped on its own game's page is on the week's sheet (week-picks.ts), and isn't a week begun on: Home leaves it be, and so does this.
+        if (!each || summaryOf(q, false)?.one) continue;
         const mine = (each.mine && typeof each.mine === "object" ? each.mine : {}) as Record<string, unknown>;
         const open = (each.games ?? []).filter((g) => !g.started && !g.called && !g.waits && g.startsAt && Date.parse(g.startsAt) > at);
         const left = open.filter((g) => mine[g.id] == null);
