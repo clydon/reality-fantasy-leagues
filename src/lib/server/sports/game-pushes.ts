@@ -12,7 +12,7 @@ import { keepsAnswers } from "../answer-points";
 import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPush, squaresPayPush, waitedLine, weekResultPush, type FinalPushIn } from "@/lib/sports/game-push";
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { partOfAsk } from "@/lib/sports/game-asks";
-import { totalSaid } from "@/lib/sports/play-name";
+import { totalSaid, turnIn } from "@/lib/sports/play-name";
 import { squaresLeader } from "@/lib/sports/squares-view";
 import { foldNotes, foldPushes, matchupOver } from "@/lib/sports/bell-fold";
 import { scoreWord } from "@/lib/sports/make-game";
@@ -224,9 +224,9 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
       const input: FinalPushIn = {
         shape,
         which: shape === "call" ? kindOf(String(r.league_name ?? "")) : null,
-        // The week as the game names it ("Pick'em · Week 12"): a sport's episode word is "Game" (lane 6 part 11: "Jordan won Game 12
-        // picks" in the bell).
-        week: `${/\b(?:Week|Wk)\s*\d+/i.exec(String(r.league_name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
+        // The week as the game names it ("Pick'em · Week 12", "Pick'em · Christmas"): a sport's episode word is "Game" (lane 6 part 11: "Jordan won
+        // Game 12 picks" in the bell), and a daily league's a day's number.
+        week: `${turnIn(String(r.league_name ?? "")) ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
         game: g,
         pick: pick ? { mine: pick.mine, words: starSaid(pick, String(r.league_name ?? "")) ?? pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, ...(pick.sat ? { sat: pick.sat } : {}), part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
         right: result.picks.filter((p) => p.outcome === "right").length,

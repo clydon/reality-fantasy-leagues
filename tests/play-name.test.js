@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { playName, sportsGameName, isTurnPicks } = jiti("../src/lib/sports/play-name.ts");
+const { playName, sportsGameName, isTurnPicks, turnIn } = jiti("../src/lib/sports/play-name.ts");
 
 const g = (o) => ({ picked: null, sport: true, event: null, on: null, gameName: "", name: "", ...o });
 
@@ -30,6 +30,11 @@ test("only the picks are a week's or a day's picks: what else is played that wee
   // What a tap on a winner puts you on, which Home doesn't take for a sport of yours.
   const turn = (name, what, event = null) => isTurnPicks({ name, gameName: name, on: what && { what }, event });
   assert.deepEqual([turn("Pick'em · Week 16", "Week 16"), turn("Pick'em · Christmas", "Christmas"), turn("A draft · Week 16", "Week 16"), turn("Pick'em", "Every Giants game"), turn("Pick'em · Bills at Chiefs", "Bills at Chiefs", "1")], [true, true, false, false, false]);
+});
+
+test("the turn a game's own name says it's on, as a push says it", () => {
+  assert.deepEqual(["Pick'em · Week 16", "Pick'em · Wk 4", "Pick'em · Christmas", "Pick'em · Sat, Dec 26"].map(turnIn), ["Week 16", "Week 4", "Christmas", "Sat, Dec 26"]);
+  assert.deepEqual(["Pick'em", "Pick'em · Bills at Chiefs", "Every Giants game", "Our Christmas pool"].map(turnIn), [null, null, null, null]);
 });
 
 test("no jargon: a draft builds a team, squares are a score grid, a team's Pick'em is its games", () => {

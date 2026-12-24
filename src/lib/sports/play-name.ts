@@ -20,6 +20,13 @@ export interface Nameable {
 /** One turn of a league: a week of it, or a day by its date or its name. */
 const A_TURN = (what: string) => /^Week \d+$/.test(what) || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what) || isNamedDay(what);
 
+/** The turn a game's own name says it's on: "Week 12" of "Pick'em · Week 12", "Christmas" of "Pick'em · Christmas"; null for any other. */
+export function turnIn(name: string): string | null {
+  const week = /\b(?:Week|Wk)\s*(\d+)/i.exec(name);
+  const last = name.split(" · ").slice(1).pop()?.trim() ?? "";
+  return week ? `Week ${week[1]}` : A_TURN(last) ? last : null;
+}
+
 /** The picks of one turn of a league: "Week 16 picks", "Christmas picks". */
 export const isTurnPicks = (g: Pick<Nameable, "on" | "gameName" | "name"> & { event?: string | null }): boolean => !g.event && !!g.on?.what && A_TURN(g.on.what) && /pick'?em/i.test(g.gameName || g.name);
 
