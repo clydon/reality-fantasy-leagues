@@ -35,12 +35,12 @@ export function agoWords(at: string | null | undefined, now: number): string | u
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
 }
 
-/** "tonight 8 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off). */
+/** "tonight 8 PM", "today 1 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off). */
 export function when(at: number | null, now: number): string {
   if (at == null) return "date to come";
   const d = new Date(at);
   const time = clock(at);
-  if (d.toDateString() === new Date(now).toDateString()) return `tonight ${time}`;
+  if (d.toDateString() === new Date(now).toDateString()) return `${d.getHours() >= 17 ? "tonight" : "today"} ${time}`;
   const days = (at - now) / 86_400_000;
   const day = d.toLocaleDateString("en-US", days < 6.5 ? { weekday: "short" } : { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
   return `${day} ${time}`;

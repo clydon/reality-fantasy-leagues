@@ -6,7 +6,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { howLongOf, lengthId, lengthsOf, earlyFits, askedRun, tileRun, savedLength, stretchLine } = jiti("../src/new/couch/gallery-bold/model.ts");
+const { howLongOf, lengthId, lengthsOf, earlyFits, askedRun, tileRun, savedLength, stretchLine, lockWords } = jiti("../src/new/couch/gallery-bold/model.ts");
+const { clockFor } = jiti("../src/new/clock.ts");
 
 const at = (from, total) => ({ from, total, ep: "episode", eps: "episodes", names: null, listed: [{ number: from, airAt: "2026-12-24T01:00:00Z" }] });
 const ids = (h) => h.options.map((o) => o.id);
@@ -98,4 +99,23 @@ test("a Next 3 game is saved as a few episodes, never the season", () => {
   assert.equal(savedLength({ from: 6, to: { phase: "merged" } }, input), "few");
   assert.equal(savedLength({ from: 6, to: 6 }, input), "one");
   assert.equal(savedLength({ from: 6, to: null }, input), "season");
+});
+
+// December 24, 2026: a week's picks said "tonight 8:15 PM tonight", and a show at eight would have said "tonight PM tonight".
+test("a lock today says its day once: tonight from five, today before, on a show and on a sport's pages", () => {
+  const day = (days, h, m = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    d.setHours(h, m, 0, 0);
+    return d.toISOString();
+  };
+  for (const sport of [false, true]) {
+    clockFor(sport);
+    assert.equal(lockWords(day(0, 20)), "8 PM tonight");
+    assert.equal(lockWords(day(0, 20, 15)), "8:15 PM tonight");
+    assert.equal(lockWords(day(0, 13)), "1 PM today");
+    assert.match(lockWords(day(3, 20)), /^[A-Z][a-z]{2} 8 PM$/);
+  }
+  clockFor(false);
+  assert.equal(lockWords(null), null);
 });
