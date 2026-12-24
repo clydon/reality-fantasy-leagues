@@ -726,14 +726,17 @@ const sportsFlows = {
     await p.goto(`${BASE}/show/${g.seasonId}/game/${g.leagueId}`, { waitUntil: "load" });
     await p.waitForTimeout(3000);
     // With nothing to rank by yet the players sit folded under "Everyone else" (real-pre-kickoff-shots.js pickRows).
-    if (!(await p.locator("[data-ring]:visible").count())) await p.locator("[data-pick-rest]:visible").first().click({ timeout: 8000 }).catch(() => {});
     // Each is saved as it's tapped; tapped again, it's taken back. So two one at a time, then the third twice: it's theirs, and written once.
     const open = p.locator('[data-ring][aria-pressed="false"]:visible');
+    // (Folded again, or the only ones ranked all picked: the rest opened.)
+    const some = async () => void ((await open.count()) || (await p.locator("[data-pick-rest]:visible").first().click({ timeout: 8000 }).catch(() => {})));
     for (let i = 0; i < 2; i++) {
+      await some();
       await open.first().scrollIntoViewIfNeeded().catch(() => {});
       await open.first().click({ timeout: 5000 });
       await p.waitForTimeout(DELAY + 1500);
     }
+    await some();
     const third = p.locator(`[data-ring="${await open.first().getAttribute("data-ring")}"]:visible`).first();
     await tapAndCount(p, "few", third, /^POST \/api\/seasons\/[^/]+\/answers\b/, "a third player");
     const { rows } = await pool.query("SELECT answer FROM game_answers WHERE league_id = $1 AND answered_by = $2", [g.leagueId, uid]);
