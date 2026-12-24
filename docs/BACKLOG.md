@@ -1963,6 +1963,9 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   goes on, and what friends and Reddit said meanwhile comes in at its own moment, folded. The same five minutes for a pick before an episode's lock, only where nothing of
   the episode is known yet: write down what that reaches, don't build it there. The check drops the phone before a tap, between the tap and the send, across a settled call, for
   six minutes, and with the tab closed. [S · M]
+- **726. A call a person made on a game takes any earlier moment** (the lost signal's plan, 2026-12-23): the app's own calls are refused once a phone of theirs has been told how it went
+  (src/lib/sports/late.ts); `answerQuestions` (answers.ts), a draft on a part of a game (air-times.ts partBegunBy) and a start (start-spec.ts) still go by the phone's word. Worth a point, by hand
+  and on a page left open live. [S · with the lost signal's slice 2]
 - **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
 - **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
 - **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"

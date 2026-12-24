@@ -72,3 +72,43 @@ Before the join: `check-talk.js --game` (Lions at Vikings, both teams' real thre
 - **A desk or a tablet.** Designed and looked at at 390 wide.
 - **The old screen open while the new server answers** was read in the code and asked for by hand, not left running on a phone.
 - **Golden, blind and the rehearsal:** nothing here touches scoring, a rulebook or a result, so they weren't run.
+
+## The first real night, 2026-12-23
+
+Live at 4:29 PM (6091f4684). Read from the server's log until the last of fifteen NBA games (`scripts/server/watch-night.sh`), from a couch of two on the released
+package beside two of the games, and from Reddit by itself (`scripts/dev-test/threads-tonight.js`).
+
+**On the live site, nobody opened a game's or a show's watch along.** So its log says the site was well, and nothing about the screen.
+
+- 1,222 requests from 4:29 PM to midnight. None failed, no error, nothing refused by Reddit. The app held 250 to 400 MB, with over 400 MB free, through five releases (5.2 to 5.5, and one after midnight).
+- What a watch along costs there with one or two people in it is still not known. The next night somebody uses it, `watch-night.sh` says so in a line.
+- The slow thing in the log isn't the watch along: Home and the hub took 10 to 12 seconds for the first person after a release, while 25 or so cards were made again.
+
+**Reddit on basketball works.** All fifteen games had both teams' threads: eleven by 7:18 PM, the late ones as they were posted.
+
+| | |
+|---|---|
+| Finding a thread | about a second a game |
+| A read of its newest comments | half a second; the slowest once it was going, 1.7. One took 9, once, at 7:55 PM |
+| How new the newest was, in play | usually under a minute, the most two and a half |
+| How busy | 1 to 8 comments a minute in most; the Celtics in overtime 28, the Lakers 39 |
+
+**On the couch** (the session "Release 5, after it's up"): one live and one 15 minutes behind through Pistons at Hawks. Nothing spoiled either of them. Nobody typed, and that package had no Reddit.
+
+**What the evening found, and what became of it**
+
+| Found | |
+|---|---|
+| Opening a game with scores held showed friends' whole chat until the game's first answer came (a quarter second, longer on a slow phone) | Fixed, live 6:58 PM. By the code, in the old screen too, since late November |
+| A pause that didn't get through left somebody running ahead for their friends | Fixed, live 6:58 PM |
+| On a show, a friend's late words never came until it was opened again | Fixed, live 6:58 PM |
+| A football call could be answered by hand after it was over | Fixed, live 6:58 PM |
+| At a final, the Players door said minutes for points ("Dort 29 MIN" for 27), and "15 min behind" stood under FINAL | Fixed, live 10:16 PM; not seen on a screen yet |
+
+**Still never seen with real people**
+
+- Two friends talking on it, with Reddit folded between them, on a real night.
+- A show on the night it airs. The next is the real test: Reddit there is ten times as loud.
+- Reddit's lines on the released screen beside a live game: tonight's reads were the finder's and the reader's, with no screen.
+- A football game's calls and points, live. Hockey and baseball at all.
+- Anybody on a train.
