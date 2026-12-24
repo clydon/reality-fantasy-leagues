@@ -1,7 +1,7 @@
 # Plan: talk as one conversation
 
-> **Status (2026-12-23, evening): slices 1 and 2 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
-> **Checked: "What's been checked", under the slices.** Left before they're whole: a package built from the last commit, for Chat's new words and three checks' last runs. BACKLOG 850 to 859, migration **0510**. Slice 3 is next, and is the first anybody sees.
+> **Status (2026-12-23, night): slices 1, 2 and 3 are written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Release 5.4, with its late-line fix, is joined in (00cbe463f).
+> **Slices 1 and 2 alone end at ba7df9930;** slice 3 is e0453e318 on, needs no migration, and can be left out of a release. Checked: "What's been checked", under the slices. BACKLOG 850 to 859, migration **0510**. Slice 4 is next.
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
 
@@ -120,12 +120,32 @@ What was built, and decided:
 would list the 13 watch along lines in Chat by their date, to people who've seen that episode (it folds them for anybody behind): so they aren't there till it's gone, and what's said in a watch along while it was still answering is copied with the
 rest. For a second or two after the switch, a watch along opened doesn't have its old lines. If this release is put back, Chat there does list them, as above.
 
-**3. The episode, with what you said.** The first thing anybody sees. The episode's page tells the night with the talk in it, "How was it?" at its end holding the GIFs, and one box. "Talk about Episode N" goes. Tonight's "on the couch" becomes the one card (the structure audit
+**3. The episode, with what you said. Written.** The first thing anybody sees. The episode's page tells the night with the talk in it, "How was it?" at its end holding the GIFs, and one box. "Talk about Episode N" goes. Tonight's "on the couch" becomes the one card (the structure audit
 leaves that slot for it).
 - The drawing had five moments; a real page has fifteen or more, in groups (Immunity, Tribal Council, Along the way). **Keep the page's groups and order.** A moment with talk becomes a plate where it stands. Talk away from any moment we know the
   minute of comes first, by its minute, as `plain` draws it.
 - Minutes are known from `live_result_taps`, a call, and nothing else. Never guessed from a name in the words.
 - `src/new/dev/talk-lab/rules.ts` (`tell`, `twoOf`, `threeOf`) is the start of the real thing; it moves to `src/lib/game/` with a test.
+
+What was built, and decided:
+
+- **The rules are `src/lib/game/told-night.ts`** (tests/told-night.test.js); the page's pieces `src/new/show/record/talk.tsx`; Tonight's card `src/new/show/tonight/couch.tsx`. The read and the write are `/api/seasons/[id]/talk/[n]` (`server/episode-talk.ts`), the words from
+  `said.ts` `episodeLines` alone. One read an episode, asked for with the page's own and kept on the phone as they are; nothing polls (2 trips, 8 queries: HOSTING.md).
+- **Where a line goes.** Who left and who won hold what was said as they did, in one piece with it. The rest comes straight under them, "Said on the way", by its minute, or under what happened then where the page has no row for that (it's on somebody's face).
+  **Under the news and not over it,** where this plan had it first: with nothing scored, which is most nights, the page would open on grey cards and who left would be below them.
+- **A busy night** stands three of those open, the ones with most in a line, over your team; "9 more" opens the rest. A moment shows three lines, one of yours that was answered always among them.
+- **A line said up to half a minute before something was scored is about it:** people shout, then score.
+- **A call says no minute of its own.** What decides it is the same tap that scores the moment.
+- **Only what says it's on the episode is on its page.** What was typed in Chat is held to an episode we reckon, and the 42 old lines are too: they stay in Chat, by their date.
+- **"How was it?"** has everyone's GIFs, yours first, and what's been said since; the foot's GIF row and "Talk about Episode N" are gone. A line said from the box lands there, and the page goes to it. A tap on your own offers "Take it back".
+- **The box** is Chat's own, over the tab bar on every episode you've seen; its GIF button is your GIF for the episode. On one a friend has got to and no further, it says "Don't give away Episode 11. Sam hasn't seen it": only of somebody who shares where they are. Words not sent are
+  there on coming back. The bar for a fix stands on it; Fix takes its place.
+- **What's said from it is in the show's Chat too,** by its date, till slice 4, and tells the couch as Chat does.
+- **One you haven't seen** says "Riley and Casey talked about Episode 11. It's here when you've seen it", or nothing.
+- **Tonight's "Episode N on the couch" is one card:** two lines with who and how far in, whose moment it was, the GIFs, and the way in. It hasn't the drawing's picture along its top: Last time's card is right over it, with the same one.
+- **On your own** the page keeps what you noted, and the box says "Note something about Episode N".
+- A sport keeps its page and its Discuss. The night a castaway's story opens over itself (game-sheets.tsx) has no talk on it.
+- To look at it: `scripts/dev-test/talk-night.js` (a made-up couch on Survivor 51's Episode 11: few, busy, plain, empty; its pictures, and its check).
 
 **4. One Chat.** `/chat`, the posters, a night as a card, a held night as a row; each show's Chat tab the same page on that show; a league's Chat still its own page, its games a card here for those who follow it. The box asks one thing, only when
 somebody who shares where they are is behind you: wait until they have, or show it now. *Somebody who hides where they are is never named there, and the line's held for them all the same.* Home's fifth line and On the couch from the same read. "Revealed" lines aren't drawn.
@@ -184,7 +204,7 @@ door is asked and the whole answer searched for any of those words, for a count,
 - a message by its id: edit, delete, an emoji on it, answering it (the refusal mustn't quote it, or say it exists: 404, as for one that isn't there)
 - Home's read and its night; the couch's page; By the numbers; a profile
 - the watch along at 0:00, on an episode further on than your next (refused whatever minute you say), with `open=1`, `since=-1`, `together=` a session that isn't yours, its night poll and its `next`
-- the episode's page and every read under it; the GIFs; the polls
+- the episode's page and every read under it (what was said on it: only whose, till it's seen; and what somebody says there); the GIFs; the polls
 - the push, for "Skip possible spoilers" and for "Every message"; the bell
 - a league's chat holding the scores, and behind on your own clock
 - a line of every `said_in`, typed long before the episode aired; one on the episode after; one said to everybody, which is there; and what each way of saying something writes

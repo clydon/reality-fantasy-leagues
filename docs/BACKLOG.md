@@ -3302,9 +3302,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
 server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be checked on a server and released; 3 is next: the episode's page, then the one Chat, answering, the notes. [L]
-- **851** (slice 3) What's said in a show's watch along is shown nowhere else: not in Chat, on the episode's page, on Home or in the bell. True today whichever way is picked. If the build is far off, one row on the
-  episode's page ("What you said") would let it out. [S]
+- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be released; 3 too (the episode's page with what was said on it, Tonight's one card), waiting for the user's look; 4 is next: the one Chat, then answering, the notes. [L]
 - **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
 - **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
 - **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
@@ -5267,6 +5265,7 @@ One line each: the number, done or dropped, and the commit or the reason.
   (src/new/ui/sheet-history.ts onPop and `shut`; tests/sheet-history.test.js, check-sheet-back.js, whose old parts are today's again).
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
+- **851** done (2026-12-23, branch `talk-round`, Talk's slice 3): what's said in a show's watch along is on the episode's page, at what it was about, and on Tonight's card.
 - **852** done (2026-12-23, branch `talk-round`, Talk's slice 1): "N more messages wait further on" is gone from the watch along, and so is every other number of what waits (Chat's held row, a league's, Home's "sent 2 things", Watch from's lines).
 - **822** done (2026-12-23, branch sports-one-line): the couch's own sheet is folded as a friend's is, by the same functions (couch/where.ts foldSports, and followedBy for whose teams):
   "What you play together", which was "Seasons together", has a line a show, then a line a league with the teams somebody there follows and what they play, by kind, the most played first.

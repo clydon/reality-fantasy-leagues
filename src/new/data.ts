@@ -1310,15 +1310,17 @@ export const hasEpisode = (client: QueryClient, seasonId: string, couchId: strin
 
 /** What's been said on an episode, for its page and Tonight's card (GET .../talk/[n]; server/episode-talk.ts): the lines and when what the couch
  *  scored happened; or, on one you haven't seen, only whose words wait. Read as the page opens; nothing polls. */
-const talkRead = (seasonId: string, couchId: string | null, episode: number) =>
+const talkRead = (seasonId: string, couchId: string | null, episode: number, seen = true) =>
   queryOptions({
-    queryKey: ["new-design", "episode-talk", seasonId, couchId, episode],
+    // (Not seen yet, it's another answer: one read before a reveal is never taken for the page's own after it.)
+    queryKey: ["new-design", "episode-talk", seasonId, couchId, episode, seen],
     queryFn: () => get<EpisodeTalk>(seasonUrl(seasonId, `/talk/${episode}`, couchQuery(couchId))),
     staleTime: 30_000,
     // The page is drawn without it sooner than it's waited for.
     retry: false,
   });
-export const useEpisodeTalk = (seasonId: string | null, couchId: string | null, episode: number | null, enabled = true) => useQuery({ ...talkRead(seasonId ?? "", couchId, episode ?? 0), enabled: enabled && !!seasonId && !!episode });
+export const useEpisodeTalk = (seasonId: string | null, couchId: string | null, episode: number | null, enabled = true, seen = true) =>
+  useQuery({ ...talkRead(seasonId ?? "", couchId, episode ?? 0, seen), enabled: enabled && !!seasonId && !!episode });
 
 /** Saying something on an episode, and taking it back: there at once on whatever shows it. */
 export function useSayOnEpisode(seasonId: string, couchId: string | null, episode: number) {

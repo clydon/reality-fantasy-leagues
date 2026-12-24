@@ -525,7 +525,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
   // Whose words wait on it: asked for only by the page you're looking at, and what's under it waits for the answer, so nothing moves.
   const here = useOnScreen();
   const waits = out && !ro && !show.solo && !!show.couch;
-  const held = useEpisodeTalk(seasonId, show.couch?.id ?? null, n, waits && here);
+  const held = useEpisodeTalk(seasonId, show.couch?.id ?? null, n, waits && here, false);
   const told = !waits || !held.isPending;
   return (
     <>

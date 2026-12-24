@@ -34,6 +34,8 @@ const { Pool } = require("pg");
     ["its badge", `/api/sports/league/chat/unread?${L}`],
     ["the watch along, a poll", `${S}/watch/4?${C}&at=1200000&since=1100000&rv=`],
     ["Home's couch", `/api/couches/${w.couchId}/hub`],
+    ["an episode's page, what was said on it", `${S}/talk/3?${C}`],
+    ["the same, of one not seen", `${S}/talk/5?${C}`],
   ]) {
     await sam("GET", url);
     [n, trips] = [0, 0];
