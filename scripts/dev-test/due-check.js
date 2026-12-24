@@ -12,7 +12,7 @@
 // (days to go), `soon` (three hours before it airs), `on` (ten minutes in), `aired` (over, no results yet), `finale` (the last one to come)
 // and `over`. The paces: live (a move stays yours until you watch), strict (locks at airtime), own (everybody at their own pace).
 //
-// What says it: Home's list (/api/me/home), the strip under the show bar, the Games tab's card, the game's own glance (its page and the
+// What says it: Home's list (/api/me/home), the strip under the show bar, Tonight's "Before you watch", the Games tab's card, the game's own glance (its page and the
 // moves list), the moves run, the reminder job's push, and who's set (Home's progress).
 //
 // Prints each kind of disagreement once, worst first, with where it happened; exits 1 while there are any not on KNOWN (below). Needs this
@@ -56,6 +56,7 @@ const jiti = require("jiti")(__filename, { interopDefault: true, jsx: true, modu
 // (The strip's file draws it too, so it brings the app's screens with it: nothing here is rendered.)
 globalThis.React = require("react");
 const strip = jiti("../../src/new/show/strip.tsx");
+const { startSituation, plateOf } = jiti("../../src/new/show/start-card.tsx");
 const { movesOf } = jiti("../../src/new/show/your-move.ts");
 const { cardMoves, paceMove } = jiti("../../src/new/show/card-words.ts");
 const { runSteps } = jiti("../../src/new/show/moves-run-store.tsx");
@@ -87,6 +88,10 @@ function said(show, leagueId, extra) {
   out.home = { due: own.length > 0, words: own.map((m) => `${m.text}${m.deadline ? ` by ${lockTime(Date.parse(m.deadline))}` : ""}`).join(" + "), kinds: own.map((m) => m.kind), at: own[0]?.deadline ? Date.parse(own[0].deadline) : null, items: own };
   const s = strip.stripState(show);
   out.strip = { due: s?.tone === "due", tone: s?.tone ?? null, words: s ? [s.tag, s.title, s.line].filter(Boolean).join(" | ") : "(nothing)" };
+  // Tonight's own list, "Before you watch", on a night with an episode for them (the walk found it saying "All set" over open questions).
+  const sit = startSituation(show, Date.now());
+  const plate = sit && plateOf(show, sit, { game() {}, bingo() {}, ask() {} });
+  out.tonight = plate ? { due: plate.tone === "due", tone: plate.tone, n: sit.n, words: `Before you watch | ${strip.plateWords(plate.night.groups)}` } : null;
   if (!g) return out;
   const words = show.words;
   Object.assign(out, { ahead: g.ahead ?? null, lateNext: !!g.lateNext, held: g.revealFirst != null });
@@ -242,6 +247,10 @@ function wrong(t, a, now, all) {
     if (!x.due && true_.some((k) => !quiet(k) || (place === "strip" && x.tone === "set"))) add(0, place, `${kinds} open; it says "${x.words}"`);
     if (!true_.length && x.due) add(1, place, `nothing to give${why}; it says "${x.words}"`);
   }
+  // Tonight's list is one episode's: only what's open for that one, and what has none of its own.
+  const tonight = a.tonight ? all.filter((k) => !k.after && k.kind !== "draftStart" && k.kind !== "draftTurn" && k.kind !== "blindDraft" && (k.episode == null || k.episode === a.tonight.n)) : [];
+  if (a.tonight && !a.tonight.due && tonight.length && !a.held) add(0, "tonight", `${tonight.map((k) => k.kind).join("+")} open; it says "${a.tonight.words}"`);
+  if (a.tonight?.tone === "set" && !a.made) add(4, "tonight", `"${a.tonight.words}"`);
   if (a.home.at != null && a.home.at < now) add(2, "home", `"${a.home.words}"`);
   for (const m of a.home.items) {
     const k = t.out.find((y) => (m.captain ? "captain" : m.kind) === (y.kind === "aheadPick" ? "pick" : y.kind));

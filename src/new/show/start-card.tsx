@@ -20,8 +20,8 @@ import { paceReveal } from "./pace-plate";
 import { useOpenReveal } from "./reveal";
 import { showLabel } from "./react";
 import { StepGuard } from "./step-through";
-import { NightPlate, type StripState } from "./strip";
-import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
+import { NightPlate, openAsk, type StripState } from "./strip";
+import { askGroups, nightGroups, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
 import { resultsAsk, SeenItCard } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
@@ -130,6 +130,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   const nav = useNav();
   const plate = plateOf(show, sit, {
     game: (leagueId) => nav.push(paths.game(header.seasonId, leagueId)),
+    ask: (leagueId) => openAsk(show, leagueId, nav.push),
     bingo: (n) => openBingo({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo }),
   });
   // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is white.
@@ -320,13 +321,14 @@ function EpisodeDots({ from, to }: { from: number; to: number }) {
  * added, and the games with nothing to set as rows too): its moves (nightGroups: a lineup, a pick, a replacement owed) and, for a
  * game without one, its line ("Jenna and Lewis still in", your card). Tone: due while anything's unset, locked when every move is.
  */
-function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string) => void; bingo: (n: number) => void }): StripState | null {
+export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string) => void; bingo: (n: number) => void; ask: (leagueId: string) => void }): StripState | null {
   const play = (show.play ?? []).filter((g) => !g.stageOf && !g.archived && !g.over);
   if (!play.length) return null;
   const moves = show.moves.filter(isRequired);
   const due = new Set(moves.filter((m) => m.kind !== "pickup" && m.episode === sit.n).map((m) => m.leagueId));
   const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
-  const night = nightGroups(show, sit.n, due, replace);
+  // (An answer isn't in a game's lineup or pick: asked beside them, so the plate's count is the strip's.)
+  const night = [...nightGroups(show, sit.n, due, replace), ...askGroups(show, sit.n, moves).map((g) => ({ ...g, go: () => open.ask(g.leagueId) }))];
   const bingo = bingoEpisode(show);
   const groups: NightGroup[] = [];
   for (const g of play) {
@@ -377,7 +379,8 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   }
   const movesOnly = groups.filter((g) => g.kind !== "none");
   const unset = groups.some((g) => g.kind !== "none" && !g.locked && (g.due || g.open > 0));
-  const tone = unset ? "due" : movesOnly.length && movesOnly.every((g) => g.locked) ? "locked" : "set";
+  // Nothing asked of you isn't something done: no tick (strip.tsx "clear").
+  const tone = unset ? "due" : !movesOnly.length ? "clear" : movesOnly.every((g) => g.locked) ? "locked" : "set";
   const up = show.upNext;
   return { tone, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
 }

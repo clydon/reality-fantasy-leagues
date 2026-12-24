@@ -19,11 +19,11 @@ import { BusyBits, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { openSheet } from "./questions";
 import { openMovesList } from "./moves-list";
-import { liveMoveDue, paceMove } from "./card-words";
+import { askWord, liveMoveDue, paceMove } from "./card-words";
 import { catchingUpIn, hasPacePlate, movedIn, moveWordOf } from "./pace-plate";
 import { showLabel } from "./react";
 import { dueWords, moveWords, type DueMove } from "./pick-words";
-import { dotColour, lockedInEpisode, nightGroups, nightLabel, useLockIn, windowEpisode, type NightGroup } from "./strip-night";
+import { askGroups, dotColour, lockedInEpisode, nightGroups, nightLabel, useLockIn, windowEpisode, type NightGroup } from "./strip-night";
 import { RunnerLine } from "../manage/jobs";
 import { MomentVoteLine } from "../manage/moments";
 import { startRun } from "./moves-run-store";
@@ -91,12 +91,14 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
     const due = [...open].sort((a, b) => Number(!!b.late) - Number(!!a.late));
     const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
     const groups = nightGroups(show, n, new Set(due.filter((m) => m.kind !== "pickup").map((m) => m.leagueId)), replace);
+    groups.push(...askGroups(show, n, due).map((g) => ({ ...g, go: (push: (href: string) => void) => openAsk(show, g.leagueId, push) })));
     if (!groups.length && !due.length) return null;
     // The tag names the episode, so the title doesn't again (the critique: "Ep 6" five times in a view).
     const tag = epName(show.words, n, "tag");
     const night = { groups, episode: n, onAir: !!up?.live };
-    const lead = groups.find((g) => g.due && !g.locked && g.kind !== "replace") ?? groups.find((g) => !g.locked && g.kind !== "replace") ?? groups[0];
-    const opens = lead && lead.kind !== "replace" ? { tab: lead.tab, leagueId: lead.leagueId } : undefined;
+    const sheet = (g: NightGroup) => g.kind === "lineup" || g.kind === "pick";
+    const lead = groups.find((g) => g.due && !g.locked && sheet(g)) ?? groups.find((g) => !g.locked && sheet(g)) ?? groups[0];
+    const opens = lead && sheet(lead) ? { tab: lead.tab, leagueId: lead.leagueId } : undefined;
     if (due.length) {
       const late = due.filter((m) => m.late);
       // Only a move that isn't the episode's (a replacement owed): its own words and time, as the lead move always had.
@@ -119,7 +121,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
     // Two games at different paces: the open one is named, the locked one has its padlock.
     const openKinds = [...new Set(groups.filter((g) => !g.locked && g.kind !== "replace").map((g) => g.kind))];
     const mixed = groups.some((g) => g.locked) && openKinds.length > 0;
-    const noun = openKinds.length === 1 ? (openKinds[0] === "pick" ? "Your pick" : "Your lineup") : "Your moves";
+    const noun = openKinds.length === 1 ? (openKinds[0] === "pick" ? "Your pick" : openKinds[0] === "ask" ? "Your sheet" : "Your lineup") : "Your moves";
     return { tone: "set", tag, title: "All set", line: mixed ? `${noun} ${openKinds.length === 1 ? "locks" : "lock"} when you start watching; the rest locked at airtime` : "Locks when you start watching", open: opens, night };
   }
   // On air with no window: everything locked at its start (a game At airtime, or locked by hand). Who you've got stays on it.
@@ -394,6 +396,16 @@ export const RunnerJobs = ({ show }: { show: ShowData }) => (
   </>
 );
 
+/** Opens what a game asks you to answer, over the screen you're on: its sheet, the week's calls; a twist, its game's page. */
+export function openAsk(show: ShowData, leagueId: string, push: (href: string) => void) {
+  const seasonId = show.header?.seasonId ?? "";
+  const m = show.moves.find((x) => x.leagueId === leagueId && ["questions", "calls", "twist"].includes(x.kind));
+  const g = (show.play ?? []).find((x) => x.leagueId === leagueId);
+  if (m ? m.kind === "questions" : g?.sheet) return openSheet({ seasonId, leagueId, episode: null, game: m?.leagueName ?? g!.name });
+  if (m ? m.kind === "calls" : g?.call) return openCall({ seasonId, couchId: show.couch?.id ?? null, episode: m?.episode ?? g?.call?.episode ?? show.upNext?.number ?? 1, label: showLabel(show), solo: show.solo });
+  push(paths.gamePage(seasonId, leagueId));
+}
+
 /** What a tap on the strip does, for anything that offers the strip's move (the reveal's last beat, round e3f): one way in. */
 export function useStripGo(show: ShowData): (s: StripState) => void {
   const nav = useNav();
@@ -550,14 +562,28 @@ const first_ = first;
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** A row's verb, the Games tab's for the same move (your-move.ts): Set a lineup, Pick, Edit what's in, Choose a replacement. */
-const verbOf = (g: NightGroup) => (g.kind === "none" ? "" : g.locked ? "Locked" : g.kind === "replace" ? "Choose" : g.due || g.open ? (g.kind === "pick" ? "Pick" : "Set") : "Edit");
+const verbOf = (g: NightGroup) => (g.kind === "none" ? "" : g.kind === "ask" ? (g.due ? askWord(g.note ?? "") : "Edit") : g.locked ? "Locked" : g.kind === "replace" ? "Choose" : g.due || g.open ? (g.kind === "pick" ? "Pick" : "Set") : "Edit");
 
 /** Something of yours here still to set. */
 const unsetIn = (g: NightGroup) => g.kind !== "none" && !g.locked && (g.due || g.open > 0);
 
+/** The night locked with nothing of yours in: said, never "All set" and never "No pick yet" (the walk, 2026-12-23). */
+const missedIn = (g: NightGroup) => (g.kind === "pick" || g.kind === "lineup") && g.locked && !g.faces.length;
+
 /** What's still to set, in words, for Lock in's ask: "Pool Party · no pick", "Lineup League · 1 open slot". */
 const unsetWords = (g: NightGroup) =>
-  `${g.name} · ${g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : g.captainless ? "no captain" : "not set for this episode"}`;
+  `${g.name} · ${g.kind === "ask" ? (g.note ?? "").replace(/^./, (c) => c.toLowerCase()) : g.kind === "replace" ? `nobody in for ${g.left ?? "who left"}` : g.kind === "pick" ? "no pick" : g.open ? `${g.open} open ${g.open === 1 ? "slot" : "slots"}` : g.captainless ? "no captain" : "not set for this episode"}`;
+
+/** The plate's line under "Before you watch": how many are left, else what's true of them. A game that asks nothing (an Outlast team) isn't
+ *  "All set", and a pick that never went in isn't either. */
+export function plateWords(groups: NightGroup[]): string {
+  const unset = groups.filter(unsetIn).length;
+  const asks = groups.filter((g) => g.kind !== "none");
+  if (unset) return `${unset} to set`;
+  const missed = asks.filter(missedIn);
+  if (missed.length) return missed.length === 1 ? `Locked · nothing in for ${missed[0].name}` : `Locked · nothing in for ${missed.length} games`;
+  return !asks.length ? "Nothing to set" : asks.every((g) => g.locked) ? "Locked" : "All set";
+}
 
 /** The plate's rows under its head, at most: past them the rest fold into one row (the user, 2026-11-18: "keep the vertical real
  *  estate in check... who's to know how many games could be going on"). Three games show three rows, as before; seven show two and
@@ -571,8 +597,10 @@ function NightRow({ g, plate, onGo }: { g: NightGroup; plate: boolean; onGo: (g:
   // A big lineup (a sport's nine) is counted, not named: its faces show four, the rest a "+N".
   const big = g.faces.length + g.open > 4;
   const words =
-    g.kind === "none"
+    g.kind === "none" || g.kind === "ask"
       ? (g.note ?? "")
+      : missedIn(g)
+      ? g.kind === "pick" ? "No pick went in" : "No lineup went in"
       : g.kind === "replace"
       ? `${g.left ?? "Someone"} left · pick who comes in`
       : big
@@ -632,7 +660,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
   const restGames = new Set(rest.filter((g) => !shown.some((x) => x.leagueId === g.leagueId)).map((g) => g.leagueId)).size || 1;
   // Four faces fit beside the words; past them, three and a count.
   const restTiles = rest.length > 4 ? rest.slice(0, 3) : rest;
-  const go = (g: NightGroup) => (g.go ? g.go() : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
+  const go = (g: NightGroup) => (g.go ? g.go(nav.push) : g.kind === "replace" ? nav.push(`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`) : openMoves(g.tab, g.leagueId));
   // A waited write (busy buttons): the button shows it's working and the page is held until the lock lands; the ask closes after.
   const lockIn = async () => {
     if (await lock(n, `Locked in for ${s.night!.name ?? `Episode ${n}`}. ${s.night!.onAir ? "Enjoy the episode." : "Results when they're in."}`)) setAsk(false);
@@ -645,7 +673,7 @@ export function NightPlate({ s, settled, seasonId, lockable = true }: { s: Strip
           <StripTag s={s} />
           <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-5 pr-2">
             <b className="type-head">Before you watch</b>
-            <small className={`text-detail leading-tight ${muted}`}>{unset.length ? `${unset.length} to set` : groups.length && groups.every((g) => g.locked) ? "Locked" : "All set"}</small>
+            <small className={`text-detail leading-tight ${muted}`}>{plateWords(groups)}</small>
           </span>
           {/* "I made my picks, I'm about to watch" (the user): the honour system as one deliberate tap, where the moves are. */}
           {/* Before airtime there's no window to lock yet (the server's lock needs the episode aired). */}

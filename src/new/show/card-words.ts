@@ -187,7 +187,7 @@ export function liveMoveDue(night: string | null, locked: boolean, moves: { late
 }
 
 /** The button beside a sheet's move, in what the move is ("Place your bets" · Bet, "Rank who goes home" · Rank). */
-const askWord = (title: string) => (/^Place your bets/.test(title) ? "Bet" : /^Rank /.test(title) ? "Rank" : title === "Play the trivia" ? "Play" : /season calls?$/.test(title) ? "Call" : "Answer");
+export const askWord = (title: string) => (/^Place your bets/.test(title) ? "Bet" : /^Rank /.test(title) ? "Rank" : title === "Play the trivia" ? "Play" : /season calls?$/.test(title) ? "Call" : "Answer");
 
 /**
  * A card's moves (games-shape.md, 3), from every move the game asks (your-move.ts movesOf) and its glance's own state (glance.ts NowM, for

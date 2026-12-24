@@ -3,10 +3,12 @@
 import { called as firstName } from "@/lib/game/cast-name.js";
 import { useCallback, useRef } from "react";
 import { lockIn as locks, useAfterSave } from "../data";
+import { glanceOf } from "@/lib/game/glance";
 import { gameMark } from "../ui/game-mark";
+import type { Move } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
-import type { MovesTab } from "./moves";
+import { moveCard, type MovesTab } from "./moves";
 import { GAME_NAMES } from "@/lib/server/league-season";
 
 // Episode night (docs/design-round/strip-night-spec.md, -first-view.md, -shape.md; the user's report from Survivor 51's Ep 9 night,
@@ -89,11 +91,12 @@ export interface NightGroup {
   colour: string;
   tab: MovesTab;
   /** "replace": someone of yours who left, owed a replacement (a waiver claim, due by its own time): their face, then the gap. */
-  kind: "lineup" | "pick" | "replace" | "none";
+  /** "ask": something to answer (a sheet of questions, bets, a round of trivia, the week's calls, a twist to choose): `note` says it. */
+  kind: "lineup" | "pick" | "replace" | "ask" | "none";
   /** "none" (Tonight's Start card, start-card.tsx: a game with nothing to set for the episode, an Outlast team, a bingo card): its
    *  line in words ("Jenna and Lewis still in"), and the way into it. */
   note?: string;
-  go?: () => void;
+  go?: (push: (href: string) => void) => void;
   /** Where you stand going in ("1st" of 4, "5" in a row): the first row of each game carries it (the Start card's plate). */
   stat?: { big: string; of: string } | null;
   /** Where a replacement is made (the waivers page): it isn't a tab of Your moves. */
@@ -152,6 +155,28 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
   return out;
 }
 
+/** What's yours to answer for episode `n`, a row each (Weekly Calls, a sheet, bets, trivia, a twist): the plate counted lineups and picks alone,
+ *  and said "All set" over four games still waiting (the walk, 2026-12-23). */
+export function askGroups(show: ShowData, n: number, moves: Move[]): NightGroup[] {
+  const due = moves
+    .filter((m) => ["questions", "calls", "twist"].includes(m.kind) && (m.episode == null || m.episode === n))
+    .map((m) => {
+      const g = (show.play ?? []).find((x) => x.leagueId === m.leagueId);
+      const name = g?.name || m.leagueName;
+      return { key: `ask-${m.kind}-${m.leagueId}`, leagueId: m.leagueId, name, colour: gameMark(m.leagueId, name).color, tab: "lineup" as const, kind: "ask" as const, note: moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title, faces: [], open: 0, due: true, locked: false };
+    });
+  // What you've answered stays on it, as a lineup that's in does.
+  const done = (show.play ?? [])
+    .filter((g) => !g.stageOf && !g.archived && !g.over && !due.some((d) => d.leagueId === g.leagueId))
+    .flatMap((g) => {
+      const s = g.sheet, c = g.call;
+      const sheet = !!s && s.of > 0 && s.answered >= s.of && (s.episode == null || s.episode === n);
+      if (!sheet && !(c && c.of > 0 && c.made >= c.of && c.episode === n)) return [];
+      return [{ key: `ask-done-${g.leagueId}`, leagueId: g.leagueId, name: g.name, colour: gameMark(g.leagueId, g.name).color, tab: "lineup" as const, kind: "ask" as const, note: sheet ? glanceOf(g, { next: show.upNext?.number ?? null }).now.title : "Your calls are in", faces: [], open: 0, due: false, locked: false }];
+    });
+  return [...due, ...done];
+}
+
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
 /** Who you've got, in words, every game: "Starting Kristin, Sam and Joe · picked Maggie" (A's locked line). */
@@ -172,6 +197,7 @@ export const dotColour = (g: NightGroup, plate: boolean) => (plate ? `color-mix(
 export function nightLabel(tag: string, sentence: string, groups: NightGroup[], line?: string | null): string {
   const parts = groups.map((g) => {
     const who = g.faces.map((f) => firstName(f.name)).filter(Boolean);
+    if (g.kind === "ask") return `${g.name}: ${g.note}`;
     if (g.kind === "replace") return `${g.name}: ${g.left ?? "someone"} left, a replacement to pick`;
     const gaps = g.open ? `${g.open} ${g.kind === "lineup" ? (g.open === 1 ? "open slot" : "open slots") : "pick to make"}` : g.captainless ? "no captain" : "";
     return `${g.name}${g.locked ? " (locked)" : ""}: ${[who.length ? names(who) : "", gaps].filter(Boolean).join(", ") || "nothing yet"}`;
