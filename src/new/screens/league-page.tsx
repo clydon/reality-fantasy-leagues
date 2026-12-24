@@ -16,7 +16,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Gamepad2, Image as ImageIcon, ListOrdered, MessageCircle, Star, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
-import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
+import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
@@ -29,6 +29,11 @@ import { showGames } from "../sports/held";
 import { useOpenSportLive } from "../sports/live-view";
 import { useWeekPicks } from "../sports/week-picks";
 import type { LeagueNow } from "@/lib/sports/league-now";
+import { dayNow } from "@/lib/sports/schedule-day";
+import { dueNote } from "@/lib/game/due-words.js";
+import { dueVerb } from "@/lib/sports/due-verb";
+import { sportsGameName } from "@/lib/sports/play-name";
+import { lockTime } from "../clock";
 import { LeagueScores } from "./league-scores";
 import { LeagueGames } from "./league-games";
 import { LeagueChat } from "./league-chat";
@@ -84,6 +89,18 @@ function useLeague(league: string): { now: LeagueNow | null; name: string; loadi
   return { now, name: now?.leagueName ?? league.split("/").pop()!.toUpperCase(), loading: !!q?.isLoading };
 }
 
+/** Where its season is, under its name: a league that's played in weeks says its week; one played by days its season, or, when nobody plays, when it's
+ *  back (the app's own count of its weeks, "Week 10", isn't anybody's); out of season, when it starts. */
+function seasonLine(now: LeagueNow, at: number): string {
+  if (now.pre) return `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`;
+  if (!now.on) return `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+  if (now.weeks.length) return [now.week, now.season].filter(Boolean).join(" · ");
+  const d = dayNow(now.days, at);
+  const away = d.day && !d.word ? Date.parse(`${d.day}T12:00:00Z`) - at : 0;
+  if (d.day && away > 0) return `Back ${away < 6 * 86_400_000 ? new Date(`${d.day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : shortDay(d.day)}`;
+  return [now.stage === "post" ? "Playoffs" : null, now.season ? `${now.season} season` : null].filter(Boolean).join(" · ") || (now.week ?? "");
+}
+
 /** The (tabs) layout: the league's bar over the tab's content, the tab bar under it. */
 export function LeagueFrame({ league, children }: { league: string; children: ReactNode }) {
   const pathname = usePathname();
@@ -118,13 +135,8 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
       root.style.removeProperty("--league-bar");
     };
   }, []);
-  const sub = !now
-    ? null
-    : now.on
-      ? [now.week, now.season].filter(Boolean).join(" · ")
-      : now.pre
-        ? `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`
-        : `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+  const minute = useNow();
+  const sub = now && seasonLine(now, minute);
   return (
     <>
       {/* The show bar's compact form, with the league's art behind it under the show bar's own fade (league-art.ts: the app's own
@@ -372,12 +384,21 @@ export function useNextGame(league: string, teams: Team[], meId: string, lnow: L
   return g ? { g, mine: g.sides.find((s) => mine.has(s.id))! } : null;
 }
 
-/** Your move in the league, when one's due: the show strip's own form (a white plate, the chyron tag), the page's one yellow. */
+/** Your move in the league, when one's due, the soonest: the show strip's own form (a white plate, the chyron tag), the page's one yellow. What you do is its
+ *  words (due-verb.ts: "Pick who wins", never "Who wins?" and a count), then which game, by when, and what's after it. */
 export function MoveStrip({ league }: { league: string }) {
-  const { moves } = useLeagueGames(league);
+  const { moves, yours } = useLeagueGames(league);
+  const times = useMySportsGames(true).data?.times;
   const nav = useNav();
-  const m = moves[0];
+  // One with no time of its own (a turn in a draft) is wanted by its game's.
+  const by = (x: (typeof moves)[number]) => x.deadline ?? times?.find((t) => t.leagueId === x.leagueId)?.next ?? null;
+  const at = (x: (typeof moves)[number]) => (by(x) ? Date.parse(by(x)!) : Infinity);
+  const m = [...moves].sort((a, b) => at(a) - at(b))[0];
   if (!m) return null;
+  const g = yours.find((y) => y.g.leagueId === m.leagueId)?.g;
+  // (The league's own name is the page's.)
+  const code = league.split("/")[1]?.toUpperCase() ?? "";
+  const game = sportsGameName({ name: g?.name ?? m.leagueName, gameName: g?.gameName, on: g?.on ?? null }).replace(new RegExp(` · ${code}( .*)?$`), "");
   return (
     <section className="pt-3" data-league-move>
       <button
@@ -389,13 +410,8 @@ export function MoveStrip({ league }: { league: string }) {
           Your move
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
-          {/* The move on its own ("Fill in your sheet"), its count on the small line with the game ("Predictions · Game 12 · 1
-              question"): a count after the move broke the line wherever it wrapped (BACKLOG 254 j). */}
-          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
-          <small className="truncate text-body-small leading-tight text-plate-muted">
-            {/* The count first: a truncation then cuts the game's name, never how much there is to do. */}
-            {[/ \(([^)]+)\)$/.exec(m.text)?.[1], m.leagueName, moves.length > 1 ? `+${moves.length - 1} more` : null].filter(Boolean).join(" · ")}
-          </small>
+          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{dueVerb(m.text)}</b>
+          <small className="text-pretty text-body-small leading-tight text-plate-muted">{[game, by(m) ? `by ${lockTime(Date.parse(by(m)!))}` : dueNote(m.text), moves.length > 1 ? `then ${moves.length - 1} more` : null].filter(Boolean).join(" · ")}</small>
         </span>
         <span className="grid flex-none place-items-center px-2.5">
           <ChevronRight className="size-5" aria-hidden />

@@ -54,17 +54,21 @@ export function useWeekPicks(league: string): WeekPicks {
   const client = useQueryClient();
   const after = useAfterAnswers();
   const going = useRef(false);
+  // The one that asks about this game. A season league or a draft over the same week holds it too and asks nothing about it: taken for the sheet, it
+  // hid the couch's picks on every card of a league you had one in.
   const readOf = (event: string) => {
-    const g = sheets.find((x) => x.event === event);
-    if (!g) return null;
-    const i = keys.findIndex((k) => k.leagueId === g.leagueId && k.episode === g.episode);
-    const data = reads[i]?.data ?? null;
-    const q: Q | null = data?.questions.find((x) => x.each === "game" && (x.games ?? []).some((y) => y.id === event)) ?? null;
-    return { g, data, q };
+    const all = sheets
+      .filter((x) => x.event === event)
+      .map((g) => {
+        const data = reads[keys.findIndex((k) => k.leagueId === g.leagueId && k.episode === g.episode)]?.data ?? null;
+        const q: Q | null = data?.questions.find((x) => x.each === "game" && (x.games ?? []).some((y) => y.id === event)) ?? null;
+        return { g, data, q };
+      });
+    return all.find((x) => x.q) ?? all.find((x) => !x.data) ?? null;
   };
   const valueOf = (q: Q | null): Record<string, unknown> => (q?.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? { ...(q.mine as Record<string, unknown>) } : {});
   const sideIn = (v: unknown) => (v && typeof v === "object" ? (((v as { answer?: unknown }).answer as string | undefined) ?? null) : ((v as string | undefined) ?? null));
-  const nameOf = (event: string) => sheets.find((x) => x.event === event)?.name ?? "your Pick'em";
+  const nameOf = (event: string) => readOf(event)?.g.name ?? "your Pick'em";
 
   const sheetOf = (event: string) => {
     return readOf(event) ? nameOf(event) : null;
@@ -75,7 +79,7 @@ export function useWeekPicks(league: string): WeekPicks {
     return r.q ? sideIn(valueOf(r.q)[event]) : r.g.pick;
   };
   const hrefOf = (event: string) => {
-    const g = sheets.find((x) => x.event === event);
+    const g = readOf(event)?.g;
     return g ? paths.gamePage(g.seasonId, g.leagueId) : null;
   };
   const pick = async (event: string, side: string | null) => {
