@@ -1,7 +1,7 @@
 "use client";
 
 // Where everybody is on a season (docs/design-round/looks-show.md, 4), one look for both sheets that say it (Where you are, watching/sheets.tsx;
-// Where everyone is, couch/where-sheet.tsx) and for "Seen up to which?" (show/step-through.tsx): the season strip stood up. An episode a row, the
+// Who's seen what, couch/where-sheet.tsx) and for "Seen up to which?" (show/step-through.tsx): the season strip stood up. An episode a row, the
 // latest first, so whoever's caught up leads; in its own box ("Ep 4", over who left, greyed, once you've seen it), then who's there and how many
 // they've still to watch, and their faces, yours ringed in white. (Two rounds of cold readers took the big bare numbers for places in a league.) A tap on a
 // row puts you there, your face with it; nothing's saved until the foot says what that does.

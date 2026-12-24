@@ -208,7 +208,7 @@ const go = async (page, url, ready) => {
           await page.locator(`${sheet} [data-ledger-here]`).waitFor({ timeout: 20000 });
           await page.waitForTimeout(700);
           // "How far along each of us is, so nobody spoils it."
-          check(/Where everyone is/i.test(await page.locator(sheet).innerText()), `${name} opens Where everyone is`);
+          check(/Who.s seen what/i.test(await page.locator(sheet).innerText()), `${name} opens Who's seen what`);
           check((await page.locator(`${sheet} [data-where-group]`).count()) >= 1, `${name}: faces on the episodes they're up to`);
           // Two rounds of readers took big bare numbers for places in a league.
           const rows = (await page.locator(`${sheet} [data-ledger-row]`).allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
@@ -221,7 +221,7 @@ const go = async (page, url, ready) => {
             const said = await page.locator(`${sheet} [data-where-change]`).innerText();
             check(/^Hides .* again\.$/.test(said) && (await page.locator(`${sheet} [data-where-save]`).count()) === 1, "a tap says what it hides before it's saved", said);
           }
-          await whole(page, `where everyone is, from ${name}`, sheet);
+          await whole(page, `who's seen what, from ${name}`, sheet);
           await page.keyboard.press("Escape");
           await page.waitForTimeout(700);
         }
@@ -286,11 +286,11 @@ const go = async (page, url, ready) => {
         check(cards.whole >= 1, "first screen: a game, who won it and by how much", cards);
         const by = await page.locator("[data-won-by]").evaluateAll((els) => els.map((e) => e.dataset.wonBy));
         check(by.length > 0 && by.every((x) => /^(by|with|in|reached|last)/.test(x)), "by how much, on the cards", by);
-        check((await page.locator("[data-archive-again]").count()) >= 1, "and Run it back");
+        check((await page.locator("[data-archive-again]").count()) >= 1, "and Play it again");
         await whole(page, "finished games", "[role=dialog]:has([data-archive])");
         await page.locator("[data-archive-again]").first().click();
         await page.waitForTimeout(2500);
-        check(/52/.test(await page.locator("body").innerText()), "Run it back opens the next season");
+        check(/52/.test(await page.locator("body").innerText()), "Play it again opens the next season");
       });
     }
   } catch (e) {

@@ -16,24 +16,32 @@ export const shortOf = (p: Phone) => p.h < 740;
 
 /** The button under a name. */
 export const DOOR = 38;
-/** The line under what a channel says, one text-row line and another. */
-const UNDER = 25;
-const MORE = 23;
-/** From the stage's foot up to what a channel says first, with all of its lines: a show's with nothing under that; a team's, with its number (smaller on a short phone);
- *  a league's. */
-const WORDS = { show: 396, team: 447, league: 349 };
 /** How wide the stage's own column is. */
 const wide = (p: Phone) => Math.min(390, p.w) - 32;
-/** How many lines are under what a show says: how my game stands can be two, and one's kept for it before it's known. */
-export const underOf = (c: Channel, p: Phone) => Math.max(c.act && c.w.games.length ? 1 : 0, c.under ? Math.ceil((c.under.length * 6.8) / wide(p)) : 0);
-const wordsOf = (c: Chan | "show", p: Phone) => {
+/** From the stage's foot up to what a channel says first, with all of its lines, what it says on one (HEAD) and nothing under that: a show's; a team's, with its number and
+ *  a line under what it says (smaller on a short phone); a league's, with that line. */
+const WORDS = { show: 396, team: 454, league: 349 };
+/** Another line of what it says; the first under that, and another. */
+const HEAD = 24;
+const UNDER = 25;
+const MORE = 23;
+/** How many lines a text takes in `room` px, near enough: what a channel says is 20px and bold, what's under that 15px. */
+const lines = (text: string, letter: number, room: number) => Math.ceil((text.length * letter) / room);
+const heads = (c: Chan, room: number) => Math.max(1, lines(c.head, 10.2, room));
+/** Under what a show says: how my game stands can be two lines, and one's kept for it before it's known. */
+export const underOf = (c: Channel, p: Phone) => Math.max(c.act && c.w.games.length ? 1 : 0, c.under ? lines(c.under, 6.8, wide(p)) : 0);
+function wordsOf(c: Chan | "show", p: Phone): number {
   if (c === "show") return WORDS.show + UNDER;
-  // (On the narrowest phones Show the scores takes a league's lines down to two each.)
-  if (!isShow(c)) return WORDS[c.kind] + (c.kind === "team" ? (shortOf(p) ? -23 : 0) : p.w < 360 && c.held.length ? 46 : 0);
+  if (c.kind === "team") return WORDS.team - (shortOf(p) ? 23 : 0);
+  if (c.kind === "league") {
+    // (Show the scores stands beside them.)
+    const room = wide(p) - (c.held.length ? 162 : 0);
+    return WORDS.league + (heads(c, room) - 1) * HEAD + (Math.max(1, lines(c.under ?? "", 6.8, room)) - 1) * MORE;
+  }
   const n = underOf(c, p);
-  // (A season won is said as a title.)
-  return WORDS.show + (n && UNDER + (n - 1) * MORE) + (c.act?.kind === "end" && c.won ? 13 : 0);
-};
+  // (A season won is said as a title; "On now" is a chip.)
+  return WORDS.show + (n && UNDER + (n - 1) * MORE) + (c.act?.kind === "end" && c.won ? 16 : (heads(c, wide(p)) - 1) * HEAD) + (c.live ? 2 : 0);
+}
 /** Where a name starts, how far under it its button is, what's clear between that and the words, and where those begin; `most`: how tall the name may be for all that. */
 export function shares(c: Chan | "show", p: Phone) {
   // (Clear to the eye by 3 more: a line's letters start that far down it.)
@@ -76,6 +84,9 @@ const THE = 22;
 const across = (line: string, p: Phone) => wide(p) / (line.length * 0.47);
 /** How tall a name stands, near enough. */
 export const tallOf = ({ the, lines, max }: Named, p: Phone) => (the ? THE : 0) + lines.reduce((t, l) => t + Math.min(max, across(l, p)) * LINE, 0);
+
+/** Whether a name is so much smaller than it would be on a tall phone that it stops short of the middle, where the person stands: in front of it, they'd hide how it ends. */
+export const stopsShort = (n: Named, p: Phone) => tallOf({ ...n, the: null }, p) < 0.72 * tallOf({ ...n, the: null, max: 118 }, p);
 
 /** A name in `most` px, its letters no larger than `max` (on one line, on two). Where that's too little for two lines it's on one, if that has its letters larger; and
  *  its small "The" comes down beside it where standing over it would cost it a fifth of its size. */
@@ -130,10 +141,10 @@ export function marksIn({ from, to }: Under): { size: number; y: number } | null
 
 /** How many of a league's games its picture has, how low a band may be, and what they come to at the least. */
 const bandsOf = (short: boolean) => (([n, h]) => ({ n, h, least: n * h + (n - 1) * 6 }))(short ? [2, 44] : [3, 58]);
-/** A band each, as many as fit whole, and as tall as they can be. */
+/** A band each, as many as fit whole, and as tall as they can be (one alone, on the smallest phones, is what's left). */
 export function bandsIn({ short, from, to }: Under): { n: number; h: number; top: (k: number) => number } {
   const { n: all, h: least } = bandsOf(short);
   const n = Math.max(1, Math.min(all, Math.floor((to - from + 6) / (least + 6))));
-  const h = Math.max(least, Math.min(84, Math.floor((to - from - (n - 1) * 6) / n)));
+  const h = Math.max(32, Math.min(84, Math.floor((to - from - (n - 1) * 6) / n)));
   return { n, h, top: (k) => from + k * (h + 6) };
 }

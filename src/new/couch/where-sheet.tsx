@@ -14,7 +14,7 @@ import { WhereYouAre } from "../watching/where-you-are";
 import { closeCouchSheet, openCouchSheet } from "./couch-sheets";
 import { marksOf, namesLine, seasonLabel } from "./where";
 
-// Where everyone is on a show (the user's pick B of the 2026-11-01 mocks; one look with Where you are since the looks pass,
+// Who's seen what on a show (the user's pick B of the 2026-11-01 mocks; one look with Where you are since the looks pass,
 // docs/design-round/looks-show.md, 4): the season's episodes with everybody's face on the one they're up to (watching/ladder.tsx). Tonight's line
 // about the couch opens it. The faces on a row open who they are, each with what they're watching now or the games they play here, and the way to
 // that person's own sheet (person-sheet.tsx), with a way back here. Your own face moves as it does there. From the space read, as the guard lets it
@@ -41,7 +41,7 @@ function Open({ couchId, seasonId, openReveal, onOpenChange }: { couchId: string
   };
   const failed = show.error && !show.people;
   return (
-    <Sheet open onOpenChange={onOpenChange} title="Where everyone is" subtitle={show.header && t ? [seasonLabel(show.header), outWords(t)].filter(Boolean).join(" · ") : undefined}>
+    <Sheet open onOpenChange={onOpenChange} title="Who’s seen what" subtitle={show.header && t ? [seasonLabel(show.header), outWords(t)].filter(Boolean).join(" · ") : undefined}>
       {failed ? (
         // Tapped while the show's read is still on its way (or it failed): say so, never an empty sheet.
         <p data-where-sheet="error" className="type-row py-4 font-normal text-muted-foreground">

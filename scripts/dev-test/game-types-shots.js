@@ -216,7 +216,7 @@ const STEPS = {
   },
   bell: { sheet: true, go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForSelector("[data-note], [data-notes-empty]", { timeout: 10000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   tonight: { whole: true, go: (p) => tonightIn(p) },
-  // The couch on Tonight (lane 7 part 20; couch-night.js up first): where everyone is, everyone's GIFs, and the show's chat.
+  // The couch on Tonight (lane 7 part 20; couch-night.js up first): who's seen what, everyone's GIFs, and the show's chat.
   where: { sheet: true, go: async (p) => (await tonightIn(p), (await tap(p.locator("button[data-a2-couch]").first())) ? settle(p, 1500) : "none") },
   gifs: { sheet: true, go: async (p) => (await tonightIn(p), (await tap(p.locator("[data-gif-strip] button").last())) ? settle(p, 1500) : "none") },
   chat: { whole: true, go: async (p) => (await goto(p, `${show}/chat`), await p.waitForSelector("[data-chat]", { timeout: 15000 }).catch(() => {}), settle(p, 800)) },

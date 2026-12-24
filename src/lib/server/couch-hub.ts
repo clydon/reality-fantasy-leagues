@@ -145,7 +145,7 @@ export interface CouchHub {
   /** Who on the couch is watching something right now, a show or a game, live or at their own pace (watching-now.ts): the top of On
    *  the couch, and the one piece of sports activity it carries (docs/design-round/couch-quiet-journey.md). */
   watching: WatchingNow[];
-  /** Run it back (step 10 part 2b): a finished game of yours, and the show's next season to play it again on. */
+  /** Play it again (step 10 part 2b): a finished game of yours, and the show's next season to play it again on. */
   again: { leagueId: string; seasonId: string; label: string }[];
 }
 

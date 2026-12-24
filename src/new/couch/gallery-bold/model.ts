@@ -570,7 +570,7 @@ export function say(text: string, n: Nouns, line = false): string {
 
 // ---------- a game's base ----------
 
-/** The base a game was made from, for a game that comes without one (Run it back's, our AI's): baseFor's, else the catalog's base
+/** The base a game was made from, for a game that comes without one (Play it again's, our AI's): baseFor's, else the catalog's base
  *  whose shape is nearest (its kind, how people are got and owned, how it scores, its preset): a sport's bases, say. */
 export const baseOfGame = (spec: Spec, bases: Base[], gm: G): Base | null => baseFor(spec, bases, gm) ?? nearestBase(spec, bases, gm);
 

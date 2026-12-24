@@ -34,7 +34,7 @@ import { outWords } from "./where-words";
 import { WhereYouAre } from "./where-you-are";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { episodeWordFromTitles } from "@/lib/game/show-words";
-import { onShelves } from "@/lib/shelf";
+import { couchsShows, onShelves } from "@/lib/shelf";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // The watching sheets (docs/PLAN-new-design.md step 10 part 1), opened from anywhere signed in with openWatching:
@@ -133,7 +133,7 @@ function WhereSheet({ target, onOpenChange }: { target: WhereTarget | null; onOp
   const yours = !!t && (t.following || t.plays);
   // One name for one thing: with anybody else on it, it's the sheet the faces on Tonight open (couch/where-sheet.tsx).
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Where everyone is" : "Where you are"} subtitle={t ? (yours ? [t.label, outWords(t)].filter(Boolean).join(" · ") : `Where are you in ${t.show}?`) : undefined}>
+    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Who’s seen what" : "Where you are"} subtitle={t ? (yours ? [t.label, outWords(t)].filter(Boolean).join(" · ") : `Where are you in ${t.show}?`) : undefined}>
       {t && (
         <WhereYouAre
           t={t}
@@ -303,9 +303,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // Before you type: what the couch watches that you don't, six at most.
   const suggestions = useMemo(() => {
     const out: { key: string; title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; s: WhereSeason; ready: boolean }[] = [];
-    for (const h of home?.couchShows ?? []) {
+    for (const h of couchsShows(home?.couchShows ?? [], mine, watchers)) {
       const who = watchers(h.seasonId);
-      if (!who.length || mine.has(h.seasonId)) continue;
       const label = `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`;
       out.push({
         key: h.seasonId,

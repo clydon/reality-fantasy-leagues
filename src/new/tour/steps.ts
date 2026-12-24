@@ -57,7 +57,7 @@ export interface TourContext {
 /** What Channels says and lights where today's Home's words or parts aren't its own. */
 const ON_CHANNELS: Partial<Record<TourStep["id"], Partial<TourStep>>> = {
   home: { line: "One show at a time, and the first thing it needs from you.", targets: ["[data-says]", "[data-act]"] },
-  shows: { line: "Tap a poster to go to that show. Slide the row to see the rest.", optional: false },
+  shows: { line: "Tap a poster to bring up that show. Slide the row to see the rest.", optional: false },
   guide: { title: "The week on TV", line: "Shows you add are here on their day. Slide along for the rest of the week." },
 };
 

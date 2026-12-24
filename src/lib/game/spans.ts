@@ -87,7 +87,7 @@ export function spanChoices(eps: SpanEpisode[], from: number, part: PartWord): S
 }
 
 /**
- * Run it back on a span that's over (`last`): the next one, starting at `from` (the next episode to air). When it was a series
+ * Play it again on a span that's over (`last`): the next one, starting at `from` (the next episode to air). When it was a series
  * (its linked games all between the same teams), the next series; else (or when the next series isn't listed yet) the same
  * number of episodes again, as far as the listing goes. Its last episode, or null when the listing has nothing from `from`.
  */

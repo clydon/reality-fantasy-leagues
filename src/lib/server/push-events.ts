@@ -36,6 +36,10 @@ import { someNamed } from "@/lib/game/people-named";
 import { planAsk } from "@/lib/game/plan-words";
 import { sayTime } from "@/lib/game/due-words.js";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { pointChanges, standingsOf } from "@/lib/game/scoring-sets";
+import { backNotice, changedNotice } from "@/lib/game/scoring-words";
+import type { SetSaid } from "@/lib/game/scoring-worth";
+import { seatMark } from "./seat-mark";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -1537,6 +1541,69 @@ export function notifyResultsChanged(o: { seasonId: string; batch: string; games
       } satisfies PushMessage;
     };
     return { userIds: [...seats.keys()], seasonId: o.seasonId, message, type: "resultsChanged" };
+  });
+}
+
+/** A game's Scoring page, over the game. */
+const scoringLink = (seasonId: string | null, leagueId: string) => (seasonId ? `/show/${seasonId}/game/${leagueId}?page=scoring&game=${leagueId}` : "/home");
+/** Somebody's season so far in a game, as far as they've watched: their points where the game's won on them, and the last episode in it. */
+async function seasonSoFar(userId: string, leagueId: string, seat: string | null, states: LeagueState[]): Promise<{ mark: number; through: number; totals: (number | null)[] }> {
+  const mark = await seatMark(userId, leagueId, states[states.length - 1], seat);
+  const views = states.map((s) => StateLogic.spanView(StateLogic.GhostLogic.viewFor(s, seat, mark === EVERYTHING ? null : mark)));
+  return { mark, through: StateLogic.SpoilerLogic.latestWithResults(views[views.length - 1]), totals: views.map((v) => (seat ? (standingsOf(v).get(seat)?.total ?? null) : null)) };
+}
+
+/**
+ * Whoever runs a game changed what things are worth (game-points.ts pointsSave): everybody else in it is told once, in plain words, with
+ * what it did to their own points as far as they've watched, so no number anybody's been told moves without it saying so. Held while the
+ * toast's Undo is up. `wordsAt`: what things are called for somebody at a mark; one the show hadn't yet, as far as they've seen, is only
+ * counted.
+ */
+export function notifyPointsChanged(o: { leagueId: string; batch: string; actor: string; before: LeagueState; after: LeagueState; set: SetSaid; wordsAt: (mark: number) => Promise<Map<string, string>>; hold: { ms: number; still: () => Promise<boolean> } }) {
+  notifyAfter("resultsChanged", async () => {
+    await new Promise((r) => setTimeout(r, o.hold.ms));
+    if (!(await o.hold.still())) return null;
+    const ls = await leagueSeason(o.leagueId);
+    const { rows } = await pool.query<{ user_id: string; player_id: string | null }>("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1", [o.leagueId]);
+    const seats = new Map(rows.filter((r) => r.user_id !== o.actor && !leftOutOfBroadcasts(o.after, r.player_id, true)).map((r) => [r.user_id, r.player_id]));
+    if (!seats.size) return null;
+    const who = (await pool.query<{ who: string | null }>(`SELECT ${PERSON_NAME_SQL("u")} AS who FROM "user" u WHERE u.id = $1`, [o.actor])).rows[0]?.who ?? "Somebody";
+    const message = async (reader: PushReader): Promise<PushMessage | null> => {
+      const { mark, through, totals } = await seasonSoFar(reader.userId, o.leagueId, seats.get(reader.userId) ?? null, [o.before, o.after]);
+      const words = await o.wordsAt(mark);
+      const all = pointChanges(o.before, o.after);
+      const things = all.filter((x) => words.has(x.id)).map((x) => ({ label: words.get(x.id)!, from: x.from, to: x.to }));
+      if (!things.length) return null;
+      const [was, now] = totals;
+      const base = { who, game: ls.leagueName, label: ls.label, set: o.set, things, hidden: 0, scored: through > 0 };
+      return {
+        ...changedNotice({ ...base, total: was !== null && now !== null ? { was, now } : null }),
+        next: scoringLink(ls.seasonId, o.leagueId),
+        tag: `points-${o.leagueId}`,
+        key: `points:${o.batch}`,
+        fold: true,
+        seasonId: ls.seasonId,
+        ...(through > 0 ? { spoils: through, safe: changedNotice({ ...base, total: null }) } : {}),
+      } satisfies PushMessage;
+    };
+    return { userIds: [...seats.keys()], seasonId: ls.seasonId, message, type: "resultsChanged" };
+  });
+}
+/** The change was undone: whoever had been told hears that too, in the same row of the bell; nobody else hears anything. */
+export function notifyPointsBack(o: { leagueId: string; batch: string }) {
+  notifyAfter("resultsChanged", async () => {
+    const { rows: told } = await pool.query<{ user_id: string }>("SELECT user_id FROM notifications WHERE key = $1", [`points:${o.batch}`]);
+    if (!told.length) return null;
+    const { rows } = await pool.query<{ state: LeagueState }>("SELECT state FROM leagues WHERE id = $1", [o.leagueId]);
+    if (!rows[0]) return null;
+    const seats = new Map((await pool.query<{ user_id: string; player_id: string | null }>("SELECT user_id, player_id FROM league_memberships WHERE league_id = $1", [o.leagueId])).rows.map((r) => [r.user_id, r.player_id]));
+    const ls = await leagueSeason(o.leagueId);
+    const message = async (reader: PushReader): Promise<PushMessage> => {
+      const { through, totals } = await seasonSoFar(reader.userId, o.leagueId, seats.get(reader.userId) ?? null, [rows[0].state]);
+      const say = (total: number | null) => backNotice({ game: ls.leagueName, label: ls.label, total });
+      return { ...say(through > 0 ? totals[0] : null), next: scoringLink(ls.seasonId, o.leagueId), tag: `points-${o.leagueId}`, key: `points:${o.batch}`, fold: true, seasonId: ls.seasonId, ...(through > 0 ? { spoils: through, safe: say(null) } : {}) };
+    };
+    return { userIds: told.map((r) => r.user_id).filter((u) => seats.has(u)), seasonId: ls.seasonId, message, type: "resultsChanged" };
   });
 }
 

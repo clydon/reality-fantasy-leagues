@@ -11,7 +11,7 @@
 //     has something before it, then a message cap counted by Eastern day over last year's DST night (12 messages between
 //     00:30 EDT and 23:30 EST one Sunday count 10: a UTC or fixed-offset day would count 12); a day stamped when alex uses the
 //     app; head to head still from each season's own /games tables;
-//   - the trophy shelf: titles, a plaque per finished game, Ran it back (riley won both Outlasts), the records;
+//   - the trophy shelf: titles, a plaque per finished game, who won it again (riley won both Outlasts), the records;
 //   - your games (with your place), your numbers, the couch's accolades;
 //   - the guard: sam (on Episode 3 of 51) gets the standings as his /games has them at his mark, and the feed leaves out
 //     what others said since an episode he hasn't seen aired (the Traitors' chat is folded for alex, who hasn't started
@@ -321,9 +321,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     check(!!t && t.titles === alexTitles && alexTitles === 1, "trophy shelf: alex's titles are the finished games alex won (Pool 50)", JSON.stringify(t && t.titles));
     check(t?.plaques.length === 3 && t.plaques.every((p) => p.label !== "ZT Survivor 51"), "a plaque per finished game, none for the season still going");
     const cup50 = t?.plaques.find((p) => p.leagueId === hx.leagues.cup50);
-    check(!!cup50 && cup50.ranItBack && cup50.winners[0].userId === riley, "riley ran it back: Cup 49 and Cup 50");
+    check(!!cup50 && cup50.ranItBack && cup50.winners[0].userId === riley, "riley won it again: Cup 49 and Cup 50");
     const rec = Object.fromEntries((t?.records ?? []).map((r) => [r.key, r]));
-    check(rec.titles?.who.userId === riley && rec.titles.line === "2 titles" && rec.ranItBack?.who.userId === riley, "couch records: most titles and ran it back are riley's", JSON.stringify(t?.records));
+    check(rec.titles?.who.userId === riley && rec.titles.line === "2 titles" && rec.ranItBack?.who.userId === riley, "couch records: most titles and winning it again are riley's", JSON.stringify(t?.records));
     check(t?.leader?.who.userId === riley && t.leader.titles === 2, "riley holds the most titles");
     const g51 = alexHub.games.filter((g) => g.seasonId === sid);
     const games51 = all.tables.filter(({ season }) => season === sid).map(({ g }) => g);

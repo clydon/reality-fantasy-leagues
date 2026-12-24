@@ -53,7 +53,7 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // Recent changes and the couch's feed, and, with Tell the couch, one push to everyone else on it. Everyone else joins
 // from the Games tab as step 9's joins do (shared or no teams: anyone on the couch; exclusive: ask first).
 //
-// Run it back: the same game on the show's next season, with its name and settings, from a game whose season is over; and a
+// Play it again: the same game on the show's next season, with its name and settings, from a game whose season is over; and a
 // game over a span that's over, on the next span of its season (spans.ts nextSpan: the next series after a series, else the
 // same number of episodes again), until a game of its kind has started there since.
 //
@@ -182,7 +182,7 @@ export interface StartOptions {
   runs: { choices: PaceMode[]; recommended: PaceMode; exclusive: PaceMode; alone: PaceMode | null };
   /** The couch it's started on; null for your own (a sport's game on no couch: C4). */
   couch: { id: string | null; name: string; members: number };
-  /** Run it back: the game it plays again (the same game, name and settings), and, when that was a span, the next one's last
+  /** Play it again: the game it plays again (the same game, name and settings), and, when that was a span, the next one's last
    *  episode (to start with; null: to the season's end). `label` says which it was ("ZT Survivor 51 · Episodes 6–7"). `phase`:
    *  it started when a phase did, and this season has that phase still to come (the sheet starts it there too). */
   again: {
@@ -581,7 +581,7 @@ export function gameName(
   maker?: { userId: string; name: string } | null
 ): string {
   if (!one) return freeName(want, here);
-  // Run it back brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
+  // Play it again brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
   // (the branch review, 2026-11-19), as the archive reads a kind (spans.ts kindOf).
   if (!typed) want = kindOf(want);
   // A team's game by its name ("Prop sheet · Week 11 at Bengals"), else the show's word and number.
@@ -695,7 +695,7 @@ export async function startGame(
   // Or when a phase still to come starts (step A3): it waits for it.
   const phase = body.phase == null ? null : opts.phases.find((p) => p.id === body.phase) ?? null;
   if (body.phase != null && !phase) throw new HttpError(400, "Pick a phase of the season still to come");
-  // Run it back with nothing said plays as the game it runs back did (its pace is how that couch plays it); a start with a phase is
+  // Play it again with nothing said plays as the game it plays again did (its pace is how that couch plays it); a start with a phase is
   // live (paceAsked).
   const kept = opts.again ? (await leagueStates([opts.again.leagueId])).get(opts.again.leagueId)?.settings : undefined;
   const carried = body.pace == null && kept && !opts.ownPace ? (kept.ownPace && !phase ? "own" : kept.lockAtAir ? "strict" : null) : null;
@@ -867,7 +867,7 @@ export async function startGame(
 }
 
 /**
- * Run it back on the trophy shelf and a finished show's Games tab: for each finished game of yours on the couch, the show's
+ * Play it again on the trophy shelf and a finished show's Games tab: for each finished game of yours on the couch, the show's
  * next season that's set up and still to finish, when the couch has no game of that kind there yet. A game over a span that's
  * over, on a season still airing: its next span there ("ZT Survivor 51 · Episodes 8–9"), until a game of its kind has started
  * there since it ended.

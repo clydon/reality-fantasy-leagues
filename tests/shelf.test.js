@@ -21,3 +21,9 @@ test("the day it starts, and the shelves with nothing on them left out", () => {
   assert.deepEqual([S.startsLine("2027-01-08"), S.startsLine(null)], ["Starts Jan 8", "Coming up"]);
   assert.deepEqual(S.onShelves([{ n: 1, shelf: "past" }, { n: 2, shelf: null }, { n: 3, shelf: "now" }]).map((x) => [x.title, x.shows.map((y) => y.n)]), [["On now", [3]], ["Just finished", [1]]]);
 });
+
+test("what the couch watches that I don't: shows alone, never a team's season or one game", () => {
+  const on = { below: ["Riley"], packers: ["Sam"], game: ["Riley"], mine: ["Sam"], nobody: [] };
+  const all = [["below", "competition"], ["packers", "sport"], ["game", "sport"], ["mine", "series"], ["nobody", "competition"]].map(([seasonId, kind]) => ({ seasonId, show: { kind } }));
+  assert.deepEqual(S.couchsShows(all, new Set(["mine"]), (id) => on[id]).map((h) => h.seasonId), ["below"]);
+});

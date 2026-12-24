@@ -1,4 +1,4 @@
-// Where everyone is, the sheet's list (src/new/watching/ladder.tsx), rendered to text. Two rounds of cold readers took big bare numbers for places in
+// Who's seen what, the sheet's list (src/new/watching/ladder.tsx), rendered to text. Two rounds of cold readers took big bare numbers for places in
 // a league, so: an episode is always "Ep 4", whoever's furthest comes first, and everybody else has how many they've still to watch. `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");

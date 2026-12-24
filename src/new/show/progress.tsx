@@ -199,7 +199,7 @@ export function ProgressControl({
   const aired = show.airedKnown ? Math.min(show.latestAired, total) : Math.min(seen ?? 0, total);
   const others = known.filter((w) => !w.you).length;
   const onRuler = !show.solo && (others > 0 || quiet.length > 0);
-  // The Where everyone is line's place: held while the couch's people aren't known yet (BACKLOG 532: the page never shifts as they
+  // The Who's seen what line's place: held while the couch's people aren't known yet (BACKLOG 532: the page never shifts as they
   // come), let go once it's settled that nobody shares a mark (the review of the three asks, finding 6: an empty 20 px row under the
   // ruler on every couch show); once it has shown its words, it stays (harden: a line never goes after you've read it).
   const [spoke, setSpoke] = useState(false);
@@ -544,7 +544,7 @@ function PlateButton({ primary, fill, className = "", children, ...props }: Reac
  * The season as a ruler, its marks one meaning each in every mode (the user, 2026-12-18), from the data alone: solid up to your face
  * (watched), dotted bright from it to the latest aired (out, yours to watch), faint and thin past that (not out yet); the next airing an
  * outlined chip with its day under it, live red. Each person's face stands on the last episode they've seen, you ringed. Who plays here without sharing their place is a count at the end. The whole ruler
- * opens where everyone is (each person's row opens their own sheet there). On entry the faces walk from the start to their marks.
+ * opens who's seen what (each person's row opens their own sheet there). On entry the faces walk from the start to their marks.
  */
 function Ruler({
   known,
@@ -579,7 +579,7 @@ function Ruler({
   couch: boolean;
   /** How tall a column of faces to hold room for from the first frame (the couch's, before its faces show: BACKLOG 532). */
   room?: number;
-  /** Hold the Where everyone is line's place (a couch with others on it), its words or not. */
+  /** Hold the Who's seen what line's place (a couch with others on it), its words or not. */
   couchRoom?: boolean;
   onOpen: () => void;
   /** Your mark while behind (step-through.tsx): the run from it to the latest aired is drawn dashed (out, unseen). */
@@ -751,12 +751,12 @@ function Ruler({
   );
   const everyone = couch && (
     <>
-      {quietCount ? `${quietCount} not sharing · ` : ""}Where everyone is
+      {quietCount ? `${quietCount} not sharing · ` : ""}Who&rsquo;s seen what
       <ChevronRight className="size-4" aria-hidden />
     </>
   );
   // On Tonight the two marked chips are doors of their own (docs/PLAN-tonight-e.md, "A chip tapped"): yours to You last watched, the
-  // card's to the card. Buttons can't nest, so the ruler is a wrapper: its door to where everyone is covers it, the chips' sit over
+  // card's to the card. Buttons can't nest, so the ruler is a wrapper: its door to who's seen what covers it, the chips' sit over
   // that as siblings. Each stands over its chip where placeChips put it, never on its tick (the chips move apart on a long season), as
   // wide as it can be up to 44 px without reaching another chip; a chip with no number has none (the second review, 2026-12-18: a
   // door on the card's hidden 6 took the taps on yours and the next airing's either side of it).
@@ -773,7 +773,7 @@ function Ruler({
     : [];
   return (
     <div data-ruler data-arrive={arriving || undefined} className="relative -mx-1 mt-2 w-[calc(100%+8px)] px-[18px] pb-1">
-      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Where everyone is: ${label}`} className="absolute inset-0 rounded-[4px]" />
+      <button type="button" data-ruler-open onClick={onOpen} aria-label={`Who’s seen what: ${label}`} className="absolute inset-0 rounded-[4px]" />
       <span data-ruler-body className="pointer-events-none relative block">
         {body}
         {/* Its place held on a couch from the first frame; its words come with the couch's faces (BACKLOG 532). */}

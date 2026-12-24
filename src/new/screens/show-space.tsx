@@ -494,7 +494,7 @@ function CouchLine({ show }: { show: ShowData }) {
   const games = show.games.length;
   const watchers = games ? null : (show.people ?? []).filter((p) => p.watching || p.playing.length);
   const faces = watchers ?? show.people;
-  // Where everyone is (the user's pick B, 2026-11-01): once anyone else here shares how far they are and something has aired,
+  // Who's seen what (the user's pick B, 2026-11-01): once anyone else here shares how far they are and something has aired,
   // the faces move into the numbered line under this one (WhereLine), from couchPeople, so the header doesn't grow under you.
   const seasonId = show.header?.seasonId ?? null;
   const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
@@ -547,7 +547,7 @@ function CouchText({ show, faces, watchers, games }: { show: ShowData; faces: Sh
 /**
  * The couch on this show, numbered (the user's pick B of the 2026-11-01 mocks): each face with the last episode they've seen
  * under it (yours ringed, the caught-up in bold, "–" not started), then whoever plays here without their place shown, dimmed and
- * unnumbered; then "3 caught up" over "2 catching up". It opens where everyone is (couch/where-sheet.tsx). On the show's art, so
+ * unnumbered; then "3 caught up" over "2 catching up". It opens who's seen what (couch/where-sheet.tsx). On the show's art, so
  * its words are white on a dark glass, never muted grey (DESIGN.md Show Art).
  */
 function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; quiet: Mark[]; pace: Pace; couchId: string; seasonId: string }) {
@@ -559,7 +559,7 @@ function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; 
       type="button"
       data-where-line
       onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })}
-      aria-label={`Where everyone is: ${top}${under ? `, ${under}` : ""}`}
+      aria-label={`Who’s seen what: ${top}${under ? `, ${under}` : ""}`}
       className="nd-press mx-2 mt-2.5 flex min-h-[60px] items-center gap-3 rounded-[4px] bg-[rgba(16,14,21,.6)] px-2.5 py-2 text-left backdrop-blur-sm"
     >
       <span className="flex flex-none gap-1.5" aria-hidden>

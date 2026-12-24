@@ -1675,8 +1675,6 @@ export const ourRules = {
   better: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", better: id }),
   remove: (seasonId: string, couchId: string, id: string, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "moment", remove: id, preview }),
   update: (seasonId: string, couchId: string, edit: string, take: boolean, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "update", edit, take, preview }),
-  points: (seasonId: string, couchId: string, leagueId: string, points: Record<string, number>, preview = false) =>
-    post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "points", leagueId, points, preview }),
 };
 
 // ---- What scores on the couch's own copy (docs/PLAN-rulebook-research.md, stage two; src/lib/server/our-scores.ts) ----
@@ -2457,7 +2455,7 @@ export const make = {
 // or Game settings opens; nothing polls. ----
 
 /** What can start on a season for a couch (start-game.ts startOptions): the season games and whether each fits, why the rest
- *  don't, Run it back's game; `late` from the episode on now, else `start` a later listed one (Starts). */
+ *  don't, Play it again's game; `late` from the episode on now, else `start` a later listed one (Starts). */
 export function useStartOptions(seasonId: string | null, couchId: string | null, again: string | null, enabled = true, late = false, start: number | null = null) {
   return useQuery({
     queryKey: ["new-design", "start", seasonId, couchId, again, late, start],
@@ -2471,7 +2469,7 @@ export function useStartOptions(seasonId: string | null, couchId: string | null,
 
 /** Start a game (docs/PLAN-start-a-game-redo.md B1; start-spec.ts): startOptions plus the page the sheet checks and words games on.
  *  `wizard` is null only when the season can't start a game (`blocked`). `late`: from the episode on now; `start`: an aired episode
- *  to start from at your own pace; `again`: Run it back's game (its spec in `againSpec`). */
+ *  to start from at your own pace; `again`: Play it again's game (its spec in `againSpec`). */
 export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | "here" | null = null, again: string | null = null) {
   return useQuery({
     queryKey: ["new-design", "start-wizard", seasonId, couchId, late, start, again],
@@ -2774,6 +2772,19 @@ export function useGameScoring(leagueId: string, enabled: boolean) {
     retry: 1,
   });
 }
+
+/** Changing them, for whoever runs the game: what else it could be scored by, what a draft would do (nothing written), saving it, and
+ *  taking a change back (POST and DELETE on the same address). */
+export const usePointsSets = (leagueId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["new-design", "points", leagueId, "sets"], queryFn: () => getOne<import("@/lib/server/game-points").PointsSets>(`/api/leagues/${leagueId}/points?sets=1`), enabled, staleTime: 60_000, retry: 1 });
+type PointsDraft = import("@/lib/game/scoring-worth").PointsDraft;
+export const gamePoints = {
+  preview: async (leagueId: string, draft: PointsDraft) => (await post<{ effect: import("@/lib/game/scoring-worth").PointsEffect }>(`/api/leagues/${leagueId}/points`, { ...draft, preview: true })).effect,
+  save: (leagueId: string, draft: PointsDraft, keep: { name?: string; into?: string } = {}) => post<{ batch: string | null; named: string | null }>(`/api/leagues/${leagueId}/points`, { ...draft, ...keep }),
+  undo: (leagueId: string, batch: string) => send(`/api/leagues/${leagueId}/points?batch=${encodeURIComponent(batch)}`, "DELETE"),
+  rename: (id: string, name: string) => send(`/api/point-sets/${id}`, "PATCH", { name }),
+  remove: (id: string) => send(`/api/point-sets/${id}`, "DELETE"),
+};
 
 /** A group into one of your slots for an episode (PUT .../episodes/[epId]/group-slots/[playerId]; null empties it). */
 export const setGroupSlot = (leagueId: string, epId: string, playerId: string, slot: number, groupId: string | null) =>

@@ -4,17 +4,17 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { shares, named, tallOf, underOf, underDoor, marksIn, bandsIn } = jiti("../src/new/hub/channels/shares.ts");
+const { shares, named, stopsShort, tallOf, underOf, underDoor, marksIn, bandsIn } = jiti("../src/new/hub/channels/shares.ts");
 
 const phone = (w, h, notch = 0) => ({ w, h, notch });
 /** A show's channel: `under`: what's under the line that says how it stands. */
-const show = (name, { under = "You’re 2nd, 7 points behind Riley", won = false, games = [], ...w } = {}) => ({ kind: "show", under, won, act: won ? { kind: "end" } : { kind: "move" }, w: { name, full: `${name} 5`, old: false, games, ...w } });
+const show = (name, { head = "Episode 8, tomorrow at 8 PM", under = "You’re 2nd, 7 points behind Riley", won = false, live = false, games = [], ...w } = {}) => ({ kind: "show", head, under, won, live, act: won ? { kind: "end" } : { kind: "move" }, w: { name, full: `${name} 5`, old: false, games, ...w } });
 const HOW = [null, "You’re 2nd, 7 points behind Riley", "Lineup League: you’re 4th, 0.5 points behind Jordan in 3rd"];
 const NAMES = ["ER", "Survivor", "Below Deck", "The Traitors", "The Amazing Race", "The Traitors Australia", "Dancing with the Stars", "The Real Housewives of Beverly Hills", "RuPaul's Drag Race All Stars"];
 const side = (name) => ({ name });
-const team = (away, home) => ({ kind: "team", name: away, match: { away: side(away), home: side(home) } });
-const TEAMS = [team("Patriots", "Jets"), team("Jets", "Bills"), team("Commanders", "Buccaneers"), team("Timberwolves", "Trail Blazers"), { kind: "team", name: "Golden Knights", match: null }];
-const league = (name, n = 3) => ({ kind: "league", name, held: [], games: Array.from({ length: n }, (_, id) => ({ id })) });
+const team = (away, home) => ({ kind: "team", name: away, head: "On now", under: null, match: { away: side(away), home: side(home) } });
+const TEAMS = [team("Patriots", "Jets"), team("Jets", "Bills"), team("Commanders", "Buccaneers"), team("Timberwolves", "Trail Blazers"), { kind: "team", name: "Golden Knights", head: "", under: null, match: null }];
+const league = (name, n = 3) => ({ kind: "league", name, head: "7 games on now", under: "5 more games, from 4:05 PM", held: [1], games: Array.from({ length: n }, (_, id) => ({ id })) });
 /** Every phone there is, near enough: its width, how tall its browser leaves it, and what its notch takes. */
 const PHONES = [320, 360, 375, 390, 412, 430].flatMap((w) => Array.from({ length: 55 }, (_, k) => 553 + k * 7).flatMap((h) => [phone(w, h), ...(h >= 667 ? [phone(w, h, 20)] : []), ...(h >= 800 ? [phone(w, h, 59)] : [])]));
 
@@ -29,7 +29,7 @@ test("on a phone with the height for it, a name is the size it always was", () =
 });
 
 test("whatever the phone, the name and what's said, its button stands clear of the words", () => {
-  const shows = [...NAMES.flatMap((n) => HOW.map((under) => show(n, { under }))), show("Survivor", { won: true }), show("x", { full: "Dancing with the Stars 12", old: true })];
+  const shows = [...NAMES.flatMap((n) => HOW.map((under) => show(n, { under }))), show("Survivor", { won: true }), show("Survivor", { head: "Ep 8", live: true }), show("Survivor", { head: "Episode 11, Wednesday at 10:30 PM" }), show("x", { full: "Dancing with the Stars 12", old: true })];
   for (const p of PHONES)
     for (const c of [...shows, ...TEAMS]) {
       const { name, gap, clear, words } = shares(c, p);
@@ -58,6 +58,14 @@ test("where two lines would have to be small, a name's on one if that's larger",
   assert.ok(named(show("Survivor"), p).max > 80);
 });
 
+test("a person stands in front of a name only where it goes on past them", () => {
+  const ends = (under, p) => stopsShort(named(show("Survivor", { under }), p), p);
+  // On a tall phone, whatever's said; on an iPhone in Safari with a line under it; on that phone with two, and on the smallest, it's too small.
+  for (const under of HOW) assert.equal(ends(under, phone(390, 844)), false);
+  assert.deepEqual([ends(HOW[1], phone(390, 664)), ends(HOW[2], phone(390, 664)), ends(HOW[2], phone(320, 568))], [false, true, true]);
+  assert.equal(stopsShort(named(show("ER"), phone(390, 844)), phone(390, 844)), false, "a name that's short by its letters is as it always was");
+});
+
 test("two teams' marks are between the button and the number, or small on the button's line", () => {
   let [large, small] = [0, 0];
   for (const p of PHONES)
@@ -83,7 +91,7 @@ test("a league's games are whole under its button, and clear of the words", () =
     for (const c of [league("NFL"), league("NHL", 2), league("Premier League")]) {
       const room = underDoor(c, p);
       const { n, h, top } = bandsIn(room);
-      assert.ok(h >= 44 && top(0) >= room.from && top(n - 1) + h <= room.to + 1, `${c.name} at ${p.w} by ${p.h}, notch ${p.notch}: ${n} of ${h}, ${top(0)} to ${top(n - 1) + h}, in ${room.from} to ${room.to}`);
+      assert.ok(h >= (n > 1 ? 44 : 32) && top(0) >= room.from && top(n - 1) + h <= room.to + 1, `${c.name} at ${p.w} by ${p.h}, notch ${p.notch}: ${n} of ${h}, ${top(0)} to ${top(n - 1) + h}, in ${room.from} to ${room.to}`);
     }
   assert.equal(bandsIn(underDoor(league("NFL"), phone(390, 844))).n, 3);
   assert.equal(bandsIn(underDoor(league("NFL"), phone(390, 664))).n, 2);

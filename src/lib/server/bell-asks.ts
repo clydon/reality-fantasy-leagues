@@ -28,6 +28,7 @@ const KINDS = {
   game: new RegExp(`^started:${UUID}$`),
   poll: new RegExp(`^poll:${UUID}$`),
   opinion: new RegExp(`^opinion:${UUID}:(?:ask|answer)$`),
+  points: new RegExp(`^points:${UUID}$`),
   night: new RegExp(`^(?:night|finale|end|stage):${UUID}(?::.*)?$`),
 } as const;
 /** A key that ends in whoever did it: they came to the couch, or called a line. */
@@ -40,13 +41,13 @@ type Row = { id: string; key: string | null; link: string; season_id: string | n
 export async function askedOf(userId: string, rows: Row[], now = new Date()): Promise<Map<string, Asked>> {
   const out = new Map<string, Asked>();
   const by = (re: RegExp) => rows.flatMap((r) => ((m) => (m ? [{ id: r.id, on: m[1] }] : []))(re.exec(r.key ?? "")));
-  const [requests, letIns, plans, started, polls, opinions, nights] = [KINDS.request, KINDS.letIn, KINDS.plan, KINDS.game, KINDS.poll, KINDS.opinion, KINDS.night].map(by);
+  const [requests, letIns, plans, started, polls, opinions, points, nights] = [KINDS.request, KINDS.letIn, KINDS.plan, KINDS.game, KINDS.poll, KINDS.opinion, KINDS.points, KINDS.night].map(by);
   const people = rows.flatMap((r) => ((m) => (m ? [{ id: r.id, on: m[3], couchId: m[1] }] : []))(PERSON.exec(r.key ?? "")));
   const ask = <T extends object>(xs: { on: string }[], sql: string, ...more: unknown[]) => (xs.length ? pool.query<T>(sql, [[...new Set(xs.map((x) => x.on))], ...more]).then((q) => q.rows) : Promise.resolve([] as T[]));
   const put = (xs: { id: string; on: string }[], on: string, of: (r: Row) => Asked) => xs.filter((x) => x.on === on).forEach((x) => out.set(x.id, of(rows.find((r) => r.id === x.id)!)));
   const named = (id: string | null, name: string | null) => (id && name ? { who: { userId: id, name } } : {});
 
-  const [rq, li, pl, gm, po, op, pp, ng] = await Promise.all([
+  const [rq, li, pl, gm, po, op, pt, pp, ng] = await Promise.all([
     ask<{ id: string; user_id: string; name: string; couch_id: string | null; outcome: string | null; runs: boolean }>(
       requests,
       `SELECT r.id, r.user_id, ${PERSON_NAME_SQL("u")} AS name, l.couch_id, r.outcome, m.role IN ('commissioner', 'admin') AS runs
@@ -86,6 +87,12 @@ export async function askedOf(userId: string, rows: Row[], now = new Date()): Pr
          FROM result_opinions o JOIN "user" u ON u.id = CASE WHEN o.asked_of = $2 THEN o.asked_by ELSE o.asked_of END WHERE o.id = ANY($1::uuid[])`,
       userId
     ),
+    // A game's points, changed or put back (one line in Recent changes either way): whoever did the last of it.
+    ask<{ id: string; user_id: string | null; name: string | null }>(
+      points,
+      `SELECT DISTINCT ON (c.batch) c.batch AS id, u.id AS user_id, ${PERSON_NAME_SQL("u")} AS name
+         FROM league_changes c LEFT JOIN "user" u ON u.id = COALESCE(c.undone_by, c.user_id) WHERE c.batch = ANY($1::uuid[]) ORDER BY c.batch, c.created_at DESC`
+    ),
     ask<{ id: string; name: string }>(people, `SELECT u.id, ${PERSON_NAME_SQL("u")} AS name FROM "user" u WHERE u.id = ANY($1::text[])`),
     ask<{ id: string; n: number }>(nights, `SELECT id, (SELECT count(*)::int FROM jsonb_array_elements(state->'players') p WHERE COALESCE(p->>'disabled', 'false') <> 'true') AS n FROM leagues WHERE id = ANY($1::uuid[])`),
   ]);
@@ -119,6 +126,7 @@ export async function askedOf(userId: string, rows: Row[], now = new Date()): Pr
   }
   for (const p of po) put(polls, p.id, (row) => ({ ...named(p.created_by, p.name), ...(p.voted ? { done: { said: "Voted", did: true } } : new Date(p.closes_at) > now ? { act: { do: "go" as const, label: "Vote", href: row.link } } : {}) }));
   for (const o of op) put(opinions, o.id, (row) => ({ ...named(o.other, o.name), ...(o.mine ? { needs: true, act: { do: "go" as const, label: "Answer", href: row.link } } : {}) }));
+  for (const p of pt) put(points, p.id, () => named(p.user_id, p.name));
   for (const p of pp) for (const x of people) if (x.on === p.id) out.set(x.id, { who: { userId: p.id, name: p.name, ...(x.couchId ? { couchId: x.couchId } : {}) } });
   return out;
 }

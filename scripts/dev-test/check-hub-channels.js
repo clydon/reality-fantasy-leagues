@@ -19,7 +19,7 @@
 //   where         everyone on it, and someone opened from there
 //   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
 //                 to say closes its room
-//   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
+//   ask           a question from the line and from Who's seen what: posted once however often it's tapped, in the show's chat; the way in
 //                 is the chat after
 //   on the couch  the GIFs, the words, what waits, and each one's way in
 //   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
@@ -165,12 +165,14 @@ const PARTS = {
         if (!t.data.trim() || t.parentElement.closest(".sr-only")) continue;
         const g = document.createRange();
         g.selectNodeContents(t);
-        if (g.getBoundingClientRect().height > 2) words.push(g.getBoundingClientRect().top - top);
+        // (A team's number is set tighter than its letters' own box, which stands over it: its line is what's there.)
+        const r = (t.parentElement.closest("[data-big] > span") ?? g).getBoundingClientRect();
+        if (r.height > 2) words.push(r.top - top);
       }
       const hit = (dy) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest("[data-go]") === d;
       const [name, up] = [s.querySelector(`[data-part="name"][data-of="${CSS.escape(p.dataset.channel)}"]`).firstElementChild, Array.from({ length: 41 }, (_, k) => k - 20).filter(hit).length === 41];
       const reach = [1, -1].reduce((t, way) => { let n = 0; while (n < 40 && hit(way * n)) n++; return t + n - 0.5; }, 0);
-      return { says: d.innerText.trim(), said: d.textContent, tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg") };
+      return { says: [...d.firstElementChild.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(""), tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg") };
     });
     for (const [width, height, text] of [[390, 844], [412, 830], [390, 664], [360, 740], [360, 640], [375, 553], [320, 568], [390, 844, 2], [360, 640, 2]]) {
       if (text) process.env.TEXT = text;
@@ -182,15 +184,17 @@ const PARTS = {
         const [wrong, all] = [[], []];
         for (const id of (await order(page)).filter((x) => x !== "finished")) {
           await page.evaluate((id) => ((t) => t.hasAttribute("aria-current") || t.click())(document.querySelector(`[data-tile="${CSS.escape(id)}"]`)), id);
-          await page.waitForFunction((id) => document.querySelector("[data-channel]").dataset.channel === id, id, { timeout: 8000 });
-          await page.waitForTimeout(450);
+          await page.waitForFunction((id) => document.querySelector("[data-channel]").dataset.channel === id, id, { timeout: 8000, polling: 60 });
+          // (Past the half second in which a second tap is the same one's.)
+          await page.waitForTimeout(620);
           const s = await stands(page);
           all.push(s);
           const under = Math.round((s.door[0] - s.name[1]) * 10) / 10;
           if (s.left !== 16 || !s.right || Math.abs(under - (height < 740 ? 10 : 14)) > 0.6 || (text ? s.tall < 38 : s.tall !== 38) || s.reach < 44 || s.words - s.door[1] < 6 || s.link || !/^Go to \S/.test(s.says)) wrong.push({ id: id.slice(0, 30), under, ...s });
         }
         check(!wrong.length, `${width} by ${height}${text ? ", text at twice its size" : ""}: on all ${all.length}, ${[...new Set(all.map((s) => s.says))].join(", ")} under the name and clear of the words (${Math.min(...all.map((s) => Math.round(s.words - s.door[1])))} px at the least)`, wrong);
-        if (!text) check(all.every((s) => s.over === Math.max(600, height - 46)), "and the stage is as tall as it was", all.map((s) => s.over));
+        // (At 320 a fifth line beside Ask is four lines, and the stage makes room for the one more.)
+        if (!text) check(all.every((s) => Math.abs(s.over - Math.max(600, height - 46)) <= (width < 360 ? 24 : 1)), "and the stage is as tall as it was", all.map((s) => s.over));
       } finally {
         await close();
       }
@@ -589,7 +593,7 @@ const PARTS = {
       await sheet(page).waitFor();
       await page.waitForTimeout(500);
       await shot(page, "where");
-      check((await page.locator("[data-who-row]").count()) === 3, "a tap on where everyone is: all of them");
+      check((await page.locator("[data-who-row]").count()) === 3, "a tap on who's seen what: all of them");
       await page.locator("[data-who-row]").last().tap();
       await page.waitForTimeout(900);
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
@@ -695,7 +699,7 @@ const PARTS = {
       await page.waitForTimeout(3200);
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
-      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Where everyone is: the two who are where I am can be asked");
+      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Who's seen what: the two who are where I am can be asked");
       await page.locator("[data-who-row] [data-ask]").first().tap();
       await page.locator("[data-ask-text]").waitFor({ timeout: 5000 });
       check(/what did you think of Episode 7\?$/.test(await page.locator("[data-ask-text]").inputValue()), "from there too, about that show");
@@ -828,7 +832,7 @@ const PARTS = {
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
       await page.waitForTimeout(400);
-      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Where everyone is has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
+      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Who's seen what has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
       await shot(page, "who-seen");
       await shut(page);
       // A show I play: one behind, it's the reveal's to move me, and it asks first.
@@ -922,7 +926,7 @@ const PARTS = {
       await page.waitForTimeout(1500);
       await page.locator("[data-where]").tap();
       await sheet(page).locator("[data-between]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Where everyone is, waiting");
+      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Who's seen what, waiting");
       await page.waitForTimeout(400);
       await shot(page, "note-between");
       await sheet(page).locator("[data-note-back]").tap();
