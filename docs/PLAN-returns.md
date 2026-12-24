@@ -84,6 +84,11 @@ Inbox, never who; on the episode's page, who and what.
 or not); `check-exit-turns.js`; `returns-look.js` (every page it touches at 390, two made-up shows, one with a place to wait); `scoring-shapes.js --diff --ref=447aa0925` (20 seconds: every game type's reads against the
 code before).
 
+**Proven (2026-12-24), the code before (1fa217899) against the code with all of it:** golden with the screens' reads, the same to the byte on Survivor 49 and 50, Dancing with the Stars 34, The Challenge 41
+and The Traitors US 4 (118 games, 17,692 reads); blind on Survivor 49 (166 games, every one played through); the Survivor 51 rehearsal, the couch's three games from the October 30 backup played to the finale,
+`realistic` and `rough` (2,856 reads each, every one the same, every invariant holds). Not on this PC, so nothing said of them: Below Deck 10 to 12, Dancing with the Stars 32 and 33, Survivor 48,
+The Challenge 39 and 40, The Traitors US 2 and 3. (`rfl_r3` has only Survivor 49 and 50 loaded; a copy of `rfl_check2` has the other three.)
+
 ## Beside it: a crowd that leaves unnamed
 
 A show can send dozens home in one night and no page name them all (Beast Games 3). The file has nowhere to put "and others we can't name", so the site would give too few as gone, too many as left, and offer

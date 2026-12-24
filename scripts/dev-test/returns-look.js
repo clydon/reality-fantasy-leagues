@@ -158,7 +158,7 @@ async function main() {
   const { overlapsIn } = require("./overlaps");
   for (const who of arg("who", "alex,riley").split(",")) {
     const errors = [];
-    const { page, close } = await open({ user: `zt_rl_${who}`, pass: PASS, width: W, height: H, motion: "off" });
+    const { page, close } = await open({ user: `zt_rl_${who}`, pass: PASS, width: W, height: H, motion: arg("motion", "off") });
     page.on("pageerror", (e) => errors.push(e.message));
     for (const [key, w] of Object.entries(world))
       for (const name of arg("pages", "tonight,cast,face,facegone,episodes,episode,games,outlast,lineup,reveal").split(",")) {
