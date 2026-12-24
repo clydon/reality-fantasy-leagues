@@ -222,13 +222,7 @@ sheet's fold (couch/where.ts foldSports), so a standing has to carry its league.
   (docs/design-round/spoiler-shield-journey.md), so theirs to say: one line for both ("Skip ahead · shows the score") would hide it. [XS · a question]
 - **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
 
-**742. The first Home of a visit still makes some cards** (2026-12-23). In the week to December 23, 33 people came back to Home after half an hour or more away and nearly every one waited 6 to 21 seconds, release or no
-release, while about 19 cards were made. Two causes:
-- **Mended: a sport's game never knew it was over** (server/cards.ts `atRest`), so a week's game long final was made again every six hours for good; it's kept a week now. cards-at-rest.js and cards-moved.js prove it.
-- **Not found: something the hourly job does on the live database makes a sports season's cards stale every hour.** Every gap with a job in it made 19 again, the one without made none; the same job on a copy moves nothing. Ruled out on copies:
-  the clock, the job's older code, UTC, a visit and the job in turn with ESPN's real answers, a betting line (its games are two or three seasons each, not all of them), the finals read again (once). The log says why from the
-  release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
-  both an hour after the release and mend the step they name.** [S, once it's named]
+~~**742. The first Home of a visit still makes some cards**~~ **done** (2026-12-24, releases 5.15 and 5.16; docs/PLAN-speed.md, step 11). The job's lines on games to come and a library import put a season's cards out; the server now makes them again itself once it's quiet. The user's first look on 5.15 (3:39 PM): 0 of 37 cards to make, the page in 2.2 s.
 
   **Found (2026-12-24, `after-5.5`): ESPN calls the one book "DraftKings" one hour and "Draft Kings" the next,** on every game at once. The job at 9:17 and 11:17 PM said `slates 17`, the ones between `none`; on a copy of production the kept lines go back and forth between the two all season, three times in four hours on December 6.
   Each change was a change to every game still to play, so to every season with one that week and every card on it. It never showed on a copy because ESPN hadn't happened to change while anyone watched. **Mended:** a line whose numbers haven't moved stays as it was kept (sports/matchup.ts `storeEvents`; check-finals.js proves it by the

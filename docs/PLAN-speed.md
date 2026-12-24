@@ -332,6 +332,32 @@ out 16 minutes before (a line on a game to come), after the library's import had
 - **The same games, the same calls:** `starts-same.js` (new) starts 342 games by the old code and the new, every kind on four shows and the NFL, and lays them side by side: the same but for whom two secret Traitors were dealt to, which is chance.
   `calls-evening.js` (new) plays an evening of a real game on a made-up couch, five people, one of them behind on a clock of his own: 48 answers, the same from both.
 
+## Step 12: a season's box scores are added up once (2026-12-24, release 5.18; the rest of it on `matchup-519`)
+
+Every read of a sheet of picks added up its whole season's box scores, every week of it, only to say who won: 126 of the 145 ms of work in a sheet's answers. The matchup page asks the
+same way every 30 seconds, from every phone on it, and a card made of such a game paid it too (the "2 s card").
+
+- **A week that's over is added up once** (`src/lib/server/sports/score.ts` `keptWeek`), kept on its games' rows and frozen, as each game is. A game that moves is read again alone, so the other weeks stay.
+- **Results ask for every season's games at once** (`results.ts`): 118 queries down to 34.
+- **The matchup page asks only for the games on that game's seasons** (`couch-joins.ts` `couchGamesOnSeasons`), and for a game's state only where the server hasn't got it: 40 queries down to 34.
+
+On the package held to the server's size, a copy of the couch:
+
+| | 5.17 (two runs) | 5.18 |
+|---|---|---|
+| The matchup page's read, opened | 3.6, 3.2 s | 1.3 s |
+| Asked again | 2.2 to 3.0 s | 0.8 to 1.0 s |
+| A sheet's answers | 1.8 to 4.3 s | 0.4 to 0.8 s |
+| A pick | 2.0 to 3.6 s | 0.6 s |
+| Home after it | 3.6 to 4.6 s | 1.1 to 1.3 s |
+| Memory, at its most | 290, 297 MB | 258 MB |
+
+**With a game on:** a sheet or a call counts no lines of a game being played, so it adds nothing. A game scored by players' stats adds up the week in progress once for each new answer from the live feed,
+not once a read; somebody behind live on their own clock has it worked out for their moment.
+
+**The same answers:** `season-games-same.js` (every sports game on the copy, at every mark, with a game put on too) and `matchup-same.js` (the matchup page, answers, results, calls, picks, Home and the couch's page, for three
+people with scores held, showing and one shown): both take a checkout to compare with.
+
 ## With release 3: what was proven (2026-12-22, on the merged code)
 
 | Check | What it says |
