@@ -224,6 +224,8 @@ const check = (ok, what, got) => {
         users.theo, `poll:${w.said.poll.id}`, `couch-joined:${couch}:${users.zqxpal}`, `started:${leagues.outlast}`, `started:${leagues.lineup}`,
       ]);
       const hidden = () => count("SELECT count(*) AS n FROM user_hidden_again WHERE user_id = $1", [users.theo]);
+      const hisCode = (await theo("GET", `/api/couches/${couch}/invite`)).json.code;
+      const leads = async () => (await sam("GET", `/api/couches/invite/${hisCode}`)).status;
       const [h0, l0, c0, n0] = [await hidden(), await lines(), await count("SELECT count(*) AS n FROM league_changes WHERE league_id = ANY($1::uuid[])", [seats.map((s) => s.league_id)]), await count("SELECT count(*) AS n FROM notifications WHERE user_id <> $1", [users.theo])];
       const { r, all: sent } = await pushed(() => alex("POST", PEOPLE, { action: "justGames" }));
       check(r.status === 200 && !(await row()), "done: they're off the couch", r.text);
@@ -233,6 +235,7 @@ const check = (ok, what, got) => {
       const roles = await q("SELECT user_id, role FROM league_memberships WHERE league_id = $1 AND role <> 'member'", [w.picks.leagueId]);
       check(roles.length === 1 && roles[0].user_id === users.alex && roles[0].role === "commissioner", "a game they ran alone is run by whoever started the couch, who plays it", roles);
       check((await hidden()) === h0 + 1, "their phones forget the pages they'd kept");
+      check(/^[A-Z0-9]{6}$/.test(hisCode) && (await leads()) === 404, "and the code they'd been sending for the couch leads nowhere", [hisCode]);
       const bell = await theo("GET", "/api/me/notifications");
       check(!words(bell.text).length && /Lineup League/.test(bell.text), "the couch's notices are gone from their bell, and their own game's are there", bell.text);
       const late = [await riley("POST", PEOPLE, { action: "undo", id: r.json.id }), await alex("POST", PEOPLE, { action: "undo", id: "00000000-0000-4000-8000-000000000000" })];
@@ -241,6 +244,7 @@ const check = (ok, what, got) => {
       const back = await row();
       check(undo.status === 200 && JSON.stringify(back) === JSON.stringify(before), "Undo: on the couch as they were", [undo.text, before, back]);
       check((await q("SELECT user_id FROM league_memberships WHERE league_id = $1 AND role = 'commissioner'", [w.picks.leagueId])).map((x) => x.user_id).join() === users.theo, "and they run what they ran");
+      check((await leads()) === 200, "and their code leads there again");
       check((await alex("POST", PEOPLE, { action: "undo", id: r.json.id })).status === 409, "once");
       await q("UPDATE league_memberships SET role = CASE WHEN user_id = $2 THEN 'commissioner' ELSE 'member' END WHERE league_id = $1", [w.picks.leagueId, users.alex]);
       const again = await alex("POST", PEOPLE, { action: "justGames" });
