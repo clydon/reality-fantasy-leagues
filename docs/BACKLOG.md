@@ -225,6 +225,9 @@ release, while about 19 cards were made. Two causes:
 pushing something under the finger (kept-reads.tsx `onTap`), and it held every tap against the page as it was before the first answer (docs/PLAN-speed.md, "Nothing jumps under a thumb"). A phone that had kept nothing never had it. A tap that was meant for a link opens that link now, even
 if something else has just come in where it was.
 
+**882. The structure audit's small faults** (docs/STRUCTURE-AUDIT.md on branch `rfl-sports-l6`'s; gone through 2026-12-23, `after-5.5`). **Done:** the new Home's big number and "The season in numbers" open the season's own stat pages, under Castaways, not the older "Show stats"; the tour's last words say
+where it is (Help, under your picture). **Already gone from the code:** "Nothing hidden right now", "With the couch" over nothing but Playing alone. **Left:** the poll's push goes with Talk's 853; the rest are on screens the user is being asked about (On TV, Couch points and the shelf, a face's card, Tonight).
+
 ~~**746. ESPN mends a box score minutes after a final, and we read it again a day later**~~ **done** (2026-12-23, branch `after-5.5`; Thunder at Pelicans on a made-up couch: a player's second block came in within 20 minutes of the final, so his
 draft points stood 3 low). A team game somebody plays on is read again by the first hourly job past half an hour and past an hour and a half (finals.ts `SOON_MS`), then a day later as before. A mend reaches people as one always has: the tables follow, and nobody's sent
 anything, so somebody holding the score hears nothing. The job runs GitHub's copy of the code, so it starts with the push to master, not the release. Whoever won is still told at the final, and a close one can still turn over within the two hours after.
