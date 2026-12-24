@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { partRules, wayRules } = jiti("../src/lib/game/part-rules.ts");
+const { partRules, partsToCome, wayRules } = jiti("../src/lib/game/part-rules.ts");
 const { LIBRARY } = require("../src/lib/game/formats/library/index.js");
 
 const cast = { singular: "player", plural: "players", unit: "people", groups: null };
@@ -65,4 +65,26 @@ test("a way out keeps the season's own name for it, beside the rulebook's", () =
   const w = wayRules(blocks([], [{ id: "finalist", name: "Finalist", means: "finalist" }]), { exits: { finalist: "Lost Final Tribal (Jury Vote)" } });
   assert.deepEqual(w["lost final tribal (jury vote)"], { word: "Lost Final Tribal (Jury Vote)", finish: "final" });
   assert.equal(w.finalist.word, "Finalist");
+});
+
+test("a stage you haven't come to isn't told of: its parts, one that begins with it, and a way out through it", () => {
+  const b = blocks(
+    [
+      seg("daily", "The Daily", { decidedBy: "result", decides: "winner", until: "final" }),
+      seg("duel", "The Duel", { decidedBy: "headToHead", decides: "winner", onTheLine: "goingHome", from: "alone" }),
+      seg("dayOne", "Day One", { decidedBy: "result", decides: "fullOrder", onTheLine: "goingHome", often: "onePhase", phase: "final" }),
+      seg("lastLeg", "The Last Leg", { decidedBy: "result", decides: "fullOrder", often: "onePhase", phase: "finale" }),
+    ],
+    [{ id: "lostDuel", name: "Lost the duel", means: "out", cause: { segment: "duel" } }, { id: "cut", name: "Cut", means: "finalist", cause: { segment: "dayOne" } }, { id: "quit", name: "Quit", means: "out", cause: "ownChoice" }]
+  );
+  b.season.phases = [{ id: "teams", name: "Teams", starts: { type: "episode", n: 1 }, changes: [] }, { id: "alone", name: "Alone", starts: { type: "announced" }, changes: [] }, { id: "final", name: "The Final", starts: { type: "announced" }, changes: [] }];
+  const froms = [{ segment: "daily" }, { segment: "duel" }, { wayOut: "lostDuel" }, { segment: "dayOne" }, { wayOut: "cut" }, { segment: "lastLeg" }, { wayOut: "quit" }, {}];
+  const at = (starts, mark) => froms.map(partsToCome(b, starts, mark)).map(Number).join("");
+  // Nobody knows when the later ones begin: none of them is told of, at any mark.
+  assert.equal(at({}, 9), "01111100");
+  assert.equal(at({ alone: 5, final: 9 }, 4), "01111100");
+  assert.equal(at({ alone: 5, final: 9 }, 5), "00011100");
+  assert.equal(at({ alone: 5, final: 9 }, 9), "00000100");
+  // Before it's begun, what it begins with is all there is to tell.
+  assert.equal(at({ alone: 5 }, 0), "01111100");
 });

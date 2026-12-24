@@ -7,6 +7,7 @@ const path = require("path");
 globalThis.React = require("react");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") }, jsx: true });
 const { labOf } = jiti("../src/new/show/tonight/data.ts");
+const { stripBox } = jiti("../src/new/show/tonight/words.ts");
 
 /** A season's stats read as far as Tonight reads it: `events` by person, [episode, stat, points, how many]. */
 const book = (stats, people, one = "castaway") => ({
@@ -23,6 +24,18 @@ test("a standout's line is the part they won it at, by its short name, never the
   const l = lab(b, [ep(1, [["Head of Household", "Ann Lee"]]), ep(2)]);
   assert.deepEqual([l.standouts[1].moment, l.standouts[2].moment], ["Won HOH", "At risk"]);
   assert.equal(l.standouts[1].momentLong, "Won the Head of Household competition");
+});
+
+test("a moment added by hand is said whole, or as far as a phrase of it goes, or not at all", () => {
+  const b = book([
+    { key: "helped", name: "Helped another department with its assigned work", unit: "times", short: "Helped another" },
+    { key: "praise", name: "Received praise from a charter guest", unit: "times", short: "Received praise" },
+    { key: "idol", name: "Got a Hidden Immunity Idol", unit: "times", short: "Got one" },
+    { key: "shantay", name: "Stayed in a double shantay, when both queens were kept", unit: "times", short: "Double shantay" },
+  ], { "Ann Lee": [[1, "helped", 1, 1], [2, "helped", 1, 1], [2, "praise", 1, 1], [3, "idol", 1, 1], [4, "shantay", 1, 1]] });
+  const l = lab(b, [ep(1), ep(2), ep(3), ep(4)]);
+  const said = (n) => stripBox(n, [], "", l.standouts[n], (x) => x.split(" ")[0]).moment;
+  assert.deepEqual([1, 2, 3, 4].map(said), [null, "Received praise", "Got an Idol", "Double shantay"]);
 });
 
 test("a night of scores: the standout's is what they scored, and the box score has the best three, never everybody at each point", () => {

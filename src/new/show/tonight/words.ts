@@ -194,23 +194,8 @@ export function mentionOrder<T extends { name: string; place?: number | null }>(
   return outs.slice().sort((a, b) => at(a) - at(b) || (b.place ?? 0) - (a.place ?? 0));
 }
 
-const PREPOSITION = /^(on|from|to|at|in|with|for|by|of|during|after|before|into|onto|over|about|against)$/i;
-// Words a short form never ends on ("Was promoted or" → "Was promoted").
-const LOOSE = /^(or|and|a|an|the|to|of|was|is|be|on|in|at|with|for|by|from)$/i;
-
-/**
- * A moment's short form for a standout's box (fix 3: the box is two lines at most, the name and this): the rulebook's own short name
- * when it has one (its "two or three words", a stats column's head), else the label up to its first preposition past the verb
- * ("Received praise from a charter guest" → "Received praise"), at most three words.
- */
-export function shortMoment(label: string, short?: string | null): string {
-  if (short?.trim()) return short.trim();
-  const words = label.trim().split(/\s+/);
-  const cut = words.findIndex((w, i) => i >= 2 && PREPOSITION.test(w));
-  const kept = words.slice(0, Math.min(cut < 0 ? words.length : cut, 3));
-  while (kept.length > 1 && LOOSE.test(kept[kept.length - 1])) kept.pop();
-  return kept.join(" ");
-}
+// Words a short form never ends on ("Was promoted or" → "Was promoted"; "Got into" what?).
+const LOOSE = /^(or|and|a|an|the|to|of|was|is|be|on|in|at|with|for|by|from|into|onto|as|off|their|them|themself|themselves|involved)$/i;
 
 /** A moment whose short name leans on its twist's ("Got one": moment-mark.ts leans) says nothing on a box: what was got, by its last word ("Got
  *  a Hidden Immunity Idol": "Got an Idol"). */
@@ -219,18 +204,17 @@ export function saysWhat(label: string): string {
   return m ? `${m[1]} ${/^[aeiou]/i.test(m[2]) ? "an" : "a"} ${m[2]}` : label;
 }
 
-/** A box's moment line (fix 3): whole words that fit its one line (a box is 84 px of type, about 16 letters), never an ellipsis;
- *  never ending on a small word, and nothing where only its first word would fit ("Accompanied" whom?). The box's label keeps the
- *  moment whole. */
-export function boxMoment(short: string, fit = 16): string | null {
-  const words = short.trim().split(/\s+/);
-  const kept: string[] = [];
-  for (const w of words) {
-    if (kept.length && [...kept, w].join(" ").length > fit) break;
-    kept.push(w);
+/** A box's moment line (fix 3: the box is two lines at most, the name and this): the whole of it where its one line holds it (a box is 84 px of type,
+ *  about 16 letters), else as much as reads whole, stopped where a new part of the sentence begins ("Received praise", before "from a charter
+ *  guest"), never in the middle of one ("Received a guest", of "a guest complaint"), never an ellipsis, and nothing where only its first word would
+ *  fit ("Accompanied" whom?). The box's label keeps the moment whole. */
+export function boxMoment(said: string, fit = 16): string | null {
+  const words = said.trim().split(/\s+/);
+  for (let n = words.length; n > 0; n--) {
+    const kept = words.slice(0, n).join(" ");
+    if (n === words.length ? kept.length <= fit || n === 1 : n > 1 && kept.length <= fit && JOINS.test(words[n]) && !LOOSE.test(words[n - 1])) return kept;
   }
-  while (kept.length > 1 && LOOSE.test(kept[kept.length - 1])) kept.pop();
-  return kept.length === 1 && words.length > 1 ? null : kept.join(" ");
+  return null;
 }
 
 /** The names on a box's plate, a line each entry: two share a line where they fit ("Kristin & Kilby"), else stand on two ("Alexis &" /
@@ -243,7 +227,7 @@ export function plateLines(names: string[], fit = 90): string[] {
 }
 
 /** Words that begin a new part of a sentence: a line can stop before one, and never on one. */
-const JOINS = /^(and|but|while|as|when|who|that|which|where|because|then|so|on|from|to|at|in|with|for|by|of|during|after|before|into|onto|over|about|against|aboard|amid|among|around|between|through|under|until|without)$/i;
+const JOINS = /^(and|or|but|while|as|when|who|that|which|where|because|then|so|on|from|to|at|in|with|for|by|of|during|after|before|into|onto|over|about|against|aboard|amid|among|around|between|through|under|until|without)$/i;
 /** How many lines of `fit` letters these words take, whole words only. */
 const linesOf = (words: string[], fit: number) => {
   let [n, on] = [1, 0];

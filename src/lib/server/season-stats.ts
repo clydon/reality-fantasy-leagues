@@ -138,8 +138,9 @@ async function bookOf(row: { id: string; blocks: unknown; aliases: unknown }, ma
   return { blocks, aliases: row.aliases as StatsBook["aliases"] };
 }
 
-/** The season's rules as blocks, read once a request: the facts and the turning points both ask. `row`: its rulebook, already read. */
-const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRulebook>> = null) =>
+/** The season's rules as blocks, with when each of its phases began, read once a request: the facts, the turning points and Every stat ask. `row`: its
+ *  rulebook, already read. */
+export const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRulebook>> = null) =>
   once<SeasonBook>(`blocks:${seasonId}`, async () => (row?.blocks ? { blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} } : seasonBlocks(seasonId)));
 
 /** The facts a viewer's stats are counted from, and how to name and score them. With nobody and a mark (season-number.ts), as anyone there may

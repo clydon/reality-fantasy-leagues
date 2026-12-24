@@ -7,7 +7,7 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { boxMoment, boxWords, castGame, finalWords, saysWhat, shortMoment, usuallyLeave, type BoxWords } from "./words";
+import { boxMoment, boxWords, castGame, finalWords, saysWhat, usuallyLeave, type BoxWords } from "./words";
 import { leans } from "@/lib/game/moment-mark";
 import { partName, resultIn, scoredAt } from "@/lib/game/part-words";
 import { namesIn, writtenAbout, type Named } from "@/lib/game/recap-text";
@@ -220,8 +220,10 @@ const calledBy = (cast: CastStat[]): Record<string, string> => Object.fromEntrie
 function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
-  // (What a part of the show builds is said with the part: "Won HOH", never "Won".)
-  const short = new Map(book.stats.map((s) => [s.key, resultIn(s.name, book.castOne) ?? shortMoment(s.name, s.short && leans(s.short) ? saysWhat(s.name) : s.short)]));
+  // What a part of the show builds is said with the part ("Won HOH", never "Won"); a short name that's only the start of the whole one ("Helped another",
+  // of "Helped another department") gives way to it, for the box to stop where a phrase does.
+  const own = (s: { name: string; short?: string }) => (!s.short || s.name.toLowerCase().startsWith(s.short.toLowerCase()) ? s.name : leans(s.short) ? saysWhat(s.name) : s.short);
+  const short = new Map(book.stats.map((s) => [s.key, resultIn(s.name, book.castOne) ?? own(s)]));
   // (A part's score is what they scored: "Scored 36". Any other amount is no moment a box could say.)
   const amounts = new Set(book.stats.filter((s) => s.amount).map((s) => s.key));
   const scoreAt = (key: string) => (amounts.has(key) ? scoredAt(name.get(key)!) : null);

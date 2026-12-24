@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: a made-up season of The Challenge whose shape changes three times, as a rulebook: teams, then pairs, then everyone on their own, then a final of
 // two days with people cut on the way. No season's own format: which episode each starts in, who's on which team and who's paired with whom are all made up
 // (every-show-world.js draws the rest of it). `plan`: what a season on it does, for made-up-season.js.

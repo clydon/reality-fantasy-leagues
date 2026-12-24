@@ -70,7 +70,7 @@ const SHOWS = {
 };
 
 /** The judges' marks as the show has them: a number each out of 30, the best and the worst of the night said, a first ten when it comes. */
-function dance(night, { did, R }) {
+function dance(night, { R }) {
   const by = Object.entries(night.scores).sort((a, b) => b[1] - a[1]);
   if (!by.length) return;
   night.top = by.filter(([, v]) => v === by[0][1]).map(([x]) => x);

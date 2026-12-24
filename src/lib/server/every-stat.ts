@@ -7,13 +7,13 @@ import { blockLabel } from "@/lib/game/formats/rulebook-schema.js";
 import type { LeagueState } from "@/lib/game/types";
 import { sayPart, sayStat, type EveryStat, type PartRead, type VoteNight } from "@/lib/stats/every";
 import { holdsOf } from "@/lib/stats/holds";
-import { partRules } from "@/lib/game/part-rules";
+import { partRules, partsToCome } from "@/lib/game/part-rules";
 import { eventOf, voteWords } from "@/new/show/record/moments";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
 import { readStates } from "./league-states";
 import type { ScoreIt } from "./score-it";
-import { seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
+import { blocksOf, seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
 import { games } from "./show-space";
 import { voteFields, votesSql } from "./vote-records";
 
@@ -80,7 +80,8 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     }
   }
   const has = new Set(did.map((d) => d[2]));
-  const parts = partsOfSeason(f, has)
+  const later = partsToCome(f.book.blocks, (await blocksOf(seasonId)).phaseStarts, mark);
+  const parts = partsOfSeason(f, has, later)
     .map((p) => ({ ...p, stats: p.stats.filter((s) => !secret.has(s.key) || has.has(s.key)).map((s) => (secret.has(s.key) && p.id !== "waysOut" ? { ...s, secret: true as const } : s)) }))
     .filter((p) => p.stats.length);
   const [votes, turns] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f)]);
@@ -108,11 +109,12 @@ function waysIn(book: SeasonFactsFor["book"]): [key: string, exit: string][] {
 }
 
 /** Everything the season can count, by the show's own parts in its rulebook's order, named as the Episodes tab names it
- *  (show/record/moments.ts eventOf). A part nobody decides is one too (Below Deck's charter). */
-function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
+ *  (show/record/moments.ts eventOf). A part nobody decides is one too (Below Deck's charter). One that belongs to a stage you haven't come to isn't
+ *  told of yet, nor a way out through it ("Cut on day one of the final", to somebody in Episode 3), as How it works says nothing of it. */
+function partsOfSeason(f: SeasonFactsFor, has: Set<string>, later: ReturnType<typeof partsToCome>): PartRead[] {
   const { blocks, aliases } = f.book;
   const keyOf = (id: string) => aliases?.events?.[id] ?? id;
-  const all = momentsFor(blocks);
+  const all = momentsFor(blocks).filter((m) => !later(m.from) || has.has(keyOf(m.id)));
   const sc = {
     shapes: entryShapes(blocks),
     labels: Object.fromEntries(all.flatMap((m) => [[m.id, m.label], [keyOf(m.id), m.label]])),

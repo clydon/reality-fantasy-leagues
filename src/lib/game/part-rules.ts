@@ -1,6 +1,7 @@
 // What a show's own rules say its parts and its ways out are, for the pages that tell a night back (the Episodes tab: record/moments.ts), so none of
 // them reads it off a label ("Won …", "… vote") that another show words another way. Worked out of the rulebook on the server, sent with an
 // episode's shapes (server/score-it.ts). Pure; tests/part-rules.test.js.
+import { phaseRanges, segmentRange } from "./formats/rulebook-compile.js";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import type { RulebookBlocks } from "./formats/rulebook-schema";
 import { FINISHED_IT, type Finish } from "./finished";
@@ -60,4 +61,24 @@ export function wayRules(blocks: RulebookBlocks, aliases?: Aliases): Record<stri
       [aliases?.exits?.[w.id], w.name].flatMap((name) => (name ? [[name.toLowerCase(), { word: w.means === "ending" && oneEnding ? FINISHED_IT : name, finish: MEANS[w.means] ?? null }] as const] : []))
     )
   );
+}
+
+/**
+ * What belongs to a stage of the season somebody at `mark` hasn't come to: a part held in it, or begun with it, and a way out through such a part
+ * ("Cut on day one of the final", to somebody in Episode 3). As How it works, which says nothing of a change before its night. The finale's own
+ * parts are never here yet: whoever asks keeps one that has a result.
+ */
+export function partsToCome(blocks: RulebookBlocks, phaseStarts: Record<string, number> | undefined, mark: number): (from: { segment?: string; wayOut?: string }) => boolean {
+  const ranges = phaseRanges(blocks, phaseStarts);
+  const later = new Set(
+    (blocks.segments ?? []).flatMap((s) => {
+      const r = segmentRange(s, ranges);
+      return (s.often === "onePhase" && s.phase === "finale") || !r || r.from > Math.max(1, mark) ? [s.id] : [];
+    })
+  );
+  const through = new Map((blocks.waysOut ?? []).flatMap((w) => (w.cause && typeof w.cause === "object" ? [[w.id, w.cause.segment] as const] : [])));
+  return (from) => {
+    const seg = from.wayOut ? through.get(from.wayOut) : from.segment;
+    return !!seg && later.has(seg);
+  };
 }
