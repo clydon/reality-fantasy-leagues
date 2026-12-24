@@ -2,7 +2,7 @@ import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Base, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
 import type { MadeGame } from "@/lib/server/made-games";
 import type { Home, WizardOptions } from "../../data";
-import { dayDiff, lockTime } from "../../clock";
+import { dayDiff, hourOf, lockTime } from "../../clock";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 
 // Start a game's gallery, the screens' model (docs/design-round/wizard-r2-spec.md; Round 2 of the redo): what the gallery's screens
@@ -136,12 +136,11 @@ export function shortDate(airAt: string | null): string | null {
   const d = new Date(t);
   return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.getDate()}`;
 }
-/** "Wed 8 PM": a lock, for Start's line. */
+/** "Wed 8 PM", and today's "8 PM tonight", "1 PM today", on a sport's pages too: a lock, for Start's line. */
 export function lockWords(airAt: string | null): string | null {
   const t = airAt ? Date.parse(airAt) : NaN;
   if (!Number.isFinite(t)) return null;
-  const d = dayDiff(t);
-  return d === 0 ? `tonight ${lockTime(t).replace(/^\w+ /, "").replace(":00", "")}` : lockTime(t).replace(":00", "");
+  return (dayDiff(t) === 0 ? `${hourOf(t)} ${new Date(t).getHours() >= 17 ? "tonight" : "today"}` : lockTime(t)).replace(":00", "");
 }
 
 /** A stage's start name in a chip: "the merge", else its name. */

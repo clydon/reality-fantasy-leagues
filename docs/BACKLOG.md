@@ -3398,7 +3398,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **910** The watch along's Stats tab shows both teams' season averages before kickoff to somebody who holds scores, where the matchup's own page holds the same numbers. Hold them there too. [S · spoilers]
 - **911** The options sheet of a season with one game can't say that its team's season has a Scores switch of its own. [XS · words]
 
-### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 935; 912 to 919 are the coming-back lane's)
+### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 941; 912 to 919 are the coming-back lane's)
 
 - **920** Ten people picking on one game in the same second wait on each other for good, and with them everything else that needs the database: `sports/calls.ts`, `asks.ts` and `own.ts` each hold a connection while they wait their turn and then ask for a second one, and there are ten in all. Nobody's near ten today. The week's picks had the same and wait outside now (`sports/week-picks.ts`): do the same for the three, and look at every other `pg_advisory_lock` that asks the pool for more inside it. Before any room or public game with many people. [S · server]
 - **921** New Blood has four people out twice, once in the wrong episode. Right: two in Episode 2 and two in Episode 4 (names in the library's notes, never here). A desk correction, or its library file. [XS · data]
@@ -3416,6 +3416,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **933** Tonight's Stats were seen twice as empty grey boxes in pictures at 412 px. Find what they were waiting on, and draw nothing till there's something. [XS · look]
 - **934** `tests/cards.test.js` ("0480's way back") fails now and then when another run is on the same database. Give it a season of its own. [XS · tests]
 - **935** A rule that's a surprise is told from Episode 1: How it works, Scoring and Start a game's questions show a season's whole rulebook, so a twist the show springs halfway is given away. A rule with "told from Episode N", kept off all three till somebody's watched that far. Row 26 of [SHOW-GAPS.md](SHOW-GAPS.md). [S · engine, spoilers]
+- **936** Football Squares' set-up card, for tonight's one game, says "When you play: Your own pace, each of you plays as you watch" and "Lineups lock: As each part starts". A sport's game is always live and squares has no lineup. Look at every sport's own games' set-up cards for the same two lines. [XS · words]
+- **937** Home's "Tomorrow", for somebody here only for football, listed none of the next day's three NFL games (seen on December 24, on a made-up couch). [S · Home]
+- **938** `check-new-show.js` has fallen behind the app: five of its lines fail on what's live (your moves' rows, the next episode's page, a box on the episode strip, a game's Rules button, Up next). [S · checks]
+- **939** `check-every-screen.js` brings up its "toast-quiet" screen by tapping a face, which opens that person now: tap as `check-phone-widths.js` does. [XS · checks]
+- **940** The first opening of a league's Schedule and Games after a restart took 6 s on the live server (December 24, 3:53 PM: /api/sports/calls, laps and screen, all behind a season's stats asked of ESPN, `readyLeague` stats=2702). Make it in the quiet, or don't wait for it. [S · speed]
+- **941** A sport's Start a game asks "When you play: Your own pace", which only keeps the result from you till you've watched, as each person's own Scores switch does already. The user (December 24): "shouldn't they always be live? At least with sports right?" See whether it can go from every sport's set-up: always live, picks lock at the start, scores kept by each person's switch. [S · game, waits on a look at what it still does]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 
