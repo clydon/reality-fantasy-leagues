@@ -150,7 +150,7 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
       // Come to by keyboard, a poster (a finished one) is brought whole into the row; Add is whole at the row's end.
       onFocus={(e) => {
         if (!e.target.matches(":focus-visible")) return;
-        if (e.target === add.current) e.currentTarget.scrollTo({ left: e.currentTarget.scrollWidth, behavior: "instant" });
+        if ((e.target as HTMLElement) === add.current) e.currentTarget.scrollTo({ left: e.currentTarget.scrollWidth, behavior: "instant" });
         else e.target.scrollIntoView({ inline: "nearest", block: "nearest" });
       }}
       // The gaps are what's left when four posters and 32 px of a fifth (312) fill the row between its margin and Add's edge (28): that edge cuts one, so there's plainly
