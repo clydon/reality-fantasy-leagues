@@ -8,7 +8,8 @@ const jiti = require("jiti")(__filename, { interopDefault: true, jsx: true, alia
 const { nightCell, orderGames } = jiti("../src/new/show/card-words.ts");
 const { missedWords } = jiti("../src/new/show/strip.tsx");
 const { thenWords } = jiti("../src/new/show/pick-words.ts");
-const { likes, likeWords } = jiti("../src/new/show/if-you-like.tsx");
+const { likes, likeWords, likeSays } = jiti("../src/new/show/if-you-like.tsx");
+const { putAway } = jiti("../src/lib/server/likes.ts");
 const { missedHere } = jiti("../src/lib/hub/missed.ts");
 const { putAwayNow } = jiti("../src/lib/server/season-waivers.ts");
 const { showWords } = jiti("../src/lib/game/show-words.ts");
@@ -72,6 +73,20 @@ test("put away: for that window; three in a row with none used and it stops by i
   assert.equal(putAwayNow(w([run("p3", 3)]), away("p3")), false, "the next window brings it back");
   assert.equal(putAwayNow(w([run("p3", 3), run("p4", 4), run("p5", 5)]), away("p3", "p4", "p5")), true);
   assert.equal(putAwayNow(w([run("p2", 2), run("p3", 3), run("p4", 4), run("p5", 5, true)]), away("p2", "p3", "p4")), false, "one used since starts it again");
+});
+
+test("trivia and calls: what they're called, and three put away since you last did one stops them", () => {
+  const words = showWords(null, null);
+  assert.equal(likeSays({ kind: "trivia", episode: null }, words).what, "this week’s trivia");
+  assert.equal(likeSays({ kind: "trivia", episode: 5 }, words).title, "Trivia on Ep 5");
+  assert.equal(likeSays({ kind: "calls", episode: 6 }, words).what, "call what happens in Ep 6");
+  const at = (d) => new Date(Date.UTC(2026, 11, d));
+  const away = (...days) => days.map((d) => ({ what: `calls:${d}`, at: at(d) }));
+  assert.equal(putAway("calls:9", [], null), false);
+  assert.equal(putAway("calls:9", away(9), at(20)), true, "this one's put away, whenever you last made any");
+  assert.equal(putAway("calls:9", away(5, 6), null), false, "the next episode brings it back");
+  assert.equal(putAway("calls:9", away(5, 6, 7), null), true);
+  assert.equal(putAway("calls:9", away(5, 6, 7), at(6)), false, "one made since starts it again");
 });
 
 test("Home, a pick that never went in: said once it's closed, and not to somebody it isn't true of", () => {
