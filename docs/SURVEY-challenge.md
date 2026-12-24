@@ -71,7 +71,18 @@ People in it; the chart (rows by episodes, and whether a row is a person or a pa
 
 "Its shape" is as the pages describe it and is checked again when a season is read. "Shape" in the last column waits for the rulebook.
 
-**With nothing holding them** (one shape all season, nobody back): 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 19, 20, 21, 22, 23, 24, 27, 34, All Stars 5 and World Championship. **Twenty-two seasons,** if the show's rulebook today can say each of those shapes.
+**With nothing holding them** (one shape all season, nobody back): 5 to 15, 18, 19, 20, 22, 23, 34 and All Stars 5. **Eighteen seasons,** each said by today's rulebook (`src/lib/game/sources/challenge-rules.js`). Four more were counted here at first, and wait: 27 goes from pairs to two teams and back,
+World Championship's first episode is each on their own, and in 21 and 24 one of a pair went and the other got somebody new.
+
+## How well the charts read (2026-12-24, later the same day)
+
+Every season from 5 on reads on Wikipedia and on the fan wiki, All Stars 5 too (its page there is "The Challenge All Stars: Rivals"). A cell is read by its colour's own sentence in the legend under the chart, on its own page, never by its word: WIN is the daily on one season and the elimination on another.
+
+- **The two wikis** say the same of what happened in all 18 seasons above, wherever both speak. They're kept by different people and surely read each other, so that's one check and not two.
+- **Wikipedia's cast table** dates every exit by episode: it meets the charts in 17 of the 18. Season 6 has three exits an episode off.
+- **Readings made without them:** season 42 as the site has it (every elimination winner, 18 of the charts' 19 exits) and the tape of 40 (every elimination winner, every exit before the finale). The tapes of 39 and 41 differ in a handful each, not settled whose slip.
+- **The listings number an old season's episodes otherwise** (a clip show or a launch special first), so a wiki's episode is matched to the listing's by its title and its night.
+- **Photos:** the fan wiki has a portrait of everybody for nearly every season; the listings credit almost nobody.
 
 ## The plan for the readers
 
