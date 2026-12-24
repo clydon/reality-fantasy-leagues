@@ -14,7 +14,7 @@ import { useEffect, useSyncExternalStore, type ComponentType } from "react";
 /** What a part's loading look is told: it didn't come, and how to ask again. */
 export interface Wait {
   failed: boolean;
-  again: () => void;
+  again: () => Promise<void>;
 }
 interface State<P> {
   C: ComponentType<P> | null;
@@ -45,14 +45,17 @@ export function later<P extends object>(name: string, load: () => Promise<Compon
   const bring = () => {
     if (state.C) return Promise.resolve();
     if (state.failed) set({ C: null, failed: false });
-    return (going ??= load()
+    return ask();
+  };
+  // (Asked again from the look that says it didn't come, that look stays till it does: Try again is what's pressed.)
+  const ask = () =>
+    (going ??= load()
       .then(
         (C) => set({ C, failed: false }),
         // (Fetched for nobody yet, it's only not here: opened, it's asked for once more before anyone's told.)
         () => set({ C: null, failed: listeners.size > 0 })
       )
       .finally(() => (going = null)));
-  };
   const listen = (l: () => void) => {
     listeners.add(l);
     return () => listeners.delete(l);
@@ -62,7 +65,7 @@ export function later<P extends object>(name: string, load: () => Promise<Compon
     const { C, failed } = useSyncExternalStore(listen, now, now);
     // One the quiet fetch didn't get is asked for once more as it's opened.
     useEffect(() => void bring(), []);
-    return C ? <C {...p} /> : <Waiting {...p} wait={{ failed, again: () => void bring() }} />;
+    return C ? <C {...p} /> : <Waiting {...p} wait={{ failed, again: ask }} />;
   }
   const part: Part = { key: name, bring, here: () => !!state.C };
   parts.set(name, part);

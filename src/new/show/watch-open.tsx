@@ -20,7 +20,7 @@ import { usePassedStart } from "./seen-already";
 
 const WatchAlong = later("watch-along", () => import("./watch-along").then((m) => m.WatchAlong), WatchWaiting);
 function WatchWaiting({ onClose, wait }: { onClose: () => void; wait: Wait }) {
-  return <LaterLayer onClose={onClose} wait={wait} />;
+  return <LaterLayer what="the watch along" onClose={onClose} wait={wait} />;
 }
 
 /** Opening the watch along from inside the show space: your next episode, or `ep`; `make`, with Make a game open once you're

@@ -15,7 +15,7 @@ const noop = () => () => {};
 
 const SportLive = later("sport-live", () => import("./live-view").then((m) => m.SportLive), LiveWaiting);
 function LiveWaiting({ onClose, wait }: { onClose: () => void; wait: Wait }) {
-  return <LaterLayer label="Live" onClose={onClose} wait={wait} />;
+  return <LaterLayer label="Live" what="the live view" onClose={onClose} wait={wait} />;
 }
 
 /** Opening a game's live view from anywhere (over the page you're on; Back closes it). */

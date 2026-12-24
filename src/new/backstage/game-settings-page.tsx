@@ -6,7 +6,7 @@ import { builtName } from "@/lib/sports/game-title";
 import { useGameSettings, useMembers } from "../data";
 import { later, type Wait } from "../later";
 import type { ShowData } from "../screens/show-space";
-import { LaterFailed } from "../ui/later-failed";
+import { LaterWait } from "../ui/later-failed";
 import { PushedPage, usePushedPage } from "../ui/page";
 
 // Manage this game's page, as it's opened from a game. What's on it (game-settings.tsx) isn't sent with every page (../later.tsx): only whoever runs a
@@ -19,7 +19,11 @@ export function useGameSettingsPage() {
 
 const GameSettingsBody = later("game-settings", () => import("./game-settings").then((m) => m.GameSettingsBody), SettingsWaiting);
 function SettingsWaiting({ wait }: { wait: Wait }) {
-  return <div className="px-4 pt-4">{wait.failed ? <LaterFailed again={wait.again} /> : <div aria-busy className="h-64 animate-pulse rounded-[4px] bg-card" />}</div>;
+  return (
+    <div className="px-4 pt-4">
+      <LaterWait wait={wait} block="h-64 rounded-[4px] bg-card" />
+    </div>
+  );
 }
 
 /** One game's settings as a page pushed over the game or Backstage. Its data is Backstage's settings read, asked once it opens. */

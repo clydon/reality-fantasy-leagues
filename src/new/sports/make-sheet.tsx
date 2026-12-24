@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { later, type Wait } from "../later";
-import { LaterFailed } from "../ui/later-failed";
+import { LaterWait } from "../ui/later-failed";
 import { Sheet } from "../ui/sheet";
 import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
 
@@ -12,7 +12,7 @@ const MakeGame = later("make-game", () => import("./make-game").then((m) => m.Ma
 function MakeWaiting({ onClose, wait }: { target: MakeTarget; onClose: () => void; wait: Wait }) {
   return (
     <Sheet open tall onOpenChange={(o) => !o && onClose()} title="Make a game">
-      {wait.failed ? <LaterFailed again={wait.again} /> : <div aria-busy className="h-72 animate-pulse rounded-[4px] bg-secondary" />}
+      <LaterWait wait={wait} block="h-72 rounded-[4px] bg-secondary" />
     </Sheet>
   );
 }

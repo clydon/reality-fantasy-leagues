@@ -7,7 +7,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
 import { later, type Wait } from "../later";
-import { LaterFailed } from "../ui/later-failed";
+import { LaterWait } from "../ui/later-failed";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
@@ -88,7 +88,7 @@ function StartWaiting({ open, onOpenChange, o, wait }: { open: boolean; onOpenCh
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Start a game" subtitle={o ? `${o.label} · ${o.couch.name}` : undefined}>
       <div data-gallery={wait.failed ? "failed" : "loading"} className="flex flex-col gap-3 pb-2">
-        {wait.failed ? <LaterFailed again={wait.again} /> : <div aria-busy className="h-72 animate-pulse rounded-[4px] bg-secondary" />}
+        <LaterWait wait={wait} block="h-72 rounded-[4px] bg-secondary" />
       </div>
     </Sheet>
   );
