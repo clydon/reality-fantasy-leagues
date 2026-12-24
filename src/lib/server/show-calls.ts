@@ -576,11 +576,21 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   const before = body.before === true;
   const at = before ? null : Math.min(msParam(body.at, "at"), aired);
   const begun = before ? (await progress(user.id, seasonId, n)).started : true;
-  if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
+  // Said again, its first answer lost on the way (docs/PLAN-lost-signal.md): it's in already, whatever's happened to the call since.
+  const saidAlready = async () => {
+    if (at == null) return false;
+    const { rows } = await pool.query("SELECT answer, at_ms, taken_back_at FROM show_call_answers WHERE call_id = $1 AND who = $2", [callId, user.id]);
+    const had = rows[0];
+    return body.answer === null ? !had || had.taken_back_at != null : !!had && had.taken_back_at == null && had.answer === words(body.answer, 80) && Math.abs(Number(had.at_ms) - at) <= AHEAD_SLACK_MS;
+  };
+  if (openFor(call, { atMs: at, started: begun }) !== "open" && !(await saidAlready())) throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
   // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
   if (at != null && !saysOf(row.ask)) {
     const d = decisionOf(call, await resultsFor(seasonId, n, couch, user.id), await researchOf(row, seasonId, n), [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
-    if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
+    if (d.answer && d.atMs != null && at >= d.atMs) {
+      if (await saidAlready()) return { ok: true };
+      throw new HttpError(409, "It's been decided at your point");
+    }
   }
   if (body.answer === null) {
     await pool.query("UPDATE show_call_answers SET taken_back_at = now() WHERE call_id = $1 AND who = $2", [callId, user.id]);

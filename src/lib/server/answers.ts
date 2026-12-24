@@ -1149,6 +1149,9 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
     const q = qs.find((x) => x.id === key);
     if (!q) throw new HttpError(400, `"${key}" isn't one of this game's questions`);
     let ep = 0;
+    // A call on a part of a game, said again with its first answer lost on the way (docs/PLAN-lost-signal.md): it's in already, though the
+    // call has closed since, or been settled.
+    if (part && q.asked === "once" && value !== null && (ended !== null || isClosed(r, q, 0)) && JSON.stringify(r.rows.find((a) => a.playerId === h.playerId && a.question === q.id && a.episode === 0)?.answer) === JSON.stringify(value)) continue;
     if (q.asked !== "once") {
       // Its window this week (A7): an episode named is this week's, or the one its window opens at.
       const at = windowFor(r, q, thisWeek);

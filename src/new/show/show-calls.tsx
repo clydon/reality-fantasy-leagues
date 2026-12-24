@@ -620,7 +620,7 @@ export interface CardActs {
  * to settle it: Score it or tomorrow's results, What happened? when nobody's scored it, the couch's say on its own question, Carry
  * it once research says it wasn't shown.
  */
-export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc: ScoreIt | null; at: number | null; acts: CardActs; busy?: boolean; fold?: { onFold: () => void; just: boolean } }) {
+export function ShowCallCard({ v, sc, at, acts, busy, unsent, fold }: { v: CallView; sc: ScoreIt | null; at: number | null; acts: CardActs; busy?: boolean; /** Your answer's still to send. */ unsent?: boolean; fold?: { onFold: () => void; just: boolean } }) {
   const [uncovered, setUncovered] = useState(false);
   const [ending, setEnding] = useState(false);
   const open = v.openness === "open";
@@ -646,7 +646,9 @@ export function ShowCallCard({ v, sc, at, acts, busy, fold }: { v: CallView; sc:
         : `${d!.answer}${v.yours ? ` · You had ${v.yours}` : ""}`
     : open
       ? // The couch's word (its own question, the vote's over/under): who settles it, said on the card (c-card).
-        `${v.count} in · ${says ? "the couch settles it once it closes" : v.yours ? "change it until it closes" : "one tap"}`
+        unsent
+        ? "Waiting to send"
+        : `${v.count} in · ${says ? "the couch settles it once it closes" : v.yours ? "change it until it closes" : "one tap"}`
       : v.carriedTo
         ? "Carried to the next episode · calls change until it starts"
         : v.letGo

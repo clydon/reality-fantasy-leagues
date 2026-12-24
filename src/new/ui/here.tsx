@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "./bars";
 import { useSheetHistory } from "./sheet-history";
+import { Signal, useSignalLine } from "./signal";
 
 // Who's here, on the talk's edge across from Reddit's word (docs/PLAN-watch-along-talk.md): faces, in place of a line of names that took a
 // row. A tap says where everyone is: with you, behind or ahead by how much, paused, in an ad break, or dropped off (their phone's stopped
@@ -18,8 +19,21 @@ const SAID = { paused: "paused", ad: "in an ad break", lost: "dropped off" } as 
 /** The faces that fit beside Reddit's word. */
 const FACES = 4;
 
-/** `alone`: what's said with nobody else on it (nothing until it's known). `note`: what the list says first (you're watching privately). */
-export function Here({ here, alone, note, onCatchUp }: { here: InIt[]; alone: string | null; note?: string | null; onCatchUp?: (h: InIt) => void }) {
+/** `alone`: what's said with nobody else on it (nothing until it's known). `note`: what the list says first (you're watching privately). With
+ *  no signal nobody knows who's here: that's said in their place (signal.tsx). */
+export function Here({ on, ...p }: { on: "show" | "game"; here: InIt[]; alone: string | null; note?: string | null; onCatchUp?: (h: InIt) => void }) {
+  const line = useSignalLine();
+  return (
+    <>
+      <span role="status" className="sr-only">
+        {line?.startsWith("No signal") ? "No signal. Taps still count" : line?.startsWith("You") ? line : ""}
+      </span>
+      {line ? <Signal line={line} on={on} /> : <WhosHere {...p} />}
+    </>
+  );
+}
+
+function WhosHere({ here, alone, note, onCatchUp }: { here: InIt[]; alone: string | null; note?: string | null; onCatchUp?: (h: InIt) => void }) {
   const [open, setOpen] = useState(false);
   const few = here.length <= FACES;
   // In a small couch, whoever's stopped is said, alone: it's why they've gone quiet.

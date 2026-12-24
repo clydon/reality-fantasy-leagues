@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
+import { winBack } from "@/lib/late-words";
+import { answersApi, sportsApi, useCouchGames, useGamesQuestions } from "../data";
+import { orWaiting, takenOut, useOutbox } from "../outbox";
 import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
@@ -86,7 +88,8 @@ export function CallCard(p: {
   // The chat's line opened in place (a call with no card in the strip).
   const [expanded, setExpanded] = useState(false);
   const saidMine = typeof view?.mine === "string" ? view.mine : null;
-  const mine = pending !== undefined ? pending : saidMine;
+  const kept = useOutbox().waiting.find((e) => e.slot === `call:${p.leagueId}`);
+  const mine = pending !== undefined ? pending : kept ? (kept.note.value as string) : saidMine;
   const open = !closedNow && (!view || view.status === "open");
   // Behind live on your own clock (BACKLOG 308): what happened waits until you're past the play that decided it.
   // An over/under known before its part is over (`over` the moment it passes) waits for the part's end, as no play's said to settle it.
@@ -110,13 +113,23 @@ export function CallCard(p: {
     setBusy(next);
     setPending(next);
     let sent = false;
+    const again = () => Promise.all([games.refetch(), q.refetch()]);
     try {
-      if (!playing) await couches.joinGame(p.couchId, p.leagueId, {});
       const episode = q.data?.episode ?? c.span?.from ?? c.start ?? null;
-      await answersApi.answer(c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined);
+      const out = answersApi.call(p.couchId, c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined, !playing);
+      // No signal: it stands as yours, "Waiting to send" under it, and goes by itself.
+      if ((await orWaiting(out)) === "waiting") {
+        out.done.then(again, (e: Error) => {
+          if (takenOut(e)) return;
+          toast.quiet(winBack(e.message, true, null));
+          return again();
+        });
+        return;
+      }
       sent = true;
-      await Promise.all([games.refetch(), q.refetch()]);
+      await again();
     } catch (e) {
+      if (takenOut(e)) return;
       const why = (e as Error).message || "";
       if (/closed|under way/i.test(why)) setClosedNow(true);
       else toast.quiet(why || "That didn't go through. Try again.");
@@ -175,7 +188,9 @@ export function CallCard(p: {
     : off
       ? off
       : open
-        ? `${view?.answered ?? 0} in · ${mine ? "change it until it closes" : "one tap"}`
+        ? kept
+          ? "Waiting to send"
+          : `${view?.answered ?? 0} in · ${mine ? "change it until it closes" : "one tap"}`
         : closedNow && !mine
           ? "Calls closed: it's under way"
           : `Locked · ${mine ? `you said ${labelOf(mine)}, ` : ""}waiting for it to play out`;

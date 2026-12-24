@@ -107,6 +107,9 @@ import { LookProvider, usePeopleLook } from "./people-look";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { orWaiting, outbox, takenOut, useOutbox } from "../outbox";
+import type { Errand } from "@/lib/outbox";
+import { winBack } from "@/lib/late-words";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
 import { fullLines } from "@/lib/game/bingo";
@@ -180,6 +183,23 @@ type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 const POLL_MS = 5000;
+/** A result scored with no signal, by the key it's waiting under. */
+const UNSENT = "unsent:";
+/** Nothing came back, rather than a no. */
+const noSignal = (e: unknown) => !(e as { status?: number }).status;
+/** Whether this one had to wait, for how its no is said. */
+const sayLate = (sent: { key: string; done: Promise<unknown> }) => {
+  let waited = false;
+  void orWaiting(sent).then((r) => (waited = r === "waiting"), () => {});
+  return () => waited;
+};
+/** A call with your answer on it. */
+const answered = (v: CallView, a: string | null): CallView => ({ ...v, yours: a, count: v.count + (a ? 1 : 0) - (v.yours ? 1 : 0) });
+/** The calls with the answers that haven't been sent yet on them. */
+const withUnsent = (r: CallsRead | null, unsent: Errand[]): CallsRead | null => {
+  const mine = new Map(unsent.filter((e) => e.kind === "call" && e.slot).map((e) => [e.slot!, e.note.value as string | null]));
+  return !r || !mine.size ? r : { ...r, calls: r.calls.map((v) => (mine.has(`call:${v.id}`) ? answered(v, mine.get(`call:${v.id}`)!) : v)) };
+};
 /** Your clock said to the couch again, when it didn't get through. */
 const AGAIN_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
@@ -360,7 +380,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Covered until you say (W5): the covered line in Tonight opened to its second level (from its tap, or the chat's line).
   const [coverOpen, setCoverOpen] = useState<string | null>(null);
   // Show calls (docs/PLAN-show-calls.md step 5): what's offered at your point and the episode's calls, read while it's on.
-  const [calls, setCalls] = useState<CallsRead | null>(null);
+  const [callsRead, setCalls] = useState<CallsRead | null>(null);
+  // An answer still to send stands on its call as yours (a read meanwhile hasn't heard of it).
+  const { waiting: unsent } = useOutbox();
+  const calls = useMemo(() => withUnsent(callsRead, unsent), [callsRead, unsent]);
   const [makeOpen, setMakeOpen] = useState(false);
   const [undone, setUndone] = useState(0);
   const [callBusy, setCallBusy] = useState(false);
@@ -590,7 +613,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         }
         since.current = Math.max(from, r.through >= 0 ? r.through : r.at - LATE_MS);
       } catch (e) {
-        if (id === loads.current && open) toast.quiet((e as Error).message);
+        // (No signal is said on the talk's edge.)
+        if (id === loads.current && open && !noSignal(e)) toast.quiet((e as Error).message);
       } finally {
         if (opening.current === id) opening.current = 0;
       }
@@ -910,7 +934,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   useEffect(() => {
     if (!lockDue || lockTried.current === n) return;
     lockTried.current = n;
-    void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`).then(async (ok) => {
+    void lockIn(n, `Locked in for ${epName(show.words, n)}. Enjoy it.`, true).then(async (ok) => {
       if (!ok) return;
       rvRef.current = "";
       await loadRef.current(clockAt(clockRef.current, wallClock()), false);
@@ -1267,6 +1291,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     }
   };
   const makeCall = async (b: MakeCallBody) => {
+    // Never sent late: friends would get a question whose moment has gone. The set-up stays.
+    if (outbox.lost()) {
+      toast.quiet("No signal. Make it when you're back");
+      return false;
+    }
     let made: { id: string } | null = null;
     const ok = await callWrite(async () => {
       made = await showCallsApi.make(seasonId, couchId, n, { ...b, at: clockAt(clockRef.current, wallClock()), mode });
@@ -1285,9 +1314,26 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     }
     return ok;
   };
+  /** Sent, or kept till it can be: the calls read again once it's in, or once it's a no. `kept`: what's said if it has to wait. */
+  const tapped = (sent: { key: string; done: Promise<unknown> }, kept?: string) => {
+    if (kept) void orWaiting(sent).then((r) => r === "waiting" && toast(`${kept}. Goes to the couch when you’re back`), () => {});
+    const late = sayLate(sent);
+    sent.done.then(
+      () => loadCalls(),
+      (e: Error) => {
+        if (takenOut(e)) return;
+        toast.quiet(winBack(e.message, late(), null));
+        return loadCalls();
+      }
+    );
+  };
   const cardActs: CardActs = {
-    answer: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()) })),
-    say: (v, a) => void callWrite(() => showCallsApi.act(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) })),
+    answer: (v, a) => {
+      // Yours as you tap; what the server says of it is read after.
+      setCalls((r) => r && { ...r, calls: r.calls.map((x) => (x.id === v.id ? answered(x, a) : x)) });
+      tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()) }));
+    },
+    say: (v, a) => tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) }), a),
     score: (v, a) => {
       const body = scoreFor(v, a);
       if (body)
@@ -1320,7 +1366,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (scoring.current) return null;
       scoring.current = true;
       try {
-        const r = await scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? clockAt(clockRef.current, wallClock()), mode });
+        const sent = scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? clockAt(clockRef.current, wallClock()), mode });
+        const got = await orWaiting<{ id: string }>(sent);
+        if (got === "waiting") {
+          void sent.done.then(refresh, (e: Error) => takenOut(e) || toast.quiet(e.message || "That result didn't go through"));
+          toast("Scored. Goes to the couch when you’re back", { undo: () => void (outbox.takeOut(sent.key) || toast.quiet("It may have got there. Take it back when you’re on again")) });
+          return `${UNSENT}${sent.key}`;
+        }
+        const r = got.body;
         await refresh();
         // Votes read land as one toast, when who's out does (Round 2e); every other result at once.
         if (body.votes != null) return r.id;
@@ -1338,7 +1391,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     },
     takeBack: async (id) => {
       try {
-        await scoreApi.takeBack(seasonId, couchId, n, id);
+        if (id.startsWith(UNSENT)) return void outbox.takeOut(id.slice(UNSENT.length));
+        const sent = scoreApi.takeBack(seasonId, couchId, n, id);
+        if ((await orWaiting(sent)) === "waiting") {
+          void sent.done.then(refresh, () => {});
+          toast("Taken back. Goes to the couch when you’re back");
+          return;
+        }
         await refresh();
       } catch (e) {
         toast.quiet((e as Error).message);
@@ -1346,12 +1405,28 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     },
     hide: async (id) => {
       try {
-        await scoreApi.act(seasonId, couchId, n, id, { action: "hide" });
+        const sent = scoreApi.act(seasonId, couchId, n, id, { action: "hide" });
+        if ((await orWaiting(sent)) === "waiting") {
+          setResults((l) => l.filter((x) => x.id !== id));
+          void sent.done.then(refresh, () => {});
+          return;
+        }
         await refresh();
       } catch (e) {
         toast.quiet((e as Error).message);
       }
     },
+  };
+  /** That's how it went, too: whether it's still waiting to be sent. */
+  const confirmed = async (id: string, at: number): Promise<boolean> => {
+    const sent = scoreApi.act(seasonId, couchId, n, id, { action: "confirm", at });
+    if ((await orWaiting(sent)) === "waiting") {
+      void sent.done.then(refresh, () => {});
+      toast("Got it. Goes to the couch when you’re back");
+      return true;
+    }
+    await refresh();
+    return false;
   };
   const stageAct: StageActions = {
     read: async (entry, at) => {
@@ -1365,8 +1440,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     add: (body, how) => scoreAct.add(body, how),
     confirm: async (id, at) => {
       try {
-        await scoreApi.act(seasonId, couchId, n, id, { action: "confirm", at });
-        await refresh();
+        if (await confirmed(id, at)) return true;
         if (landedTimer.current) clearTimeout(landedTimer.current);
         setLanded(id);
         setLanding(null);
@@ -1379,11 +1453,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     },
     reveal: async (id) => {
       try {
-        await scoreApi.act(seasonId, couchId, n, id, { action: "reveal" });
+        await scoreApi.reveal(seasonId, couchId, n, id);
         void refresh();
         return true;
       } catch (e) {
-        toast.quiet((e as Error).message);
+        toast.quiet(noSignal(e) ? "No signal. It opens when you're back" : (e as Error).message);
         return false;
       }
     },
@@ -1395,19 +1469,18 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   };
   const reveal = async (rs: LiveSeen[]) => {
     try {
-      await Promise.all(rs.map((r) => scoreApi.act(seasonId, couchId, n, r.id, { action: "reveal" })));
+      await Promise.all(rs.map((r) => scoreApi.reveal(seasonId, couchId, n, r.id)));
       await refresh();
       setCoverOpen(null);
       return true;
     } catch (e) {
-      toast.quiet((e as Error).message);
+      toast.quiet(noSignal(e) ? "No signal. It opens when you're back" : (e as Error).message);
       return false;
     }
   };
   const side = async (r: LiveSeen) => {
     try {
-      await scoreApi.act(seasonId, couchId, n, r.id, { action: "confirm", at: clockAt(clockRef.current, wallClock()) });
-      await refresh();
+      await confirmed(r.id, clockAt(clockRef.current, wallClock()));
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -1599,7 +1672,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 // A call you just made shows as its card, "Just now", for the stack's 8 s, then folds (decision 36; c-card).
                 change: d?.answer && !d.covered ? { key: `d:${d.answer}` } : v.maker.you && v.undoUntil ? { key: `made:${v.id}`, arrived: true } : null,
                 line: callLine({ by: { name: v.maker.name, mine: v.maker.you }, ask: v.question, status: status.mark === "won" ? { ...status, text: "+1" } : status, said: v.yours, state: v.openness === "open" ? "Open" : "Closed" }),
-                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} />,
+                card: (f) => <ShowCallCard v={v} sc={sc} at={clockAt(clock, now)} acts={cardActs} busy={callBusy} fold={f} unsent={unsent.some((e) => e.slot === `call:${v.id}`)} />,
               };
             })}
             after={calls?.calls.some((v) => v.decision?.answer) ? <CallTally rows={calls.tally} /> : null}
@@ -1980,6 +2053,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             }}
             left={
               <Here
+                on="show"
                 here={inHere}
                 note={scopeLine}
                 alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : talk.some((t) => "line" in t && !t.line.mine) ? "Just you now" : "Just you so far")}
@@ -2031,8 +2105,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 // A fix of yours: yours stands again.
                 if (!back) return;
                 const was = shown.find((r) => r.id === back);
-                await scoreApi.act(seasonId, couchId, n, back, { action: "confirm", at: was?.at ?? clockAt(clockRef.current, wallClock()) }).catch(() => null);
-                await refresh();
+                await confirmed(back, was?.at ?? clockAt(clockRef.current, wallClock())).catch(() => null);
               });
             }}
             className="flex h-11 flex-none items-center gap-1.5 rounded-full bg-[#121018] px-3.5 text-[14.5px] font-bold text-white"

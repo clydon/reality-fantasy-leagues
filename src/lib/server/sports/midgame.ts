@@ -255,7 +255,12 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     if (!answers.includes(said)) throw new HttpError(was ? 409 : 400, was ? "Your couch was asked it a little differently" : "That isn't one of its answers");
     const opens = game && make.part ? windowOpenedAt(game.plays, make.part) : null;
     const told = () => toldFirst(hadBy(reaches.get(`${league}|${event}`) ?? [], opens!), toldTill(user.id, event), Date.now());
-    if (opens != null && (opens <= Math.max(moment, seen) || told())) throw new HttpError(409, "Too late: it's under way");
+    if (opens != null && (opens <= Math.max(moment, seen) || told())) {
+      // Said again, its first answer lost on the way (docs/PLAN-lost-signal.md): it's in, and that's the answer.
+      const had = was?.said?.find((a) => a.who === user.id);
+      if (was && had?.answer === said && had.t != null && Math.abs(had.t - moment) < 2) return was;
+      throw new HttpError(409, "Too late: it's under way");
+    }
     const row =
       was ??
       (
