@@ -4,7 +4,7 @@
 // Home that is. Yes opens the first evening's own page of posters (welcome/first-run.tsx, ?asked), which asks how far you are in each; Not now, or
 // putting it away, is an answer too.
 import { useState } from "react";
-import { useWatchAsk, type Home } from "../data";
+import { answeredHere, useWatchAsk, type Home } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Btn } from "../ui/parts";
@@ -18,7 +18,7 @@ export function WatchAsk({ home }: { home: Home }) {
   const [open, setOpen] = useState(false);
   // The tour first, for somebody who hasn't had it: one thing at a time.
   const asked = home.user.tourSeen !== false ? (home.user.watchAsk ?? null) : null;
-  if (asked != null && by == null) {
+  if (asked != null && by == null && !answeredHere()) {
     setBy(asked);
     setOpen(true);
   }

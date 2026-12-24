@@ -154,23 +154,35 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   const params = useSearchParams();
   const router = useRouter();
   const asked = params.get("page") === "guide" ? Number(params.get("day") ?? 0) || 0 : null;
+  const aim = useRef<number | null>(null);
   const ready = days.length > 0 && !week.isPending;
   useEffect(() => {
-    if (asked == null || !ready) return;
-    // (Made out of sight till everything under the first screen is in, ui/loaded.tsx: there's nowhere to go to before that.)
+    if (asked != null) {
+      // The address is Home's own first: changing it puts the page back at its top.
+      aim.current = asked;
+      return router.replace(paths.home, { scroll: false });
+    }
+    if (aim.current == null || !ready) return;
+    // (Made out of sight till everything under the first screen is in, ui/loaded.tsx: there's nowhere to go to before that. Then it stays put till
+    // the page has stood there a moment.)
     let f = 0;
+    let stood = 0;
     const there = () => {
-      if (!top.current?.getClientRects().length) return void (f = requestAnimationFrame(there));
-      top.current.scrollIntoView({ block: "start" });
-      go(asked, true);
-      router.replace(paths.home, { scroll: false });
+      const el = top.current;
+      if (el?.getClientRects().length) {
+        if (!stood) go(aim.current!, true);
+        if (Math.abs(el.getBoundingClientRect().top) > 40) el.scrollIntoView({ block: "start" });
+        if (++stood > 20) return void (aim.current = null);
+      }
+      f = requestAnimationFrame(there);
     };
     f = requestAnimationFrame(there);
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
   }, [asked, ready]);
   const d = days[at];
-  if (!d) return null;
+  // (Whole from the first: posters put in before the ones it stands on would carry the row along with them.)
+  if (!d || week.isPending) return null;
   return (
     <section ref={top} data-below="week" data-guide aria-label="What’s on this week" className="scroll-mt-2 pt-12">
       <div className="flex items-baseline justify-between gap-3 px-4">
@@ -290,7 +302,7 @@ function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: str
       </div>
     );
   const add = adding(x, home);
-  const said = <Said name={x.name} who={x.who} does={x.yours ? ["watches too", "watch too"] : ["watches", "watch"]}>{x.short}</Said>;
+  const said = <Said name={x.name} who={x.who} does={x.yours ? ["watches too", "watch too"] : ["watches", "watch"]} plain={x.yours}>{x.short}</Said>;
   const act = "flex min-h-[60px] min-w-0 flex-1 items-center py-2.5 text-left";
   return (
     <div data-day-row={x.key} data-yours={x.yours || undefined} className="flex items-start">
@@ -315,7 +327,7 @@ function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: str
   );
 }
 
-const Said = ({ name, who, does, children }: { name: string; who: Person[]; does: [string, string]; children: ReactNode }) => (
+const Said = ({ name, who, does, plain, children }: { name: string; who: Person[]; does: [string, string]; /** In words alone: something wide stands beside it. */ plain?: boolean; children: ReactNode }) => (
   <>
     <span className="min-w-0 flex-1">
       <b className="block text-row font-bold leading-tight [overflow-wrap:anywhere]">{name}</b>
@@ -324,7 +336,7 @@ const Said = ({ name, who, does, children }: { name: string; who: Person[]; does
         {who.length > 0 && <span className="block">{whoSays(who, ...does)}</span>}
       </span>
     </span>
-    {who.length > 0 && (
+    {who.length > 0 && !plain && (
       <span className="ml-2 flex-none">
         <Faces who={who} size={26} max={2} count={false} />
       </span>
@@ -347,6 +359,7 @@ function PlanIt({ x, couchId, small }: { x: OnCard; couchId: string; /** Under i
   return (
     <button type="button" data-day-plan="new" aria-label={`Watch together: plan a night of ${x.name}`} onClick={() => openPlan({ kind: "new", seasonId: x.w!.id, couchId, episode: x.n! })} className={look}>
       Watch together
+      {small && <ChevronRight className="ml-0.5 size-4" aria-hidden />}
     </button>
   );
 }

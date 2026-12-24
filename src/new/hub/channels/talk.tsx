@@ -147,7 +147,7 @@ export function Life({ h, people }: { h: Hub; people: ReactNode }) {
       <div className="flex items-baseline justify-between px-4">
         <h2 className="type-section ch-head">On the couch</h2>
         {chat && (
-          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 items-center text-body-small font-bold">
+          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 flex-none items-center whitespace-nowrap text-body-small font-bold">
             {chatName(chat.name)}
             <ChevronRight className="ml-0.5 size-4" aria-hidden />
           </NavLink>

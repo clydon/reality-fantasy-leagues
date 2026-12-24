@@ -1,5 +1,5 @@
 // Dev-only: Home below its first screen (docs/design-round/home-below.md), photographed at 390 on the world hub-i-world.js has up (H5, Q5, O5, S5, T5).
-//   BASE=http://localhost:3042 node scripts/dev-test/below-shots.js [--who=alex] [--q=page=guide&day=4] [--name=now] [--height=844] [--taps=<selector>,<selector>]
+//   BASE=http://localhost:3042 node scripts/dev-test/below-shots.js [--who=alex] [--q=page=guide&day=4] [--name=now] [--height=844] [--width=390] [--taps=<selector>,<selector>]
 //        [--views=3]    how many screens of it, one under the other
 //        [--off]        today's Home instead (their switch off), from its top
 //   --taps: tapped in turn once it's there (a day, a face), then the views. Written to .ui-atlas/below/<stage>-<who>-<name>-<n>.png and -whole.png
@@ -27,7 +27,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local
   await pool.end();
   const who = arg("who", Object.keys(WORLD.users)[0]);
   const H = Number(arg("height", "844"));
-  const { page, close } = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: 390, height: H, motion: "on", keep: true });
+  const { page, close } = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: Number(arg("width", "390")), height: H, motion: "on", keep: true });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
   let bad = 0;
