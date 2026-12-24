@@ -1,6 +1,7 @@
 # Plan: a tap made with no signal
 
-> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e).** All four slices. "Built" says where it differs from what's below. BACKLOG 723 to 726.
+> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and not for release yet.** All four slices, seen in a browser with the signal cut. An outsider then read it for ways to cheat and for honest answers it
+> refuses: ten holes, being mended next (the worst: where requests hang instead of failing, the phone's own heartbeat gets in before the answer, and it's refused). "Built" says where it differs from what's below. BACKLOG 723 to 726.
 
 **The user, 2026-12-23:** *"For the watch along games. There might be a moment where the user's device gets disconnected from the Internet (dead zone on a train,
 wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their experience."*

@@ -2007,7 +2007,7 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
 - **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
   on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
-- **723 to 726. A tap made with no signal**: built on `lost-signal` ([PLAN-lost-signal.md](PLAN-lost-signal.md), "Built"), waiting for its release. What's left of it:
+- **723 to 726. A tap made with no signal**: built on `lost-signal` ([PLAN-lost-signal.md](PLAN-lost-signal.md), "Built"), not for release until the ten holes an outsider found are mended (2026-12-24). What's left of it besides:
   - **725** A pick before an episode's lock, tapped in time and sent late: it would be fair, and it reaches past the watch along (the plan, "A pick before an episode's lock"). Written down, not built. [M]
   - A result scored with no signal isn't in Tonight's list until it's in: only its toast says so. [S]
   - Your place in a game (`sports/place.ts`) is still sent at its next change, not kept. [S]
