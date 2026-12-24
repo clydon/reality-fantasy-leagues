@@ -366,10 +366,12 @@ export interface WinRow extends Person {
   won: number;
   of: number;
   /** The place they come in at least half their games: what "usually" may say (an average called somebody with four wins in five "usually 2nd").
-   *  Null when no place is; then it's from their best to their worst. */
+   *  Null when no place is; then it's their average, said as one. */
   usual: number | null;
   best: number | null;
   worst: number | null;
+  /** Where they finish on average, for whoever has no usual place. */
+  average: number | null;
 }
 
 /** Everybody by finished games won: level on wins, the better finishes on average first, then by name; whoever has finished none last. Empty until one
@@ -381,8 +383,9 @@ export function winsOf(played: PlayedGame[], people: Person[]): WinRow[] {
     const places = over.flatMap((g) => g.at[p.userId] ?? []);
     const many = (n: number) => places.filter((x) => x === n).length;
     const most = [...new Set(places)].sort((a, b) => many(b) - many(a) || a - b)[0];
-    const row = { userId: p.userId, name: p.name, won: many(1), of: places.length, usual: places.length && many(most) * 2 >= places.length ? most : null, best: places.length ? Math.min(...places) : null, worst: places.length ? Math.max(...places) : null };
-    return { row, average: places.length ? places.reduce((a, b) => a + b, 0) / places.length : Infinity };
+    const average = places.length ? places.reduce((a, b) => a + b, 0) / places.length : null;
+    const row = { userId: p.userId, name: p.name, average, won: many(1), of: places.length, usual: places.length && many(most) * 2 >= places.length ? most : null, best: places.length ? Math.min(...places) : null, worst: places.length ? Math.max(...places) : null };
+    return { row, average: average ?? Infinity };
   });
   const order = rows.sort((a, b) => b.row.won - a.row.won || a.average - b.average || a.row.name.localeCompare(b.row.name)).map((r) => r.row);
   return order.map((r) => ({ ...r, place: order.findIndex((x) => x.won === r.won) + 1 }));
@@ -443,10 +446,12 @@ export function againstSaid({ rows, soFar }: { rows: Against[]; soFar: boolean }
   // Beat you at what, and how often: "in 4 of 5 games", where that's the same for whoever's named.
   const often = beats.length && beats.every((r) => r.games === beats[0].games) ? `in ${lost} of ${beats[0].games} ${beats[0].games === 1 ? "game" : "games"}` : `in ${lost} ${lost === 1 ? "game" : "games"}`;
   // Who gets the better of you, in the line under how you do: one or two by name.
+  const sum = (of: (r: Against) => number) => counted.reduce((n, r) => n + of(r), 0);
+  const total = ` Against everybody, ${sum((r) => r.won)}–${sum((r) => r.lost)}.`;
   const theirs = beats.length && two(beats) ? `${two(beats)} ${verb} you the most, ${often}.` : behind.length ? `${behind.length} of them are ahead of you.` : "Nobody beats you more than you beat them.";
-  if (beaten.length && won >= lost) return { head: two(beaten) ? `You beat ${two(beaten)} the most` : `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs };
-  if (beats.length && two(beats)) return { head: `${two(beats)} ${verb} you the most`, line: `${often.replace(/^i/, "I")}.${ahead.length ? ` You’re ahead of ${ahead.length} of ${counted.length}.` : ""}` };
-  return { head: `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs };
+  if (beaten.length && won >= lost) return { head: two(beaten) ? `You beat ${two(beaten)} the most` : `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs + total };
+  if (beats.length && two(beats)) return { head: `${two(beats)} ${verb} you the most`, line: `${often.replace(/^i/, "I")}.${total}` };
+  return { head: `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs + total };
 }
 
 /** The games two people both played against each other, newest first: how each finished. What a head to head's numbers are made of. */

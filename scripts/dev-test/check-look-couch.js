@@ -147,6 +147,13 @@ const until = async (fn, ms = 9000) => {
       await r.locator("[aria-expanded]").click();
       check((await r.locator("[data-accolade-board] b.type-num").first().innerText()).trim() === n, `By the numbers: ${await r.getAttribute("data-accolade-row")} opens to everybody's, and the first is its number`);
     }
+    const every = a.locator("[data-numbers-every]").first();
+    if (await every.count()) {
+      const n = Number(await every.getAttribute("data-numbers-every"));
+      const few = await a.locator("[data-numbers-show]").first().locator("[data-numbers-tile]").count();
+      await every.click();
+      check(few <= 5 && (await a.locator("[data-numbers-show]").first().locator("[data-numbers-tile]").count()) === n, `and on the show, ${few} people, then all ${n} a tap away`);
+    }
     await fits(a, "By the numbers", '[data-couch-page="numbers"]');
     await go(a, "/settings?page=record", '[data-said="record"]');
     check(/^You.ve won 1 of 5 games/i.test(await said(a, '[data-said="record"]')) && /Won \d+, lost \d+/.test(await said(a, '[data-rows="now"]')), "Your record: won 1 of 5, and a game won head to head by who beat whom", await said(a, '[data-rows="now"]'));

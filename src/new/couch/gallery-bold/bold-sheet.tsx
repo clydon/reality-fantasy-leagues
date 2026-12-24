@@ -1254,9 +1254,10 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                 }
               : null
           }
-          label={((a) => (!a || !people.length ? "Start it" : a.kind === "pick" ? "Make your pick" : a.kind === "team" ? `Pick your ${a.n}` : "Answer the first one"))(askOf(game.spec))}
+          // (From its settings the button says it starts the game too: two people who'd never seen it both missed that it did.)
+          label={((a) => (!a || !people.length ? "Start it" : settings ? (a.kind === "pick" ? "Start it and pick" : a.kind === "team" ? `Start it, pick your ${a.n}` : "Start it and answer") : a.kind === "pick" ? "Make your pick" : a.kind === "team" ? `Pick your ${a.n}` : "Answer the first one"))(askOf(game.spec))}
           summary={settings ? undefined : summaryOf(game)}
-          tells={((t) => (settings ? t.replace(/^Tells (\d+) who watch it/, (_, n: string) => `Starts the game and tells ${n} ${n === "1" ? "person" : "people"}`) : t))(tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec))}
+          tells={((t) => (settings ? t.replace(/^Tells (\d+) who watch it/, (_, n: string) => `Tells ${n} ${n === "1" ? "person" : "people"}`) : t))(tellsLine(input, game.bots && !gm.botsFit(game.spec) ? game.bots : null, game.spec))}
           asked={game.asked ? `Asked the couch · 0 of ${Math.max(1, input.couch.members - 1)} in so far` : null}
           disabled={blocked ?? (small ? null : cantStart(game.spec, game.bots?.n ?? 0))}
           busy={busy}
@@ -2520,7 +2521,7 @@ function BaseBody(p: {
       )}
 
       {/* Panels with a gap between: the gap groups them, as your page's settings do. One heading over them all, so nobody thinks they have to be done. */}
-      {p.summary && <PartLabel>What you can change</PartLabel>}
+      {p.summary && <PartLabel>Change anything, or leave it</PartLabel>}
       <div data-gallery-rows className={`flex flex-col gap-3.5 ${p.summary ? "" : "mt-3.5 first:mt-0"}`}>
         {groups.map((g) => (
           <Group key={g.id} data={g.id}>

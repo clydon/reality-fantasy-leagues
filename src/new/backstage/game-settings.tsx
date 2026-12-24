@@ -55,10 +55,10 @@ function waitsOn(g: GameSettings, word: string, window: DueWindow | null): { val
   if (g.span.over) return { value: "Over" };
   if (g.span.from === null) return { value: `Starts with ${g.span.phase?.name ?? "its phase"}` };
   const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
-  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: lockTime(Date.parse(window.due)), what: toReplace(window.out, window.of) };
+  if (window && (!airs || Date.parse(window.due) <= Date.parse(airs))) return { value: `by ${lockTime(Date.parse(window.due))}`, what: toReplace(window.out, window.of) };
   if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
   const n = g.missing?.people.length ?? 0;
-  if (airs) return { value: lockTime(Date.parse(airs)), what: n ? `${n} still to ${g.missing!.kind === "lineup" ? "set a lineup" : "pick"}` : `${g.lock!.what === "picks" ? "Picks" : "Lineups"} due` };
+  if (airs) return { value: `by ${lockTime(Date.parse(airs))}`, what: n ? `${n} still to ${g.missing!.kind === "lineup" ? "set a lineup" : "pick"}` : `${g.lock!.what === "picks" ? "Picks" : "Lineups"} due` };
   return { value: g.lock ? "Open" : g.draftStarted || !g.team ? "Nothing due" : "Not drafted yet" };
 }
 
@@ -270,6 +270,13 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
       )}
       <section>
         <RowsHead>How it plays</RowsHead>
+        {/* What you do in it, before how it's set: whoever's handed this page may never have played it. */}
+        <p data-manage-does className="type-body -mt-1 mb-3 px-3.5 text-pretty">
+          {(g.lineup ? g.does.replace(/^Start (\d+) (each \w+)/, (_, n: string, each: string) => `Play ${n} of your ${g.lineup!.starters + g.lineup!.bench} people ${each}`) : g.does)
+            .split(" · ")
+            .map((x) => `${x[0].toUpperCase()}${x.slice(1)}.`)
+            .join(" ")}
+        </p>
         <Rows data="plays">
           {/* A sport's week by its whole word ("Week 9's lineups"), never a code ("Wk 9": lane 6 part 26); a show keeps its "Ep". */}
           {g.lock && !g.span.over && <LockRow seasonId={seasonId} couchId={couchId} g={g} lock={g.lock} word={sport ? show.words.episode : show.words.ep} sport={sport ? (league ?? true) : false} open={open === "lock"} onToggle={() => toggle("lock")} />}

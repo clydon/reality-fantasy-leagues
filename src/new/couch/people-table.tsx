@@ -116,8 +116,9 @@ export function whoLeads(rows: { userId: string; name: string }[], me: string): 
   return { who, many: names.length > 1 || you, you };
 }
 
-/** Where somebody comes in their finished games: "usually 2nd" when it's that at least half the time, else "1st to 4th"; one game is just where it was. */
-export const usualWords = (w: WinRow | undefined) => (!w?.of || w.best == null ? null : w.of === 1 ? `came ${ordinal(w.best)}` : w.usual != null ? `usually ${ordinal(w.usual)}` : `${ordinal(w.best)} to ${ordinal(w.worst!)}`);
+/** Where somebody comes in their finished games: "usually 2nd" when it's that at least half the time, else "about 3rd on average"; one game is just
+ *  where it was. */
+export const usualWords = (w: WinRow | undefined) => (!w?.of || w.average == null ? null : w.of === 1 ? `came ${ordinal(w.best!)}` : w.usual != null ? `usually ${ordinal(w.usual)}` : `about ${ordinal(Math.round(w.average))} on average`);
 
 /** Somebody's finished games, small ("Won 4 of 5 games", "Won none of 5 games"). */
 export const winsWords = (w: WinRow | undefined) => (!w || !w.of ? null : `Won ${w.won || "none"} of ${w.of} ${w.of === 1 ? "game" : "games"}`);

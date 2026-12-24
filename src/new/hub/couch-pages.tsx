@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { againstEach, againstSaid, COUCH_POINTS, leadWorthNaming, winsOf, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
 import {
@@ -19,7 +19,7 @@ import {
   type Plaque,
   type RankRow,
 } from "../data";
-import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
+import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, type Standing, type Stat } from "@/lib/stats/every";
 import { AGAINST_HEAD, againstRows, Between, DidntLoad, GameLine, PeopleTable, Said, usualWords, whoLeads, winsWords, type PeopleRow } from "../couch/people-table";
 import { PointsFrom } from "../couch/points-from";
 import { openStartGame } from "../couch/start-game";
@@ -320,7 +320,7 @@ function RankingsPage({ hub, me, couchId = null, picked, onPick }: { hub: CouchH
                 place: alone ? undefined : row.place,
                 you: row.userId === me,
                 n: row.total,
-                sub: winsWords(w),
+                sub: winsWords(w) ?? (wins.length ? "No finished games yet" : null),
                 by: row.move && <Way className={`size-3.5 ${row.move === "up" ? "text-good" : "text-muted-foreground"}`} strokeWidth={2.5} aria-label={row.move === "up" ? "Up since last week" : "Down since last week"} />,
                 open: () => <PointsFrom row={row} couchId={row.userId === me ? null : couchId} />,
               };
@@ -364,9 +364,8 @@ interface Lead {
   name: string;
   who: { first: string; photo: string | null }[];
   n: number;
-  /** The number as a tile has it, and what it's a number of ("2" times, "4" votes). */
+  /** The number as its row has it. */
   big: string;
-  unit?: string;
   /** Who has the next most, and how many ("Then Jenna, 1"); null where nobody else has any. Absent where that says nothing (a share of tries). */
   next?: string | null;
 }
@@ -421,7 +420,7 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
     const read = every[shows.filter((x) => !isSport(x)).indexOf(s)]?.data;
     if (!read?.mark) return [];
     const book = bookOf(read, false);
-    const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, ...(x.unit === "share" ? { big: numberOf(x, rank[0]) } : { big: nightNumber(rank[0].v), unit: unitOf(x, rank[0].v), next: nextOf(rank) }) });
+    const lead = (x: Stat, rank: Standing[]): Lead => ({ key: x.key, name: x.label, who: topOf(x, rank), n: rank[0].v, ...(x.unit === "share" ? { big: numberOf(x, rank[0]) } : { big: nightNumber(rank[0].v), next: nextOf(rank) }) });
     const all = tellingOf(book)
       .map((x) => ({ x, rank: rankOf(x, book.people, allOf(book.mark)) }))
       // A share led on too few tries is luck.
@@ -500,9 +499,12 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   const nav = useNav();
   const showOf = (name: string) => shows.find((s) => s.show.name === name && s.show.artUrl);
   const alone = hub?.rankings?.all.length === 1;
+  const people = hub?.rankings?.all.length ?? 0;
+  const on = now.length === 1 ? now[0].s.show.name.replace(/^The /, "") : "your shows";
   return (
-    <div className="pt-5">
-      <SectionHead title={alone ? "You" : (couch?.name ?? "On the couch")} aside={stands && !alone ? "The most of any of you" : undefined} />
+    <div>
+      <Said data="numbers" line={`${alone ? "You" : people ? `The ${people} of you` : "All of you"} first, then everybody on ${on}, as far as you’ve watched.`}>Who has the most</Said>
+      <SectionHead title={alone ? "You" : (couch?.name ?? "On the couch")} />
       {!hub ? (
         <div aria-busy className="mx-4 h-[186px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
       ) : stands ? (
@@ -572,10 +574,8 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
           <h2 className="type-section mb-3">Seasons that are over</h2>
           <Rows>
             {before.map((x) => {
-              const led = new Map<string, number>();
-              for (const l of x.all) if (l.who.length === 1) led.set(l.who[0].first, (led.get(l.who[0].first) ?? 0) + 1);
-              const best = [...led].sort((a, b) => b[1] - a[1])[0];
-              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} led ${best[1]} of ${x.all.length}` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
+              const best = mostOf(x);
+              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best.name} led ${best.n} of ${x.all.length}` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
             })}
           </Rows>
         </section>
@@ -586,41 +586,69 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
 
 /** What a whole tribe did is nobody's own. */
 const THEIRS = /^(?:tribe|team|group)\b/i;
+/** Whoever's alone in front on the most of a show's stats ("Ori", 7 of its 17). */
+function mostOf(x: Numbers): { name: string; n: number } | null {
+  const led = new Map<string, number>();
+  for (const l of x.all) if (l.who.length === 1) led.set(l.who[0].first, (led.get(l.who[0].first) ?? 0) + 1);
+  const best = [...led].sort((a, b) => b[1] - a[1])[0];
+  return best ? { name: best[0], n: best[1] } : null;
+}
 
-/** One show's best few: whoever's alone in front, a face each with how many and who's next, so a number's never a bare one (a "1" on a face read as first
- *  place); one stat a person, so it's four people and not two of them twice; then everybody's. */
+/** One stat: whose it is, what it counts and who's next, the number; a tap is everybody's at it. */
+function StatRow({ l, onClick }: { l: Lead; onClick: () => void }) {
+  const names = l.who.length < 3 ? l.who.map((w) => w.first).join(" and ") : `${l.who.length} people`;
+  return (
+    <button type="button" data-numbers-tile={l.key} data-shared={l.who.length > 1 ? l.who.length : undefined} aria-label={`${names}: ${l.name}, ${l.big}`} onClick={onClick} className="nd-press flex min-h-[66px] w-full items-center gap-3 border-t border-border px-3 py-2 text-left first:border-t-0">
+      <span className="flex flex-none">
+        {l.who.length < 3 ? (
+          l.who.map((w, i) => <Face key={w.first} src={w.photo} name={w.first} className={`rounded-[3px] ${l.who.length === 1 ? "size-12 text-[20px]" : `size-8 text-body-small ${i ? "-ml-4 mt-4 shadow-[0_0_0_2px_var(--card)]" : ""}`}`} />)
+        ) : (
+          <span className="grid size-12 place-items-center rounded-[3px] bg-secondary">
+            <Users className="size-5" aria-hidden />
+          </span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="type-row block">{names}</b>
+        <small className="type-small block text-pretty text-muted-foreground">
+          {l.name}
+          {l.who.length === 1 && l.next !== undefined && <span data-numbers-next>{l.next ? `. ${l.next}` : ". Nobody else has"}</span>}
+        </small>
+      </span>
+      <b className="type-num flex-none text-num-lead">{l.big}</b>
+      <ChevronRight className="-ml-1 size-[18px] flex-none text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+/** One show's stats, a row each: the five that say most first, whoever's alone in front, a person each (so it isn't one of them five times); the rest
+ *  a tap away, in place, with how many there are. */
 function ShowNumbers({ x }: { x: Numbers }) {
-  const named = x.all.filter((l) => leadWorthNaming(l.who.length, l.n, x.field));
+  const [every, setEvery] = useState(false);
+  const alone = [...x.deck, ...x.all.filter((l) => !x.deck.some((d) => d.key === l.key))].filter((l) => l.who.length === 1 && !THEIRS.test(l.name) && leadWorthNaming(1, l.n, x.field));
   const met = new Set<string>();
-  const tiles = [...x.deck, ...named.filter((l) => !x.deck.some((d) => d.key === l.key))]
-    .filter((l) => l.who.length === 1 && !THEIRS.test(l.name))
+  const best = alone
     .sort((a, b) => Number(b.n >= 2) - Number(a.n >= 2))
-    .filter((l) => !met.has(l.who[0].first) && met.add(l.who[0].first));
-  // Two to a row, never one alone under them.
-  const shown = tiles.slice(0, tiles.length > 3 ? 4 : tiles.length > 1 ? 2 : 1);
+    .filter((l) => !met.has(l.who[0].first) && met.add(l.who[0].first))
+    .slice(0, 5);
+  const rest = x.all.filter((l) => !best.some((b) => b.key === l.key)).sort((a, b) => a.who.length - b.who.length || b.n - a.n);
+  const most = mostOf(x);
+  const to = isSport(x.s) ? null : `to Ep ${x.through}`;
   return (
     <section className="mt-8" data-numbers-show={x.s.seasonId}>
-      <SectionHead title={showLabel(x.s)} aside={isSport(x.s) ? "The most so far" : `The most so far, to Ep ${x.through}`} />
-      <div className="grid grid-cols-2 gap-x-2.5 gap-y-5 px-4">
-        {shown.map((l) => (
-          <button key={l.key} type="button" data-numbers-tile={l.key} aria-label={`${l.who[0].first}: ${l.name}, ${l.big}${l.unit ? ` ${l.unit}` : ""}`} onClick={() => x.open(l.key)} className="nd-press flex min-w-0 flex-col text-left">
-            <span className="relative block w-full overflow-hidden rounded-[3px]">
-              <Face src={l.who[0].photo} name={l.who[0].first} className="aspect-[6/5] w-full object-[50%_18%] text-[34px]" />
-              <span className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(0deg,rgba(8,10,16,.9),transparent)]" aria-hidden />
-              <span className="absolute bottom-1.5 left-2.5 flex items-baseline gap-1 text-white [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">
-                <b className="type-num text-[34px]">{l.big}</b>
-                {l.unit && <span className="text-body-small font-semibold">{l.unit}</span>}
-              </span>
-            </span>
-            <b className="mt-2 text-body font-semibold leading-tight">
-              <FitName px={16}>{l.who[0].first}</FitName>
-            </b>
-            <span className="mt-0.5 text-body-small leading-snug">{l.name}</span>
-            {l.next !== undefined && <small data-numbers-next className="mt-0.5 text-detail leading-snug text-muted-foreground">{l.next ?? "Nobody else has"}</small>}
-          </button>
+      <SectionHead title={showLabel(x.s)} aside={[most && most.n > 1 ? `${most.name} leads ${most.n} of ${x.all.length}` : null, to].filter(Boolean).join(", ").replace(/^t/, "T") || undefined} />
+      <div className="mx-4 rounded-[4px] bg-card">
+        {(every ? [...best, ...rest] : best).map((l) => (
+          <StatRow key={l.key} l={l} onClick={() => x.open(l.key)} />
         ))}
+        {rest.length > 0 && !every && (
+          <button type="button" data-numbers-every={x.all.length} onClick={() => setEvery(true)} className="nd-press flex min-h-12 w-full items-center gap-2 border-t border-border px-3 text-left text-row font-semibold first:border-t-0">
+            <span className="flex-1">{`All ${x.all.length}`}</span>
+            <ChevronDown className="size-[18px] flex-none text-muted-foreground" aria-hidden />
+          </button>
+        )}
       </div>
-      <button type="button" data-numbers-more={x.all.length} onClick={() => x.open(null)} className="nd-press mx-4 mt-3 flex min-h-11 items-center gap-1 text-row font-semibold">
+      <button type="button" data-numbers-more={x.all.length} onClick={() => x.open(null)} className="nd-press mx-4 mt-2 flex min-h-11 items-center gap-1 text-row font-semibold">
         Everybody&rsquo;s numbers
         <ChevronRight className="size-[18px] text-muted-foreground" aria-hidden />
       </button>
@@ -873,7 +901,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
             place: w.of ? w.place : null,
             you: w.userId === me,
             n: w.won,
-            sub: w.of ? `of ${w.of} finished, ${usualWords(w)}` : "None finished yet",
+            sub: w.of ? `${w.of} ${w.of === 1 ? "game" : "games"}, ${usualWords(w)}` : "None finished yet",
             open: w.of
               ? () =>
                   played

@@ -5,7 +5,9 @@ import { pointGroups } from "@/lib/game/formats/rulebook-describe.js";
 import type { PointGroup } from "@/lib/game/formats/rulebook-describe";
 import { castOf } from "@/lib/game/game-view";
 import { previewLines, type PreviewLine } from "@/lib/game/results-changes";
+import { compileGame } from "@/lib/game/game-page/compile";
 import { gameRules } from "@/lib/game/game-rules";
+import { headLine } from "@/lib/game/page-parts";
 import type { AddedMoment, LeagueState, ReplaceRule, WaiverFeel, WaiverWindows } from "@/lib/game/types";
 import { waiverHow, waiverWeek, type WaiverWeek } from "@/lib/game/waiver-view";
 import { windowLine } from "@/lib/game/waiver-words.js";
@@ -507,6 +509,8 @@ export interface GameSettings {
   name: string;
   gameName: string;
   gameType: string;
+  /** What you do in it and how it's won ("Start 3 each episode · most points wins"), as its page says under its name. */
+  does: string;
   commissioner: boolean;
   shared: boolean;
   draftStarted: boolean;
@@ -847,15 +851,16 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
   const season = await seasonBlocks(scope.seasonId);
   const phases = await Promise.all(loaded.map((l) => leaguePhases(pool, l.game.leagueId, scope.seasonId, season)));
   // Step 2.7: a sport's season that goes on into its playoffs (a full slate, a team's season).
-  const { rows: sportRows } = await pool.query("SELECT s.sports_league FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.kind = 'sport'", [scope.seasonId]);
-  const sportLeague = typeof sportRows[0]?.sports_league === "string" ? (sportRows[0].sports_league as string).replace(/^[a-z]+:/, "") : null;
+  const { rows: [on] } = await pool.query<{ kind: string; sports_league: string | null; episode_term: string | null }>("SELECT s.kind, s.sports_league, s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [scope.seasonId]);
+  const sportLeague = on?.kind === "sport" && on.sports_league ? on.sports_league.replace(/^[a-z]+:/, "") : null;
+  // The show's word for an episode.
+  const word = showWords({ episode: on?.episode_term ?? null }).episode;
   const reg = sportLeague ? await regularEnd(pool, scope.seasonId) : null;
   const playoffs = reg && sportLeague ? { ...reg, final: finalName(sportLeague) } : null;
   // A Prediction Sheet's questions (step A4 part 2), switchable until it starts, in the show's word for an episode (as Start a game).
   const sheets = loaded.some((l) => StateLogic.getLeagueType(l.state).hasQuestions)
     ? await (async () => {
-        const { rows } = await pool.query("SELECT s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [scope.seasonId]);
-        const part = showWords({ episode: rows[0]?.episode_term ?? null }).episode.toLowerCase();
+        const part = word.toLowerCase();
         return Promise.all(loaded.map((l, i) => questionsOf(l, scope.seasonId, spanState(l.state, schedule, phases[i]).started, part)));
       })()
     : loaded.map(() => null);
@@ -882,6 +887,7 @@ export async function gameSettings(scope: BackstageScope): Promise<{ games: Game
         name: l.game.name,
         gameName: l.game.gameName,
         gameType: l.game.gameType,
+        does: headLine({ page: compileGame(StateLogic.gameOf(s) as unknown as Record<string, unknown>) }, word, StateLogic.piecesOf(s).hasActiveRoster ? StateLogic.ActiveRosterLogic.activeSlots(s) : null),
         commissioner: l.commissioner,
         shared: s.settings.ownershipMode === "shared",
         draftStarted: StateLogic.DraftLogic.isStarted(s),

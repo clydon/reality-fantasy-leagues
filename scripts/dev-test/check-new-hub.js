@@ -529,11 +529,11 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
             const l = leadersOf(sec.season, t.key);
             if (l.leaders.length !== 1 || !t.says.startsWith(`${l.leaders[0]}: `)) off.push({ season: sec.season, ...t, leaders: l.leaders });
           }
-          // Four at most, two to a row, and nobody twice.
-          if (sec.tiles.length > 4 || (sec.tiles.length > 1 && sec.tiles.length % 2) || new Set(sec.tiles.map((t) => t.says.split(":")[0])).size !== sec.tiles.length) off.push({ season: sec.season, tiles: sec.tiles.map((t) => t.says) });
+          // Five at most, and nobody twice.
+          if (sec.tiles.length > 5 || new Set(sec.tiles.map((t) => t.says.split(":")[0])).size !== sec.tiles.length) off.push({ season: sec.season, tiles: sec.tiles.map((t) => t.says) });
           if (sec.more !== leads.length) off.push({ season: sec.season, more: sec.more, stats: leads.length });
         }
-        check(sections.length > 0 && sections.some((x) => x.tiles.length) && off.length === 0, "each show's best few are faces, a person each, only where somebody's alone in front, and every stat is one line away", JSON.stringify(off).slice(0, 600));
+        check(sections.length > 0 && sections.some((x) => x.tiles.length) && off.length === 0, "each show's best few are a row and a person each, only where somebody's alone in front, and every stat is one line away", JSON.stringify(off).slice(0, 600));
         const more = page.locator(`${body} [data-numbers-show="${sid}"] [data-numbers-more]`);
         if (await more.count()) {
           await more.scrollIntoViewIfNeeded();

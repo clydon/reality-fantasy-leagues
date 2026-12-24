@@ -71,7 +71,7 @@ in the story.
 | Who joins in (was Power rankings) | "Who joins in the most, win or lose." | its name, the sentence on top, then the points; who's won most is under the table |
 | Head to head | "How I do against each of my friends." | who you beat most, then how many of your games you came out higher in, each |
 | Trophy shelf | "Who's won what." | who's won the most, then everybody's wins |
-| By the numbers | "Who's best at what: us, then the people on TV." | the couch's own few under its name, then four faces on the show with how many times and who's next |
+| By the numbers | "Who's best at what: us, then the people on TV." | "Who has the most", the couch's own few under its name, then five people on the show with what they lead |
 | Your record | "How I've done in every game." | won 1 of 5, then each game by season |
 | Plan a watch along | "I'm asking everybody to watch this one together." | which, when, their faces, what they'll get, Ask |
 | Manage this game | "Everything about this game I can change." | what needs you, then every rule with how it's set |

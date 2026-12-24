@@ -135,11 +135,11 @@ test("head to head in a sentence: \"the most\" is one or two people's, and a cou
   const r = (name, won, lost, tied = 0) => ({ userId: name, name, games: won + lost + tied, won, lost, tied, going: 0 });
   const said = (rows, soFar = false) => Object.values(againstSaid({ rows, soFar }));
   assert.deepEqual(said([]), ["Nobody to beat yet", "Finish a game with somebody and it’s counted here."]);
-  assert.deepEqual(said([r("Sam", 4, 1), r("Jordan", 2, 3), r("Riley", 1, 4)]), ["You beat Sam the most", "Riley beats you the most, in 4 of 5 games."]);
-  assert.deepEqual(said([r("Jordan", 2, 3), r("Riley", 1, 4)]), ["Riley beats you the most", "In 4 of 5 games."]);
+  assert.deepEqual(said([r("Sam", 4, 1), r("Jordan", 2, 3), r("Riley", 1, 4)]), ["You beat Sam the most", "Riley beats you the most, in 4 of 5 games. Against everybody, 7–8."]);
+  assert.deepEqual(said([r("Jordan", 2, 3), r("Riley", 1, 4)]), ["Riley beats you the most", "In 4 of 5 games. Against everybody, 3–7."]);
   // Three people at 4 to 1: nobody of them is beaten the most.
-  assert.deepEqual(said([r("Max", 4, 1), r("Omar", 4, 1), r("Sam", 4, 1), r("Theo", 2, 1, 2), r("Riley", 1, 4)]), ["You’re ahead of 4 of 5", "Riley beats you the most, in 4 of 5 games."]);
-  assert.deepEqual(said([r("Omar", 3, 1), r("Sam", 3, 1), r("Riley", 2, 2)]), ["You beat Omar and Sam the most", "Nobody beats you more than you beat them."]);
+  assert.deepEqual(said([r("Max", 4, 1), r("Omar", 4, 1), r("Sam", 4, 1), r("Theo", 2, 1, 2), r("Riley", 1, 4)]), ["You’re ahead of 4 of 5", "Riley beats you the most, in 4 of 5 games. Against everybody, 15–8."]);
+  assert.deepEqual(said([r("Omar", 3, 1), r("Sam", 3, 1), r("Riley", 2, 2)]), ["You beat Omar and Sam the most", "Nobody beats you more than you beat them. Against everybody, 8–4."]);
   // One friend is never "the most".
   assert.deepEqual(said([r("Riley", 1, 4)]), ["Riley is beating you", "Ahead in 4 of the 5 games you’ve both finished."]);
   assert.deepEqual(said([r("Riley", 3, 1)]), ["You’re beating Riley", "Ahead in 3 of the 4 games you’ve both finished."]);

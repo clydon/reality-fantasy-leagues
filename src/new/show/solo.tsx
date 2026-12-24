@@ -163,7 +163,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
   const started = (info.look?.through ?? 0) > 0 && top.some((r) => r.total > 0);
   return (
     <>
-      <Said line={`${info.players && can ? `You and ${info.players} ${info.players === 1 ? "other" : "others"} pick one person` : "One person"} ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, never the same one twice. Wrong, and your streak starts again.`}>Pick who stays</Said>
+      <Said line={`${info.players && can ? `You and ${info.players} ${info.players === 1 ? "other" : "others"} pick one person` : "One person"} ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, nobody twice till you’ve picked them all. Wrong, and your streak starts again.`}>Pick who stays</Said>
       {cast.length > 0 && can && <h3 className="type-body px-4 pb-2.5 font-semibold">{`Who stays in ${show.words.episode} ${next}?`}</h3>}
       {cast.length > 0 && (
         <div data-pool-faces={cast.length} className="grid grid-cols-7 gap-1.5 px-4">
