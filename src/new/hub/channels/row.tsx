@@ -36,8 +36,9 @@ function markCard(row: HTMLElement | null, add: HTMLElement | null) {
   const card = (is: boolean) => add.toggleAttribute("data-card", is);
   card(row.getBoundingClientRect().right - add.getBoundingClientRect().left >= CARD);
   const io = new IntersectionObserver(
-    ([e]) => {
-      card(e.intersectionRatio >= CARD / WIDE - 0.01);
+    (seen) => {
+      // (The last of them: a flick there and back can be told in one go.)
+      card(seen[seen.length - 1].intersectionRatio >= CARD / WIDE - 0.01);
       add.dataset.turns = "";
     },
     { root: row, threshold: CARD / WIDE },
