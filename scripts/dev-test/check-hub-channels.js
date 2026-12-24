@@ -661,7 +661,7 @@ const PARTS = {
       check((await list.locator("[data-yours] [data-day-plan]").count()) > 0 && (await list.locator("[data-yours] [data-day-add]").count()) === 0, "the whole day: a show of mine can be planned, never added");
       await list.locator("[data-yours] [data-day-plan]").first().tap();
       await page.waitForTimeout(900);
-      check((await page.locator("[role=dialog][data-open]").count()) >= 1 && /watch along|together/i.test(await page.locator("[role=dialog][data-open]").last().innerText()), "Plan it opens planning that one");
+      check((await page.locator("[role=dialog][data-open]").count()) >= 1 && /watch along|together/i.test(await page.locator("[role=dialog][data-open]").last().innerText()), "Watch together opens planning that one");
       await shot(page, "plan");
       await page.keyboard.press("Escape");
       await page.waitForTimeout(500);

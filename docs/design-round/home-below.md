@@ -45,10 +45,11 @@ Nothing said with nothing to say; what the first screen's line has just said of 
   Any time. ‹ and › (or a swipe) are the days either side. No news, no daily soap, no sport's own broadcast.
 - **A sport is one line a league** (`couch/where.ts` foldSports, followedHere), with the day's games of the teams somebody here follows, two or three named,
   and never one a team. Only for somebody with a sport of theirs. In the playoffs, a team's next game isn't said while its last one's score is held.
-- **On a row:** Add where it isn't mine; **Plan it** where it is (on a couch, and not once it's on); "2 going" where a night's planned, which opens it.
+- **On a row, and under a poster of mine:** Add where it isn't mine; **Watch together** where it is (on a couch, and not once it's on), which plans a night
+  of it; "2 going" where one's planned, which opens it. Whoever else is on it is named, never a face alone ("Riley watches").
 - **Somebody's news:** started (taken up this week, three episodes in at most), finished, watched; else what they're on. One I haven't got first. What
   the first screen's line has just said is passed over where they've another as good.
-- **A tap on somebody** opens their shelf there: every show they share and how far, me beside them; then a line a league with their teams.
+- **A tap on somebody** opens their shelf there: every show they share and how far, and them beside me ("1 ahead of you"); then a line a league with their teams.
 - **Somebody who keeps it to themselves** isn't there, and nothing counts who's missing.
 
 ## Add a show (the sheet behind Add)
@@ -71,6 +72,17 @@ It had never had a design pass; it's Home's own language now.
   is after release** (read app_settings `tv_talk` the morning after).
 - On no couch or alone: the week, the talk, then who to bring.
 
+## The one check (2026-12-24, on the built package)
+
+A cold reader (sixteen pictures, no context) and one design reviewer (28 of 40 before the batch), each once.
+- **Taken:** nobody could find how to plan a night together (Watch together, on the poster and the row); a face with no name in the week; "Ask" of whom;
+  the switches' words on How far are you ("Look up all 12 that are out", "Nothing past where you are shows"); a day picked by keyboard left the old day
+  next; Partway didn't look chosen; the search box yellow with nothing due; the invite yellow under a page whose yellow is what's due; a picture that
+  doesn't come in Add a show (`ShowArt`, everywhere); GIFs where motion's turned down; words stranded at a line's end; 44 px arrows; a day jumping when the
+  listings landed; the guide's old address landing before the page was there.
+- **Left:** "Watch Episode 7" on the first screen reads as if it plays (the hub's own, and the user's words for it); "couch" is said nowhere here to mean
+  friends; times stand beside a show's name with no picture in a day's list, as asked (a plain list).
+
 ## Reads
 
 The home read's own, plus the week's listings after the page is up: one call, one query, the same for everybody, kept five minutes by the server and an
@@ -80,5 +92,5 @@ hour by the phone. `members[].began` and who can be asked are on the home read f
 ## Checks
 
 `tests/hub-below.test.js`; `check-watch-ask.js` (no server needed); `check-hub-channels.js --only=below` (and addresses, where, on the couch, tour);
-`below-shots.js` on `hub-i-world.js` H5 (three of us), Q5 (nobody's added anything), P5 (one show, alone), B5 (behind on two), N5 (nothing of ours this week),
+`check-watch-ask-walk.js` (both phones, Q5); `check-poster-row.js --finished=0|1|3`; `below-shots.js` on `hub-i-world.js` H5 (three of us), Q5 (nobody's added anything), P5 (one show, alone), B5 (behind on two), N5 (nothing of ours this week),
 T5 (twelve).
