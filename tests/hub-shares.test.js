@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { shares, named, tallOf, underOf, underDoor, marksIn, bandsIn } = jiti("../src/new/hub/channels/shares.ts");
+const { shares, named, stopsShort, tallOf, underOf, underDoor, marksIn, bandsIn } = jiti("../src/new/hub/channels/shares.ts");
 
 const phone = (w, h, notch = 0) => ({ w, h, notch });
 /** A show's channel: `under`: what's under the line that says how it stands. */
@@ -56,6 +56,14 @@ test("where two lines would have to be small, a name's on one if that's larger",
   assert.deepEqual(named(show("The Amazing Race", { under: HOW[2] }), p).lines, ["The Amazing Race"]);
   assert.deepEqual(named(show("Dancing with the Stars"), p).lines, ["Dancing with", "the Stars"]);
   assert.ok(named(show("Survivor"), p).max > 80);
+});
+
+test("a person stands in front of a name only where it goes on past them", () => {
+  const ends = (under, p) => stopsShort(named(show("Survivor", { under }), p), p);
+  // On a tall phone, whatever's said; on an iPhone in Safari with a line under it; on that phone with two, and on the smallest, it's too small.
+  for (const under of HOW) assert.equal(ends(under, phone(390, 844)), false);
+  assert.deepEqual([ends(HOW[1], phone(390, 664)), ends(HOW[2], phone(390, 664)), ends(HOW[2], phone(320, 568))], [false, true, true]);
+  assert.equal(stopsShort(named(show("ER"), phone(390, 844)), phone(390, 844)), false, "a name that's short by its letters is as it always was");
 });
 
 test("two teams' marks are between the button and the number, or small on the button's line", () => {
