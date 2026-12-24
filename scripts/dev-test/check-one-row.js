@@ -145,7 +145,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     await picker.waitFor({ timeout: 20000 });
     await shot("9-pick-another");
     const title = await page.locator("[role=dialog] h2").first().innerText();
-    say(/which season\?/i.test(title) && (await picker.inputValue()) === "" && (await picker.locator("option:checked").textContent()).trim() === "Pick a season", `whoever has it is asked which season, with none chosen: ${title}`);
+    say(/which season\?/i.test(title) && (await picker.inputValue()) === "" && (await picker.locator("option:checked").textContent()).trim() === "Pick another season", `whoever has it is asked which season, with none chosen: ${title}`);
     say((await sheet.locator("[data-where-save]").isDisabled()) && (await sheet.locator("[data-where-save]").innerText()) === "Add to my shows", "and nothing can be added till one is");
     const had = (await picker.locator("option").evaluateAll((els) => els.filter((o) => o.value && o.disabled).map((o) => o.textContent))).join(" | ");
     say(/^Season 51\b[^|]* · On your list$/.test(had), `the one they have is there and says so, and can't be picked: ${had}`);

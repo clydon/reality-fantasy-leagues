@@ -131,7 +131,7 @@ export function WhereAsk({
   if (onList && seasons) {
     return (
       <div data-where-ask data-where-on-list aria-busy={reading || undefined}>
-        <p className="mb-3 text-body-small leading-normal text-muted-foreground">{s.label} is already on your list. Pick another to add it too.</p>
+        <p className="mb-3 text-body-small leading-normal text-muted-foreground">{s.label} is already on your list.</p>
         {pick && pick.seasons.length > 1 ? <SeasonPicker pick={pick} open={!reading} /> : seasons}
         <Btn tone="must" wide data-where-save disabled>
           {cta}
@@ -225,7 +225,7 @@ function SeasonPicker({ pick, open = false }: { pick: SeasonPick; open?: boolean
       >
         {open && (
           <option value="" disabled hidden>
-            Pick a season
+            Pick another season
           </option>
         )}
         {pick.seasons.map((c) => {
