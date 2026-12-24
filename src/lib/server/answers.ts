@@ -57,7 +57,7 @@ function sportLeagueOf(seasonId: string): Promise<string | null> {
 }
 import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
-import { seenTo } from "./sports/places";
+import { momentsOn, seenTo } from "./sports/places";
 import { toldTill } from "./sports/here";
 import { hadAt } from "./sports/reaches";
 import { cameIn, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
@@ -133,6 +133,8 @@ export interface QuestionPerson {
   /** Null while it's still to be settled (as far as you've seen). */
   right: boolean | null;
   earned: number;
+  /** It came late, tapped in time with no signal (a call on a part of a game). */
+  late?: true;
 }
 
 export interface QuestionView {
@@ -771,6 +773,8 @@ export async function gameQuestions(user: SessionUser, seasonId: string, leagueI
   return readQuestions(r, episodeIn, sports);
 }
 
+const lateOf = (a: AnswerRow) => (a.cameLate ? { late: true as const } : {});
+
 async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | null): Promise<GameQuestions> {
   const { h, view, facts } = r;
   const me = h.playerId;
@@ -946,7 +950,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           .map((a) => {
             const all = a.answer && typeof a.answer === "object" && !Array.isArray(a.answer) ? (a.answer as Record<string, unknown>) : {};
             const cut = Object.fromEntries(Object.entries(all).filter(([id, x]) => started.has(id) && x != null));
-            return { playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: cut as unknown, right: null, earned: 0 };
+            return { playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: cut as unknown, right: null, earned: 0, ...lateOf(a) };
           })
           .filter((x) => Object.keys(x.answer as object).length > 0)
           .sort((x, y) => Number(y.you) - Number(x.you) || x.name.localeCompare(y.name));
@@ -954,7 +958,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     if (!closed && q.shown === "picked" && !behind) {
       // C1 (a rivalry's public sides): who's picked which side, as they pick, nothing settled yet. Only a side (our check).
       view1.people = theirs
-        .map((a) => ({ playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: a.answer, right: null, earned: 0 }))
+        .map((a) => ({ playerId: a.playerId, userId: h.userOf(a.playerId), name: names.get(a.playerId) ?? "Someone", you: a.playerId === me, answer: a.answer, right: null, earned: 0, ...lateOf(a) }))
         .sort((x, y) => Number(y.you) - Number(x.you) || x.name.localeCompare(y.name));
     }
     if (closed) {
@@ -973,6 +977,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
           answer: a.answer,
           right: Spec.isRight(q, v as Verdict, { playerId: a.playerId, answer: a.answer }, list, facts),
           earned: earned.get(a.playerId) ?? 0,
+          ...lateOf(a),
         }))
         .sort((x, y) => Number(y.you) - Number(x.you) || y.earned - x.earned || x.name.localeCompare(y.name));
       // A14 part 2: the bot's call, once it's closed for you (the grade's facts carry it from the game's lock: botCallsFor).
@@ -1094,24 +1099,31 @@ async function episodeWord(seasonId: string): Promise<string> {
   return cadenceWord(rows[0]?.cadence) ?? showWords({ episode: rows[0]?.episode_term ?? null }).episode;
 }
 
-/** The moment an answer on a part of a game is held to. Behind live, where they say they are, unless a phone of theirs has had the game live
- *  since the part began (BACKLOG 726: from somebody live on a laptop, a call long closed isn't taken on their word). Live, the part's shut by
- *  when its first play had reached this server, and by whether they'd been told, or had no signal (lib/sports/late.ts). */
-async function partMoment(userId: string, seasonId: string, state: LeagueState, body: { at?: unknown; live?: unknown; tapped?: unknown }, now: Date): Promise<Date> {
+/** The moment an answer on a part of a game is held to, and whether it came late, and counts. Behind live, where they say they are, unless a phone
+ *  of theirs has had the game live since the part began (BACKLOG 726: from somebody live on a laptop, a call long closed isn't taken on their
+ *  word). Live, or with no clock of their own kept on the game, the part's shut by when its first play had reached this server, and by
+ *  whether they'd been told, or had no signal (lib/sports/late.ts). */
+async function partMoment(userId: string, seasonId: string, leagueId: string, state: LeagueState, body: { at?: unknown; live?: unknown; tapped?: unknown }, now: Date): Promise<{ at: Date; late: boolean }> {
   const episode = StateLogic.startEpisode(state) ?? 1;
-  const said = Math.max(moveMoment(body.at, now.getTime()), await seenTo(userId, { seasonId, episode }));
+  const seen = await seenTo(userId, { seasonId, episode });
+  const said = Math.max(moveMoment(body.at, now.getTime()), seen);
+  const as = (at: number | Date, late = false) => ({ at: new Date(at), late });
   const lock = Date.parse((state.episodes.find((e) => e.number === episode) as { partLock?: string | null } | undefined)?.partLock ?? "");
-  // Not begun, or begun at their own moment already.
-  if (!Number.isFinite(lock) || (body.live !== true && said >= lock)) return new Date(said);
+  // Not begun.
+  if (!Number.isFinite(lock)) return as(said);
   const { rows } = await pool.query<{ event_id: string }>("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2 AND provider = 'espn' LIMIT 1", [seasonId, episode]);
   const event = rows[0]?.event_id;
-  if (!event) return new Date(said);
+  if (!event) return as(said);
+  const live = body.live === true || !(await momentsOn(userId, [event])).has(event);
+  // Begun at their own moment already, or by the time live had told them.
+  if (live ? seen >= lock : said >= lock) return as(live ? now : said);
   const [had, heard] = [hadAt(event, lock), toldTill(userId, event)];
-  if (body.live !== true) return toldFirst(had, heard, now.getTime()) ? now : new Date(said);
+  if (!live) return as(toldFirst(had, heard, now.getTime()) ? now : said);
   // (Over, its plays are kept and nobody's read them here: they reached people within a minute or so.)
-  const came = cameIn({ closed: had ?? lock + 60_000, tapped: tapOf(body.tapped, now.getTime()), heard, now: now.getTime(), lates: 0 });
-  if (came === "long") throw new HttpError(409, lateWords(came));
-  return came === "open" || came === "late" ? new Date(lock - 1) : now;
+  const { rows: lates } = await pool.query("SELECT count(*)::int AS n FROM game_answers WHERE answered_by = $1 AND league_id <> $2 AND late_at > now() - interval '12 hours'", [userId, leagueId]);
+  const came = cameIn({ closed: had ?? lock + 60_000, tapped: tapOf(body.tapped, now.getTime()), heard, now: now.getTime(), lates: lates[0].n });
+  if (came === "long" || came === "lots") throw new HttpError(409, lateWords(came));
+  return came === "closed" ? as(now) : as(lock - 1, came === "late");
 }
 
 /** Answer, change or take back your answers before each question locks. */
@@ -1121,7 +1133,10 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
   // had told them by, before they put their clock behind (places.ts seenTo): what had closed to them stays closed.
   const part = !!(StateLogic.gameOf(read.h.state) as { part?: unknown } | null)?.part;
-  const r = part ? { ...read, now: await partMoment(user.id, seasonId, read.h.state, body, now) } : read;
+  const held = part ? await partMoment(user.id, seasonId, read.h.game.leagueId, read.h.state, body, now) : null;
+  const r = held ? { ...read, now: held.at } : read;
+  /** When it was given, so the newer of two from two phones is known (lib/sports/late.ts). */
+  const tapped = part ? tapOf(body.tapped, now.getTime()) : null;
   const { h, view } = r;
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!isMap(body.answers)) throw new HttpError(400, "answers must be { question: answer }");
@@ -1302,12 +1317,13 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
         // When it was made (A9): a first answer once the game's on counts as a change (sealing it early is the point), and so does
         // each change after, which makes it as late as now; the same answer again doesn't.
         await client.query(
-          `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, CASE WHEN $7 > 0 THEN 1 ELSE 0 END)
+          `INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes, late_at, updated_at) VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, CASE WHEN $7 > 0 THEN 1 ELSE 0 END, CASE WHEN $8 THEN now() END, COALESCE(to_timestamp($9::float8 / 1000), now()))
            ON CONFLICT (league_id, player_id, question, episode) DO UPDATE SET
              changes = game_answers.changes + CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer AND EXCLUDED.late > 0 THEN 1 ELSE 0 END,
              late = CASE WHEN game_answers.answer IS DISTINCT FROM EXCLUDED.answer THEN EXCLUDED.late ELSE game_answers.late END,
-             answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, updated_at = now()`,
-          [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late]
+             answer = EXCLUDED.answer, answered_by = EXCLUDED.answered_by, late_at = EXCLUDED.late_at, updated_at = EXCLUDED.updated_at
+             WHERE $9::float8 IS NULL OR game_answers.updated_at <= EXCLUDED.updated_at + interval '2 seconds'`,
+          [h.game.leagueId, h.playerId, w.q.id, w.ep, JSON.stringify(w.value), user.id, late, !!held?.late, tapped]
         );
       }
       const shut = rows.find((w) => isClosed({ ...r, now: part ? r.now : new Date() }, w.q, w.ep));

@@ -1,4 +1,5 @@
 import { BEAT_WRITE_MS, COUNTDOWN_MS, GONE_MS, MAX_RUNTIME_MS, PRESENT_MS, type Dropped, type TogetherChange, type Watcher, type WatchMode } from "@/lib/game/watch-along";
+import type { Been } from "@/lib/sports/late";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
 
@@ -21,6 +22,13 @@ import { sharesSql } from "./guard";
 /** Their own session (part 2's: one per person, episode and couch), keyed as watch_sessions_own is. */
 const OWN = `s.started_by = $1 AND NOT s.together AND s.season_id = $2 AND s.episode = $3 AND s.couch_id IS NOT DISTINCT FROM $4::uuid`;
 
+/** A clock as SQL reads it at the database's now (`s`): where it stood, plus how long it's run (nothing before a "3, 2, 1" ends). */
+const CLOCK_AT = `LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL OR s.running_since > now() THEN 0
+                  ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END)`;
+/** The furthest their clock's been (migration 0508), as their phone's heard from with it at `at`: a call that had closed to them by then stays closed,
+ *  wherever they set it after (lib/sports/late.ts closedOn). Only from a phone that's heard from: one gone quiet may have been paused. */
+const farTo = (at: string, p = "p") => `far_ms = GREATEST(${p}.far_ms, ${at}), far_at = CASE WHEN ${p}.far_ms IS NULL OR ${at} > ${p}.far_ms THEN now() ELSE ${p}.far_at END`;
+
 export interface SessionClock {
   at: number;
   mode: WatchMode;
@@ -40,8 +48,8 @@ export async function writeOwnSession(userId: string, seasonId: string, episode:
                      version = watch_sessions.version + 1, updated_at = now()
        RETURNING id, version
      ), p AS (
-       INSERT INTO watch_session_people (session_id, user_id) SELECT id, $1 FROM s
-       ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL
+       INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at) SELECT id, $1, $6::int, now() FROM s
+       ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}
      )
      SELECT id, version FROM s`,
     [userId, seasonId, episode, couchId, clock.mode, at, clock.running && !clock.ad, clock.ad && !clock.running]
@@ -49,31 +57,32 @@ export async function writeOwnSession(userId: string, seasonId: string, episode:
   return { id: rows[0].id as string, version: rows[0].version as number };
 }
 
-/** Somebody's clock on an episode as the server last had it (theirs, or the night's they're in), and when any phone of theirs on it was last
- *  heard from: whether a call answered late had closed to them (lib/sports/late.ts closedOn). */
-export async function clockOf(userId: string, seasonId: string, episode: number): Promise<{ clock: { at: number; since: number | null; changed: number }; heard: number } | null> {
+/** Somebody's clock on an episode as the server last had it (theirs, or the night's they're in), how far it had ever got, and when any phone of
+ *  theirs on it was last heard from: whether a call had closed to them (lib/sports/late.ts closedOn). */
+export async function clockOf(userId: string, seasonId: string, episode: number): Promise<{ clock: { at: number; since: number | null; changed: number; been: Been[] }; heard: number } | null> {
   const { rows } = await pool.query(
-    `SELECT s.clock_ms, s.running_since, s.updated_at, max(p.seen_at) OVER () AS heard
+    `SELECT s.clock_ms, s.running_since, s.updated_at, p.seen_at, p.far_ms, p.far_at
        FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id
-      WHERE p.user_id = $1 AND s.season_id = $2 AND s.episode = $3 ORDER BY p.seen_at DESC LIMIT 1`,
+      WHERE p.user_id = $1 AND s.season_id = $2 AND s.episode = $3 ORDER BY p.seen_at DESC`,
     [userId, seasonId, episode]
   );
   const r = rows[0];
   if (!r) return null;
-  return { clock: { at: Number(r.clock_ms), since: r.running_since ? new Date(r.running_since).getTime() : null, changed: new Date(r.updated_at).getTime() }, heard: new Date(r.heard).getTime() };
+  const ms = (t: string | Date) => new Date(t).getTime();
+  return { clock: { at: Number(r.clock_ms), since: r.running_since ? ms(r.running_since) : null, changed: ms(r.updated_at), been: rows.filter((x) => x.far_at).map((x) => ({ to: Number(x.far_ms), at: ms(x.far_at) })) }, heard: ms(r.seen_at) };
 }
 
 /** Closed (or ended): the clock stops where it is and you're no longer watching now. */
 export async function leaveOwnSession(userId: string, seasonId: string, episode: number, couchId: string | null, at: number | null): Promise<void> {
   await pool.query(
     `WITH s AS (
-       UPDATE watch_sessions s SET clock_ms = COALESCE($5, LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
+       UPDATE watch_sessions s SET clock_ms = COALESCE($5::int, LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL THEN 0
                 ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END)),
               running_since = NULL, ad = false, version = s.version + 1, updated_at = now()
         WHERE ${OWN}
        RETURNING s.id
      )
-     UPDATE watch_session_people p SET left_at = now() FROM s WHERE p.session_id = s.id AND p.user_id = $1`,
+     UPDATE watch_session_people p SET left_at = now(), ${farTo("COALESCE($5::int, p.far_ms, 0)")} FROM s WHERE p.session_id = s.id AND p.user_id = $1`,
     [userId, seasonId, episode, couchId, at === null ? null : Math.max(0, Math.min(MAX_RUNTIME_MS, Math.floor(at)))]
   );
 }
@@ -85,7 +94,7 @@ export async function leaveOwnSession(userId: string, seasonId: string, episode:
  */
 export async function beatOwnSession(userId: string, seasonId: string, episode: number, couchId: string | null, always: boolean): Promise<boolean> {
   const { rowCount } = await pool.query(
-    `UPDATE watch_session_people p SET seen_at = now(), left_at = NULL
+    `UPDATE watch_session_people p SET seen_at = now(), left_at = NULL, ${farTo(CLOCK_AT)}
        FROM watch_sessions s
       WHERE p.session_id = s.id AND p.user_id = $1 AND ${OWN}
         ${always ? "" : `AND p.left_at IS NULL AND p.seen_at < now() - interval '${BEAT_WRITE_MS} milliseconds'`}`,
@@ -157,9 +166,6 @@ export const asWatcher = (r: WatcherRow): Watcher => ({ userId: r.userId, name: 
 
 // ---------- together sessions (step 13 part 3) ----------
 
-/** A clock as SQL reads it at the database's now (`s`): where it stood, plus how long it's run (nothing before a "3, 2, 1" ends). */
-const CLOCK_AT = `LEAST(${MAX_RUNTIME_MS}, s.clock_ms + CASE WHEN s.running_since IS NULL OR s.running_since > now() THEN 0
-                  ELSE (EXTRACT(EPOCH FROM (now() - s.running_since)) * 1000)::int END)`;
 const HERE = (p: string) => `${p}.left_at IS NULL AND ${p}.seen_at > now() - interval '${PRESENT_MS} milliseconds'`;
 
 export interface TogetherRow {
@@ -271,10 +277,10 @@ export async function joinTogether(
        VALUES ($2, $3, $4, $1, true, $5, $6, $7, CASE WHEN $8 THEN now() END, $9, $10::text,
                CASE WHEN $10::text IS NOT NULL THEN $1 END, CASE WHEN $10::text IS NOT NULL THEN now() END)
        ON CONFLICT (plan_id) WHERE together DO UPDATE SET version = watch_sessions.version + 1, updated_at = now()
-       RETURNING id
+       RETURNING id, clock_ms, running_since
      )
-     INSERT INTO watch_session_people (session_id, user_id) SELECT id, $1 FROM s
-     ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL
+     INSERT INTO watch_session_people (session_id, user_id, far_ms, far_at) SELECT s.id, $1, ${CLOCK_AT}, now() FROM s
+     ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = now(), left_at = NULL, ${farTo("EXCLUDED.far_ms", "watch_session_people")}
      RETURNING session_id`,
     [userId, plan.seasonId, plan.episode, plan.couchId, plan.id, first.mode, at, first.running && !first.ad, first.ad && !first.running, first.change]
   );
@@ -308,7 +314,7 @@ export async function moveTogether(userId: string, sessionId: string, clock: Ses
           AND EXISTS (SELECT 1 FROM watch_session_people p WHERE p.session_id = s.id AND p.user_id = $1 AND p.left_at IS NULL)
        RETURNING s.id
      )
-     UPDATE watch_session_people p SET seen_at = now() FROM s WHERE p.session_id = s.id AND p.user_id = $1`,
+     UPDATE watch_session_people p SET seen_at = now(), ${farTo("$4::int")} FROM s WHERE p.session_id = s.id AND p.user_id = $1`,
     [userId, sessionId, clock.mode, at, change, running, clock.ad && !running]
   );
   return (rowCount ?? 0) > 0;
@@ -317,8 +323,9 @@ export async function moveTogether(userId: string, sessionId: string, clock: Ses
 /** Your together watch along is still open: as beatOwnSession (`always` brings you back after a page come back from the cache). */
 export async function beatTogether(userId: string, sessionId: string, always: boolean): Promise<boolean> {
   const { rowCount } = await pool.query(
-    `UPDATE watch_session_people p SET seen_at = now(), left_at = NULL
-      WHERE p.session_id = $2 AND p.user_id = $1
+    `UPDATE watch_session_people p SET seen_at = now(), left_at = NULL, ${farTo(CLOCK_AT)}
+       FROM watch_sessions s
+      WHERE s.id = p.session_id AND p.session_id = $2 AND p.user_id = $1
         ${always ? "" : `AND p.left_at IS NULL AND p.seen_at < now() - interval '${BEAT_WRITE_MS} milliseconds'`}`,
     [userId, sessionId]
   );

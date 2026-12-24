@@ -2663,13 +2663,15 @@ export function useEpisodesCalls(seasonId: string | null, couchId: string | null
 
 export const answersApi = {
   /** The same on a call somebody made while you watch, in it with the same tap: kept till it's answered (src/new/outbox.ts). */
-  call: (couchId: string, seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at: number | undefined, join: boolean) =>
+  call: (couchId: string, seasonId: string, leagueId: string, episode: number | null, answers: Record<string, unknown>, at: number | undefined, join: boolean, o: { event?: string; had?: boolean; ago?: number } = {}) =>
     outbox.put({
       kind: "call",
       slot: `call:${leagueId}`,
       url: seasonUrl(seasonId, "/answers", { league: leagueId }),
       body: { ...(episode ? { episode } : {}), answers, ...(at ? { at } : { live: true }) },
-      first: join ? { url: `/api/couches/${couchId}/games/${leagueId}`, body: { action: "join" } } : null,
+      first: [...(join ? [{ url: `/api/couches/${couchId}/games/${leagueId}`, body: { action: "join" } }] : []), ...(at && o.event ? placeFirst(o.event) : [])],
+      stands: !!o.had,
+      ago: o.ago,
       note: { value: Object.values(answers)[0] ?? null },
     }),
   /** Answer, change or take back (null) yours before each locks. */
@@ -2941,7 +2943,7 @@ export const watchApi = {
   },
   /** Kept till it's answered (src/new/outbox.ts), at the moment it was said; `done` is { reaction }. */
   say: (seasonId: string, couchId: string | null, episode: number, body: { at: number; kind: string; text?: string; gif?: Gif }) =>
-    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), body: { ...body, at: Math.floor(body.at) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
+    outbox.put({ kind: "say", url: seasonUrl(seasonId, `/watch/${episode}`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/:key?sent=1`, body: { ...body, at: Math.floor(body.at) }, note: { place: `watch:${seasonId}:${episode}:${couchId}` } }),
   unsay: (seasonId: string, episode: number, id: string) => outbox.put({ kind: "unsay", slot: `unsay:${id}`, method: "DELETE", url: `/api/seasons/${seasonId}/watch/${episode}/${encodeURIComponent(id)}` }),
   gifs: (q: string) => get<{ gifs: GifHit[] }>(`/api/gifs${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ""}`),
 };
@@ -2953,7 +2955,7 @@ export const scoreApi = {
   locks: (seasonId: string, couchId: string | null, episode: number) => get<{ locks: LiveLock[] }>(seasonUrl(seasonId, `/watch/${episode}/locks`, couchQuery(couchId))),
   /** Kept till it's answered, as the rest of these taps are (src/new/outbox.ts): `done` is { id, agreed }. */
   add: (seasonId: string, couchId: string | null, episode: number, body: ScoreAdd) =>
-    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), body: { ...body, at: Math.floor(body.at) } }),
+    outbox.put({ kind: "score", url: seasonUrl(seasonId, `/watch/${episode}/results`, couchQuery(couchId)), undo: `/api/seasons/${seasonId}/watch/${episode}/results/:key?sent=1`, body: { ...body, at: Math.floor(body.at) } }),
   /** Score it by stage (docs/PLAN-watch-along-split.md W4): what's known of a stage's outcome (its entry) at your moment. */
   stage: (seasonId: string, couchId: string | null, episode: number, entry: string, at: number) =>
     get<StageRead>(seasonUrl(seasonId, `/watch/${episode}/results`, { ...couchQuery(couchId), entry, at: String(Math.floor(at)) })),
@@ -2978,13 +2980,15 @@ export const showCallsApi = {
     post<{ id: string; undoUntil: number }>(seasonUrl(seasonId, `/watch/${episode}/calls`, couchQuery(couchId)), { ...body, at: Math.floor(body.at) }),
   act: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at?: number; before?: boolean } | { said: string; at: number } | { end: true } | { carry: true } | { uncarry: true } | { letGo: true }) =>
     post<{ ok: true; id?: string; undoUntil?: number }>(seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)), "at" in body && typeof body.at === "number" ? { ...body, at: Math.floor(body.at) } : body),
-  /** Your answer while you watch, or what happened on the couch's own: kept till it's answered (src/new/outbox.ts). */
-  tap: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at: number } | { said: string; at: number }) =>
+  /** Your answer while you watch, or what happened on the couch's own: kept till it's answered (src/new/outbox.ts). `stopped`: your clock was, there.
+   *  `had`: you'd one in already. */
+  tap: (seasonId: string, couchId: string | null, episode: number, id: string, body: { answer: string | null; at: number; stopped: boolean } | { said: string; at: number }, had = false) =>
     outbox.put({
       kind: "answer" in body ? "call" : "said",
       slot: `${"answer" in body ? "call" : "said"}:${id}`,
       url: seasonUrl(seasonId, `/watch/${episode}/calls/${encodeURIComponent(id)}`, couchQuery(couchId)),
       body: { ...body, at: Math.floor(body.at) },
+      stands: had,
       note: { value: "answer" in body ? body.answer : body.said },
     }),
   /** Undo within 10 s; with `at` (your clock), delete one you made while it's open. */
@@ -3493,6 +3497,7 @@ import type { LoggedGame } from "@/lib/server/sports/player-log";
 import { markBotSeats } from "./ui/bot-seats";
 import type { Errand } from "@/lib/outbox";
 import { ask, outbox } from "./outbox";
+import { placeFirst } from "./sports/place";
 
 /** A sport's player's games in a season, newest first, up to where you may be told. */
 /** A sport's athlete's past seasons (sports/history.ts): the last three before this one, asked when their sheet opens. */
@@ -3863,8 +3868,8 @@ export interface MidAnswer {
 export function useAnswerMidgame(couchId: string | null, league: string, event: string) {
   const client = useQueryClient();
   return useCallback(
-    (body: MidAnswer): { key: string; done: Promise<MidCall> } => {
-      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, ...body }, note: { couchId, event, bet: body.bet ?? null } });
+    (body: MidAnswer, o: { ago?: number; had?: boolean } = {}): { key: string; done: Promise<MidCall> } => {
+      const { key, done } = outbox.put({ kind: "mid", slot: `mid:${couchId}:${event}:${body.play}`, url: `/api/sports/midgame?couch=${couchId}`, body: { league, event, ...body }, first: body.live ? null : placeFirst(event), stands: !!o.had, ago: o.ago, note: { couchId, event, bet: body.bet ?? null } });
       return {
         key,
         done: done.then((r) => {

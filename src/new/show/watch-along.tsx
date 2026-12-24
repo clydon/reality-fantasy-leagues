@@ -108,7 +108,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { noSignal, orWaiting, outbox, takenOut, useOutbox } from "../outbox";
 import { steady } from "@/lib/steady";
-import type { Errand } from "@/lib/outbox";
+import type { Errand, Refused } from "@/lib/outbox";
 import { winBack } from "@/lib/late-words";
 import { secondTap } from "../ui/busy";
 import { useWakeLock } from "../ui/keep-awake";
@@ -493,6 +493,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const lastRead = useRef(0);
   const lastCalls = useRef(0);
   const lastBeat = useRef(0);
+  /** The couch has your clock as it stands. Till then there's no heartbeat: it would say you'd run on, past where you paused. */
+  const clockIn = useRef(true);
   const lastOn = useRef(0);
   const [nightOn, setNightOn] = useState(false);
   const [nightOff, setNightOff] = useState(false);
@@ -578,7 +580,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         // The running poll is also the watch along's heartbeat for the couch (who's on now); watching together, it asks whether the
         // session moved too, and what its people said comes without the wait.
         const s = tgRef.current?.you ? tgRef.current : null;
-        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
+        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId && clockIn.current, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
         if (id !== loads.current) return;
         heard.current = r.asOf ?? null;
         if (open) quietUntil.current = Date.now() + 4000;
@@ -684,18 +686,28 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     if (!couchId || phase !== "on" || together) return;
     // Counting down to airtime: nothing to keep until it starts.
     if (clock.since !== null && clock.since > Date.now()) return;
+    clockIn.current = false;
     // One that didn't get through is said again till it has, as the clock is by then: a pause lost on the way had the couch see them running on,
     // minutes ahead of where they'd stopped.
     let gone = false;
     let t = setTimeout(function put() {
       const c = clockRef.current;
-      watchApi.session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad }).then(seeWatchers, (e) => {
-        const status = (e as { status?: number }).status ?? 0;
-        if (!gone && (!status || status === 429 || status >= 500)) t = setTimeout(put, AGAIN_MS);
-      });
+      watchApi.session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad }).then(
+        (r) => {
+          if (!gone) clockIn.current = true;
+          seeWatchers(r);
+        },
+        (e) => {
+          const status = (e as { status?: number }).status ?? 0;
+          if (gone) return;
+          if (!status || status === 429 || status >= 500) t = setTimeout(put, AGAIN_MS);
+          else clockIn.current = true;
+        }
+      );
     }, 300);
     return () => {
       gone = true;
+      clockIn.current = true;
       clearTimeout(t);
     };
   }, [couchId, phase, clock, ad, mode, seasonId, n, seeWatchers, together]);
@@ -704,7 +716,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // Coming back to the tab (or the page back from the browser's cache, after closing it sent you off) says so at once.
   useEffect(() => {
     if (!couchId || phase !== "on" || together || nightMode) return;
-    const beat = () => watchApi.session(seasonId, couchId, n, { beat: true }).then(seeWatchers, () => {});
+    const beat = () => clockIn.current && watchApi.session(seasonId, couchId, n, { beat: true }).then(seeWatchers, () => {});
     const onVisible = () => {
       if (document.visibilityState === "visible") void beat();
     };
@@ -1053,6 +1065,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     });
   };
 
+  /** What each you've scored or said here became, by the key it was sent under. */
+  const scoredAs = useRef(new Map<string, string>());
+  const saidAs = useRef(new Map<string, Reaction>());
   /** Said at your moment: it's in the talk as you send it (`unsaid`), and goes when it can. */
   const say = (kind: "text" | "gif" | "note", extra: { text?: string; gif?: Reaction["gif"]; at?: number } = {}): boolean => {
     const at = extra.at ?? clockAt(clock, wallClock());
@@ -1060,7 +1075,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     const sent = watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif: g ? { id: g.id, url: g.url, w: g.w, h: g.h, title: g.title } : undefined });
     const done = sent.done.then((r) => {
       const { reaction } = r as { reaction?: Reaction };
-      if (reaction) hear(reaction);
+      if (reaction) {
+        saidAs.current.set(sent.key, reaction);
+        hear(reaction);
+      }
       return reaction ?? null;
     });
     done.catch((e: Error) => {
@@ -1109,8 +1127,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   };
 
   const takeBack = (r: Reaction) => {
-    if (r.id.startsWith(UNSENT)) outbox.takeOut(r.id.slice(UNSENT.length));
-    else gone(r);
+    // One that may have got in is taken back by its key; one that has since this was drawn is a line like any.
+    const { id } = r;
+    const [key, inAlready] = id.startsWith(UNSENT) ? [id.slice(UNSENT.length), saidAs.current.get(id.slice(UNSENT.length))] : [null, r];
+    if (inAlready) gone(inAlready);
+    else if (key) outbox.takeOut(key);
     // A mis-tap on the X is undone: it goes back at its own moment (human guards).
     toast("Taken back", { undo: () => void say(r.kind as "text" | "gif" | "note", { text: r.text ?? undefined, gif: r.gif, at: r.runtimeMs }) });
   };
@@ -1199,7 +1220,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     const due = (x: NightNext | null) => !!x && ((x.ms !== null && at >= x.ms) || (x.wall !== null && wall >= x.wall));
     let watchDue = due(watchNext.current) || (runs && wall - lastRead.current >= NIGHT_READ_MS);
     const callsDue = due(callsNext.current) || (runs && wall - lastCalls.current >= NIGHT_READ_MS);
-    const beat = !!couchId && wall - lastBeat.current >= BEAT_MS;
+    const beat = !!couchId && clockIn.current && wall - lastBeat.current >= BEAT_MS;
     const on = !!couchId && wall - lastOn.current >= NIGHT_ON_MS;
     let moved = false;
     try {
@@ -1335,7 +1356,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       () => loadCalls(),
       (e: Error) => {
         if (takenOut(e)) return;
-        toast.quiet(winBack(e.message, late(), null));
+        toast.quiet(winBack(e.message, late(), null, (e as Refused).stands));
         return loadCalls();
       }
     );
@@ -1346,7 +1367,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (a === null && secondTap()) return;
       // Yours as you tap; what the server says of it is read after.
       setCalls((r) => r && { ...r, calls: r.calls.map((x) => (x.id === v.id ? answered(x, a) : x)) });
-      tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()) }));
+      tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()), stopped: clockRef.current.since === null }, !!v.yours));
     },
     say: (v, a) => tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) }), a),
     score: (v, a) => {
@@ -1384,8 +1405,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         const sent = scoreApi.add(seasonId, couchId, n, { ...body, at: body.at ?? clockAt(clockRef.current, wallClock()), mode });
         const got = await orWaiting<{ id: string }>(sent);
         if (got === "waiting") {
-          void sent.done.then(refresh, (e: Error) => takenOut(e) || toast.quiet(e.message || "That result didn't go through"));
-          toast("Scored. Goes to the couch when you’re back", { undo: () => void (outbox.takeOut(sent.key) || toast.quiet("It may have got there. Take it back when you’re on again")) });
+          void sent.done.then(
+            (r) => {
+              scoredAs.current.set(sent.key, (r as { id: string }).id);
+              return refresh();
+            },
+            (e: Error) => takenOut(e) || toast.quiet(e.message || "That result didn't go through"));
+          toast("Scored. Goes to the couch when you’re back", { undo: () => void scoreAct.takeBack(`${UNSENT}${sent.key}`) });
           return `${UNSENT}${sent.key}`;
         }
         const r = got.body;
@@ -1406,7 +1432,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     },
     takeBack: async (id) => {
       try {
-        if (id.startsWith(UNSENT)) return void outbox.takeOut(id.slice(UNSENT.length));
+        if (id.startsWith(UNSENT)) {
+          const key = id.slice(UNSENT.length);
+          const inAs = scoredAs.current.get(key);
+          return inAs ? scoreAct.takeBack(inAs) : void outbox.takeOut(key);
+        }
         const sent = scoreApi.takeBack(seasonId, couchId, n, id);
         if ((await orWaiting(sent)) === "waiting") {
           void sent.done.then(refresh, () => {});

@@ -4,7 +4,7 @@ import { sportOf, specContextOf, windowOpenedAt, type PlayWindow, type WindowPla
 import { ledgerOf, SIZES, type PointCall } from "@/lib/sports/call-points";
 import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
 import { callKindOf, callOptions, makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
-import { cameIn, LATE_MOST, lateWords, tapOf, toldFirst } from "@/lib/sports/late";
+import { cameIn, LATE_MOST, lateWords, older, tapOf, toldFirst } from "@/lib/sports/late";
 import { windowCall, windowDecidedAt } from "@/lib/sports/window";
 import { moveMoment } from "../air-times";
 import type { SessionUser } from "../auth-helpers";
@@ -12,7 +12,7 @@ import { requireCouch } from "../couches";
 import { HttpError, pool, tx } from "../db";
 import { toldTill } from "./here";
 import { liveLines } from "./live-lines";
-import { seenTo } from "./places";
+import { momentsOn, seenTo } from "./places";
 import { hadAt } from "./reaches";
 
 // The calls the app asks by itself while a couch watches a game (docs/design-round/midgame-calls.md; what and when:
@@ -23,7 +23,8 @@ import { hadAt } from "./reaches";
 // Nobody sees another's answer until their own is in, or it's too late to give one (its window has opened at their moment); who has
 // answered shows. Behind live an answer carries your moment, on your word as own pace is, and is refused only once the play that opens
 // the window is behind you, or had been live before you put your clock back (places.ts seenTo: going behind reopens nothing), or had reached a
-// phone of yours that was on it live (lib/sports/late.ts: a moment long gone isn't taken from someone who's been told since). Tapped live with
+// phone of yours that was on it live (lib/sports/late.ts: a moment long gone isn't taken from someone who's been told since). Only from somebody with
+// a clock of their own kept on the game (places.ts): anybody else is watching live, whatever their page says. Tapped live with
 // no signal, it counts up to five minutes after the call closed, eight times a night, if nothing of yours was heard from as it did
 // (docs/PLAN-lost-signal.md). What was right is kept once a read finds it known, and put right with the game's plays.
 //
@@ -203,7 +204,7 @@ function botBet(name: string, call: string): number {
 }
 
 /** A call and what some of its people said, as what they have left to bet is worked out from. */
-type Told = Row & { said: { who: string; answer: string; bet: number | null; t: number | null }[] | null };
+type Told = Row & { said: { who: string; answer: string; bet: number | null; t: number | null; /** When it was tapped. */ given: number }[] | null };
 /** What someone has left to bet at a moment, but for this call's own: 200 and their settled bets since, less what's on the ones still open
  *  there. */
 function leftOf(who: string, rows: Told[], but: string, moment: number, game: Game): number {
@@ -230,15 +231,20 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
   const bet = body.bet == null ? null : Number(body.bet);
   if (bet != null && !(Number.isInteger(bet) && bet >= 0)) throw new HttpError(400, "A bet is a whole number of points");
   const at0 = moveMoment(body.moment);
-  const [game, seen] = await Promise.all([playsOf(league, event), seenTo(user.id, { event })]);
+  const tapped = tapOf(body.tapped, Date.now());
+  const [game, seen, clocks] = await Promise.all([playsOf(league, event), seenTo(user.id, { event }), body.live === true ? null : momentsOn(user.id, [event])]);
+  /** Watching it live: by their word, or with no clock of their own on it. */
+  const live = !clocks?.has(event);
   const teams = Object.keys([...(game?.plays ?? [])].reverse().find((p) => p.score)?.score ?? {});
   const row = await tx(async (c: PoolClient) => {
     // One call a break, whoever answers first; one answer at a time, so two of yours at once can't both spend the same points.
     await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`midgame:${couchId}:${event}`]);
+    // (And one of yours on another couch, so two at once can't both be the eighth late one.)
+    await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`late:${user.id}:${event}`]);
     // The night's calls, with your answers and the computer players': which one's this break's, and what's left to bet.
     const { rows } = await c.query<Told>(
       `SELECT c.id, c.play, c.at, c.make, c.came, c.came_at,
-              (SELECT json_agg(json_build_object('who', a.who, 'answer', a.answer, 'bet', a.bet, 't', extract(epoch FROM a.moment) * 1000)) FROM midgame_call_answers a WHERE a.call_id = c.id AND a.who = ANY($4)) AS said
+              (SELECT json_agg(json_build_object('who', a.who, 'answer', a.answer, 'bet', a.bet, 't', extract(epoch FROM a.moment) * 1000, 'given', extract(epoch FROM a.answered_at) * 1000)) FROM midgame_call_answers a WHERE a.call_id = c.id AND a.who = ANY($4)) AS said
          FROM midgame_calls c WHERE c.couch_id = $1 AND c.league = $2 AND c.event_id = $3 ORDER BY c.at`,
       [couchId, league, event, [user.id, ...BOTS.map((b) => `bot:${b}`)]]
     );
@@ -249,21 +255,23 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     if (!answers.includes(said)) throw new HttpError(was ? 409 : 400, was ? "Your couch was asked it a little differently" : "That isn't one of its answers");
     const opens = game && make.part ? windowOpenedAt(game.plays, make.part) : null;
     /** Where in the game they were: live, never past the play that shut it, since nobody had that one yet. */
-    const moment = opens != null && body.live === true ? Math.min(at0, opens - 1) : at0;
+    const moment = opens != null && live ? Math.min(at0, opens - 1) : at0;
     // Said again, its first answer lost on the way (docs/PLAN-lost-signal.md): it's in, and that's the answer.
     const had = was?.said?.find((a) => a.who === user.id);
     if (was && had?.answer === said && had.t != null && [at0, moment].some((t) => Math.abs(had.t! - t) < 2)) return was;
+    // A newer one of theirs is in, from another phone.
+    if (was && had && older(tapped, had.given)) return was;
     const came = await (async () => {
       if (opens == null) return "open" as const;
       const [had, heard, now] = [hadAt(event, opens), toldTill(user.id, event), Date.now()];
-      if (opens <= seen || (body.live !== true && opens <= at0)) return "closed" as const;
+      if (opens <= seen || (!live && opens <= at0)) return "closed" as const;
       // Behind live, their moment is on their word, but for what they'd been told live. Live, it's a reckoning (how long since the last play
       // reached the phone), and the call's shut by when the next one reached us.
-      if (body.live !== true) return toldFirst(had, heard, now) ? ("closed" as const) : ("open" as const);
+      if (!live) return toldFirst(had, heard, now) ? ("closed" as const) : ("open" as const);
       const { rows: late } = await c.query("SELECT count(*)::int AS n FROM midgame_call_answers a JOIN midgame_calls m ON m.id = a.call_id WHERE a.user_id = $1 AND m.event_id = $2 AND a.late_at IS NOT NULL AND a.call_id IS DISTINCT FROM $3::uuid", [user.id, event, was?.id ?? null]);
-      return cameIn({ closed: had, tapped: tapOf(body.tapped, now), heard, now, lates: late[0]?.n ?? LATE_MOST });
+      return cameIn({ closed: had, tapped, heard, now, lates: late[0]?.n ?? LATE_MOST });
     })();
-    if (came !== "open" && came !== "late") throw new HttpError(409, body.live === true && came !== "closed" ? lateWords(came) : "Too late: it's under way");
+    if (came !== "open" && came !== "late") throw new HttpError(409, came !== "closed" ? lateWords(came) : "Too late: it's under way");
     const row =
       was ??
       (
@@ -272,9 +280,9 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     // Points only where the answers say how likely they are, never more than double a tap's nor than they have.
     const put = (who: string, n: number | null) => (n == null || !make.odds ? null : Math.min(n, SIZES[2], leftOf(who, rows, row.id, moment, game)));
     await c.query(
-      `INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment, bet, late_at) VALUES ($1, $2, $2, $3, to_timestamp($4::float8 / 1000), $5, CASE WHEN $6 THEN now() END)
-       ON CONFLICT (call_id, who) DO UPDATE SET answer = EXCLUDED.answer, moment = EXCLUDED.moment, bet = EXCLUDED.bet, answered_at = now(), late_at = EXCLUDED.late_at`,
-      [row.id, user.id, said, moment, put(user.id, bet), came === "late"]
+      `INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment, bet, late_at, answered_at) VALUES ($1, $2, $2, $3, to_timestamp($4::float8 / 1000), $5, CASE WHEN $6 THEN now() END, COALESCE(to_timestamp($7::float8 / 1000), now()))
+       ON CONFLICT (call_id, who) DO UPDATE SET answer = EXCLUDED.answer, moment = EXCLUDED.moment, bet = EXCLUDED.bet, answered_at = EXCLUDED.answered_at, late_at = EXCLUDED.late_at`,
+      [row.id, user.id, said, moment, put(user.id, bet), came === "late", tapped]
     );
     if (!was && body.alone === true)
       for (const name of BOTS) {

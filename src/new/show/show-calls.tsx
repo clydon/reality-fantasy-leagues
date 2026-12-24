@@ -533,7 +533,7 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled, unitOf
   sc: ScoreIt | null;
   mine: string | null;
   onPick?: (a: string) => void;
-  who?: Map<string, { name: string; you: boolean; key: string }[]>;
+  who?: Map<string, { name: string; you: boolean; key: string; late?: true }[]>;
   /** What happened: the right answer (or answers, where several can be). */
   right?: string[] | null;
   disabled?: boolean;
@@ -574,7 +574,7 @@ function Answers({ options, kind, sc, mine, onPick, who, right, disabled, unitOf
             {won && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="What happened" />}
             {lost && <Cross className="size-4 flex-none stroke-[3]" aria-label="Not this time" />}
             {by.length > 0 && !won && !lost && (
-              <span className="flex flex-none -space-x-1" aria-label={by.map((f) => (f.you ? "You" : f.name)).join(", ")}>
+              <span className="flex flex-none -space-x-1" aria-label={by.map((f) => (f.you ? "You" : f.late ? `${f.name}, late` : f.name)).join(", ")}>
                 {by.slice(0, 3).map((f) => (
                   <Avatar key={f.key} id={f.key} name={f.name} size={16} />
                 ))}
@@ -624,15 +624,16 @@ export interface CardActs {
 export function ShowCallCard({ v, sc, at, acts, busy, unsent, fold }: { v: CallView; sc: ScoreIt | null; at: number | null; acts: CardActs; busy?: boolean; /** Your answer's still to send. */ unsent?: boolean; fold?: { onFold: () => void; just: boolean } }) {
   const [uncovered, setUncovered] = useState(false);
   const [ending, setEnding] = useState(false);
-  const open = v.openness === "open";
+  // (It closes as your clock gets there, whether or not there's a signal to hear it by.)
+  const left = at == null ? null : Math.max(0, v.closesAtMs - at);
+  const open = v.openness === "open" && left !== 0;
   // While it's open on your clock you can still take it back entirely (the server says no once it's closed or decided).
   const canDelete = !!acts.remove && at != null;
   const d = v.decision;
   const decided = !!d?.answer && (!d.covered || uncovered);
   const covered = !!d?.covered && !uncovered;
-  const left = at == null ? null : Math.max(0, v.closesAtMs - at);
-  const who = new Map<string, { name: string; you: boolean; key: string }[]>();
-  for (const c of v.called ?? []) who.set(c.answer, [...(who.get(c.answer) ?? []), { name: c.name, you: c.you, key: c.who }]);
+  const who = new Map<string, { name: string; you: boolean; key: string; late?: true }[]>();
+  for (const c of v.called ?? []) who.set(c.answer, [...(who.get(c.answer) ?? []), { name: c.name, you: c.you, key: c.who, late: c.late }]);
   const waiting = !open && !d && v.openness === "closed" && !v.letGo && !v.carriedTo;
   // The couch says what happened on its own question and the vote's over/under (research checks it after); the rest are scored.
   const says = v.says;
@@ -640,23 +641,23 @@ export function ShowCallCard({ v, sc, at, acts, busy, unsent, fold }: { v: CallV
   const even = decided && d!.answer === EVEN;
   const when = open ? (left != null ? `${clockWords(left)} left` : "Open until you start") : decided ? "Decided" : v.carriedTo ? "Carried" : "Closed";
   // A table that moves by itself has a reason (docs/PLAN-lost-signal.md): whose answer came once the signal was back.
-  const lateOnes = cameLate((v.called ?? []).filter((c) => c.late && !c.you).map((c) => c.name));
+  const lateOnes = cameLate(v.called ?? []);
   const foot = decided
     ? even
       ? `${v.versus === "lasts" ? "Both still in" : "Level"} · no points either way`
       : v.yours && rights.includes(v.yours)
         ? `${d!.answer} · You called it, +1`
         : `${d!.answer}${v.yours ? ` · You had ${v.yours}` : ""}`
-    : open
+    : unsent
+      ? "Waiting to send"
+      : open
       ? // The couch's word (its own question, the vote's over/under): who settles it, said on the card (c-card).
-        unsent
-        ? "Waiting to send"
-        : `${v.count} in · ${says ? "the couch settles it once it closes" : v.yours ? "change it until it closes" : "one tap"}`
+        `${v.count} in · ${says ? "the couch settles it once it closes" : v.yours ? "change it until it closes" : "one tap"}`
       : v.carriedTo
         ? "Carried to the next episode · calls change until it starts"
         : v.letGo
           ? "Let go · no points either way"
-          : `Closed · ${v.count} in${lateOnes ? ` · ${lateOnes}` : ""}`;
+          : `Closed · ${v.count} in`;
   return (
     <section data-show-call={v.id} data-call-state={decided ? "decided" : covered ? "covered" : open ? "open" : "closed"} aria-label={`${v.maker.you ? "Your" : `${v.maker.name}'s`} call: ${v.question}`} className="rounded-[12px] bg-card p-3">
       <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-bold">
@@ -745,6 +746,7 @@ export function ShowCallCard({ v, sc, at, acts, busy, unsent, fold }: { v: CallV
       ) : (
         <p data-call-foot aria-live="polite" className={`mt-2 text-detail ${decided && !!v.yours && rights.includes(v.yours) ? "font-bold text-good" : "text-muted-foreground"}`}>
           {foot}
+          {lateOnes && !open && <span data-call-late className="font-normal text-muted-foreground"> · {lateOnes}</span>}
         </p>
       )}
     </section>

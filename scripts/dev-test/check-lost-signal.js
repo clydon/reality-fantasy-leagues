@@ -8,6 +8,11 @@
 //     5 the same with a tablet of alex's still on: refused, in those words
 //     7 tapped, the page closed, opened again on Home: it goes from there
 //     8 a request that hangs: the tap's there all along, the line at 8 s
+//    10 a dead zone as a real one is, requests hanging rather than failing, all that was out landing at once at its end: a call that closed on the
+//       server's own clock meanwhile counts, whatever of the phone's own got there first
+//    11 the same with the clock paused in it, on a call that hadn't closed there
+//    12 a line taken back while it was on its way: never said; and two answers in the dark: both go, the last counts
+//    13 how a friend's late answer is said on the card, closed and decided
 //     9 fifteen lines typed, then back: all of them, in order, once each, on riley's side too
 //       and a call that can't be made, a result scored, one asked to be opened; what the edge says, its list, and that its place never moves
 //   game   --game, on sport-live-fixture.js's replay (its own; the world above must be down): 1, 3 and 4 on a call the app asks, a person typing,
@@ -19,6 +24,7 @@
 //   BASE=http://localhost:3049 node scripts/dev-test/check-lost-signal.js [--game|--lock|--quiet] [--only=1,3,9] [--heights=844,667] [--out=<dir>]
 //
 // Needs the dev server (BASE) running this checkout and migration 0508. Local database only; what it says and makes is taken out after.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const os = require("os");
@@ -54,6 +60,20 @@ const edge = (p) => p.locator(EDGE).first().textContent({ timeout: 1000 }).then(
 const cut = (p) => p.context().setOffline(true);
 const back = (p) => p.context().setOffline(false);
 const kept = (p) => p.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("gys-outbox:")).flatMap(([, v]) => JSON.parse(v)));
+/** The signal gone as it goes in a tunnel: every request hangs, till `over`; then what the phone hasn't given up on lands, in the order it was sent. */
+const tunnel = async (p) => {
+  const out = [];
+  const all = (u) => u.pathname.startsWith("/api/");
+  const hold = (route) => void out.push(route);
+  await p.route(all, hold);
+  return {
+    out,
+    over: async () => {
+      await p.unroute(all, hold);
+      for (const x of out) await x.continue().catch(() => {});
+    },
+  };
+};
 /** The next request like it reaches the server, and what it says never reaches the phone. */
 const loseReply = async (p, re, method = "POST") => {
   const seen = { n: 0 };
@@ -139,7 +159,7 @@ async function show(quiet) {
 
   let b = null;
   try {
-    if ([1, 2, 3, 4, 5, 8, 9, "say"].some(want)) b = await watch(844);
+    if ([1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, "say"].some(want)) b = await watch(844);
     const p = b?.page;
     const place = () => p.evaluate(() => (document.querySelector("[data-signal]") ?? document.querySelector("[data-talk-here]"))?.getBoundingClientRect().toJSON());
 
@@ -243,6 +263,8 @@ async function show(quiet) {
         if (!(await p.locator("[data-talk]").count())) await p.locator('[data-start="join-live"], [data-start="carry"]').first().click();
         await p.locator("[data-talk]").waitFor({ timeout: 60_000 });
         await wait(5000);
+        // (Nor has it been as far as that made out.)
+        await pool.query("UPDATE watch_session_people p SET far_ms = s.clock_ms, far_at = s.updated_at FROM watch_sessions s WHERE s.id = p.session_id AND p.user_id = $1 AND s.season_id = $2 AND s.episode = $3", [alexId, w.seasonId, w.episode]);
       }
     if (want(8)) {
       const c = await call("ZT is it still raining?");
@@ -284,6 +306,85 @@ async function show(quiet) {
         return (there = (r.reactions ?? []).filter((x) => /ZT dark/.test(x.text ?? "")).length) === 15;
       }, 60_000, 3000);
       check(there === 15, "9: ...and on riley's", `${there}`);
+    }
+    /** It closes so long from now, on alex's own clock as the server has it. */
+    const closesIn = async (c, ms) => pool.query("UPDATE show_calls SET span_ms = $2::int - made_at_ms WHERE id = $1", [c.id, Math.round((await clock()) + ms)]);
+    const saidOn = async () => (await p.locator('[role="status"]').allInnerTexts()).join(" | ");
+    if (want(10)) {
+      const c = await call("ZT is it a tunnel?");
+      await reach(p, c);
+      await closesIn(c, 15_000);
+      const t = await tunnel(p);
+      await yes(p, c).click();
+      await wait(75_000);
+      check(/No signal. 1 waiting/.test((await edge(p)) ?? ""), "10: a minute of requests that hang: the edge says so", await edge(p));
+      check(!(await answers(c)).length, "10: ...and nothing's got there");
+      await t.over();
+      await until(async () => !(await kept(p)).length, 20_000);
+      const a = await answers(c);
+      check(a.length === 1 && a[0].late, `10: out of it, ${t.out.length} requests later: it counts, and it came late`, { a, said: await saidOn() });
+      check(!/closed by then/.test(await saidOn()), "10: ...and nothing says it had closed", await saidOn());
+      check(await until(async () => (await pool.query("SELECT max(p.seen_at) > now() - interval '30 seconds' AS on FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE p.user_id = $1 AND s.season_id = $2", [alexId, w.seasonId])).rows[0].on, 45_000, 1000), "10: ...and the couch hears from them again");
+    }
+    if (want(11)) {
+      const c = await call("ZT is it paused?");
+      await reach(p, c);
+      await closesIn(c, 20_000);
+      await cut(p);
+      await p.locator("[data-watch-head] [data-watch-pause], [data-watch-pause]").first().click();
+      const paused = Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock").catch(() => 0));
+      await wait(65_000);
+      await yes(p, c).click();
+      await wait(1000);
+      await p.screenshot({ path: path.join(OUT, "11-paused.png") });
+      await back(p);
+      await until(async () => !(await kept(p)).length, 20_000);
+      const a = await answers(c);
+      check(a.length === 1 && a[0].late, "11: paused before it closed, with no signal, and answered a minute on: it counts", { a, paused, said: await saidOn() });
+      await wait(9000);
+      check((await pool.query("SELECT running_since IS NULL AS still FROM watch_sessions WHERE season_id = $1 AND episode = $2 AND started_by = $3", [w.seasonId, w.episode, alexId])).rows[0].still, "11: ...and the couch has them paused");
+      await p.locator("[data-watch-pause]").first().click();
+      await wait(1500);
+    }
+    if (want(12)) {
+      const t = await tunnel(p);
+      await type(p, "ZT take that back");
+      await wait(1500);
+      await p.locator("[data-talk-person]", { hasText: "ZT take that back" }).first().locator("[data-take-back]").click();
+      await wait(12_000);
+      await t.over();
+      await until(async () => !(await kept(p)).length, 20_000);
+      await wait(1500);
+      check(!(await lines("ZT take that back")).length && !(await p.locator("[data-talk-person]", { hasText: "ZT take that back" }).count()), "12: taken back while it was on its way: never said", await lines("ZT take that back"));
+      const c = await call("ZT yes or no?");
+      await reach(p, c);
+      await cut(p);
+      await yes(p, c).click();
+      await wait(1000);
+      await card(p, c).first().locator('[data-call-answer="No"]').click();
+      await wait(1000);
+      check((await kept(p)).filter((e) => e.slot === `call:${c.id}`).length === 2 && (await edge(p)) === "No signal. 1 waiting to send", "12: two answers in the dark: both kept, one thing waiting", { e: await edge(p), n: (await kept(p)).length });
+      await back(p);
+      await until(async () => !(await kept(p)).length, 20_000);
+      const a = await answers(c);
+      check(a.length === 1 && a[0].answer === "No", "12: ...the last one's the answer", a);
+    }
+    if (want(13)) {
+      const c = await call("ZT whose was late?");
+      await riley.call("POST", `${url}/calls/${c.id}${q}`, { answer: "No", at: c.at + 1000 });
+      await pool.query("UPDATE show_call_answers SET late_at = now() WHERE call_id = $1", [c.id]);
+      await reach(p, c);
+      await yes(p, c).click();
+      await until(async () => (await answers(c)).length === 1);
+      await closesIn(c, 4_000);
+      const late = () => card(p, c).first().locator("[data-call-late]").innerText({ timeout: 1500 }).then((x) => x.trim(), () => null);
+      check(await until(async () => /Riley, late|zt_nd_riley, late/i.test((await late()) ?? ""), 75_000), "13: closed: the card says whose came late, beside the name", await foot(p, c));
+      await card(p, c).first().scrollIntoViewIfNeeded();
+      await p.screenshot({ path: path.join(OUT, "13-closed.png") });
+      await yes(p, c).click();
+      check(await until(async () => (await card(p, c).first().getAttribute("data-call-state")) === "decided" && !!(await late()), 20_000), "13: ...and decided", await foot(p, c));
+      await wait(800);
+      await p.screenshot({ path: path.join(OUT, "13-decided.png") });
     }
     if (want("say")) {
       await cut(p);
@@ -469,10 +570,10 @@ async function lock() {
     await start.click();
     await wait(6000);
     const locked = async () => (await pool.query("SELECT count(*)::int AS n FROM leagues l, jsonb_array_elements(l.state->'episodes') e WHERE l.id = ANY($1::uuid[]) AND (e->>'number')::int = 6 AND e->'lockedIn' IS NOT NULL AND e->'lockedIn' <> '{}'::jsonb", [Object.values(fx.leagues ?? {})])).rows[0].n;
-    check((await kept(p)).some((e) => e.kind === "lock") && !(await locked()), "11: an episode started with no signal: its lock is kept, and nothing's locked yet", await kept(p));
+    check((await kept(p)).some((e) => e.kind === "lock") && !(await locked()), "lock: an episode started with no signal: its lock is kept, and nothing's locked yet", await kept(p));
     await p.screenshot({ path: path.join(OUT, "lock-waiting.png") });
     await back(p);
-    check(await until(async () => (await locked()) > 0 && !(await kept(p)).length, 20_000), "11: back: it's locked", `${await locked()} · ${JSON.stringify(await kept(p))}`);
+    check(await until(async () => (await locked()) > 0 && !(await kept(p)).length, 20_000), "lock: back: it's locked", `${await locked()} · ${JSON.stringify(await kept(p))}`);
     await p.screenshot({ path: path.join(OUT, "lock-back.png") });
   } finally {
     await b?.close().catch(() => {});

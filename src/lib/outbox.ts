@@ -10,13 +10,15 @@ export interface Errand {
   key: string;
   /** What it is, for whoever says how it went: "mid", "call", "said", "score", "result", "lock", "say", "unsay". */
   kind: string;
-  /** What it settles: a later one for the same takes its place while it's still here. */
+  /** What it settles: a later one for the same takes its place while it's still here, but for an answer to a call (EACH). */
   slot: string | null;
   url: string;
   method: "POST" | "DELETE";
   body: Record<string, unknown> | null;
-  /** Asked before it, each time, till it's a yes: joining the call it answers. */
-  first: { url: string; body: Record<string, unknown> } | null;
+  /** Asked before it, each time, till it's a yes: joining the call it answers, or where they are in its game. */
+  first: Ahead | Ahead[] | null;
+  /** Where it's taken back by its key, once it may have got in (`:key`): what it made goes, and one still on its way is never said. */
+  undo?: string;
   /** When the thumb came down, by the server's clock. */
   tapped: number;
   /** `tapped` is by the phone's own clock still: nothing had said the time yet. */
@@ -24,10 +26,17 @@ export interface Errand {
   tries: number;
   /** Times the server broke on it. */
   broke: number;
+  /** An earlier answer to the same is in: a no to this one leaves that. */
+  stands?: boolean;
   /** What the screen needs to say of it (after the page has been closed too). */
   note: Record<string, unknown>;
 }
-export type NewErrand = Pick<Errand, "kind" | "url"> & Partial<Pick<Errand, "slot" | "method" | "body" | "first" | "note">>;
+export interface Ahead {
+  url: string;
+  body: Record<string, unknown>;
+}
+/** `ago`: how long since the thumb came down, where it's sent a moment after (ms). */
+export type NewErrand = Pick<Errand, "kind" | "url"> & Partial<Pick<Errand, "slot" | "method" | "body" | "first" | "undo" | "stands" | "note">> & { ago?: number };
 
 /** What came back; status 0: nothing did. `date`: the server's clock. */
 export interface Heard {
@@ -77,7 +86,9 @@ export interface OutboxState {
 export class Refused extends Error {
   constructor(
     message: string,
-    readonly status: number
+    readonly status: number,
+    /** An earlier answer to the same is in, and stands. */
+    readonly stands = false
   ) {
     super(message);
   }
@@ -92,9 +103,35 @@ export const KEEP_MS = 24 * 60 * 60_000;
 const AGAIN_MS = [1_000, 2_000, 4_000, 8_000, 15_000];
 /** The server's broken on it this often: it's the errand, not the signal, and what's behind it has waited long enough. */
 const BROKE_MOST = 6;
+/** The most sent at once as a page closes. */
+const LEAVING_MOST = 10;
+/** Answers to calls: each goes, judged by its own tap. One tapped after the call closed never takes the place of one given in time. */
+const EACH = ["mid", "call"];
+const each = (e: Errand) => EACH.includes(e.kind);
 
 /** What the server's sent: what it is, when the thumb came down, and the key that says it's the same one again. */
-const sentOf = (e: Errand) => (e.method === "DELETE" ? null : { ...e.body, tapped: e.tapped, key: e.key });
+const sentOf = (e: Errand) => (e.method === "DELETE" ? null : { ...e.body, ...whenOf(e), key: e.key });
+/** (By the phone's own clock alone, it isn't said: the server's word is as good.) */
+const whenOf = (e: Errand) => (e.guess ? {} : { tapped: e.tapped });
+const urlOf = (e: Errand) => (e.method === "DELETE" && !e.guess ? `${e.url}${e.url.includes("?") ? "&" : "?"}tapped=${e.tapped}` : e.url);
+
+/** A read of a watch along's as it goes while an answer to a call is still to send: without its heartbeat, so the phone's never heard from past the
+ *  call's close by something of its own that got there first (the server judges a late answer by that silence: sports/late.ts). Null for one
+ *  that's nothing but one (the clock kept for the couch, the night's session): it's held, and goes again after. */
+export function unheard(path: string, method = "GET"): string | null {
+  const [at, q] = path.split("?");
+  if (method !== "GET") return /\/watch\/[^/]+\/(session|together)$/.test(at) ? null : path;
+  if (!q) return path;
+  const params = new URLSearchParams(q);
+  for (const k of ["beat", "told"]) params.delete(k);
+  // (Several reads in one: each one's own.)
+  const inner = params.getAll("p");
+  if (at === "/api/screen" && inner.length) {
+    params.delete("p");
+    for (const p of inner) params.append("p", unheard(p)!);
+  }
+  return `${at}?${params}`;
+}
 
 /** What an answer means for what was asked: it's in, it's a no, or it's asked again. */
 export function meaning(h: Heard, method: "POST" | "DELETE"): "yes" | "no" | "again" {
@@ -212,11 +249,14 @@ export class Outbox {
     this.now();
   }
 
+  private stamp(ago: number) {
+    return { key: this.w.key(), tapped: Math.round(this.time() - ago), ...(this.off == null ? { guess: true as const } : {}), tries: 0, broke: 0 };
+  }
   /** To send, from now till it's answered. `done`: the server's answer, or its no (Refused). */
-  put(n: NewErrand): { key: string; done: Promise<Heard["body"]> } {
-    const e: Errand = { slot: null, method: "POST", body: null, first: null, note: {}, ...n, key: this.w.key(), tapped: this.time(), ...(this.off == null ? { guess: true as const } : {}), tries: 0, broke: 0 };
+  put({ ago = 0, ...n }: NewErrand): { key: string; done: Promise<Heard["body"]> } {
+    const e: Errand = { slot: null, method: "POST", body: null, first: null, note: {}, ...n, ...this.stamp(ago) };
     this.read();
-    const old = e.slot ? this.list.findIndex((x) => x.slot === e.slot && x.key !== this.on?.key) : -1;
+    const old = e.slot && !each(e) ? this.list.findIndex((x) => x.slot === e.slot && x.key !== this.on?.key) : -1;
     if (old < 0 && this.list.length >= MOST) return { key: e.key, done: Promise.reject(new Refused("Too much is waiting to send already", 0)) };
     if (old >= 0) {
       const was = this.list[old];
@@ -236,16 +276,22 @@ export class Outbox {
     if (!this.stopWait || this.failed !== "server") this.now();
     return { key: e.key, done };
   }
-  /** Undone on the phone. False: it's gone, or on its way, or may have got in, so the server has to be asked to undo it. */
+  /** Undone. One that never left the phone is just gone; one that may have got in is taken back by its key, now or once there's a signal. False:
+   *  it's in already, or it may be and nothing can take it back from here, so it's left to go. */
   takeOut(key: string): boolean {
     this.read();
-    const e = this.list.find((x) => x.key === key);
-    if (!e || this.on?.key === key) return false;
-    this.list = this.list.filter((x) => x !== e);
+    const at = this.list.findIndex((x) => x.key === key);
+    const e = this.list[at];
+    if (!e) return false;
+    const left = e.tries > 0 || this.on?.key === key;
+    if (left && !e.undo) return false;
+    const back: Errand[] = left ? [{ kind: "unsay", slot: null, url: e.undo!.replace(":key", key), method: "DELETE", body: null, first: null, note: {}, ...this.stamp(0) }] : [];
+    this.list.splice(at, 1, ...back);
     this.write();
-    this.settle(key, new TakenOut("Taken back before it was sent"));
+    this.settle(key, new TakenOut("Taken back"));
     this.say();
-    return e.tries === 0;
+    if (left && this.failed !== "server") this.now();
+    return true;
   }
   private settle(key: string, r: Heard["body"] | Error): boolean {
     const ask = this.asks.get(key);
@@ -299,8 +345,10 @@ export class Outbox {
       this.read();
       const at = this.list.findIndex((x) => x.key === e.key);
       let m = meaning(h, e.method);
-      if (at < 0) m = m === "again" ? "yes" : m; // (Another tab's done with it.)
-      const newer = m === "again" && at >= 0 && e.slot ? this.list.findIndex((x, i) => i > at && x.slot === e.slot) : -1;
+      // Taken back while it was out, or another tab's done with it.
+      const gone = at < 0;
+      if (gone) m = "yes";
+      const newer = m === "again" && at >= 0 && e.slot && !each(e) ? this.list.findIndex((x, i) => i > at && x.slot === e.slot) : -1;
       if (m === "again" && h.status === 500 && e.broke + 1 >= BROKE_MOST) m = "no";
       if (m === "again" && newer < 0) {
         this.list[at] = { ...e, tries: e.tries + 1, broke: e.broke + (h.status === 500 ? 1 : 0) };
@@ -326,12 +374,18 @@ export class Outbox {
         this.settle(e.key, new TakenOut("Changed before it was sent"));
       }
       if (at >= 0) this.list.splice(newer < 0 ? at : newer, 1);
+      // Whether there's an answer of theirs in, for the ones after it.
+      if (each(e) && e.slot && m !== "again") {
+        const stands = m === "yes" ? e.note.value !== null : e.stands;
+        this.list = this.list.map((x) => (x.slot === e.slot ? { ...x, stands } : x));
+      }
       this.write();
       this.failed = null;
       this.eager = false;
       // A no is said by whoever tapped it: "it's sent" beside it would be the other way about.
       if (m === "no") this.owed = false;
-      if (m !== "again") this.tell(e, h, m === "yes", m === "no" ? (h.status >= 500 ? null : (h.body.error ?? null)) : null);
+      if (gone) this.settle(e.key, h.body);
+      else if (m !== "again") this.tell(e, h, m === "yes", m === "no" ? (h.status >= 500 ? null : (h.body.error ?? null)) : null);
       this.ended();
       this.say();
     }
@@ -342,14 +396,14 @@ export class Outbox {
     }
   }
   private async attempt(e: Errand): Promise<Heard> {
-    if (e.first) {
-      const h = await this.w.send(e.first.url, "POST", e.first.body, TRY_MS);
+    for (const x of e.first ? [e.first].flat() : []) {
+      const h = await this.w.send(x.url, "POST", x.body, TRY_MS);
       if (meaning(h, "POST") !== "yes") return h;
     }
-    return this.w.send(e.url, e.method, sentOf(e), TRY_MS);
+    return this.w.send(urlOf(e), e.method, sentOf(e), TRY_MS);
   }
   private tell(errand: Errand, h: Heard, ok: boolean, why: string | null) {
-    const heard = this.settle(errand.key, ok ? h.body : new Refused(why ?? "", h.status));
+    const heard = this.settle(errand.key, ok ? h.body : new Refused(why ?? "", h.status, errand.stands));
     for (const f of this.ears) f({ errand, ok, body: h.body, why, status: h.status, heard });
   }
   private ended() {
@@ -357,10 +411,14 @@ export class Outbox {
     this.tryEnds = [];
     for (const f of all) f();
   }
+  /** Whether one of these is still to send. */
+  waits(kinds: readonly string[]): boolean {
+    return this.list.some((x) => kinds.includes(x.kind));
+  }
   /** Before anything's heard of how things went: what was tapped is said first, or tried (docs/PLAN-lost-signal.md: "a phone never hears what
    *  happened before saying what it tapped"). Done at once with nothing waiting. */
   async saidFirst(kinds: readonly string[]): Promise<void> {
-    if (!this.list.some((x) => kinds.includes(x.kind))) return;
+    if (!this.waits(kinds)) return;
     await new Promise<void>((done) => {
       this.tryEnds.push(done);
       // (Another tab may have the turn.)
@@ -370,10 +428,12 @@ export class Outbox {
     // Tried, and the next one's going already: that one too, for as long as they get through.
     if (this.on && !this.failed) return this.saidFirst(kinds);
   }
-  /** The page is going: everything once more, for the browser to carry on with. What's said twice is once to the server. */
+  /** The page is going: a few once more, answers first (they're the ones that can be too late), for the browser to carry on with. What's said twice is
+   *  once to the server; the rest go as the app opens. */
   leaving() {
     this.read();
-    for (const e of this.list) if (e.key !== this.on?.key && !e.first) void this.w.send(e.url, e.method, sentOf(e), TRY_MS);
+    const go = this.list.filter((e) => e.key !== this.on?.key && !e.first);
+    for (const e of [...go.filter(each), ...go.filter((x) => !each(x))].slice(0, LEAVING_MOST)) void this.w.send(urlOf(e), e.method, sentOf(e), TRY_MS);
   }
 
   // ---- who's listening ----

@@ -2,10 +2,13 @@
 // 0508), through the real routes in this process, with no server up (in-process.js), and of somebody trying to cheat with it:
 //   show   new-fixture.js's couch with Episode 6 on air: riley answers a call of alex's. Sent again with its first answer lost, it's in once; three
 //          minutes after it closed with nothing heard from her, it counts and says it came late; the same with a tablet still on, tapped after it
-//          had closed, or six minutes after, it doesn't; the ninth of a night doesn't; and with a changed answer
+//          had closed, or six minutes after, it doesn't; the ninth of a night doesn't; and with a changed answer. Her clock set back, or paused
+//          half an hour on; paused with no signal; two phones of hers, the older answer in last; two at once for the eighth; what happened and a
+//          result scored, hours old; one taken back by its key; somebody else signed in since
 //   game   sport-live-fixture.js's replay of an NFL game: the same on a call the app asks, live, and with a phone that says it's behind; and a call
 //          a person made (BACKLOG 726), which a phone that's had the game live since can't answer on its word
-//   words  a line typed on a show's night and in a game's room, sent again and twice at once: one line, one push, at the moment it was said
+//   words  a line typed on a show's night and in a game's room, sent again and twice at once: one line, one push, at the moment it was said; and
+//          taken back by its key, whether it had got in or not
 //
 //   node scripts/dev-test/check-late-answers.js [--only=show,game,words]
 //
@@ -54,8 +57,8 @@ async function show(srv) {
       pool.query(
         `WITH s AS (INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since, updated_at) VALUES ($1, 6, $2, $3, 'live', $4::int - 60000, now() - make_interval(secs => ($5::float8 + 60000) / 1000), now())
                      ON CONFLICT (started_by, season_id, episode, (COALESCE(couch_id, '00000000-0000-0000-0000-000000000000'::uuid))) WHERE NOT together DO UPDATE SET clock_ms = EXCLUDED.clock_ms, running_since = EXCLUDED.running_since RETURNING id)
-         INSERT INTO watch_session_people (session_id, user_id, seen_at) SELECT id, $3, now() - make_interval(secs => ($5::float8 - $6::float8) / 1000) FROM s
-         ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = EXCLUDED.seen_at, left_at = NULL`,
+         INSERT INTO watch_session_people (session_id, user_id, seen_at, far_ms, far_at) SELECT id, $3, now() - make_interval(secs => ($5::float8 - $6::float8) / 1000), $4::int + $6::int, now() - make_interval(secs => ($5::float8 - $6::float8) / 1000) FROM s
+         ON CONFLICT (session_id, user_id) DO UPDATE SET seen_at = EXCLUDED.seen_at, left_at = NULL, far_ms = EXCLUDED.far_ms, far_at = EXCLUDED.far_at`,
         [fx.seasonId, fx.couchId, riley, closes, ago, heard]
       );
     const say = (c, answer, tappedAgo, at = c.closes - 5_000) => as.riley("POST", `${base}/calls/${c.id}${q}`, { answer, at, tapped: Date.now() - tappedAgo });
@@ -67,6 +70,7 @@ async function show(srv) {
     let r = await say(c, yes, 0);
     check(r.status === 200 && (await kept(c))?.late === false, "show: answered while it's open: in time", r.text);
     await closed(c.closes, 3 * MIN, 2 * MIN);
+    await pool.query("UPDATE show_call_answers SET answered_at = now() - interval '3 minutes 6 seconds' WHERE call_id = $1", [c.id]);
     r = await say(c, yes, 3 * MIN + 5_000);
     check(r.status === 200 && (await kept(c)).late === false, "show: the same tap again three minutes on, its first answer lost: a yes, and not late", r.text);
     r = await say(c, no, 3 * MIN + 5_000);
@@ -93,17 +97,59 @@ async function show(srv) {
     r = await say(c, yes, 6 * MIN + 5_000);
     check(r.status === 409 && /Too long ago/.test(r.json.error), "show: six minutes after: too long ago", r.text);
 
-    for (let i = 0; i < 7; i++) {
+    // Two phones of hers: what was tapped first comes last.
+    c = await call();
+    await closed(c.closes, -60_000, -61_000);
+    const two = [await say(c, no, 5_000), await say(c, yes, 40_000)];
+    check(two.every((x) => x.status === 200) && (await kept(c)).answer === no, "show: an older answer from another phone, in after the newer: the newer stands", two.map((x) => x.text).join(" "));
+    await say(c, null, 3_000);
+    await say(c, yes, 30_000);
+    check((await kept(c)).back, "show: ...nor does it undo a taking back");
+
+    // Her clock set back, or paused long after: through the app's own writes.
+    const clock = (at, running) => as.riley("POST", `${base}/session${q}`, { at, mode: "stream", running, ad: false });
+    const sees = async () => (await as.riley("GET", `${base}/calls${q}&at=${c.closes - 5_000}`)).json.calls.find((v) => v.id === c.id)?.openness;
+    c = await call();
+    await pool.query("DELETE FROM watch_sessions WHERE season_id = $1 AND started_by = $2", [fx.seasonId, riley]);
+    await clock(c.closes - 5_000, true);
+    check((await sees()) === "open", "show: her clock short of it: open");
+    await clock(c.closes + 4 * MIN, true);
+    await clock(c.closes - 5_000, true);
+    r = await say(c, yes, 0);
+    check(r.status === 409 && !(await kept(c)), "show: her clock past it, then set back to before it closed: still closed", r.text);
+    check((await sees()) === "closed", "show: ...and her card says so");
+    // Heard from all the way past it, half an hour ago; paused now.
+    await pool.query("DELETE FROM watch_sessions WHERE season_id = $1 AND started_by = $2", [fx.seasonId, riley]);
+    await closed(c.closes, 30 * MIN, 30 * MIN - 1000);
+    await clock(c.closes + 30 * MIN, false);
+    r = await say(c, yes, 0);
+    check(r.status === 409, "show: paused half an hour after it closed: a pause doesn't open it", r.text);
+
+    // Paused at 38 seconds before it closed, with no signal: the server has her running on past it.
+    c = await call();
+    await closed(c.closes, 3 * MIN, -MIN);
+    r = await say(c, yes, 1 * MIN, c.closes - 38_000);
+    check(r.status === 409, "show: tapped two minutes after it closed: no", r.text);
+    const stopped = (tappedAgo) => as.riley("POST", `${base}/calls/${c.id}${q}`, { answer: yes, at: c.closes - 38_000, stopped: true, tapped: Date.now() - tappedAgo });
+    r = await stopped(MIN);
+    k = await kept(c);
+    check(r.status === 200 && k?.late, "show: the same with her clock stopped there, and no signal to say so: it counts, and it's late", r.text);
+    c = await call();
+    await closed(c.closes, 3 * MIN, MIN);
+    r = await stopped(MIN);
+    check(r.status === 409 && !(await kept(c)), "show: ...but not from somebody who's been heard from since", r.text);
+
+    for (let i = 0; i < 5; i++) {
       c = await call();
       await closed(c.closes, 2 * MIN, -MIN);
       r = await say(c, yes, 2 * MIN + 5_000);
       if (r.status !== 200) break;
     }
-    check(r.status === 200, "show: eight in a night", r.text);
-    c = await call();
-    await closed(c.closes, 2 * MIN, -MIN);
-    r = await say(c, yes, 2 * MIN + 5_000);
-    check(r.status === 409, "show: the ninth doesn't", r.text);
+    check(r.status === 200, "show: seven in a night", r.text);
+    const [last, over] = [await call(), await call()];
+    await closed(last.closes, 2 * MIN, -MIN);
+    const both = await Promise.all([say(last, yes, 2 * MIN + 5_000), say(over, yes, 2 * MIN + 5_000)]);
+    check(both.map((x) => x.status).sort().join() === "200,409", "show: two at once for the eighth: one of them, and the ninth doesn't", both.map((x) => x.text).join(" "));
 
     // Somebody with no page open at all, asking the route by hand once it's known: whatever moment they say, it's decided.
     c = await call();
@@ -118,7 +164,46 @@ async function show(srv) {
     const what = { said: yes, at: c.closes + 5_000, tapped: Date.now() - 20 * MIN };
     const twice = [await as.riley("POST", `${base}/calls/${c.id}${q}`, what), await as.riley("POST", `${base}/calls/${c.id}${q}`, what)];
     check(twice.every((x) => x.status === 200), "show: what happened, twenty minutes late and twice: in, once", twice.map((x) => x.text).join(" "));
+    const said = async () => (await as.alex("GET", `${base}/calls${q}&at=${30 * MIN}`)).json.calls.find((v) => v.id === c.id)?.decision?.answer;
+    c = await call();
+    await as.alex("POST", `${base}/calls/${c.id}${q}`, { said: no, at: c.closes + 5_000, tapped: Date.now() - 10 * MIN });
+    await as.riley("POST", `${base}/calls/${c.id}${q}`, { said: yes, at: c.closes + 5_000, tapped: Date.now() - 60 * MIN });
+    check((await said()) === no, "show: what happened, tapped an hour ago and in only now: not the last word over what's been said since");
+    await as.riley("POST", `${base}/calls/${c.id}${q}`, { said: yes, at: c.closes + 5_000, tapped: Date.now() + 60 * MIN });
+    await as.alex("POST", `${base}/calls/${c.id}${q}`, { said: no, at: c.closes + 5_000 });
+    check((await said()) === no, "show: ...nor is one that says it was tapped in an hour's time");
+
+    // A result scored: the entry's from the season's own rulebook; the couch's latest counts, by when it was tapped.
+    const cast = (await as.alex("GET", `${base}/score-it${q}`)).json.cast.map((x) => x.name);
+    const score = (who, name, tappedAgo, key = crypto.randomUUID()) => who("POST", `${base}/results${q}`, { entry: "tribalCouncil", out: true, people: [name], at: 40 * MIN, tapped: Date.now() - tappedAgo, key });
+    const scored = async () => (await pool.query("SELECT t.user_id, r.people[1] AS name, t.taken_back_at IS NOT NULL AS back, extract(epoch FROM now() - t.confirmed_at)::int AS ago FROM live_result_taps t JOIN live_results r ON r.id = t.result_id WHERE r.season_id = $1 ORDER BY t.confirmed_at DESC", [fx.seasonId])).rows;
+    const key = crypto.randomUUID();
+    const s1 = await score(as.alex, cast[0], MIN);
+    const s2 = [await score(as.riley, cast[1], 60 * MIN, key), await score(as.riley, cast[1], 60 * MIN, key)];
+    let t = await scored();
+    check(s1.status === 200 && s2.every((x) => x.status === 200) && t.length === 2 && t[0].name === cast[0] && Math.abs(t[1].ago - 3600) < 5, "show: a result scored an hour ago and in only now, twice: once, and it isn't the latest", [s1.text, ...s2.map((x) => x.text), t]);
+    const back = (id, tappedAgo = 0) => as.riley("DELETE", `${base}/results/${id}?couch=${fx.couchId}&sent=1&tapped=${Date.now() - tappedAgo}`);
+    r = await back(key);
+    t = await scored();
+    check(r.status === 200 && t.find((x) => x.name === cast[1]).back, "show: ...taken back by its key", [r.text, t]);
+    const never = crypto.randomUUID();
+    r = await back(never);
+    const after = await score(as.riley, cast[0], 0, never);
+    t = await scored();
+    check(r.status === 200 && after.status === 200 && !t.some((x) => x.user_id === riley && !x.back), "show: ...and one taken back before it ever got here is never scored", [r.text, after.text, t]);
+    await pool.query("INSERT INTO live_results (season_id, episode, couch_id, entry, kind, moment) SELECT $1, 6, $2, 'zt', 'event', 'zt' FROM generate_series(1, 400) g", [fx.seasonId, fx.couchId]);
+    await pool.query("INSERT INTO live_result_taps (result_id, user_id, runtime_ms, mode, confirmed_at) SELECT id, $2, 1, 'live', now() - interval '1 hour' FROM live_results WHERE season_id = $1 AND entry = 'zt'", [fx.seasonId, riley]);
+    r = await score(as.riley, cast[0], 0);
+    check(r.status === 409, "show: four hundred in an episode: a no for good, not one to ask again", `${r.status} ${r.text}`);
+
+    // Alex has signed in on riley's browser since: what she'd tapped isn't his.
+    c = await call();
+    r = await as.alex("POST", `${base}/calls/${c.id}${q}`, { answer: yes, at: c.closes - 5_000 }, { "x-gys-as": riley });
+    check(r.status === 401, "somebody else signed in on that browser since: it isn't theirs to send", r.text);
+    r = await as.alex("POST", `${base}/calls/${c.id}${q}`, { answer: yes, at: c.closes - 5_000 }, { "x-gys-as": fx.users.alex });
+    check(r.status === 200, "...and their own goes as ever", r.text);
   } finally {
+    await pool.query("DELETE FROM live_results WHERE season_id = $1", [fx.seasonId]);
     await pool.query("DELETE FROM show_calls WHERE season_id = $1", [fx.seasonId]);
     await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [fx.seasonId]);
     await fixture.down(pool);
@@ -144,6 +229,13 @@ async function words(srv) {
     const both = await Promise.all([riley("POST", night, body), riley("POST", night, body), riley("POST", night, body)]);
     l = await lines(body.text);
     check(both.every((r) => r.status === 200 && r.json.reaction.id === l[0].id) && l.length === 1, "words: three at once: one line", both.map((r) => r.text).join(" "));
+    const gone = (key) => riley("DELETE", `/api/seasons/${fx.seasonId}/watch/6/${key}?sent=1&tapped=${Date.now()}`);
+    let r = await gone(body.key);
+    check(r.status === 200 && !(await lines(body.text)).length, "words: taken back by its key, not knowing whether it got in: gone", r.text);
+    body = { ...body, text: "ZT never said", key: crypto.randomUUID() };
+    r = await gone(body.key);
+    const late = await riley("POST", night, body);
+    check(r.status === 200 && late.status === 200 && !(await lines(body.text)).length, "words: ...and one that gets here after it was taken back is never said", `${r.text} ${late.text}`);
     check((await riley("POST", night, { ...body, text: "ZT no key", key: undefined })).status === 200 && (await riley("POST", night, { ...body, text: "ZT bad key", key: "x' OR 1=1" })).status === 200, "words: a page with no key, or a made-up one, says it as ever");
 
     await phone(pool, fx.users.alex, "alex");
@@ -214,7 +306,7 @@ async function game(srv) {
     /** The play that shuts `x` reached the server `ago` ms back, and alex's phone had the game live `heard` ms after that (null: never since). */
     const shut = async (x, ago, heard) => {
       to(opensAt(x) + 25_000);
-      (globalThis.gysReaches ??= new Map()).set(w.event, [{ at: Date.now() - ago - 20 * MIN, to: x.at }, { at: Date.now() - ago, to: opensAt(x) + 25_000 }]);
+      (globalThis.gysReaches ??= new Map()).set(w.event, [{ at: Date.now() - ago - 20 * MIN, to: x.at, tape: true }, { at: Date.now() - ago, to: opensAt(x) + 25_000, tape: true }]);
       (globalThis.gysToldLive ??= new Map()).set(`${me}|${w.event}`, heard == null ? Date.now() - ago - 30_000 : Date.now() - ago + heard);
     };
     const calls = plan.filter((x) => opensAt(x) != null);
@@ -225,6 +317,7 @@ async function game(srv) {
     let r = await say(alex, x, yes, 0);
     check(r.status === 200 && (await kept(x))?.late === false, "game: answered at the break: in time", r.text);
     await shut(x, 3 * MIN, 60_000);
+    await pool.query("UPDATE midgame_call_answers SET answered_at = now() - interval '3 minutes 6 seconds' WHERE user_id = $1", [me]);
     r = await say(alex, x, yes, 3 * MIN + 5_000);
     check(r.status === 200 && (await kept(x)).late === false, "game: the same tap again after it's shut, its first answer lost: a yes, and not late", r.text);
     r = await say(alex, x, no, 3 * MIN + 5_000, { moment: x.at + 9500 });
@@ -249,8 +342,12 @@ async function game(srv) {
     await shut(x, 6 * MIN, null);
     r = await say(alex, x, v(x)[0], 6 * MIN + 5_000);
     check(r.status === 409 && /Too long ago/.test(r.json.error), "game: six minutes after: too long ago", r.text);
+    await shut(x, 6 * MIN, null);
     r = await say(riley, x, v(x)[0], 0, { live: undefined, tapped: undefined });
-    check(r.status === 200, "game: riley, 20 minutes behind and never told: theirs to answer, as ever", r.text);
+    check(r.status === 409, "game: riley says they're behind, with no clock of their own on the game: judged as live, and it's long shut", r.text);
+    const place = await riley("POST", "/api/sports/places", { game: w.event, league: w.league, place: { wall: Date.now(), moment: x.at + 9_000, words: "Q1", mode: "synced", running: false }, clock: { mode: "synced", at: x.at + 9_000, wall: Date.now(), running: false } });
+    r = await say(riley, x, v(x)[0], 0, { live: undefined, tapped: undefined });
+    check(place.status === 200 && r.status === 200, "game: riley, really behind by the clock they've kept, and never told: theirs to answer, as ever", `${place.text} ${r.text}`);
     // A phone whose clock is wrong says a wrong moment, live: the call's shut by the server's.
     x = calls[3];
     await shut(x, 10_000, null);
@@ -281,6 +378,7 @@ async function game(srv) {
       await shut(x, 3 * MIN, null);
       r = await answer({ live: true, tapped: Date.now() - 3 * MIN - 5_000 });
       check(r.status === 200 && (await said()) === 1, "person's: tapped in time, off the line as it shut: it counts", r.text);
+      check(r.json.questions?.[0]?.people?.some((p) => p.you && p.late === true), "person's: ...and it says it came late", r.text);
       await shut(x, 3 * MIN, 60_000);
       r = await answer({ live: true, tapped: Date.now() - 3 * MIN - 5_000 });
       check(r.status === 200, "person's: the same again, its first answer lost: a yes", r.text);

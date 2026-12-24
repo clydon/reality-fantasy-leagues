@@ -2007,12 +2007,14 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
 - **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
   on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
-- **723 to 726. A tap made with no signal**: built on `lost-signal` ([PLAN-lost-signal.md](PLAN-lost-signal.md), "Built"), not for release until the ten holes an outsider found are mended (2026-12-24). What's left of it besides:
+- **723 to 726. A tap made with no signal**: built on `lost-signal` ([PLAN-lost-signal.md](PLAN-lost-signal.md), "Built" and "Ten holes"), for release once the outsider has read what changed (2026-12-24). What's left of it besides:
   - **725** A pick before an episode's lock, tapped in time and sent late: it would be fair, and it reaches past the watch along (the plan, "A pick before an episode's lock"). Written down, not built. [M]
   - A result scored with no signal isn't in Tonight's list until it's in: only its toast says so. [S]
-  - Your place in a game (`sports/place.ts`) is still sent at its next change, not kept. [S]
-  - Noticed, and there before: **a show's call opens again to somebody who sets their clock back to before it closed**, knowing how it went. A game keeps how far live had told them (`places.ts` seenTo); a show's
-    clock keeps only where it is. `watch_sessions` would need the furthest it's been, and `actOnCall` (show-calls.ts) to hold an answer to it. Points among friends. [S · a migration]
+  - **724** **Before rooms of strangers** (what an outsider found that a couch of friends can live with, 2026-12-24): before any public room opens, [M · with the rooms, 722]
+    - the phone writes a football question and its odds (`makeOf`, midgame.ts): "At least 1 point by the end of the game" at 33% was taken four times of four. The server should ask only what `promptsOf` would.
+    - while ESPN refuses the server no call ever closes (`hadAt` knows nothing), so nothing's late and nothing's refused.
+    - only answers given live should count in a public room: late ones, and ones by somebody's word that they're behind, are for people who know each other.
+    - the app's clock set ten minutes behind with the television on: own pace, and known. A clock of one's own still gives any moment, by hand.
 - **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
 - **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
 - **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"

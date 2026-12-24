@@ -71,6 +71,8 @@ function phone(store = { kept: {} }, account = "ann") {
 }
 const tap = (x, more = {}) => ({ kind: "call", url: `/api/${x}`, body: { answer: x }, ...more });
 const urls = (p) => p.sent.map((s) => s.url.slice(5));
+/** What was asked, but for when it was tapped. */
+const asked = (p) => p.sent.map((s) => `${s.method} ${s.url.split("?")[0]}`);
 
 test("with a signal: sent once, nothing shows, and it's told what came back", async () => {
   const p = phone();
@@ -218,15 +220,15 @@ test("the server broken on one doesn't hold up the rest for ever", async () => {
   assert.equal(urls(p).at(-1), "b");
 });
 
-test("a second answer to the same thing takes the first one's place while it's here", async () => {
+test("the same square ticked again takes the first one's place while it's here", async () => {
   const p = phone();
   p.online = false;
   p.box.noSignal();
   p.net.answer = () => ({ status: 0 });
-  const one = p.box.put(tap("a", { slot: "call:1", first: { url: "/api/join", body: {} } }));
+  const one = p.box.put(tap("a", { kind: "bingo", slot: "bingo:1", first: { url: "/api/join", body: {} } }));
   await p.pass(100);
   p.box.put(tap("b"));
-  p.box.put(tap("a", { slot: "call:1", body: { answer: "other" } }));
+  p.box.put(tap("a", { kind: "bingo", slot: "bingo:1", body: { answer: "other" } }));
   await assert.rejects(one.done);
   assert.equal(p.box.state().waiting.length, 2);
   await calm();
@@ -234,19 +236,89 @@ test("a second answer to the same thing takes the first one's place while it's h
   p.net.answer = () => ({ status: 200 });
   p.box.back();
   await calm();
-  assert.deepEqual(urls(p), ["join", "a", "b"], "in the first one's place, and still in the call first");
+  assert.deepEqual(urls(p), ["join", "a", "b"], "in the first one's place, and what it needed is still asked first");
   assert.equal(p.sent[1].body.answer, "other");
 });
 
 test("changed while the first was on its way: only the last is sent again", async () => {
   const p = phone();
   p.net.answer = (url, body, n) => (n === 1 ? null : { status: 200 });
-  p.box.put(tap("a", { slot: "call:1" }));
+  p.box.put(tap("a", { kind: "bingo", slot: "bingo:1" }));
   await p.pass(2_000);
-  p.box.put(tap("a", { slot: "call:1", body: { answer: "other" } }));
+  p.box.put(tap("a", { kind: "bingo", slot: "bingo:1", body: { answer: "other" } }));
   await p.pass(TRY_MS);
   assert.deepEqual(p.sent.map((s) => s.body.answer), ["a", "other"]);
   assert.equal(p.store.kept.ann, undefined);
+});
+
+test("two answers to one call both go, in order, each with its own tap; a no to the second says the first stands", async () => {
+  const p = phone();
+  p.box.answered(START);
+  p.online = false;
+  p.box.noSignal();
+  p.net.answer = () => ({ status: 0 });
+  const one = p.box.put(tap("a", { slot: "call:1", body: { answer: "Yes" }, note: { value: "Yes" } }));
+  await p.pass(20_000);
+  const two = p.box.put(tap("a", { slot: "call:1", body: { answer: null }, note: { value: null } }));
+  await calm();
+  p.sent.length = 0;
+  p.net.answer = (url, body) => (body.answer === "Yes" ? { status: 200 } : { status: 409, body: { error: "It had closed by then" } });
+  p.box.back();
+  await calm();
+  await one.done;
+  await assert.rejects(two.done, (e) => e.stands === true);
+  assert.deepEqual(p.sent.map((s) => [s.body.answer, s.body.tapped]), [["Yes", START], [null, START + 20_000]]);
+  // The first a no as well: there's nothing of theirs in.
+  p.net.answer = () => ({ status: 409, body: { error: "It had closed by then" } });
+  const again = ["Yes", "No"].map((x) => p.box.put(tap("b", { slot: "call:2", body: { answer: x }, note: { value: x } })));
+  for (const x of again) await assert.rejects(x.done, (e) => !e.stands);
+});
+
+test("sent a moment after the thumb came down: it says when that was", async () => {
+  const p = phone();
+  p.box.answered(START);
+  await p.pass(5_000);
+  await p.box.put(tap("a", { ago: 3_000 })).done;
+  assert.equal(p.sent[0].body.tapped, START + 2_000);
+  assert.equal(p.sent[0].body.ago, undefined);
+});
+
+test("taken back when it may have got in: it's never tried again, and it's taken back by its key", async () => {
+  const p = phone();
+  p.box.answered(START);
+  const line = (x) => tap(x, { kind: "say", undo: `/api/${x}/:key` });
+  p.net.answer = () => null;
+  const a = p.box.put(line("a"));
+  await p.pass(3_000);
+  assert.equal(p.box.takeOut(a.key), true, "on its way");
+  await assert.rejects(a.done);
+  p.net.answer = () => ({ status: 200 });
+  await p.pass(TRY_MS);
+  assert.deepEqual(asked(p), ["POST /api/a", `DELETE /api/a/${a.key}`]);
+  assert.equal(p.sent[1].url.split("?")[1], `tapped=${START + 3_000}`, "and says when");
+  assert.equal(p.store.kept.ann, undefined);
+  // Its first try got in after all, and it's still taken back; the app closed meanwhile.
+  p.net.answer = () => ({ status: 0 });
+  const b = p.box.put(line("b"));
+  await p.pass(3_000);
+  assert.equal(p.box.takeOut(b.key), true, "tried");
+  const again = phone(p.store);
+  again.box.now();
+  await calm();
+  assert.deepEqual(asked(again), [`DELETE /api/b/${b.key}`]);
+});
+
+test("as the page closes: ten at most, answers first", async () => {
+  const p = phone();
+  p.box.noSignal();
+  p.net.answer = () => ({ status: 0 });
+  for (let i = 0; i < 20; i++) p.box.put(tap(`say${i}`, { kind: "say" }));
+  p.box.put(tap("mine"));
+  await calm();
+  p.sent.length = 0;
+  p.box.leaving();
+  assert.equal(p.sent.length, 10);
+  assert.equal(urls(p)[0], "mine");
 });
 
 test("the signal's back while a try from before it is still hanging: the next is at once", async () => {

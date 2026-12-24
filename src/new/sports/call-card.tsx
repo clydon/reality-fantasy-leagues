@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { winBack } from "@/lib/late-words";
+import { cameLate, winBack } from "@/lib/late-words";
+import type { Refused } from "@/lib/outbox";
 import { answersApi, sportsApi, useCouchGames, useGamesQuestions } from "../data";
 import { orWaiting, takenOut, useOutbox } from "../outbox";
 import { Avatar } from "../ui/bars";
@@ -88,7 +89,7 @@ export function CallCard(p: {
   // The chat's line opened in place (a call with no card in the strip).
   const [expanded, setExpanded] = useState(false);
   const saidMine = typeof view?.mine === "string" ? view.mine : null;
-  const kept = useOutbox().waiting.find((e) => e.slot === `call:${p.leagueId}`);
+  const kept = useOutbox().waiting.findLast((e) => e.slot === `call:${p.leagueId}`);
   const mine = pending !== undefined ? pending : kept ? (kept.note.value as string) : saidMine;
   const open = !closedNow && (!view || view.status === "open");
   // Behind live on your own clock (BACKLOG 308): what happened waits until you're past the play that decided it.
@@ -116,12 +117,12 @@ export function CallCard(p: {
     const again = () => Promise.all([games.refetch(), q.refetch()]);
     try {
       const episode = q.data?.episode ?? c.span?.from ?? c.start ?? null;
-      const out = answersApi.call(p.couchId, c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined, !playing);
+      const out = answersApi.call(p.couchId, c.seasonId, p.leagueId, episode, { [view?.id ?? "call"]: next }, p.at ?? undefined, !playing, { event: c.call?.event, had: !!saidMine });
       // No signal: it stands as yours, "Waiting to send" under it, and goes by itself.
       if ((await orWaiting(out)) === "waiting") {
         out.done.then(again, (e: Error) => {
           if (takenOut(e)) return;
-          toast.quiet(winBack(e.message, true, null));
+          toast.quiet(winBack(e.message, true, null, (e as Refused).stands));
           return again();
         });
         return;
@@ -181,6 +182,8 @@ export function CallCard(p: {
     onState?.(leagueId, state);
   }, [state, onState, leagueId]);
 
+  /** Whose came once the signal was back, once everybody's are shown. */
+  const lateOnes = open ? null : cameLate(view?.people ?? []);
   const foot = right
     ? right.length
       ? `${cameTo}${labelOf(right[0])}${mine ? (right.includes(mine) ? " · You called it, +1" : ` · You had ${labelOf(mine)}`) : ""}`
@@ -324,6 +327,7 @@ export function CallCard(p: {
         ) : (
           <p data-call-foot aria-live="polite" className={`${p.strip ? "mt-auto pt-2.5" : "mt-2"} text-detail ${right && mine && right.includes(mine) ? "font-bold text-good" : "text-muted-foreground"}`}>
             {foot}
+            {lateOnes && <span data-call-late className="font-normal text-muted-foreground"> · {lateOnes}</span>}
           </p>
         )}
       </div>

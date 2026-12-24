@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Outbox, TakenOut, type Errand, type Heard, type NewErrand, type OutboxState, type Told } from "@/lib/outbox";
+import { Outbox, TakenOut, unheard, type Errand, type Heard, type NewErrand, type OutboxState, type Told } from "@/lib/outbox";
 import { steady } from "@/lib/steady";
 import { winBack } from "@/lib/late-words";
 import { toast } from "./ui/toast";
@@ -18,14 +18,17 @@ let stop: () => void = () => {};
 const looks = new Set<() => void>();
 const ears = new Set<(t: Told) => void>();
 
+/** Whose it is, said with it: another account signed in on this browser since, in another tab, isn't who tapped it (auth-helpers.ts: a 401). */
+const as = (who: string) => ({ "x-gys-as": who });
+
 /** Our server's answer, or nothing: a hotel's sign-in page answers everything with a page of its own, which isn't one. */
-async function trying(url: string, method: "POST" | "DELETE", body: Record<string, unknown> | null, ms: number): Promise<Heard> {
+async function trying(who: string, url: string, method: "POST" | "DELETE", body: Record<string, unknown> | null, ms: number): Promise<Heard> {
   const nothing: Heard = { status: 0, body: {}, date: null };
   const c = new AbortController();
   const t = setTimeout(() => c.abort(), ms);
   try {
     // keepalive: a page that goes meanwhile doesn't take it along.
-    const res = await fetch(url, { method, signal: c.signal, keepalive: true, ...(body ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+    const res = await fetch(url, { method, signal: c.signal, keepalive: true, headers: { ...as(who), ...(body ? { "content-type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const said = (await res.json().catch(() => null)) as Heard["body"] | null;
     if (res.redirected || (!said && res.status !== 204 && res.status < 500)) return nothing;
     return { status: res.status, body: said ?? {}, date: dateOf(res) };
@@ -64,7 +67,7 @@ function start(who: string) {
         off = true;
       }
     },
-    send: trying,
+    send: (url, method, body, ms) => trying(who, url, method, body, ms),
     steady,
     later: (run, ms) => {
       const t = setTimeout(run, ms);
@@ -124,10 +127,13 @@ export const outbox = {
   leaving: () => box?.leaving(),
 };
 
-/** fetch for the app's own reads and writes: it's how a signal's known, and in a watch along nothing's read before what's been tapped is said. */
-export async function ask(path: string, init?: RequestInit): Promise<Response> {
-  const mine = WATCHING.test(path);
+/** fetch for the app's own reads and writes: it's how a signal's known, and in a watch along nothing's read before what's been tapped is said,
+ *  nor is the phone heard from while an answer to a call is still to send (unheard). */
+export async function ask(url: string, init?: RequestInit): Promise<Response> {
+  const mine = WATCHING.test(url);
   if (mine && box) await box.saidFirst(CALLS);
+  const path = mine && box?.waits(CALLS) ? unheard(url, init?.method) : url;
+  if (path === null) throw new Error(NO_SIGNAL);
   const heard = mine ? box?.asked() : undefined;
   try {
     const res = await fetch(path, mine && !init?.signal && typeof AbortSignal.timeout === "function" ? { ...init, signal: AbortSignal.timeout(path.includes("/together") ? SHARED_MS : READ_MS) } : init);
@@ -182,4 +188,4 @@ export function OutboxHost({ who }: { who: string }) {
   }, [client]);
   return null;
 }
-const refusalOf = (e: Errand, why: string | null) => (e.kind === "mid" || e.kind === "call" ? winBack(why, true, (e.note.bet as number | null) ?? null) : why || "Something you tapped didn't go through");
+const refusalOf = (e: Errand, why: string | null) => (e.kind === "mid" || e.kind === "call" ? winBack(why, true, (e.note.bet as number | null) ?? null, e.stands) : why || "Something you tapped didn't go through");

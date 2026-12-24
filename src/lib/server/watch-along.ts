@@ -26,7 +26,7 @@ import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } fro
 import { lookAgain, type HeldBy } from "@/lib/game/said";
 import { firstAfter, roomVersion, signTicket, type NightNext, type NightStart } from "./night";
 import { inNight, nightHeld, nightLines, type NightRow } from "./said";
-import { sayOnce } from "./said-once";
+import { sayOnce, takeBackSent } from "./said-once";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -691,10 +691,14 @@ export async function couchOnNow(user: SessionUser, couchId: string, now = new D
   };
 }
 
-/** Take back something you said at a moment. */
-export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string): Promise<{ ok: true }> {
+/** Take back something you said at a moment. `sent`: by the key it was sent under, which may never have got here (said-once.ts). */
+export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string, sent = false): Promise<{ ok: true }> {
   const n = episodeNumber(nIn);
   if (!isUuid(seasonId) || !isUuid(reactionId)) throw new HttpError(404, "Not found");
+  if (sent) {
+    await takeBackSent(user.id, reactionId, (db, line) => db.query("DELETE FROM chat_messages WHERE id = $1 AND user_id = $2", [line, user.id]));
+    return { ok: true };
+  }
   // Where it was kept before 0510 too: that's copied over once the new code is live, and would bring back one taken back in between.
   const { rowCount } = await pool.query(
     `WITH was AS (DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2)

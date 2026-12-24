@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { cameIn, closedOn, tapOf, lateWords, LATE_MS, LATE_MOST } = jiti("../src/lib/sports/late.ts");
-const { winBack } = jiti("../src/lib/late-words.ts");
+const { winBack, cameLate } = jiti("../src/lib/late-words.ts");
 const { cases } = require("./fixtures/late-cases.json");
 
 const AT = 1_800_000_000_000;
@@ -44,6 +44,7 @@ test("why it doesn't count", () => {
   assert.equal(winBack(lateWords("closed"), true, 20), "It had closed by then. Your 20 is back");
   assert.equal(winBack("Too late: it's under way", false, 20), "Too late: it's under way");
   assert.equal(winBack(lateWords("lots"), true, null), "It had closed by then");
+  assert.equal(winBack(lateWords("closed"), true, 20, true), "It had closed by then. Your first answer counts", "changed too late: their points are still on the first");
 });
 
 test("somebody trying it: a tap from the future, a clock set back, a page that says nothing", () => {
@@ -64,4 +65,12 @@ test("a show's call closes as their own clock gets there", () => {
   assert.equal(closedOn({ ...clock, at: 50 * 60_000 }, 42 * 60_000), AT, "jumped past it: closed then");
   assert.equal(closedOn({ at: 50 * 60_000, since: null, changed: s(9) }, 42 * 60_000), s(9));
   assert.equal(closedOn(null, 42 * 60_000), null);
+});
+
+test("whose came late, beside the name", () => {
+  const a = (name, more) => ({ name, ...more });
+  assert.equal(cameLate([a("Riley"), a("Sam")]), null);
+  assert.equal(cameLate([a("Riley", { late: true }), a("Sam"), a("Alex", { late: true, you: true })]), "Riley, late");
+  assert.equal(cameLate(["Riley", "Sam"].map((x) => a(x, { late: true }))), "Riley and Sam, late");
+  assert.equal(cameLate(["Riley", "Sam", "Jo"].map((x) => a(x, { late: true }))), "3 late");
 });

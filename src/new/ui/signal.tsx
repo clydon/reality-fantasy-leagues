@@ -22,7 +22,8 @@ export function useSignalLine(missed?: (from: number, to: number) => number): st
     const t = window.setTimeout(() => setOver(at), Math.max(0, at + BACK_MS - steady()));
     return () => window.clearTimeout(t);
   }, [at]);
-  const n = waiting.length;
+  // (A call answered twice is one thing waiting.)
+  const n = new Set(waiting.map((e) => e.slot ?? e.key)).size;
   if (lost) return n ? `No signal. ${n} waiting to send` : "No signal. Taps still count";
   if (n) return `${n} waiting to send`;
   if (!Number.isFinite(at) || at === over) return null;

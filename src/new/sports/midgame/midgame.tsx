@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { someNamed } from "@/lib/game/people-named";
 import { ChevronRight } from "lucide-react";
+import { cameLate } from "@/lib/late-words";
 import { TAP, tableOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import { countOf, resultOf } from "@/lib/sports/call-view";
 import { Avatar } from "../../ui/bars";
@@ -240,6 +241,7 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
           </span>
           <small className="type-small truncate text-muted-foreground">
             {someNamed(had.map((x) => x.name))} called it{r.right ? " too" : ""}
+            {cameLate(had) && ` · ${cameLate(had)}`}
           </small>
         </span>
       )}
@@ -521,7 +523,7 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const over = phase === "kept" ? KEPT : phase === "mine" ? (bets ? "Or tap the other one" : "Tap the other one to change it") : phase === "ask" && out ? out : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : lead.replace(", both teams together", "");
   const alone = (named && !item.by && phase !== "ask") || (bets && phase === "said" && others.length > 0);
   /** Two of them, each with their answer, where that fits whole; else how many on each. */
-  const told = others.map((x) => `${x.name}: ${labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}`);
+  const told = others.map((x) => `${x.name}${x.late ? ", late" : ""}: ${labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}`);
   const crowd = others.length > 2 || (bets && told.some((x) => x.length > 17));
   return (
     <>

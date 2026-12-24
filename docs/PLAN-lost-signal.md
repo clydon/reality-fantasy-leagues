@@ -1,7 +1,7 @@
 # Plan: a tap made with no signal
 
-> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and not for release yet.** All four slices, seen in a browser with the signal cut. An outsider then read it for ways to cheat and for honest answers it
-> refuses: ten holes, being mended next (the worst: where requests hang instead of failing, the phone's own heartbeat gets in before the answer, and it's refused). "Built" says where it differs from what's below. BACKLOG 723 to 726.
+> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and the ten holes an outsider found in it mended the same day ("Ten holes").** The same outsider reads what changed
+> before it's released. "Built" and "Ten holes" say where it differs from what's below. BACKLOG 723 to 726.
 
 **The user, 2026-12-23:** *"For the watch along games. There might be a moment where the user's device gets disconnected from the Internet (dead zone on a train,
 wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their experience."*
@@ -74,7 +74,7 @@ One file, `src/new/outbox.ts`, used by both watch alongs.
   A 401: kept until the same person's signed in.
 - **What's waiting goes before anything's read.** While an answer to a call waits, the watch along's reads wait for that try, so a phone never hears what happened before saying what it
   tapped. This is what lets the server judge by silence, below.
-- **What hasn't left the phone is changed on the phone.** Undo takes it out of the queue. A second answer to the same call takes the first one's place. A Score it that replaces one still waiting
+- **What hasn't left the phone is changed on the phone.** Undo takes it out of the queue. A second answer to the same call goes as well, each judged by its own tap ("Ten holes", 4). A Score it that replaces one still waiting
   edits that one.
 - **Closed and opened again:** it sends as the app opens, on any page, not only in the watch along. As the page goes it tries once more (`keepalive`, as a call's answer does now).
 - **Two tabs** take turns (`navigator.locks`); where a browser hasn't got that, the keys see to it.
@@ -290,6 +290,32 @@ Each can go out alone, in this order.
 - **"That's a lot for one episode" is a no** (409). As a 429 it would have been tried again all day, and held up everything behind it. For the same reason a 500 is given up after six tries.
 - **A sign-in page that answers for our server** (a hotel's wifi) isn't an answer: only our own JSON is.
 - **A tick, a call and a line of bingo** go through the queue. **A pause for everyone** with no signal pauses this phone and says so.
+
+## Ten holes
+
+Read on 2026-12-24 by somebody who hadn't written it, trying to beat it. Each has a test that failed first: `tests/late-holes.test.js`, `tests/late-midgame.test.js` (the server's own `answerMidgame`), `tests/outbox.test.js`,
+`check-late-answers.js` (the real routes) and `check-lost-signal.js` 10 to 13 (requests that hang, as they do in a tunnel, beside a signal that's cut).
+
+| | What was wrong | Now |
+| --- | --- | --- |
+| 1 | Where requests hang, the phone's own heartbeat landed before its answer, and the answer was refused: 25 of 40 dead zones | While an answer waits, a read goes without its heartbeat (`unheard`, `src/lib/outbox.ts`), and the clock kept for the couch waits its turn. Nor is there one while a pause is still to send: it would say the clock had run on |
+| 2 | "I'm behind" took every limit off a football call | Behind is having a clock of your own kept on the game (`places.ts` `momentsOn`). Anybody else is judged as live. A place that didn't get through goes ahead of the answer it's for (`placeFirst`, `sports/place.ts`) |
+| 3 | A tap after the play was in time for half a minute, and with nobody else reading the game, for three | The tap's time is looked at first. How far the game's got is noted as any phone's read of it passes, off the answer already parsed there (`reachOf`), and a play first read after a gap is taken to have come within a minute of happening (`hadBy`) |
+| 4 | A second tap after the close wiped out the answer given in time | Both go, each by its own tap. A no to the second says "Your first answer counts". And a show's card closes as your own clock gets there, signal or not |
+| 5 | Paused with no signal, a call still open there was refused | The answer says the clock was stopped, and that's believed: always as a late one, one of the eight, five minutes from the tap, and not from somebody heard from since |
+| 6 | "Taken back" was said and the line went anyway | It's taken back by the key it was sent under (`?sent=1`), so it works before it's in, after, and with the app closed between. One that gets here after it was taken back is never said. A result scored too |
+| 7 | "What happened" from an hour ago became the couch's last word | It counts from the tap, never later than now, and only over something older; Score it, a confirm and a take-back the same |
+| 8 | The late mark went once a call was decided, and a person's football call never had one | "Riley, late" after the line under a call, closed and decided; "1 late" beside their right calls in the night's table, which everybody sees; `game_answers.late_at` |
+| 9 | Any pause, or a clock set back, opened a call that had closed | How far somebody's clock had been when a phone of theirs was last heard from is kept (`far_ms`, `far_at`, 0508), and the card says closed as well. The eight are counted under a lock |
+| 10 | Two phones, two accounts, four hundred results, sixty sends as a page closes | The newer of two answers stands, by when each was tapped (`older`); a tap says whose it is (`x-gys-as`, a 401 for anybody else); 409; ten, answers first |
+
+**Different from what was asked for, and why:**
+
+- **3:** with the phones' reads noted, one phone alone in airplane mode still had three minutes, since nobody's reading while it's away. So a play that's first read after half a minute of nobody looking is
+  taken as a minute old at most. What's left is that minute: television is ahead of ESPN, for a phone with a signal too.
+- **5:** believed, but never unmarked: it's the one thing the server can't check.
+- **6:** by key rather than by waiting for the first try's answer, which a closed page would never hear.
+- **9:** only from a phone that's been heard from. The server's own reckoning of a clock with no signal would have shut calls on somebody who'd paused.
 
 ## To settle
 
