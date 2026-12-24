@@ -12,8 +12,10 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { JoinButton, JoinGameSheet } from "../couch/join-game";
 import { DuePlate } from "../couch/us/due-plate";
 import { HowWereDoing } from "../couch/us/how-were-doing";
+import { Seat } from "../couch/us/seat";
 import { WhatsOn, type OnLine } from "../couch/us/whats-on";
 import { useNav } from "../nav";
+import { paths } from "../routes";
 import { gameName, showGames, useHeldGames } from "../sports/held";
 import { PICKS_KEYS, PicksLine, YourPicksPage } from "../sports/results";
 import { useNow } from "../sports/scores";
@@ -25,7 +27,6 @@ import { usePicksDoor } from "../sports/us/picks-door";
 import { SeasonPage } from "../sports/us/season";
 import { StartHere, type StartAt } from "../sports/us/start-here";
 import { WEEK_KEYS, WeekPage } from "../sports/us/week";
-import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { CouchLine } from "./team-page";
@@ -149,6 +150,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
  *  that week's games. `before`: the last week one of our other games ended in, where nobody's picked a winner yet. */
 function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, onSeason }: { t: CouchTable; league: string; couch: Couch; meId: string; plays: boolean; off: boolean; before: string | null; onPerson: (id: string, round: string | null) => void; onWeek: (round: string) => void; onSeason: () => void }) {
   const s = saidTable(t);
+  const nav = useNav();
   const held = useHeldGames(league);
   const [asking, setAsking] = useState(false);
   if (!s.cols.length)
@@ -157,7 +159,7 @@ function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, o
         <h2 className="type-section">How we’re doing</h2>
         <div className="mt-4 rounded-[4px] bg-card">
           <div className="flex min-h-[66px] items-center gap-3 py-2.5 pl-3.5 pr-2.5">
-            <Avatar id={meId} name="You" size={38} />
+            <Seat id={meId} name="You" you size={36} />
             <span className="min-w-0 flex-1 text-body font-semibold">Nobody’s picked yet</span>
             {couch.members.length < 2 && (
               <Btn className="h-11 flex-none px-3.5" data-ask-a-friend onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })}>
@@ -165,12 +167,9 @@ function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, o
               </Btn>
             )}
           </div>
-          {before && (
-            <button type="button" data-doing-door="before" onClick={() => onWeek(before)} className="nd-press flex min-h-12 w-full items-center justify-between gap-2 border-t border-border px-3.5 text-left text-row font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
-              What we’ve played
-              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-            </button>
-          )}
+          {/* A league with a game most nights asks nobody for a night of it: where a pick is a tap, said once. */}
+          {t.unit === "night" && <Door id="schedule" words="Tap who wins on Schedule" onOpen={() => nav.push(paths.league(league))} />}
+          {before && <Door id="before" words="What we’ve played" onOpen={() => onWeek(before)} />}
         </div>
       </section>
     );
@@ -197,6 +196,12 @@ function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, o
   );
 }
 
+const Door = ({ id, words, onOpen }: { id: string; words: string; onOpen: () => void }) => (
+  <button type="button" data-doing-door={id} onClick={onOpen} className="nd-press flex min-h-12 w-full items-center justify-between gap-2 border-t border-border px-3.5 text-left text-row font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+    {words}
+    <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+  </button>
+);
 const WAIT = "animate-pulse rounded-[4px] bg-card motion-reduce:animate-none";
 const PlateWaits = () => <div aria-hidden className={`mt-3 h-[120px] ${WAIT}`} />;
 const TableWaits = () => (

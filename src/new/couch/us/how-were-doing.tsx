@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Eye } from "lucide-react";
-import { Avatar } from "../../ui/bars";
+import { Seat } from "./seat";
 
 // How we're doing: a line a person, and their numbers (docs/design-round/league-games-spec.md, 3 and 5). It knows nothing of what's counted: a league's
 // Games tab hands it picks that came right ("9 of 15"), a show's what its games count. Whoever draws it says the words, the order and where a tap goes.
@@ -105,7 +105,7 @@ export function HowWereDoing({ title = "How we’re doing", aside, what, cols, p
         {few.map((p) => {
           const who = (
             <>
-              <Avatar id={p.id} name={p.name} size={36} />
+              <Seat id={p.id} name={p.name} you={p.you} size={36} />
               <span className="min-w-0">
                 <span data-doing-name className={`block truncate text-body ${p.you ? "font-extrabold" : "font-semibold"}`}>
                   {p.name}

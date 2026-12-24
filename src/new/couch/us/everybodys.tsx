@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { Avatar } from "../../ui/bars";
 import { HeldCount, type DoingCell } from "./how-were-doing";
+import { Seat } from "./seat";
 
 // Everybody's, on one sheet (docs/design-round/league-games-spec.md, 5, "One sheet"): each of you over a column of your own, you first, and a line for
 // each thing you all said something about. It's handed its lines whole; the name on a line keeps its room and the columns share what's left, and past
@@ -38,7 +38,7 @@ function Head({ h, mark }: { h: SheetHead; mark: boolean }) {
   const c = h.count;
   const inside = (
     <>
-      <Avatar id={h.id} name={h.name} size={34} />
+      <Seat id={h.id} name={h.name} you={h.you} size={34} />
       <span className={`mt-1.5 flex max-w-full items-center text-detail ${h.you ? "font-extrabold" : "font-semibold"}`}>
         <span className="truncate">{h.name}</span>
         {mark && h.onOpen && <ChevronRight className="-mr-1 size-3.5 flex-none text-muted-foreground @max-[340px]:hidden" aria-hidden />}

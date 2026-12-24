@@ -6,7 +6,7 @@
 const CROWD = ["Mo", "Lena", "Theo", "Ines", "Kit", "Bea", "Omar", "Jo", "Nell"];
 
 module.exports = (t) => {
-  const { W, NFL, PASS, BASE, arg, api, pool, rows, ok, none, as, tab, ready, back, words, table, lines, cut, shot, whole, id, offCouch, NIGHT, PAIR, WEEK, settle, openFriend, openWeek, names, start } = t;
+  const { W, NFL, PASS, BASE, arg, api, pool, rows, ok, none, as, tab, ready, back, words, table, lines, cut, shot, whole, id, newcomer, NIGHT, PAIR, WEEK, settle, openFriend, openWeek, names, start } = t;
 
   async function watcher() {
     const [{ page, close }, riley] = [await as("casey"), await id("riley")];
@@ -19,9 +19,11 @@ module.exports = (t) => {
     await close();
   }
 
-  const alone = async () => offCouch(await id("jordan"), aloneOn);
-  async function aloneOn() {
-    const { page, close } = await as("jordan");
+  const alone = () => newcomer("alone", "Kit", aloneOn);
+  async function aloneOn(user) {
+    const me = await api({ user, pass: PASS, keep: true });
+    await me.call("POST", "/api/sports/follow", { league: NFL, team: "17", follow: true });
+    const { page, close } = await as("somebody alone", { user });
     await tab(page);
     ok((await page.getAttribute("[data-league-games-tab]", "data-couch")) === "no" && !(await page.locator("[data-doing]").count()) && (await page.locator("[data-couch-line]").count()) === 1, "on no couch: your own games, and the way to a couch");
     none(await cut(page), "alone: nothing cut");
@@ -30,26 +32,20 @@ module.exports = (t) => {
     await close();
   }
 
-  const nobody = async () => offCouch(await id("sam"), nobodyOn);
-  async function nobodyOn() {
-    const sam = await id("sam");
-    const me = await api({ user: "zt_nd_sam", pass: PASS, keep: true });
-    const made = await me.call("POST", "/api/couches", { name: "ZT One" });
-    await me.call("POST", "/api/sports/follow", { league: NFL, follow: true });
-    try {
-      const { page, close } = await as("sam");
-      await tab(page);
-      ok(/Nobody’s picked yet/.test(await words(page, "[data-nobody-yet]")) && /16 winners to pick/.test(await words(page, "[data-due-plate]")), "nobody's picked yet, and the sixteen are there with nobody starting them", `${await words(page, "[data-nobody-yet]")} / ${await words(page, "[data-due-plate]")}`);
-      none(await cut(page), "a couch of one: nothing cut");
-      await whole(page, "nobody-1-tab");
-      await page.click("[data-ask-a-friend]");
-      await page.waitForTimeout(1200);
-      await shot(page, "nobody-2-ask");
-      await close();
-    } finally {
-      await pool.query("DELETE FROM couches WHERE id = $1", [made.body.id]);
-      await pool.query("DELETE FROM league_follows WHERE user_id = $1", [sam]);
-    }
+  const nobody = () => newcomer("one", "Kit", nobodyOn);
+  async function nobodyOn(user) {
+    const me = await api({ user, pass: PASS, keep: true });
+    await me.call("POST", "/api/couches", { name: "ZT One" });
+    await me.call("POST", "/api/sports/follow", { league: NFL, team: "17", follow: true });
+    const { page, close } = await as("a couch of one", { user });
+    await tab(page);
+    ok(/Nobody’s picked yet/.test(await words(page, "[data-nobody-yet]")) && /16 winners to pick/.test(await words(page, "[data-due-plate]")), "nobody's picked yet, and the sixteen are there with nobody starting them", `${await words(page, "[data-nobody-yet]")} / ${await words(page, "[data-due-plate]")}`);
+    none(await cut(page), "a couch of one: nothing cut");
+    await whole(page, "nobody-1-tab");
+    await page.click("[data-ask-a-friend]");
+    await page.waitForTimeout(1200);
+    await shot(page, "nobody-2-ask");
+    await close();
   }
 
   /** Nine more with picks of their own in riley's sheet of Week 15: most of hers, some the other way. */
@@ -186,8 +182,8 @@ module.exports = (t) => {
 
   return {
     watcher: { at: NIGHT, what: "casey, who doesn't play", go: watcher },
-    alone: { at: NIGHT, what: "jordan, on no couch", go: alone },
-    nobody: { at: NIGHT, what: "sam, a couch of one that's never picked", go: nobody },
+    alone: { at: NIGHT, what: "somebody new, on no couch", go: alone },
+    nobody: { at: NIGHT, what: "somebody new, a couch of one that's never picked", go: nobody },
     big: { at: NIGHT, what: "eleven who pick", go: big },
     asks: { at: W ? NIGHT : null, what: "what the tab asks the server for as it opens", go: asks },
     leagues: { at: null, what: "each of somebody's leagues", go: leagues },

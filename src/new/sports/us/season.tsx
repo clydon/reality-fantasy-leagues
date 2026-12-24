@@ -8,7 +8,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useCouchSeason } from "../../data";
 import { AddedUp, HowOften, WonEach, type OftenLine } from "../../couch/us/season";
-import { Avatar } from "../../ui/bars";
+import { Seat } from "../../couch/us/seat";
 import { PushedPage } from "../../ui/page";
 import type { CouchTable, SplitKey, TablePerson } from "@/lib/sports/couch-picks";
 import { raceOf, seasonOrder, wonEach } from "@/lib/sports/us";
@@ -57,7 +57,7 @@ function Body({ league, couchId, t, onPerson, onWeek, onMine }: { league: string
             const on = beside.includes(p.id);
             return (
               <button key={p.id} type="button" data-compare={p.id} aria-pressed={on} onClick={() => setPicked([p.id, ...picked.filter((id) => id !== p.id)])} className={`nd-press flex h-11 flex-none items-center gap-2 rounded-[3px] px-3 text-body-small font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : "bg-card"}`}>
-                <Avatar id={p.id} name={p.name} size={22} />
+                <Seat id={p.id} name={p.name} size={22} />
                 {p.name}
               </button>
             );
@@ -68,14 +68,14 @@ function Body({ league, couchId, t, onPerson, onWeek, onMine }: { league: string
       <div className="overflow-hidden rounded-[4px] bg-card">
         {others.slice(0, 5).map((p) => (
           <button key={p.id} type="button" data-season-door={p.id} onClick={() => onPerson(p.id, null, TITLE)} className={DOOR}>
-            <Avatar id={p.id} name={p.name} size={26} />
+            <Seat id={p.id} name={p.name} size={26} />
             <span className="min-w-0 flex-1 text-pretty leading-tight">{me ? `You and ${p.name}, game by game` : `${p.name}, game by game`}</span>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </button>
         ))}
         {me && (
           <button type="button" data-season-door="mine" onClick={() => onMine(TITLE)} className={DOOR}>
-            <Avatar id={me.id} name="You" size={26} />
+            <Seat id={me.id} name="You" you size={26} />
             <span className="min-w-0 flex-1 text-pretty leading-tight">Your picks, by kind and by team</span>
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </button>

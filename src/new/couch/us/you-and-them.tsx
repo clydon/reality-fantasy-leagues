@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Avatar, usePersonColour } from "../../ui/bars";
+import { usePersonColour } from "../../ui/bars";
 import { HeldCount, type DoingCell } from "./how-were-doing";
+import { Seat } from "./seat";
 
 // You and one friend, side by side: you on the left, always (docs/design-round/league-games-spec.md, 5). It knows nothing of what's counted: whoever
 // draws it hands the two counts, the lists under them and what each says.
@@ -30,15 +31,15 @@ function Big({ c, word }: { c: DoingCell; word: string }) {
 }
 /** The two of you, and a number each. `word`: what the number is ("right"). */
 export function YouAndThem({ you, them, yours, theirs, word }: { you: Who; them: Who; yours: DoingCell; theirs: DoingCell; word: string }) {
-  const face = (p: Who, name: string) => (
+  const face = (p: Who, name: string, mine = false) => (
     <span className="flex w-[72px] flex-none flex-col items-center">
-      <Avatar id={p.id} name={p.name} size={48} />
+      <Seat id={p.id} name={p.name} you={mine} size={48} />
       <b className="type-row mt-2 max-w-full truncate">{name}</b>
     </span>
   );
   return (
     <div data-you-and={them.id} className="flex items-center rounded-[4px] bg-card px-3 py-4">
-      {face(you, "You")}
+      {face(you, "You", true)}
       <span className="flex min-w-0 flex-1 items-start justify-around gap-2">
         <Big c={yours} word={word} />
         <Big c={theirs} word={word} />

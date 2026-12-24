@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, type ReactNode } from "react";
-import { Avatar, usePersonColour } from "../../ui/bars";
+import { usePersonColour } from "../../ui/bars";
+import { Seat } from "./seat";
 import { aheadOf } from "@/lib/game/clearly-ahead";
 
 // A season between us (docs/design-round/league-games-spec.md, 3 and 5): who's ahead as it went, who won each turn of it, and how often each of us is
@@ -64,7 +65,7 @@ export function AddedUp({ title, turns, lines }: { title: string; turns: Turn[];
         </svg>
         {ends.map(({ l, at }) => (
           <span key={l.id} className="absolute right-3 flex -translate-y-1/2 items-center gap-2" style={{ top: `${((at - up) / H) * 100}%` }}>
-            <Avatar id={l.id} name={l.name} size={20} />
+            <Seat id={l.id} name={l.name} you={l.you} size={20} />
             <b className="type-num w-8 text-right text-body">{end(l)}</b>
           </span>
         ))}
@@ -86,7 +87,7 @@ export function WonEach({ title, turns, onOpen }: { title: string; turns: (Turn 
           <button key={t.key} type="button" data-won={t.key} disabled={!onOpen} aria-label={`${t.label}: ${t.who.map((p) => p.name).join(" and ") || "nobody"}`} onClick={() => onOpen?.(t.key)} className={`${onOpen ? "nd-press " : ""}flex min-w-[22px] flex-1 flex-col items-center justify-end gap-1 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}>
             <span className="flex flex-col items-center justify-end gap-[3px]" style={{ minHeight: most * (size + 3) }}>
               {t.who.slice(0, 3).map((p) => (
-                <Avatar key={p.id} id={p.id} name={p.name} size={size} />
+                <Seat key={p.id} id={p.id} name={p.name} you={p.name === "You"} size={size} />
               ))}
             </span>
             <span className="whitespace-nowrap text-badge text-muted-foreground">{t.short}</span>

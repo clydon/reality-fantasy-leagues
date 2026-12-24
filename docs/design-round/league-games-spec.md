@@ -250,6 +250,7 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 | `YouAndThem`, `PairGroup`, `PairSeason` | the two of you and a number each; a heading over some of it with how it went; the season as a pair of bars a turn |
 | `Everybodys` | the heads (each person, their number and what's under it, a tap) and the lines (what each is, what's said over it, a cell a person). Past four of you the columns slide under the names |
 | `Steps` | what you're on, the one before and the one after |
+| `Seat` | a face, yours ringed |
 | `AddedUp`, `WonEach`, `HowOften` | a line a person over the turns; who had the best of each; a question a line with each person's share and count |
 
 **One pick, wherever it's made.** A week's picks are always there with nobody starting them: the first pick makes the couch's one sheet for that week, everybody's first pick puts them on it, and every other game of yours on that couch that asks who wins the same one gets it too, whichever page you picked on. A week's Pick'em somebody already started is that week's sheet. A game you start or join comes with the winners you'd already picked, so nothing's asked twice. A game ranked by how sure isn't part of it (a pick there is a rank as well), nor a bet. One tap on one game isn't a promise of the rest: Home and the bell ask for the others from your second pick on. The only one you had, taken back, takes you off the sheet again.

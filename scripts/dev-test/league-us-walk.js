@@ -95,7 +95,7 @@ const up = () =>
 // ---------- somebody's phone ----------
 
 async function as(who, o = {}) {
-  const { page, close } = await open({ ...(o.token ? {} : { user: `zt_nd_${who}`, pass: PASS }), width: o.width ?? 390, height: 844 });
+  const { page, close } = await open({ ...(o.token ? {} : { user: o.user ?? `zt_nd_${who}`, pass: PASS }), width: o.width ?? 390, height: 844 });
   // Somebody on a copy of a real couch: by a session made in the copy, since nobody's password is known.
   if (o.token) await page.context().addCookies([{ name: "better-auth.session_token", value: encodeURIComponent(`${o.token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(o.token).digest("base64")}`), url: BASE }]);
   if (CLOCK) await page.context().addInitScript(clockScript(CLOCK));
@@ -131,13 +131,23 @@ const table = (page) =>
 /** What's on: each heading, and its lines. */
 const lines = (page) => page.evaluate(() => [...document.querySelectorAll("[data-on-group]")].flatMap((g) => [...g.querySelectorAll("[data-on]")].map((x) => `${g.querySelector("h3").textContent}: ${x.querySelector("[data-on-name]").textContent} | ${x.querySelector("[data-on-says]")?.textContent ?? ""}${x.dataset.due ? " | due" : ""}`)));
 
-/** Somebody off the couch while `go` runs, and back on it as they were. */
-const offCouch = async (who, go) => {
-  const was = await rows("DELETE FROM couch_members m USING couches c WHERE c.id = m.couch_id AND m.user_id = $1 RETURNING to_jsonb(m) AS x", [who]);
+/** Somebody new while `go` runs, on no couch and in no game: casey's account again under another name. (Somebody already in a game of the couch's is put
+ *  back on it as they sign in.) */
+const newcomer = async (key, name, go) => {
+  const user = `zt_us_${key}`;
+  const gone = async () => {
+    await pool.query("DELETE FROM couches WHERE id IN (SELECT couch_id FROM couch_members WHERE user_id = $1)", [user]);
+    for (const t of ["league_follows", "team_follows"]) await pool.query(`DELETE FROM ${t} WHERE user_id = $1`, [user]);
+    await pool.query(`DELETE FROM "user" WHERE id = $1`, [user]);
+  };
+  await gone();
+  const [casey] = await rows(`SELECT id FROM "user" WHERE username = 'zt_nd_casey'`);
+  await pool.query(`INSERT INTO "user" SELECT (jsonb_populate_record(NULL::"user", to_jsonb(u) || jsonb_build_object('id', $1::text, 'name', $2::text, 'username', $1::text, 'displayUsername', $1::text, 'email', $1::text || '@example.com'))).* FROM "user" u WHERE u.id = $3`, [user, name, casey.id]);
+  await pool.query(`INSERT INTO account SELECT (jsonb_populate_record(NULL::account, to_jsonb(a) || jsonb_build_object('id', $1::text, 'userId', $1::text, 'accountId', $1::text))).* FROM account a WHERE a."userId" = $2`, [user, casey.id]);
   try {
-    return await go();
+    return await go(user);
   } finally {
-    await pool.query("INSERT INTO couch_members SELECT * FROM jsonb_populate_recordset(NULL::couch_members, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(was.map((r) => r.x))]);
+    await gone();
   }
 };
 
@@ -202,7 +212,7 @@ async function sheets() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = require("./league-us-scenes")({ W, NFL, PASS, BASE, arg, api, pool, rows, pause, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole, offCouch });
+  const all = require("./league-us-scenes")({ W, NFL, PASS, BASE, arg, api, pool, rows, pause, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole, newcomer });
   const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy"].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
   const run = Object.entries(all).filter(([k]) => asked.includes(k));
   if (!run.length) throw new Error(`no such scene; there are ${Object.keys(all).join(", ")}`);
