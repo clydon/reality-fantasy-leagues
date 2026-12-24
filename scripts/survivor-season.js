@@ -146,7 +146,9 @@ async function wikiFaces(cast, n, show, page) {
   // Somebody the wiki has under another name ("J.T. Thomas") is who the season's own page links to.
   const html = page?.parse ? (typeof page.parse.text === "string" ? page.parse.text : page.parse.text["*"]) : "";
   const linked = [...new Set([...html.matchAll(/<a href="\/wiki\/[^"]+" title="([^":]+)"/g)].map((m) => m[1].replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&")))];
-  const theirs = new Map(cast.map((c) => [c.name, [c.name]]));
+  // ("James Thomas Jr.", called J.T., is J.T. Thomas there.)
+  const family = (name) => name.replace(/,? (Jr|Sr|II|III)\.?$/i, "").split(" ").pop();
+  const theirs = new Map(cast.map((c) => [c.name, [c.name, ...(c.goesBy ? [`${c.goesBy} ${family(c.name)}`, c.goesBy] : [])]]));
   const words = (s) => s.normalize("NFD").replace(/[^A-Za-z ]/g, "").toLowerCase().split(" ").filter((w) => w.length > 2);
   for (const [title, c] of placed(linked.filter((t) => cast.some((c) => words(c.name).some((w) => words(t).includes(w)))), cast)) if (words(title).some((w) => words(c.name).includes(w))) theirs.get(c.name).push(title);
   const [have, own] = [await Pictures.files([...theirs.values()].flat().flatMap(files)), await Pictures.pages([...theirs.values()].flat())];
