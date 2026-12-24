@@ -391,7 +391,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
       {paired && (
         <div className="mt-1" data-group="pairs">
           <div className="mb-2 flex items-center gap-2">
-            <b className="type-caption text-[19px] leading-none">{upper(pluralWord(d.stage?.groups?.singular ?? "pair"))}</b>
+            <GroupName>{upper(pluralWord(d.stage?.groups?.singular ?? "pair"))}</GroupName>
             <small className="text-detail text-muted-foreground">{pairs.length}</small>
           </div>
           <div className="grid grid-cols-2 gap-x-3 gap-y-3.5">
@@ -418,7 +418,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
             {!(shown.length === 1 && name === "Still in") && (
             <div className="mb-2 flex items-center gap-2">
               {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
-              <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
+              <GroupName>{name === "Out" ? "Gone" : name}</GroupName>
               <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>
             )}
@@ -442,7 +442,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                       <FitName px={14}>{c.first}</FitName>
                     </b>
                     {(out || what || c.finish || mate) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, mate && `with ${mate}`, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
-                    {c.role && <small data-was={c.role} className="block text-[12px] font-semibold leading-tight">{c.role}</small>}
+                    {c.role && <small data-was={c.role} className="block text-detail font-semibold leading-tight">{c.role}</small>}
                     {/* In words, never a bare number over the photo: a cold reader took those for their ages. */}
                     {n != null && (
                       <small data-worth={n} className="type-small block leading-tight text-muted-foreground">
@@ -477,6 +477,8 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
 }
 
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** A group's name over its faces. */
+const GroupName = ({ children }: { children: string }) => <b className="type-caption text-[19px] leading-none">{children}</b>;
 /** A season's total on a face: "13.5", "−2". */
 const plain = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n * 10) / 10)}`;
 

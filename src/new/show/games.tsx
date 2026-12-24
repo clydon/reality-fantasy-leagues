@@ -109,7 +109,6 @@ function YourGamesHere({ show }: { show: ShowData }) {
   const playing = show.games.some((g) => g.yourRole);
   const people = useGameDrill(show);
   const [rules, setRules] = useState<GameView | null>(null);
-  const name = (show.header?.show.name ?? "This show").replace(/^The /, "");
   // From a game's line on Tonight or an episode page (?game=<id>&ep=N): once the tab has slid in, glide to that game's table.
   const params = useSearchParams();
   const asked = params.get("game");

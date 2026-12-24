@@ -1241,7 +1241,7 @@ function PlateHero({ f, i, n }: { f: Plated; i: number; /** What they scored, or
           </b>
           {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
         </span>
-        {n ? <b data-hero-n className="type-num flex-none text-[44px] leading-none">{n}</b> : <Wedge colour={f.tribe?.colour} wide />}
+        {n ? <b data-hero-n className="type-num flex-none text-headline leading-none">{n}</b> : <Wedge colour={f.tribe?.colour} wide />}
       </div>
     </div>
   );
@@ -1277,7 +1277,7 @@ function NewStage({ b }: { b: NonNullable<NonNullable<SeasonReveal["night"]>["be
   return (
     <div data-reveal-began={b.name}>
       <h2 className="nd-recap-line type-caption italic leading-[.92]" style={{ ["--i" as string]: 0 }}>
-        <span className="block text-[60px]">
+        <span className="block">
           <FitLine two sizes={[60, 52, 44, 38]}>{b.name}</FitLine>
         </span>
       </h2>
@@ -1431,13 +1431,13 @@ function VoteCards({ r }: { r: SeasonReveal }) {
           {winners.map((winner) => (
             <div key={winner.id} data-out={winner.name} data-out-winner className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
               <div className="relative">
-                <Face src={winner.photo} name={winner.name} className={`max-h-[30dvh] w-full ${winners.length > 1 ? "aspect-[4/5] text-[48px]" : "aspect-[16/10] text-[64px]"}`} />
+                <Face src={winner.photo} name={winner.name} className={`max-h-[30dvh] w-full ${winners.length > 1 ? "aspect-[4/5] text-headline" : "aspect-[16/10] text-[64px]"}`} />
                 <span className="type-caption absolute bottom-0 left-0 bg-good py-1.5 pl-3 pr-6 text-row tracking-[0.04em] text-good-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_12px)_100%,0_100%)]">
                   Won{winners.length === 1 && winner.method && !/^won/i.test(winner.method) ? ` · ${winner.method}` : ""}
                 </span>
               </div>
               <div className="relative px-3 pb-3 pr-9 pt-2">
-                <b className={`type-caption name-gap block leading-none ${winners.length > 1 ? "text-[22px]" : "text-[34px]"}`}>{winner.name}</b>
+                <b className={`type-caption name-gap block leading-none ${winners.length > 1 ? "text-num" : "text-[34px]"}`}>{winner.name}</b>
                 {wasA(winner.role, winner.method) && <small data-was={winner.role} className="mt-1 block text-sm font-semibold">{upper(wasA(winner.role, winner.method)!)}</small>}
                 {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
                 <Wedge colour={winner.tribe?.colour} wide />
@@ -1479,7 +1479,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
             <ul className="mt-3 grid grid-cols-4 gap-2">
               {[...x.people].sort((a, b) => Number(!!b.mine) - Number(!!a.mine)).slice(0, 16).map((c) => (
                 <li key={c.id} data-out={c.name} className="min-w-0">
-                  <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[3px] text-[22px]" />
+                  <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[3px] text-num" />
                   <b className="mt-1 block text-detail font-semibold leading-tight">
                     <FitName px={13}>{first(c.name)}</FitName>
                   </b>
