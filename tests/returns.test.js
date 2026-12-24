@@ -289,3 +289,35 @@ test("the first exit settles who goes first and the order they go; where they en
   assert.deepEqual(mine(3)[1].right, [other], "on 3, whoever's with them has outlasted them");
   assert.equal(mine(4)[1].state, EXITS[4].some(([id]) => id === other) && !BACK[4].includes(other) ? "known" : "waiting", "on 4 they're back, and it isn't settled");
 });
+
+// ---- what a screen is told ----
+const REF = { leagueId: "g", name: "The game", gameType: "", gameName: "Game", yourRole: null };
+
+test("the night they're back says so, to whoever's seen it: the episode, the reveal and the bell", () => {
+  const { exitLine } = jiti("../src/lib/game/exits.ts");
+  const s = outlast();
+  const seen = Object.fromEntries(episodesSeen(REF, JSON.parse(JSON.stringify(s)), "cy", 7).map((e) => [e.number, e]));
+  assert.deepEqual(seen[4].back.map((b) => [b.id, b.left]), [["c3", 2], ["c9", 4]]);
+  assert.equal("back" in seen[3], false);
+  assert.deepEqual(seen[2].out.map((o) => [o.id, o.finish, o.place]), [["c3", null, 14]], "Episode 2 has c3 going home 14th, whatever came after");
+  assert.deepEqual(revealIn(REF, JSON.parse(JSON.stringify(s)), "cy", 5, () => null).back.map((b) => [b.id, b.left, b.mine]), [["c6", 4, true]]);
+  const line = (n) => exitLine(s, s.episodes[n - 1]);
+  assert.equal(line(4), "C3 and C9 came back · C6 and C9 went home");
+  assert.equal(line(2), "C3 went home");
+  assert.equal(line(7), "C3 won");
+});
+
+test("where they wait is the rulebook's own words, until they're back or out of it for good", () => {
+  const { compileRulebook } = jiti("../src/lib/game/formats/rulebook-compile.js");
+  const { waitsAt } = jiti("../src/lib/game/selectors.ts");
+  const { blocks } = require("../src/lib/game/formats/library/big-brother.rulebook.json");
+  const book = (place) => compileRulebook({ ...blocks, show: "ZT House", twists: [{ id: "edge", type: "comeback", name: "The way back", who: "peopleWhoLeft", how: "winHeadToHead", ...(place ? { place } : {}) }] }, { reader: "research" });
+  const { data, problems } = book("the Edge");
+  assert.deepEqual(problems, []);
+  assert.deepEqual(data.wayBack, { place: "the Edge", back: "edgeCameBack", gone: "edgeOutForGood" });
+  assert.equal("wayBack" in book(null).data, false);
+  const way = data.exitMethods[0];
+  const rows = [row(1, "elimination", "c1", { method: way }), row(2, "elimination", "c2", { method: way }), row(3, "event", "c1", { event_type: "edgeCameBack" }), row(3, "event", "c2", { event_type: "edgeOutForGood" })];
+  const at = (seen) => { const s = seasonFacts({ settings: { rulebook: { data, reader: "research" } }, cast: CAST, withTribes: false, decisions: rows, seen }); return ["C1", "C2"].map((n) => waitsAt(s, s.castaways.find((c) => c.name === n))); };
+  assert.deepEqual([1, 2, 3].map(at), [["the Edge", null], ["the Edge", "the Edge"], [null, null]]);
+});

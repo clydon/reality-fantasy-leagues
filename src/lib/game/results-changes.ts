@@ -232,6 +232,10 @@ export function previewLines(before: LeagueState, after: LeagueState, gameName: 
       dir: null,
     });
   }
+  const outNow = new Set(after.castaways.filter((c) => c.status === "eliminated").map((c) => c.id));
+  for (const c of after.castaways.filter((x) => x.stints && outBefore.has(x.id) && !outNow.has(x.id))) {
+    lines.push({ face: { kind: "castaway", name: c.name, photo: publicMediaSrc(c.photoUrl) }, label: `${c.name} back in · ${gameName}`, change: "", dir: null });
+  }
   // Nobody went home (step 6c): said once, whatever the game.
   const hadNoExit = (n: number) => !!before.episodes.find((y) => y.number === n)?.noExit;
   for (const e of after.episodes.filter((x) => x.noExit && !hadNoExit(x.number))) {

@@ -6,7 +6,7 @@ import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
 import { calledOf } from "./cast-name.js";
-import { finishOf, publicMediaSrc } from "./selectors";
+import { finishOf, publicMediaSrc, waitsAt } from "./selectors";
 import type { Castaway, LeagueSettings, LeagueState } from "./types";
 
 // The cast's stats for the new design's Cast tab, Tonight's Stats card, the stats page and By the numbers
@@ -89,6 +89,8 @@ export interface CastStat {
   /** Somebody who's come back (docs/PLAN-returns.md), as far as you've seen: each time they were gone and back, the episode they left in,
    *  how, and the one they came back in. `out` and `how` are where they stand now. */
   away?: Away[];
+  /** Where they wait to come back, in the show's words ("Redemption Island"; selectors.ts waitsAt); absent once they can't, and on most shows. */
+  waits?: string;
   /** They left by reaching the end (BACKLOG 96): the winner ("won") or a finalist ("final"); every face and chart keeps them in
    *  colour, never as going home. Absent for anyone in, or knocked out. */
   finish?: "won" | "final";
@@ -345,6 +347,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
       ...(left !== null && c.placementOrder ? { place: state.castaways.length - c.placementOrder + 1 } : {}),
       how: left !== null ? c.exitMethod || null : null,
       ...(c.stints ? { away: awayOf(state, c) } : {}),
+      ...(waitsAt(state, c) ? { waits: waitsAt(state, c)! } : {}),
       ...(left !== null && finishOf(state, c) ? { finish: finishOf(state, c)! } : {}),
       role: left !== null && format.roles ? StateLogic.roleOf(state, c.id) : null,
       points: round(mine.reduce((a, d) => a + d.points, 0)),

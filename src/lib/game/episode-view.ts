@@ -1,4 +1,5 @@
 import { byeWords } from "./match-words";
+import { awayOf } from "./away";
 import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 import { askedToReplace } from "./seat-done.js";
@@ -68,6 +69,13 @@ export interface OutFace {
   mine?: boolean;
 }
 
+/** Somebody who came back into the game in an episode (docs/PLAN-returns.md): their face, and the episode they'd left in. */
+export interface BackFace extends RevealFace {
+  left: number;
+  /** On the viewer's team still: nobody had replaced them. */
+  mine?: boolean;
+}
+
 /** One game's line for an episode: "+6" and who scored it, "Survived", "All safe". */
 export interface GameNight {
   leagueId: string;
@@ -99,6 +107,8 @@ export interface EpisodeSeen {
   number: number;
   stage: "early" | "final";
   out: OutFace[];
+  /** Who came back into the game in it; absent when nobody did. */
+  back?: BackFace[];
   happened: Happened[];
   /** The episode's best scorers (a game that scores moments); empty otherwise. */
   scorers: Scorer[];
@@ -147,6 +157,18 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
       knocked: isKnockedOut(view, c),
       finish: finishOf(view, c),
     }));
+}
+
+/** Who came back into the game in this episode, as faces: { back } to spread, or nothing. */
+export function backsOf(view: LeagueState, ep: Episode): { back?: BackFace[] } {
+  if (!ep.returns?.length) return {};
+  const at = StateLogic.StintLogic.at(view);
+  const back = view.castaways.flatMap((c): BackFace[] => {
+    if (!at.backIn(c, ep.number)) return [];
+    const left = awayOf(view, c)?.find((a) => a.back === ep.number)?.out;
+    return left == null ? [] : [{ ...faceIn(view, c, ep.number), left }];
+  });
+  return back.length ? { back } : {};
 }
 
 function happenedIn(view: LeagueState, ep: Episode): Happened[] {
@@ -272,7 +294,8 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
   const stints = StateLogic.StintLogic.at(view);
   const lost = team.filter((c) => stints.exit(c, ep.number)?.episode === ep.number && isKnockedOut(view, StateLogic.StintLogic.asOf(view, c, ep.number)));
   const still = team.filter((c) => !stints.gone(c, ep.number)).length;
-  return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => calledOf(c)))}` : "All safe", line: `${still} of ${team.length} still in after this episode` };
+  const back = team.filter((c) => stints.backIn(c, ep.number) && !stints.gone(c, ep.number));
+  return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => calledOf(c)))}` : back.length ? `${names(back.map((c) => calledOf(c)))} came back` : "All safe", line: `${still} of ${team.length} still in after this episode` };
 }
 
 /** Your predictions on an episode, once graded: "1 of 2 · +2". Null when you made none that are graded. */
@@ -308,6 +331,7 @@ export function episodesSeen(game: GameRefIn, full: LeagueState, me: string | nu
         number: ep.number,
         stage: StateLogic.resultsStage(ep) ?? "final",
         out: outsOf(view, ep),
+        ...backsOf(view, ep),
         happened: happenedIn(view, ep),
         scorers: scorersIn(view, ep),
         lines: me === null ? [] : [nightIn(game, view, me, ep, sheet), ...(calls ? [calls] : [])],
@@ -321,7 +345,7 @@ export function seasonEpisodesSeen(facts: LeagueState): EpisodeSeen[] {
   return [...facts.episodes]
     .filter((ep) => StateLogic.episodeHasResults(ep))
     .sort((a, b) => b.number - a.number)
-    .map((ep) => ({ number: ep.number, stage: StateLogic.resultsStage(ep) ?? "final", out: outsOf(facts, ep), happened: happenedIn(facts, ep), scorers: [], lines: [] }));
+    .map((ep) => ({ number: ep.number, stage: StateLogic.resultsStage(ep) ?? "final", out: outsOf(facts, ep), ...backsOf(facts, ep), happened: happenedIn(facts, ep), scorers: [], lines: [] }));
 }
 
 // ---------- the reveal ----------
@@ -474,6 +498,8 @@ export interface RevealPart {
   scores: GamePieces["scores"];
   stage: "early" | "final";
   out: OutFace[];
+  /** Who came back into the game in it; absent when nobody did. */
+  back?: BackFace[];
   happened: Happened[];
   /** Weekly Lineup: your starters and what they scored. */
   lineup: {
@@ -970,8 +996,9 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
 
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
+  const back = backsOf(after, ep).back?.map((b) => (team.has(b.id) ? { ...b, mine: true } : b));
   const roto = nowView.categories?.by === "roto" ? rotoPlaces(nowView.categories, wasView.categories ?? null, me) : [];
-  return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
+  return { ...(roto.length ? { roto } : {}), leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, ...(back ? { back } : {}), happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, seasonEnd, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
 }
 
 /** Episodes won by each seat, as the table's numbers before and after the episode (StateLogic.computeScores' weeks.won). */
@@ -1195,6 +1222,7 @@ export function revealAcross(parts: RevealPart[]) {
   return {
     stage: parts.some((p) => p.stage === "early") ? ("early" as const) : ("final" as const),
     out: first.out.map((o) => (parts.some((p) => p.out.some((x) => x.id === o.id && x.mine)) ? { ...o, mine: true } : o)),
+    ...(first.back ? { back: first.back.map((b) => (parts.some((p) => p.back?.some((x) => x.id === b.id && x.mine)) ? { ...b, mine: true } : b)) } : {}),
     happened: first.happened,
     lineup: parts.find((p) => p.lineup)?.lineup ?? null,
     games: parts.map((p) => p.game).filter((g) => !!g),

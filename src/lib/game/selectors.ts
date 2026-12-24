@@ -48,6 +48,15 @@ export function isKnockedOut(state: LeagueState, c: Castaway): boolean {
   return c.status === "eliminated" && !StateLogic.formatOf(state).endgameExitMethods.includes(c.exitMethod ?? "");
 }
 
+/** Where somebody who's left waits to come back, in the show's words ("Redemption Island": the rulebook's, formats' wayBack), while they still
+ *  could: null once they're back, out of it for good, or the season's over, and on a show where they just go home (docs/PLAN-returns.md). */
+export function waitsAt(state: LeagueState, c: Castaway): string | null {
+  const way = StateLogic.formatOf(state).wayBack;
+  if (!way || !isKnockedOut(state, c) || StateLogic.seasonEnded(state)) return null;
+  const out = StateLogic.StintLogic.at(state).exit(c)?.episode ?? 0;
+  return state.episodes.some((e) => e.number >= out && (e.scoringEvents ?? []).some((x) => x.type === way.gone && x.castawayId === c.id)) ? null : way.place;
+}
+
 /** How someone finished when they left by reaching the end (BACKLOG 96: a winner and the finalists aren't "out"): the winner
  *  ("won", the format's winner exit) or a finalist ("final", any other end-of-game exit); null while in, or once knocked out. */
 export function finishOf(state: LeagueState, c: Castaway): "won" | "final" | null {
