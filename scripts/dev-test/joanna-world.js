@@ -13,7 +13,7 @@
 //   swaps     Sunday 7:10 PM: everything's in for Ep 6, and she could swap somebody in Couch Cup if she liked
 //   owed      Sunday 7:10 PM: the same window, with a place of hers empty (Ana went home)
 //
-//   node scripts/dev-test/joanna-world.js up --moment=one [--games=3|10]      writes .ui-atlas/joanna/world.json and clock.json
+//   node scripts/dev-test/joanna-world.js up --moment=one [--games=3|10] [--extras]      writes .ui-atlas/joanna/world.json and clock.json
 //   node scripts/dev-test/joanna-world.js moment --moment=two                 another moment, the couch made again
 //   node scripts/dev-test/joanna-world.js down
 //   TRY_CLOCK=.ui-atlas/joanna/clock.json bash scripts/server/try-release.sh up <package> 3046      the app on that clock
@@ -58,7 +58,22 @@ const stamp = (s) => {
   for (const ep of s.episodes) ep.airsAt = Air.episodeAirTime({ premiereDate: "2026-11-18", airTime: "20:00", airTz: "America/New_York" }, ep.number, {}).toISOString();
 };
 
-async function up(pool, moment = "one", { games = 3 } = {}) {
+/** What else the couch does with an episode: Casey has played this week's trivia and called Ep 6, so both are there for Jo ("If you like"). */
+async function extras(pool, w, uid, at) {
+  const who = uid.casey ?? Object.entries(uid).find(([k]) => k !== "jordan")[1];
+  const monday = new Date(Date.parse(at));
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  await pool.query("UPDATE show_follows SET following = true, private = false WHERE user_id = $1 AND season_id = $2", [who, w.seasonId]);
+  await pool.query(
+    `INSERT INTO trivia_plays (user_id, show_id, week, season_id, score, questions, answers, played_at)
+     SELECT $1, ss.show_id, $3::date, ss.id, 2, 3, '{}'::jsonb, $4::timestamptz - interval '1 hour' FROM show_seasons ss WHERE ss.id = $2 ON CONFLICT DO NOTHING`,
+    [who, w.seasonId, monday.toISOString().slice(0, 10), at]
+  );
+  const { rows } = await pool.query("SELECT id FROM season_cast WHERE season_id = $1 ORDER BY sort_order LIMIT 1", [w.seasonId]);
+  await pool.query("INSERT INTO episode_calls (user_id, season_id, episode, question, answer) VALUES ($1, $2, 6, 'out', $3) ON CONFLICT DO NOTHING", [who, w.seasonId, rows[0].id]);
+}
+
+async function up(pool, moment = "one", { games = 3, more = false } = {}) {
   const m = MOMENTS[moment];
   if (!m) throw new Error(`--moment is one of ${Object.keys(MOMENTS).join(", ")}`);
   if (Number.isNaN(Date.parse(AIRS))) throw new Error("no airing");
@@ -147,6 +162,7 @@ async function up(pool, moment = "one", { games = 3 } = {}) {
     await pool.query("UPDATE league_memberships SET results_seen_through = $2 WHERE user_id = $1", [uid.jordan, Math.min(m.seen, 5)]);
     await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [uid.jordan, w.seasonId, m.seen]);
   }
+  if (more) await extras(pool, w, uid, m.at);
   await pool.query("DELETE FROM notifications WHERE user_id = ANY($1::text[])", [Object.values(uid)]);
   await pool.query("DELETE FROM reminder_log WHERE user_id = ANY($1::text[])", [Object.values(uid)]);
   Sim.reset?.();
@@ -168,7 +184,7 @@ if (require.main === module) {
   const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const cmd = process.argv[2];
-  (cmd === "down" ? down(pool).then(() => console.log("[joanna] down")) : up(pool, arg("moment", "one"), { games: Number(arg("games", "3")) }).then((w) => console.log(`[joanna] ${w.moment} up: ${w.at}, ${Object.keys(w.leagues).length} games; sign in as ${w.jo.user}`)))
+  (cmd === "down" ? down(pool).then(() => console.log("[joanna] down")) : up(pool, arg("moment", "one"), { games: Number(arg("games", "3")), more: process.argv.includes("--extras") }).then((w) => console.log(`[joanna] ${w.moment} up: ${w.at}, ${Object.keys(w.leagues).length} games; sign in as ${w.jo.user}`)))
     .catch((e) => {
       console.error(e);
       process.exitCode = 1;
