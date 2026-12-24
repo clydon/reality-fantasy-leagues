@@ -50,6 +50,7 @@ export function GameWords({ g, league, team, hour = true, onLeave }: { g: RoundG
           {line(g.home, g.score?.[1])}
         </span>
         {hour && g.state === "to come" && g.at && <span className="flex-none whitespace-nowrap text-detail text-muted-foreground">{clockOf(g.at)}</span>}
+        {hour && g.state === "on" && <span className="flex-none whitespace-nowrap text-detail text-muted-foreground">On now</span>}
         {g.state === "off" && <span className="flex-none text-detail text-muted-foreground">Called off</span>}
       </NavLink>
       {g.state === "held" && <ShowButton bare ids={[g.id]} league={league} name={matchupOf(g, team)} className="-mr-1 w-9 justify-center" data={{ "data-round-show": g.id }} />}
