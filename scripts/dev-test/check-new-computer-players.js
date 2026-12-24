@@ -160,13 +160,13 @@ function check(ok, what, detail = "") {
       };
 
       await page.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      await page.locator('[data-start-row="start"]').waitFor({ timeout: 30000 }).catch(() => {});
+      await require("./show-tab").canStart(page, { timeout: 30000 }).catch(() => {});
       check((await page.locator("[data-couch-practice], [data-practice]").count()) === 0, "the Games tab: no practice couch (retired)");
       await wide("the Games tab");
 
       // Start a game (docs/PLAN-start-a-game-redo.md E1a) offers computer players in Who's playing on every base they play (a draft,
       // a pick): how many and how sharp, under the square. check-start-a-game.js starts a game with them.
-      await page.locator('[data-start-row="start"]').click();
+      await require("./show-tab").start(page);
       await page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
       await page.locator("[data-gallery-lead]").first().click();
       await page.locator("[data-gallery-row=who]").click();

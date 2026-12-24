@@ -43,7 +43,7 @@ const ok = (yes, what, why = "") => {
       const tap = async (sel) => { const el = page.locator(sel).first(); await el.waitFor({ timeout: 30_000 }); await el.scrollIntoViewIfNeeded().catch(() => {}); await el.click(); await page.waitForTimeout(500); };
       const gallery = async () => {
         await page.goto(`${BASE}/show/${fx.seasonId}/games`);
-        await page.locator('[data-start-row="start"], [data-play-start]').first().click({ timeout: 60_000 });
+        await require("./show-tab").start(page);
         await page.locator("[data-gallery-howlong]").waitFor({ timeout: 60_000 });
         await page.waitForTimeout(800);
       };

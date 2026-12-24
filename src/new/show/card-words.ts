@@ -4,8 +4,8 @@ import { firstName, num, plural, signed } from "@/lib/game/glance";
 import { amountOf, andList, matchLastWords, type LeadIn } from "@/lib/game/modules";
 import type { YourMove } from "./your-move";
 
-// The Games tab's one card a game, in words and in order (docs/PLAN-tonight-a2.md part 3; the shape:
-// docs/design-round/tonight-a2/games-shape.md; the card itself is board.tsx GameCard). Pure: tests/card-words.test.js.
+// A game's card in words (docs/PLAN-tonight-a2.md part 3; the shape: docs/design-round/tonight-a2/games-shape.md; the card itself is board.tsx GameCard),
+// and what a last episode gave, which a show's Games tab says too (us/tab.tsx). Pure: tests/card-words.test.js.
 
 // ---------- the line under the name ----------
 
@@ -219,7 +219,7 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
     }
     return c;
   };
-  // Results to reveal first are said once for the whole list (games-list.tsx), never on every card.
+  // Results to reveal first are said once for the whole list (us/tab.tsx), never on every card.
   const held = (m: YourMove) => (m.kind === "lineup" || m.kind === "pick") && m.action === "Open";
   const rows = ms.filter((m) => !later(m) && !held(m)).map(of);
   const week = ms.some(held) || rows.some((r) => r.kind === "lineup" || r.kind === "pick" || r.kind === "draft");
@@ -249,34 +249,7 @@ export function lineMarks(ids: string[], shown: string[], lines: Pick<GLine, "ki
   });
 }
 
-// ---------- the list ----------
-
-export interface OrderIn {
-  id: string;
-  /** Something here is due: first, whatever kind of game it is. */
-  due?: boolean;
-  archived: boolean;
-  over: boolean;
-  /** One episode, not over. */
-  quick: boolean;
-  /** A draft on or to start, or a team to pick: nothing plays until it's done. */
-  waits: boolean;
-  /** It has started counting, or counts from the next episode. */
-  started: boolean;
-  from: number | null;
-  /** Its last episode (the season's where it has none). */
-  end: number;
-}
-
-/** Your games in their order (games-shape.md, "The tab's order"): the next episode's one-episode games, a draft or a team waiting on you,
- *  one that ended in the last episode you saw, the season's soonest to end first, then starting later, finished before, archived. */
-export function orderGames<T extends OrderIn>(games: T[], through: number | null): T[] {
-  const rank = (g: OrderIn) => (g.due ? -1 : g.archived ? 6 : g.over ? (through != null && g.end >= through ? 2 : 5) : g.quick ? 0 : g.waits ? 1 : g.started ? 3 : 4);
-  return games.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || (rank(a.g) === 4 ? (a.g.from ?? 999) - (b.g.from ?? 999) : a.g.end - b.g.end) || a.i - b.i).map((x) => x.g);
-}
-
-/** From this many, a show's games are a line each and open one at a time, not a card each (games-due-spec.md). */
-export const LINES_FROM = 4;
+// ---------- a night ----------
 
 /** What the last episode gave you, for a column of games: "+3", "0", "Won"; a pick's as a tick or a cross; "–" for a night not played. */
 export function nightCell(last: LastM, x: { kind: string; money?: boolean; calls?: number | null; lines?: number | null }): { text: string; mark: "right" | "wrong" | null; say: string } {
@@ -290,27 +263,6 @@ export function nightCell(last: LastM, x: { kind: string; money?: boolean; calls
   if (x.calls != null) return cell(x.calls ? signed(x.calls) : "0", `${num(x.calls)} right`);
   if (w === "Won it") return cell("Won", "won the episode");
   return cell(x.money ? w.replace(/^([+−]?)/, "$1$$") : w);
-}
-
-/** Five, or four and a fold; `keep` never folds (a due move hidden under "4 more", the game a link asked for). */
-export function foldGames<T>(games: T[], keep: (g: T) => boolean, all = false, most = 5): { shown: T[]; folded: T[] } {
-  if (all || games.length <= most) return { shown: games, folded: [] };
-  const shown = games.filter((g, i) => i < most - 1 || keep(g));
-  const folded = games.filter((g) => !shown.includes(g));
-  // One game left over is shown: "1 more game" takes the room it would.
-  return folded.length === 1 ? { shown: games, folded: [] } : { shown, folded };
-}
-
-/** The one-episode games with nothing to do yet, folded into one row: answered and waiting on your reveal, or opening after one
- *  ("6 one-episode games" / "Results when you reveal Eps 18 and 19"). `eps`: each one's episode; `aired`: the latest out. */
-export function waitingWords(eps: number[], aired: number, ep: string): { title: string; line: string } {
-  const out = [...new Set(eps.filter((n) => n <= aired))].sort((a, b) => a - b);
-  const later = eps.length - eps.filter((n) => n <= aired).length;
-  const named = out.length > 1 ? `${ep}s ${list(out.map(String))}` : out.length ? `${ep} ${out[0]}` : null;
-  return {
-    title: `${eps.length} one-episode ${eps.length === 1 ? "game" : "games"}`,
-    line: [named ? `Results when you reveal ${named}` : null, later ? (named ? `${later} ${later === 1 ? "opens" : "open"} after` : "Open once you've revealed the one before") : null].filter(Boolean).join(" · ") || "Nothing to do yet",
-  };
 }
 
 // ---------- Tonight's one row ----------

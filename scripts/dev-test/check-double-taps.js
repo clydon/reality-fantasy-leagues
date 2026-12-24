@@ -29,7 +29,7 @@
 //                PUT /api/me/profile. Effect: riley's username the new one (put back after, outside the window).
 //     profileface  riley: the same sheet, a face from the bunch tried on, Wear it ([data-face-wear]). Counts PUT /api/me/profile.
 //                Effect: riley's face the one tried on.
-//     start      alex: the Games tab's Start a game ([data-start-row="start"]), Outlast's tile, Start ([data-gallery-start]). Counts POST
+//     start      alex: the Games tab's Start a game (show-tab.js), Outlast's tile, Start ([data-gallery-start]). Counts POST
 //                /api/seasons/<id>/start. Effect: one game made.
 //     invite     casey (a watcher) taken off the couch, then Pool Party's invite link (/join/<code>): the couch's Join, Continue
 //                ([data-where-go], counts POST /api/couches/join; effect: on the couch once), then Pool Party's Join
@@ -272,16 +272,12 @@ async function makeMove(p) {
   return null;
 }
 
-/** Tonight, then the run started at `leagueId`'s due move (its card's chip), else the strip's run, until a sheet holds `target`. */
+/** Tonight, then the strip's run of what's due, until a sheet holds `target`. */
 async function openRunAt(p, tonight, leagueId, target) {
   await p.goto(BASE + tonight, { waitUntil: "load" });
   await p.locator("[data-strip]").first().waitFor({ timeout: 25000 });
   await p.waitForTimeout(1500);
-  const chip = p.locator(`[data-game-card="${leagueId}"] [data-card-move="due"], [data-glance-row="${leagueId}"] [data-card-move="due"]`).first();
-  if (await chip.count()) {
-    await chip.scrollIntoViewIfNeeded().catch(() => {});
-    await chip.click();
-  } else await p.locator('[data-strip="due"] button').first().click();
+  await p.locator('[data-strip="due"] button').first().click();
   const made = [];
   for (let i = 0; i < 7; i++) {
     await p.waitForTimeout(1300);
@@ -457,9 +453,7 @@ const showFlows = {
     const p = await c.page("alex");
     const t0 = new Date();
     await p.goto(`${BASE}/show/${w.seasonId}/games`, { waitUntil: "load" });
-    await p.locator("[data-start-row]").first().waitFor({ timeout: 25000 });
-    const row = (await p.locator('[data-start-row="start"]').count()) ? p.locator('[data-start-row="start"]').first() : p.locator("[data-start-row]").first();
-    await row.click({ timeout: 10000 });
+    await require("./show-tab").start(p, { timeout: 25000 });
     await p.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
     await p.waitForTimeout(1500);
     // The first view's Survival pool (its "For now" tiles: fantasy, pool, overunder, sheet, bingo), else an Outlast where one's offered.

@@ -5,7 +5,7 @@ import { asItStands, finaleEpisode, keepsAnswers, leagueAnswers, storedAnswers, 
 import { sheetOf } from "./answers";
 import { gameView, weekProgress, type GameRefIn, type GameView, type UserOf, type WeekProgress } from "@/lib/game/game-view";
 import { glanceOf, num, recordWords, type GlanceM } from "@/lib/game/glance";
-import { amountOf, glanceHow, togetherWords } from "@/lib/game/modules";
+import { amountOf, glanceEnd } from "@/lib/game/modules";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "./auth-helpers";
 import { leagueBingo } from "./bingo";
@@ -580,9 +580,7 @@ function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether" | "your
   if (!g.over || !g.page) return { wonBy: null, wonTogether: null, yourEnd: null };
   try {
     const gl = glanceOf(g);
-    const how = glanceHow(gl, g);
-    const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
-    const wonTogether = togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null });
+    const { how, together: wonTogether } = glanceEnd(gl, g);
     // In the order its card's come back in, so the archive reads the same byte for byte either way (cards-misses.js).
     return { wonBy: how, wonTogether, yourEnd: endOf(gl, g.page.facts.bank != null) };
   } catch (e) {

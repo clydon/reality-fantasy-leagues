@@ -2,7 +2,7 @@
 
 impeccable shape, on [play-shape.md](play-shape.md) (the Intent and first-view work) and [l7-p16-card-shape.md](l7-p16-card-shape.md) (the card
 it goes in). Operate mode, inside Prime Time (DESIGN.md). Code: `src/lib/game/card-picture.ts` (what's drawn, pure), `src/new/show/card-picture.tsx`
-(drawing it), `board.tsx` (where). Checks: `tests/card-picture.test.js`, `scripts/dev-test/card-picture-shots.js`.
+(drawing it), `board.tsx` (where). Checks: `tests/card-picture.test.js`, `scripts/dev-test/card-picture-shots.js` (gone with the tab's cards, 2026-12-24).
 
 - **Job.** In three seconds, without reading a rule: what this game does to people, and what it did to you this week.
 - **One part everywhere.** The card, Play and the wall draw the same component; nothing is drawn for a promotion alone.

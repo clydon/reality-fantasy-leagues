@@ -178,7 +178,7 @@ async function main() {
     if (games.fantasy) {
       await frame("t0-setup", "The setup screen's card for a Fantasy league (Start a game, Set it up)", async () => {
         await p.goto(`${BASE}/show/${games.fantasy.seasonId}/games`, { waitUntil: "domcontentloaded" });
-        await p.locator("[data-start-row], [data-play-start]").first().click({ timeout: 60000 });
+        await require("./show-tab").start(p);
         await p.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
         await p.locator('[data-gallery-lead="fantasy"]').click();
         await p.locator("[data-gallery=base]").waitFor();
@@ -189,7 +189,7 @@ async function main() {
       // The maker's arrival: Start a game, the Fantasy league's screen, Start, the page with Start's toast (and its Undo, used after).
       await frame("t8-arrive", "Arriving from Start a game: the same card, Start's toast with Undo", async () => {
         await p.goto(`${BASE}/show/${s51}/games`, { waitUntil: "domcontentloaded" });
-        await p.locator("[data-start-row], [data-play-start]").first().click({ timeout: 60000 });
+        await require("./show-tab").start(p);
         await p.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
         await p.locator('[data-gallery-lead="fantasy"]').click();
         await p.locator("[data-gallery=base]").waitFor();

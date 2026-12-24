@@ -90,8 +90,6 @@ export const paths = {
   /** One sports game, its matchup screen (docs/design-round/matchup-spec.md, the general redesign's piece 1): every door to a game
    *  lands here, under its league (decisions.md 2026-11-30: the league is the home, the game is the place). */
   matchup: (league: string, event: string) => `/league/${league}/game/${encodeURIComponent(event)}`,
-  /** The Games tab at one game's table, on an episode (Weekly Lineup's view of it): a game's line on Tonight or an episode page. */
-  game: (seasonId: string, leagueId: string, ep?: number | null) => `/show/${seasonId}/games?game=${encodeURIComponent(leagueId)}${ep ? `&ep=${ep}` : ""}`,
   /** A game's Scoring page, over the game. */
   scoring: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}?page=scoring&game=${leagueId}`,
   /** The show's Tonight with its watch along open (step 13): your next episode, or `ep`; a planned night's, together (`plan`). */

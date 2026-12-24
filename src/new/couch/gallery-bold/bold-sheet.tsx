@@ -299,7 +299,7 @@ export interface StartCtx {
   screen: "describe" | "own" | null;
   /** "next": every game opens on just the next episode or game (a team's Next game); "season": on the season (a team's Their
    *  season), where the game can run it. */
-  length: "next" | "season" | null;
+  length: "next" | "few" | "season" | null;
   /** The kind the front opens on (the wall's Play it for real); null: the first that fits. */
   ready?: string | null;
   /** The door it was opened from (Start sends it with the game: "did the games page lead to a game" is one query). */
@@ -416,7 +416,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const [chip, setChip] = useState(o.sport ? "game" : "now");
   // The gallery pass (G2): a show's How long, preset by where the season is (menu.tsx); a door that asked for the next episode
   // (Tonight's "A game for tonight") opens on it.
-  const [howLong, setHowLong] = useState<HowLong["id"] | null>(start.length === "next" ? "next" : null);
+  const [howLong, setHowLong] = useState<HowLong["id"] | null>(start.length === "next" || start.length === "few" ? start.length : null);
   // B5: the matchup This game is on (decision 16): the one its door named, else the next to play; ▾ picks another still to come.
   const [matchId, setMatchId] = useState<string | null>(start.event ?? null);
   const upcoming = useMemo(() => ((sport?.pack?.games ?? []) as MatchGame[]).filter((g) => !g.started && g.id && g.sides.length === 2), [sport]);
@@ -672,7 +672,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const one: Span = { from: input.from, to: input.from };
     // A team's Next game: every game it can be opens on just that one (one that can't run a single game keeps its own length). A
     // show's: the first view's How long, once it's tapped or its door set it.
-    const asked = from === "base" ? askedRun({ door: start.length, howLong, span }, input) : null;
+    const asked = from === "base" ? askedRun({ door: start.length === "few" ? null : start.length, howLong, span }, input) : null;
     const askedSpec = asked && (spec ? withSpan(spec, asked) : gm.baseSpec(b, asked, pg));
     const next = askedSpec && gm.check(askedSpec, sport ? pg : { ...pg, bots: bots?.n ?? 0 }).ok ? asked : null;
     // A team's Their season (step 2.8's design round): every game that can run the season opens on it, though its own length (a

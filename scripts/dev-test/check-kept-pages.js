@@ -279,13 +279,13 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
           }, push);
           await page.waitForFunction(() => window.__landed, null, { timeout: 30000, polling: 20 });
           const at = await page.evaluate(() => {
-            const row = document.querySelector('[data-start-row="start"]');
+            const row = document.querySelector("[data-start-a-game]");
             row.scrollIntoView({ block: "center" });
             const r = row.getBoundingClientRect();
             return [r.left + 60, r.top + r.height / 2];
           });
           await page.mouse.click(...at);
-          const opened = await page.waitForSelector("[data-gallery]", { timeout: 2500 }).then(() => true, () => false);
+          const opened = await page.waitForSelector("[data-start-show]", { timeout: 2500 }).then(() => true, () => false);
           say(opened === !push, push ? "a control pushed under the finger as it lands: the tap does nothing" : "scrolled to and tapped as it lands: it opens");
           slow = 0;
           await settle();
