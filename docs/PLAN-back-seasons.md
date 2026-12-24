@@ -78,11 +78,14 @@ Looked at on a copy with a dozen Survivor seasons in, at 390: Add a show, the se
 | A, the seasons | 44 of 50 whole and passing: all but 7, 22, 23, 27, 38 and 40, which wait for `returns`. Eleven looked at on a phone, one played as a game |
 | A2, Australia | ten pass: 1, 3, 4, 5, 7, 9 to 13. 2, 6, 8 and 14 wait for `returns` |
 | B, the survey | done: [SURVEY-challenge.md](SURVEY-challenge.md) |
-| B, the seasons | 21 whole and passing: 2 to 15, 18, 19, 20, 22, 23, 34, All Stars 5. The rest wait for `every-show` (shape) or `returns`. 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
+| B, the seasons | **38 made:** 2 to 20, 22, 23, 25, 27, 29, 31, 33, 34, 35, 39, 40, All Stars 1 to 5, USA 1 and 2, World Championship. The ones from `every-show` on (seventeen, on branch `library-4`) say each stage as a phase. 26, 28, 30 and 32 wait for `returns`; 21, 24, 36, 37, 38 and 41 for a pair that changes (SHOW-GAPS 16). 1 is five people who win or lose every mission together: nothing to pick between, so it isn't made |
 | C | looked at on a phone: Add a show lists a row a season and eight at most. The idea, one row a show, is drawn over the real screen and with the user |
 
 ## What bites
 
+- **Three Challenge spin-offs have an order.** All Stars 5, USA 1 and World Championship make their show a game here, so each goes in before its show's other seasons, which carry rules of their own (`FIRST` in `scripts/challenge-season.js`).
+- **What a chart marks as winning the day isn't the same thing all season.** Where a season has teams for a while, the guide says whose day it was in those weeks and the chart in the others (`stages` in `challenge-rules.js`). `node ~/.gys/challenge-sources/over.js <library dir> <folder…>` prints a season an episode a line, in counts: look at it before anything else.
+- **A week over two episodes:** the elimination is won the night somebody lost it, which the cast's own table dates.
 - **Never make a season again in `~/.gys/library` while somebody's importing from it.** `LIBRARY_DIR=<a copy>` makes it beside, and `node tools/differ.js <a> <b> <season…>` says what moved.
 - **A no has to have been said.** A chart that marks three of a winning team of sixteen isn't saying the others lost (The Challenge, twelve seasons), and a page whose names can't be read isn't saying they did nothing. `library.js check` holds a file to that.
 - **The Survivor Wiki's and Wikipedia's vote tables put one to five label columns before the first vote,** and draw the jury's vote as one more column.

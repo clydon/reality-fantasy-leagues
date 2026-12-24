@@ -214,7 +214,17 @@ async function build(file, key, { make, photo }) {
   for (const k of Object.keys(Wiki.TITLES)) all.push(await page("wikipedia", k));
   const f = structuredClone(file);
   const credits = f.cast?.credits?.length ? f.cast.credits : await make.creditsOf(f);
-  const people = Season.libraryCast(read, Season.genderIndex(all.filter(Boolean)));
+  const listed = Season.genderIndex(all.filter(Boolean));
+  let people = Season.libraryCast(read, listed);
+  // Whoever no season's page lists, by the list the fan wiki has their own page on.
+  const unsaid = people.filter((c) => !c.properties.gender);
+  if (unsaid.length && ps["fan-wiki"]) {
+    const titles = Wiki.facesOf(ps["fan-wiki"]).map((x) => x.who);
+    const own = new Map([...Season.placed(titles, people)].filter(([, c]) => unsaid.includes(c)));
+    const on = await Pictures.lists([...own.keys()], ["Male Contestants", "Female Contestants"]);
+    for (const [title, c] of own) if (on[title]?.length === 1) listed.set(c.name.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(), /^Fe/.test(on[title][0]) ? "Woman" : "Man");
+    people = Season.libraryCast(read, listed);
+  }
   // Their faces from the one place that has everybody's: a season with only some would say who mattered. Then the season's credits, and the whole show's.
   const face = await faces(ps["fan-wiki"], people);
   const shown = await make.photosOf(f, people.map((c) => c.name));
