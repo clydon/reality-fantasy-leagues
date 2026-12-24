@@ -92,4 +92,4 @@ export function party(el) {
   choose("yes");
   return { run, measure: () => (measure(), run(had)) };
 }
-export { make, PLAY };
+export { make, PLAY, COMPUTERS, FRIENDS };

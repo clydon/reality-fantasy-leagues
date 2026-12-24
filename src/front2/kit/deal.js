@@ -70,7 +70,7 @@ export const GAMES = [
   },
 ];
 /** A place in the bracket: four rounds across, eight down to one. */
-function slot(round, n, w, h) {
+export function slot(round, n, w, h) {
   const rows = 8 / 2 ** round;
   const s = [0.5, 0.58, 0.7, 1.15][round] * Math.min(wideScreen() ? 1.5 : 1, w / 370, h / 400);
   return { x: w * [0.09, 0.34, 0.6, 0.86][round], y: (h * (n + 0.5)) / rows, s };

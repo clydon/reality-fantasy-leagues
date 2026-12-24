@@ -59,7 +59,7 @@ export function put(el, { x = 0, y = 0, s = 1, r = 0, o = 1, sx = 1, sy = 1 }) {
 
 /** The page's one clock. Each part is told how far through it you are (0 as its top meets the screen's, 1 as its foot does), as the thumb goes, and last how far the thumb itself has got; a wheel's
  *  notches are eased. `parts`: [{ el, run(p, px) }]. */
-export function scroller(parts, busy = () => []) {
+export function scroller(parts, busy = () => [], slow = () => [], through = (y) => y) {
   let tops = [];
   let at = scrollY;
   /** Where nothing may stay (the user, 2026-12-23: "sports came to rest half way"): the stretches of the page in which something's between two states. Once
@@ -75,6 +75,17 @@ export function scroller(parts, busy = () => []) {
   };
   let on = false;
   let wheel = -1e4;
+  /** Stretches gone through a state at a time, [from, to, px a millisecond]: however hard it's flicked, what's drawn there comes no faster than it can be
+   *  seen, and behind by more, it hurries. */
+  let easy = [];
+  let last = 0;
+  const paced = (y, to, ms) => {
+    const r = reduce ? null : easy.find(([a, z]) => y > a - 1 && y < z + 1);
+    if (!r) return to;
+    const far = Math.abs(to - y);
+    const most = Math.max(ms * r[2] * (to < r[0] || to > r[1] ? 4 : 1), far * (1 - 0.5 ** (ms / 420)));
+    return far <= most ? to : y + Math.sign(to - y) * most;
+  };
   const draw = (all) =>
     parts.forEach((part, i) => {
       const { top, h } = tops[i];
@@ -95,14 +106,17 @@ export function scroller(parts, busy = () => []) {
     between_ = busy()
       .sort((a, b) => a[0] - b[0])
       .reduce((l, b) => (l.length && b[0] < l.at(-1)[1] + 8 ? ((l.at(-1)[1] = Math.max(l.at(-1)[1], b[1])), l) : [...l, [...b]]), []);
+    easy = slow();
     draw(true);
   };
   const step = () => {
-    const to = scrollY;
+    const to = through(scrollY);
     const now = performance.now();
     const was = at;
+    const ms = Math.min(48, Math.max(8, now - last));
+    last = now;
     // A finger's own movement is followed as it is; a wheel's notch is walked to.
-    at = now - wheel < 700 && !reduce ? mix(at, to, 0.2) : to;
+    at = paced(at, now - wheel < 700 && !reduce ? mix(at, to, 0.2) : to, ms);
     if (Math.abs(at - to) < 0.4) at = to;
     if (at !== was) {
       // Moving again: what it had gone on by is given back over the next bit of the swipe, so nothing jumps.

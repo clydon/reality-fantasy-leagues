@@ -1,0 +1,91 @@
+// One swipe, one state. A thumb travels as far as it likes and what it lets go of flies on, so by distance alone a hard swipe goes through two or three things and
+// nobody's read any of them. In a part that's held still, where the page has got to can't be seen: only what's drawn can. So a swipe there is counted, not
+// measured. It has three resting places, its start, its middle and its end (.y-stop, where the browser stops a flick by itself); a swipe goes from one to the
+// next, that's one state on or back, and once it's still the page is put back in the middle for the next one. A part is as long for eight states as for three.
+//
+// Only under a finger. With a wheel or keys the part is as long as its states, and is gone through by distance.
+import { clamp, wideScreen } from "../kit/kit.js";
+
+export const byThumb = matchMedia("(pointer: coarse)").matches && !wideScreen();
+
+/** `held()`: the parts that are, as [{ top, hold, n }]: where each starts, how far it's held for, and its last state. */
+export function clutch(held) {
+  if (!byThumb) return { through: (y) => y, size() {}, jump() {} };
+  let parts = [];
+  let on = null;
+  /** What's shown, and where this swipe began: the page's own place, and whether it's only just come in. */
+  let state = 0;
+  let y0 = 0;
+  let fresh = false;
+  let was = scrollY;
+  let touching = false;
+  /** Sent somewhere, and not swiped there: whatever part that is, it's from its start. */
+  let sent = false;
+  let wait;
+  const spots = (p) => (p.n > 1 ? [p.top, p.top + p.hold / 2, p.top + p.hold] : [p.top, p.top + p.hold]);
+  const home = (p, s) => (s <= 0 ? p.top : s >= p.n ? p.top + p.hold : p.top + p.hold / 2);
+  /** How far on from `state` it's drawn: up to one either way, by how much of the way to the next resting place it's gone. */
+  const along = (p, y) => {
+    if (fresh || Math.abs(y - y0) < 1) return 0;
+    const l = spots(p);
+    const next = y > y0 ? l.find((s) => s > y0 + 2) : [...l].reverse().find((s) => s < y0 - 2);
+    return next == null ? 0 : clamp((y - y0) / Math.abs(next - y0), -1, 1);
+  };
+  /** The page's place as everything that's drawn is told it: in a held part, by its state and not by how far down it is. */
+  function through(y) {
+    const p = parts.find((q) => y >= q.top - 1 && y <= q.top + q.hold + 1);
+    if (p !== on) {
+      on = p ?? null;
+      // Come at from above it's at its first, from below at its last, however far the swipe went in.
+      if (p) [state, fresh, y0] = [!sent && was > p.top + p.hold / 2 && was > y ? p.n : 0, true, y];
+    }
+    was = y;
+    if (!p) return y;
+    return p.top + (clamp(state + along(p, y), 0, p.n) / p.n) * p.hold;
+  }
+  /** It's still, and nobody's touching it: what it's nearest to is what it is, and the page goes back to where the next swipe has room. */
+  function settle() {
+    clearTimeout(wait);
+    const y = scrollY;
+    // (Where it is now, not where it was last drawn: it may have been sent somewhere else altogether.)
+    through(y);
+    sent = false;
+    if (touching || !on) return;
+    const d = along(on, y);
+    state = clamp(state + (Math.abs(d) > 0.3 ? Math.sign(d) : 0), 0, on.n);
+    fresh = false;
+    y0 = home(on, state);
+    if (Math.abs(y - y0) > 1) scrollTo({ top: y0, behavior: "instant" });
+  }
+  const soon = () => {
+    clearTimeout(wait);
+    wait = setTimeout(settle, 130);
+  };
+  addEventListener("scroll", soon, { passive: true });
+  addEventListener("scrollend", () => touching || settle(), { passive: true });
+  addEventListener(
+    "touchstart",
+    () => {
+      touching = true;
+      sent = false;
+      clearTimeout(wait);
+      through(scrollY);
+      if (!on) return;
+      // Caught on its way: it's as good as there, and this swipe starts from here.
+      const d = along(on, scrollY);
+      state = clamp(state + (Math.abs(d) > 0.3 ? Math.sign(d) : 0), 0, on.n);
+      fresh = false;
+      y0 = scrollY;
+    },
+    { passive: true, capture: true }
+  );
+  for (const k of ["touchend", "touchcancel"])
+    addEventListener(k, (e) => {
+      touching = e.touches.length > 0;
+      soon();
+    }, { passive: true });
+  const jump = () => ([sent, on] = [true, null]);
+  // The strip at the top sends you to a part.
+  addEventListener("click", (e) => e.target.closest?.(".y-steps button") && jump(), true);
+  return { through, jump, size: () => (parts = held()) };
+}
