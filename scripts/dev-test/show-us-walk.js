@@ -8,6 +8,7 @@
 //   over     the season's finished: who won each
 //   went     how an episode went: a line a game and a column a person, a friend who hasn't seen it said so, the arrows, and Back from what opens over it
 //   season   all season: a game at a time, everybody's line to their number, who won each episode, the way on; from the door and from your own line
+//   night    the evening Episode 6 airs, an hour before: who's in, I'm in and taken back, and a friend's phone; `nighton`, with it on: Watch along at the top
 //   wide, wideone   the two of those at 320, 360 and 412
 //   alone    ten games of hers against bots, three episodes in of eight: How you're doing, the plate and what follows it, every line's page and Back
 //   friend   the same couch, as a friend who plays none: one line for all ten, and their names
@@ -39,7 +40,9 @@ const OUT = path.resolve(arg("out", ".ui-atlas/show-us/walk"));
 const dbOf = (couch) => `${arg("db", "rfl_su_")}${couch}`;
 const urlOf = (couch) => (process.env.AUTH_DATABASE_URL || "").replace(/\/[^/?]+(\?|$)/, `/${dbOf(couch)}$1`);
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("show-us-walk runs against databases on this machine only");
-const clockOf = (couch) => path.resolve(arg("clocks", ".ui-atlas/show-us"), `clock-${couch}.json`);
+/** The clock a couch's scene is on: its own, or an hour the scene asked for (scenes' third part). */
+let hour = null;
+const clockOf = (couch) => (hour ? path.join(OUT, `clock-${hour.replace(/\W/g, "")}.json`) : path.resolve(arg("clocks", ".ui-atlas/show-us"), `clock-${couch}.json`));
 
 let failed = 0;
 const ok = (yes, what, more = "") => {
@@ -433,6 +436,63 @@ async function seasonWalk(p, name, on) {
   await p.page.waitForTimeout(900);
   ok(await p.page.locator("[data-our-season]").isVisible(), "your own line opens it too");
 }
+const nightOf = (p) =>
+  p.page.evaluate(() => {
+    const c = document.querySelector("[data-night-card]");
+    if (!c) return null;
+    return { state: c.dataset.nightCard, words: c.innerText.replace(/\s+/g, " ").trim(), top: Math.round(c.getBoundingClientRect().top + scrollY), button: c.querySelector("[data-night-in], [data-night-watch]")?.innerText.trim() ?? null, faces: c.querySelectorAll("article > div [aria-hidden] > *").length, yellow: document.querySelectorAll("[data-show-us] .bg-chyron-line, main .bg-chyron-line").length };
+  });
+/** Nobody's planned Episode 6 on this couch's database. */
+async function unplanned() {
+  const pool = new Pool({ connectionString: urlOf("friends"), max: 1 });
+  await pool.query("DELETE FROM watch_plans");
+  await pool.end();
+}
+async function night() {
+  await unplanned();
+  const p = await as("friends", "jordan");
+  await p.tab();
+  let c = await nightOf(p);
+  ok(c?.state === "before" && /Episode 6/i.test(c.words) && /8 PM/.test(c.words) && /Tonight/.test(c.words) && /Nobody.s in yet/.test(c.words) && c.button === "I’m in", "an hour before: the episode, the hour, who's watching, I'm in", c);
+  await shot(p, "night-1");
+  console.log(`     ${await whole(p, "night-2-whole")} px long at 390`);
+  ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
+  const tap = async (q) => (await q.page.locator("[data-night-in]").scrollIntoViewIfNeeded(), await q.page.locator("[data-night-in]").click(), await q.page.waitForTimeout(1200));
+  await tap(p);
+  c = await nightOf(p);
+  ok(c.button === "You’re in" && /You are in/.test(c.words), "said: You're in, and your face", c);
+  await shot(p, "night-3-in");
+  const r = await as("friends", "riley");
+  await r.tab();
+  c = await nightOf(r);
+  ok(/Jo is in/.test(c.words) && c.button === "I’m in", "a friend's phone says who's in", c);
+  await tap(r);
+  ok(/You and Jo are in/.test((await nightOf(r)).words), "and she's in the same night", await nightOf(r));
+  await shot(r, "night-4-friend");
+  await r.close();
+  await tap(p);
+  c = await nightOf(p);
+  ok(c.button === "I’m in" && /Riley is in/.test(c.words), "taken back: it's as if you'd never said, and the night is hers", c);
+  await p.close();
+  // An episode behind, what's next is the one before it.
+  const s = await as("friends", "alex");
+  await s.tab();
+  ok((await nightOf(s)) === null, "a friend who's behind isn't asked about tonight's", await nightOf(s));
+  await s.close();
+  await unplanned();
+}
+async function nighton() {
+  const p = await as("friends", "jordan");
+  await p.tab();
+  const c = await nightOf(p);
+  ok(c?.state === "on" && /On now/i.test(c.words) && /2\d minutes in/.test(c.words) && c.button === "Watch along", "it's on: how far in, and Watch along", c);
+  ok(c && c.top < 260, "over everything else on the tab", c);
+  ok((await p.page.locator("[data-progress-compact] [data-progress-watch]").count()) === 0, "and the row over it doesn't say it a second time");
+  await shot(p, "nighton-1");
+  await whole(p, "nighton-2-whole");
+  ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
+  await p.close();
+}
 async function wide(couch) {
   for (const width of [320, 360, 412]) {
     const p = await as(couch, "jordan", width);
@@ -494,14 +554,17 @@ async function narrow() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
+  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], night: ["friends", night, "2026-12-23T19:02:00-05:00"], nighton: ["friends", nighton, "2026-12-23T20:24:00-05:00"], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
   const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all);
-  let kid = null, on = null;
+  let kid = null, on = null, at = null;
   setTimeout(() => (console.log("out of time"), kid?.kill(), process.exit(1)), Number(arg("max-minutes", "12")) * 60000).unref();
-  for (const [key, [couch, go]] of Object.entries(all).filter(([k]) => asked.includes(k))) {
+  for (const [key, [couch, go, then = null]] of Object.entries(all).filter(([k]) => asked.includes(k))) {
     console.log(`\n--- ${key}`);
     try {
-      if (on !== couch) {
+      hour = then;
+      if (hour) fs.writeFileSync(clockOf(couch), JSON.stringify({ at: hour, set: Date.now() }));
+      if (on !== couch || at !== hour) {
+        at = hour;
         kid?.removeAllListeners("exit");
         kid?.kill();
         await new Promise((r) => setTimeout(r, kid ? 1200 : 0));

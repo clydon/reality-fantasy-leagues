@@ -16,6 +16,7 @@ import { Cast } from "../show/cast";
 import { Chat } from "../show/chat";
 import { MovesSheet } from "../show/dock";
 import { ProgressControl } from "../show/progress";
+import { nightNow, UsNightOn } from "../show/us/night";
 import { MovesStrip, RunnerJobs } from "../show/strip";
 import { StartCard, UpNextCard, useStartSituation } from "../show/start-card";
 import { SeenItCard } from "../show/seen-it";
@@ -152,6 +153,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // what Home's cache says (`sitAny`, a guess that only ever costs a read, never a frame), then with what they say.
   const dataKnown = show.known;
   const known = dataKnown && (tab !== "tonight" || whole);
+  // An episode that's on has its card over everything on the Games tab, and Watch along is on it (us/night.tsx).
+  const nightOn = tab === "games" && !ro && !!nightNow(show, 0)?.on;
   const sit = tab === "tonight" && !ro && !fillOn ? sitAny : null;
   // Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): a show's Tonight draws its art header (the answer, the season strip, the couch) in
   // the tall bar's and the progress control's place, and the one action under Due. A sport's Tonight keeps today's frame.
@@ -214,8 +217,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "min-h-[calc(100svh-300px)]" : "h-24"}`} aria-busy />
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
-        {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact />}
+        {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact watchBelow={nightOn} />}
         <div data-under-control hidden={tab === "tonight" && !known}>
+          {nightOn && <UsNightOn show={show} />}
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
           {a2 && !ro && !coming && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
           {a2 && !ro && !coming && <TonightAction show={show} sit={sit} />}

@@ -17,12 +17,11 @@ import { WatchedSheet } from "./reveal-ask";
 import { useCatchingUp } from "./behind-ask";
 import { useOpenWatch } from "./watch-open";
 import { paceReveal, usePaceReveal } from "./pace-plate";
-import { stripState, WatchLockSheet } from "./strip";
+import { useStartWatch } from "./start-watch";
+import { stripState } from "./strip";
 import { useWatchCard } from "../data";
 import { upNextCardFor, type StartSit } from "./start-card";
 import { useArrival } from "./chapters";
-import { openMoves } from "./moves";
-import { useLockIn, windowEpisode } from "./strip-night";
 import { usePeopleLook } from "./people-look";
 import { StepGuard, StepLaterLine, StepLine } from "./step-through";
 import { WaitBar } from "./wait-bar";
@@ -119,12 +118,15 @@ export function ProgressControl({
   upCard = false,
   pageKnown,
   actionsOnly = false,
+  watchBelow = false,
 }: {
   show: ShowData;
   compact?: boolean;
   /** Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): the control's watching action alone, on the page's ground under Due (the header
    *  says your mark and the season), with Watch along as A 2.0's quiet row. */
   actionsOnly?: boolean;
+  /** The episode that's on has a card of its own right under this line (a show's Games tab), with Watch along on it. */
+  watchBelow?: boolean;
   startCard?: StartSit | null;
   upCard?: boolean;
   /** The page's own "known" (show-space.tsx): on Tonight it waits for the page to be whole too, so the buttons come with it. */
@@ -156,30 +158,8 @@ export function ProgressControl({
   const action = startCard || !ready ? null : watchAction(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
-  // Episode night (strip-night.ts): Watch along is watching, so while your moves for the episode on air are open it says first that
-  // starting locks them (the server's lock; once locked in there's no window, so it just opens).
-  const nightEp = windowEpisode(show);
-  const lock = useLockIn(show.header?.seasonId ?? "");
-  const [watchAsk, setWatchAsk] = useState<number | null>(null);
-  const startWatch = (n: number) => (nightEp === n && show.upNext?.live ? setWatchAsk(n) : openWatch(n));
-  const watchLock = watchAsk != null && (
-    <WatchLockSheet
-      show={show}
-      n={watchAsk}
-      open
-      onOpenChange={(o) => !o && setWatchAsk(null)}
-      onStart={() => {
-        const n = watchAsk;
-        setWatchAsk(null);
-        void lock(n, `Locked in for ${epName(show.words, n)}. Enjoy the episode.`).then(() => openWatch(n));
-      }}
-      onChange={() => {
-        const lead = stripState(show)?.open;
-        setWatchAsk(null);
-        openMoves(lead?.tab ?? "lineup", lead?.leagueId ?? null);
-      }}
-    />
-  );
+  // Watch along is watching: it says first that starting locks your moves, while they're open (start-watch.tsx).
+  const { start: startWatch, node: watchLock } = useStartWatch(show);
   const [confirm, setConfirm] = useState(false);
   const seasonId = show.header?.seasonId ?? "";
   const couchId = show.readOnly ? null : (show.couch?.id ?? null);
@@ -255,7 +235,7 @@ export function ProgressControl({
         <SmallButton data-progress-watched={action.n} onClick={() => setConfirm(true)}>
           I watched {epName(show.words, action.n, "short")}
         </SmallButton>
-      ) : action?.kind === "live" ? (
+      ) : action?.kind === "live" && !watchBelow ? (
         <SmallButton data-progress-watch={action.n} onClick={() => startWatch(action.n)}>
           Watch along
         </SmallButton>
