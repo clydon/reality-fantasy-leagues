@@ -76,6 +76,13 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
   const more = !swapsOnly && !!seasonId && show.header?.show.kind !== "sport" && !show.readOnly;
   const lk = useLikes(seasonId, couchId, more);
   const [list, setList] = useState(false);
+  // Put away in the list: it stays there, to be put back, till the list closes (a toast over it hid the next one).
+  const [gone, setGone] = useState<string[]>([]);
+  const after = useAfterCouch();
+  const close = () => {
+    setList(false);
+    if (gone.length) void after().then(() => setGone([]));
+  };
   // Drawn once, whole: never one that turns into two as the second read lands.
   if ((plays && wv.isPending) || (more && lk.isPending)) return null;
   const items: Item[] = [];
@@ -131,18 +138,18 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
         )}
         <Away items={items} />
       </div>
-      <Sheet open={list && items.length > 1} onOpenChange={setList} title="If you like">
+      <Sheet open={list && items.length > 1} onOpenChange={(o) => !o && close()} title="If you like">
         <div data-like-list className="pb-1">
           {items.map((x) => (
             <div key={x.key} data-like={x.key} className="flex items-center border-t border-border first:border-t-0">
               <button
                 type="button"
                 onClick={() => {
-                  setList(false);
+                  close();
                   if (x.href) nav.push(x.href);
                   else x.go!();
                 }}
-                className="nd-press min-h-14 min-w-0 flex-1 py-2.5 text-left"
+                className={`nd-press min-h-14 min-w-0 flex-1 py-2.5 text-left ${gone.includes(x.key) ? "text-muted-foreground" : ""}`}
               >
                 <b className="type-row flex items-center gap-1 font-bold">
                   <span className="min-w-0 text-pretty">{x.title}</span>
@@ -151,7 +158,7 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
                 <small className="type-small mt-0.5 block text-pretty text-muted-foreground">{x.line.filter(Boolean).join(" · ").replace(/^until/, "Open until")}</small>
               </button>
               {/* Said, not another ×: the sheet's own is right above them. */}
-              <Away items={[x]} said />
+              <PutAway item={x} gone={gone.includes(x.key)} onDone={(on) => setGone((g) => (on ? [...g, x.key] : g.filter((k) => k !== x.key)))} />
             </div>
           ))}
         </div>
@@ -160,8 +167,26 @@ export function IfYouLike({ show, className = "px-4 pt-2", swapsOnly = false }: 
   );
 }
 
+/** One of the list's, put away or put back. */
+function PutAway({ item, gone, onDone }: { item: Item; gone: boolean; onDone: (on: boolean) => void }) {
+  const { state, run } = useAction();
+  const put = async () => {
+    try {
+      await item.away(!gone);
+      onDone(!gone);
+    } catch (e) {
+      toast.quiet((e as Error).message);
+    }
+  };
+  return (
+    <button type="button" data-like-away data-gone={gone || undefined} data-busy={state === "busy" || undefined} aria-label={`${gone ? "Put back" : "Put away"}: ${item.title}`} aria-busy={state === "busy" || undefined} onClick={() => void run(put)} className={`nd-press type-small -mr-2 min-h-11 flex-none px-2 font-semibold ${gone ? "text-foreground" : "text-muted-foreground"}`}>
+      {gone ? "Put back" : "Put away"}
+    </button>
+  );
+}
+
 /** The ×: this one, or every one the line says, till each one's next. */
-function Away({ items, said = false }: { items: Item[]; said?: boolean }) {
+function Away({ items }: { items: Item[] }) {
   const after = useAfterCouch();
   const { state, run } = useAction();
   const away = async (on: boolean) => {
@@ -174,8 +199,8 @@ function Away({ items, said = false }: { items: Item[]; said?: boolean }) {
     }
   };
   return (
-    <button type="button" data-like-away data-busy={state === "busy" || undefined} aria-label={items.length > 1 ? "Put these away" : `Put this away: ${items[0].title}`} aria-busy={state === "busy" || undefined} onClick={() => void run(() => away(true))} className={`nd-press grid min-h-11 flex-none place-items-center text-muted-foreground ${said ? "type-small -mr-2 px-2 font-semibold" : "-mr-3 w-11"}`}>
-      {said ? "Put away" : <X className="size-[18px]" aria-hidden />}
+    <button type="button" data-like-away data-busy={state === "busy" || undefined} aria-label={items.length > 1 ? "Put these away" : `Put this away: ${items[0].title}`} aria-busy={state === "busy" || undefined} onClick={() => void run(() => away(true))} className="nd-press -mr-3 grid size-11 flex-none place-items-center text-muted-foreground">
+      <X className="size-[18px]" aria-hidden />
     </button>
   );
 }
