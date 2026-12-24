@@ -36,17 +36,20 @@ export function HowItWorksPage({
   name,
   seasonNumber,
   artUrl,
+  back,
 }: {
   seasonId: string;
   couchId: string | null;
   name: string;
   seasonNumber: number | null;
   artUrl: string | null;
+  /** What Back says, opened from somewhere other than the show's own tabs. */
+  back?: string;
 }) {
   const how = usePushedPage("how-it-works");
   const page = useHowItWorks(seasonId, couchId, how.open);
   return (
-    <PushedPage open={how.open} onClose={how.close} title="How it works" back={name.replace(/^The /, "")}>
+    <PushedPage open={how.open} onClose={how.close} title="How it works" back={back ?? name.replace(/^The /, "")}>
       <div data-how className="mx-2 mb-10 mt-3 pb-6">
         {page.data ? (
           <HowItWorksBody page={page.data} seasonId={seasonId} name={name} seasonNumber={seasonNumber} artUrl={artUrl} suggest={{ couchId }} />

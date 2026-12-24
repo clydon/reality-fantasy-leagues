@@ -64,6 +64,7 @@ import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
 import { LeaguePage } from "./league-page";
+import { HowItWorksPage } from "./how-it-works";
 import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { Backdrop, Logos, StagesDone, Notes, Strip, OptionalLine, Stages, InPlaceQuestions, TwistChooser, SlotPicker, Label, SeasonGrid, AgainstTheBot, YouSection, TopBar } from "./game-page-parts";
@@ -617,6 +618,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             draft={drafts?.find((d) => d.leagueId === wg.leagueId) ?? null}
             roles={roles}
           />
+          {/* How it works, from How to play: a show's tabs have their own (screens/show-space.tsx), and a game's page had none to open. */}
+          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} back="Back" />}
           <ScoringPage show={show} games={wg === g ? [g] : [wg, g]} art={art} />
         </>
       ) : oneMatchup && sportLeague ? (

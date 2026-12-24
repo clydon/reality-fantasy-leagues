@@ -16,6 +16,7 @@ import type { ShowData } from "../screens/show-space";
 import { ordinal, ownName } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { Avatar } from "../ui/bars";
+import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { nightKind, type NightKind, type Square } from "@/lib/game/game-plays";
 import { useWithRoles } from "../sports/faces";
@@ -172,6 +173,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   const d: Door = door.kind === "you-them" && !gameOf(door, ctx)?.table.some((r) => r.you) ? { ...door, kind: "person", episode: null } : door;
   const sport = ctx.show.header?.show.kind === "sport";
   const scoring = useScoringPage();
+  const how = usePushedPage("how-it-works");
   // The game this level reads (a sport's faces carry their positions), and the doors opened from it read it too unless they name
   // another.
   const own = gameOf(d, ctx);
@@ -210,8 +212,8 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
     const wg = gctx.wg ?? g;
     return (
       <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How to play" subtitle={wg.name}>
-        {/* Scoring is a page over the game: the sheets go down with the tap (as Manage this game does from its ⋯). */}
-        <HowToPlayBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} onScoring={hasScoring(wg) ? () => (drill.closeAll(), scoring.openOn(wg)) : null} />
+        {/* Scoring and How it works are pages over the game: the sheets go down with the tap (as Manage this game does from its ⋯). */}
+        <HowToPlayBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} onScoring={hasScoring(wg) ? () => (drill.closeAll(), scoring.openOn(wg)) : null} onHow={() => (drill.closeAll(), how.show())} />
       </Sheet>
     );
   }

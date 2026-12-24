@@ -13,6 +13,7 @@
 // and at every width: nothing wider than the screen, no failed request, no page error.
 //
 //   BETTER_AUTH_URL=http://localhost:3035 npx next dev -p 3035        (another terminal)
+// (or a built package: scripts/server/try-release.sh up <tgz> 3135, BASE=http://127.0.0.1:3135, SIGN_IN_RETRY=1 for its sign-in limit)
 //   BASE=http://localhost:3035 node scripts/dev-test/check-scoring-page.js [outDir] [--widths=390,320] [--art] [--keep]
 //
 // Brings new-fixture.js up and takes it down (--keep leaves it; --art dresses it in the real show's picture, for looking at). PNGs in
@@ -261,7 +262,7 @@ async function change(pool, id, f) {
 
       // Back, from Scoring to the game; the ⋯'s row; your row in Scores.
       await gameAt(id);
-      await p.locator("[data-game-menu-open]:visible").first().click();
+      await p.locator("[data-game-title] [data-game-menu-open]").first().click();
       await p.locator('[data-row="scoring"]').click();
       await page.locator("[data-moment]").first().waitFor({ timeout: 60000 });
       await settle();
@@ -279,6 +280,16 @@ async function change(pool, id, f) {
         check((await page.locator("[data-scoring-receipt]").getAttribute("data-scoring-receipt")) === "5", `${width}: on See why, at that episode`);
         await p.goBack();
       }
+
+      // How to play's other way out: how the show works, on top of what it was opened from.
+      await gameAt(id);
+      await p.locator("[data-game-rules]").first().click();
+      await p.locator("[data-rules-show]").click();
+      const how1 = await p.locator("[data-how]").first().waitFor({ timeout: 30000 }).then(() => true, () => false);
+      await settle();
+      const onTop = how1 && (await p.locator("[data-how]").first().evaluate((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.left + r.width / 2, window.innerHeight / 2)); }));
+      check(onTop, `${width}: How to play's way to How it works opens it, on top`, how1 ? "it's under the sheet" : "nothing opened");
+      await shot("how-from-play");
 
       // ---------- the states ----------
       await scoringAt(soon);

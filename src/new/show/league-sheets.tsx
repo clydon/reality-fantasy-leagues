@@ -5,7 +5,6 @@ import { epName } from "@/lib/game/show-words";
 import { firstName, glanceOf, num, playsOf, plural, signed, versusOf } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
 import type { ShowData } from "../screens/show-space";
-import { usePushedPage } from "../ui/page";
 import { FitName } from "../ui/fit-line";
 import { HowItPlaysPictures, threeBeats } from "./life-cards";
 import { Face } from "./parts";
@@ -156,8 +155,7 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
 
 /** How to play (the league page's header button and its ⋯): how this game plays, one row to Scoring for what everything's worth
  *  (scoring-page.tsx: never a list of points here), waivers, and how the show works. */
-export function HowToPlayBody({ g, show, rules, waiverNote, onScoring }: { g: GameView; show: ShowData; rules: string[]; waiverNote: string | null; onScoring: (() => void) | null }) {
-  const how = usePushedPage("how-it-works");
+export function HowToPlayBody({ g, show, rules, waiverNote, onScoring, onHow }: { g: GameView; show: ShowData; rules: string[]; waiverNote: string | null; onScoring: (() => void) | null; onHow: () => void }) {
   return (
     <div data-league-rules className="grid gap-3 pb-2">
       {/* Its pictures first (part 6: the before-the-start card's moved here), Start a game's own drawings. */}
@@ -190,7 +188,7 @@ export function HowToPlayBody({ g, show, rules, waiverNote, onScoring }: { g: Ga
             </li>
           ))}
         </ol>
-        <button type="button" data-rules-show onClick={how.show} className="mt-2 inline-flex min-h-11 items-center gap-0.5 text-body-small font-bold">
+        <button type="button" data-rules-show onClick={onHow} className="mt-2 inline-flex min-h-11 items-center gap-0.5 text-body-small font-bold">
           How {show.header?.show.name ?? "the show"} works
           <ChevronRight className="size-4" aria-hidden />
         </button>
