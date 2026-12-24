@@ -322,12 +322,13 @@ async function part6(pool, ids) {
     await page.waitForTimeout(800);
     check((await page.locator('[data-face-wall] [data-cast="Gus"] [data-cast-line]').innerText()).startsWith("Lead deckhand"), "6: his line under his name");
     await page.locator('[data-face-wall] button[data-cast="Gus"]').click();
-    await page.locator('[data-door="story"]').click();
-    await page.locator('[data-story-change="job"]').waitFor({ timeout: 15000 });
-    await page.locator('[data-story-change="job"]').scrollIntoViewIfNeeded();
+    const story = page.locator('[data-fold="story"]');
+    await story.waitFor({ timeout: 15000 });
+    if ((await story.getAttribute("aria-expanded")) !== "true") await story.click();
     await page.waitForTimeout(500);
-    const said = await page.locator('[data-story-change="job"]').innerText();
-    check(/Lead deckhand from here · was Deckhand/.test(said), "6: his story says the change", said);
+    await story.scrollIntoViewIfNeeded();
+    const said = (await page.locator("[data-face-card]").innerText()).replace(/\s+/g, " ");
+    check(/Lead deckhand from here, was Deckhand/.test(said), "6: his story says the change", said.slice(-300));
     await page.screenshot({ path: path.join(out, "6-change.jpg"), type: "jpeg", quality: 82 });
   } finally {
     await close();
