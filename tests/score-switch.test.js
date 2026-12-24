@@ -335,7 +335,6 @@ const NEEDNT = {
   "src/new/hub/channels/team.tsx": "draws what hub/channels/sports.ts says may be told",
   "src/new/sports/best-call.tsx": "in the watch along, at your own moment",
   "src/new/sports/make-model.ts": "at your own moment; make-game.tsx asks before it opens",
-  "src/new/sports/watch-stats.tsx": "in the watch along, at your own moment",
   "src/new/sports/week-picks.ts": "who plays, and who picked them",
 };
 const phone = all.filter((f) => f.name.startsWith("src/new/") && !f.name.startsWith("src/new/dev/"));
@@ -352,7 +351,7 @@ test("who goes by the switches alone, and which", () => {
   const by = Object.fromEntries(["HideSports", "SumsWait", "TeamWaits", "ScoreWaits", "SeasonWaits", "AccountHides"].map((h) => [h, phone.filter((f) => f.name !== "src/new/sports/scores.tsx" && new RegExp(`\\buse${h}\\(`).test(f.text)).map((f) => f.name.slice("src/new/".length)).sort()]));
   assert.deepEqual(by, {
     // A record, a table, a season series: of one league.
-    HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx"],
+    HideSports: ["couch/gallery-bold/matchup.tsx", "screens/league-scores.tsx", "sports/matchup-panel.tsx", "sports/matchup/screen.tsx", "sports/one-matchup.tsx", "sports/results.tsx", "sports/scorebug.tsx", "sports/sheets.tsx", "sports/us/start-here.tsx", "sports/watch-stats.tsx"],
     // Of several.
     SumsWait: ["hub/league-cards.tsx", "show/answer-controls.tsx", "sports/week-scores.ts"],
     TeamWaits: ["screens/team-page.tsx"],
