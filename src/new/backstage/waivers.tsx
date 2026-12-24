@@ -16,7 +16,7 @@ import { paths } from "../routes";
 import { WaiversHow } from "../show/waivers";
 import { Avatar } from "../ui/bars";
 import { GuardSheet } from "../ui/guards";
-import { Btn } from "../ui/parts";
+import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "../show/parts";
@@ -191,6 +191,13 @@ export function WaiverJob({ seasonId, couchId, g, must }: { seasonId: string; co
   const p = g.period;
   if (p?.phase !== "open") return null;
   const out = g.claims.filter((c) => !c.in).length;
+  // Nobody else playing: it's yours to choose, and the way to it, never a list of who hasn't.
+  const alone = g.claims.length === 1 && g.claims[0].you;
+  const week = (
+    <Btn small tone={must && out && !open && !alone ? "must" : "optional"} data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? "Close" : alone ? "More" : "See who"}
+    </Btn>
+  );
   return (
     <div data-job="waivers" data-bs-plate="open" data-job-open={open ? "yes" : "no"} className="border-t border-border px-3.5 first:border-t-0">
       <NoteLook
@@ -199,12 +206,18 @@ export function WaiverJob({ seasonId, couchId, g, must }: { seasonId: string; co
             <ArrowLeftRight className="size-5" aria-hidden />
           </span>
         }
-        title={out ? `${out} of ${g.claims.length} still to choose a replacement` : "Everybody’s chosen a replacement"}
-        line={p.due ? `They go in ${lockTime(Date.parse(p.due))}, by themselves` : undefined}
-        end={
-          <Btn small tone={must && out && !open ? "must" : "optional"} data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
-            {open ? "Close" : "See who"}
-          </Btn>
+        title={alone ? (out ? "You’ve a replacement to choose" : "Your replacement’s chosen") : out ? `${out} of ${g.claims.length} still to choose a replacement` : "Everybody’s chosen a replacement"}
+        line={p.due ? `${alone ? "It goes" : "They go"} in ${lockTime(Date.parse(p.due))}, by ${alone ? "itself" : "themselves"}` : undefined}
+        end={alone ? undefined : week}
+        under={
+          alone && (
+            <span className="mt-2.5 flex gap-2">
+              <BtnLink small tone={must && out && !open ? "must" : "optional"} href={paths.gamePage(seasonId, g.leagueId)} data-job-choose>
+                {out ? "Choose" : "See it"}
+              </BtnLink>
+              {week}
+            </span>
+          )
         }
       />
       {open && <WaiverWeek seasonId={seasonId} couchId={couchId} g={g} />}

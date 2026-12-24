@@ -10,6 +10,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Segmented } from "../settings/controls";
 import { Avatar, useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
@@ -427,7 +428,7 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
             </div>
           )}
 
-          <div className="mt-4 grid grid-cols-5 gap-1.5" data-plan-people role="group" aria-label="Who to ask">
+          <div className={`mt-4 grid gap-1.5 ${o.people.some((p) => p.name.length > 9) ? "grid-cols-4" : "grid-cols-5"}`} data-plan-people role="group" aria-label="Who to ask">
             {o.people.map((p) => {
               const on = invited.has(p.userId);
               return (
@@ -448,7 +449,9 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                   <span className={`transition-opacity ${on ? "" : "opacity-35"}`}>
                     <Avatar id={p.userId} name={p.name} size={44} />
                   </span>
-                  <span className="mt-1 w-full truncate text-center text-[12px] font-semibold leading-tight">{p.name}</span>
+                  <span className="mt-1 w-full text-center font-semibold leading-tight">
+                    <FitName px={12}>{p.name}</FitName>
+                  </span>
                   {!p.watches && <small className="text-badge font-normal leading-tight text-muted-foreground">new to it</small>}
                 </button>
               );

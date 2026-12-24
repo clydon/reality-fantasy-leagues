@@ -231,6 +231,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const oneGame = sport && oneEpisode(g);
   const members = useMembers(seasonId, couchId);
   const runner = members.data?.members.find((m) => m.roles[g.leagueId] === "commissioner")?.name ?? "whoever runs it";
+  const playing = members.data?.members.filter((m) => m.roles[g.leagueId]).length ?? 0;
   const changes = useChanges(seasonId, couchId).data?.lines[0];
   // Its jobs: someone asking to join, a draft to set up, nobody to play yet.
   const bs = useBackstage(seasonId, couchId, null);
@@ -267,7 +268,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         {sport ? (
           <SettingLine id="pace" icon={Timer} label={dueLabel} value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you’ve caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} />
         ) : (
-          <SettingLine {...row("pace")} icon={Timer} label={dueLabel} value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" ? undefined : "You all play it together"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
+          <SettingLine {...row("pace")} icon={Timer} label={dueLabel} value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" || playing < 2 ? undefined : "You all play it together"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
             <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
           </SettingLine>
         )}

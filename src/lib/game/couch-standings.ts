@@ -412,6 +412,40 @@ export function againstEach(played: PlayedGame[], people: Person[], me: string):
   return { soFar, rows: rows.sort((a, b) => Number(b.games > 0) - Number(a.games > 0) || b.won - b.lost - (a.won - a.lost) || b.games - a.games || a.name.localeCompare(b.name)) };
 }
 
+/** What a head to head comes to, in a sentence and a line. "The most" is only ever said of one or two: where more are level on it, how many of them you're
+ *  ahead of says it instead ("You beat Maximilian the most" stood over three people at 4 to 1). */
+export function againstSaid({ rows, soFar }: { rows: Against[]; soFar: boolean }): { head: string; line: string } {
+  const counted = rows.filter((r) => r.games > 0);
+  if (!counted.length) return { head: "Nobody to beat yet", line: "Finish a game with somebody and it’s counted here." };
+  const times = (n: number) => `${n} ${n === 1 ? "time" : "times"}`;
+  const two = (xs: Against[]) => (xs.length < 3 ? xs.map((r) => r.name).join(" and ") : null);
+  const ahead = counted.filter((r) => r.won > r.lost);
+  const behind = counted.filter((r) => r.lost > r.won);
+  const none = "Nothing in it so far";
+  if (soFar) {
+    const line = "Nothing’s finished yet.";
+    if (!ahead.length) return { head: behind.length === 1 ? `${behind[0].name} is ahead of you` : behind.length ? "You’re behind so far" : none, line };
+    const all = ahead.length === counted.length;
+    return { head: ahead.length < 3 && !(all && ahead.length > 1) ? `You’re ahead of ${two(ahead)}` : all ? "You’re ahead of everybody" : `You’re ahead of ${ahead.length} of ${counted.length}`, line: behind.length === 1 ? `${behind[0].name} is ahead of you. ${line}` : line };
+  }
+  if (counted.length === 1) {
+    const [r] = counted;
+    if (r.won === r.lost) return { head: `You and ${r.name} are level`, line: r.won ? `${times(r.won)} each.` : "You’ve finished level every time." };
+    return r.won > r.lost ? { head: `You’re beating ${r.name}`, line: `${times(r.won)} to ${r.lost}.` } : { head: `${r.name} is beating you`, line: `${times(r.lost)} to your ${r.won}.` };
+  }
+  if (!ahead.length && !behind.length) return { head: none, line: "As many games won as lost, against everybody." };
+  const won = Math.max(...counted.map((r) => r.won));
+  const lost = Math.max(...counted.map((r) => r.lost));
+  const beaten = counted.filter((r) => r.won === won && r.won > r.lost);
+  const beats = counted.filter((r) => r.lost === lost && r.lost > r.won);
+  const verb = beats.length > 1 ? "beat" : "beats";
+  // Who gets the better of you, in the line under how you do: one or two by name, by how much where it's the same for both.
+  const theirs = beats.length && two(beats) ? `${two(beats)} ${verb} you the most, ${times(lost)}${beats.every((r) => r.won === beats[0].won) ? ` to ${beats[0].won}` : ""}.` : behind.length ? `${behind.length} of them are ahead of you.` : "Nobody beats you more than you beat them.";
+  if (beaten.length && won >= lost) return { head: two(beaten) ? `You beat ${two(beaten)} the most` : `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs };
+  if (beats.length && two(beats)) return { head: `${two(beats)} ${verb} you the most`, line: `${times(lost)}${beats.every((r) => r.won === beats[0].won) ? ` to your ${beats[0].won}` : ""}.${ahead.length ? ` You’re ahead of ${ahead.length} of ${counted.length}.` : ""}` };
+  return { head: `You’re ahead of ${ahead.length} of ${counted.length}`, line: theirs };
+}
+
 /** The games two people both played against each other, newest first: how each finished. What a head to head's numbers are made of. */
 export function gamesBetween(played: PlayedGame[], me: string, them: string): { game: PlayedGame; mine: number; theirs: number }[] {
   return played.flatMap((g) => (g.at[me] && g.at[them] && !(g.sides?.[me] && g.sides[me] === g.sides[them]) ? [{ game: g, mine: g.at[me], theirs: g.at[them] }] : []));

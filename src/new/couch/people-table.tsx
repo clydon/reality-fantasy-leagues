@@ -23,6 +23,8 @@ export interface PeopleRow {
   n: ReactNode;
   /** The rest, small. */
   sub?: ReactNode;
+  /** Right after their name: which way they've gone. */
+  by?: ReactNode;
   /** What the number's made of. */
   open?: () => ReactNode;
   /** There are people between this row and the one before it who aren't sent (a big pool's: the top ten, then you). */
@@ -82,7 +84,10 @@ function Row({ r, on, opens, onClick }: { r: PeopleRow; on: boolean; opens: bool
         <Avatar id={r.id} name={r.name} size={36} />
       </span>
       <span className="min-w-0 flex-1">
-        <b className="type-row block truncate">{r.you ? "You" : r.name}</b>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <b className="type-row min-w-0 truncate">{r.you ? "You" : r.name}</b>
+          {r.by && <span className="flex-none">{r.by}</span>}
+        </span>
         {r.sub && <small className="type-small block text-pretty text-muted-foreground">{r.sub}</small>}
       </span>
       <b data-person-n className="type-num flex-none text-num-lead">

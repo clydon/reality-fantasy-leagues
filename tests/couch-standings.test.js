@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { placePoints, rankingsOf, headToHead, trophiesOf, yourNumbers, accoladesOf, playedOf, winsOf, gamesBetween, againstEach, COUCH_POINTS, joinNames, leadWorthNaming } = jiti("../src/lib/game/couch-standings.ts");
+const { placePoints, rankingsOf, headToHead, trophiesOf, yourNumbers, accoladesOf, playedOf, winsOf, gamesBetween, againstEach, againstSaid, COUCH_POINTS, joinNames, leadWorthNaming } = jiti("../src/lib/game/couch-standings.ts");
 const { resultsDue } = jiti("../src/lib/game/results-due.ts");
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const S = require("../src/lib/game/state-logic.js");
@@ -129,6 +129,25 @@ test("the games behind the numbers: each opened head to head lists exactly the g
   assert.equal(four[0].usual, 1, "four wins in five is usually 1st, whatever the fifth");
   assert.deepEqual([four[1].usual, four[1].best, four[1].worst], [null, 1, 5], "a different place each time is usually nothing: from 1st to 5th");
   assert.deepEqual(winsOf(played.filter((g) => !g.ended), people), [], "nothing over, no table");
+});
+
+test("head to head in a sentence: \"the most\" is one or two people's, and a count of them where more are level", () => {
+  const r = (name, won, lost, tied = 0) => ({ userId: name, name, games: won + lost + tied, won, lost, tied, going: 0 });
+  const said = (rows, soFar = false) => Object.values(againstSaid({ rows, soFar }));
+  assert.deepEqual(said([]), ["Nobody to beat yet", "Finish a game with somebody and it’s counted here."]);
+  assert.deepEqual(said([r("Sam", 4, 1), r("Jordan", 2, 3), r("Riley", 1, 4)]), ["You beat Sam the most", "Riley beats you the most, 4 times to 1."]);
+  assert.deepEqual(said([r("Jordan", 2, 3), r("Riley", 1, 4)]), ["Riley beats you the most", "4 times to your 1."]);
+  // Three people at 4 to 1: nobody of them is beaten the most.
+  assert.deepEqual(said([r("Max", 4, 1), r("Omar", 4, 1), r("Sam", 4, 1), r("Theo", 2, 1, 2), r("Riley", 1, 4)]), ["You’re ahead of 4 of 5", "Riley beats you the most, 4 times to 1."]);
+  assert.deepEqual(said([r("Omar", 3, 1), r("Sam", 3, 1), r("Riley", 2, 2)]), ["You beat Omar and Sam the most", "Nobody beats you more than you beat them."]);
+  // One friend is never "the most".
+  assert.deepEqual(said([r("Riley", 1, 4)]), ["Riley is beating you", "4 times to your 1."]);
+  assert.deepEqual(said([r("Riley", 3, 1)]), ["You’re beating Riley", "3 times to 1."]);
+  assert.deepEqual(said([r("Riley", 2, 2)]), ["You and Riley are level", "2 times each."]);
+  assert.deepEqual(said([r("Riley", 1, 1), r("Sam", 2, 2)])[0], "Nothing in it so far");
+  // Nothing over yet: how it stands.
+  assert.deepEqual(said([r("Sam", 1, 0), r("Riley", 0, 1)], true), ["You’re ahead of Sam", "Riley is ahead of you. Nothing’s finished yet."]);
+  assert.deepEqual(said([r("Sam", 1, 0), r("Riley", 1, 0)], true)[0], "You’re ahead of everybody");
 });
 
 test("the trophy shelf waits for a season to end, then titles, plaques, ran it back and the records", () => {

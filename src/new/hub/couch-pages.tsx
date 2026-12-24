@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
-import { againstEach, COUCH_POINTS, leadWorthNaming, winsOf, type Against, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
+import { againstEach, againstSaid, COUCH_POINTS, leadWorthNaming, winsOf, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
 import {
   useCouchHub,
   useSeasonEpisodes,
@@ -85,8 +85,10 @@ function joinsIn(rows: RankRow[], me: string): { head: string; line: string | nu
   if (top.length === rows.length) return { head: "Everybody’s level", line: `${top[0].total} ${top[0].total === 1 ? "point" : "points"} each. Playing, watching and talking all earn them.` };
   const { who, many } = whoLeads(top, me);
   const mine = rows.find((r) => r.userId === me);
-  const next = rows.find((r) => r.place > 1);
-  const line = !mine ? null : mine.place === 1 ? (top.length > 1 ? `${mine.total} points each.` : next ? `${mine.total - next.total} points ahead of ${next.name}.` : null) : `You’re ${ordinal(mine.place)}, ${top[0].total - mine.total} points behind.`;
+  const points = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
+  const second = rows.find((r) => r.place > 1);
+  const next = rows.filter((r) => r.place === second?.place);
+  const line = !mine ? null : mine.place === 1 ? (top.length > 1 ? `${points(mine.total)} each.` : second ? `${points(mine.total - second.total)} ahead of ${next.length < 3 ? next.map((r) => r.name).join(" and ") : "everybody else"}.` : null) : `You’re ${ordinal(mine.place)}, ${points(top[0].total - mine.total)} behind.`;
   return { head: `${who} ${many ? "join" : "joins"} in the most`, line };
 }
 
@@ -257,21 +259,6 @@ function WonDoor({ wins, me, total }: { wins: WinRow[]; me: string; total: numbe
   );
 }
 
-/** Who you finish above, and who finishes above you: by finished games, or who you're ahead of while none is over. */
-function headToHeadSaid({ rows, soFar }: { rows: Against[]; soFar: boolean }): { head: string; line: string } {
-  const counted = rows.filter((r) => r.games > 0);
-  const best = counted[0];
-  const worst = counted[counted.length - 1];
-  if (!best) return { head: "Nobody to beat yet", line: "Finish a game with somebody and it’s counted here." };
-  const times = (n: number) => `${n} ${n === 1 ? "time" : "times"}`;
-  const up = best.won > best.lost;
-  const down = worst.lost > worst.won;
-  if (soFar) return up ? { head: `You’re ahead of ${best.name}`, line: down ? `${worst.name} is ahead of you. Nothing’s finished yet.` : "Nothing’s finished yet." } : down ? { head: `${worst.name} is ahead of you`, line: "Nothing’s finished yet." } : { head: "Nothing in it so far", line: "Nothing’s finished yet." };
-  if (up) return { head: `You beat ${best.name} the most`, line: down ? `${worst.name} beats you the most, ${times(worst.lost)} to ${worst.won}.` : "Nobody beats you more than you beat them." };
-  if (down) return { head: `${worst.name} beats you the most`, line: `${times(worst.lost)} to your ${worst.won}.` };
-  return { head: "Nothing in it so far", line: "As many games won as lost, against everybody." };
-}
-
 /** Couch points (this year, once the couch has a year before it, and all time) and head to head: who joins in most, who's won most a tap away, and
  *  you against each of them. */
 function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; me: string; couchId?: string | null }) {
@@ -285,7 +272,7 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
   const played = hub.played ?? [];
   const wins = wonBy(hub);
   const against = againstEach(played, r.all.map((x) => ({ userId: x.userId, name: x.name })), me);
-  const said = tab === "h2h" ? headToHeadSaid(against) : joinsIn(rows, me);
+  const said = tab === "h2h" ? againstSaid(against) : joinsIn(rows, me);
   const alone = r.all.length < 2;
   return (
     <>
@@ -321,12 +308,8 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
                 place: row.place,
                 you: row.userId === me,
                 n: row.total,
-                sub: (
-                  <>
-                    {[winsWords(w), row.week ? `+${row.week} this week` : null].filter(Boolean).join(" · ")}
-                    {row.move && <Way className={`ml-1 inline size-3.5 -translate-y-px ${row.move === "up" ? "text-good" : ""}`} strokeWidth={2.5} aria-label={row.move === "up" ? "Up since last week" : "Down since last week"} />}
-                  </>
-                ),
+                sub: [winsWords(w), row.week ? `+${row.week} this week` : null].filter(Boolean).join(" · "),
+                by: row.move && <Way className={`size-3.5 ${row.move === "up" ? "text-good" : "text-muted-foreground"}`} strokeWidth={2.5} aria-label={row.move === "up" ? "Up since last week" : "Down since last week"} />,
                 open: () => <PointsFrom row={row} couchId={row.userId === me ? null : couchId} />,
               };
             })}
@@ -439,11 +422,12 @@ function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbe
 
 /** Whose number it is and what it counts, in the couch's own words: "Alex", "In a row, picking who stays on Survivor 51". */
 const COUNTS: Record<string, string> = { shows: "Shows on their list", called: "Predictions right", chat: "Messages this month", reactions: "Reactions this month", "watch-alongs": "Watch alongs this month" };
-const countsOf = (a: Accolade) =>
-  a.key === "streak" ? `${a.rest![0].toUpperCase()}${a.rest!.slice(1)}` : a.key === "watched" ? `People watching it, ${a.rest!.replace(/ of you$/, "")}` : a.n == null ? `${a.stat}: ${a.line}` : `${COUNTS[a.key] ?? a.stat}${a.key === "shows" && a.rest ? `, ${a.rest}` : ""}`;
+const countsOf = (a: Accolade, me: string) =>
+  a.key === "shows" && a.userId === me && !a.tied ? `Shows on your list${a.rest ? `, ${a.rest}` : ""}` : a.key === "streak" ? `${a.rest![0].toUpperCase()}${a.rest!.slice(1)}` : a.key === "watched" ? `People watching it, ${a.rest!.replace(/ of you$/, "")}` : a.n == null ? `${a.stat}: ${a.line}` : `${COUNTS[a.key] ?? a.stat}${a.key === "shows" && a.rest ? `, ${a.rest}` : ""}`;
 
-/** One of the couch's own: a face, whose, what it counts, the number; a tap is everybody's at it, or the page it's from. */
-function StandOut({ mark, who, what, n, data, board, me, onClick }: { mark: ReactNode; who: string; what: string; n?: number | null; data: string; board?: Accolade["board"]; me: string; onClick?: () => void }) {
+/** One of the couch's own: a face, whose, what it counts, the number; a tap is everybody's at it, or the page it's from. Alone on a couch they're all yours:
+ *  what it counts, and the number. */
+function StandOut({ mark, who, what, n, data, board, me, onClick }: { mark: ReactNode; who?: string; what: string; n?: number | null; data: string; board?: Accolade["board"]; me: string; onClick?: () => void }) {
   const [on, setOn] = useState(false);
   const opens = !!board && board.length > 1;
   const Tag = opens || onClick ? "button" : "div";
@@ -452,8 +436,8 @@ function StandOut({ mark, who, what, n, data, board, me, onClick }: { mark: Reac
       <Tag {...(opens ? { type: "button" as const, "aria-expanded": on, onClick: () => setOn(!on) } : onClick ? { type: "button" as const, onClick } : {})} className={`${opens || onClick ? "nd-press" : ""} flex min-h-[62px] w-full items-center gap-3 px-3 py-2 text-left`}>
         {mark}
         <span className="min-w-0 flex-1">
-          <b className="type-row block">{who}</b>
-          <small className="type-small block text-pretty text-muted-foreground">{what}</small>
+          <b className="type-row block">{who ?? what}</b>
+          {who && <small className="type-small block text-pretty text-muted-foreground">{what}</small>}
         </span>
         {n != null && <b className="type-num flex-none text-num-lead">{n}</b>}
         {opens ? <ChevronDown className={`-ml-1 size-[18px] flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${on ? "rotate-180" : ""}`} aria-hidden /> : <ChevronRight className={`-ml-1 size-[18px] flex-none text-muted-foreground ${onClick ? "" : "invisible"}`} aria-hidden />}
@@ -493,9 +477,10 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   const shelf = usePushedPage("trophies");
   const nav = useNav();
   const showOf = (name: string) => shows.find((s) => s.show.name === name && s.show.artUrl);
+  const alone = hub?.rankings?.all.length === 1;
   return (
     <div className="pt-5">
-      <SectionHead title="On the couch" />
+      <SectionHead title={alone ? "You" : "On the couch"} />
       {!hub ? (
         <div aria-busy className="mx-4 h-[186px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
       ) : stands ? (
@@ -527,7 +512,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               board={a.board}
               onClick={showOf(a.who) && a.key === "watched" ? () => nav.push(paths.show(showOf(a.who)!.seasonId)) : undefined}
               mark={
-                a.tied ? (
+                alone ? null : a.tied ? (
                   <Pair two={a.tied} face={(p) => <Avatar id={p.userId} name={p.name} size={24} />} />
                 ) : a.userId ? (
                   <Mine you={a.userId === me}>
@@ -541,8 +526,8 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
                   </span>
                 )
               }
-              who={a.tied ? whoLeads(a.tied, me).who : you(a.userId, a.who)}
-              what={countsOf(a)}
+              who={alone ? undefined : a.tied ? whoLeads(a.tied, me).who : you(a.userId, a.who)}
+              what={countsOf(alone && a.key === "shows" ? { ...a, rest: undefined } : a, me)}
               n={a.n}
             />
           ))}
@@ -924,7 +909,9 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
           <div className="mx-4 rounded-[4px] bg-card">
             {records.map((r) => (
               <div key={r.key} data-record={r.key} className="flex min-h-[62px] items-center gap-3 border-t border-border px-3 py-2 first:border-t-0">
-                <Avatar id={r.who.userId} name={r.who.name} size={36} />
+                <Mine you={r.who.userId === me}>
+                  <Avatar id={r.who.userId} name={r.who.name} size={36} />
+                </Mine>
                 <span className="min-w-0 flex-1">
                   <b className="type-row block">{r.key === "ranItBack" ? "Won it two seasons running" : r.title}</b>
                   <small className="type-small block text-muted-foreground">

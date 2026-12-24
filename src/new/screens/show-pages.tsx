@@ -72,7 +72,7 @@ export function BackstageScreen({ seasonId, page }: { seasonId: string; page?: B
         <EmptyState
           icon={KeyRound}
           title="You don’t run a game here"
-          line="Start one and it’s yours to run. Whoever runs another can hand you part of it."
+          line="Start one and it’s yours to run, or somebody who runs one can make you a helper."
           action={
             show.couch && show.ready && !show.watchingPrivately ? (
               <Btn wide onClick={() => openStartGame({ seasonId, couchId: show.couch!.id })}>

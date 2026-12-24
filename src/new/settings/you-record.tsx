@@ -21,7 +21,9 @@ const isFirst = (g: Game) => /^T?1$/.test(g.rank ?? "");
 
 /** Your place in a game: its number, never a "T2" (a tie is said beside it). Won in green. */
 function Place({ rank, won }: { rank: string | null; won?: boolean }) {
-  return <span className={`type-num text-num ${won ? "text-good" : ""}`}>{rank ? ordinal(Number(rank.replace("T", ""))) : "–"}</span>;
+  const at = rank ? Number(rank.replace("T", "")) : null;
+  // ("11th" is wider than the row's first column at the size "7th" is.)
+  return <span className={`type-num ${at && at > 9 ? "text-num-row" : "text-num"} ${won ? "text-good" : ""}`}>{at ? ordinal(at) : "–"}</span>;
 }
 
 /** A game: your place, its name, out of how many and (away from its season's own heading) whose season, your points. */
@@ -42,7 +44,8 @@ export function RecordPage({ page, hub, me }: { page: Page; hub: CouchHub | unde
 
 function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const y = hub.you;
-  const done = hub.games.filter((g) => g.ended && g.rank);
+  // Played on your own there's no place to have, and it's still a game you finished.
+  const done = hub.games.filter((g) => g.ended && (g.rank || g.of < 2));
   const on = hub.games.filter((g) => !g.ended);
   const played = hub.played ?? [];
   // By season, the newest first, as the couch's own games are (couch-standings.ts playedOf); one that isn't among those (played alone, together) after them.
@@ -54,11 +57,13 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const row = (hub.rankings?.year ?? hub.rankings?.all)?.find((r) => r.userId === me);
   const against = againstEach(played, (hub.rankings?.all ?? []).map((r) => ({ userId: r.userId, name: r.name })), me);
   const lead = whoLeads(best, me);
-  const head = !mine?.of ? (on.length ? "Nothing finished yet" : "No games yet") : mine.won ? `You’ve won ${mine.won} of ${mine.of} ${mine.of === 1 ? "game" : "games"}` : `${mine.of} ${mine.of === 1 ? "game" : "games"}, none won yet`;
+  const head = !mine?.of ? (done.length ? `${done.length} ${done.length === 1 ? "game" : "games"} finished` : on.length ? "Nothing finished yet" : "No games yet") : mine.won ? `You’ve won ${mine.won} of ${mine.of} ${mine.of === 1 ? "game" : "games"}` : `${mine.of} ${mine.of === 1 ? "game" : "games"}, none won yet`;
   const usual = usualWords(mine);
   const comes = !usual ? null : usual.startsWith("usually") ? `You usually finish ${usual.slice(8)}.` : usual.startsWith("came") ? `You ${usual}.` : `You’ve finished from ${usual}.`;
   const line = !mine?.of
-    ? on.length
+    ? done.length
+      ? "All on your own. Finish one with a friend and who won is kept here."
+      : on.length
       ? "What you win stays here, every season after."
       : "Join a game, and how you did in it stays here."
     : [comes, best.length && !lead.you ? `${lead.who} ${lead.many ? "have" : "has"} won the most, ${best[0].won}.` : null].filter(Boolean).join(" ");
