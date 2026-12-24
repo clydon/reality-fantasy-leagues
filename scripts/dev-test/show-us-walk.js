@@ -101,6 +101,8 @@ const cut = (p) =>
     }
     return [...new Set(out)];
   });
+/** The games whose line has room for how far ahead or behind: "Outlast: 1 behind". The rest have it out of sight, whole. */
+const apart = (p) => p.page.evaluate(() => [...document.querySelectorAll("[data-apart]")].filter((e) => e.lastElementChild.offsetTop - e.offsetTop < 9).map((e) => `${e.closest("[data-own-game]").querySelector("b").textContent}${e.textContent}`));
 const linesOf = (p) => p.page.evaluate(() => [...document.querySelectorAll("[data-own-game]")].map((a) => a.getAttribute("aria-label")));
 
 // ---------- the scenes ----------
@@ -120,6 +122,7 @@ async function alone() {
   await shot(p, "alone-1");
   console.log(`     ${await whole(p, "alone-2-whole")} px long at 390`);
   ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
+  console.log(`     how far apart, where there's room at 390: ${(await apart(p)).join("; ")}`);
   // The plate's button makes the move it names.
   await p.page.click("[data-todo-go]");
   await p.page.waitForTimeout(1500);
@@ -229,6 +232,7 @@ async function narrow() {
     await p.tab();
     const bad = await cut(p);
     ok(!bad.length, `${width} wide: nothing cut, nothing too small`, bad.join("; "));
+    console.log(`     how far apart, where there's room: ${(await apart(p)).join("; ") || "nowhere"}`);
     await whole(p, `narrow-${width}`);
     await p.close();
   }

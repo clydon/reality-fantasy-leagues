@@ -305,6 +305,7 @@ The last three are mended in piece 0, below.
 - **The button says what Home says** ("Pick 2", "Pick who stays"), one name for a move everywhere.
 - **A place you share says "tied"** where "of 4" would be. In the table everybody's 1st is there to see; on your own line there's nobody else to see it by.
 - **"1st in 3 of 10"** is of every game on the list, one that has no place yet too. First in none of them, it isn't said.
+- **How far ahead or behind** is after your number where the line has room left ("33 points · 12.5 ahead", "29 points · 1 behind"), in the game's own words with nobody's name; where it hasn't, it's out of sight whole and no line is taller for it. It's always in what a screen reader's told.
 - **Start a game keeps the height of its longest list,** so How long stays under your finger as you change it (the league's too).
 - **"All set for Ep 5"** keeps who starts, as today. It and what the maker has to do stand on the page's own edges here.
 - **A link that names a game** goes to that game's page.

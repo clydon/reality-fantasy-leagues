@@ -37,10 +37,16 @@ export function numberWords(gl: Pick<GlanceM, "you" | "design">, g: Pick<GameVie
       return amountOf(p.value, "worth");
     case "lines":
       return amountOf(p.value, "lines");
+    case "calls":
+      return `${num(p.value)} right ${p.value === 1 ? "call" : "calls"}`;
     default:
       return g.page.facts.bank != null ? `${amountOf(p.value, "bank")} in the bank` : amountOf(p.value, "points");
   }
 }
+
+/** How far ahead you are, or behind the next one up, out of a game's own words ("33 points · 12.5 ahead of Max": "12.5 ahead"): nobody here has to be told
+ *  a bot's name. Null where they don't say. */
+export const apartIn = (fact: string): string | null => / · ([^·]*? (?:ahead|behind))\b/.exec(fact)?.[1] ?? null;
 
 /** Your place in a game, as a line of your own list says it. */
 export interface SoloPlace {

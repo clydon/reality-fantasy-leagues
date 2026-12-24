@@ -7,7 +7,7 @@
 import { Check, ChevronRight, X } from "lucide-react";
 import { glanceOf } from "@/lib/game/glance";
 import { epName } from "@/lib/game/show-words";
-import { bestFirst, heldBy, numberWords, soloPlace, type SoloPlace } from "@/lib/game/show-us";
+import { apartIn, bestFirst, heldBy, numberWords, soloPlace, type SoloPlace } from "@/lib/game/show-us";
 import type { GameView } from "../../data";
 import { ordinal } from "../../games";
 import { NavLink } from "../../nav";
@@ -31,13 +31,26 @@ export function ownLine(show: ShowData, g: GameView) {
   const on = stages.find((x) => x.from !== null && x.from <= g.through && (x.to === null || x.to >= g.through)) ?? stages.find((x) => !x.over) ?? g;
   // (No place where the game has none to say: calls that only the finale settles, or nobody else in it.)
   const place = gl.you && l.chip ? soloPlace(g, { place: gl.you.place, out: gl.you.out }, ordinal) : null;
-  return { place, n: gl.you?.place ?? 999, says: (place && numberWords(gl, g)) || l.fact, night: l.over ? null : l.night, held: on.you ? heldBy(on, on.you) : [], on };
+  const number = place && numberWords(gl, g);
+  return { place, n: gl.you?.place ?? 999, says: number || l.fact, apart: number ? apartIn(l.fact) : null, night: l.over ? null : l.night, held: on.you ? heldBy(on, on.you) : [], on };
 }
 export type OwnLine = ReturnType<typeof ownLine>;
 
 /** How your own list reads in a few words, over it: "1st in 4 of 10", of all that are on it. Null where you're first in none, and for one game, whose line
  *  says it. */
 const firstsSay = (places: (SoloPlace | null)[]) => ((n) => (n && places.length > 1 ? `1st in ${n} of ${places.length}` : null))(places.filter((p) => p?.first).length);
+
+/** Your number, and how far ahead or behind that is where there's room left on the line: a second line for it would be a taller row in every game. (It's
+ *  as wide as the number alone when the line's laid out; what's left over is the other's, which drops out of sight whole where it doesn't fit.) */
+const YourNumber = ({ says, apart }: { says: string; apart: string }) => (
+  <span className="grid flex-auto grid-cols-[max-content_minmax(0,1fr)] text-detail leading-[18px] text-muted-foreground">
+    <span>{says}</span>
+    <span data-apart className="flex h-[18px] w-0 min-w-full flex-wrap overflow-hidden whitespace-pre">
+      <i className="h-full w-0" />
+      <span>{` · ${apart}`}</span>
+    </span>
+  </span>
+);
 
 /** `ep`: the last episode you've seen. */
 export function Solo({ show, games, ep }: { show: ShowData; games: { g: GameView; name: string }[]; ep: number | null }) {
@@ -58,14 +71,14 @@ export function Solo({ show, games, ep }: { show: ShowData; games: { g: GameView
       {xs.map((x) => {
         // (Its own last episode, where it isn't the column's: a game that hasn't counted it, or ended before it.)
         const night = x.g.through === ep ? x.night : null;
-        const said = [x.name, x.place && (x.place.word === "Level" ? "level with everybody" : `${x.place.word}${x.place.of ? ` of ${x.place.of}` : ""}${x.place.tied ? ", tied" : ""}`), x.says, night && ep != null ? `${epName(show.words, ep, "short")}: ${night.say}` : null];
+        const said = [x.name, x.place && (x.place.word === "Level" ? "level with everybody" : `${x.place.word}${x.place.of ? ` of ${x.place.of}` : ""}${x.place.tied ? ", tied" : ""}`), x.says, x.apart, night && ep != null ? `${epName(show.words, ep, "short")}: ${night.say}` : null];
         return (
           <NavLink key={x.g.leagueId} href={paths.gamePage(seasonId, x.g.leagueId)} data-own-game={x.g.leagueId} aria-label={said.filter(Boolean).join(". ")} className={`nd-press ${GRID} min-h-[62px] border-t border-border px-3.5 py-2.5 ${FOCUS}`}>
             <span className="min-w-0">
               <b className="type-row block text-pretty [overflow-wrap:anywhere]">{x.name}</b>
               <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Hands g={x.on} held={x.held} size={24} />
-                <span className="text-pretty text-detail text-muted-foreground">{x.says}</span>
+                {x.apart ? <YourNumber says={x.says} apart={x.apart} /> : <span className="text-pretty text-detail text-muted-foreground">{x.says}</span>}
               </span>
             </span>
             <span data-own-night className="flex justify-end">

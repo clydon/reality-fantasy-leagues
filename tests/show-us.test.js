@@ -42,6 +42,11 @@ test("best first: 1sts, then level with everybody, then by place, then out, then
   assert.equal(U.bestFirst([x("out", "Out", 2), x("alone", null, 1), x("fourth", "4th", 4), x("level", "Level", 1), x("b", "1st", 1), x("second", "2nd", 2), x("c", "1st", 1)]).map((y) => y.id).join(" "), "b c level second fourth out alone");
 });
 
+test("how far apart, in a game's own words and with nobody's name", () => {
+  assert.deepEqual(["33 points · 12.5 ahead of Rex", "Bank 900 · 669 ahead of Rex", "29 points · 1 behind 2nd", "32 points · 4 behind Rex in 3rd", "2 lives · 1 life behind 2nd", "4 right calls · 4 ahead of Max"].map(U.apartIn), ["12.5 ahead", "669 ahead", "1 behind", "4 behind", "1 life behind", "4 ahead"]);
+  assert.deepEqual(["2 points · with Max", "6 episodes survived", "1 win, 3 losses, 3 ties · Ivy next", "Your pick to win: Kirby · still in", ""].map(U.apartIn), [null, null, null, null, null]);
+});
+
 test("whose people are whose: the lineup that played then who sat, a pool's picks so far, else the team with whoever's gone", () => {
   const cast = [{ id: "ann", out: 2, knocked: true }, { id: "bob", out: null }, { id: "win", out: 3, won: true, knocked: false }];
   const g = game([], { cast });
