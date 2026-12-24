@@ -16,7 +16,9 @@ Ordered by how much they matter right now.
   won't take a tour ("I don't like tours"). Before the redesign they needed a reminder every week to set lineups
   and picks.
 - **Comes back:** only when something pings them.
-- **Success:** sets their move from a nudge in 30 seconds, without hunting.
+- **Success:** sets their move from a nudge in 30 seconds, without hunting. On any page, within five seconds: what to do, when it's due, where to
+  tap ("idk what to do, what's due, and where to go"); and once it's done, that it's done. Optional things (a swap, trivia) never look like
+  what's due, and can be put away (the user, 2026-12-23: PLAN-games-due.md).
 - **Watch for:** anything that relies on them remembering, reading or finding a setting; reminders that look on
   but aren't; two screens naming different "first" moves.
 

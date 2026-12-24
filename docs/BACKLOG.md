@@ -2168,16 +2168,17 @@ couch GIFs in step-fixture.js so the recap's GIF slot can be seen filled. [S–M
 "Who has them in" hidden when nobody does; more than one holder line on Outlast's row. The Compare flow and the next pass's order
 are under Waiting on you (169). [M · game page]
 
-**860. Nobody is reminded about questions, bets, trivia or Weekly Calls** (found by the due check, 2026-12-23: PLAN-games-due.md). The hourly job's
-REMINDABLE is a lineup, a pick and a blind draft; answers aren't in a game's state, so it never sees them. Somebody who forgets every week and plays a
-Prediction Sheet hears nothing. One push with the rest of their moves (reminders.js `enqueue`), from game_answers by the engine's own questions and locks. [M · games-due]
+**860. (Built 2026-12-23 on `games-due`, with the drawing: db/sheet-dues.js.) Nobody was reminded about questions, bets, trivia or Weekly Calls.** One push now for everything due that night, by the app's own reading of what's still to answer.
 **861. Weekly Calls past the season's last episode, behind:** open until it's watched, and Home doesn't list them (calls.ts callsMade reads the next to air). [S]
-**862. An optional swap is a push** ("Add/drops close at 8 PM · optional": waiver-pushes.js `waiverSwap`), and everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first" whether
-or not they owe one. The user, 2026-12-23: optional things mustn't be noise. Decided with the "if you like" line (PLAN-games-due.md). [S · games-due]
+**862. Everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first"** whether or not they owe one (waiver-pushes.js: it can't say which, since that tells). The optional swap's own push went on 2026-12-23 (release 5.5). Say it only in a game where a place left empty stays empty? [S · games-due]
 **863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
 **864. Replacements at your own pace with people episodes apart** (the due check's guillotine): Home says "Replace …" to somebody whose Games tab says "Everyone's here, see", and the other way round. [M]
 **865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
 **866. The due check plays shows only.** A sport's lineups are held by sports-lineup-due.test.js; its Pick'ems, drafts and weeks aren't in it: a season from sports-proof.cjs in due-check.js's list. [M · games-due]
+
+**867. Home ticks "All set for Ep 6" for somebody whose only game asks nothing** (an Outlast team between its draft and its finale): asksOf says "each" for a draft with a finale question (action-items.js, hasDraftQuestions). The strip says "Nothing to do". Its answer is kept on cards, so their version goes up with it. [S · games-due]
+**868. A game's own page, after a save and after a miss:** a pick saved there doesn't offer the next game's move (the strip, Home and a push do), and a missed one says "Change it until you start watching" over "Picks are closed for Episode 6" (the walk, 2026-12-23). For whoever has that page. [S]
+**869. "If you like" for more than swaps:** this week's trivia, the couch's calls, bonus bets left. One line for all of them, the tap lists them when there are two (games-due-spec.md, "If you like" 4). After the user's yes. [S · games-due]
 
 **136. (Built 2026-12-23 as scripts/dev-test/due-check.js, by the engine's own answer; the waits below are part of it.) One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
 /api/me/home's due moves with each show's moves on Tonight's strip and the Games tab's rows. Cover a waiver owed before airtime,

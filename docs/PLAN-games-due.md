@@ -1,7 +1,8 @@
 # What do I do, when is it due, where do I go
 
-> **Status (2026-12-23): part 1 done (is it true?), parts 2 and 3 not started.** Branch `games-due`. The brief is `.session-loop/inputs/seed-games-due.md`; the user's word on optional things (the same evening) is under "If you like".
-> Nothing drawn goes live before the user has seen it. The faults part 1 fixed can.
+> **Status (2026-12-23, late): parts 1, 2 and 3 done; the drawing waits for the user's yes.** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Joanna's Wednesday").
+> The spec, what the eye meets first and the look: [games-due-spec.md](design-round/games-due-spec.md). The brief is `.session-loop/inputs/seed-games-due.md`.
+> Nothing drawn goes live before the user has seen it. The faults could: part 1's and three of the walk's are in release 5.5.
 
 **The aim, and the test of every choice:** Joanna opens the app on any page and within five seconds knows what to do, when it's due, and is one tap from doing it. When she's done it, she knows she's done.
 The smallest change that does that wins: tabs, names, the yellow button, Home and Tonight stay.
@@ -67,11 +68,43 @@ So there are two answers, and they never look alike.
 To settle while drawing: the same thing can be either (waivers with a full team, or with a place empty: the engine knows, and the check holds it); putting it away lasts for that week or window, on her account, with Undo, and it's still in the game's own card;
 it comes back when the next window opens, or sooner if it becomes due; whether it stops coming up by itself after a few weeks put away; somebody who uses waivers every week keeps them, saying what matters ("3 worth a look").
 
-## Part 2. Walk it as Joanna
+## Part 2. The walk (2026-12-23)
 
-Seven moments (one due tonight · two due in two games · due, but an episode behind · nothing till Thursday · missed it · just saved · nothing due, waivers open) by five ways in (a notification, Home, Tonight, the Games tab, a game's page). For each:
-does the first screen say what, when and where; how many taps; which words; where she lands. One table: the before. On the built package, at 390, once there's room on the computer.
+Seven moments by five ways in, on what was live (0401e412b) and on the drawing, at 390, on a made-up couch whose clock stands at Wednesday 7:10 PM:
 
-## Part 3. Draw it
+```
+node scripts/dev-test/joanna-world.js up --moment=one [--games=10]
+TRY_CLOCK=.ui-atlas/joanna/clock.json bash scripts/server/try-release.sh up <package> 3046
+BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-walk.js --tag=after [--flow] [--games=10]     # frames, words; --flow: does it all, counting taps
+BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-extra.js                                       # two yellows, 320, text at 200%, put away, slow
+node scripts/dev-test/joanna-pushes.js                                                                 # what the hourly job would say
+```
 
-As the brief says, by [DESIGN-PROCESS.md](DESIGN-PROCESS.md). What's already there to build on: a run of moves (`moves-run-store.tsx`: save one, the next rises, "1 of 3", then All set), and `due-check.js --say`, which prints every seat's words today.
+Whether the first screen, nothing scrolled, says what, when and where (or truly that there's nothing); before, then after:
+
+| | Notification | Home | Tonight | Games | A game's page |
+|---|---|---|---|---|---|
+| One due tonight | no, yes | no, yes | no, yes | yes, yes | yes, yes |
+| Two due, two games | no, yes | no, yes | no, yes | yes, yes | no, no |
+| Due, an episode behind | no, yes | yes, yes | yes, yes | no, yes | yes, yes |
+| Nothing till the results | yes, yes | no, yes | no, yes | no, yes | yes, yes |
+| Missed it | yes, yes | no, no | no, yes | no, yes | no, no |
+| Just saved | no, yes | no, yes | no, yes | yes, yes | no, no |
+| Nothing due, a swap open | no, yes | yes, yes | no, yes | no, yes | yes, yes |
+
+12 of 35, then 31. For two things due: six taps from a notification, Home or Tonight with the second to be found by hand, five from Games; then five from anywhere. (The one question about reminders, once ever, is a tap more.)
+
+What it found that part 1 hadn't, each fixed: Tonight's "Before you watch" said "All set" over questions, bets and calls, and over a pick that was missed (3c942753d); a push for somebody behind opened another episode's picks (1092b3dd5);
+an optional swap was a push (88ed6baa2); a save from a push, Home or Tonight didn't bring the next, and "Want a nudge?" covered the page between the two, its buttons under the toast; Home's "All set for Ep 7" minutes after Ep 6.
+
+## Part 3. The drawing (2026-12-23, waiting for a yes)
+
+- **One name and one time for a move** (`src/lib/game/due-words.js`): the push, Home, Channels, the strip, the Games tab, the sheet.
+- **The Games tab:** the strip open, with one button that says the move (`strip.tsx` ToDo); from four games a line each, one open at a time (`game-lines.tsx`); three or fewer stay cards, what's due first.
+- **"If you like"** (`if-you-like.tsx`): one line, an × to put it away for that window, on the account, with Undo. Kept in `waiver_runs_seen` as `away:<period>`: no migration. Three in a row put away with none used, and it stops by itself. Swaps only, for now.
+- **Tonight:** what's due above Watch, but while the show's on.
+- **The pick sheet:** faces and names; the counts are the Stats side's.
+- **One reminder** for everything due that night, questions, bets, trivia and calls too (`db/sheet-dues.js`, BACKLOG 860), in the first screen's words and the reader's own time zone.
+
+Its checks: `tests/games-due.test.js`, `due-words.test.js`, `night-plate.test.js`; `check-moves-run.js`; the due check on ten kinds of game at two paces, nothing new. A cold read and a critique ran once each on the built screens and their fixes are in.
+**Not done:** a sport's tab (it keeps its own design); the game's own page (it says two things at once over a missed pick, and doesn't offer the next game's move after a save: BACKLOG 868).

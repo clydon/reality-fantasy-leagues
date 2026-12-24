@@ -6,6 +6,7 @@
 //   one       Wednesday 7:10 PM: her pool's pick is all that's left
 //   two       the same: her pool's pick, and her lineup is one short (Carter went home)
 //   behind    the same, and she's an episode behind: Ep 5 not seen, no pick in for Ep 6
+//   late      the same, and her pick for Ep 5, the one she hasn't watched, isn't in either
 //   thursday  Wednesday 10:10 PM: she's seen Ep 6, its results aren't in, so nothing opens until they are
 //   missed    Wednesday 8:20 PM, games that lock at airtime: no pick went in
 //   set       Wednesday 7:10 PM: everything's in (the end of `one`)
@@ -30,6 +31,7 @@ const MOMENTS = {
   one: { at: WED, pick: false },
   two: { at: WED, pick: false, short: true },
   behind: { at: WED, pick: false, seen: 4 },
+  late: { at: WED, seen: 4, late: true },
   thursday: { at: "2026-12-23T22:10:00-05:00", seen: 6 },
   missed: { at: "2026-12-23T20:20:00-05:00", pick: false, strict: true },
   set: { at: WED },
@@ -95,6 +97,7 @@ async function up(pool, moment = "one", { games = 3 } = {}) {
         // Everybody else's pick is in; hers by the moment.
         const used = (pid) => new Set(s.episodes.flatMap((e) => (e.picks ?? []).filter((p) => p.playerId === pid).map((p) => p.castawayId)));
         at.picks = at.picks ?? [];
+        if (m.late) last.picks = (last.picks ?? []).filter((x) => x.playerId !== jo);
         for (const [k, p] of s.players.entries()) {
           if (at.picks.some((x) => x.playerId === p.id)) {
             if (p.id === jo && m.pick === false) at.picks = at.picks.filter((x) => x.playerId !== jo);
