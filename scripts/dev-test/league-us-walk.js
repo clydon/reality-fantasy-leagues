@@ -232,7 +232,7 @@ async function sheets() {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const all = require("./league-us-scenes")({ W, NFL, PASS, BASE, arg, api, pool, rows, pause, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole, newcomer, stranger });
-  const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy", "christmas", "christmasnight", "stranger"].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
+  const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy", "christmas", "christmasnight", "stranger", ...(arg("done") ? [] : ["nightover"])].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
   const run = Object.entries(all).filter(([k]) => asked.includes(k));
   if (!run.length) throw new Error(`no such scene; there are ${Object.keys(all).join(", ")}`);
   let kid = null;

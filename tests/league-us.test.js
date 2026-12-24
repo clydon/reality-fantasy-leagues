@@ -238,7 +238,7 @@ test("the list says which of its columns it goes by, where there's more than one
   assert.deepEqual([orderSaid(cols("This week", "Last week", "Season")), orderSaid(cols("Last night", "Season")), orderSaid(cols("Season")), orderSaid([])], ["Best this week first", "Best last night first", null, null]);
 });
 
-test("a game we watch together: one somebody's in for or has open, else my own team's today; and never a word of one that's held", () => {
+test("a game we watch together: one that's on first, somebody in it or not, then one to come; and never a word of one that's held", () => {
   // Sunday, a quarter past one in the East: two on, one to come, one tomorrow.
   const now = Date.parse("2026-12-27T18:15:00Z");
   const games = [["early", "2026-12-27T18:00:00Z"], ["other", "2026-12-27T18:00:00Z"], ["night", "2026-12-28T01:20:00Z"], ["monday", "2026-12-29T01:15:00Z"], ["off", "2026-12-27T21:00:00Z", { called: "postponed" }]].map(([id, at, o = {}]) => ({ id, at, called: null, ...o }));
@@ -246,8 +246,10 @@ test("a game we watch together: one somebody's in for or has open, else my own t
   const at = (game, ...who) => who.map((userId) => ({ game, userId }));
   assert.deepEqual(by(), [["night", false, "", ""]], "nobody's in any: the night's own game, the only one left today");
   assert.deepEqual(nightsOf([...games, { id: "late", at: "2026-12-27T21:25:00Z", called: null }], { now, begun: () => false, over: () => false, open: () => true, here: [], said: [], mine: () => false }), [], "a day of them and none my team's: none to pick out");
-  assert.deepEqual(by({ mine: (g) => g.id !== "early" }), [["night", false, "", ""]], "my team's next one today: not one that's on, or tomorrow's");
-  assert.deepEqual(by({ mine: () => true, said: at("night", "riley") }), [["night", false, "", "riley"]], "one somebody's in for goes before my own team's");
+  assert.deepEqual(by({ mine: (g) => g.id !== "early" }), [["other", true, "", ""], ["night", false, "", ""]], "my team's, on now, then my next one today: not tomorrow's");
+  assert.deepEqual(by({ mine: (g) => g.at > games[0].at, said: at("night", "riley") }), [["night", false, "", "riley"]], "one somebody's in for goes before my own team's");
+  assert.deepEqual(by({ mine: (g) => g.id === "other", here: at("early", "riley") }), [["early", true, "riley", ""]], "and one somebody's watching before mine that's on");
+  assert.deepEqual(by({ mine: (g) => g.id === "early", said: at("night", "riley") }), [["early", true, "", ""], ["night", false, "", "riley"]], "mine's on and nobody's opened it: it's still first");
   assert.deepEqual(by({ here: at("early", "riley"), said: [...at("early", "sam"), ...at("night", "sam")] }), [["early", true, "riley", "sam"], ["night", false, "", "sam"]], "the one that's on first");
   assert.deepEqual(by({ here: [...at("early", "a"), ...at("other", "b"), ...at("night", "c")] }).map((x) => x[0]), ["early", "other"], "two of them at most");
   assert.deepEqual(by({ here: at("night", "riley") }), [["night", false, "", "riley"]], "there before it starts: in for it");
@@ -255,14 +257,16 @@ test("a game we watch together: one somebody's in for or has open, else my own t
   assert.deepEqual(by({ open: () => false, here: at("early", "riley"), said: at("early", "sam") }), [["early", true, "", "sam"]]);
   const left = [["night", false, "", ""]];
   assert.deepEqual(by({ open: () => false, here: at("early", "riley") }), left);
-  assert.deepEqual(by({ over: (g) => g.id === "early", said: at("early", "sam") }), left, "over, it goes");
+  assert.deepEqual(by({ over: (g) => g.id === "early", said: at("early", "sam") }), [["other", true, "", ""], ...left], "over, it goes; and the only one still on is the one to come for");
+  assert.deepEqual(by({ now: now + 6.5 * 3_600_000, mine: (g) => g.id === "early", said: at("early", "sam") }), [["night", false, "", ""]], "nor does one stay on all night because nobody's answered for it since");
 });
 
 test("who's in, and who's watching, as a friend would say it", () => {
-  const before = (...said) => nightSays({ on: false, here: [], said });
+  const before = (...said) => nightSays({ on: false, open: true, here: [], said });
   assert.deepEqual([before(), before("You"), before("Riley"), before("You", "Riley"), before("Mo", "Sam", "Jo", "Kit")], ["Nobody’s in yet", "Just you so far", "Riley’s in", "You and Riley are in", "Mo, Sam and 2 more are in"]);
-  const on = (here, said = []) => nightSays({ on: true, here, said });
+  const on = (here, said = [], open = true) => nightSays({ on: true, open, here, said });
   assert.deepEqual([on(["Riley"], ["Sam"]), on(["You"]), on(["You", "Riley"]), on([], ["Sam"]), on([], ["You"])], ["Riley’s watching", "You’re watching", "You and Riley are watching", "Sam’s in", "You’re in"]);
+  assert.deepEqual([on([]), on([], [], false), on([], ["Sam"], false)], ["Nobody’s watching yet", "", "Sam’s in"], "held, nobody watching isn't said: it's what a game looks like once it's over");
 });
 
 test("Start a game opens on one of this turn's games, yours against a friend's first", () => {

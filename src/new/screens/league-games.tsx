@@ -91,12 +91,12 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const listed = [...new Map([...week, ...upcoming].filter((g) => g.sides.length === 2).map((g) => [g.id, g])).values()];
   const big = off || lnow?.pre ? null : bigDayOf(league, listed, { now, over: (g) => isOver(g, ((x) => x.started && !x.open)(scores(g)), now) });
   const bigDay = big && <BigDaySection key={big.day} league={league} big={big} couchId={couch?.id ?? null} round={!t?.cols.length ? null : t.unit === "week" ? (lnow?.from ?? null) : big.day} />;
-  const nights = useNights(league, couch, me?.id ?? "", listed);
   // On its day it comes right after what's due; the day before, in a league by the week, after how we're doing.
   const bigFirst = !lnow?.weeks.length || big?.day === eastDay(now);
   const said = new Set([...(t?.justPicks ?? []), ...(due?.sheet?.mine ? [due.sheet.leagueId] : [])]);
   const nameOf = (id: string) => games.find((g) => g.id === id)?.name;
   const plate = duePlate({ picks: due, unit: t?.unit ?? "week", sheets: said, moves: moves.map((m) => ({ leagueId: m.leagueId, kind: m.kind, text: m.text, leagueName: nameOf(m.leagueId) ?? m.leagueName, deadline: m.deadline })), next: null, now });
+  const nights = useNights(league, couch, me?.id ?? "", listed, !q.isLoading && (!plate || !!plate.done));
   const quiet = off ? (lnow?.back ? `The season starts ${monthDay(lnow.back)}.` : null) : t?.unit === "week" && plays && next?.at ? nothingDue({ next: { label: (lnow && weekAt(lnow.weeks, eastDay(Date.parse(next.at)))?.label) || "The next game", at: next.at }, now }) : null;
 
   const line = (g: OurLine): OnLine => ({
@@ -129,6 +129,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
           </p>
         )
       )}
+      {nights.on && <div className="flex flex-col gap-3 pt-4">{nights.on}</div>}
       {bigFirst && bigDay}
       {!couch ? (
         <PicksLine league={league} lnow={lnow} onOpen={() => past.show()} />
@@ -148,7 +149,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
         </section>
       )}
       {!bigFirst && bigDay}
-      <WhatsOn lead={nights} groups={onNow(games, { week: lnow?.week ?? null, now }).map((x) => ({ key: x.key, label: x.label, lines: x.games.map(line) }))} empty={off ? undefined : "Nothing yet."} onStart={off ? undefined : () => setStartOpen(true)} />
+      <WhatsOn lead={nights.next} groups={onNow(games, { week: lnow?.week ?? null, now }).map((x) => ({ key: x.key, label: x.label, lines: x.games.map(line) }))} empty={off || nights.waiting || nights.on ? undefined : "Nothing yet."} onStart={off ? undefined : () => setStartOpen(true)} />
       {!couch && <CouchLine />}
       <YourPicksPage league={league} lnow={lnow} open={past.open} onClose={past.close} />
       {couch && <WeekPage league={league} couchId={couch.id} lnow={lnow} open={sheet.open} onClose={sheet.close} onPerson={toPair} />}
