@@ -405,7 +405,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
       {canPick && mine ? (
         <>
-          <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} here={own ? plan.targets.filter((x) => x.leagueId !== own.leagueId).length : null} />
+          <Where names={where.length ? where : [write.all && week ? `${week} picks` : "Call it"]} saving={saving} onTakeBack={() => void pick(null)} here={own ? plan.targets.filter((x) => x.leagueId !== own.leagueId).length : null} />
           {/* Which ones, by name (both cold reads: "3 other games" said not which). */}
           {own && plan.targets.length > 1 && <p data-matchup-also className="pb-1 text-center text-detail text-muted-foreground">{plan.targets.filter((x) => x.leagueId !== own.leagueId).map((x) => gameName(x, week)).join(" · ")}</p>}
         </>

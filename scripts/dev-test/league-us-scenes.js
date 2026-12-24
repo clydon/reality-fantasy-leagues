@@ -176,6 +176,7 @@ module.exports = (t) => {
     ...require("./league-us-scenes-sunday")({ ...t, id, SUNDAY, NIGHT, WEEK15, PAIR, WEEK, settle, openFriend, openWeek, groups }),
     owner: { at: NIGHT, what: "the user's own moment: a friend's week found with no tap, opened with one, and Back from everything", go: owner },
     widths: { at: NIGHT, what: "the same pages on narrow and wide phones", go: widths },
+    ...require("./league-us-scenes-sheet")({ ...t, id, NIGHT, WEEK, settle }),
     ...require("./league-us-scenes-others")({ ...t, id, W, NFL, PASS, NIGHT, PAIR, WEEK, settle, openFriend, openWeek, names, start, api, ready }),
   };
 };

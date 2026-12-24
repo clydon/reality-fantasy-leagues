@@ -168,7 +168,7 @@ function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, o
             )}
           </div>
           {/* A league with a game most nights asks nobody for a night of it: where a pick is a tap, said once. */}
-          {t.unit === "night" && <Door id="schedule" words="Tap who wins on Schedule" onOpen={() => nav.push(paths.league(league))} />}
+          {t.unit === "night" && <Door id="schedule" words="Pick winners on Schedule" onOpen={() => nav.push(paths.league(league))} />}
           {before && <Door id="before" words="What we’ve played" onOpen={() => onWeek(before)} />}
         </div>
       </section>
