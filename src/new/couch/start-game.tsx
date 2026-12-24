@@ -57,9 +57,9 @@ export type StartTarget = {
   practice?: StartPractice;
   /** The sheet's view to open on (Describe's See it: "describe"). */
   screen?: "describe" | "own";
-  /** How long a game starts out: "next" for just the next episode or game (a team's Next game), "season" for the season where a game
-   *  can run it (a team's Their season), else each game's own default. */
-  length?: "next" | "season" | null;
+  /** How long a game starts out: "next" for just the next episode or game (a team's Next game), "few" for a show's next three, "season" for the season
+   *  where a game can run it (a team's Their season), else each game's own default. */
+  length?: "next" | "few" | "season" | null;
   /** C4 (solo): open straight on one of the gallery's games (its base's id), with this many computer players in it. */
   base?: string | null;
   bots?: number | null;

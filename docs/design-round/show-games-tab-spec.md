@@ -285,6 +285,30 @@ On the real couch it's How you're doing that opens first, so step 1 is that list
 | the same | Its button opens Pool Party's pick while the first game under it with a dot is Pick Two: the plate takes the games in the order they were started, the list in the order Home has the moves |
 | `src/new/show/games.tsx:111` | "How Traitors works": the row at the foot takes "The" off a show's name. The mock says "How The Traitors works" |
 
+The last three are mended in piece 0, below.
+
+## 15. As built, piece by piece
+
+**Cut by whose tab it is** (Dec 24): each piece makes some shows' tabs wholly new and leaves the rest exactly as they are, so nobody ever has half of one.
+
+| Piece | What | Whose tab |
+|---|---|---|
+| **0** | the mends in 14 | everybody's |
+| **1** | How you're doing with your own faces, a friend's one line, nobody yet, What's on, Start a game (8), one plate | a show no two of you are in a game on |
+| **2** | the table, everybody's faces under each game, You and a friend | the rest, and today's cards come out |
+| **3** | How Ep 5 went, and its door | |
+| **4** | All season, its door, finished games | |
+| **5** | the night's card; the first "I'm in" plans the night | |
+
+**Pieces 0 and 1:** the arithmetic is `src/lib/game/show-us.ts` (`tests/show-us.test.js`), the parts `src/new/show/us/`, on the league's own What's on, plate and Start a game (`src/new/couch/us/`). `scripts/dev-test/show-us-walk.js` walks it on the couches `show-games-world.js` makes; `show-tab.js` opens Start a game from either tab, for any check. Where it isn't the drawing:
+
+- **The button says what Home says** ("Pick 2", "Pick who stays"), one name for a move everywhere.
+- **A place you share says "tied"** where "of 4" would be. In the table everybody's 1st is there to see; on your own line there's nobody else to see it by.
+- **"1st in 3 of 10"** is of every game on the list, one that has no place yet too. First in none of them, it isn't said.
+- **Start a game keeps the height of its longest list,** so How long stays under your finger as you change it (the league's too).
+- **"All set for Ep 5"** keeps who starts, as today. It and what the maker has to do stand on the page's own edges here.
+- **A link that names a game** goes to that game's page.
+
 ---
 
 # What the eye meets first (Perception-First Design, solve)

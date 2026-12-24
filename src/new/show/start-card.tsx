@@ -129,7 +129,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
             : `${left} to go`;
   const nav = useNav();
   const plate = plateOf(show, sit, {
-    game: (leagueId) => nav.push(paths.game(header.seasonId, leagueId)),
+    game: (leagueId) => nav.push(paths.gamePage(header.seasonId, leagueId)),
     ask: (leagueId) => openAsk(show, leagueId, nav.push),
     bingo: (n) => openBingo({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo }),
   });

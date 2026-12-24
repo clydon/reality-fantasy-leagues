@@ -40,6 +40,7 @@ import { oneGame } from "./this-week";
 import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
+import { AloneTab, isAloneTab } from "./us/tab";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // Games (the mock's show.js tabStandings, gamestab.js, rulebook.js rbHowRow): the way into games since 2026-11-21
@@ -184,6 +185,15 @@ function YourGamesHere({ show }: { show: ShowData }) {
   // The cards' people, one colour each across the couch (people-look.tsx): the couch's games you don't play too (a watcher's cards).
   const watchOn = !sport && !!show.couch && !show.solo && !show.readOnly;
   const others = useCouchOthers(show.header?.seasonId ?? "", watchOn ? (show.couch?.id ?? null) : null, true);
+  // No two of us in a game together here: the tab drawn for that (us/tab.tsx).
+  const alone = isAloneTab(show.play, others.data, watchOn && others.isPending);
+  // A link that names a game (a push from before, a bookmark): there it opens nothing in place, so it's that game's own page.
+  const nav = useNav();
+  const seasonId = show.header?.seasonId;
+  useEffect(() => {
+    if (alone && asked && seasonId) nav.replace(paths.gamePage(seasonId, asked));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once a link, wherever `nav` is made
+  }, [alone, asked, seasonId]);
   const look = usePeopleLook([...(show.play ?? []), ...(others.data?.games ?? [])].flatMap((g) => g.table.map((r) => ({ id: r.userId ?? r.playerId, name: r.name }))));
   return (
     <LookProvider look={look}>
@@ -200,6 +210,11 @@ function YourGamesHere({ show }: { show: ShowData }) {
                 <LongRow key={g.leagueId} show={show} g={g} name={g.solo === "public" ? "Everyone" : g.name?.trim() || g.gameName} move={moves.get(g.leagueId)?.[0] ?? null} draft={draftOf(g)} />
               )}
             />
+          ) : alone === undefined ? (
+            // (Which of the two it is goes by the couch's games too: never one, then the other.)
+            <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card" />
+          ) : alone ? (
+            <AloneTab show={show} others={others.data?.games ?? []} drafts={drafts} extras={<ThisWeek show={show} bare />} />
           ) : (
             <ShowGames key={asked ?? ""} show={show} moves={moves} drafts={drafts} extras={<ThisWeek show={show} bare />} open={people.open} asked={{ game: asked, ep: askedEp }} />
           )
@@ -211,7 +226,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       )}
       {/* On your own (step 9 part 3): the season's public pool and your practice couch, when you're solo. */}
       {show.solo && <SoloGames show={show} />}
-      {show.ready && <HowRow show={show} name={name} />}
+      {show.ready && <HowRow show={show} name={name} quiet={!sport && launcher && !!alone} />}
       {people.sheets}
       <RulesSheet game={rules} play={show.play ?? []} onGame={setRules} waivers={wv.data?.games ?? []} />
     </LookProvider>
@@ -853,7 +868,8 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
 
 // ---------- How it works, this week ----------
 
-export function HowRow({ show, name }: { show: ShowData; name: string }) {
+/** `quiet`: the last line of a tab whose lists come first (us/tab.tsx), its name alone. */
+export function HowRow({ show, name, quiet = false }: { show: ShowData; name: string; quiet?: boolean }) {
   const how = usePushedPage("how-it-works");
   const page = useHowItWorks(show.header?.seasonId ?? "", show.couch?.id ?? null, !!show.header);
   const parts = (page.data?.how.jump ?? [])
@@ -861,6 +877,15 @@ export function HowRow({ show, name }: { show: ShowData; name: string }) {
     .filter(Boolean)
     .slice(0, 3)
     .map((l, i) => (i ? l!.toLowerCase() : l));
+  if (quiet)
+    return (
+      <div className="px-4 pt-3">
+        <button type="button" data-how-row onClick={() => how.show()} className="nd-press flex min-h-12 w-full items-center justify-between gap-2 px-3.5 text-left text-row font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+          {`How ${name} works`}
+          <ChevronRight className="size-4 flex-none" aria-hidden />
+        </button>
+      </div>
+    );
   return (
     <section className="mt-[26px] px-4">
       <Row icon={BookOpen} title={`How ${name} works`} detail={parts.length ? parts.join(", ").replace(/\bepisode\b/gi, (w) => (w[0] === "E" ? show.words.episode : show.words.episode.toLowerCase())) : "The show, the games and what scores"} onClick={how.show} />
