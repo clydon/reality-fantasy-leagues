@@ -28,6 +28,7 @@ import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
 import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
+import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
 // games, the shows you follow or play with where you are in each and what's on next (and who's set for it, step 1),
@@ -342,7 +343,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         .map((id) => headers.get(id))
         .filter((h) => !!h)
         .sort((a, b) => (b.premiereDate ?? "").localeCompare(a.premiereDate ?? ""))
-        .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`, status: h.status })),
+        // (A sport's with its league, one row on the couch's sheet however many teams' seasons its games are on: couch/where.ts playedRows.)
+        .map((h) => ({ seasonId: h.seasonId, label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`, status: h.status, ...((league) => (league ? { league } : {}))(leagueOf(h)) })),
     })),
     shows,
     // The couches' shows you don't follow (step 10's The couch is watching): who watches each is in the couch's members.

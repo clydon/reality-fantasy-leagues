@@ -125,7 +125,7 @@ async function game(pool) {
     await p.goto(BASE + g.url, { waitUntil: "load", timeout: 120000 });
     const asks = p.locator("[data-watch-other=live]");
     await p.locator("[data-talk]").or(asks).first().waitFor({ timeout: 60000 });
-    if (await asks.count()) await asks.click().then(() => p.locator("[data-watch-show]").click());
+    if (await asks.count()) await asks.click().then(() => p.waitForTimeout(700)).then(() => p.locator("[data-watch-show]").click());
     await p.locator("[data-talk]").waitFor({ timeout: 60000 });
     // Where alex was the last time is kept (with the account, a moment after it opens): on to live from there.
     await leave("jordan");

@@ -157,7 +157,7 @@ where 4.5 is wanted; `text-good` and `text-live` read 8.2 and 4.7. Left alone by
 check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
 `[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
 check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
-check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u still taps the gear. Most are a selector
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u still taps the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
 
 Found since, on a built release (the clean-up, 2026-12-23): check-every-screen.js's rows for a due lineup, sam's reveal and the quiet toast; check-questions.js at its side
@@ -179,6 +179,17 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
    seconds on the dev server).
 6. **Until the hourly job counts a final** your calls' game says "Settling" in the recap, while the draft and Squares are already right.
 [S to M · sports]
+
+**821. A league you've hidden shows again with your next game in it** (2026-12-23; settings, Who sees what I watch, Show by show). Its one switch sets every season of the
+league you're on, and a game on a new matchup puts you on a new season, which starts open: the NFL hidden on Monday is seen again once you play a new game. Wanted: a new
+season of a league you watch only privately starts private too. Ten places start a follow, so a trigger on `show_follows` (as migration 0496's) is the one place for it. And
+a league you follow with no season of it has no switch there, though your sheet says it: a flag of its own on `league_follows` would hide both. [S · sports]
+**What I'd do:** a list of the leagues you've hidden on your settings row, written by that one switch and read by guard.ts wherever it asks who follows what: it holds for a season that
+starts later, a league with none, and somebody who plays there without following it, with no trigger and no seasons to rewrite.
+
+**823. Trophies' "3 seasons played" counts every football team's season as one** (2026-12-23). `seasonsOf` (couch-standings.ts, your own page's number too) counts seasons, and a game on a
+matchup is on its team's: two people who play a few weeks of matchups together have played as many "seasons". (The real couch's copy says 3, as many as its shows.) It wants the couch's
+sheet's fold (couch/where.ts foldSports), so a standing has to carry its league. [XS · couch]
 
 **740. Release 5's proof: what it noticed and left** (2026-12-23):
 - ~~The Schedule says "Final · not seen" on a held game~~ **done** (2026-12-23), and eight more like it: one rule now (lib/sports/hide.ts `isOn`, `isOver`: a held game is on, and over, by the clock alone) for the
@@ -441,7 +452,7 @@ has none kept, or the season has moved since, would spare most of it: with the g
 
 **665. Seven old dev checks stop on earlier redesigns** (2026-12-22; docs/PLAN-episodes-tab.md, "The old dev checks", has the list and the counts). Their Episodes parts
 pass. What stops them: Castaways' old views and the Games card's Rules (check-new-show), the hub's old rail, watching line and couch rows (check-new-streaming,
-check-new-watching, check-where-everyone), Tonight's Up next (check-tonight-up-next), Tonight's bingo rows, a free centre square and calls that stay open
+check-new-watching; check-where-everyone goes in by today's doors since 2026-12-23), Tonight's Up next (check-tonight-up-next), Tonight's bingo rows, a free centre square and calls that stay open
 (check-new-episode-games), the game page's doors (check-drill-doors). [M · redesign]
 
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
@@ -1967,7 +1978,7 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
 - **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
   on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
-- **723. A tap is never lost** (the user, 2026-12-23: "There might be a moment where the user's device gets disconnected from the Internet (dead zone on a
+- **723. A tap is never lost** ([PLAN-lost-signal.md](PLAN-lost-signal.md), with 724 and 725; the user, 2026-12-23: "There might be a moment where the user's device gets disconnected from the Internet (dead zone on a
   train, wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their
   experience"): a call's answer, a Score it, a word in the talk or a reaction made with no signal is lost with an error today. It goes on the screen at once and in a
   small queue on the phone (it survives a closed tab), sent in order when there's signal, each once however often it's tried (a key of its own; the server answers the
@@ -5250,6 +5261,13 @@ One line each: the number, done or dropped, and the commit or the reason.
   (a first week's place alone, athletes by surname on the strip and the reveal, the reveal's last button the app's yellow, one name a game).
 - **676** done (2026-12-22, lane 6 part 64; numbered 653 on redesign-sports, where every stat's build had it on the live line, and 673 for an afternoon on release-5): someone behind live on their own clock is never told more than they've reached, on any
   read of their games. Release 2.2 had the half for picks games (`behindSeasons`, `waitsBefore`); release 5 keeps the lane's whole one (places.ts `momentsIn`, season-games.ts `behindMark`) everywhere 2.2 guarded.
+- **820** done (2026-12-23, found on a friend's sheet): on a phone slow with its history, a sheet opened from another shut again, or went back to the first: the first one's own
+  `history.back()` landed after the next was up, and took down with it a sheet that was only waiting for that to put its entry on. It stays now.
+  And a row in that sheet opened its page with the couch's sheet up over it (its own way back was taken as the page was left): it's only shut now
+  (src/new/ui/sheet-history.ts onPop and `shut`; tests/sheet-history.test.js, check-sheet-back.js, whose old parts are today's again).
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
 - **852** done (2026-12-23, branch `talk-round`, Talk's slice 1): "N more messages wait further on" is gone from the watch along, and so is every other number of what waits (Chat's held row, a league's, Home's "sent 2 things", Watch from's lines).
+- **822** done (2026-12-23, branch sports-one-line): the couch's own sheet is folded as a friend's is, by the same functions (couch/where.ts foldSports, and followedBy for whose teams):
+  "What you play together", which was "Seasons together", has a line a show, then a line a league with the teams somebody there follows and what they play, by kind, the most played first.
+  Home's read says each season's league. "since" under the couch's name is a show or isn't said, and the switcher's line under another couch names the league.

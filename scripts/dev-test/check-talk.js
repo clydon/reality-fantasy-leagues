@@ -118,11 +118,32 @@ const drawn = (p) =>
     const p = b.page;
     const moment = () => p.evaluate(() => Number(document.querySelector("[data-sport-moment]")?.dataset.sportMoment));
     try {
+      // First in, with scores held and the game's first answer four seconds coming: nothing of it till then, and never a friend's word before
+      // you've said where you're watching from (2026-12-23: the whole chat stood there meanwhile).
+      const slow = async (r) => (await new Promise((x) => setTimeout(x, 4000)), r.continue().catch(() => {}));
+      await p.route("**/api/sports/live/**", slow);
+      await p.addInitScript(() => {
+        window.__early = [];
+        const look = () => {
+          if (document.querySelector("[data-watch-other]")) window.__asked = true;
+          if (!window.__asked && window.__early.length < 6) for (const el of document.querySelectorAll("[data-talk-person], [data-reddit-id], [data-talk], [data-wa-overview], [data-mid-ask]")) window.__early.push(el.outerHTML.slice(0, 70));
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await p.goto(BASE + g.url.replace("&go=live", ""), { waitUntil: "load", timeout: 120000 });
+      await p.locator("[data-sport-live-top]").waitFor({ timeout: 60000 });
+      await p.waitForTimeout(2000);
+      await p.screenshot({ path: path.join(OUT, "game-unsure.png") });
+      const asked = await p.locator("[data-watch-other]").first().waitFor({ timeout: 20000 }).then(() => true, () => false);
+      const early = await p.evaluate(() => window.__early);
+      check(asked && !early.length, "the first answer four seconds coming: nothing of the game or the chat till it does, then Watch from", early.join(" | "));
+      await p.unroute("**/api/sports/live/**", slow);
       await p.goto(BASE + g.url, { waitUntil: "load", timeout: 120000 });
       const asks = p.locator("[data-watch-other=live]");
       await p.locator("[data-talk]").or(asks).first().waitFor({ timeout: 60000 });
-      if (await asks.count()) await asks.click().then(() => p.locator("[data-watch-show]").click());
-      await p.locator("[data-talk-now]").waitFor({ timeout: 60000 });
+      if (await asks.count()) await asks.click().then(() => p.waitForTimeout(700)).then(() => p.locator("[data-watch-show]").click());
+      await p.locator("[data-talk-now]").waitFor({ timeout: 60000 }).catch(async (e) => (await p.screenshot({ path: path.join(OUT, "stuck.png") }), Promise.reject(e)));
       // Where alex was the last time this ran is kept: on to live from there.
       if (await p.locator("[data-sport-clock=synced]").count()) {
         await p.locator("[data-sport-sync]").click();

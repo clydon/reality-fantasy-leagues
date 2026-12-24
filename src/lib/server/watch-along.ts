@@ -125,6 +125,8 @@ export interface WatchRead {
   /** Where your clock was read at (ms), and how far into the episode the couch's reactions were sent (-1: none yet). */
   at: number;
   through: number;
+  /** The server's time as it read them (ms), to send back as `heard`. */
+  asOf: number;
   reactions: Reaction[];
   /** With `open`: the moments of the comments and GIFs you've passed (the couch's through `through`, yours through `at`). */
   pins: number[] | null;
@@ -207,6 +209,7 @@ export interface TogetherAnswer {
 
 /** At most this many a read, and on an episode from one person. */
 const READ_MAX = 300;
+const HEARD_OVER_MS = 5000;
 const PINS_MAX = 600;
 const PER_EPISODE_MAX = 1500;
 /** Quick taps are fine, a flood isn't: this many in ten seconds. */
@@ -352,7 +355,7 @@ export async function watchRead(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  q: { at?: unknown; since?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
+  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -360,6 +363,9 @@ export async function watchRead(
   const at = q.at === undefined || q.at === null || q.at === "" ? 0 : msParam(q.at, "at");
   // Exclusive: what's after `since` (-1, or nothing: from the start).
   const since = q.since === undefined || q.since === null || q.since === "" ? -1 : Number(q.since) === -1 ? -1 : msParam(q.since, "since");
+  // Said at a moment you'd already passed when it was sent (a slow signal, a friend behind you), it isn't after `since`: it's what's come since
+  // you last asked. A few seconds over, for one being written as you did; the phone knows what it has.
+  const heard = since >= 0 && Number(q.heard) > 0 && Number.isFinite(Number(q.heard)) ? Number(q.heard) - HEARD_OVER_MS : null;
   // The night's version, read before anything it covers (night.ts): whatever's written after it moves it past what the phone has.
   const version = isUuid(seasonId) ? roomVersion(seasonId, couchId && isUuid(couchId) ? couchId : null) : null;
   const ctx = await context(user, seasonId, couchId, now, !!q.open);
@@ -386,6 +392,7 @@ export async function watchRead(
     airAt: airAtOf(ctx.schedule, n),
     runtimeMin: runtimeOf(ctx.schedule, n),
     at,
+    asOf: now.getTime(),
     scope: (ctx.others ? "couch" : "solo") as "couch" | "solo",
     you,
     gifs,
@@ -399,7 +406,7 @@ export async function watchRead(
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
   const [said, results, scoredAhead] = await Promise.all([
-    nightLines({ me: user.id, seasonId, episode: n, couch: ctx.couch, others: ctx.others, mark: ctx.mark, ms: mineThrough, session: mate?.id ?? null, since }),
+    nightLines({ me: user.id, seasonId, episode: n, couch: ctx.couch, others: ctx.others, mark: ctx.mark, ms: mineThrough, session: mate?.id ?? null, since, heard }),
     // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
     // session's at once), or nothing new while the version it has holds.
     scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string) : Promise.resolve(null),

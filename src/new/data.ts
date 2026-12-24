@@ -325,8 +325,9 @@ export interface Couch {
     moved?: Record<string, string>;
   }[];
   games: GameRef[];
-  /** The seasons its games are on, newest first ("Survivor 51"), for its line in the switcher. */
-  seasons: { seasonId: string; label: string; status: string | null }[];
+  /** The seasons its games are on, newest first ("Survivor 51"), for its sheet and its line in the switcher (couch/where.ts playedRows). `league`: a
+   *  sport's season's ("football/nfl"), absent on a home kept from before it was sent. */
+  seasons: { seasonId: string; label: string; status: string | null; league?: string }[];
 }
 
 export interface CouchShow extends SeasonHeader {
@@ -788,7 +789,7 @@ const roomUrl = (league: string, couchId: string, rest = "", query: Record<strin
 
 /** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
  *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
-type OnGame = { event: string; clock: number | null; running: boolean };
+type OnGame = { event: string; clock: number | null; running: boolean; /** Live, with the plays as of a moment ago: how the game stands has reached this phone. */ told: boolean };
 const onGame = new Map<string, () => OnGame>();
 /** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
 export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
@@ -826,7 +827,7 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       if (since) Object.assign(query, { since: since.id, at: since.at });
       if (have?.v) query.v = have.v;
       const on = onGame.get(`${league}|${couchId}`)?.();
-      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" });
+      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
       const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
       return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
     },
@@ -2047,6 +2048,8 @@ export const watching = {
    *  Kept alive past the page: Not yet and Seen it show at once and save behind (BACKLOG 111). */
   follow: (seasonId: string, change: { following?: boolean; private?: boolean; seenThrough?: number; nudgeOff?: boolean; keepUp?: KeepUp; notYet?: number; results?: "wait" | "now" | null }) =>
     sendJson<{ seenThrough: number; following: boolean; private: boolean; keepUp: KeepUp; notYet: number | null; results: "wait" | "now" | null }>(`/api/me/follows/${seasonId}`, "PUT", change, { keepalive: true }),
+  /** Watch several seasons privately, or openly, in one write (a league's switch: every season of it you're on). */
+  hide: (seasons: string[], priv: boolean) => sendJson<{ changed: number }>("/api/me/follows", "PUT", { seasons, private: priv }),
 };
 
 export type { KeepUp } from "@/lib/server/keep-up";
@@ -2822,12 +2825,14 @@ export function useOnNow(couchId: string | null) {
 
 export const watchApi = {
   /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. */
-  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null) =>
+  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null, heard: number | null = null) =>
     get<WatchRead>(
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
         at: String(Math.floor(at)),
         since: String(Math.floor(since)),
+        // The last answer's own time: what's been said since at a moment already passed comes too.
+        ...(heard !== null ? { heard: String(heard) } : {}),
         ...(open ? { open: "1" } : {}),
         ...(beat ? { beat: "1" } : {}),
         ...(together ? { together: together.id, ...(together.version != null ? { sv: String(together.version) } : {}) } : {}),

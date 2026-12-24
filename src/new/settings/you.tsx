@@ -25,7 +25,7 @@ import { HelpPage } from "./you-help";
 import { NotifyPage, notifyValue } from "./you-notify";
 import { RecordPage } from "./you-record";
 import { SeesPage } from "./you-sees";
-import { mineOf } from "./you-page";
+import { useMine } from "./you-page";
 import { ShowsPage } from "./you-shows";
 import { RedditPage } from "./you-reddit";
 
@@ -61,6 +61,7 @@ export function YouScreen() {
     help: usePushedPage("help"),
     record: usePushedPage("record"),
   };
+  const mine = useMine(home);
   const inbox = useDesk<Inbox>(me.isSuperAdmin ? "/inbox" : null).data?.items.length ?? 0;
 
   const save = async (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => {
@@ -175,7 +176,7 @@ export function YouScreen() {
               <ValueRow data="invite" icon={UserPlus} title="Invite a friend" busy={!couch} onClick={() => couch && openCouchSheet({ kind: "invite", couchId: couch.id })} />
             </>
           )}
-          <ValueRow data="shows" icon={Tv} title="Your shows" value={home ? String(mineOf(home).length) : "…"} onClick={() => page.shows.show()} />
+          <ValueRow data="shows" icon={Tv} title="Your shows" value={home ? String(mine.count) : "…"} onClick={() => page.shows.show()} />
         </Rows>
 
         <Rows data="app">
