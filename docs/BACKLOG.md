@@ -3410,9 +3410,9 @@ The engine plays each and nobody could press its next move, so no new game is of
   Beast Games 3 and All Stars 11; no season on the site has such a rulebook today.
 - **779. A cast in the order they went out** says who went when. The library's are in order of name now where a season's begun (`library.js take cast`); the live site's own seasons,
   whose casts our bot found, haven't been looked at.
-- **897. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** The question for a cast says "one row per person" on a show of pairs too. Nobody followed or played it on December 22, and it has
+- **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** The question for a cast says "one row per person" on a show of pairs too. Nobody followed or played it on December 22, and it has
   no results, so its cast can be made again: [PLAN-teams-of-two.md](PLAN-teams-of-two.md). [S to M · cast]
-- **898. Our bot asks about a season by its listing's number.** January's Traitors would be looked up as "season 6", which no page calls it, and the fall's as "season 5", which is January's. Every question that says `season ${n}`:
+- **904. Our bot asks about a season by its listing's number.** January's Traitors would be looked up as "season 6", which no page calls it, and the fall's as "season 5", which is January's. Every question that says `season ${n}`:
   the episode's results, moments and facts, the schedule, calls, cards, bingo, trivia, the write-ups (episode-recaps.ts, rosters.ts), the cast (show-art.ts castAnchor), goes-by, the desk's rulebook question and season-rule-changes.js.
   Say it as people do (season-name.js; make-game.ts already does), with the year it started for one that goes by a name; the number stays what the answers are filed by. **Before January 14, 2027,** when it starts. [S to M · research]
 

@@ -1,7 +1,7 @@
 # The show library's release
 
-> **Ready but for its last round (2026-12-23, afternoon).** Releases 5, 5.1 and 5.2 are joined in (06c99bfe1; what's live is 6091f4684). The light checks have been run again on that; the
-> rest of those marked "again" are run on Thursday morning, December 24, and it goes out by itself early that afternoon. A small 5.3 may be joined in before then. The plan: [PLAN-show-library.md](PLAN-show-library.md).
+> **Ready to go up (2026-12-24, 7:12 AM).** Everything live through release 5.9 is joined in, and all of it was checked on d2be1a9fa and its package, gys-d2be1a9fa-x64. If something else goes live first, it's joined in
+> and what the two share is looked at again. The plan: [PLAN-show-library.md](PLAN-show-library.md).
 
 ## What changes
 
@@ -25,7 +25,8 @@
 
 ## How it goes up
 
-`bash scripts/server/release.sh`. One migration, 0503, safe to run twice; the release before it runs on it unharmed. The first `library.sh` makes its key on the server and
+`bash scripts/server/release.sh`. One migration, 0503, safe to run twice, and fine after the higher numbers already live. It only adds (one list of allowed values gets longer), and the release before it runs on it
+unharmed: 393 reads as 9 people say the same, word for word, with it and without. The first `library.sh` makes its key on the server and
 restarts the app once, a few seconds.
 
 **Then the first five, on the user's word.** A try first: it writes nothing.
@@ -58,23 +59,25 @@ write-up, nobody left twice, and its `check` passes on that file.
 
 ## What was tried
 
-| | On `show-library` alone | With release 5 joined (at its 0cb823498) |
-| --- | --- | --- |
-| Types, lint, the unit set | types clean; 4,381 tests pass and 2 are skipped (the one that keeps the shape of a phone's kept reads was brought up to date and run again by itself); lint has two errors, both in files this branch never touched | types clean; 4,431 tests pass, 2 skipped, none fail; lint the same two errors. Again |
-| The import's own check (`check-library.js`) | all pass | all pass, with a return, a second exit and an arrival added. Again with 5.2 joined: all pass |
-| The page of a season that hasn't started (`check-coming-season.js`) | 17 of 17 | 20 of 20, with the new Start a game. Again |
-| The first five, brought in on a copy of production | all in | all in, 2 to 12 s each with the database beside it; the same results as before (384, 115 and 251) |
-| Every name on 9 people's 393 reads (`names-same.js`) | only New Blood's differs | only New Blood's differs, against release 5's own build. Again |
-| The daily job run twice (`daily-quiet.js`) | nobody told anything | nobody told anything; Survivor 51 goes from "on now" to over |
-| Home while a season goes in (`import-hold.js`) | 1.2 s against 1.0 | |
-| 0503 on a copy already on release 5 | | applied, and again: no change |
-| The kept reads' shapes (`kept-shapes.js`) | | three reads have one new field, `seasonCalled`; nothing a phone holds is read differently. Again against what's live (6091f4684): the same |
-| Every season's file (`library.js check`) | | all 36 can go in (America's Got Talent 21 again, with its episodes); the four above are held for what they'd show, not for how they're made |
-| A cast of 196 at 390 | Tonight, Players, an episode | Start a game, its draft room, a pick, a question, a lineup, the reveal |
+On d2be1a9fa, December 24, unless a line says otherwise.
+
+| | |
+| --- | --- |
+| Types, lint, the unit set | types clean (the package's own build); 4,600 tests pass, 2 skipped, none fail (run on fab95c07e, which is this but for one missing import in the Scoring page); lint has one error, an old one in a file this never touched |
+| 0503 on a copy of the December 22 backup that has 0505, 0506 and 0510 | applied, and again: no change |
+| The page of a season that hasn't started, on the package (`check-coming-season.js`) | 20 of 20 |
+| Every name on 9 people's 393 reads, beside what's live (`names-same.js`) | only New Blood's differs |
+| The first files on that copy, by the server's own script inside the package (`library-post.js`) | a try: all six would go in. Then in, 11 to 14 s for the two long ones and under 5 for the rest, with the database beside it: 384, 115 and 251 results. A try again: nothing left to add |
+| The kept reads' shapes (`kept-shapes.js`), beside what's live | new fields only: `seasonCalled`, and whether you're just watching. Nothing a phone holds is read differently |
+| The import's own check (`check-library.js`) | all pass |
+| The daily job run twice (`daily-quiet.js`), December 23, with release 5 | nobody told anything; Survivor 51 goes from "on now" to over |
+| Home while a season goes in (`import-hold.js`), December 23 | 1.2 s against 1.0 |
+| Every season's file (`library.js check`), December 23 | all 36 can go in; the four above are held for what they'd show, not for how they're made |
+| A cast of 196 at 390, December 23 | Tonight, Players, an episode, Start a game, its draft room, a pick, a question, a lineup, the reveal |
 
 **What the join with 5.1 and 5.2 turned up:** two places in the new code named a season by its listing's number. The watch along would have refused "S05E01" as January's Traitors, and the
 desk's arrivals page wrote names its own way. **With everything through 5.9:** the Scoring page, and How it works opened from a game. All go by what the season's called now, and
-tests/season-name.test.js fails on a new screen that doesn't. Our bot's own questions still say the listing's number: BACKLOG 898, before January 14.
+tests/season-name.test.js fails on a new screen that doesn't. Our bot's own questions still say the listing's number: BACKLOG 904, before January 14.
 
-**Not tried:** the server's half of `library.sh` on the server itself, with its key made there (the endpoint and the posting script were run together on this PC); an
+**Not tried:** `library.sh` on the server itself, with its key made there (its posting half ran inside the package on this PC); an
 import on a core as slow as the live one; a season longer than 12 episodes.

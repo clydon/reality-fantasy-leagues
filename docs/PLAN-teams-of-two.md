@@ -1,6 +1,6 @@
 # Plan: a cast of teams of two (The Amazing Race 39)
 
-> **Status (2026-12-24):** written down, nothing done. BACKLOG 897. Asked for by the main session: the season is on the site as 26 people, its own rulebook says 13 teams of two (`cast.unit: "pairs"`), and the new
+> **Status (2026-12-24):** written down, nothing done. BACKLOG 903. Asked for by the main session: the season is on the site as 26 people, its own rulebook says 13 teams of two (`cast.unit: "pairs"`), and the new
 > card for a face ([one-face.md](design-round/one-face.md), on `one-face`) shows two people together.
 
 ## What's there
