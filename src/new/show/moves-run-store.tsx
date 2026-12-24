@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { glanceOf } from "@/lib/game/glance";
+import type { GameView } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
 import { isRequired, onMovesClosed } from "./moves";
@@ -88,6 +89,37 @@ export function startRun(show: ShowData, first?: string | null): boolean {
   setRun({ steps: ordered, at: 0, saved: false, phase: "open", skipped: 0, ep: show.upNext?.number ?? null });
   return true;
 }
+
+/**
+ * A move made on its game's own page (a face tapped, a lineup filled, answers saved): what's due in the other games follows as a run's
+ * sheets, this one its first step, done (BACKLOG 868: it was the one way in that left you to find the next). A beat first, so what you
+ * chose is seen. False with nothing else due, or a run already on.
+ */
+export function runOn(show: ShowData, leagueId: string): boolean {
+  if (run) return false;
+  const rest = runSteps(show).filter((s) => s.leagueId !== leagueId);
+  if (!rest.length) return false;
+  const here: RunStep = { key: `made:${leagueId}`, kind: "pick", leagueId, game: "" };
+  const on: Run = { steps: [here, ...rest], at: 1, saved: false, phase: "gap", skipped: 0, ep: show.upNext?.number ?? null };
+  setRun(on);
+  setTimeout(() => run === on && setRun({ ...on, phase: "open" }), reduced() ? 500 : 900);
+  return true;
+}
+
+/** The move just made on the page was taken back (its toast's Undo): what it brought goes too. */
+export function runBack(leagueId: string) {
+  if (run?.steps[0].key !== `made:${leagueId}`) return;
+  const step = run.phase === "open" ? run.steps[run.at] : null;
+  setRun(null);
+  if (!step) return;
+  if (sheetOf(step) === "moves") closers.moves();
+  else if (step.kind === "questions") closers.questions();
+  else if (step.kind === "calls") closers.calls();
+}
+
+/** Whether a move is still being made in `g`, as its own page sees it: due, or a pool's second pick not in yet. A bank's bets are placed one
+ *  at a time, so their flow says when they're done (bet-flow.tsx `onDone`), not this. */
+export const stillMaking = (show: ShowData, g: GameView): boolean => !g.sheet?.bank && (runSteps(show).some((s) => s.leagueId === g.leagueId) || (!!g.pick?.open && !!g.pick.second && !g.pick.second.id));
 
 /** An editor's save went through: true when a run is on (it says "Saved" itself, so the editor's own toast stays quiet). */
 export function runSaved(short = false): boolean {

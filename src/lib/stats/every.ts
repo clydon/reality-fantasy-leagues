@@ -55,7 +55,11 @@ export interface EveryStat {
   games: { id: string; name: string; nights: [ep: number, who: number, points: number][] }[];
   /** The season's turning points, for the span ("Merged"). */
   turns: { label: string; from: number }[];
+  /** On a show where a win or a naming makes somebody something until the next one leaves, which moments do (lib/stats/holds.ts). */
+  holds?: Holds | null;
 }
+/** What a win or a naming makes somebody until somebody leaves: Big Brother's Head of Household, whoever's nominated. By moment. */
+export type Holds = { title: Record<string, string>; risk: Record<string, string>; clear: string[] };
 
 // ---------- the book ----------
 

@@ -196,7 +196,7 @@ export interface QuestionView {
   shown: boolean;
   /** L3 part 2f part 2, a question about each game: the episode's games as linked, in the order they start, each with its sides
    *  (a side answer's faces: the teams by name) and whether it's started (its pick locked, kept as it was); null for any other. */
-  games: { id: string; league: string | null; name: string | null; startsAt: string | null; started: boolean; sides: QuestionFace[]; line: number | null; called: "postponed" | "canceled" | null }[] | null;
+  games: { id: string; league: string | null; name: string | null; startsAt: string | null; started: boolean; sides: QuestionFace[]; line: number | null; called: "postponed" | "canceled" | null; /** Picked on its own line, and none's out yet: no pick to make. */ waits?: true }[] | null;
   /** The episode it's answered for (asked each), or null (the game's own). */
   episode: number | null;
   /** open: yours to answer; behind: see Episode `catchUp` first (it says who's still in), or catch up on the game first (null);
@@ -388,6 +388,7 @@ const sideFaces = (g: SportsGameFacts | undefined): QuestionFace[] | null =>
   g ? (g.listing?.sides ?? g.sides.map((x) => ({ id: x.id, name: null }))).map((x) => ({ id: x.id, name: x.name ?? "A team", photo: null })) : null;
 
 function gamesView(facts: AnswerFacts, q: Question, ep: number, now: number): NonNullable<QuestionView["games"]> {
+  const waits = (id: string) => q.line === Spec.LINE_GAME && keptLine(facts, q, ep, id) === null;
   return [...(facts.slate?.get(ep) ?? new Map<string, SportsGameFacts>())]
     .map(([id, g]) => ({
       id,
@@ -399,6 +400,7 @@ function gamesView(facts: AnswerFacts, q: Question, ep: number, now: number): No
       // L3 part 3b: an over/under on each game's own line, the one kept when its pick opened (null: none out yet: no pick for it).
       line: q.line === Spec.LINE_GAME ? keptLine(facts, q, ep, id) : null,
       called: g.status === "off" ? (g.called ?? null) : null,
+      ...(waits(id) ? { waits: true as const } : {}),
     }))
     .sort((a, b) => (a.startsAt ?? "").localeCompare(b.startsAt ?? "") || a.id.localeCompare(b.id));
 }
@@ -918,6 +920,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
       const l = questionLead(q, await leadCtx.get(h.state)!);
       if (l?.kind === "track") Object.assign(view1, { track: l.col, seasonId: r.seasonId });
     }
+    // Whose season its people are on: somebody in it can be looked up before they're named.
+    if (!closed && !behind && view1.faces?.length && q.answer !== "side") view1.seasonId = r.seasonId;
     if (!closed && !behind && view1.faces?.length && q.answer !== "side" && !q.each) {
       // A show's question naming its people: the number that leads it (docs/PLAN-player-stats.md 1.3), the faces' order and Stats.
       if (!leadCtx.has(h.state)) leadCtx.set(h.state, leadContext(h.game.leagueId, h.state, h.game.name).catch(() => null));
@@ -1378,6 +1382,9 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   const open = sided ? all.filter((q) => q.shown || answered(q.mine)) : all;
   // A question about each game (a week's Pick'em): counted by its games still to pick, each with your pick or not.
   const picks = eachGamePicks(open);
+  // Every game left waiting on its line, and nothing picked: nothing to do, and nothing done (an NBA week's over/under asked for 26 picks when
+  // the lines were out for three of them: due-check-sports.js, 2026-12-23).
+  if (picks && !picks.of && open.every((q) => q.each === "game") && open.some((q) => q.games?.some((x) => x.waits)) && !open.some((q) => answered(q.mine) && Object.keys(q.mine as object).length)) return null;
   const done = (q: QuestionView) => (q.each === "game" && q.games ? gamePicks(q).picked >= gamePicks(q).of : answered(q.mine));
   const behind = questions.find((q) => q.status === "behind")?.catchUp ?? null;
   if (!open.length && behind === null) return null;
@@ -1388,7 +1395,7 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
   const starts = weekOf.map((x) => (x.startsAt ? Date.parse(x.startsAt) : NaN)).filter(Number.isFinite);
   const toCome = weekOf.filter((x) => !x.started && x.startsAt).map((x) => Date.parse(x.startsAt!));
   const mineOf = (q: QuestionView) => (q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {});
-  const unpicked = open.flatMap((q) => (q.each === "game" ? (q.games ?? []).filter((x) => !x.called && !x.started && x.startsAt && !hasPick(mineOf(q)[x.id])).map((x) => Date.parse(x.startsAt!)) : []));
+  const unpicked = open.flatMap((q) => (q.each === "game" ? (q.games ?? []).filter((x) => !x.called && !x.started && !x.waits && x.startsAt && !hasPick(mineOf(q)[x.id])).map((x) => Date.parse(x.startsAt!)) : []));
   return {
     episode: g.episode,
     of: open.length,
@@ -1411,11 +1418,11 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
 /** Whether an answer is in (an empty list is none). */
 const answered = (v: unknown) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0);
 
-/** A question about each game's games still to pick (not started, not called off), and how many of them have your pick (a side,
+/** A question about each game's games still to pick (not started, not called off, its line out where it's picked on one), and how many of them have your pick (a side,
  *  or { answer } when ranked by how sure). */
 function gamePicks(q: QuestionView): { of: number; picked: number } {
   const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {};
-  const left = (q.games ?? []).filter((x) => !x.started && !x.called);
+  const left = (q.games ?? []).filter((x) => !x.started && !x.called && !x.waits);
   return { of: left.length, picked: left.filter((x) => hasPick(mine[x.id])).length };
 }
 

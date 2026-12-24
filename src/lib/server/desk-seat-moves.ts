@@ -2,6 +2,7 @@ import crypto from "crypto";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { LEVEL_WORDS, levelOf } from "@/lib/game/computer-players";
+import { epName } from "@/lib/game/show-words";
 import type { LeagueState, Player } from "@/lib/game/types";
 import { noLinkFor } from "@/lib/desk-seat-words";
 import { LAST_ACTIVE } from "./last-active";
@@ -15,8 +16,10 @@ import { logDesk } from "./desk";
 import { SEARCH } from "./desk-people";
 import { followLeagueProgress } from "./follows";
 import { restoreMember } from "./league-changes";
-import { notifyDeskSeat } from "./push-events";
+import { leagueSeason, notifyDeskSeat } from "./push-events";
 import { LEAGUE_ROLES, lastCommissionerProblem, type LeagueRole } from "./roles";
+import { missedWhileOut } from "./seat-back";
+import { sportsGameNames } from "./sports/game-names";
 import { WAITING } from "./way-in";
 import { stagesBegun } from "./stages";
 
@@ -91,6 +94,8 @@ export interface SeatOut {
   onCouch: boolean;
   /** Its team stays in the standings (the seat's there, disabled). */
   stays: boolean;
+  /** In a game with a pick every episode: the ones played while they were out, by name, which count as missed once they're back. */
+  missed: string[];
 }
 
 export interface GameSeats {
@@ -225,7 +230,7 @@ export async function gameSeats(user: SessionUser, leagueId: string): Promise<Ga
   }
 
   // Out: a disabled seat (left, taken out or removed after a draft), then one the change log says went before a draft.
-  const outs: (Omit<SeatOut, "person" | "accountGone" | "onCouch"> & { userId: string | null })[] = [];
+  const outs: (Omit<SeatOut, "person" | "accountGone" | "onCouch" | "missed"> & { userId: string | null; missed?: number[] })[] = [];
   const lineFor = (pid: string) => lines.find((l) => !l.undone_at && (memberUndo(l)?.playerId === pid || l.detail?.removed?.playerId === pid || l.detail?.deleted === pid));
   const howOf = (l: MemberLine | undefined, userId: string | null): Pick<SeatOut, "how" | "by" | "at"> => {
     const u = l && memberUndo(l);
@@ -246,7 +251,7 @@ export async function gameSeats(user: SessionUser, leagueId: string): Promise<Ga
     if (l.undone_at) continue;
     const u = memberUndo(l);
     if (u?.removed && !byId.has(u.playerId) && !inGame.has(u.userId) && !outs.some((o) => o.userId === u.userId))
-      outs.push({ userId: u.userId, playerId: u.playerId || null, name: u.name, role: roleOf(u.role), stays: false, ...howOf(l, u.userId) });
+      outs.push({ userId: u.userId, playerId: u.playerId || null, name: u.name, role: roleOf(u.role), stays: false, missed: missedWhileOut(s, u), ...howOf(l, u.userId) });
     const r = l.detail?.removed;
     if (r?.went && !byId.has(r.playerId) && !outs.some((o) => !o.userId && o.playerId === r.playerId))
       outs.push({ userId: null, playerId: r.playerId, name: r.name, role: "member", stays: false, ...howOf(l, null) });
@@ -255,10 +260,12 @@ export async function gameSeats(user: SessionUser, leagueId: string): Promise<Ga
   const { rows: accounts } = ids.length
     ? await pool.query(`SELECT ${PERSON} FROM "user" u LEFT JOIN user_settings st ON st.user_id = u.id WHERE u.id = ANY($1::text[])`, [ids])
     : { rows: [] as Record<string, unknown>[] };
+  const sportSeason = outs.some((o) => o.missed?.length) ? (await leagueSeason(leagueId)).seasonId : null;
+  const names = sportSeason ? (await sportsGameNames([sportSeason])).get(sportSeason) : null;
   const out: SeatOut[] = outs
-    .map(({ userId, ...o }) => {
+    .map(({ userId, missed = [], ...o }) => {
       const a = userId ? accounts.find((x) => x.id === userId) : undefined;
-      return { ...o, person: a ? personOf(a, user.id) : null, accountGone: !!userId && !a, onCouch: !!userId && onCouch.has(userId), how: userId && !a ? ("deleted" as const) : o.how };
+      return { ...o, missed: missed.map((n) => epName({ episode: "Episode", names }, n)), person: a ? personOf(a, user.id) : null, accountGone: !!userId && !a, onCouch: !!userId && onCouch.has(userId), how: userId && !a ? ("deleted" as const) : o.how };
     })
     .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 

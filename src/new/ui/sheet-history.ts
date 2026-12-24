@@ -169,7 +169,8 @@ function install() {
       taking = false;
     }
     onScreen();
-    const gone = stack.splice(stack.indexOf(top)).reverse();
+    // Another page takes every sheet that was up, the ones under it too: a card's Compare, opened over the card, left the card up over the page.
+    const gone = stack.splice(away ? 0 : stack.indexOf(top)).reverse();
     // Next pushes from an insertion effect, where React takes no updates. (Shut, not its way back: a row in a friend's sheet opened its page with
     // the couch's sheet, which theirs came from, up over it.)
     queueMicrotask(() => gone.forEach((s) => s.shut()));
@@ -190,7 +191,7 @@ function install() {
       replace.call(this, data, unused, url);
       onScreen();
       if (top) {
-        const gone = stack.splice(stack.indexOf(top)).reverse();
+        const gone = stack.splice(0).reverse();
         queueMicrotask(() => gone.forEach((s) => s.shut()));
       }
       return;

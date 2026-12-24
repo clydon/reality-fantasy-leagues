@@ -69,7 +69,7 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
   const up = async (page, sel) => page.locator(sel).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 90));
   const toIdol = async (page, who) => {
     await page.locator(card(who)).click();
-    await page.locator(`[data-record-night] ${M("idolPlayed")}`).click();
+    await page.locator(`[data-face-card] ${M("idolPlayed")}`).click();
     await page.locator('[data-moment-sheet="main"]').waitFor();
   };
   const gone = (page, sel) => page.locator(sel).first().waitFor({ state: "detached", timeout: 15000 });
@@ -394,11 +394,11 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       await stateOf(alex, "fixed");
       const night = async () => {
         await alex.locator(card("Mike Pinsky")).click();
-        await alex.locator("[data-record-night]").waitFor();
-        const has = await alex.locator(`[data-record-night] ${M("lostVote")}`).count();
+        await alex.locator("[data-face-card]").waitFor();
+        const has = await alex.locator(`[data-face-card] ${M("lostVote")}`).count();
         await shot(alex, `a-mikes-night-${has}`);
         await alex.keyboard.press("Escape");
-        await gone(alex, "[data-record-night]");
+        await gone(alex, "[data-face-card]");
         return has;
       };
       await alex.waitForTimeout(1500);
@@ -482,7 +482,7 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
         await swipe(8);
         check((await page.locator("[data-fixing]").count()) === 1, "swiped: Fix is still on, there and back");
         await here(`[data-person="${KRISTIN}"]`).click();
-        await page.locator(`[data-record-night] ${M("idolPlayed")}`).click();
+        await page.locator(`[data-face-card] ${M("idolPlayed")}`).click();
         await page.locator('[data-fix="remove"]').click();
         await page.locator("[data-moves] p").first().waitFor();
         await page.locator("[data-send-fix]").click();
@@ -509,7 +509,7 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
 
     await run("doors", async () => {
       await alex.goto(`${BASE}/show/${W.seasonId}/cast?flag=8&who=${encodeURIComponent(KRISTIN)}`, { waitUntil: "load" });
-      await alex.locator(`[data-record-night="${KRISTIN}"]`).waitFor({ timeout: 60000 });
+      await alex.locator(`[data-face-card="${KRISTIN}"]`).waitFor({ timeout: 60000 });
       check(true, "doors: an old Something wrong link opens the fix on them");
       const casey = await as("casey");
       await ep8(casey);

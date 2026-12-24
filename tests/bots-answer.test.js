@@ -567,3 +567,11 @@ test("the gallery: Weekly Calls, Bingo and a stake play; Sharp and Normal differ
   const yes = (s) => Bots.answers(s, [], { now: 0 }).filter((a) => a.answer === "yes").length;
   assert.ok(yes(sharp) <= yes(casual), `sharp says yes no more often than casual (${yes(sharp)} vs ${yes(casual)})`);
 });
+
+test("whether anything's due is asked on a read, with a room as wide as it gets: it answers at once (it used to hang the server)", { timeout: 5000 }, () => {
+  const s = banked(["casual", "solid", "sharp"], { start: 500, bonus: 100, most: 100 });
+  for (const points of [1e9, Number.MAX_SAFE_INTEGER]) {
+    const rooms = new Map(["bot0", "bot1", "bot2"].map((pid) => [`${pid}|live`, { points, held: new Map() }]));
+    assert.ok(Bots.answers(s, [], { now: 0, rooms }).length > 0, `${points}: there's a question open`);
+  }
+});

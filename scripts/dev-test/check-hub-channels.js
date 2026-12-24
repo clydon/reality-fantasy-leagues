@@ -5,20 +5,25 @@
 //
 //   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
-//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
-//                 and that nothing but transforms and opacity moved
+//   door          the button under every show's name, on seven phones and with the text at twice its size: its words, 38 tall and 44 or more to a thumb, 14 px under
+//                 the name (10 on a short phone), clear of the words, there with the name from the first paint and never moved; it opens the show, a swipe
+//                 begun on it is a swipe, once in the tab order and said with the show's name; the line that says how it stands is no link
+//   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the show stays, nothing on the page is written, and how many
+//                 frames came late (--where: what the page's own time went on)
 //   swipe         a thumb across the page above the row (real touches): each part at its own speed, on, back, caught, one a flick, the ends, the
 //                 phone's own edges, up and down, nothing under it tapped; a poster, the arrow keys, less motion, and the lean once a phone
 //   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
 //                 a name on two lines, the desk's switch, another picture since, and pictures that don't come: the name in front
 //   twice         a double tap on the row or the bar does one thing
-//   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
+//   addresses     ?start=1, ?page=break, ?page=rankings, and ?page=guide, which is the week on Home now; the bell, the couch switcher, your picture
 //   where         everyone on it, and someone opened from there
 //   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
 //                 to say closes its room
 //   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
 //                 is the chat after
-//   on the couch  the GIFs, the words, who to ask, what waits, and each one's way in
+//   on the couch  the GIFs, the words, what waits, and each one's way in
+//   below         the week: slid, its title is the day; a day's whole list, the day after it, and a night planned from its row; each of us, a tap
+//                 opening their shelf; Couch points from the couch's name, the story so far from who's on a show; and no More
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
 //   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
@@ -75,6 +80,13 @@ const shut = async (page) => {
 };
 const ids = Object.fromEntries(Object.entries(WORLD.seasons).map(([k, s]) => [k, s.seasonId]));
 
+/** A thumb on a poster, slid into sight first and the row at rest: Add stands over one that's at its edge, and a tap on a moving row only stops it. */
+const tapTile = async (page, id) => {
+  const tile = page.locator(`[data-tile="${id}"]`);
+  await tile.evaluate((e) => ((r, w) => (r.left < w.left || r.right > w.right - 62) && e.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" }))(e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()));
+  await page.waitForTimeout(300);
+  await tile.tap();
+};
 const PARTS = {
   kept: async () => {
     const { page, close } = await phone("alex");
@@ -110,12 +122,12 @@ const PARTS = {
       const was = await order(page);
       check((await channel(page)) === ids.survivor && was[0] === ids.survivor, "it opens on the soonest move due");
       check((await page.locator("[data-act]").evaluate((e) => getComputedStyle(e.firstElementChild).backgroundColor)) !== "" && (await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) === "rgb(255, 255, 255)", "the bar has the yellow, so Games' count is white");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(700);
       check((await channel(page)) === ids["the-traitors"], "a tap on another poster tunes to it");
       check((await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) !== "rgb(255, 255, 255)", "nothing's due here: Games' count is the yellow");
       check(JSON.stringify(await order(page)) === JSON.stringify(was), "the row holds its order");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "a second tap on the lit poster goes in");
       const fold = page.locator(".nd-showbar").first();
@@ -140,6 +152,98 @@ const PARTS = {
     }
   },
 
+  door: async () => {
+    /** Where the name ends, the button and what's first said stand, on the channel that's up: from the stage's top. */
+    const stands = (page) => page.evaluate(() => {
+      const s = document.querySelector("[data-stage]");
+      const [top, p, d] = [s.getBoundingClientRect().top, document.querySelector("[data-channel]"), document.querySelector("[data-door] [data-go]")];
+      const at = (e) => ((r) => [Math.round((r.top - top) * 10) / 10, Math.round((r.bottom - top) * 10) / 10])(e.getBoundingClientRect());
+      const r = d.getBoundingClientRect();
+      // The first of its words that can be seen.
+      const words = [];
+      for (let w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), t; (t = w.nextNode()); ) {
+        if (!t.data.trim() || t.parentElement.closest(".sr-only")) continue;
+        const g = document.createRange();
+        g.selectNodeContents(t);
+        if (g.getBoundingClientRect().height > 2) words.push(g.getBoundingClientRect().top - top);
+      }
+      const hit = (dy) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest("[data-go]") === d;
+      const [name, up] = [s.querySelector(`[data-part="name"][data-of="${CSS.escape(p.dataset.channel)}"]`).firstElementChild, Array.from({ length: 41 }, (_, k) => k - 20).filter(hit).length === 41];
+      const reach = [1, -1].reduce((t, way) => { let n = 0; while (n < 40 && hit(way * n)) n++; return t + n - 0.5; }, 0);
+      return { says: d.innerText.trim(), said: d.textContent, tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg") };
+    });
+    for (const [width, height, text] of [[390, 844], [412, 830], [390, 664], [360, 740], [360, 640], [375, 553], [320, 568], [390, 844, 2], [360, 640, 2]]) {
+      if (text) process.env.TEXT = text;
+      const { page, close } = await phone("alex", { width, height, motion: "reduce" });
+      delete process.env.TEXT;
+      try {
+        await home(page);
+        await page.waitForTimeout(1300);
+        const [wrong, all] = [[], []];
+        for (const id of (await order(page)).filter((x) => x !== "finished")) {
+          await page.evaluate((id) => ((t) => t.hasAttribute("aria-current") || t.click())(document.querySelector(`[data-tile="${CSS.escape(id)}"]`)), id);
+          await page.waitForFunction((id) => document.querySelector("[data-channel]").dataset.channel === id, id, { timeout: 8000 });
+          await page.waitForTimeout(450);
+          const s = await stands(page);
+          all.push(s);
+          const under = Math.round((s.door[0] - s.name[1]) * 10) / 10;
+          if (s.left !== 16 || !s.right || Math.abs(under - (height < 740 ? 10 : 14)) > 0.6 || (text ? s.tall < 38 : s.tall !== 38) || s.reach < 44 || s.words - s.door[1] < 6 || s.link || !/^Go to \S/.test(s.says)) wrong.push({ id: id.slice(0, 30), under, ...s });
+        }
+        check(!wrong.length, `${width} by ${height}${text ? ", text at twice its size" : ""}: on all ${all.length}, ${[...new Set(all.map((s) => s.says))].join(", ")} under the name and clear of the words (${Math.min(...all.map((s) => Math.round(s.words - s.door[1])))} px at the least)`, wrong);
+        if (!text) check(all.every((s) => s.over === Math.max(600, height - 46)), "and the stage is as tall as it was", all.map((s) => s.over));
+      } finally {
+        await close();
+      }
+    }
+    const { page, close } = await phone("alex");
+    try {
+      // There with the name, and where it stays.
+      await page.addInitScript(() => {
+        window.__door = [];
+        const look = () => {
+          const [d, n] = [document.querySelector("[data-door] [data-go]"), document.querySelector('[data-picture="on"] [data-part="name"]')];
+          const at = d && n && [d.getBoundingClientRect(), n.firstElementChild.getBoundingClientRect()].map((r) => Math.round(r.top * 2) / 2).join();
+          if ((d || n) && window.__door.at(-1) !== at) window.__door.push(at ?? "one without the other");
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      const places = await page.evaluate(() => window.__door);
+      check(places.length === 1 && /,/.test(places[0]), "it's there with the name from the first paint, and neither moves after", places);
+      // By keyboard: once, and with the show's name.
+      await page.locator("[data-top-start]").focus();
+      const stops = [];
+      for (let k = 0; k < 9; k++) {
+        await page.keyboard.press("Tab");
+        stops.push(await page.evaluate(() => ((e) => (e.closest("[data-go]") ? "go" : e.closest("[data-enter]") ? "picture" : e.closest("[data-row]") ? "row" : (e.getAttribute("aria-label") ?? e.innerText).slice(0, 20)))(document.activeElement)));
+      }
+      check(stops.filter((x) => x === "go").length === 1 && !stops.includes("picture"), "in the tab order once, the picture not at all", stops);
+      const said = await page.locator("[data-door] [data-go]").evaluate((e) => e.textContent);
+      check(/^Go to show, .+ \d+$/.test(said), `a screen reader hears which show ("${said}")`);
+      // Swiped from, tapped.
+      const f = await finger(page);
+      const row = await order(page);
+      const b = await page.locator("[data-door] [data-go]").boundingBox();
+      await f.drag([b.x + b.width - 12, b.y + 19], [b.x + b.width - 100, b.y + 23], { ms: 90, steps: 6 });
+      await page.waitForFunction(() => !("turning" in document.querySelector("[data-stage]").dataset), null, { timeout: 8000, polling: 60 });
+      await page.waitForTimeout(300);
+      check(/\/home$/.test(page.url()) && (await channel(page)) === row[1], "a swipe that begins on it turns the show, and isn't a tap on it", [page.url(), await channel(page)]);
+      await shot(page, "door");
+      await page.waitForTimeout(500);
+      await page.locator("[data-door] [data-go]").tap();
+      check(await page.waitForURL(/\/show\//, { timeout: 60000 }).then(() => page.url().includes(row[1]), () => false), "a tap opens the show", page.url());
+      await page.waitForTimeout(2500);
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 30000 });
+      check((await channel(page)) === row[1], "and back is Home, on that show");
+    } finally {
+      await close();
+    }
+  },
+
   thumb: async () => {
     const { page, close } = await phone("alex");
     try {
@@ -148,22 +252,16 @@ const PARTS = {
       await page.waitForTimeout(1000);
       const cdp = await page.context().newCDPSession(page);
       const box = await page.locator("[data-row]").boundingBox();
+      const was = await channel(page);
       await page.evaluate(() => {
         const w = window;
-        w.__seen = [];
         w.__frames = [];
         const tick = (t) => (w.__frames.push(t), requestAnimationFrame(tick));
         requestAnimationFrame(tick);
-        w.__bad = new Set();
+        w.__wrote = [];
         w.__shift = 0;
         new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.__shift += e.hadRecentInput ? 0 : e.value))).observe({ type: "layout-shift" });
-        new MutationObserver(() => {
-          const c = document.querySelector("[data-channel]")?.dataset.channel;
-          if (c && w.__seen.at(-1) !== c) w.__seen.push(c);
-          // (Asking what's moving costs the page a restyle: not while its time is what's measured.)
-          if (w.__plain) return;
-          for (const a of document.getAnimations()) for (const k of a.effect?.getKeyframes?.() ?? []) for (const p of Object.keys(k)) if (!["offset", "computedOffset", "easing", "composite", "opacity", "transform"].includes(p)) w.__bad.add(p);
-        }).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
+        new MutationObserver((l) => l.forEach((m) => w.__wrote.push(`${m.type} ${m.attributeName ?? ""} on ${m.target.nodeName}`))).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
       });
       const slide = async (from, to) => {
         const y = box.y + 60;
@@ -179,7 +277,7 @@ const PARTS = {
       await page.waitForTimeout(500);
       await slide(60, 370);
       await page.waitForTimeout(500);
-      await page.evaluate(() => ((window.__plain = true), (window.__frames.length = 0)));
+      await page.evaluate(() => (window.__frames.length = 0));
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
       // --selectors: which of the stylesheet's rules the styling's time goes on (asking slows it: its times aren't the others').
       await cdp.send("Tracing.start", { categories: `devtools.timeline,toplevel,disabled-by-default-devtools.timeline${args.includes("--selectors") ? ",disabled-by-default-blink.debug" : ""}`, transferMode: "ReportEvents" });
@@ -197,9 +295,9 @@ const PARTS = {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       const gaps = (await page.evaluate(() => window.__frames)).map((t, k, a) => (k ? t - a[k - 1] : 0)).slice(1).sort((a, b) => a - b);
       const busy = events.filter((e) => /RunTask/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      const seen = await page.evaluate(() => ({ seen: window.__seen, bad: [...window.__bad], shift: window.__shift }));
-      check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in three slides there and back)`, seen.seen);
-      check(!seen.bad.length, "only transforms and opacity moved", seen.bad);
+      const seen = await page.evaluate(() => ({ wrote: window.__wrote, shift: window.__shift }));
+      check((await channel(page)) === was, "a thumb along the row, three times there and back: the show it was on", await channel(page));
+      check(!seen.wrote.length, "and nothing on the page was written as it went", [seen.wrote.length, ...new Set(seen.wrote)].slice(0, 6));
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
       if (args.includes("--selectors")) {
         const by = new Map();
@@ -220,8 +318,8 @@ const PARTS = {
         for (const t of events.filter((e) => e.tid === main && /RunTask/.test(e.name) && e.dur > 60_000).sort((a, b) => b.dur - a.dur).slice(0, 4)) console.log(`  ${Math.round(t.dur / 1000)} ms:`, events.filter((e) => e.tid === main && e !== t && e.ts >= t.ts && e.ts + (e.dur || 0) <= t.ts + t.dur && e.dur > 8000).map((e) => `${e.name} ${Math.round(e.dur / 1000)}${e.args?.data?.functionName ? ` ${e.args.data.functionName}` : e.args?.elementCount ? ` (${e.args.elementCount} elements)` : ""}`).join(", "));
       }
       const long = events.filter((e) => /RunTask/.test(e.name) && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
-      const layout = events.filter((e) => e.name === "Layout").reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
+      const [layout, styling] = ["Layout", "UpdateLayoutTree"].map((k) => events.filter((e) => e.name === k).reduce((t, e) => t + (e.dur || 0), 0) / 1000);
+      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; styling ${Math.round(styling)} ms and layout ${Math.round(layout)} of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
     } finally {
       await close();
     }
@@ -317,7 +415,7 @@ const PARTS = {
       check(/\/home/.test(page.url()) && (await on()) === row[1], "a swipe that begins on the bar turns the show, and isn't a tap on it", page.url());
 
       // A poster further along, the keys, and a team's own channel.
-      await page.locator(`[data-tile="${row[3]}"]`).tap();
+      await tapTile(page, row[3]);
       await page.waitForTimeout(140);
       const mid = await stands(row[1]);
       check(mid.name[0] < -4 && mid.name[0] >= -390, "a tap on a poster further along makes the same journey", mid.name);
@@ -453,18 +551,13 @@ const PARTS = {
         await page.waitForURL(/\/home$/, { timeout: 8000 }).catch(() => {});
         check(says.test(await sheet(page).innerText()) && !/start=1|page=break/.test(page.url()), `${ask} opens Games, and the address is Home's again`, page.url());
       }
-      for (const [ask, sel] of [["?page=guide", "text=/TV guide/i"], ["?page=rankings", '[data-couch-page="rankings"]']]) {
-        await home(page, ask);
-        check(await page.locator(sel).first().waitFor({ timeout: 15000 }).then(() => true, () => false), `${ask} opens its page`);
-      }
-      await home(page);
-      await page.waitForTimeout(800);
-      await page.locator('[data-way="guide"]').tap();
-      await page.waitForTimeout(700);
-      check(/page=guide/.test(page.url()), "More's TV guide opens it");
-      await page.goBack();
+      await home(page, "?page=rankings");
+      check(await page.locator('[data-couch-page="rankings"]').first().waitFor({ timeout: 15000 }).then(() => true, () => false), "?page=rankings opens its page");
+      await home(page, "?page=guide&day=1");
+      await page.waitForURL(/\/home$/, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(500);
-      check(/\/home$/.test(page.url()) && (await page.locator("[data-channels]").count()) === 1, "and back closes it onto Home");
+      const week = page.locator('[data-below="week"]');
+      check(/\/home$/.test(page.url()) && Math.abs((await week.boundingBox())?.y ?? 999) < 60 && /^Tomorrow/i.test(await week.locator("h2").innerText()), "the TV guide's old address is the week on Home, at the day it asked for", [page.url(), (await week.boundingBox())?.y, await week.locator("h2").innerText()]);
       await page.evaluate(() => scrollTo(0, 0));
       for (const [what, sel] of [["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();
@@ -502,9 +595,12 @@ const PARTS = {
       check((await page.locator("[role=dialog][data-open]").count()) === 1 && (await page.locator("[data-who-row]").count()) === 0, "someone opened from there, in its place");
       await shot(page, "person");
       await shut(page);
-      await page.locator("[data-show-row]").nth(1).scrollIntoViewIfNeeded();
-      await page.locator("[data-show-row]").nth(1).tap();
-      check(await page.locator("[data-who-row]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "and from Where everyone is, under the fold");
+      await page.locator("[data-where]").tap();
+      await page.locator("[data-who-story]").tap();
+      check(await page.locator('[data-couch-page="previously"]').waitFor({ timeout: 15000 }).then(() => true, () => false) && /page=previously&show=/.test(page.url()), "the story so far, of the show it was asked on", page.url());
+      await page.goBack();
+      await page.waitForTimeout(500);
+      check(/\/home$/.test(page.url()), "and back is Home", page.url());
     } finally {
       await close();
     }
@@ -626,14 +722,69 @@ const PARTS = {
       await life.waitFor({ timeout: 15000 });
       const words = await life.innerText();
       check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
-      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
+      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-below-person]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "each of us, two said something, two with something waiting", words);
       check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
-      check(/Watch The Traitors, Episode 9 to see them/.test(words) && /sent 2 things/.test(words), "what waits: whose, where and how much");
+      check(/Watch The Traitors, Episode 9 to see it/.test(words) && /said something/.test(words) && !/sent \d+ things/.test(words), "what waits: whose and where, never how much");
       await life.scrollIntoViewIfNeeded();
       await shot(page, "couch");
       await life.locator("[data-ahead]").first().tap();
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "it opens on the way there: the next one of mine", page.url());
+    } finally {
+      await close();
+    }
+  },
+
+  below: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      const week = page.locator('[data-below="week"]');
+      await week.scrollIntoViewIfNeeded();
+      const title = () => week.locator("h2").innerText();
+      const first = await title();
+      const days = week.locator("[data-below-day]");
+      await days.nth(1).tap();
+      await page.waitForTimeout(900);
+      check((await title()) !== first && (await days.nth(1).getAttribute("aria-pressed")) === "true", "a day tapped: its title, and its place lit", [first, await title()]);
+      await shot(page, "week");
+      await week.locator("[data-week-rest]").nth(1).tap();
+      const list = page.locator("[data-day-list]");
+      await list.waitFor({ timeout: 8000 });
+      const was = await list.getAttribute("data-day-list");
+      await shot(page, "day");
+      check((await list.locator("[data-yours] [data-day-plan]").count()) > 0 && (await list.locator("[data-yours] [data-day-add]").count()) === 0, "the whole day: a show of mine can be planned, never added");
+      await list.locator("[data-yours] [data-day-plan]").first().tap();
+      await page.waitForTimeout(900);
+      check((await page.locator("[role=dialog][data-open]").count()) >= 1 && /watch along|together/i.test(await page.locator("[role=dialog][data-open]").last().innerText()), "Watch together opens planning that one");
+      await shot(page, "plan");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(500);
+      if (!(await list.count())) await week.locator("[data-week-all]").tap();
+      await sheet(page).locator("[data-sheet-next]").tap();
+      await page.waitForTimeout(700);
+      check((await list.getAttribute("data-day-list")) !== was, "› is the next day");
+      await shut(page);
+      const riley = page.locator("[data-below-person]").first();
+      await riley.scrollIntoViewIfNeeded();
+      await riley.locator("[aria-expanded]").tap();
+      check(await riley.locator("[data-below-shelf]").waitFor({ timeout: 5000 }).then(() => true, () => false), "a tap on one of us opens everything they're on, there");
+      await page.waitForTimeout(400);
+      await shot(page, "shelf");
+      const add = riley.locator("[data-below-add]");
+      if (await add.count()) {
+        await add.first().tap();
+        check(await page.locator("[data-where-ask]").waitFor({ timeout: 10000 }).then(() => true, () => false), "Add asks where I am in it");
+        await shut(page);
+      }
+      check((await page.locator("[data-more-couch]").count()) === 0, "there's no More");
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator("[data-hub-couch]").tap();
+      const points = page.locator('[data-row="points"], [data-points]').or(sheet(page).getByText("Couch points")).first();
+      await points.waitFor({ timeout: 10000 });
+      await points.tap();
+      check(await page.locator('[data-couch-page="rankings"]').waitFor({ timeout: 15000 }).then(() => true, () => false), "Couch points, from the couch's name");
     } finally {
       await close();
     }
@@ -788,7 +939,7 @@ const PARTS = {
     try {
       await home(page);
       await page.waitForTimeout(900);
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(600);
       const put = (state, min) => page.evaluate(([s, m]) => {
         const at = Date.now() + m * 60_000;
@@ -830,7 +981,7 @@ const PARTS = {
         await page.locator("[data-tour-skip-step], [data-tour-next]").first().click();
       }
       const steps = said.map((x) => x[0]);
-      check(["home", "shows", "more", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
+      check(["home", "shows", "moves", "add", "guide", "reveal", "start", "done"].every((s) => steps.includes(s)), "the tour plays to its end", said);
       check(said.filter(([s]) => s !== "done").every(([, lit]) => lit === "on"), "each step lighting something of Channels'", said);
     } finally {
       await close();

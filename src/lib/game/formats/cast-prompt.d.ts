@@ -13,6 +13,8 @@ export interface CastBio {
   occupation?: string;
   line?: string;
   source?: string;
+  /** A team of two who play as one (a rulebook's cast of pairs), whose row is named for both ("Erin & Javi"): each of them. */
+  two?: { name: string; photo: string | null }[];
 }
 
 export interface CastRow {

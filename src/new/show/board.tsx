@@ -258,7 +258,7 @@ function MoveRow({ show, g, gl, m }: { show: ShowData; g: GameView; gl: GlanceM;
           {busy ? "Starting…" : m.action}
         </button>
       )}
-      {"sheet" in m.go && g.pace?.team && <TeamSheet g={g} open={team} onOpenChange={setTeam} names={show.words.names} />}
+      {"sheet" in m.go && g.pace?.team && <TeamSheet seasonId={show.header?.seasonId ?? null} g={g} open={team} onOpenChange={setTeam} names={show.words.names} />}
     </div>
   );
 }

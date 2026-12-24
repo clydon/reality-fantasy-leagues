@@ -26,8 +26,10 @@ import { stopwatch } from "@/lib/server/timing";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
+import { ASK_COLUMNS } from "@/lib/server/watch-ask";
 import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
+import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
 import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
@@ -112,8 +114,9 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
-              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
+      `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds, ${ownSwitches("u.id")} AS own_scores,
+              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
+              ${ASK_COLUMNS}
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
     ),
@@ -163,7 +166,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
           couchId: [face.rows[0].hub_couch, asked].find((id) => couchIds.includes(id)) ?? busiest(couchIds, (id) => [couchGames.filter((g) => g.couchId === id).length, members.get(id)?.length ?? 0]),
           tz: ((tz) => (isTimeZone(tz) ? tz : null))(query.get("tz")),
           games: myGames,
-          holds: face.rows[0].holds !== false,
+          scores: { hides: face.rows[0].holds !== false, own: ownOf(face.rows[0].own_scores) },
           // Without it the page asks for itself, as it did.
         })).catch((e) => void console.error("[home] first:", e))
       : null;
@@ -176,6 +179,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   // When each last moved on in it (0497), this last week's: Channels' "Riley just watched" (docs/PLAN-hub.md).
   const weekAgo = Date.now() - 7 * 86_400_000;
   const moved = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.movedAt && f.movedAt.getTime() > weekAgo ? [[f.seasonId, f.movedAt.toISOString()]] : [])));
+  // What each took up this last week, and when: said below Home's first screen.
+  const began = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.startedAt.getTime() > weekAgo ? [[f.seasonId, f.startedAt.toISOString()]] : [])));
   // Away (the design round's step 7, the user's Joanna: "she hasn't recorded a watched episode, but she also hasn't logged in since
   // the new one aired, maybe she's up to date, who knows"): the shows someone shares where they're behind the latest aired episode
   // and haven't been on the app since it aired. Only that list leaves the server, never when anyone was last on.
@@ -341,6 +346,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
       // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
       hidden: Number(face.rows[0]?.hidden ?? 0),
+      // Somebody on a couch asked what they watch, and it isn't answered yet: who (watch-ask.ts).
+      ...(face.rows[0]?.asked_by == null ? {} : { watchAsk: face.rows[0].asked_by as string }),
     },
     couches: couchRows.map((c) => ({
       id: c.id,
@@ -358,6 +365,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         at: at(m.userId),
         away: away(m.userId),
         moved: moved(m.userId),
+        began: began(m.userId),
       })),
       games: couchGames.filter((g) => g.couchId === c.id).map((g) => gameOut(g)),
       seasons: [...new Set(couchGames.filter((g) => g.couchId === c.id && g.seasonId).map((g) => g.seasonId as string))]
@@ -389,6 +397,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     guideHidden,
     // Your couches' planned nights still to come (step 11 part 3): the guide, a show's Tonight.
     plans,
+    // The couches where there's somebody who's never been asked what they watch; none while that's off.
+    ...(face.rows[0]?.askable?.length ? { askable: face.rows[0].askable as string[] } : {}),
     // The bell (step 15 part 2): how many notices are new since you last looked.
     notes: { unread: notes },
     // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks

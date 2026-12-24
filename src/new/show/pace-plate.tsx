@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView, type PaceNight } from "../data";
@@ -303,7 +304,7 @@ export function OwnPacePlates({ show }: { show: ShowData }) {
         g.pace?.draft ? (
           <DraftPlate key={g.leagueId} show={show} g={g} />
         ) : g.pace?.team ? (
-          <TeamPlate key={g.leagueId} g={g} names={show.words.names} />
+          <TeamPlate key={g.leagueId} seasonId={show.header?.seasonId ?? null} g={g} names={show.words.names} />
         ) : g.pace?.gather ? (
           <GatherPlate key={g.leagueId} show={show} g={g} />
         ) : (
@@ -422,7 +423,7 @@ function GatherPlate({ show, g }: { show: ShowData; g: GameView }) {
 }
 
 /** A game with teams where yours isn't picked yet (part 3a): the plate's first step, before Pick · Watch · Reveal. */
-function TeamPlate({ g, names }: { g: GameView; names?: Record<number, GameLabel> | null }) {
+function TeamPlate({ seasonId, g, names }: { seasonId: string | null; g: GameView; names?: Record<number, GameLabel> | null }) {
   const [open, setOpen] = useState(false);
   const team = g.pace!.team!;
   const week = g.catchUp?.week ?? 1;
@@ -438,13 +439,13 @@ function TeamPlate({ g, names }: { g: GameView; names?: Record<number, GameLabel
       <Btn tone="must" wide data-pace-team-open onClick={() => setOpen(true)}>
         Pick your team
       </Btn>
-      <TeamSheet g={g} open={open} onOpenChange={setOpen} names={names} />
+      <TeamSheet seasonId={seasonId} g={g} open={open} onOpenChange={setOpen} names={names} />
     </div>
   );
 }
 
 /** Who you can have, as faces: tap to take, tap again to put back; the button counts down to your team. */
-export function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open: boolean; onOpenChange: (o: boolean) => void; names?: Record<number, GameLabel> | null }) {
+export function TeamSheet({ seasonId, g, open, onOpenChange, names }: { seasonId: string | null; g: GameView; open: boolean; onOpenChange: (o: boolean) => void; names?: Record<number, GameLabel> | null }) {
   const after = useAfterCouch();
   const [team, setTeam] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -469,26 +470,28 @@ export function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open:
           const c = faceIn(g, id);
           const on = team.includes(id);
           return (
-            <button
-              key={id}
-              type="button"
-              data-castaway={id}
-              aria-pressed={on}
-              onClick={() => setTeam(on ? team.filter((x) => x !== id) : team.length < need ? [...team, id] : team)}
-              className={`relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${on ? "shadow-[0_0_0_3px_var(--good)]" : ""}`}
-            >
-              <Face src={c?.photo ?? null} name={c?.name ?? "?"} className="aspect-[4/4.2] w-full text-[28px]" />
-              {on && (
-                <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-good-foreground">
-                  <Check className="size-3.5" strokeWidth={3} aria-hidden />
+            <div key={id} className="relative min-w-0">
+              <button
+                type="button"
+                data-castaway={id}
+                aria-pressed={on}
+                onClick={() => setTeam(on ? team.filter((x) => x !== id) : team.length < need ? [...team, id] : team)}
+                className={`w-full relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${on ? "shadow-[0_0_0_3px_var(--good)]" : ""}`}
+              >
+                <Face src={c?.photo ?? null} name={c?.name ?? "?"} className="aspect-[4/4.2] w-full text-[28px]" />
+                {on && (
+                  <span className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-good text-good-foreground">
+                    <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                  </span>
+                )}
+                <span className="block px-1.5 pb-1.5 pt-1">
+                  <b className="type-caption block text-body-small">
+                    <FitName px={14}>{first(c?.name ?? "?")}</FitName>
+                  </b>
                 </span>
-              )}
-              <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block text-body-small">
-                  <FitName px={14}>{first(c?.name ?? "?")}</FitName>
-                </b>
-              </span>
-            </button>
+              </button>
+              <Peek seasonId={seasonId} who={{ name: c?.name ?? "", photo: c?.photo ?? null }} called={first(c?.name ?? "")} game={g.leagueId} choose={{ label: on ? `Take ${first(c?.name ?? "")} off` : `Pick ${first(c?.name ?? "")}`, note: `${team.length} of ${need} picked`, quiet: on, off: !on && team.length >= need, onChoose: () => setTeam(on ? team.filter((x) => x !== id) : [...team, id]) }} />
+            </div>
           );
         })}
       </div>

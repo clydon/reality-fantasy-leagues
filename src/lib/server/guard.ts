@@ -6,6 +6,7 @@ import { pool } from "./db";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { statesAt } from "./league-states";
 import { advanceAuto } from "./keep-up";
+import { scoresWait, someDiffer } from "./sports/score-switch";
 
 // The spoiler guard, server side (docs/PLAN-new-design.md step 0b; the mock's guard.js rules). Every read
 // endpoint of the new design trims what it sends through here, so nothing past someone's episode leaves the
@@ -36,24 +37,22 @@ export function progressFrom(mark: number | null | undefined, immediate: boolean
   return Number.isInteger(mark) && (mark as number) > 0 ? (mark as number) : 0;
 }
 
+/** SQL: the league of a sport's season ("football/nfl"). */
+const leagueOf = (season: string) => `(SELECT split_part(sh.sports_league, ':', 2) FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = ${season})`;
+
 /**
- * Whether a season's results show straight away for this person: a show's by Hide scores (show_results_immediately), a sport's by
- * its own line, Sports scores too (hide_sports_scores: on by default since 2026-12-07, the spoiler shield, BACKLOG 427; held games
- * outside the hold window count as seen, src/lib/server/sports/held.ts ageMarks).
+ * SQL: whether a season's results show straight away for this person: a show's by Hide scores (show_results_immediately), a sport's by its league's
+ * own switch, else by Sports scores too (hide_sports_scores: on by default since 2026-12-07, the spoiler shield, BACKLOG 427; held games outside the
+ * hold window count as seen, src/lib/server/sports/held.ts ageMarks). A game of a sport's that differs from its season is readSeenThrough's to weigh;
+ * one game's, or a few games', is sports/score-switch.ts's to say, never this.
  */
-const IMMEDIATE_SQL = (user: string, season: string) =>
-  // The season's own choice first (settings Round 2, A7: show_follows.results, set on the show's settings page), then the account's.
+export const resultsNow = (user: string, season: string) =>
+  // The season's own choice first (settings Round 2, A7: show_follows.results, set on the show's settings page), then the league's, then the account's.
   `CASE WHEN (SELECT results FROM show_follows WHERE user_id = ${user} AND season_id = ${season}) IS NOT NULL
         THEN (SELECT results = 'now' FROM show_follows WHERE user_id = ${user} AND season_id = ${season})
         WHEN (SELECT sh.kind FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = ${season}) = 'sport'
-        THEN NOT COALESCE((SELECT hide_sports_scores FROM user_settings WHERE user_id = ${user}), true)
+        THEN NOT ${scoresWait(user, leagueOf(season), "NULL")}
         ELSE COALESCE((SELECT show_results_immediately FROM user_settings WHERE user_id = ${user}), false) END`;
-
-/** Whether results on this season show straight away for this person (the season's own choice, else the account's). */
-export async function immediateOn(userId: string, seasonId: string, db: Queryable = pool): Promise<boolean> {
-  const { rows } = await db.query(`SELECT ${IMMEDIATE_SQL("$1", "$2")} AS immediate`, [userId, seasonId]);
-  return !!rows[0]?.immediate;
-}
 
 /**
  * The same choice from inside a league query (the pushes and reminders that read a member's row): `m` is league_memberships, `l`
@@ -84,21 +83,22 @@ async function paceMark(userId: string, seasonId: string, db: Queryable): Promis
 
 /**
  * Whether every game of a sport's season that has begun past `mark`, or is still being played within it (a mark moved on as it aired:
- * a game under way isn't seen yet), is one you've shown (sports_shown, held.ts remember: Show the score, a reveal), and there's at
- * least one. False when there's none (the mark says it all). By the game's id alone, as the phone keeps what you've shown (scores.tsx).
+ * a game under way isn't seen yet), is one you may see: you've shown it (sports_shown, held.ts remember: Show the score, a reveal), or, where some
+ * have a switch of their own (`differ`), its score doesn't wait for you. Null when none has (the mark says it all). By the game's id alone, as the
+ * phone keeps what you've shown (scores.tsx).
  */
-async function shownBegun(userId: string, seasonId: string, mark: number | null, db: Queryable): Promise<boolean> {
+async function openBegun(userId: string, seasonId: string, mark: number | null, differ: boolean, db: Queryable): Promise<boolean | null> {
   const { rows } = await db.query(
     `SELECT count(*)::int AS begun,
             count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id
-                                              AND s.shown_at > now() - interval '60 days'))::int AS shown
+                                              AND s.shown_at > now() - interval '60 days')${differ ? ` OR NOT ${scoresWait("$1", "e.league", "e.event_id")}` : ""})::int AS open
        FROM season_events e
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
       WHERE e.season_id = $2 AND e.starts_at IS NOT NULL AND e.starts_at <= now() AND (e.episode > $3 OR NOT COALESCE(f.final, false))`,
     [userId, seasonId, Number.isInteger(mark) ? mark : 0]
   );
-  const r = rows[0] as { begun: number; shown: number } | undefined;
-  return !!r && r.begun > 0 && r.shown === r.begun;
+  const r = rows[0] as { begun: number; open: number } | undefined;
+  return r && r.begun > 0 ? r.open === r.begun : null;
 }
 
 /** The last episode this person may be told about on this season. */
@@ -115,22 +115,28 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
     `SELECT (SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2) AS mark,
             (SELECT keep_up FROM show_follows WHERE user_id = $1 AND season_id = $2) AS keep_up,
             (SELECT sh.kind = 'sport' FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = $2) AS sport,
-            ${IMMEDIATE_SQL("$1", "$2")} AS immediate`,
+            ${someDiffer("$1", leagueOf("$2"))} AS differ,
+            ${resultsNow("$1", "$2")} AS immediate`,
     [userId, seasonId]
   );
   let mark = rows[0]?.mark as number | null;
   if (rows[0]?.keep_up === "auto") mark = (await advanceAuto([seasonId], userId, db)).get(`${userId}/${seasonId}`) ?? mark;
-  const immediate = !!rows[0]?.immediate;
+  let immediate = !!rows[0]?.immediate;
   // Never further on than your own-pace games there: following a finished season marks it seen to its end (the user, 2026-11-09:
   // Challenge 42 read "up to Episode 13" with their game on Episode 4).
   const own = await (pace ?? paceMark(userId, seasonId, db));
   if (own !== null) mark = mark === null ? own : Math.min(mark, own);
   const sport = !!rows[0]?.sport;
+  const differ = sport && !!rows[0]?.differ;
   // BACKLOG 471, 10: a sport's games held (the spoiler shield) that you've shown, every one begun past your mark, are seen: the
   // season reads as it does for someone showing sports scores (a game under way counted as it goes: live-lines.ts), as Show the
-  // score shows them on the phone (scores.tsx gameScoreOf). Never past a catching-up seat's own mark.
-  const shownAll = !immediate && sport && own === null && (await shownBegun(userId, seasonId, mark, db));
-  if (!immediate && !shownAll) return progressFrom(mark, false, []);
+  // score shows them on the phone (scores.tsx gameScoreOf). Never past a catching-up seat's own mark. And a season that shows, with a game in it that
+  // waits on a switch of its own (a week's picks, with your team's game in them), waits till that one's shown: its table would say how it went.
+  if (sport && (own === null ? differ || !immediate : differ && immediate)) {
+    const open = await openBegun(userId, seasonId, mark, differ, db);
+    if (open !== null) immediate = open && (own === null || immediate);
+  }
+  if (!immediate) return progressFrom(mark, false, []);
   // A sport's season, live: everything, unless a seat is a late joiner's (an own-pace game goes by its mark), even one only followed.
   const { rows: seats } = await db.query(
     `SELECT l.id, l.updated_at::text AS hash, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
@@ -157,7 +163,7 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
  */
 export async function seenThroughAll(userId: string, db: Queryable = pool, showId: string | null = null): Promise<Map<string, number>> {
   const { rows } = await db.query(
-    `SELECT f.season_id, f.seen_through, f.keep_up, ${IMMEDIATE_SQL("$1", "f.season_id")} AS immediate,
+    `SELECT f.season_id, f.seen_through, f.keep_up, ${resultsNow("$1", "f.season_id")} AS immediate,
             (SELECT sh.kind = 'sport' FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = f.season_id) AS sport
        FROM show_follows f WHERE f.user_id = $1${showId ? " AND f.season_id IN (SELECT id FROM show_seasons WHERE show_id = $2)" : ""}`,
     showId ? [userId, showId] : [userId]
@@ -228,6 +234,13 @@ export const switchOn = (s: ShareSwitch, who: string) =>
 /** SQL: `who` follows `season` openly (never a show watched privately). */
 export const followsOpenly = (who: string, season: string) =>
   `EXISTS (SELECT 1 FROM show_follows sf_ WHERE sf_.user_id = ${who} AND sf_.season_id = ${season} AND sf_.following AND NOT sf_.private)`;
+
+/** Why what somebody says on a season stays theirs, as its watch along tells them: they watch it privately, or it isn't on their shows. Null: their
+ *  couch hears. A line that stays theirs is written on no couch, so letting the couch see the show later tells it nothing they said before. */
+export async function keepsTo(userId: string, seasonId: string): Promise<"private" | "off" | null> {
+  const { rows } = await pool.query("SELECT following, private FROM show_follows WHERE user_id = $1 AND season_id = $2", [userId, seasonId]);
+  return !rows[0]?.following ? "off" : rows[0].private ? "private" : null;
+}
 
 /** SQL: `who` lets their couch see that they follow `league` ("football/nfl"), or a team in it: Where I am is on, and they aren't on its seasons
  *  only privately (settings' Show by show has one switch a league, over all of them). Its page, Home and their own sheet say it from this. */

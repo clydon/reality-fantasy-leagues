@@ -20,6 +20,7 @@ import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/res
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
+import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
 import type { EpisodeResults } from "@/lib/server/episode-results";
@@ -65,10 +66,13 @@ import type { HiddenShow, WeekEpisode } from "@/lib/server/guide";
 import type { WeekListing } from "@/lib/game/tv-listings";
 import type { PlanAnswerOut, PlanHow, PlanOptions, WatchPlan } from "@/lib/server/watch-plans";
 import type { EpisodeGifs } from "@/lib/server/episode-gifs";
+import type { EpisodeTalk } from "@/lib/server/episode-talk";
+import type { EpisodeLine } from "@/lib/server/said";
 import type { EpisodeCalls } from "@/lib/server/calls";
 import type { GameQuestions } from "@/lib/server/answers";
 import type { SeasonPolls } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
+import type { Like } from "@/lib/server/likes";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
@@ -92,7 +96,7 @@ export type { EpisodeRow, SeasonEpisodes, SeasonReveal } from "@/lib/server/seas
 export type { CastStat, Pattern, StatDef } from "@/lib/game/cast-stats";
 export type { SeasonStats } from "@/lib/server/season-stats";
 export type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
-export type { RoomChat, RoomLine } from "@/lib/server/league-chat";
+export type { HeldGame, RoomChat, RoomLine } from "@/lib/server/league-chat";
 export type { Backstage, BackstageEpisode, Chosen, Face, FillLine, Need, PasteResult, ResultRow, Shown } from "@/lib/server/backstage";
 export type { EpisodeResult, EpisodeResults } from "@/lib/server/episode-results";
 export type { Correction } from "@/lib/server/rulings";
@@ -126,12 +130,14 @@ export type { DeletePreview, EndGame } from "@/lib/server/end-game";
 export type { HiddenShow, WeekEpisode } from "@/lib/server/guide";
 export type { PlanAnswer, PlanEpisode, PlanHow, PlanOptions, PlanPerson, WatchPlan } from "@/lib/server/watch-plans";
 export type { EpisodeGifFace, EpisodeGifLine, EpisodeGifs } from "@/lib/server/episode-gifs";
+export type { EpisodeLine, EpisodeTalk };
 export type { CallPerson, CallSay, EpisodeCalls } from "@/lib/server/calls";
 export type { CallOption, CallQuestion, Verdict } from "@/lib/game/calls";
 export type { Poll, PollOption, SeasonPolls } from "@/lib/server/polls";
 export type { BingoDidIt, BingoMate, BingoPerson, EpisodeBingo } from "@/lib/server/bingo";
 export type { BingoSquare, LineCount, Truth } from "@/lib/game/bingo";
 export type { BingoMove } from "@/lib/game/game-view";
+export type { Like } from "@/lib/server/likes";
 export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
@@ -144,7 +150,7 @@ export type { LiveSeen } from "@/lib/server/live-results";
 export type { LiveGames, LiveLock } from "@/lib/server/live-games";
 import type { LiveLock } from "@/lib/server/live-games";
 export type { GifHit } from "@/lib/server/gifs";
-export type { Gif, ReactKind, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
+export type { Gif, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
 export type { Profile } from "@/lib/server/profile";
 export type { Face as PersonFace } from "@/lib/people";
 
@@ -323,6 +329,8 @@ export interface Couch {
     away?: string[];
     /** When their mark last moved on in each, this last week's (0497). */
     moved?: Record<string, string>;
+    /** What they took up this last week, and when. */
+    began?: Record<string, string>;
   }[];
   games: GameRef[];
   /** The seasons its games are on, newest first ("Survivor 51"), for its sheet and its line in the switcher (couch/where.ts playedRows). `league`: a
@@ -340,7 +348,9 @@ export interface CouchShow extends SeasonHeader {
 export interface Home {
   /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
+  /** The couches where asking "What do you watch?" would reach somebody. */
+  askable?: string[];
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -438,9 +448,9 @@ const HOME_KEY = ["new-design", "home"] as const;
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
 /** What came with the home read for Channels' first paint that no other read of the page's says: the real game each of my sports games is on, and
- *  whether I hold scores. Used till those reads are in. */
+ *  when my scores show. Used till those reads are in. */
 const FIRST_SPORT = ["new-design", "first-sport"] as const;
-export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "holds">>(FIRST_SPORT);
+export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "scores">>(FIRST_SPORT);
 
 /**
  * The home read. On Channels, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
@@ -458,12 +468,12 @@ async function readHome(client: QueryClient, hub: string | null | undefined): Pr
     put(["sports-schedule", first.from, first.leagues.join(), first.to], first.week, first.fresh);
     for (const n of first.nows) put(["league-now", n.league], n);
     put(["team-pictures"], first.pictures);
-    client.setQueryData(FIRST_SPORT, { on: first.on, holds: first.holds });
+    client.setQueryData(FIRST_SPORT, { on: first.on, scores: first.scores });
   }
   return home;
 }
 
-export function useHome() {
+export function useHome(enabled = true) {
   const client = useQueryClient();
   const me = useMeMaybe();
   const q = useQuery({
@@ -474,9 +484,44 @@ export function useHome() {
       return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
     },
     staleTime: 60_000,
+    enabled,
   });
   for (const s of q.data?.shows ?? []) noteCalled(s.called);
   return q;
+}
+
+/** "What do you watch?" (hub/watch-ask.tsx, lib/server/watch-ask.ts), as the kept Home has it: `answered` takes the question off it at once, so it isn't
+ *  put again by a page opened from the phone; `asked`: the couch I've just asked has nobody left to ask. */
+const ANSWERED = "gys.watchAsk:";
+/** Answered on this phone: a Home kept from before that may still say it's waiting. */
+export const answeredHere = (me: string) => {
+  try {
+    return localStorage.getItem(ANSWERED + me) === "1";
+  } catch {
+    return false;
+  }
+};
+export function useWatchAsk() {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const put = (f: (h: Home) => Home) => client.setQueryData<Home>(HOME_KEY, (h) => h && f(h));
+    return {
+      answered: (me: string) => {
+        put((h) => ({ ...h, user: { ...h.user, watchAsk: undefined } }));
+        try {
+          localStorage.setItem(ANSWERED + me, "1");
+        } catch {
+          // storage off: the server's word, a moment later
+        }
+        void fetch("/api/me/watch-ask", { method: "POST", keepalive: true }).catch(() => {});
+      },
+      ask: async (couchId: string) => {
+        const res = await fetch(`/api/couches/${couchId}/watch-ask`, { method: "POST" });
+        if (!res.ok) throw new Error("Couldn’t ask them. Try again");
+      },
+      asked: (couchId: string) => put((h) => ({ ...h, askable: h.askable?.filter((x) => x !== couchId) })),
+    };
+  }, [client]);
 }
 
 /** Home's champion plate closed for a season (l1-views-shape.md §4; /api/me/champ), at once here and kept on the account; `open`
@@ -794,6 +839,7 @@ const onGame = new Map<string, () => OnGame>();
 /** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
 export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
   const ref = useRef(place);
+  const client = useQueryClient();
   useEffect(() => {
     ref.current = place;
   });
@@ -801,6 +847,8 @@ export function useOnGame(league: string, couchId: string | null, event: string,
     if (!couchId) return;
     const key = `${league}|${couchId}`;
     onGame.set(key, () => ({ event, ...ref.current() }));
+    // On a clock of your own, what's been said up to there comes once the room knows where you are: asked now, not at its next poll.
+    if (ref.current().clock != null) void client.invalidateQueries({ queryKey: ["new-design", "room", league, couchId] });
     const bye = () => void fetch(roomUrl(league, couchId, "/left", { on: event }), { method: "POST", keepalive: true }).catch(() => {});
     window.addEventListener("pagehide", bye);
     return () => {
@@ -808,7 +856,7 @@ export function useOnGame(league: string, couchId: string | null, event: string,
       onGame.delete(key);
       bye();
     };
-  }, [league, couchId, event]);
+  }, [league, couchId, event, client]);
 }
 
 /** A league's room, polled every 5 s while it's on screen (a `v` each time: an unchanged room keeps what's here). `since`: once
@@ -890,7 +938,7 @@ export function useRoomActions(league: string, couchId: string | null) {
 }
 
 /**
- * The couch's chat about this show, folded past where you are (unfolded through `unfold` once you've asked), polled
+ * The couch's chat about this show, held past where you are (open through `unfold` once you've asked), polled
  * every 5 s while it's on screen. Each poll sends the version it has, and an unchanged chat keeps what's here.
  */
 /** The open chat, polled. `since` (step 15 part 4): once you've read back (Earlier messages), everything from the message the
@@ -963,11 +1011,12 @@ export function chatEarlier(seasonId: string, couchId: string, before: Pick<Chat
   );
 }
 
-/** What you can do in the couch's chat; each refreshes the open chat (and the badge, for a read). */
-export function useChatActions(seasonId: string, couchId: string | null) {
+/** What you can do in the couch's chat (`unfold`: what you've asked to be shown through); each refreshes the open chat (and the badge, for a read). */
+export function useChatActions(seasonId: string, couchId: string | null, unfold: number | null = null) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["new-design", "chat", seasonId, couchId] });
-  const at = (id: string, rest = "") => chatUrl(seasonId, couchId as string, `/${encodeURIComponent(id)}${rest}`);
+  // A message you asked to be shown is only there for you while you say so.
+  const at = (id: string, rest = "") => chatUrl(seasonId, couchId as string, `/${encodeURIComponent(id)}${rest}`, unfold ? { unfold: String(unfold) } : {});
   return {
     async post(text: string, gif?: GifHit) {
       const line = await postToCouch(seasonId, couchId as string, text, gif);
@@ -1297,13 +1346,62 @@ const shapesRead = (seasonId: string, episode: number) =>
     staleTime: 10 * 60_000,
   });
 export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
-export const hasShapes = (client: QueryClient, seasonId: string, episode: number) => !!client.getQueryData(shapesRead(seasonId, episode).queryKey);
+/** What an episode's page can be drawn from: its shapes, and what was said on it (or that that couldn't be read, or won't come with no signal), where
+ *  the page has that (`talk`). */
+export const hasEpisode = (client: QueryClient, seasonId: string, couchId: string | null, episode: number, talk: boolean) => {
+  if (!client.getQueryData(shapesRead(seasonId, episode).queryKey)) return false;
+  const said = talk ? client.getQueryState(talkRead(seasonId, couchId, episode).queryKey) : null;
+  return !talk || said?.fetchStatus === "paused" || (said?.status ?? "pending") !== "pending";
+};
 
-/** The page of an episode beside the one that's open, asked for before a swipe gets there (show/record/beside.tsx): its shapes, and the season's
- *  results where they aren't in. Nothing the phone has, however old: a page asks again when it's the one on screen. */
-export async function readBeside(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
-  const [record, shapes] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode)];
-  await Promise.all([client.getQueryData(record.queryKey) ? null : client.prefetchQuery(record), client.getQueryData(shapes.queryKey) ? null : client.prefetchQuery(shapes)]);
+/** What's been said on an episode, for its page and Tonight's card (GET .../talk/[n]; server/episode-talk.ts): the lines and when what the couch
+ *  scored happened; or, on one you haven't seen, only whose words wait. Read as the page opens; nothing polls. */
+const talkRead = (seasonId: string, couchId: string | null, episode: number, seen = true) =>
+  queryOptions({
+    // (Not seen yet, it's another answer: one read before a reveal is never taken for the page's own after it.)
+    queryKey: ["new-design", "episode-talk", seasonId, couchId, episode, seen],
+    queryFn: () => get<EpisodeTalk>(seasonUrl(seasonId, `/talk/${episode}`, couchQuery(couchId))),
+    staleTime: 30_000,
+    // The page is drawn without it sooner than it's waited for.
+    retry: false,
+  });
+export const useEpisodeTalk = (seasonId: string | null, couchId: string | null, episode: number | null, enabled = true, seen = true) =>
+  useQuery({ ...talkRead(seasonId ?? "", couchId, episode ?? 0, seen), enabled: enabled && !!seasonId && !!episode });
+
+/** Saying something on an episode, and taking it back: there at once on whatever shows it. */
+export function useSayOnEpisode(seasonId: string, couchId: string | null, episode: number) {
+  const client = useQueryClient();
+  const { queryKey } = talkRead(seasonId, couchId, episode);
+  const change = (to: (lines: EpisodeLine[]) => EpisodeLine[]) => client.setQueryData<EpisodeTalk>(queryKey, (d) => (d && "lines" in d ? { ...d, lines: to(d.lines) } : d));
+  // It's in the show's Chat too, and on Home.
+  const others = () => {
+    void client.invalidateQueries({ queryKey: ["new-design", "chat", seasonId, couchId] });
+    void client.invalidateQueries({ queryKey: ["new-design", "couch-hub"] });
+  };
+  return {
+    async say(text: string) {
+      const { line } = await post<{ line: EpisodeLine }>(seasonUrl(seasonId, `/talk/${episode}`, couchQuery(couchId)), { text });
+      afterSaying<EpisodeTalk>(client, queryKey, (d) => ("lines" in d ? { ...d, lines: [...d.lines.filter((l) => l.id !== line.id), line] } : d));
+      others();
+      return line;
+    },
+    async unsay(id: string) {
+      await watchApi.unsay(seasonId, episode, id);
+      change((lines) => lines.filter((l) => l.id !== id).map((l) => (l.answers === id ? { ...l, answers: null } : l)));
+      others();
+    },
+  };
+}
+
+/** The page of an episode beside the one that's open, asked for before a swipe gets there (show/record/beside.tsx): its shapes, what
+ *  was said on it, and the season's results where they aren't in. Nothing the phone has, however old: a page asks again when it's the one on screen. */
+export async function readBeside(client: QueryClient, seasonId: string, couchId: string | null, episode: number, withTalk: boolean) {
+  const [record, shapes, talk] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode), talkRead(seasonId, couchId, episode)];
+  await Promise.all([
+    client.getQueryData(record.queryKey) ? null : client.prefetchQuery(record),
+    client.getQueryData(shapes.queryKey) ? null : client.prefetchQuery(shapes),
+    !withTalk || client.getQueryData(talk.queryKey) ? null : client.prefetchQuery(talk),
+  ]);
 }
 
 /** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). Only what the phone hasn't got, or has from
@@ -1412,6 +1510,21 @@ export const waivers = {
   pick: (leagueId: string, dropId: string, addIds: string[]) => send(`/api/leagues/${leagueId}/waivers/claims`, "PUT", { spot: { dropId, addIds } }),
   /** Free agency: instant, first come, first served. */
   freeAgency: (leagueId: string, addId: string, dropId: string) => send(`/api/leagues/${leagueId}/waivers/free-agency`, "POST", { addId, dropId }),
+};
+
+/** "If you like" on a show (GET /api/seasons/[id]/likes): this week's trivia and the next episode's calls, where there's one of yours to do. */
+export function useLikes(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "likes", seasonId, couchId],
+    queryFn: () => get<{ likes: Like[] }>(seasonUrl(seasonId, "/likes", couchQuery(couchId))),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+export const likesApi = {
+  /** One put away for its round or its episode, on every phone of yours, or brought back. */
+  away: (seasonId: string, what: string, on: boolean) => post<{ ok: true }>(seasonUrl(seasonId, "/likes", {}), { what, on }),
 };
 
 // ---- the drafts (step 7): the draft room and the blind draft ----
@@ -2225,10 +2338,15 @@ export function useStepMark() {
 // ---- the TV guide (step 11; guide.ts): Hide from guide. The guide itself comes with the home read; nothing polls. ----
 
 export type { WeekListing } from "@/lib/game/tv-listings";
+/** `talk`: what was talked about most last night, by its listing and how many comments. */
+export interface ListingsWeek {
+  listings: import("@/lib/game/tv-listings").WeekListing[];
+  talk?: { tvmazeId: number; comments: number }[];
+}
 
 /** The week on TV for the guide's Also on (step 11 part 2): the same for everyone, kept at the edge an hour, read once a visit. */
 export function useListingsWeek() {
-  return useQuery({ queryKey: ["new-design", "listings-week"], queryFn: () => get<{ listings: WeekListing[] }>("/api/listings/week"), staleTime: 3600_000 });
+  return useQuery({ queryKey: ["new-design", "listings-week"], queryFn: () => get<ListingsWeek>("/api/listings/week"), staleTime: 3600_000 });
 }
 
 export const guide = {
@@ -2522,6 +2640,7 @@ export function useAfterCalls() {
   return useCallback(
     (c: EpisodeCalls, couchId: string | null) => {
       client.setQueryData(["new-design", "calls", c.seasonId, couchId, c.episode], c);
+      void client.invalidateQueries({ queryKey: ["new-design", "likes", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "pool", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "episodes", c.seasonId] });
@@ -2788,6 +2907,7 @@ export function useAfterTrivia() {
     (seasonId: string, couchId: string | null, round: TriviaRound) => {
       client.setQueryData(["new-design", "trivia", seasonId, couchId], round);
       void client.invalidateQueries({ queryKey: ["new-design", "my-trivia"] });
+      void client.invalidateQueries({ queryKey: ["new-design", "likes", seasonId] });
     },
     [client]
   );

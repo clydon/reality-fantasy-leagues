@@ -13,7 +13,7 @@ export const PATCH = apiRoute(async (req, { params }: { params: Promise<RoutePar
   const { messageId } = await params;
   const user = await requireAuth(req);
   const scope = await roomOf(req, user);
-  mayChange(await messageInRoom(scope, messageId), user.id, scope.moderator, "edit");
+  mayChange(await messageInRoom(user, scope, messageId), user.id, scope.moderator, "edit");
   const { text } = (await req.json().catch(() => ({}))) as { text?: string };
   const m = await editMessage(messageId, text);
   return NextResponse.json({ message: { id: m.id, text: m.text, edited: true } });
@@ -23,7 +23,7 @@ export const DELETE = apiRoute(async (req, { params }: { params: Promise<RoutePa
   const { messageId } = await params;
   const user = await requireAuth(req);
   const scope = await roomOf(req, user);
-  mayChange(await messageInRoom(scope, messageId), user.id, scope.moderator, "delete");
+  mayChange(await messageInRoom(user, scope, messageId), user.id, scope.moderator, "delete");
   await pool.query("DELETE FROM chat_messages WHERE id=$1", [messageId]);
   return NextResponse.json({ ok: true });
 });

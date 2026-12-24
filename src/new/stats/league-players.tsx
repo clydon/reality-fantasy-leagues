@@ -8,7 +8,7 @@ import { useLeaguePlayers } from "../data";
 import { paths } from "../routes";
 import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
-import { PlayerSheet } from "./player-sheet";
+import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
 import { CalmChoices, CalmTop } from "./stat-table";
 import { RowTag, StatsTableView, TableChips, TwoWay, firstSort, type TableSort } from "./stats-table";
@@ -80,7 +80,6 @@ export function LeaguePlayers({ league }: { league: string }) {
     );
   }
   const s = sort && chip.cols.some((c) => c.id === sort.col) ? sort : firstSort(chip.cols[0], true);
-  const col = chip.cols.find((c) => c.id === s.col) ?? chip.cols[0];
   // Who's ranked is said under a ranking, never on its own under an empty list or one with no numbers in it (held).
   const through = [table.through, rows.some((r) => r.games > 0) ? chip.qualify?.words : null].filter(Boolean).join(" · ");
   const nobody = find.trim() ? `Nobody here matches “${find.trim()}”.` : table.rows.length ? `None of the ${chosenTeam?.name ?? "team"}’s players in these games.` : span ? "Nobody has played in these games yet." : "Nobody has played this season yet.";
@@ -210,7 +209,7 @@ export function LeaguePlayers({ league }: { league: string }) {
       <p className="pt-3 text-detail text-muted-foreground" data-through>
         {[through, table.source && table.rows.length ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
       </p>
-      <PlayerSheet league={league} row={open} chip={chip} col={col} hide={hide} names={table.names ?? {}} open={sheet} onOpenChange={setSheet} />
+      {open && <AthleteFace key={open.id} league={league} who={playerOf(open)} open={sheet} onOpenChange={setSheet} />}
     </div>
   );
 }

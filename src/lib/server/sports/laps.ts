@@ -4,7 +4,8 @@ import type { SessionUser } from "../auth-helpers";
 import { HttpError, pool } from "../db";
 import { requireCouch } from "../couches";
 import type { GifSource } from "../gifs";
-import { postRoom, roomScope, type LapResult } from "../league-chat";
+import { postRoom, roomAs, roomScope, type LapResult } from "../league-chat";
+import { linesById } from "../said";
 import { couchPicked } from "./calls";
 import { seasonGames } from "./find";
 import { sportsProviders } from "./index";
@@ -53,7 +54,7 @@ export interface Lap extends LapResult {
   gif: Gif | null;
   line: string | null;
   at: string;
-  /** The game's start (the phone holds a lap for anyone hiding scores who hasn't shown it). */
+  /** The game's start. */
   eventAt: string | null;
   messageId: string;
 }
@@ -100,28 +101,35 @@ async function openLapsOf(user: SessionUser, couchId: string, league: string, te
   return out.sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
 }
 
-/** The couch's laps in a league this season (or on one game), oldest first. */
-async function couchLaps(couchId: string, league: string, event: string | null = null): Promise<Lap[]> {
+/** The couch's laps in a league this season (or on one game), oldest first: a lap says who won, so one on a game whose score you're holding
+ *  isn't there (said.ts). */
+async function couchLaps(user: SessionUser, couchId: string, league: string, event: string | null = null): Promise<Lap[]> {
   const { rows } = await pool.query(
-    `SELECT l.game_id, l.user_id, l.team, l.opponent, l.score, m.id AS message_id, m.author_name, m.gif, m.text, m.created_at, m.sports_event_at
-       FROM sports_laps l JOIN chat_messages m ON m.id = l.message_id
-      WHERE l.couch_id = $1 AND l.league = $2 AND NOT l.skipped AND ($3::text IS NULL OR l.game_id = $3) AND l.created_at > now() - interval '240 days'
-      ORDER BY m.created_at`,
+    `SELECT game_id, user_id, team, opponent, score, message_id FROM sports_laps
+      WHERE couch_id = $1 AND league = $2 AND NOT skipped AND message_id IS NOT NULL AND ($3::text IS NULL OR game_id = $3) AND created_at > now() - interval '240 days'`,
     [couchId, league, event]
   );
-  return rows.map((r) => ({
-    event: r.game_id,
-    userId: r.user_id,
-    name: r.author_name,
-    team: r.team,
-    opponent: r.opponent,
-    score: r.score as [number, number],
-    gif: r.gif ?? null,
-    line: r.text && r.text !== "GIF" ? r.text : null,
-    at: new Date(r.created_at).toISOString(),
-    eventAt: r.sports_event_at ? new Date(r.sports_event_at).toISOString() : null,
-    messageId: r.message_id,
-  }));
+  if (!rows.length) return [];
+  const said = await linesById(await roomAs(user.id, { couchId, league }), rows.map((r) => r.message_id as string));
+  return rows
+    .flatMap((r) => {
+      const m = said.get(r.message_id);
+      return m ? [{ r, m }] : [];
+    })
+    .sort((a, b) => a.m.created_at.getTime() - b.m.created_at.getTime())
+    .map(({ r, m }) => ({
+      event: r.game_id,
+      userId: r.user_id,
+      name: m.author_name,
+      team: r.team,
+      opponent: r.opponent,
+      score: r.score as [number, number],
+      gif: m.gif ?? null,
+      line: m.text && m.text !== "GIF" ? m.text : null,
+      at: new Date(m.created_at).toISOString(),
+      eventAt: m.sports_event_at ? new Date(m.sports_event_at).toISOString() : null,
+      messageId: r.message_id,
+    }));
 }
 
 /** Your open laps and the couch's laps, in a league. */
@@ -130,7 +138,7 @@ export async function readLaps(user: SessionUser, couchId: string, league: strin
   await requireCouch(user, couchId);
   // No teams asked: your own in the league (docs/PLAN-sports-polish.md step 0: a league's screens ask once, with no list of their own).
   const mine = teams.length ? teams : (await yourFollows(user.id)).teams.filter((t) => t.league === league).map((t) => t.id);
-  const [open, laps] = await Promise.all([openLapsOf(user, couchId, league, mine.filter((t) => ID.test(t)), opts), couchLaps(couchId, league)]);
+  const [open, laps] = await Promise.all([openLapsOf(user, couchId, league, mine.filter((t) => ID.test(t)), opts), couchLaps(user, couchId, league)]);
   return { open, laps };
 }
 

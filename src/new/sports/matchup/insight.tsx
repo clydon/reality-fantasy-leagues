@@ -50,13 +50,13 @@ export function MatchupStats({ g, m, p, league, moment, held, recordsHeld, onSho
       when === "final" ? (
         <div className="mt-6 px-4">
           <More label="Game leaders">
-            <Leaders rows={g.leaders} />
+            <Leaders league={league} rows={g.leaders} />
           </More>
         </div>
       ) : (
         <div className="mt-8 px-4">
           <h2 className="type-caption text-[19px]">Leaders so far</h2>
-          <Leaders rows={g.leaders} />
+          <Leaders league={league} rows={g.leaders} />
         </div>
       )
     ) : null;

@@ -44,7 +44,7 @@ const CLIPS = {
 
 const TAB = args.includes("--sets=tab");
 const toCard = (name) => glide(`[data-everyone] ${P(name)}`, 330);
-const off = [toCard("Cristian Chavez"), wait(900), tap(`[data-everyone] ${P("Cristian Chavez")}`, 700), tap('[data-record-night] [data-moment^="8:idolPlayed"]', 700), tap('[data-fix="remove"]', 1500)];
+const off = [toCard("Cristian Chavez"), wait(900), tap(`[data-everyone] ${P("Cristian Chavez")}`, 700), tap('[data-face-card] [data-moment^="8:idolPlayed"]', 700), tap('[data-fix="remove"]', 1500)];
 /** Writes down, frame by frame, what a landing shows: the line there or not, the number rolling, the word. */
 const watch = (page) =>
   page.evaluate((sel) => {

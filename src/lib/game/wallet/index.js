@@ -144,6 +144,9 @@ function roomParts({ terms: given, balance, period, periods }) {
     if (ok(hi)) return hi;
     while (hi - lo > 1) {
       const mid = Math.floor((lo + hi) / 2);
+      // Past 9,007,199,254,740,992 whole numbers are two apart, so halving stops getting anywhere: without this it never ends, and the
+      // server with it.
+      if (mid <= lo || mid >= hi) break;
       if (ok(mid)) lo = mid;
       else hi = mid;
     }

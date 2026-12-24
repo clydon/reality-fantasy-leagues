@@ -8,7 +8,7 @@
 import { createContext, startTransition, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { hasShapes, readBeside } from "../../data";
+import { hasEpisode, readBeside } from "../../data";
 import { drawnIn, heading, movedTo, nextUp, opened, toAsk, undrawn } from "../../ui/page-turn";
 import type { Over, PagesHandle } from "../../ui/swipe-pages";
 import { whenQuiet } from "./ahead";
@@ -51,8 +51,8 @@ const slidesNow = () => !matchMedia("(prefers-reduced-motion: reduce)").matches 
  *  (scripts/dev-test/browser.js `beside`). */
 export const useSlides = () => useSyncExternalStore(onMotion, slidesNow, () => false);
 
-export function useBeside(o: { seasonId: string; couchId: string | null; n: number; last: number; mark: number; seen: (k: number) => boolean; /** The season's results are in. */ record: boolean; /** The page is there to see. */ on: boolean }) {
-  const { seasonId, couchId, n, last, on } = o;
+export function useBeside(o: { seasonId: string; couchId: string | null; n: number; last: number; mark: number; seen: (k: number) => boolean; /** The season's results are in. */ record: boolean; /** The page is there to see. */ on: boolean; /** With what was said on it (not a read-only look). */ talk: boolean }) {
+  const { seasonId, couchId, n, last, on, talk } = o;
   const client = useQueryClient();
   const slides = useSlides();
   const [b, set] = useState(() => opened(n));
@@ -61,7 +61,7 @@ export function useBeside(o: { seasonId: string; couchId: string | null; n: numb
   // On your last one, the one before it; reading from an older one, the one after.
   const first = n >= o.mark ? -1 : 1;
   const there = (k: number) => k >= 1 && k <= last;
-  const inHand = (k: number) => !o.seen(k) || (o.record && hasShapes(client, seasonId, k));
+  const inHand = (k: number) => !o.seen(k) || (o.record && hasEpisode(client, seasonId, couchId, k, talk));
   const up = on && slides ? nextUp(b, first, (k) => there(k) && inHand(k)) : null;
   const ask = on ? toAsk(b, first, (k) => there(k) && !inHand(k)).join() : "";
   const [k, whole, wanted, going] = [up?.k ?? 0, !!up?.whole, b.want !== null, b.way !== 0];
@@ -94,10 +94,10 @@ export function useBeside(o: { seasonId: string; couchId: string | null; n: numb
   }, [k, whole, wanted, going, n, again]);
   useEffect(() => {
     if (!ask) return;
-    const read = () => void Promise.all(ask.split(",").map((x) => readBeside(client, seasonId, couchId, Number(x)))).then(arrived);
+    const read = () => void Promise.all(ask.split(",").map((x) => readBeside(client, seasonId, couchId, Number(x), talk))).then(arrived);
     if (wanted) return read();
     return whenQuiet(client, read, going ? 50 : 1000);
-  }, [ask, wanted, going, client, seasonId, couchId]);
+  }, [ask, wanted, going, client, seasonId, couchId, talk]);
   return {
     slides,
     drawn: (x: number) => slides && b.drawn.includes(x),

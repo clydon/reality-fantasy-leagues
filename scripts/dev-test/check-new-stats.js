@@ -158,15 +158,14 @@ const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringi
     await fits("Castaways, Faces");
     await shot("cast-faces");
     await page.locator('[data-group="Toka"] [data-cast]').first().click();
-    await pageOf("person");
+    await page.locator("[data-face-card]").waitFor();
     await page.waitForTimeout(400);
-    check(/Still in/.test(await page.locator("[data-person-page]").innerText()) && (await page.locator("[data-their-stat]").count()) > 2, "a face opens their page: still in, and their stats");
-    await fits("a person's page");
+    check(/Still in/.test(await page.locator('[role="dialog"]').last().innerText()) && (await page.locator("[data-face-card] [data-part]").count()) >= 3, "a face opens their card: still in, and its parts");
+    await fits("a castaway's card");
     await shot("cast-person");
-    await page.locator('[data-door="story"]').click();
-    await page.locator("[data-story]").waitFor();
-    await page.waitForTimeout(400);
-    check((await page.locator("[data-story-ep]").count()) === 5 && (await page.locator("[data-whole-person]").count()) === 0, "their story is the castaway's sheet, an episode a row, with no way to the page it's over");
+    await page.locator('[data-jump="stats"]').click();
+    await page.waitForTimeout(600);
+    check((await page.locator("[data-face-card] [data-stat]").count()) > 2, "their stats, a tap down");
     await shot("cast-story");
     await closeSheet();
 
@@ -261,17 +260,13 @@ const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringi
     check(groups.join() === "Still in,Out", "Traitors: Still in / Out, never by faction", `${groups}`);
     check(!/Traitor|Faithful/.test((await rb.page.locator('[data-group="Still in"]').textContent()) || ""), "nobody still in says a role");
     await rb.page.locator('[data-cast="Ivo"]').click();
-    await pageOf("person", rb.page);
-    await rb.page.locator('[data-door="story"]').click();
-    await rb.page.locator("[data-story]").waitFor();
-    check(/Traitor/.test(await rb.page.locator("[data-cast-sheet]").innerText()), "the banished Traitor's story says so");
+    await rb.page.locator("[data-face-card]").waitFor();
+    const says = () => rb.page.locator('[role="dialog"]').last().innerText();
+    check(/Traitor/.test(await says()), "the banished Traitor's card says so");
     await closeSheet(rb.page);
-    await rb.page.locator("[data-back]").click();
     await rb.page.locator('[data-cast="Hana"]').click();
-    await pageOf("person", rb.page);
-    await rb.page.locator('[data-door="story"]').click();
-    await rb.page.locator("[data-story]").waitFor();
-    check(/stays secret until they leave/.test((await rb.page.locator("[data-role]").textContent()) || ""), "a story keeps someone's role secret while they're in");
+    await rb.page.locator("[data-face-card]").waitFor();
+    check(!/Traitor|Faithful/i.test((await says()).replace(/The Traitors/gi, "")), "somebody still in: nothing of their role");
     await fits("Traitors Cast", rb.page);
     await shot("cast-traitors-story", rb.page);
 

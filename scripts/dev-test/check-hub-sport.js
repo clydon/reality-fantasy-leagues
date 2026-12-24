@@ -13,7 +13,7 @@
 //   scores     a touchdown while I look: it crosses the page and the score rolls
 //   league     its line's Show: small scores for the games on; Hide again
 //   watch      Watch along opens the game's live view over Home, says I'm in it; back is Home, on the same channel
-//   doors      the picture and the lit poster's second tap open the matchup; the league's line its page
+//   doors      the picture and the lit poster's second tap open the matchup; "Go to Patriots" the team's own page; the league's line its page
 //   over       held, "It's over" with the next one; told, who won
 //   ahead      tomorrow: the time is the number, and nothing's held
 //   due        a pick due on the team's next game (this week's own, on the real clock) is its bar, and opens the pick
@@ -341,6 +341,13 @@ const PARTS = {
       await tile(b.page).tap();
       await b.page.waitForURL(/\/game\//, { timeout: 60000 });
       check(true, "so does the lit poster's second tap");
+      await b.page.goBack();
+      await b.page.locator("[data-channels]").waitFor({ timeout: 30000 });
+      await b.page.waitForTimeout(700);
+      const way = b.page.locator("[data-door] [data-go]");
+      const says = (await way.innerText()).trim();
+      await way.tap();
+      check(says === "Go to Patriots" && (await b.page.waitForURL(/\/schedule\?team=17/, { timeout: 60000 }).then(() => true, () => false)), "Go to Patriots opens the team's own page", [says, b.page.url()]);
       await b.page.goBack();
       await b.page.locator("[data-channels]").waitFor({ timeout: 30000 });
       await b.page.locator('[data-league="football/nfl"] a').first().tap();

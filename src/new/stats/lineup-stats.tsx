@@ -2,8 +2,7 @@
 
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useMemo, useState } from "react";
-import { useSeasonStats } from "../data";
-import { PersonSheet } from "./show-pick";
+import { SeasonFace } from "../face/season-face";
 import type { CastFace, GameView } from "@/lib/game/game-view";
 import type { StatsTable, TableChip, TableCol, TableRow } from "@/lib/stats/table";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
@@ -31,7 +30,10 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
   const cast = useMemo<PickCandidate[]>(() => g.cast.map((c) => ({ id: c.id, name: c.name, team: c.tribe?.name ?? null, position: c.role ?? null, photo: c.photo })), [g.cast]);
   const nums = usePlayerNumbers(league ?? "", cast, headlinePoints(league));
   const [opened, setOpened] = useState<TableRow | null>(null);
-  const show = useSeasonStats(seasonId, null, null, !!opened).data ?? null;
+  // Whose card it was last: drawn while it slides away.
+  const [last, setLast] = useState<TableRow | null>(null);
+  if (opened && opened !== last) setLast(opened);
+  const from = useMemo(() => ({ game: g.leagueId }), [g.leagueId]);
   const [sort, setSort] = useState<TableSort | null>(null);
   const total: TableCol = { id: "points", short: "Total", label: `Points in ${g.name}`, of: { points: 1 }, better: "higher", digits: 1 };
   const games: TableCol = { id: "GP", short: "Eps", label: "Episodes counted", of: { GP: 1 }, better: "higher", digits: 0 };
@@ -103,37 +105,20 @@ export function LineupStats({ g, seasonId, lead, roster, starters, onToggle, why
       <p className="pt-2.5 text-detail text-muted-foreground" data-through>
         {[table.through, active.qualify?.words, table.source ? `Numbers from ${table.source}` : null].filter(Boolean).join(" · ")}
       </p>
-      {show && (
-        <PersonSheet
-          d={show}
-          c={opened ? (show.cast.find((x) => x.name === opened.name) ?? null) : null}
-          lead={lead}
-          open={!!opened}
-          onClose={() => setOpened(null)}
-          back="Your lineup"
-          foot={
-            opened && mine.has(opened.id) && !why(opened.id) ? (
-              <div data-person-foot className="flex items-center gap-3">
-                <span className="min-w-0 flex-1">
-                  <b className="type-caption block truncate text-[20px]">{starters.includes(opened.id) ? "Starting" : "On the bench"}</b>
-                  <span className="block truncate text-detail text-muted-foreground">{g.name}</span>
-                </span>
-                <button
-                  type="button"
-                  data-person-pick
-                  onClick={() => {
-                    onToggle(opened.id);
-                    setOpened(null);
-                  }}
-                  className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground"
-                >
-                  {starters.includes(opened.id) ? `Bench ${opened.short}` : `Start ${opened.short}`}
-                </button>
-              </div>
-            ) : null
-          }
-        />
-      )}
+      <SeasonFace
+        seasonId={seasonId}
+        who={last ? { name: last.name, team: last.team, photo: last.photo, role: last.sub } : null}
+        from={from}
+        open={!!opened}
+        onOpenChange={(o) => !o && setOpened(null)}
+        choose={
+          opened && mine.has(opened.id)
+            ? why(opened.id)
+              ? { label: why(opened.id)!, note: g.name, off: true }
+              : { label: starters.includes(opened.id) ? `Bench ${opened.short}` : `Start ${opened.short}`, note: g.name, quiet: starters.includes(opened.id), onChoose: () => (onToggle(opened.id), setOpened(null)) }
+            : undefined
+        }
+      />
     </div>
   );
 }

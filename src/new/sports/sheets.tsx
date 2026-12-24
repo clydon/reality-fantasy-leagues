@@ -91,7 +91,7 @@ function SeriesSheet({ league, team, games }: { league: string; team: string; ga
   const sched = useTeamSchedule(league, team);
   const s = sched.data;
   const now = useNow();
-  const hidden = useHideSports();
+  const hidden = useHideSports(league);
   const list = s ? games.map((id) => s.games.find((g) => g.id === id)).filter((g): g is NonNullable<typeof g> => !!g) : [];
   if (!s) return <p className="text-detail text-muted-foreground">{sched.isLoading ? "Loading…" : "That series isn't on their schedule."}</p>;
   const opp = list[0]?.opponent?.short ?? "them";

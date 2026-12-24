@@ -5,6 +5,7 @@ import { castProperties, mainProperty, propertyPlural, withGender, type Rulebook
 import type { CastBio } from "@/lib/game/formats/cast-prompt";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { groupsOverOf, type GroupsOver } from "@/lib/game/one-group";
+import { publicMediaSrc } from "@/lib/game/selectors";
 import { pool } from "./db";
 import { once } from "./request-once";
 
@@ -184,5 +185,8 @@ export function bioOf(v: unknown): CastBio | null {
   const out: CastBio = {};
   for (const k of ["hometown", "residence", "occupation", "line", "source"] as const) if (typeof b[k] === "string" && (b[k] as string).trim()) out[k] = (b[k] as string).trim();
   if (Number.isInteger(b.age)) out.age = b.age as number;
+  // A team of two (season_cast.bio.two): each of them by name, with a face where there's one.
+  const two = Array.isArray(b.two) ? (b.two as { name?: unknown; photo?: unknown }[]).filter((x) => typeof x?.name === "string" && x.name.trim()).map((x) => ({ name: (x.name as string).trim(), photo: typeof x.photo === "string" ? publicMediaSrc(x.photo) : null })) : [];
+  if (two.length === 2) out.two = two;
   return Object.keys(out).some((k) => k !== "source") ? out : null;
 }

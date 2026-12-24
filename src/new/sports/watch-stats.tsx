@@ -49,7 +49,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
         {box.leaders.length > 0 && (
           <div className="mt-6 px-4">
             <h2 className="type-caption text-[19px]">{moment === "final" ? "Game leaders" : "Leaders so far"}</h2>
-            <Leaders rows={box.leaders} />
+            <Leaders league={league} rows={box.leaders} />
           </div>
         )}
       </div>

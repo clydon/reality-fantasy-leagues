@@ -65,8 +65,11 @@ What was decided:
 - **Acting on it:** opening things is instant. A change sent while the page is still the kept one waits for the server's answer to the page;
   if that answer took away what was tapped (a pick already made on another phone), it isn't sent, and the phone says "That's changed since
   you were last here. Take another look."
-- **Nothing jumps under a thumb:** a tap within 0.35 s of the answer landing, on a control that has just moved in under it, does nothing. Scrolled into a
-  page, what's being read holds its place (Safari doesn't do that itself).
+- **Nothing jumps under a thumb:** a tap within 0.35 s of an answer being drawn, on a control that has just moved in under it, isn't that control's. If a link was there
+  before, that link opens; anything else does nothing. Scrolled into a page, what's being read holds its place (Safari doesn't do that itself).
+  Till 2026-12-23 each tap was held against the page as it was before the **first** answer, and every answer after it made the wait longer, so a link the first one had moved or
+  brought did nothing till a third of a second after the last (BACKLOG 881). It's held now against the page as it was a third of a second before the tap, and one with nothing
+  under it before is let through. `check-early-tap.js`.
 - **The person is told:** a thin line of light along the top while it updates (after 0.4 s, so a quick answer never shows it). When it can't:
   "Couldn't update. This is from Tue 4:41 AM." with Try again.
 - **After a release** (the main session's case): each read kept has a number for its answer's shape, in `src/lib/kept-pages.ts`.
@@ -288,7 +291,10 @@ make a game in this database, as before); blind.js --bots, Survivor 49: 163 of 1
 kept results, the votes' own fields), which the answers and the writes cover; the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
 there; the four commits release 3 gained after d0aaaad59 (a fix that changes only what it says, and release 2.2's sports fixes), which aren't merged here.
 
-## The first look after a release: what it would take (2026-12-22, not built)
+## The first look after a release: what it would take (2026-12-22; the last of these built 2026-12-24)
+
+**Built, two days later:** the new release makes the cards before it takes over (BACKLOG 890; DEPLOY.md, step 3; `ahead-release.sh` runs it both ways here). Both costs
+below were met: it has only what the live one leaves of the core (0.7 to 1.3 s a Home meanwhile), and it can't write, so a release that's rolled back has written nothing.
 
 Every card is made again after a release that changes any of the 465 files a card is made with. The last four changed 34, 85, 21 and 30 of them.
 

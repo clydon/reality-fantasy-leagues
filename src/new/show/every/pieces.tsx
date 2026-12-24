@@ -142,7 +142,6 @@ export interface Seat {
   who?: "all" | "in";
   span?: [number, number];
   /** Someone's sheet on this stat, on a night (null: their latest or biggest). */
-  open?: { name: string; ep: number | null } | null;
   /** The table's column, the search on the way in, Faces or Stats. */
   sort?: string;
   q?: string;

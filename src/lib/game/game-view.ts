@@ -593,6 +593,9 @@ export interface GameView extends GameRefIn {
   games?: { episode: number; games: WeekGame[] } | null;
   /** Step 2c: every player's points each week at this game's scoring (week-view.ts castWeeks); null before any results. */
   castWeeks?: CastWeeks | null;
+  /** A sport's game scored by its players' stats: what each is worth there, by the sport's keys ("RYDS": 0.1), so a player's card can say
+   *  what made a game's points (src/new/face/athlete.ts). Absent for any other, and on a read kept from before it. */
+  scoring?: Record<string, number>;
   /** A game played on a card of objectives (score.only 'card': objectives, weeks won): each episode's card as it scores, the one
    *  you'd pick for next and every one played as far as you've seen (docs/design-round/objectives-page.md). Absent otherwise. */
   card?: { next: CardDay | null; days: CardDay[] } | null;
@@ -822,6 +825,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
     weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
+    ...((s) => (s.by === "stats" && s.points ? { scoring: s.points } : {}))(StateLogic.gameOf(view).score as { by?: string; points?: Record<string, number> }),
     card: cardDays(view, pick?.episode ?? null),
     season: reads && !isPublic ? pageSeasonOf(view, me) : null,
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,

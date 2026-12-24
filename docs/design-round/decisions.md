@@ -6985,3 +6985,13 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - **Decided while building, for the user to overrule:** a game's field stays on top with the shelf under it, so the app's calls come out under the doors; nobody's marked on the cast (their 12-02
   words stand); a thing that's folded never opens itself; closed lasts for the night on that phone; games show whole or not at all ("2 more").
 - **What a tap made with no signal does** is next (BACKLOG 723 to 725): never lost, and in time if it was tapped in time, for five minutes.
+
+## 2026-12-23 · One Chat for the couch, and a line keeps where it was said
+
+- **"Chat Ill take your rec"** (the user, about 5:50 PM, relayed by the main session), to way C of three: one Chat with every show in it, a night opening the episode with what was said under the moment it was about. The story:
+  https://claude.ai/artifact/GsW4rsVq15DZjX7eg3x97T.
+- **Yes to three more in the same words:** a message to one friend is seen by the whole couch once they've got to that point (notes already sent stay private); "Casey watched Episode 12 and heard what you said", once a night; "Riley revealed Episode 5" leaves the chat.
+- **Why C:** 42 lines typed in three months is too little for a room a show, and people look for a Chat button.
+- **Decided while planning, for the user to overrule:** a night you haven't seen says who and nothing else, not even that more has come; a line to everybody asks whether to wait for whoever's behind, only when somebody who shares where they are is; the app's guess at which show a line
+  is about locks it and is never shown; "Show them anyway" goes, since a held night opens its episode.
+- The build: [PLAN-talk.md](../PLAN-talk.md).

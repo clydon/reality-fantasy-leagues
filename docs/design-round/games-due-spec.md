@@ -64,7 +64,7 @@ One line, under what's due, for everything she may do and lose nothing by leavin
 1. **The same thing can be either.** A place empty is due (yellow, "Replace Ana"); a full team is "if you like". The engine already tells them apart.
 2. **Put away** means gone from every page for that window, on her account, with Undo. The game's own card and its Waivers page still have it. The next window brings it back; becoming due brings it back at once.
 3. **It stops by itself.** Three windows in a row put away and none used: it stops coming up. Using one, from the game's page, starts it again. No setting.
-4. **One line, never a stack.** Two or more: "If you like: a swap and this week's trivia"; the tap lists them.
+4. **One line, never a stack.** Two or more: "2 if you like: a swap and this week's trivia"; the tap lists them, each with its own ×; the line's × puts them all away. Trivia and calls only for somebody who's done one on the show, or whose couch has done this one.
 5. **Never a push,** a number, a dot or the yellow.
 6. **Somebody who uses them** gets the reason in the same line: "3 free have more points than Devin".
 

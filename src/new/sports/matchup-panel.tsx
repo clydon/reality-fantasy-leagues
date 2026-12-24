@@ -55,7 +55,7 @@ export function MatchupPanel({ league, event, away, home, id, shown, onShow }: {
  */
 export function HelpMeChoose({ league, g, couchId, odds = null }: { /** The line, said on the fold itself ("Giants by 3, 42.5 in all"); null where the page has said it. */ odds?: string | null; league: string; g: { id: string; sides: Side[] }; couchId: string | null }) {
   const [open, setOpen] = useState(false);
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   const [records, setRecords] = useState(false);
   const [away, home] = g.sides;
   if (!away || !home) return null;

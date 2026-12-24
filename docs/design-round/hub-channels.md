@@ -15,9 +15,10 @@ on the channel; one critique (two separate reviewers), one batch.
 
 ## The page: five lines, always in the same place
 
-1. **The name,** at the top, in the same place on every channel. The picture is set to it, never it to the picture.
+1. **The name,** at the top, in the same place on every channel, and under it **the way in: "Go to show"** ("Go to Patriots", "Go to NFL"; the user,
+   2026-12-24). The picture and a second tap on the lit poster go in too. The picture is set to the name, never it to the picture.
 2. **What the show says** ("Episode 8, tomorrow at 8 PM", "Out since Thursday", "You're up to date"), and under it how I'm doing ("You're
-   2nd, 7 points behind Riley"). It's the way into the show; so are the picture and a second tap on the lit poster.
+   2nd, 7 points behind Riley"). Words, not a link.
 3. **Where everyone is,** with no tap.
 4. **One thing to do.**
 5. **The newest thing** anyone did or said, with one way to answer.
@@ -76,9 +77,9 @@ longest two teams there are.
 ## Motion
 
 Everything moves by transform and opacity, under half a second a move; only what's on now, or in its last hour, loops.
-- **A thumb along the row** tunes through the channels as it goes, the lit edge travelling with it, one tick a channel where the phone can.
-  One flick is one show, however hard, and the row rests with the show it's on first from the left (2026-12-23, `channels/slide.ts`).
-  The next picture comes in over the last, never through black; the person moves further than what's behind them.
+- **A thumb along the row** moves the row and nothing else: slide to look, tap to go (the user, 2026-12-24). The lit edge belongs to the
+  show you're on, and goes out of sight with its poster. When the show changes the row follows by itself, calmly, no further than it must.
+- **From one show to the next** its picture comes in over the last, never through black; the person moves further than what's behind them.
 - **Opening with news:** the friend's face lands on their show's poster; a new episode's poster flashes on.
 - **A move done:** Home says "Your lineup is set", it leaves, and the next takes its place.
 - **I've seen it:** my face steps along the line; the note that waited there opens.

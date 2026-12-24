@@ -14,7 +14,7 @@ import { EyeOff, Gamepad2, Tv } from "lucide-react";
 import { useLiveNow, type WeekGame } from "../data";
 import { Avatar } from "../ui/bars";
 import { teamBg } from "./parts";
-import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useShownScores } from "./scores";
+import { clockOf, dayOf, noteSeen, useGameScore, useHideSports, useHideSportsKnown, useScoreWaits, useShownScores } from "./scores";
 import { openSports, type SportsView } from "./sheets";
 import type { StripBucket } from "@/lib/sports/strip";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -116,7 +116,8 @@ export function Scorebug({
   const pending = !!bug.pending;
   const s = useGameScore(g);
   const shownNow = useShownScores();
-  const hide = useHideSports();
+  const waits = useScoreWaits()(g);
+  const sums = useHideSports(g.league);
   const known = useHideSportsKnown();
   const live = bucket === "live";
   const [ref, onScreen] = useOnScreen<HTMLElement>(!!pollOnScreen && live);
@@ -130,7 +131,7 @@ export function Scorebug({
   const final = bucket === "final";
   // A final shows its score once you've chosen (Show the score, or seen it live), straight away on a sports page, and straight away
   // for anyone not holding scores (the user, 2026-12-20: "yes, show finished games too when holding is off"); a hidden game never.
-  const scored = (live || (final && (finalsOpen || !hide || shownNow.has(g.id)))) && s.open && !s.recording;
+  const scored = (live || (final && (finalsOpen || !waits || shownNow.has(g.id)))) && s.open && !s.recording;
   const ask = !pending && (bucket === "started" || (final && !scored));
   const scoreOf = (i: number) => (situation ? String(situation.scores[g.sides[i].id] ?? g.sides[i].score ?? 0) : (g.sides[i].score ?? "0"));
   const nums = scored ? [Number(scoreOf(0)), Number(scoreOf(1))] : null;
@@ -139,7 +140,7 @@ export function Scorebug({
   const down = scored && live ? (situation?.down ?? null) : null;
   const clock = situation ? { period: situation.period, display: situation.clock, detail: situation.detail, half: situation.half } : g.clock;
   const period = periodOf(g.league, clock?.period ?? null, !!clock?.half, clock?.detail ?? null);
-  const records = !hide && (bucket === "today" || bucket === "next");
+  const records = !sums && (bucket === "today" || bucket === "next");
   const today = g.at ? dayOf(g.at, now) === "Today" : false;
   const time = g.at ? clockOf(g.at) : "";
   const [hm, ampm] = time.split(" ");

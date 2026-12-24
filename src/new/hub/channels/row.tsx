@@ -1,9 +1,9 @@
 "use client";
 
-// The row of posters (docs/design-round/hub-channels.md). A tap tunes to one; a thumb sliding the row tunes through them as it goes, the lit
-// edge travelling with it, and a flick is one show (slide.ts). The one it's on is always the first from the left. Mine first, by what they need;
-// past a gap, what only the others watch, their faces on it; at the end, the shelf of finished ones.
-import { memo, useCallback, useEffect, useMemo, useRef } from "react";
+// The row of posters (docs/design-round/hub-channels.md): slide it to look, tap one to go (the user, 2026-12-24). A thumb on it moves the row and nothing
+// else, by the browser's own scrolling: the show on the stage and the lit poster stay as they are. Mine first, by what they need; past a gap, what
+// only the others watch, their faces on it; at the end, the shelf of finished ones.
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type TouchEvent, type UIEvent } from "react";
 import { Plus } from "lucide-react";
 import { isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
 import { names } from "@/lib/hub/words";
@@ -12,46 +12,123 @@ import { paths } from "../../routes";
 import { secondTap } from "../../ui/busy";
 import { openWatching } from "../../watching/sheets";
 import { EASE, Face, sized, useSince } from "./parts";
-import { useSlide } from "./slide";
 import { plainField } from "./stage";
 import { SportPoster } from "./team-picture";
 
-/** How wide the row is from its last show to its end, by how many are finished: that poster, the finished (one, or a pile of them) and Add. */
-const END = ["140px + 0.5rem", "210px + 1.75rem", "252px + 1.75rem"];
+/** Where the row stood when Home was last up: back from a show, its posters are where they were. */
+let stood = 0;
+/** It's still moving until this long after it last did. */
+const STILL_MS = 100;
+/** A glide of its own is over by now. */
+const GLIDE_MS = 700;
+/** The click that ends a touch comes within this of it. */
+const CLICK_MS = 400;
+/** How much of the next poster is in sight beside one that's been brought in, with the gap (the row's scroll padding). */
+const PIECE = 44;
 
-export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { row: Chan[]; /** Who's in one of them now, by show. */ here: Map<string, Person[]>; finished: Watch[]; i: number; go: (id: string, by: "tap" | "thumb") => void; /** The poster that's lit already: a second tap goes in. */ enter: () => void; onShelf: () => void; onThumb: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const ids = useMemo(() => row.map((c) => c.id), [row]);
-  const slide = useSlide({ row: box, ids, i, onThumb, onShow: (id) => go(id, "thumb") });
-  const latest = useRef({ go, enter });
-  useEffect(() => {
-    latest.current = { go, enter };
-  });
-  const onTile = useCallback(
-    (id: string) => {
-      // The second of a double tap was for this one: by now the row has gone along under it.
-      if (secondTap()) return;
-      if (slide.on() === id) return latest.current.enter();
-      slide.tapped();
-      latest.current.go(id, "tap");
+/** What the row does by itself: the show it's now on is brought whole into it, when that changes and at no other time. One for as long as the row's up,
+ *  outside React: nothing's drawn, or styled, as it moves. */
+function follower() {
+  let row: HTMLElement | null = null;
+  const l = { id: "", /** The one it was last brought to. */ to: "", thumb: false, moved: -Infinity, /** Its own glide's start. */ ours: -Infinity, wait: 0, /** Until when a click is the touch's that stopped it. */ stops: 0 };
+  const since = (at: number) => performance.now() - at;
+  /** By the shortest way, to where the row's scroll padding says: a piece of the next one is in sight beside it. Not at all when it's whole already. */
+  const bring = (id: string, calm = true) => {
+    window.clearTimeout(l.wait);
+    // Under a thumb the row is the thumb's: it follows the next change.
+    if (!row || l.thumb) return;
+    // Sent along by a thumb, it's left to come to rest first: a glide over the browser's own run pulls it back and forth.
+    if (since(l.moved) < STILL_MS && since(l.ours) > GLIDE_MS) return void (l.wait = window.setTimeout(() => bring(id, calm), STILL_MS));
+    const tile = row.querySelector(`[data-tile="${CSS.escape(id)}"]`);
+    if (!tile) return;
+    const [r, t, s] = [row.getBoundingClientRect(), tile.getBoundingClientRect(), getComputedStyle(row)];
+    const [left, right] = [t.left - r.left - parseFloat(s.scrollPaddingLeft), t.right - r.right + parseFloat(s.scrollPaddingRight)];
+    // (Whole: PIECE less a little, for the face that hangs over its right side.)
+    const by = left < 4 - PIECE ? left : right > PIECE - 6 ? right : 0;
+    if (!by) return;
+    l.ours = performance.now();
+    row.scrollBy({ left: by, behavior: calm && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
+  };
+  const lifted = (e: TouchEvent) => {
+    l.thumb = Array.from(e.touches).some((t) => row?.contains(t.target as Node));
+    if (l.stops) l.stops = performance.now() + CLICK_MS;
+  };
+  return {
+    /** As Home opens, or comes back: where it stood, and the show it's on whole in it. */
+    opens: (el: HTMLElement | null, id: string) => {
+      row = el;
+      l.id = l.to = id;
+      if (row) row.scrollLeft = stood;
+      bring(id, false);
+      return () => {
+        window.clearTimeout(l.wait);
+        row = null;
+      };
     },
-    [slide]
+    /** The show it's on, and the one a swipe of the picture is on its way to. Once for each: it isn't fetched back as the swipe lands, when somebody has slid it
+     *  away since. */
+    goes: (id: string, heading: string | null) => {
+      const to = id === l.id ? (heading ?? id) : id;
+      l.id = id;
+      if (to !== l.to) bring((l.to = to));
+    },
+    on: {
+      onScroll(e: UIEvent<HTMLElement>) {
+        l.moved = performance.now();
+        stood = e.currentTarget.scrollLeft;
+      },
+      onTouchStart(e: TouchEvent<HTMLElement>) {
+        window.clearTimeout(l.wait);
+        l.thumb = true;
+        l.stops = since(l.moved) < STILL_MS ? Infinity : 0;
+        // (The browser stops its own run under a thumb, and not a glide.)
+        if (l.stops && since(l.ours) < GLIDE_MS) e.currentTarget.scrollTo({ left: e.currentTarget.scrollLeft, behavior: "instant" });
+        l.ours = -Infinity;
+      },
+      onTouchEnd: lifted,
+      onTouchCancel: lifted,
+      // A tap that stopped it only stopped it. (A key's press is never one: it has no count of taps.)
+      onClickCapture(e: MouseEvent) {
+        if (!e.detail || performance.now() > l.stops) return;
+        l.stops = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+    },
+  };
+}
+
+export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { row: Chan[]; /** Who's in one of them now, by show. */ here: Map<string, Person[]>; finished: Watch[]; i: number; /** The one a swipe of the picture is on its way to. */ heading: string | null; go: (id: string) => void; /** The poster that's lit already: a second tap goes in. */ enter: () => void; onShelf: () => void }) {
+  const id = row[i].id;
+  const box = useRef<HTMLDivElement>(null);
+  const [follows] = useState(follower);
+  useLayoutEffect(
+    () => follows.opens(box.current, id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as it goes up; each change after that is the next one's
+    [follows],
   );
+  useEffect(() => follows.goes(id, heading), [follows, id, heading]);
+  const latest = useRef({ id, go, enter });
+  useEffect(() => {
+    latest.current = { id, go, enter };
+  });
+  const onTile = useCallback((id: string) => {
+    // The second of a double tap isn't for the show's own page, nor for whichever poster has come in under it.
+    if (secondTap()) return;
+    if (latest.current.id === id) latest.current.enter();
+    else latest.current.go(id);
+  }, []);
   return (
     <div
       ref={box}
       data-row
       data-your-shows
-      onScroll={slide.scrolled}
-      onTouchStart={slide.down}
-      onTouchMove={slide.move}
-      onTouchEnd={slide.up}
-      onTouchCancel={slide.up}
-      onWheel={(e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && slide.wheel()}
-      // Room after its end for the last show to come to the left like any other, and no more.
-      style={{ paddingRight: `max(1rem, 100% - 1rem - (${END[Math.min(2, finished.length)]}))` }}
-      // (The margin: one come to by keyboard is whole wherever the row then comes to rest.)
-      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain pb-3 pl-4 pt-3 [scrollbar-width:none] [&>*]:scroll-mr-12"
+      {...follows.on}
+      // Come to by keyboard, a poster (a finished one, Add) is brought whole into the row.
+      onFocus={(e) => e.target.matches(":focus-visible") && e.target.scrollIntoView({ inline: "nearest", block: "nearest" })}
+      // The gaps are what's left when three and seven tenths of a poster (259 px) fill the row between its margin and Add (58): on any phone Add's edge cuts one, so
+      // there's plainly more. (Add stands over the row, so the scroll padding on its side is its width and the 44.)
+      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[102px] gap-[max(4px,(100%_+_1rem_-_317px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]"
     >
       {row.map((c, k) => (
         <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
@@ -77,11 +154,12 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
           <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished shows</span>
         </button>
       )}
-      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press w-[70px] flex-none text-center">
-        <span className="grid h-[98px] place-items-center rounded-[4px] bg-white/[.12]">
-          <Plus className="size-6" aria-hidden />
+      {/* Always in sight at the row's edge, however few the posters are (ml-auto); more of them go by behind it. */}
+      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press sticky -right-4 z-[2] -mr-4 ml-auto flex w-[58px] flex-none flex-col justify-start text-center">
+        <span className="grid h-[122px] content-center justify-items-center gap-1 rounded-l-[4px] bg-[#2a303d] shadow-[-6px_0_16px_4px_rgba(6,8,12,.6)]">
+          <Plus className="size-6" strokeWidth={2.5} aria-hidden />
+          <span className="ch-tag font-bold leading-none">Add</span>
         </span>
-        <span className="ch-tag mt-1.5 block font-semibold text-white/80">Add</span>
       </button>
     </div>
   );
@@ -109,7 +187,7 @@ export function Poster({ w, dim = 0 }: { w: Watch; dim?: number }) {
   );
 }
 
-const Tile = memo(function Tile({ c, here, on, by, gap, onTile }: { c: Chan; here?: Person[]; on: boolean; /** On, or beside it: a thumb can move it, so it's on layers of its own (all of the row's were a third of the page's, sorted again each frame). */ by: boolean; gap: boolean; onTile: (id: string) => void }) {
+const Tile = memo(function Tile({ c, here, on, by, gap, onTile }: { c: Chan; here?: Person[]; on: boolean; /** On, or beside it: a swipe of the picture can light it, so it's on layers of its own (all of the row's were a third of the page's, sorted again each frame). */ by: boolean; gap: boolean; onTile: (id: string) => void }) {
   const { step, arrived, from } = useSince();
   const w = isShow(c) ? c.w : null;
   const was = c.hot && w ? from(c.hot.p.id, w.id) : null;
@@ -125,10 +203,8 @@ const Tile = memo(function Tile({ c, here, on, by, gap, onTile }: { c: Chan; her
       data-lit={c.lit || undefined}
       aria-current={on || undefined}
       aria-label={[isShow(c) ? c.w.full : c.kind === "team" ? c.full : c.name, c.tag, due && "your move", watching?.length ? (w ? `${names(watching)} in it` : `${names(watching)} watching`) : c.hot && w ? `${c.hot.p.name} ${c.hot.verb} ${w.ep} ${c.hot.n}` : others.length > 0 && `${names(others)} on it`, on && "open it"].filter(Boolean).join(", ")}
-      // Come to by keyboard, it's brought whole into the row.
-      onFocus={(e) => e.currentTarget.matches(":focus-visible") && e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })}
       onClick={() => onTile(c.id)}
-      className={`relative w-[70px] flex-none snap-start snap-always text-center ${gap ? "ml-3.5" : ""}`}
+      className={`relative w-[70px] flex-none text-center ${gap ? "ml-3.5" : ""}`}
     >
       {/* On: it throws its light on the shelf. Standing by: dim. */}
       {c.lit && w?.poster && (

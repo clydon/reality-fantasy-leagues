@@ -251,7 +251,10 @@ const GROUP_SLICES = {
 function CHAT_IN(chatCols) {
   if (!chatCols.includes("couch_id")) return "league_id = ANY($L::uuid[])";
   const room = chatCols.includes("sports_league") ? " OR sports_league IS NOT NULL" : "";
-  return `(league_id = ANY($L::uuid[]) OR (league_id IS NULL AND couch_id IN ${COUCHES} AND (season_id = ANY($S::uuid[])${room})))`;
+  // Since 0510: what's said to the couch on no show, and what the group's people said watching one of its seasons alone.
+  const placed = chatCols.includes("said_in");
+  const alone = placed ? ` OR (league_id IS NULL AND couch_id IS NULL AND season_id = ANY($S::uuid[]) AND user_id IN ${PEOPLE})` : "";
+  return `(league_id = ANY($L::uuid[]) OR (league_id IS NULL AND couch_id IN ${COUCHES} AND (season_id = ANY($S::uuid[])${room}${placed ? " OR season_id IS NULL" : ""}))${alone})`;
 }
 
 // Rows another table points at that a slice can miss (a result read from a wiki extraction of another

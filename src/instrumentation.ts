@@ -4,8 +4,16 @@
 // a build (a build reaches no database), nor on the edge runtime. Then the cards a release made stale are made again in the background,
 // one at a time between looks, before anyone asks for them, on production alone unless CARDS_WARM=on (cards-warm-start.ts, cards-warm.ts;
 // CARDS_WARM=off turns it off).
+//
+// A release makes most of them before it's live at all (lib/server/ahead.ts): started beside the live one, it does that and ends; started as the live one,
+// it takes them in here first, awaited (Next answers nobody till this returns), four seconds at the most.
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs" || process.env.NEXT_PHASE === "phase-production-build" || !process.env.AUTH_DATABASE_URL) return;
+  const { AHEAD } = await import("./lib/server/ahead");
+  const { makeAhead, takeAhead } = await import("./lib/server/cards-ahead");
+  // Not awaited: its first looks are asked of this server's own door.
+  if (AHEAD) return void makeAhead();
+  await takeAhead(process.env.CARDS_ENGINE || "unbuilt");
   const { switchVersions } = await import("./lib/server/card-switch");
   void switchVersions()
     .then(async () => (await import("./lib/server/cards-warm-start")).warmWhenQuiet())

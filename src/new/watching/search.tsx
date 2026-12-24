@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { nameKey, sameShow } from "@/lib/game/listing";
 import { useListingSearch, type CatalogSeason, type ListingHit } from "../data";
+import { Face } from "../hub/channels/parts";
 import { ShowArt } from "../ui/show-bar";
 
 // Searching for a show (docs/PLAN-new-design.md step 10 part 1; the mock's refine.js addShowSheet): what's here (every
@@ -87,21 +88,19 @@ export function useShowSearch(q: string, catalog: CatalogSeason[], mine: Set<str
   }, [t, q, asked, catalog, mine, watchers, listings.data, listings.isFetching]);
 }
 
-const PILL: Record<RowState, [string, string]> = {
-  yours: ["On your list", "bg-good/15 text-(--nd-good)"],
-  ready: ["Ready", "outline-1 -outline-offset-1 outline-input"],
-  season: ["Latest season", "outline-1 -outline-offset-1 outline-dashed outline-input"],
-  new: ["Not a game yet", "outline-1 -outline-offset-1 outline-dashed outline-input text-muted-foreground"],
-};
-
-export function StatePill({ state }: { state: RowState }) {
-  const [text, cls] = PILL[state];
-  return <span className={`type-kicker flex-none whitespace-nowrap rounded-[2px] px-[7px] py-[3px] ${cls}`}>{text}</span>;
+/** What a row's tap does, at its end: Add, or that there's nothing left to. (Where it stands as a game, "Ready" or "Not a game yet", was the
+ *  desk's word for it: whoever's adding a show to watch has no use for it.) */
+export function RowEnd({ state }: { state: RowState }) {
+  return state === "yours" ? (
+    <span data-row-end="yours" className="flex-none text-detail text-muted-foreground">On your list</span>
+  ) : (
+    <span data-row-end="add" className="grid h-9 flex-none place-items-center rounded-full bg-foreground/10 px-4 text-body-small font-bold">Add</span>
+  );
 }
 
 /** The rows, each a tap: its art, name, one line, and where it stands (or `picked` instead, in first run). `ringed`: the row the
  *  first-time tour's practice asks for (its key), ringed. */
-export function SearchRows({ rows, onPick, picked, ringed, quietNew }: { rows: SearchRow[]; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string; quietNew?: boolean }) {
+export function SearchRows({ rows, onPick, picked, ringed }: { rows: SearchRow[]; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string }) {
   return (
     <div className="mt-1" data-search-results>
       {rows.map((r) => (
@@ -112,17 +111,17 @@ export function SearchRows({ rows, onPick, picked, ringed, quietNew }: { rows: S
           data-hit-kind={r.kind}
           data-practice-pick={r.key === ringed || undefined}
           onClick={() => onPick(r)}
-          className={`nd-press flex min-h-16 w-full items-center gap-3 border-b border-border text-left ${r.key === ringed ? "relative z-[1] rounded-[3px] px-2 outline-2 outline-offset-2 outline-foreground" : ""}`}
+          className={`nd-press flex min-h-[76px] w-full items-center gap-3.5 border-b border-border py-2 text-left ${r.key === ringed ? "relative z-[1] rounded-[3px] px-2 outline-2 outline-offset-2 outline-foreground" : ""}`}
         >
-          <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="size-12 flex-none rounded-[3px] text-[22px]" />
+          <ShowArt seasonId={`search-${r.key}`} artUrl={r.art} name={r.title[0]} position={r.position} className="h-[60px] w-10 flex-none rounded-[3px] text-num" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-body">{r.title}</b>
-            <small className="block truncate text-[12px] text-muted-foreground">{r.sub}</small>
+            <b className="line-clamp-2 text-row font-bold leading-tight">{r.title}</b>
+            <small className="mt-0.5 block truncate text-detail text-muted-foreground">{r.sub}</small>
           </span>
           {picked ? (
             picked.has(r.key) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>
           ) : (
-            !(quietNew && r.state === "new") && <StatePill state={r.state} />
+            <RowEnd state={r.state} />
           )}
         </button>
       ))}
@@ -137,9 +136,9 @@ export function AddNewBlock({ q, any, onPick }: { q: string; any: boolean; onPic
       type="button"
       data-add-new={q.trim()}
       onClick={onPick}
-      className="nd-press mt-3 flex min-h-16 w-full items-center gap-3 rounded-[4px] p-3 text-left outline-1 -outline-offset-1 outline-dashed outline-input"
+      className="nd-press mt-3 flex min-h-16 w-full items-center gap-3 rounded-[4px] bg-secondary p-3 text-left"
     >
-      <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
+      <span className="grid size-10 flex-none place-items-center rounded-full bg-foreground/10">
         <Plus className="size-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
@@ -163,7 +162,7 @@ export function SearchNote({ loading, unavailable }: { loading: boolean; unavail
 /** TVmaze's data is CC BY-SA: credited, with a link back, wherever it's shown. */
 export function ListingsCredit() {
   return (
-    <p className="mt-4 text-center text-[12px] text-muted-foreground">
+    <p className="mt-4 text-center text-detail text-muted-foreground">
       TV listings from{" "}
       <a href="https://www.tvmaze.com" target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
         TVmaze
@@ -172,29 +171,30 @@ export function ListingsCredit() {
   );
 }
 
-/** A suggestion card (the mock's art grid): art, name, one line, a + or a tick. */
-export function SuggestionCard({ title, sub, art, position, on, onClick }: { title: string; sub: string; art: string | null; position: string; on: boolean; onClick: () => void }) {
+/** A show to add before anything's typed: its poster, whole, with who here is on it standing on it, and Add under it, never on it, as on Home's week
+ *  (hub/channels/below.tsx). Its name was written over the picture's own before. */
+export function SuggestionCard({ title, sub, art, position, who = [], on, onClick }: { title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; on: boolean; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      data-suggest={title}
-      aria-pressed={on}
-      onClick={onClick}
-      className={`relative isolate flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white ${on ? "shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}
-    >
-      <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="absolute inset-0 -z-[2] size-full" />
-      <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_30%,rgba(10,8,14,.92))]" />
-      <span aria-hidden className={`absolute right-2 top-2 grid size-[30px] place-items-center rounded-full ${on ? "bg-chyron text-chyron-foreground" : "bg-[rgba(10,8,14,.6)]"}`}>
-        {on ? <Check className="size-4" strokeWidth={3} /> : <Plus className="size-4" />}
+    <button type="button" data-suggest={title} aria-label={[on ? title : `Add ${title}`, on ? "on your list" : sub].join(", ")} onClick={onClick} className="nd-press flex min-w-0 flex-col text-left">
+      <span className="relative block">
+        <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="aspect-[2/3] w-full rounded-t-[4px] text-row" />
+        {who.length > 0 && (
+          <span aria-hidden className="absolute bottom-[38px] left-1.5 flex">
+            {who.slice(0, 2).map((p, i) => (
+              <Face key={p.id} p={{ ...p, you: false }} size={26} className={i ? "-ml-2" : ""} />
+            ))}
+          </span>
+        )}
+        <span aria-hidden className={`grid h-8 place-items-center rounded-b-[4px] text-body-small font-bold ${on ? "bg-foreground/[.05] text-muted-foreground" : "bg-foreground/[.13]"}`}>{on ? <Check className="size-4" strokeWidth={3} /> : "Add"}</span>
       </span>
-      <b className="type-caption text-[18px] leading-none">{title}</b>
-      <small className="mt-1 block truncate text-[12px] opacity-85">{on ? "On your list" : sub}</small>
+      <b className="mt-2 line-clamp-2 text-body-small font-bold leading-tight">{title}</b>
+      <small className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{on ? "On your list" : sub}</small>
     </button>
   );
 }
 
 /** Shows found, in two groups (docs/design-round/search-first-view.md R1: a label every row shares is said once): the shows here, then
- *  From the TV listings (no "Not a game yet" on each: the group says it). `limit` rows in all (three under a sports card), then
+ *  the TV listings'. `limit` rows in all (three under a sports card), then
  *  "More shows · N". */
 export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringed }: { rows: SearchRow[]; limit: number; onMore: () => void; onFewer?: () => void; onPick: (r: SearchRow) => void; picked?: Set<string>; ringed?: string }) {
   const here = rows.filter((r) => r.kind === "season");
@@ -207,8 +207,8 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
     <div data-show-groups>
       {shownHere.length > 0 && <GroupLabel>Shows</GroupLabel>}
       <SearchRows rows={shownHere} onPick={onPick} picked={picked} ringed={ringed} />
-      {shownListed.length > 0 && <GroupLabel>From the TV listings</GroupLabel>}
-      <SearchRows rows={shownListed} onPick={onPick} picked={picked} ringed={ringed} quietNew />
+      {shownListed.length > 0 && <GroupLabel>{shownHere.length ? "More on TV" : "On TV"}</GroupLabel>}
+      <SearchRows rows={shownListed} onPick={onPick} picked={picked} ringed={ringed} />
       {hidden > 0 && (
         <button type="button" data-more-shows onClick={onMore} className="nd-press flex min-h-12 w-full items-center gap-1 border-b border-border text-left text-body-small font-semibold text-muted-foreground">
           More shows · {hidden}
@@ -225,7 +225,7 @@ export function ShowGroups({ rows, limit, onMore, onFewer, onPick, picked, ringe
   );
 }
 
-const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="type-caption mb-0 mt-5 text-detail tracking-[0.04em] text-muted-foreground">{children}</p>;
+const GroupLabel = ({ children }: { children: React.ReactNode }) => <p className="mb-0 mt-6 text-row font-bold">{children}</p>;
 
 /** All · Shows · Sports: text tabs under the field, the chosen one in ink with an ink rule (B1's chosen-chip rule: never yellow). */
 export function ScopeSwitch<S extends string>({ scope, onScope, scopes = [["all", "All"], ["shows", "Shows"], ["sports", "Sports"]] as [S, string][] }: { scope: S; onScope: (s: S) => void; scopes?: [S, string][] }) {
