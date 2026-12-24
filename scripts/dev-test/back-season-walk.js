@@ -2,7 +2,7 @@
 // copy that has it (library.js try <name> --go --db=restore_<name>): each page at each mark, whole, at 390.
 //
 //   TRY_DB=restore_<name> TRY_HOST=localhost bash scripts/server/try-release.sh up <release.tgz> 3134
-//   node scripts/dev-test/back-season-walk.js --db=restore_<name> --port=3134 --season=survivor:48 --shots=<dir> [--marks=0,1,7,13] [--game=outlast]
+//   node scripts/dev-test/back-season-walk.js --db=restore_<name> --port=3134 --season=survivor:48 --shots=<dir> [--marks=0,1,7,end] [--game=outlast]
 //        [--pages=tonight,episodes,episode,cast,stats,person,games,how] [--add=<words typed in Add a show>]
 //
 // A newcomer of its own (zt_back, with a couch of two) follows the season; at each mark every page is opened, and what's said is searched for what
@@ -35,7 +35,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
   fs.mkdirSync(SHOTS, { recursive: true });
   const season = (await q("SELECT ss.id, ss.episode_count AS eps FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", [slug, Number(number)]))[0];
   if (!season) throw new Error(`no ${slug} ${number} here`);
-  const marks = arg("marks", `0,1,7,${season.eps}`).split(",").map(Number);
+  const marks = arg("marks", `0,1,7,${season.eps}`).split(",").map((x) => (x === "end" ? season.eps : Number(x)));
   const out = await q("SELECT castaway_name AS name, min(episode_number) AS n FROM season_decisions WHERE season_id = $1 AND kind = 'elimination' AND status = 'accepted' GROUP BY 1", [season.id]);
   const down = async () => {
     await q("DELETE FROM leagues WHERE couch_id IN (SELECT id FROM couches WHERE name = 'ZT back couch')");
