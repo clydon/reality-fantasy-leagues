@@ -45,6 +45,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 
 | Plan | Status | What's next |
 |---|---|---|
+| [PLAN-ways-in.md](PLAN-ways-in.md) | Written and drawn 2026-12-24, nothing built | A party for tonight, a game and nothing else, a couch for good. Three answers from the user, then slice 1a: "Just this game" on somebody's sheet, and the two leaks |
 | [PLAN-show-library.md](PLAN-show-library.md) | Built, with release 5 joined in (2026-12-23, branch `show-library`); its release page is [RELEASE-LIBRARY.md](RELEASE-LIBRARY.md) | The release (Thursday, Dec 24), then the first five seasons on the user's word; an agent's way in after it |
 | [PLAN-returns.md](PLAN-returns.md) | Written 2026-12-23, nothing built | Somebody who leaves and comes back, in the engine; five answers from the user first |
 | [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) | Should each screen not redone yet exist, and where: a verdict each, eight choices drawn (2026-12-23). Answered: 4 and 7 yes, 2 its aim, the rest not picked that day and still open |
