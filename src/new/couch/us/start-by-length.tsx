@@ -47,6 +47,8 @@ export function StartLine({ k }: { k: StartKind }) {
   );
 }
 
+/** A line's least height: a length with fewer to start keeps the room of the one with the most, so How long never moves from under a finger. */
+const ROW = 64;
 /** `every`: the way to everything else there is. One length alone needs no tabs. */
 export function StartByLength({ lengths, at, onAt, every }: { lengths: StartLength[]; at: string; onAt: (key: string) => void; every?: { label: string; onOpen: () => void } }) {
   const l = lengths.find((x) => x.key === at) ?? lengths[0];
@@ -70,17 +72,19 @@ export function StartByLength({ lengths, at, onAt, every }: { lengths: StartLeng
           </button>
         )}
       </div>
-      <div className="mt-2 overflow-hidden rounded-[4px] bg-secondary">
-        {l.kinds.map((k) => (
-          <StartLine key={k.id} k={k} />
-        ))}
+      <div style={{ minHeight: Math.max(...lengths.map((x) => x.kinds.length)) * ROW + (every ? 52 : 0) }}>
+        <div className="mt-2 overflow-hidden rounded-[4px] bg-secondary">
+          {l.kinds.map((k) => (
+            <StartLine key={k.id} k={k} />
+          ))}
+        </div>
+        {every && (
+          <button type="button" data-start-every onClick={every.onOpen} className="nd-press mt-1 flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left text-row font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+            {every.label}
+            <ChevronRight className="size-4 flex-none" aria-hidden />
+          </button>
+        )}
       </div>
-      {every && (
-        <button type="button" data-start-every onClick={every.onOpen} className="nd-press mt-1 flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left text-row font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
-          {every.label}
-          <ChevronRight className="size-4 flex-none" aria-hidden />
-        </button>
-      )}
     </div>
   );
 }

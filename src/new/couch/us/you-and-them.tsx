@@ -25,24 +25,30 @@ function Big({ c, word }: { c: DoingCell; word: string }) {
   return (
     <span className="flex flex-col items-center">
       <b className={`type-score text-headline ${c.lit ? "" : "text-foreground/60"}`}>{c.n}</b>
-      <span className="mt-1.5 whitespace-nowrap text-detail text-muted-foreground">{c.of != null ? `of ${c.of} ${word}` : word}</span>
+      <span className="mt-1.5 whitespace-nowrap text-detail text-muted-foreground">{[c.of != null && `of ${c.of}`, word].filter(Boolean).join(" ")}</span>
     </span>
   );
 }
-/** The two of you, and a number each. `word`: what the number is ("right"). */
-export function YouAndThem({ you, them, yours, theirs, word }: { you: Who; them: Who; yours: DoingCell; theirs: DoingCell; word: string }) {
+/** The two of you, and a number each. `word`: what the number is ("right"); `over`: said over the two of them ("Ahead in"); `foot`: under them. `line`: under
+ *  their name ("Seen Ep 4"). */
+export function YouAndThem({ you, them, yours, theirs, word, over, foot, line }: { you: Who; them: Who; yours: DoingCell; theirs: DoingCell; word: string; over?: string; foot?: ReactNode; line?: string | null }) {
   const face = (p: Who, name: string, mine = false) => (
     <span className="flex w-[72px] flex-none flex-col items-center">
       <Seat id={p.id} name={p.name} you={mine} size={48} />
       <b className="type-row mt-2 max-w-full truncate">{name}</b>
+      {!mine && line && <span className="mt-0.5 whitespace-nowrap text-badge text-muted-foreground">{line}</span>}
     </span>
   );
   return (
     <div data-you-and={them.id} className="flex items-center rounded-[4px] bg-card px-3 py-4">
       {face(you, "You", true)}
-      <span className="flex min-w-0 flex-1 items-start justify-around gap-2">
-        <Big c={yours} word={word} />
-        <Big c={theirs} word={word} />
+      <span className="flex min-w-0 flex-1 flex-col items-center">
+        {over && <span className="mb-2 text-pretty text-center text-detail font-semibold text-muted-foreground">{over}</span>}
+        <span className="flex w-full items-start justify-around gap-2">
+          <Big c={yours} word={word} />
+          <Big c={theirs} word={word} />
+        </span>
+        {foot && <span className="mt-2.5 text-pretty text-center text-detail">{foot}</span>}
       </span>
       {face(them, them.name)}
     </div>

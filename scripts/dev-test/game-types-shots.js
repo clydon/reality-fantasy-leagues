@@ -237,37 +237,31 @@ const STEPS = {
   wastart: { go: async (p) => (await goto(p, `${show}/tonight?page=watch&ep=${EP}`), settle(p, 1500)) },
   board: {
     go: async (p) => {
-      // Your games' (or the couch's) cards, on the Games tab since Tonight A 2.0's part 3.
+      // How we're doing, on the Games tab.
       await goto(p, `${show}/games`);
-      const board = p.locator("[data-games-season], [data-games-couch]").first();
+      const board = p.locator("[data-doing]").first();
       if (!(await board.count())) return "none";
       await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await p.evaluate(() => scrollBy(0, -150));
       await settle(p, 600);
     },
   },
-  // Every game's card on the Games tab (lane 7 part 16), the folded ones too: closed, then opened in place, each alone.
+  // Every game's line on the Games tab, each alone: everybody's faces under it, or yours against bots.
   cards: {
     go: async (p, dir) => {
       await goto(p, `${show}/games`);
-      await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 }).catch(() => {});
+      await p.locator("[data-show-us]").first().waitFor({ timeout: 30000 }).catch(() => {});
       await settle(p, 800);
       await p.screenshot({ path: path.join(dir, "cards-top.png") });
-      for (const f of ["[data-games-fold]", "[data-games-couch-fold]", "[data-finished-fold]"]) await tap(p.locator(f).first());
       await p.setViewportSize({ width: W, height: 2400 });
       await p.addStyleTag({ content: "nav{visibility:hidden!important}" });
       await settle(p, 500);
       const said = {};
       for (const w of arg("ws", WS.join(",")).split(",")) {
-        const card = league(w) ? p.locator(`[data-game-card="${league(w)}"]`).first() : null;
-        if (!card || !(await card.count())) continue;
-        await card.screenshot({ path: path.join(dir, `closed-${w}.png`) });
-        said[w] = [(await card.innerText()).replace(/\s+/g, " ")];
-        if (!(await tap(card.locator("[data-board-toggle]").first()))) continue;
-        await settle(p, 500);
-        await card.screenshot({ path: path.join(dir, `open-${w}.png`) });
-        said[w].push((await card.innerText()).replace(/\s+/g, " "));
-        await tap(card.locator("[data-board-toggle]").first());
+        const line = league(w) ? require("./show-tab").game(p, league(w)) : null;
+        if (!line || !(await line.count())) continue;
+        await line.screenshot({ path: path.join(dir, `line-${w}.png`) });
+        said[w] = [(await line.innerText()).replace(/\s+/g, " ")];
       }
       await p.setViewportSize({ width: W, height: H });
       fs.writeFileSync(path.join(dir, "cards.json"), JSON.stringify(said, null, 2));

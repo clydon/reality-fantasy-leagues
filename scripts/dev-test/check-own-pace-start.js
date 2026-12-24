@@ -229,7 +229,7 @@ function check(ok, label, detail) {
       a.page.on("pageerror", (e) => errors.push(String(e)));
       try {
         await a.page.goto(`${a.BASE}/show/${sid}/games`);
-        await a.page.locator("[data-start-row]").first().click();
+        await require("./show-tab").start(a.page);
         // Start a game (docs/PLAN-start-a-game-redo.md B1; the user's call, 2026-11-18: how moves lock is two plain cards on every
         // game, Together or At your own pace; the strict way isn't offered, nothing is marked Recommended).
         await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
@@ -277,7 +277,7 @@ function check(ok, label, detail) {
         madeSeason = sid;
         await pool.query("INSERT INTO season_game_ideas (season_id, ideas, made_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (season_id) DO UPDATE SET ideas = EXCLUDED.ideas", [sid, JSON.stringify([MADE])]);
         await a.page.goto(`${a.BASE}/show/${sid}/games`);
-        await a.page.locator("[data-start-row]").first().click();
+        await require("./show-tab").start(a.page);
         // Start a game (B1): the made-for game is in Community and saved games; its own screen, then Change it first.
         await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
         const toggle = a.page.locator("[data-gallery-community-toggle]");

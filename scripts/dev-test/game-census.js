@@ -46,41 +46,12 @@ async function tonightAndGames(world, who, dir) {
   };
   const got = {};
   try {
-    // A game's night is its Games tab card, opened (Tonight A 2.0's part 3; the frames keep their old "tonight" folder).
-    await p.goto(`${BASE}/show/${S}/games`, { waitUntil: "load" });
-    await p.waitForTimeout(6000);
-    await hide();
-    for (const sel of ["[data-games-fold]", "[data-games-couch-fold]"]) if (await p.locator(sel).count()) await p.locator(sel).first().click().catch(() => null);
-    for (const [id, leagueId] of leagues) {
-      const row = p.locator(`[data-glance-row="${leagueId}"]`).first();
-      if (!(await row.count())) continue;
-      const toggle = row.locator("[data-board-toggle]").first();
-      if (await toggle.count()) {
-        await toggle.scrollIntoViewIfNeeded();
-        await toggle.click();
-        await p.waitForTimeout(1200);
-      }
-      await keep("tonight", id, row);
-      (got[id] ??= []).push(`tonight/${id}.jpg`);
-      if (await toggle.count()) {
-        await toggle.click().catch(() => null);
-        await p.waitForTimeout(400);
-      }
-    }
     await p.goto(`${BASE}/show/${S}/games`, { waitUntil: "load" });
     await p.waitForTimeout(5000);
     await hide();
-    // The Games tab holds its height (the rest folded): open every fold, so each game's card is there to shoot.
-    for (const sel of ["[data-games-fold]", "[data-games-couch-fold]", "[data-games-join-fold]"]) {
-      const f = p.locator(sel).first();
-      if (await f.count()) {
-        await f.click().catch(() => null);
-        await p.waitForTimeout(600);
-      }
-    }
     for (const [id, leagueId] of leagues) {
-      // Its card, or the row a game has while it drafts or hasn't started (games.tsx LongRow).
-      const card = p.locator(`[data-game-card="${leagueId}"], [data-game-open="${leagueId}"]`).first();
+      // Its line: everybody's faces under it, yours against bots, or words alone before it starts.
+      const card = require("./show-tab").game(p, leagueId);
       if (!(await card.count())) continue;
       await card.scrollIntoViewIfNeeded();
       await p.waitForTimeout(300);

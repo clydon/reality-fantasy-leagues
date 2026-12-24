@@ -404,11 +404,8 @@ function check(ok, what, detail = "") {
       // ---------- casey: trivia's Seen it all ----------
       const c = await browse("casey");
       await c.pg.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
-      // The night's extras are folded under "Also: bingo, calls, trivia and polls" since the design round (show/whats-on.tsx).
-      await c.pg.locator("[data-night-extras], [data-this-week] [data-trivia-row]").first().waitFor({ timeout: 30000 });
-      if ((await c.pg.locator('[data-night-extras="closed"]').count()) && !(await c.pg.locator("[data-this-week] [data-trivia-row]").count())) {
-        await c.pg.locator('[data-night-extras="closed"] > button').first().click();
-      }
+      // Bingo, trivia, calls and polls are a page of their own from the Games tab's list.
+      await require("./show-tab").extras(c.pg, { timeout: 30000 });
       const trow = c.pg.locator("[data-this-week] [data-trivia-row]");
       await trow.waitFor({ timeout: 30000 });
       await c.pg.waitForTimeout(800);

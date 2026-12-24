@@ -387,7 +387,7 @@ async function showWorld(pool, fx) {
         if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click();
       }, wait: 5000, check: (a) => makeOpen(a) },
       { you: "Phone Back", expect: "Make a game closes; still watching", do: phoneBack, wait: 1500, check: (a) => !makeOpen(a) && /page=watch/.test(a.path) },
-      { you: "The Games tab's For Ep 6 row", expect: "Make a game on Ep 6 (it's on), not Start a one-episode game", do: async (p) => { await p.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" }); await p.locator("[data-start-row]").first().waitFor({ timeout: 20000 }).catch(() => {}); }, wait: 1500, check: async (a, bf, p) => (await p.locator('[data-start-row="make"]').count()) === 1 },
+      { you: "The Games tab's Start a game", expect: "Make a game on Ep 6 first (it's on), then how long", do: async (p) => { await p.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" }); await p.locator("[data-start-a-game]").first().click({ timeout: 20000 }).catch(() => {}); await p.locator("[data-start-row]").first().waitFor({ timeout: 20000 }).catch(() => {}); }, wait: 1500, check: async (a, bf, p) => (await p.locator('[data-start-row="make"]').count()) === 1 },
       { you: "Tap it", expect: "The live view with Make a game, Every kind of game at its foot", do: async (p) => { await p.locator('[data-start-row="make"]').click({ timeout: 8000 }); await p.waitForTimeout(2500); if (await startOverlay(p).isVisible().catch(() => false)) await startOverlay(p).click(); }, wait: 5000, check: async (a, bf, p) => makeOpen(a) && (await p.locator("[data-call-every]").count()) === 1 },
       { you: "Tap Every kind of game", expect: "Start a game (the gallery)", do: (p) => p.locator("[data-call-every]").click({ timeout: 6000 }), wait: 2500, check: (a) => a.dialogs.some((d) => /choose a game|start a game/i.test(d)) },
     ]);
@@ -2410,7 +2410,7 @@ async function createWorld(pool, fx) {
   const openStart = async (p) => {
     await p.goto(games, { waitUntil: "load" });
     await p.waitForTimeout(2500);
-    await p.locator('[data-start-row="start"]').first().click({ timeout: 8000 });
+    await require("./show-tab").start(p, { timeout: 8000 });
   };
   const seen = (label, re) => async (a, bf, p) => {
     const y = await yOf(p, re);
@@ -2858,7 +2858,7 @@ async function diyWorld(pool, fx) {
     const a5 = await phone("alex");
     try {
       await scenario("diy-describe", "Describe a game with our bot away", "Conor types the game he wants, as he would any night.", a5, [
-        { you: "Games tab, Start a game", expect: "Start a game, a place to say it at the top", do: async (p) => { await go(`${BASE}/show/${sid}/games`)(p); await p.locator('[data-start-row="start"], [data-start-row], [data-play-start]').first().click({ timeout: 10000 }); await p.locator("[data-gallery-say]").waitFor({ timeout: 30000 }).catch(() => {}); }, wait: 2000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-gallery-say]").count()) === 1, note: `reads: "${await says(p, 220)}"` }) },
+        { you: "Games tab, Start a game", expect: "Start a game, a place to say it at the top", do: async (p) => { await go(`${BASE}/show/${sid}/games`)(p); await require("./show-tab").start(p, { timeout: 10000 }); await p.locator("[data-gallery-say]").waitFor({ timeout: 30000 }).catch(() => {}); }, wait: 2000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-gallery-say]").count()) === 1, note: `reads: "${await says(p, 220)}"` }) },
         { you: "Type the game into \"Say the game you want\"", expect: "Typing works; a button to make it (or a word that the AI's away today)", do: (p) => p.locator("[data-gallery-say]").fill("everyone picks who they think goes home each week, 5 points if you're right"), wait: 800, check: async (a, bf, p) => ({ ok: (await p.locator("[data-gallery-say-go]").count()) === 1, note: `away said before I typed: ${/away|isn.t answering/i.test(await says(p, 1200))}` }) },
         { you: "Tap Make it", expect: "It builds, or says plainly that it can't right now", do: async (p) => { const t0 = Date.now(); await p.locator("[data-gallery-say-go]").click({ timeout: 6000 }); await p.locator("[data-gallery-describe=away], [data-gallery-describe=other], [data-gallery-describe=result]").first().waitFor({ timeout: 60000 }).catch(() => {}); return { note: `an answer on screen after ${Math.round((Date.now() - t0) / 1000)} s` }; }, wait: 1500, check: async (a, bf, p) => ({ ok: /away|isn.t answering|can.t/i.test(await says(p, 1200)), note: `reads: "${await says(p, 620)}"` }) },
         { you: "Look for what to do instead", expect: "My words kept, and a way on: the gallery, or ask ChatGPT myself", do: async () => {}, wait: 400, check: async (a, bf, p) => ({ ok: /chatgpt|yourself/i.test(await says(p, 1500)), note: `my words kept: ${((await p.locator("[data-gallery-describe-words], [data-gallery-say]").first().inputValue().catch(() => "")) || "").length > 0}; Ask ChatGPT yourself offered: ${/chatgpt|yourself/i.test(await says(p, 1500))}; buttons: ${(await p.locator("[role=dialog] [data-gallery-describe] button").allInnerTexts().catch(() => [])).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 6).join(" · ")}` }) },

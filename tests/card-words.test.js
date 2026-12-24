@@ -213,29 +213,6 @@ test("a cut or the playoffs is a line between two standings rows; a race's finis
   assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "finish", label: "First to 50", at: 50 }]), []);
 });
 
-const o = (id, over = {}) => ({ id, archived: false, over: false, quick: false, waits: false, started: true, from: 1, end: 13, ...over });
-
-test("the order: one episode, a draft or team waiting, just ended, playing (soonest to end), later, ended before, archived", () => {
-  const list = [o("season"), o("archived", { archived: true }), o("later", { started: false, from: 11 }), o("sooner", { end: 10 }), o("old", { over: true, end: 5 }), o("quick", { quick: true, end: 9 }), o("just", { over: true, end: 8 }), o("draft", { waits: true })];
-  assert.deepEqual(W.orderGames(list, 8).map((g) => g.id), ["quick", "draft", "just", "sooner", "season", "later", "old", "archived"]);
-  // The season over for everyone: as they came.
-  assert.deepEqual(W.orderGames([o("a", { over: true }), o("b", { over: true })], 13).map((g) => g.id), ["a", "b"]);
-});
-
-test("five games, or four and a fold; a due one never folds, and one left over is shown", () => {
-  const n = (k) => Array.from({ length: k }, (_, i) => i);
-  assert.equal(W.foldGames(n(5), () => false).folded.length, 0);
-  assert.deepEqual(W.foldGames(n(8), (g) => g === 6).shown, [0, 1, 2, 3, 6]);
-  assert.equal(W.foldGames(n(6), (g) => g === 5).folded.length, 0);
-  assert.equal(W.foldGames(n(8), () => false, true).folded.length, 0);
-});
-
-test("one-episode games with nothing to do are one row", () => {
-  assert.deepEqual(W.waitingWords([18, 18, 19, 20], 19, "Ep"), { title: "4 one-episode games", line: "Results when you reveal Eps 18 and 19 · 1 opens after" });
-  assert.deepEqual(W.waitingWords([18], 19, "Ep"), { title: "1 one-episode game", line: "Results when you reveal Ep 18" });
-  assert.deepEqual(W.waitingWords([20, 20], 19, "Ep"), { title: "2 one-episode games", line: "Open once you've revealed the one before" });
-});
-
 test("Tonight's one row for the replacements due before you've caught up, however many games", () => {
   const ahead = W.waiversAheadWords([{ name: "Couch Cup", soFar: 1, window: null, revealFirst: 7 }, { name: "Rivals", soFar: 1, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`);
   assert.deepEqual(ahead, { title: "Choose replacements by Tue 8 PM · 2 games", line: "2 spots to fill so far · you can swap up to 2 too · watch Ep 7 first" });
