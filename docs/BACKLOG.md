@@ -3398,7 +3398,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **910** The watch along's Stats tab shows both teams' season averages before kickoff to somebody who holds scores, where the matchup's own page holds the same numbers. Hold them there too. [S · spoilers]
 - **911** The options sheet of a season with one game can't say that its team's season has a Scores switch of its own. [XS · words]
 
-### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 944, 943 on `matchup-519`; 912 to 919 are the coming-back lane's)
+### Found while the redrawn pages and a league's Games tab were joined (2026-12-24; 920 to 945, 943 on `matchup-519`; 912 to 919 are the coming-back lane's)
 
 - **920** Ten people picking on one game in the same second wait on each other for good, and with them everything else that needs the database: `sports/calls.ts`, `asks.ts` and `own.ts` each hold a connection while they wait their turn and then ask for a second one, and there are ten in all. Nobody's near ten today. The week's picks had the same and wait outside now (`sports/week-picks.ts`): do the same for the three, and look at every other `pg_advisory_lock` that asks the pool for more inside it. Before any room or public game with many people. [S · server]
 - **921** New Blood has four people out twice, once in the wrong episode. Right: two in Episode 2 and two in Episode 4 (names in the library's notes, never here). A desk correction, or its library file. [XS · data]
@@ -3424,6 +3424,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **941** A sport's Start a game asks "When you play: Your own pace", which only keeps the result from you till you've watched, as each person's own Scores switch does already. The user (December 24): "shouldn't they always be live? At least with sports right?" See whether it can go from every sport's set-up: always live, picks lock at the start, scores kept by each person's switch. [S · game, waits on a look at what it still does]
 - **942** Somebody new who puts a whole old season on their list waits 4 to 5 s for Home's first two reads after it (seen here on a busy PC, December 24; quick after that): the season's episodes are read for the first time with them waiting. Make its card as the season's added. [S · speed]
 - **944** On a phone 412 by 760 (Android with its address bar), Home on a team has the two logos as two small chips by the title and about 160 px of nothing under them; at 412 by 890 they're the picture. Half of each logo would fit there. [S · look]
+- **945** Hell's Kitchen's and Below Deck's cast pictures are cut at the waist, so the small ones on a show's Games tab (24 to 34 px) show a coat and not a face: they can be counted, not told apart. Bring the face up by the picture's own shape (or by where the face is, found once as it's kept), never by a show's name. [S · look]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 
