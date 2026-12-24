@@ -282,8 +282,8 @@ function check(ok, what, detail = "") {
       await pg.waitForTimeout(800);
       const plateText = await plate.innerText();
       check(/Episode 6/.test(plateText) && /as it airs/i.test(plateText) && (await plate.getAttribute("data-plan-you")) === "host", "Tonight: his plan's row (Episode 6, as it airs)", plateText);
-      check((await plate.locator("[data-plan-together]").count()) === 1 && (await pg.locator("[data-preview='show.watch-together']").count()) === 0, "its Open is the night's watch along, together (step 13 part 3: no Preview)");
-      check((await pg.locator("[data-plan-invite]").count()) === 0, "no Plan a watch along row: Episode 6 has one");
+      check((await plate.locator("[data-plan-yours]").count()) === 1 && (await plate.locator("[data-plan-together]").count()) === 0, "it says he's in; its Open comes when it's nearly time");
+      check((await pg.locator("[data-next-together]").count()) === 0, "no Plan a watch along row: Episode 6 has one");
       await plate.scrollIntoViewIfNeeded();
       await A.shot("tonight-plate");
       await A.wide("Tonight with a plan");
@@ -296,7 +296,7 @@ function check(ok, what, detail = "") {
       await A.sheet().locator("[data-options-sheet]").locator('[data-tile="plan"]').click();
       const ps = pg.locator("[data-plan-sheet='ready']");
       await ps.waitFor({ timeout: 20_000 });
-      check(/Ep 6 · planned/.test(await pg.locator("[data-plan-episode='6']").innerText()), "the sheet: Episode 6 says planned");
+      check(/Ep 6\s+planned/.test(await pg.locator("[data-plan-episode='6']").innerText()), "the sheet: Episode 6 says planned");
       check((await pg.locator(`[data-plan-existing="${p1.id}"]`).count()) === 1, "and, picked (his next), shows the plan as it stands");
       await pg.waitForTimeout(400);
       await A.shot("plan-sheet-planned");
@@ -343,7 +343,7 @@ function check(ok, what, detail = "") {
       const invited7 = (await pool.query("SELECT user_id, answer FROM watch_plan_people WHERE plan_id = $1", [p7?.id])).rows;
       check(invited7.length === 3 && !invited7.some((x) => x.user_id === U.sam), "riley and jordan invited, not sam (he took sam off)", JSON.stringify(invited7));
       await pg.locator(`[data-plan="${p7?.id}"]`).waitFor({ timeout: 10_000 }).catch(() => {});
-      check((await pg.locator("[data-planned-nights] [data-plan]").count()) === 2, "Tonight: two plates now");
+      check((await pg.locator("[data-plan]").count()) === 2, "Tonight: two rows now");
 
       // The plan's sheet: who's in, Call it off and Undo.
       await plate.locator("[data-plan-open]").click();
@@ -351,21 +351,23 @@ function check(ok, what, detail = "") {
       await detail.waitFor();
       const rows = await detail.locator("[data-plan-row]").evaluateAll((xs) => xs.map((x) => `${x.getAttribute("data-plan-row")}:${x.getAttribute("data-answer")}`));
       check(rows.join() === [`${fixture.username("alex")}:in`, `${fixture.username("riley")}:in`, `${fixture.username("sam")}:in`, `${fixture.username("jordan")}:out`].join(), "the plan's sheet: alex planned it, riley and sam in, jordan can't", rows.join());
-      check(/Planned it/.test(await detail.innerText()) && /Can.t make it/.test(await detail.innerText()), "in words");
+      check(/Your idea/.test(await detail.innerText()) && /Can.t make it/.test(await detail.innerText()), "in words");
       await pg.waitForTimeout(400);
       await A.shot("plan-detail");
       await detail.locator("[data-plan-cancel]").click();
       await A.closed();
       await pg.waitForFunction(() => [...document.querySelectorAll("[role=status]")].some((x) => /called off/.test(x.textContent)), null, { timeout: 10_000 }).catch(() => {});
       check(!!(await planRow(p1.id)).cancelled_at && (await pg.locator(`[data-plan="${p1.id}"]`).count()) === 0, "Call it off: gone from Tonight, cancelled in the database");
-      check((await pg.locator("[data-plan-invite]").count()) === 1, "and Plan a watch along is back for Episode 6");
+      check(await pg.locator("[data-next-together]").waitFor({ timeout: 8000 }).then(() => true, () => false), "and Plan a watch along is back for Episode 6");
+      // A toast's Undo takes no tap in its first half second (ui/toast.tsx).
+      await pg.waitForTimeout(700);
       await A.toast().getByRole("button", { name: "Undo" }).click();
       await plate.waitFor({ timeout: 10_000 }).catch(() => {});
       check(!(await planRow(p1.id)).cancelled_at && (await plate.count()) === 1, "the toast's Undo brings it back");
 
       // ---------- alex: the guide ----------
       await pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await pg.locator("[data-guide-day='0']").waitFor({ timeout: 30_000 });
+      await pg.locator("[data-guide-day='0']").first().waitFor({ timeout: 30_000 });
       await pg.waitForTimeout(800);
       const ep6Card = pg.locator(`[data-guide-card="${sid}:6"]`);
       check((await ep6Card.getAttribute("data-plan")) === p1.id && (await ep6Card.locator("[data-plan-tag]").innerText()).trim().toLowerCase() === "watch along", "Survivor's Episode 6 card is tagged Watch along");
@@ -478,7 +480,7 @@ function check(ok, what, detail = "") {
       // ---------- casey: another couch ----------
       const C = await browse("casey");
       await C.pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await C.pg.locator("[data-guide-day='0']").waitFor({ timeout: 30_000 });
+      await C.pg.locator("[data-guide-day='0']").first().waitFor({ timeout: 30_000 });
       await C.pg.waitForTimeout(800);
       check((await C.pg.locator("[data-guide-card][data-plan]").count()) === 0 && (await C.pg.locator("[data-feed='planned']").count()) === 0, "casey (alex's other couch): none of couch A's nights");
       check(C.errors().length === 0, "no page errors (casey)", C.errors().join(" | "));

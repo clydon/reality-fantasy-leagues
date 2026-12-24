@@ -126,13 +126,17 @@ async function up(pool, { people = 5, fresh = false } = {}) {
 
 /** Somebody's own calls to the app that's up, on a session of their own made here (as drive.js signs a phone in): a built server lets three in every
  *  ten seconds, and this world wants seven. A zt_ person only. */
-async function callsOf(pool, username) {
+async function sessionOf(pool, username) {
   if (!/^zt_/.test(username)) throw new Error("a zt_ person");
-  const base = process.env.BASE || "http://localhost:3000";
   const { rows: [u] } = await pool.query('SELECT id FROM "user" WHERE username = $1', [username]);
   const token = crypto.randomBytes(24).toString("base64url");
   await pool.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '1 hour', now(), now())`, [crypto.randomUUID(), token, u.id]);
-  const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
+  return { name: "better-auth.session_token", value: encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`) };
+}
+async function callsOf(pool, username) {
+  const base = process.env.BASE || "http://localhost:3000";
+  const it = await sessionOf(pool, username);
+  const cookie = `${it.name}=${it.value}`;
   return {
     async call(method, url, body) {
       const r = await fetch(base + url, { method, headers: { cookie, origin: base, ...(body === undefined ? {} : { "content-type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -268,7 +272,7 @@ async function down(pool) {
   await world.down(pool);
 }
 
-module.exports = { up, bell, changes, solo, down, FILE, DIR };
+module.exports = { up, bell, changes, solo, down, sessionOf, callsOf, FILE, DIR };
 
 if (require.main === module) {
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("look-couch-world runs against a local database only");
