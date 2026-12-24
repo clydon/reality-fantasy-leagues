@@ -7,5 +7,7 @@ export function byWords(how: string | null): string | null {
   return by.replace(/^the /, "in the ") || null;
 }
 
-/** The two on one line: "Riley won by 6 points", "Riley won · last one standing". */
-export const wonLine = (said: string, by: string | null) => (!by ? said : /^(by|with|in) /.test(by) ? `${said} ${by}` : `${said} · ${by}`);
+/** Whether it runs on from what's before it ("by 6 points"), where the rest need a pause ("last one standing"). */
+export const joins = (by: string) => /^(by|with|in) /.test(by);
+/** The two on one line: "Riley won by 6 points", "Riley won, last one standing". */
+export const wonLine = (said: string, by: string | null) => (!by ? said : `${said}${joins(by) ? " " : ", "}${by}`);

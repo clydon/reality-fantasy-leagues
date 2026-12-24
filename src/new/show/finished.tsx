@@ -18,7 +18,7 @@ import { first } from "./moves";
 import { useMe } from "../session";
 import { PlaceChip } from "../ui/place-chip";
 import { ArtField } from "./tonight/parts";
-import { byWords, wonLine } from "./finished-words";
+import { byWords, joins, wonLine } from "./finished-words";
 import { nextAfter, onAgain, resultWords, tally, WinnerFaces } from "./whats-on";
 
 // Finished games (docs/design-round/looks-show.md, 8): a season's games as something won, a page pushed over the Games tab. How many you
@@ -168,13 +168,18 @@ function WonCard({ a, show, again }: { a: ArchivedGame; show: ShowData; again: A
           <WinnerFaces a={a} size={one ? 72 : a.nobody ? 56 : 44} />
         </span>
         <span className="min-w-0 flex-1">
-          <small className="type-small block text-muted-foreground">{[a.name, span].filter(Boolean).join(" · ")}</small>
-          <b className="type-section mt-1 block [overflow-wrap:anywhere] [text-wrap:balance]">{said}</b>
-          {by && (
-            <span data-won-by className="type-row mt-1 block">
-              {by}
-            </span>
-          )}
+          {/* One sentence, its news first: "Riley won" "Charter League by 6 points". */}
+          <b className="type-section block [overflow-wrap:anywhere] [text-wrap:balance]">{said}</b>
+          <span className="type-row mt-1.5 block text-pretty font-normal">
+            {a.name}
+            {by && (
+              <span data-won-by={by}>
+                {joins(by) ? " " : ", "}
+                {by}
+              </span>
+            )}
+          </span>
+          {span && <small className="type-small block text-muted-foreground">{span}</small>}
         </span>
       </div>
       {(a.you || again) && (
@@ -318,7 +323,12 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
           <>
             {t && t.played > 0 && t.people.length > 0 && (
               <section data-record={t.firsts} className="pt-4">
-                {t.played > 1 && <Winners me={{ id: me?.id ?? "", name: "You" }} wins={t.firsts} people={t.people} />}
+                {t.played > 1 && (
+                  <>
+                    <h2 className="type-label px-4 pb-4 text-muted-foreground">Games won</h2>
+                    <Winners me={{ id: me?.id ?? "", name: "You" }} wins={t.firsts} people={t.people} />
+                  </>
+                )}
                 <Against people={t.people} />
               </section>
             )}

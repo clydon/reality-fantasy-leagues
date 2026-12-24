@@ -21,6 +21,6 @@ test("by how much, never saying won twice", () => {
 
 test("on one line", () => {
   assert.equal(wonLine("Riley won", "by 6 points"), "Riley won by 6 points");
-  assert.equal(wonLine("You won", "last one standing"), "You won · last one standing");
+  assert.equal(wonLine("You won", "last one standing"), "You won, last one standing");
   assert.equal(wonLine("All 4 tied", null), "All 4 tied");
 });

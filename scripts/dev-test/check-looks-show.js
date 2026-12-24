@@ -262,7 +262,7 @@ const go = async (page, url, ready) => {
         check(/^You won \d of \d$/i.test((await page.locator("[data-archive-lead]").innerText()).trim()), "finished games: how many you won, first", await page.locator("[data-archive-lead]").innerText());
         const cards = await first(page, "[data-archive] [data-result-row]");
         check(cards.whole >= 1, "first screen: a game, who won it and by how much", cards);
-        const by = await page.locator("[data-won-by]").allInnerTexts();
+        const by = await page.locator("[data-won-by]").evaluateAll((els) => els.map((e) => e.dataset.wonBy));
         check(by.length > 0 && by.every((x) => /^(by|with|in|reached|last)/.test(x)), "by how much, on the cards", by);
         check((await page.locator("[data-archive-again]").count()) >= 1, "and Run it back");
         await whole(page, "finished games", "[role=dialog]:has([data-archive])");
