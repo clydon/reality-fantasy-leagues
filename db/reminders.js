@@ -280,10 +280,11 @@ async function runReminders(pool, opts = {}) {
       console.error(`[reminders] league ${league.id}:`, e.message);
     }
   }
+  // Never in the way of the lineups and picks gathered above: whatever goes wrong here, those go out, and the log says what was left out.
   try {
     await remindSheets(pool, leagues, airing, now, opts, queue);
   } catch (e) {
-    console.error("[reminders] sheets:", e.message);
+    leftOut(`nobody was reminded about questions, bets, trivia or calls this hour (lineups and picks still were): ${e.message}`);
   }
   sent += await sendQueued(pool, queue, now, opts);
   // A season that's ended since (its finale's results final in the morning) still gets its noon push: airing, or completed with
@@ -470,8 +471,8 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
  * the same push as a lineup or a pick, by the app's own reading of them (db/sheet-dues.js). Only for the episode about to air, and only what
  * closes with it: a sport's picks lock game by game, and somebody behind has an episode to watch before there's anything to answer.
  */
+const leftOut = (what) => console.error(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}[reminders] ${what}`);
 async function remindSheets(pool, leagues, seasons, now, opts, queue) {
-  const read = opts.sheetDues || SheetDues.sheetDues;
   const due = [];
   for (const league of leagues) {
     const st = league.state;
@@ -484,10 +485,13 @@ async function remindSheets(pool, leagues, seasons, now, opts, queue) {
     if (win) due.push({ league, season, episode: ep.number, airAt, win });
   }
   if (!due.length) return;
+  // The app's own code, loaded only now. If it won't load here nobody's sheet can be read: said once, by the caller.
+  const read = opts.sheetDues || SheetDues.reader();
   const { rows: seats } = await pool.query("SELECT league_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id IS NOT NULL AND player_id IS NOT NULL", [due.map((d) => d.league.id)]);
   for (const userId of new Set(seats.map((s) => s.user_id))) {
     const mine = due.filter((d) => seats.some((s) => s.user_id === userId && s.league_id === d.league.id));
-    const items = await read(userId, mine.map((d) => ({ leagueId: d.league.id, name: d.league.name, seasonId: d.season.id })), new Map(mine.map((d) => [d.league.id, d.league.state])), now);
+    // One person's that can't be read costs nobody else theirs; nothing's written down for them, so the next hour tries again.
+    const items = await Promise.resolve(read(userId, mine.map((d) => ({ leagueId: d.league.id, name: d.league.name, seasonId: d.season.id })), new Map(mine.map((d) => [d.league.id, d.league.state])), now)).catch((e) => (leftOut(`${userId}'s questions and calls couldn't be read: ${e.message}`), []));
     for (const it of items) {
       const d = mine.find((x) => x.league.id === it.leagueId);
       if (!d || it.late || it.nextLock || (it.episode != null && it.episode !== d.episode)) continue;

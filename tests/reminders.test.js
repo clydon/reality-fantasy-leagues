@@ -173,3 +173,43 @@ test("questions, bets and calls go out in the same push as a lineup; not a later
   const alone = await run([it({ episode: 3 }), it({ late: true }), it({ nextLock: true }), it({ deadline: new Date(EP2_AIRS.getTime() + 7 * 24 * HOUR).toISOString() })]);
   assert.equal(alone, "");
 });
+
+test("the app's code not loading in the hourly job, or one person's read failing, never costs a lineup its reminder, and the log says so", async () => {
+  const SheetDues = require("../db/sheet-dues.js");
+  const now = new Date(EP2_AIRS.getTime() - 20 * HOUR);
+  const [lineup, calls] = [league(), league()];
+  calls.settings.leagueTypeId = "weekly-calls";
+  // Two games: a lineup short of a starter, and Weekly Calls.
+  const both = () => {
+    const p = fakePool(lineup, { league_id: "L2" });
+    const query = p.query.bind(p);
+    p.query = async (sql, params) => (sql.includes("FROM leagues") ? { rows: [{ id: "L1", name: "Lineup League", state: structuredClone(lineup) }, { id: "L2", name: "Weekly Calls", state: structuredClone(calls) }] } : query(sql, params));
+    return p;
+  };
+  const run = async (opts) => {
+    const out = [], err = [];
+    const [log, error] = [console.log, console.error];
+    console.log = (l) => out.push(l);
+    console.error = (...l) => err.push(l.join(" "));
+    try {
+      await runReminders(both(), { now, dry: true, ...opts });
+    } finally {
+      Object.assign(console, { log, error });
+    }
+    return { out: out.join(" | "), err: err.join(" | ") };
+  };
+  const was = SheetDues.reader;
+  SheetDues.reader = () => {
+    throw new Error("Cannot find module 'jiti'");
+  };
+  try {
+    const { out, err } = await run({});
+    assert.match(out, /Set your lineup by 8 PM tonight/);
+    assert.match(err, /nobody was reminded about questions, bets, trivia or calls this hour \(lineups and picks still were\): Cannot find module 'jiti'/);
+  } finally {
+    SheetDues.reader = was;
+  }
+  const one = await run({ sheetDues: async () => Promise.reject(new Error("no such column")) });
+  assert.match(one.out, /Set your lineup by 8 PM tonight/);
+  assert.match(one.err, /u1's questions and calls couldn't be read: no such column/);
+});
