@@ -95,6 +95,12 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     const who = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order LIMIT 1", [season.id]))[0].name;
     for (const m of marks) {
       await q("UPDATE show_follows SET seen_through = $2, updated_at = now() WHERE user_id = 'zt_back' AND season_id = $1", [season.id, m]);
+      // The mark's moved under the phone here, so what it kept of the last one goes (a person moving it asks again by itself).
+      await page.evaluate(async () => {
+        localStorage.clear();
+        for (const d of (await indexedDB.databases?.()) ?? []) indexedDB.deleteDatabase(d.name);
+        for (const k of (await caches?.keys?.()) ?? []) await caches.delete(k);
+      }).catch(() => undefined);
       const at = String(m).padStart(2, "0");
       const to = {
         tonight: `/show/${season.id}/tonight`,

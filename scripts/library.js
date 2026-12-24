@@ -357,6 +357,10 @@ const commands = {
       for (const d of r.differs) console.log(`  ≠ ${d.line}`);
     }
     for (const u of f.unknown) console.log(`  ? ${u}`);
+    // Everybody leaves once or is there at the end, and somebody wins: what no reader notices.
+    const itself = require("./season-whole.js").heldAgainstItself(f);
+    out.push(...itself.wrong);
+    warn.push(...itself.odd);
     for (const w of warn) console.log(`  ~ ${w}`);
     for (const p of out) console.log(`  ! ${p}`);
     console.log(out.length ? `${name} can't go in yet` : `${name} can go in (${Math.round(fs.statSync(fileOf(name)).size / 1024)} KB)`);

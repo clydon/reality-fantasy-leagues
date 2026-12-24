@@ -195,8 +195,14 @@ function nightsOf(pages, listing) {
     const [low, high] = [Math.max(0, ...[...to].filter(([n]) => n < t.n).map(([, x]) => x)), Math.min(Infinity, ...[...to].filter(([n]) => n > t.n).map(([, x]) => x))];
     take(t, eps.find((e) => !taken.has(e.number) && e.number > low && e.number < high && e.airdate === t.date && !/reunion/i.test(e.name || '')) || eps.find((e) => !taken.has(e.number) && e.number > low && e.number < high && !/reunion/i.test(e.name || '')));
   }
-  const last = Math.max(0, ...to.values());
   const was = new Map([...to].map(([n, x]) => [x, n]));
+  // Two of theirs the listing has as one night: what happened in both is that night's.
+  for (const t of theirs)
+    if (!to.has(t.n)) {
+      const at = eps.find((e) => taken.has(e.number) && e.airdate === t.date) || eps.filter((e) => taken.has(e.number) && e.airdate <= t.date).pop();
+      if (at) to.set(t.n, at.number);
+    }
+  const last = Math.max(0, ...to.values());
   return { to, theirs, nights: eps.map((e) => ({ n: e.number, was: was.get(e.number) ?? null, kind: was.has(e.number) ? (/reunion/i.test(e.name || '') ? 'reunion' : 'played') : e.number > last ? 'reunion' : 'recap' })) };
 }
 
