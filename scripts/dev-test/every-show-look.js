@@ -141,6 +141,8 @@ const PAGES = {
             await page.setViewportSize({ width: W, height: Math.min(Math.max(h, H), 7000) });
             await page.waitForTimeout(450);
             await page.screenshot({ path: `${file}.png` });
+            // Where each heading of it stands in the picture, for a crop of one part (a story's).
+            fs.writeFileSync(`${file}.json`, JSON.stringify(await page.evaluate(() => [...document.querySelectorAll("h1, h2, h3, [data-at-the-end], [data-pairs], [data-leader], [data-stat], [data-how] b.type-caption")].map((el) => [el.innerText.trim().replace(/\s+/g, " ").slice(0, 50), Math.round(el.getBoundingClientRect().top * devicePixelRatio)]).filter(([t]) => t))));
           }
           console.log(`${key} ${who} ${name}: ${((Date.now() - t) / 1000).toFixed(1)} s${over.length ? ` OVERLAP ${JSON.stringify(over.slice(0, 3))}` : ""}${errors.length ? ` ERRORS ${errors.slice(0, 2).join(" | ").slice(0, 300)}` : ""}`);
         } catch (e) {

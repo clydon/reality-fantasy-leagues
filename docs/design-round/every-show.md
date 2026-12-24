@@ -94,8 +94,15 @@ Each is optional, and a rulebook without it reads as it did. Our bot's question 
 | R4 | A stage that begins is told before what depends on it: its name, one line, then who's with whom. A row on Tonight, never a second headline. |
 | R5 | What somebody was, and who they're with, is said after their name, smaller, in no colour, and never before the mark it's known by. |
 
+A place is a result to record and to draw, never one offered for points, a call or a goal (`momentsFor(blocks, { places: true })` is how it's asked for).
+
 ## Held by
 
-`tests/`: finish, part-rules, part-words, stage-line, pairs, moment-names, rulebook-stages, tonight-a2-words, tonight-moments, every-stat, episode-moments,
-cast-stats, face-card. All 57 rulebooks on a copy of the site compile to the same moments, points and results as before (a race's questions to our bot say
-"this episode" for "this leg").
+- `scripts/dev-test/check-every-show.js`: eleven made-up or finished seasons, read through the server at every episode of each by somebody who only watches:
+  nothing from ahead, a role only once it's told, who won crowned and nobody else, no half of a name on a box, a stage's slide on its night and no other.
+  6,178 things held; the code before fails 66 of them on five shows.
+- `scripts/dev-test/check-desk-stages.js`: the six fields on the desk, on a phone.
+- `tests/`: finish, part-rules, part-words, stage-line, pairs, moment-names, rulebook-stages, tonight-a2-words, tonight-moments, every-stat,
+  episode-moments, cast-stats, face-card, game-week.
+- `golden.js` on Survivor 49 and 50 and The Challenge 41: 74 games, 9,712 reads, every one the same. All 57 rulebooks on a copy of the site compile to the
+  same moments, points and results as before (a race's questions to our bot say "this episode" for "this leg").
