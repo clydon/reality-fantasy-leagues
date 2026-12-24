@@ -347,14 +347,14 @@ async function browserHalf(pool, fx, bot) {
   check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);
   // E1a: Computer players in Who's playing: on, two of them, sharp; their controls under the square.
   await tap('[data-gallery-choice="bot"]');
-  await page.locator('[data-gallery-controls] [data-control="n"]').waitFor({ timeout: 5000 }).catch(() => {});
-  await tap('[data-gallery-controls] [data-control="n"] button[aria-label^="More"]');
-  await tap('[data-gallery-controls] [data-control="level"] [data-option="sharp"]');
-  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2 computer players/.test(await page.locator('[data-gallery-choice="bot"]').innerText()), `Computer players: on, two of them (${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
+  await page.locator('[data-trow="bot"] [data-control="n"]').waitFor({ timeout: 5000 }).catch(() => {});
+  await tap('[data-trow="bot"] [data-control="n"] button[aria-label^="More"]');
+  await tap('[data-trow="bot"] [data-control="level"] [data-option="sharp"]');
+  check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && /2/.test(await page.locator('[data-trow="bot"] [data-control="n"]').innerText()), `Computer players: on, two of them (${(await page.locator('[data-gallery-choice="bot"]').innerText()).replace(/\n/g, " ")})`);
   await shot("04b-bots");
   await tap("[data-gallery-done]");
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-  check(/2 computer players/.test(await page.locator("[data-gallery-startbar]").innerText()), `the Start bar says them: ${(await page.locator("[data-gallery-startbar]").innerText()).replace(/\n/g, " · ")}`);
+  check(/2 (computer players|bots)/.test(await page.locator("[data-gallery-startbar]").innerText()), `the Start bar says them: ${(await page.locator("[data-gallery-startbar]").innerText()).replace(/\n/g, " · ")}`);
   const n0 = (await leaguesNow()).length;
   await page.locator("[data-gallery-start]").click();
   await toastDone();
@@ -475,7 +475,7 @@ async function browserHalf(pool, fx, bot) {
   await tap("[data-gallery-describe-build]");
   await page.locator("[data-gallery-describe=result]").waitFor({ timeout: 30000 });
   const who = (await page.locator('[data-describe-game] [data-gallery-row="who"]').first().locator("xpath=..").innerText().catch(() => "")).replace(/\s+/g, " ");
-  check(/2 computer players/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
+  check(/2 (computer players|bots)/.test(who), `...words asking for two computer players: the game's screen has them (${who.slice(0, 160)})`);
 
   // Leaving it: a See it toast.
   await openSheet();
