@@ -96,6 +96,10 @@ async function up(pool) {
   for (const [who, id] of Object.entries(w.users)) await q('UPDATE "user" SET name = $2 WHERE id = $1', [id, cap(who)]);
   await q("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'member') ON CONFLICT DO NOTHING", [w.couchId, w.users.casey]);
   await q("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3, following = true", [w.users.casey, w.seasonId, EP]);
+  // The real season's rulebook, where this database has it: its names for things are what make a win a win on the page.
+  const cols = (await q("SELECT column_name AS c FROM information_schema.columns WHERE table_name = 'rulebooks' AND column_name NOT IN ('id', 'season_id') AND is_generated = 'NEVER'")).map((r) => `"${r.c}"`).join(", ");
+  await q(`INSERT INTO rulebooks (season_id, ${cols}) SELECT $1, ${cols} FROM rulebooks r WHERE r.season_id = (SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = 'survivor' AND ss.season_number = 51)
+             AND NOT EXISTS (SELECT 1 FROM rulebooks x WHERE x.season_id = $1)`, [w.seasonId]);
   await q("DELETE FROM chat_messages WHERE season_id = $1 OR league_id = ANY($2::uuid[])", [w.seasonId, Object.values(w.leagues)]);
   return w;
 }

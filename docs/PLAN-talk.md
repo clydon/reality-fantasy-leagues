@@ -143,7 +143,7 @@ What was built, and decided:
 - **What's said from it is in the show's Chat too,** by its date, till slice 4, and tells the couch as Chat does.
 - **One you haven't seen** says "Riley and Casey talked about Episode 11. It's here when you've seen it", or nothing.
 - **Tonight's "Episode N on the couch" is one card:** two lines with who and how far in, whose moment it was, the GIFs, and the way in. It hasn't the drawing's picture along its top: Last time's card is right over it, with the same one.
-- **On your own** the page keeps what you noted, and the box says "Note something about Episode N".
+- **On your own** the page keeps what you noted, and the box says "Note on Episode N".
 - A sport keeps its page and its Discuss. The night a castaway's story opens over itself (game-sheets.tsx) has no talk on it.
 - To look at it: `scripts/dev-test/talk-night.js` (a made-up couch on Survivor 51's Episode 11: few, busy, plain, empty; its pictures, and its check).
 
