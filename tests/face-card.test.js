@@ -121,7 +121,7 @@ test("a player's card: weeks for episodes, a bye said, a held score never", () =
   const c = nfl();
   assert.deepEqual(c.counts[0].nights.map((n) => n.state), ["in", "off", "in"]);
   assert.equal(c.counts[0].nights[0].title, "Week 1 at MIN");
-  assert.match(c.about[1], /1st in the league in rushing yards/);
+  assert.deepEqual(c.best, { label: "Rushing yards", number: "300", say: "1st in the league" });
   const held = nfl({ held: true }).counts[0].nights.at(-1);
   assert.equal(held.state, "held");
   assert.deepEqual([held.top, held.total, held.moments], [null, null, []]);
@@ -141,4 +141,15 @@ test("a game with nobody in it isn't on the card: questions, or a team game befo
   assert.equal(hasPeople(game([0, 0, 0, 0])), true);
   assert.equal(hasPeople(game([0, 0, 0, 0], { table: nobody })), false);
   assert.equal(hasPeople(game([0, 0, 0, 0], { table: nobody, plays: { kind: "pick", rows: {} } })), true, "a pool before its first pick: nobody's picked them yet");
+});
+
+test("the best fact about somebody leads, only where there is one; where they're from is in their story", () => {
+  const won = (n) => Array.from({ length: n }, (_, i) => [i + 1, "won", 2, 1]);
+  const c = card({ did: { "Ann Moss": won(3), "Bo Lund": won(1) } }, "Ann Moss");
+  assert.deepEqual(c.best, { label: "Won the challenge", number: "3", say: "Most of anyone" });
+  assert.equal(c.story.about[0], "30, Baker, Leeds.");
+  assert.equal(card({ did: { "Ann Moss": won(3), "Bo Lund": won(1) } }, "Bo Lund").best, null);
+  assert.equal(card({ did: { "Ann Moss": won(2), "Bo Lund": won(2), "Cy Kim": won(1) } }, "Bo Lund").best.say, "Tied for the most");
+  assert.equal(card({ did: { "Ann Moss": won(1), "Bo Lund": won(1) } }, "Bo Lund").best, null, "once, like somebody else: no news");
+  assert.equal(card({ did: { "Ann Moss": [[1, "against", -1, 4]] } }, "Ann Moss").best, null, "never something bad");
 });

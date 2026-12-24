@@ -201,6 +201,15 @@ function Body({ card, from, lead, acts, more, box, jump, onAt }: { card: FaceCar
   if (first) order.sort((a, b) => Number(b === first) - Number(a === first));
   return (
     <div ref={box} data-face-card={card.id} className="pb-1">
+      {card.best && (
+        <div data-best className="flex items-center gap-4 pb-2 pt-3.5">
+          <span className="min-w-0 flex-1">
+            <b className="type-head block text-balance leading-tight">{card.best.label}</b>
+            <span className="type-small block text-muted-foreground">{card.best.say}</span>
+          </span>
+          <b className="type-num flex-none text-headline leading-none">{card.best.number}</b>
+        </div>
+      )}
       {card.about.length > 0 && <p className="pb-2 pt-3.5 text-body-small leading-snug text-muted-foreground" data-about>{card.about.join(" ")}</p>}
       {order.map((id) => parts[id])}
       {acts.onCompare && (

@@ -92,7 +92,9 @@ export interface FaceCard {
   /** Their group, their job on the boat, their position and team. */
   sub: string | null;
   standing: { word: string; tone: Tone };
-  /** Two sentences at most: who they are, and the thing they've done most. */
+  /** The best fact about them, where there is one: what they've done most of anyone. */
+  best: { label: string; number: string; say: string } | null;
+  /** What else is said before the parts: something they're holding, or what this list knows of them that matters here. */
   about: string[];
   /** Your games on it, in the order they always have; null for somebody in none. */
   games: GameRow[] | null;
@@ -242,19 +244,18 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
             ? { word: `Back in since ${words.episode} ${back.back}`, tone: "in" }
             : { word: noExits ? (job ?? "") : d.through ? `Still in${now ? `, ${now}` : ""}` : `Starts ${words.episode} 1`, tone: "in" };
 
-  // Who they are, then the thing they've done most of anyone (else the most of what they've done).
+  // The thing they've done most of anyone, where there is one.
   const mine = (s: Stat) => rank.get(s.key)?.find((r) => r.name === c.name);
   const known = book.all.filter((s) => mine(s) && !s.secret && s.unit !== "faces" && !s.key.startsWith("points:") && !["waysOut", "finale"].includes(book.parts.find((p) => p.stats.includes(s))?.id ?? ""));
   const top = known.filter((s) => leads(s, rank.get(s.key)!, c.name) && !s.bad).sort((a, b) => rank.get(a.key)!.filter((r) => r.v === mine(a)!.v).length - rank.get(b.key)!.filter((r) => r.v === mine(b)!.v).length || mine(b)!.v - mine(a)!.v)[0];
-  const most = top ?? known.filter((s) => !s.bad).sort((a, b) => mine(b)!.v - mine(a)!.v)[0];
   const level = top ? rank.get(top.key)!.filter((r) => r.v === mine(top)!.v).length : 0;
+  const times = top ? numberOf(top, mine(top)!) : "";
+  // Three on the same or fewer, and more than once.
+  const best = top && level <= 3 && times !== "1" ? { label: cap(shortly(top.label)), number: times, say: level > 1 ? "Tied for the most" : "Most of anyone" } : null;
+  // What they've got on them (an idol) is said once, as it stands.
+  const about = c.holds?.length ? [`${cap(c.holds[0].split(" · ")[0])}.`] : [];
   const home = c.bio?.hometown?.split(";")[0];
-  const about = [
-    [c.bio?.age, c.bio?.occupation, home].filter(Boolean).join(", ") || (c.bio?.line ?? "").replace(/\.$/, ""),
-    c.holds?.length ? c.holds[0].split(" · ")[0] : most ? `${shortly(most.label)}${numberOf(most, mine(most)!) === "1" && !/^(Nights|Votes|Times|Points|Days)/.test(most.label) ? "" : `: ${numberOf(most, mine(most)!)}`}${level === 1 ? ", the most of anyone" : level <= 3 && level > 1 ? ", tied for the most" : ""}` : "",
-  ]
-    .filter(Boolean)
-    .map((x) => `${cap(x)}.`);
+  const whoTheyAre = [c.bio?.age, c.bio?.occupation, home].filter(Boolean).join(", ") || (c.bio?.line ?? "").replace(/\.$/, "");
 
   // Each night: what happened, in the show's bands, with its points in one of your games.
   const came = (n: number) => (places?.of[n - 1] ? `${nth(places.of[n - 1]!)} of ${places.field[n - 1]}` : null);
@@ -362,6 +363,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     colour: d.groups.find((g) => g.name === c.group)?.colour ?? null,
     sub: [c.group, ...(noExits ? traits.slice(1) : [c.position, ...traits]), c.finish || c.out === null ? null : c.place ? `${nth(c.place)} of ${d.cast.length}`.replace(/ /g, "\u00a0") : null].filter(Boolean).join(" · ") || null,
     standing,
+    best,
     about,
     games: games.length ? games.filter((g) => g.cast.some((x) => same(x.name, name))).map((g) => gameRow(g, name, ep)).map((g) => (d.through ? g : { ...g, points: null, place: null })) : null,
     nightsTitle: `${words.episode} by ${words.episode.toLowerCase()}`,
@@ -372,7 +374,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     story: {
       title: "Everything that happened",
       said: been ? `${been} ${(been === 1 ? words.episode : `${words.episode}s`).toLowerCase()}` : "Not started",
-      about: [c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...(c.holds ?? [])].filter(Boolean),
+      about: [whoTheyAre ? `${cap(whoTheyAre)}.` : "", c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...(c.holds ?? [])].filter(Boolean),
       nights: nights
         .filter((n) => n.state !== "gone")
         .map((n) => ({ n: n.n, title: n.title, words: n.state === "off" ? (n.why ?? "") : n.moments.map((m) => `${m.label}${m.times > 1 ? ` ×${m.times}` : ""}`).join(", ") || "Nothing recorded" }))

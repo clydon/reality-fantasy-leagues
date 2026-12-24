@@ -102,6 +102,7 @@ The Amazing Race 39 (Leg 6), Below Deck 13 and The Challenge 42 (Episode 4 each)
 - "In your games" is the reader's own games. The old sheet listed games on the couch they aren't in, with nothing of theirs to say.
 - A row that's one button (a lineup, a backup, a swap) has the i on its small face: `<Peek at="left-0 size-11">`.
 - No i: where somebody says who did something (scoring a night, fixing a moment), a call with seconds on it, a trivia answer, a pair or a tribe, the runner's own tools, somebody's first pick from an invite. The list and the reasons are in the test.
+- **The best fact about somebody leads** (the main session, looking at the story): "Received praise from a charter guest, most of anyone" and its number, on a line of its own, only where three or fewer share it and it happened more than once; a player's, top ten in the league. Where they're from and what they do is first in their story.
 - Once a season's games are all over, the card shows those; while any is on, only the ones that are. A game with nobody in it (questions, a team game before its draft) isn't listed.
 - A player's totals count what his league's list only ranks by the game: yards, points a night.
 - A page opened from over the card takes the card with it (`ui/sheet-history.ts`: a navigation shuts every sheet that was up).

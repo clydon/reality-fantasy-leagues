@@ -101,7 +101,7 @@ async function build({ tryIt = false } = {}) {
     "development"
   );
   const globals = path.join(root, "src", "app", "globals.css");
-  const css = (await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css")}\n${""}`, { from: globals, to: path.join(out, "lab.css") })).css;
+  const css = (await postcss([tailwind()]).process(`${read("src/app/globals.css")}\n${read("src/app/(new)/new.css").replaceAll("../../new/", "../new/")}\n${""}`, { from: globals, to: path.join(out, "lab.css") })).css;
   fs.writeFileSync(path.join(out, "lab.css"), css);
   fs.writeFileSync(
     path.join(out, "index.html"),
