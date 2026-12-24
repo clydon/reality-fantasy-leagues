@@ -1,5 +1,5 @@
 import { lookAgain } from "@/lib/game/said";
-import { beenBy, cameIn, closedOn, lateWords, older, SEND_MS, tapOf, type Been } from "@/lib/sports/late";
+import { beenBy, cameIn, closedOn, lateWords, older, tapOf, type Been } from "@/lib/sports/late";
 import { clockOf } from "./watch-sessions";
 import {
   anchorOf,
@@ -142,12 +142,14 @@ async function castAt(seasonId: string, n: number): Promise<{ people: string[]; 
   return { people: [...at.keys()].sort(), groups: [...new Set([...at.values()].filter((g): g is string => !!g))].sort() };
 }
 
-/** Where this person is on episode n: seen it (their mark), or started watching it (a watch along joined, or seen), and how far their clock's
- *  been on it. */
-async function progress(userId: string, seasonId: string, n: number): Promise<{ seen: boolean; started: boolean; been: Been[] }> {
-  if ((await seenThrough(userId, seasonId)) >= n) return { seen: true, started: true, been: [] };
-  const kept = await clockOf(userId, seasonId, n);
-  return { seen: false, started: !!kept, been: kept?.clock.been ?? [] };
+/** Where this person is on episode n: seen it (their mark), or started watching it (a watch along joined, or seen). */
+async function progress(userId: string, seasonId: string, n: number): Promise<{ seen: boolean; started: boolean }> {
+  if ((await seenThrough(userId, seasonId)) >= n) return { seen: true, started: true };
+  const { rows } = await pool.query(
+    `SELECT 1 FROM watch_session_people p JOIN watch_sessions s ON s.id = p.session_id WHERE p.user_id = $1 AND s.season_id = $2 AND s.episode = $3 LIMIT 1`,
+    [userId, seasonId, n]
+  );
+  return { seen: false, started: rows.length > 0 };
 }
 
 /**
@@ -354,9 +356,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
     const reached = d.answer != null && (where.seen || (d.atMs != null && at != null && at >= d.atMs));
     const raw = openFor(call, point);
     if ((!mine && raw === "notYet") || !mayHear(call, { mine, seen: where.seen, atMs: at })) continue;
-    // Closed to you once your clock's been past it, wherever you've set it since: an answer would be refused (actOnCall).
-    const past = at === null ? null : beenBy(where.been, closesAtMs(call));
-    const openness: Openness = raw === "open" && (reached || (past !== null && now.getTime() - past > SEND_MS)) ? "closed" : raw;
+    const openness: Openness = raw === "open" && reached ? "closed" : raw;
     if (reached) decided.push({ id: r.id, decision: d });
     views.push({
       id: r.id,
@@ -540,7 +540,7 @@ export interface CallBody {
   at?: unknown;
   /** When the thumb came down, by the server's clock carried on (src/lib/outbox.ts). */
   tapped?: unknown;
-  /** Your clock was stopped there (paused, an ad break): the server may not have heard of it, with no signal. */
+  /** It hadn't closed where you were, and the server can't have heard: your clock had stopped (paused, an ad break) or been set, with no signal. */
   stopped?: unknown;
   before?: unknown;
   said?: unknown;
@@ -548,6 +548,26 @@ export interface CallBody {
   carry?: unknown;
   uncarry?: unknown;
   letGo?: unknown;
+}
+
+/** When a call's outcome had been shown to somebody whose clock has been further than it is now: scored or said by the time they were there, at a
+ *  moment they'd got to. Null when it hadn't: they know nothing of it, and it's theirs to answer. */
+async function shownBy(row: CallRow, been: readonly Been[], seasonId: string, n: number, couch: string | null, me: string): Promise<number | null> {
+  const call = asCall(row);
+  const [results, { rows: said }, end] = await Promise.all([
+    resultsFor(seasonId, n, couch, me),
+    pool.query<{ user_id: string; answer: string; at_ms: number; confirmed_at: Date }>("SELECT * FROM show_call_said WHERE call_id = $1", [row.id]),
+    endOf(seasonId, n),
+  ]);
+  const says = said.map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms }));
+  let first: number | null = null;
+  for (const b of been) {
+    const byThen = <T extends { confirmedAt: number }>(xs: T[]) => xs.filter((x) => x.confirmedAt <= b.at);
+    const d = decisionOf(call, results.map((r) => ({ ...r, taps: byThen(r.taps) })), null, byThen(says), false, decideAt(end, b.to, false));
+    const at = d.answer != null && d.atMs != null ? beenBy([b], d.atMs) : null;
+    if (at != null) first = Math.min(first ?? Infinity, at);
+  }
+  return first;
 }
 
 /** Your call on it (or `answer: null` to take it back), the couch's say on its own question, or its maker ending it. */
@@ -585,22 +605,25 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   const before = body.before === true;
   const at = before ? null : Math.min(msParam(body.at, "at"), aired);
   const begun = before ? (await progress(user.id, seasonId, n)).started : true;
-  const { rows: was } = await pool.query<{ answer: string; at_ms: number | null; answered_at: Date; taken_back_at: Date | null }>("SELECT answer, at_ms, answered_at, taken_back_at FROM show_call_answers WHERE call_id = $1 AND who = $2", [callId, user.id]);
-  const had = was[0] ?? null;
+  const mineOn = async (db: { query: typeof pool.query }) => (await db.query<{ answer: string; at_ms: number | null; answered_at: Date; taken_back_at: Date | null }>("SELECT answer, at_ms, answered_at, taken_back_at FROM show_call_answers WHERE call_id = $1 AND who = $2", [callId, user.id])).rows[0] ?? null;
+  const newer = (x: Awaited<ReturnType<typeof mineOn>>) => at != null && !!x && older(tapped, msOf(x.taken_back_at ?? x.answered_at));
+  const had = await mineOn(pool);
   // Said again, its first answer lost on the way (docs/PLAN-lost-signal.md): it's in already, whatever's happened to the call since. Or a newer one
   // of theirs is, from another phone.
   if (at != null) {
     const again = body.answer === null ? !had || had.taken_back_at != null : !!had && had.taken_back_at == null && had.answer === words(body.answer, 80) && Math.abs(Number(had.at_ms) - at) <= AHEAD_SLACK_MS;
-    if (again || (had && older(tapped, msOf(had.taken_back_at ?? had.answered_at)))) return { ok: true };
+    if (again || newer(had)) return { ok: true };
   }
   // Said late (docs/PLAN-lost-signal.md): their word for where they were counts for five minutes after the call closed on their own clock, if
-  // nothing of theirs was heard from as it did; and one that had closed to them stays closed, wherever they've set it since. Watching
+  // nothing of theirs was heard from as it did; and one they'd been shown the outcome of stays closed, wherever they've set it since. Watching
   // privately, or on no couch, there's nobody it could matter to.
   const kept = at != null && couch && row.couch_id ? await clockOf(user.id, seasonId, n) : undefined;
+  const further = kept && kept.clock.at < closesAtMs(call) ? kept.clock.been.filter((b) => b.to > kept.clock.at) : [];
+  const shown = further.length ? await shownBy(row, further, seasonId, n, couch, user.id) : null;
   /** How it comes in, with this many of theirs late tonight already. */
   const came = (lates: number) => {
     if (kept === undefined) return "open" as const;
-    const c = cameIn({ closed: closedOn(kept?.clock ?? null, closesAtMs(call)), tapped, heard: kept?.heard ?? 0, now: now.getTime(), lates, stopped: body.stopped === true });
+    const c = cameIn({ closed: closedOn(kept?.clock ?? null, closesAtMs(call), shown), tapped, heard: kept?.heard ?? 0, now: now.getTime(), lates, stopped: body.stopped === true });
     if (c !== "open" && c !== "late") throw new HttpError(409, lateWords(c));
     return c;
   };
@@ -623,6 +646,8 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`late:${user.id}:${seasonId}:${n}`]);
     const { rows: lates } = await db.query("SELECT count(*)::int AS n FROM show_call_answers a JOIN show_calls c ON c.id = a.call_id WHERE a.user_id = $1 AND c.season_id = $2 AND c.episode = $3 AND a.late_at IS NOT NULL AND a.call_id <> $4", [user.id, seasonId, n, callId]);
     const late = came(lates[0].n) === "late";
+    // (Looked at again: the other phone's may have come in since.)
+    if (newer(await mineOn(db))) return;
     // When it was given, so the newer of two from two phones is known.
     const when = tapped ?? now.getTime();
     if (answer === null) await db.query("UPDATE show_call_answers SET taken_back_at = to_timestamp($3::float8 / 1000) WHERE call_id = $1 AND who = $2", [callId, user.id, when]);

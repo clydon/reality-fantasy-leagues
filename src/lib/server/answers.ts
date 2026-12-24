@@ -1103,7 +1103,7 @@ async function episodeWord(seasonId: string): Promise<string> {
  *  of theirs has had the game live since the part began (BACKLOG 726: from somebody live on a laptop, a call long closed isn't taken on their
  *  word). Live, or with no clock of their own kept on the game, the part's shut by when its first play had reached this server, and by
  *  whether they'd been told, or had no signal (lib/sports/late.ts). */
-async function partMoment(userId: string, seasonId: string, leagueId: string, state: LeagueState, body: { at?: unknown; live?: unknown; tapped?: unknown }, now: Date): Promise<{ at: Date; late: boolean }> {
+async function partMoment(userId: string, seasonId: string, leagueId: string, state: LeagueState, body: { at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now: Date): Promise<{ at: Date; late: boolean }> {
   const episode = StateLogic.startEpisode(state) ?? 1;
   const seen = await seenTo(userId, { seasonId, episode });
   const said = Math.max(moveMoment(body.at, now.getTime()), seen);
@@ -1118,16 +1118,18 @@ async function partMoment(userId: string, seasonId: string, leagueId: string, st
   // Begun at their own moment already, or by the time live had told them.
   if (live ? seen >= lock : said >= lock) return as(live ? now : said);
   const [had, heard] = [hadAt(event, lock), toldTill(userId, event)];
-  if (!live) return as(toldFirst(had, heard, now.getTime()) ? now : said);
+  // (Set there with no signal, it's their word alone: judged as a late one.)
+  const stopped = !live && body.stopped === true;
+  if (!live && !stopped) return as(toldFirst(had, heard, now.getTime()) ? now : said);
   // (Over, its plays are kept and nobody's read them here: they reached people within a minute or so.)
   const { rows: lates } = await pool.query("SELECT count(*)::int AS n FROM game_answers WHERE answered_by = $1 AND league_id <> $2 AND late_at > now() - interval '12 hours'", [userId, leagueId]);
-  const came = cameIn({ closed: had ?? lock + 60_000, tapped: tapOf(body.tapped, now.getTime()), heard, now: now.getTime(), lates: lates[0].n });
+  const came = cameIn({ closed: had ?? lock + 60_000, stopped, tapped: tapOf(body.tapped, now.getTime()), heard, now: now.getTime(), lates: lates[0].n });
   if (came === "long" || came === "lots") throw new HttpError(409, lateWords(came));
   return came === "closed" ? as(now) : as(lock - 1, came === "late");
 }
 
 /** Answer, change or take back your answers before each question locks. */
-export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; tapped?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown; live?: unknown; stopped?: unknown; tapped?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live

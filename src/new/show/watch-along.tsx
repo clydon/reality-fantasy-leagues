@@ -183,6 +183,8 @@ const isLine = (r: Reaction) => r.kind === "text" || r.kind === "gif" || r.kind 
 type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
+/** The furthest each episode's clock has been on this phone, for as long as the app's open. */
+const been = new Map<string, number>();
 const POLL_MS = 5000;
 /** A result scored, or a line said, that isn't in yet, by the key it's waiting under. */
 const UNSENT = "unsent:";
@@ -495,6 +497,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const lastBeat = useRef(0);
   /** The couch has your clock as it stands. Till then there's no heartbeat: it would say you'd run on, past where you paused. */
   const clockIn = useRef(true);
+  /** How far your clock's been on this phone, before now: noted each time it's stopped, set or left. */
+  const beenKey = `${seasonId}:${n}`;
+  useEffect(() => {
+    if (phase !== "on") return;
+    const note = () => void been.set(beenKey, Math.max(been.get(beenKey) ?? 0, clockAt(clock, wallClock())));
+    note();
+    return note;
+  }, [beenKey, clock, phase]);
   const lastOn = useRef(0);
   const [nightOn, setNightOn] = useState(false);
   const [nightOff, setNightOff] = useState(false);
@@ -1367,7 +1377,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (a === null && secondTap()) return;
       // Yours as you tap; what the server says of it is read after.
       setCalls((r) => r && { ...r, calls: r.calls.map((x) => (x.id === v.id ? answered(x, a) : x)) });
-      tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at: clockAt(clockRef.current, wallClock()), stopped: clockRef.current.since === null }, !!v.yours));
+      const at = clockAt(clockRef.current, wallClock());
+      // Open where you are, and the couch can't have heard where that is: your clock's stopped, or it was set with no signal. Never one it's been past here.
+      const unheard = clockRef.current.since === null || !clockIn.current || tgRef.current?.version === -1;
+      tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { answer: a, at, stopped: unheard && Math.max(been.get(beenKey) ?? 0, at) < v.closesAtMs }, !!v.yours));
     },
     say: (v, a) => tapped(showCallsApi.tap(seasonId, couchId, n, v.id, { said: a, at: clockAt(clockRef.current, wallClock()) }), a),
     score: (v, a) => {

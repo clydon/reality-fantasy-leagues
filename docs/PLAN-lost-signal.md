@@ -1,7 +1,7 @@
 # Plan: a tap made with no signal
 
 > **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e), and the ten holes an outsider found in it mended the same day ("Ten holes").** The same outsider reads what changed
-> before it's released. "Built" and "Ten holes" say where it differs from what's below. BACKLOG 723 to 726.
+> before it's released; their second read found four things in the mending, mended as well ("The second read"). "Built" and "Ten holes" say where it differs from what's below. BACKLOG 723 to 726.
 
 **The user, 2026-12-23:** *"For the watch along games. There might be a moment where the user's device gets disconnected from the Internet (dead zone on a train,
 wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their experience."*
@@ -306,7 +306,7 @@ Read on 2026-12-24 by somebody who hadn't written it, trying to beat it. Each ha
 | 6 | "Taken back" was said and the line went anyway | It's taken back by the key it was sent under (`?sent=1`), so it works before it's in, after, and with the app closed between. One that gets here after it was taken back is never said. A result scored too |
 | 7 | "What happened" from an hour ago became the couch's last word | It counts from the tap, never later than now, and only over something older; Score it, a confirm and a take-back the same |
 | 8 | The late mark went once a call was decided, and a person's football call never had one | "Riley, late" after the line under a call, closed and decided; "1 late" beside their right calls in the night's table, which everybody sees; `game_answers.late_at` |
-| 9 | Any pause, or a clock set back, opened a call that had closed | How far somebody's clock had been when a phone of theirs was last heard from is kept (`far_ms`, `far_at`, 0508), and the card says closed as well. The eight are counted under a lock |
+| 9 | Any pause, or a clock set back, opened a call that had closed | How far somebody's clock had been when a phone of theirs was last heard from is kept (`far_ms`, `far_at`, 0508), and past the close it's that that counts. Put back before it, the call's open again, but for one they'd been shown the outcome of ("The second read", 1). The eight are counted under a lock |
 | 10 | Two phones, two accounts, four hundred results, sixty sends as a page closes | The newer of two answers stands, by when each was tapped (`older`); a tap says whose it is (`x-gys-as`, a 401 for anybody else); 409; ten, answers first |
 
 **Different from what was asked for, and why:**
@@ -316,6 +316,16 @@ Read on 2026-12-24 by somebody who hadn't written it, trying to beat it. Each ha
 - **5:** believed, but never unmarked: it's the one thing the server can't check.
 - **6:** by key rather than by waiting for the first try's answer, which a closed page would never hear.
 - **9:** only from a phone that's been heard from. The server's own reckoning of a clock with no signal would have shut calls on somebody who'd paused.
+
+### The second read
+
+Four things the mending itself brought, or two of the app's own buttons gave, found on f2a6088f2 and mended the same day:
+
+1. **A clock put right closed calls nobody had seen.** Back after ten minutes, the app carries your clock on and tells the couch; put back to where the TV had stopped, those ten minutes' calls were shut. Having been further counts now only
+   while the clock stands past the close, or for a call whose outcome had been said by then, at a moment they'd got to (`shownBy`, show-calls.ts): the app had shown them that one.
+2. **A stopped clock in the dark was believed too little and too much.** The answer says `stopped` when the clock stands, or was set and the couch hasn't heard; and never for a call this phone's own clock has been past.
+3. **The app's own clock put back on a game, in a dead spot, took every limit off.** The answer says so when the place hasn't got through (`placeWaits`), and is judged as a late one: marked, one of the eight, five minutes from the tap.
+4. **An answer to a person's football call wasn't sent as the page closed,** and a tap still held for its three seconds wasn't as the phone was put away. Both are.
 
 ## To settle
 

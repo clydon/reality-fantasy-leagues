@@ -51,6 +51,21 @@ test("2: somebody really behind has one, and it's theirs to answer as ever", asy
   assert.match(await say(d, right(plays, d), { moment: windowOpenedAt(plays, d.make.part) - S }), /under way/);
 });
 
+test("2: the app's own clock put back in a dead spot, the drive watched, then answered: late, one of the eight, five minutes from the tap", async () => {
+  const { plays, calls } = game(20 * MIN);
+  readAllAlong(plays);
+  const c = calls[2];
+  // The place goes ahead of the answer, so they've a clock of their own; live had told them the break.
+  Object.assign(world, { behind: true, seen: c.at });
+  toldLive.set(`alex|${world.event}`, c.at + 45 * S);
+  const o = { live: false, stopped: true, moment: c.at + 10 * S };
+  assert.equal(await say(c, right(plays, c), { ...o, tapped: Date.now() - 6 * MIN }), "Too long ago to count");
+  assert.equal(await say(c, right(plays, c), { ...o, tapped: Date.now() }), "late");
+  // Heard from live since it closed: no.
+  toldLive.set(`alex|${world.event}`, windowOpenedAt(plays, calls[3].make.part) + 5 * MIN);
+  assert.match(await say(calls[3], right(plays, calls[3]), { ...o, moment: calls[3].at + 10 * S, tapped: Date.now() }), /under way/);
+});
+
 test("3: airplane mode, the drive watched on television, then answered: not in time, by the phone's own word", async () => {
   for (const since of [75, 120, 180, 205, 240, 3600]) {
     const { plays: all, calls } = game(0);

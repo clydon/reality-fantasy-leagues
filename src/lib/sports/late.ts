@@ -5,7 +5,7 @@
 //
 // A football call can't be shut by the wall's clock: a play reaches a phone up to a minute after it happened (call-ask.tsx useAskMoment), so
 // everyone live would be late. It's shut by when the play that closes it had reached our server. A show's is shut by its moment on their
-// own clock, as the server last had it, and by the furthest that's been. Late is worked out here, from what the server knows, never said by the phone: all a phone says is when
+// own clock, as the server last had it. Late is worked out here, from what the server knows, never said by the phone: all a phone says is when
 // the thumb came down, by the server's own clock carried on, and that's believed for five minutes, eight times a night, from somebody
 // nothing's been heard from.
 
@@ -58,7 +58,7 @@ export interface Answered {
   now: number;
   /** How many of theirs have come late tonight already. */
   lates: number;
-  /** Their clock had stopped, by the phone's word (a show's, paused with no signal): the server had it running on past the close. */
+  /** By the phone's word it hadn't closed where they were, and the server couldn't have known: their clock had stopped, or been set, with no signal. */
   stopped?: boolean;
 }
 /** In time as ever; late, and it counts; or why it doesn't. */
@@ -68,7 +68,7 @@ export function cameIn({ closed, tapped, heard, now, lates, stopped }: Answered)
   const old = now - closed > SEND_MS;
   // Heard from since it closed: they'd been told, on this phone or another.
   if (old && heard > closed + PHONE_MS) return "closed";
-  // Stopped, it hadn't closed to them, and that's believed: late all the same, one of the eight, and five minutes from the tap.
+  // It hadn't closed to them, and that's believed: late all the same, one of the eight, and five minutes from the tap.
   const from = stopped && tapped != null ? Math.max(closed, tapped) : closed;
   // Tapped after it closed, by the phone's own word: not in time, however soon it came.
   if (tapped != null && tapped > from + PHONE_MS) return "closed";
@@ -87,15 +87,16 @@ export type Been = { to: number; at: number };
 /** When it had got to a moment, by that; null when it hadn't. */
 export const beenBy = (been: readonly Been[], t: number): number | null => been.reduce<number | null>((first, b) => (b.to < t ? first : Math.min(first ?? Infinity, b.at - (b.to - t))), null);
 
-/** When a show's call closed to somebody, as the server had it: as their clock got there, or before that if it's been further and was set back. Null
- *  while it hasn't. */
-export function closedOn(clock: { at: number; since: number | null; changed: number; been?: readonly Been[] } | null, closesAt: number): number | null {
+/** When a show's call closed to somebody, as the server had it: as their clock got there, or, further on than that now, when it first did. Null while it
+ *  hasn't. A clock put back before the close opens it again: they may only have been putting it right (a TV that had stopped while they were away).
+ *  But for one whose outcome they'd been shown by then (`shown`: when). */
+export function closedOn(clock: { at: number; since: number | null; changed: number; been?: readonly Been[] } | null, closesAt: number, shown: number | null = null): number | null {
   if (!clock) return null;
   const { at, since, changed } = clock;
   // Past it when it was last set (they'd jumped on, or paused since): closed then, or before.
   const now = at >= closesAt ? (since ?? changed) : since == null ? null : since + (closesAt - at);
-  const been = beenBy(clock.been ?? [], closesAt);
-  return now == null || been == null ? (now ?? been) : Math.min(now, been);
+  const before = at >= closesAt ? beenBy(clock.been ?? [], closesAt) : shown;
+  return now == null || before == null ? (now ?? before) : Math.min(now, before);
 }
 
 /** A phone has the server's time to a second or so. */

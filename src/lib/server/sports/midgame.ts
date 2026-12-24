@@ -32,7 +32,7 @@ import { hadAt } from "./reaches";
 // bank is kept: call-points.ts works everyone's out from the answers, here and on each phone.
 //
 //   GET  /api/sports/midgame?couch=&league=&event=&at=
-//   POST /api/sports/midgame?couch=   { league, event, play, at, make, answer, bet?, moment?, alone?, live?, tapped? }
+//   POST /api/sports/midgame?couch=   { league, event, play, at, make, answer, bet?, moment?, alone?, live?, stopped?, tapped? }
 
 export interface MidWho {
   who: string;
@@ -267,9 +267,11 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
       if (opens <= seen || (!live && opens <= at0)) return "closed" as const;
       // Behind live, their moment is on their word, but for what they'd been told live. Live, it's a reckoning (how long since the last play
       // reached the phone), and the call's shut by when the next one reached us.
-      if (!live) return toldFirst(had, heard, now) ? ("closed" as const) : ("open" as const);
+      // (Set there with no signal, it's their word alone: late, one of the eight, five minutes from the tap.)
+      const stopped = !live && body.stopped === true;
+      if (!live && !stopped) return toldFirst(had, heard, now) ? ("closed" as const) : ("open" as const);
       const { rows: late } = await c.query("SELECT count(*)::int AS n FROM midgame_call_answers a JOIN midgame_calls m ON m.id = a.call_id WHERE a.user_id = $1 AND m.event_id = $2 AND a.late_at IS NOT NULL AND a.call_id IS DISTINCT FROM $3::uuid", [user.id, event, was?.id ?? null]);
-      return cameIn({ closed: had, tapped, heard, now, lates: late[0]?.n ?? LATE_MOST });
+      return cameIn({ closed: had, stopped, tapped, heard, now, lates: late[0]?.n ?? LATE_MOST });
     })();
     if (came !== "open" && came !== "late") throw new HttpError(409, came !== "closed" ? lateWords(came) : "Too late: it's under way");
     const row =

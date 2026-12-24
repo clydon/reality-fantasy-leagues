@@ -254,7 +254,7 @@ export class Outbox {
   }
   /** To send, from now till it's answered. `done`: the server's answer, or its no (Refused). */
   put({ ago = 0, ...n }: NewErrand): { key: string; done: Promise<Heard["body"]> } {
-    const e: Errand = { slot: null, method: "POST", body: null, first: null, note: {}, ...n, ...this.stamp(ago) };
+    const e: Errand = { slot: null, method: "POST", body: null, note: {}, ...n, first: Array.isArray(n.first) && !n.first.length ? null : (n.first ?? null), ...this.stamp(ago) };
     this.read();
     const old = e.slot && !each(e) ? this.list.findIndex((x) => x.slot === e.slot && x.key !== this.on?.key) : -1;
     if (old < 0 && this.list.length >= MOST) return { key: e.key, done: Promise.reject(new Refused("Too much is waiting to send already", 0)) };

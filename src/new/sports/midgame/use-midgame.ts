@@ -395,12 +395,15 @@ export function useMidgame(o: {
     if (up.phase === "ask") leave();
     if (up.phase === "mine") void sendRef.current();
   }, [up, answerable, leave]);
-  // Left with the tap still warm: it counts.
+  // Left with the tap still warm, or the phone put away: it counts.
   useEffect(() => {
     const go = () => void sendRef.current();
+    const hid = () => document.visibilityState !== "visible" && go();
     window.addEventListener("pagehide", go);
+    document.addEventListener("visibilitychange", hid);
     return () => {
       window.removeEventListener("pagehide", go);
+      document.removeEventListener("visibilitychange", hid);
       go();
     };
   }, []);

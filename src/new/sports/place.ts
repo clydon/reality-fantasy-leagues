@@ -78,6 +78,8 @@ export function placeFirst(event: string): { url: string; body: Record<string, u
   const [league, v] = [unsent.get(event)?.league, readLeft(event)];
   return league && v ? [{ url: "/api/sports/places", body: { game: event, league, place: v, clock: clockOn(league, event) } }] : [];
 }
+/** Whether your account hasn't heard where you are: said, and it didn't get through, or nothing's come back for a while. */
+export const placeWaits = (event: string): boolean => Date.now() - (unsent.get(event)?.at ?? Infinity) > 3_000;
 const clockOn = (league: string, event: string): unknown => {
   try {
     return JSON.parse(localStorage.getItem(clockKey(league, event)) ?? "null");

@@ -321,6 +321,15 @@ test("as the page closes: ten at most, answers first", async () => {
   assert.equal(urls(p)[0], "mine");
 });
 
+test("as the page closes: one with nothing to ask first goes, though it says so with an empty list", () => {
+  const sent = [];
+  let kept = null;
+  const box = new Outbox({ load: () => kept, save: (v) => (kept = v), steady: () => 0, later: () => () => {}, online: () => true, key: () => "k", turn: () => new Promise(() => {}), send: async (url) => (sent.push(url), { status: 200, body: {}, date: null }) });
+  box.put({ kind: "call", slot: "call:1", url: "/api/answers", body: { live: true }, first: [], note: { value: "yes" } });
+  box.leaving();
+  assert.deepEqual(sent, ["/api/answers"]);
+});
+
 test("the signal's back while a try from before it is still hanging: the next is at once", async () => {
   const p = phone();
   p.net.answer = (url, body, n) => (n === 1 ? null : { status: 200 });

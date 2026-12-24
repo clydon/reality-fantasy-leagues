@@ -2,8 +2,8 @@
 // 0508), through the real routes in this process, with no server up (in-process.js), and of somebody trying to cheat with it:
 //   show   new-fixture.js's couch with Episode 6 on air: riley answers a call of alex's. Sent again with its first answer lost, it's in once; three
 //          minutes after it closed with nothing heard from her, it counts and says it came late; the same with a tablet still on, tapped after it
-//          had closed, or six minutes after, it doesn't; the ninth of a night doesn't; and with a changed answer. Her clock set back, or paused
-//          half an hour on; paused with no signal; two phones of hers, the older answer in last; two at once for the eighth; what happened and a
+//          had closed, or six minutes after, it doesn't; the ninth of a night doesn't; and with a changed answer. Her clock put back, having
+//          been shown the outcome or not; paused half an hour on; paused with no signal; two phones of hers, the older answer in last; two at once for the eighth; what happened and a
 //          result scored, hours old; one taken back by its key; somebody else signed in since
 //   game   sport-live-fixture.js's replay of an NFL game: the same on a call the app asks, live, and with a phone that says it's behind; and a call
 //          a person made (BACKLOG 726), which a phone that's had the game live since can't answer on its word
@@ -116,9 +116,24 @@ async function show(srv) {
     await clock(c.closes + 4 * MIN, true);
     await clock(c.closes - 5_000, true);
     r = await say(c, yes, 0);
-    check(r.status === 409 && !(await kept(c)), "show: her clock past it, then set back to before it closed: still closed", r.text);
-    check((await sees()) === "closed", "show: ...and her card says so");
+    check(r.status === 200 && (await kept(c))?.late === false && (await sees()) === "open", "show: her clock ran on while she was away, and she put it right: a call she never saw close is open", r.text);
+    // One that was said while she was past it is another thing: the app had shown her.
+    c = await call();
+    await as.alex("POST", `${base}/calls/${c.id}${q}`, { said: no, at: c.closes + 5_000 });
+    await clock(c.closes + 4 * MIN, true);
+    await clock(c.closes - 5_000, true);
+    r = await say(c, yes, 0);
+    check(r.status === 409 && !(await kept(c)), "show: ...but not one she'd been shown the outcome of", r.text);
+    check((await as.riley("GET", `${base}/calls${q}&at=${c.closes - 5_000}`)).json.calls.find((v) => v.id === c.id)?.decision?.covered === true, "show: ...and her card has it decided, covered");
+    // Said only after she'd put it back: she knows nothing of it.
+    c = await call();
+    await clock(c.closes + 4 * MIN, true);
+    await clock(c.closes - 5_000, true);
+    await as.alex("POST", `${base}/calls/${c.id}${q}`, { said: no, at: c.closes + 5_000, tapped: Date.now() + 1000 });
+    r = await say(c, yes, 0);
+    check(r.status === 200, "show: ...and one said only since she put it back is hers to answer", r.text);
     // Heard from all the way past it, half an hour ago; paused now.
+    c = await call();
     await pool.query("DELETE FROM watch_sessions WHERE season_id = $1 AND started_by = $2", [fx.seasonId, riley]);
     await closed(c.closes, 30 * MIN, 30 * MIN - 1000);
     await clock(c.closes + 30 * MIN, false);

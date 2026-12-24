@@ -11,6 +11,7 @@
 //    10 a dead zone as a real one is, requests hanging rather than failing, all that was out landing at once at its end: a call that closed on the
 //       server's own clock meanwhile counts, whatever of the phone's own got there first
 //    11 the same with the clock paused in it, on a call that hadn't closed there
+//       and stopped and set going again in the dark: the same; but not set back there, having been past the close
 //    12 a line taken back while it was on its way: never said; and two answers in the dark: both go, the last counts
 //    13 how a friend's late answer is said on the card, closed and decided
 //     9 fifteen lines typed, then back: all of them, in order, once each, on riley's side too
@@ -347,6 +348,51 @@ async function show(quiet) {
       await p.locator("[data-watch-pause]").first().click();
       await wait(1500);
     }
+    if (want(11)) {
+      // Stopped for a while and going again, all of it in the dark: the server has them well past the close.
+      let c = await call("ZT is it going again?");
+      await reach(p, c);
+      await closesIn(c, 25_000);
+      await p.waitForTimeout(500);
+      await cut(p);
+      await p.locator("[data-watch-ad]").first().click();
+      await wait(65_000);
+      await p.locator("[data-watch-pause]").first().click();
+      await wait(1500);
+      await yes(p, c).click();
+      await wait(1000);
+      await back(p);
+      await until(async () => !(await kept(p)).length, 20_000);
+      let a = await answers(c);
+      check(a.length === 1 && a[0].late, "11: stopped and going again in the dark: still open there, so it counts", { a, said: await saidOn() });
+      await wait(9000);
+      // Watched past the close in the dark, then the clock set back.
+      c = await call("ZT is it set back?");
+      await reach(p, c);
+      const at = await clock();
+      await pool.query("UPDATE show_calls SET span_ms = 300000 WHERE id = $1", [c.id]);
+      await pool.query("UPDATE show_calls SET span_ms = $2::int - made_at_ms WHERE id = $1", [c.id, Math.round(at + 25_000)]);
+      // (The phone hears of the new closing with its next read.)
+      await wait(12_000);
+      await cut(p);
+      await wait(20_000);
+      await p.locator("[data-watch-time], [data-watch-clock]").first().click();
+      for (let i = 0; i < 3; i++) await p.locator("[data-watch-back]").first().click();
+      await p.keyboard.press("Escape").catch(() => {});
+      await wait(800);
+      const open = await yes(p, c).isEnabled().catch(() => false);
+      await yes(p, c).click({ timeout: 3000 }).catch(() => {});
+      await wait(45_000);
+      await back(p);
+      await until(async () => !(await kept(p)).length, 20_000);
+      a = await answers(c);
+      check(open && !a.length, "11: ...but watched past the close in the dark and set back: no", { open, a, said: await saidOn() });
+      await p.reload({ waitUntil: "load" });
+      await p.locator('[data-start="join-live"], [data-start="carry"], [data-talk]').first().waitFor({ timeout: 60_000 });
+      if (!(await p.locator("[data-talk]").count())) await p.locator('[data-start="join-live"], [data-start="carry"]').first().click();
+      await p.locator("[data-talk]").waitFor({ timeout: 60_000 });
+      await wait(4000);
+    }
     if (want(12)) {
       const t = await tunnel(p);
       await type(p, "ZT take that back");
@@ -551,6 +597,24 @@ async function game() {
     check((await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE user_id = $1 AND text = 'ZT what a throw'", [me])).rows[0].n === 1, "game: the line's in, once");
     await wait(800);
     await p.screenshot({ path: path.join(OUT, "game-back.png") });
+    // The phone put away inside the three seconds a tap is held for: it's sent then.
+    x = calls[2];
+    await moment(x.at - 30_000);
+    await on.click({ timeout: 20_000 }).catch(() => {});
+    await wait(1500);
+    if (await asked(x)) {
+      await tapped();
+      await p.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      check(await until(async () => (await answers(x)).length === 1, 2000, 100), "game: the phone put away just after the tap: it's sent as it goes", await answers(x));
+      await p.evaluate(() => {
+        delete document.visibilityState;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await wait(3000);
+    } else check(false, "game: the third break's call comes up");
     // A friend's that came late, in the night's table: what everybody sees, having answered it or not.
     await pool.query("INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment, bet, late_at) SELECT c.id, u.id, u.id, a.answer, a.moment, 20, now() FROM midgame_calls c JOIN midgame_call_answers a ON a.call_id = c.id AND a.user_id = $2 JOIN \"user\" u ON u.username = $3 WHERE c.couch_id = $1 ON CONFLICT DO NOTHING", [w.couchId, me, fixture.username("riley")]);
     await p.locator('[data-wa-chip="calls"]').first().click();

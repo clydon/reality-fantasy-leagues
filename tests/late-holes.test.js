@@ -176,11 +176,19 @@ test("9: a pause half an hour on doesn't open a call that closed long ago", () =
   assert.equal(closedOn({ ...clock, since: AT + 50 * MIN }, 41 * MIN), AT + 3 * MIN);
 });
 
-test("9: nor does setting the clock back; and one that never got there is open", () => {
+test("9: a clock put back before the close opens it again, unless they'd been shown how it came out", () => {
   // They'd been to 45:00; now it's at 38:00, running since AT + 10 min.
   const clock = { at: 38 * MIN, since: AT + 10 * MIN, changed: AT + 10 * MIN, been: [{ to: 45 * MIN, at: AT + 7 * MIN }] };
-  assert.equal(closedOn(clock, 41 * MIN), AT + 3 * MIN);
-  assert.equal(closedOn(clock, 46 * MIN), AT + 18 * MIN, "further than they've been: as their clock gets there");
-  assert.equal(closedOn({ ...clock, been: [] }, 41 * MIN), AT + 13 * MIN);
-  assert.equal(closedOn({ at: 38 * MIN, since: null, changed: AT, been: [{ to: 40 * MIN, at: AT }] }, 41 * MIN), null);
+  assert.equal(closedOn(clock, 41 * MIN), AT + 13 * MIN, "as their clock gets there");
+  assert.equal(closedOn(clock, 41 * MIN, AT + 3 * MIN), AT + 3 * MIN, "shown by then");
+  assert.equal(closedOn({ ...clock, since: null }, 41 * MIN), null);
+  assert.equal(closedOn({ ...clock, since: null }, 41 * MIN, AT + 3 * MIN), AT + 3 * MIN);
+});
+
+test("9: back after ten minutes, the TV had been stopped, the clock put right: a call still ahead of them there is open", () => {
+  // Left at 20:00. The return bar carried the clock on to 30:00 (AT) and told the couch; put back to 20:00 15 s later.
+  const clock = { at: 20 * MIN, since: AT + 15 * S, changed: AT + 15 * S, been: [{ to: 30 * MIN, at: AT }] };
+  // A friend's call closes at 25:00; tapped at 23:00 on their own clock, with a signal.
+  const now = AT + 15 * S + 3 * MIN;
+  assert.equal(cameIn({ closed: closedOn(clock, 25 * MIN), tapped: now, heard: now - 5 * S, now: now + 300, lates: 0 }), "open");
 });
