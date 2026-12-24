@@ -20,6 +20,8 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Scoring, release 2: changing the points, built** (2026-12-24, branch `scoring-round`, over 5.8; migration 0509; [RELEASE-SCORING-2.md](RELEASE-SCORING-2.md)). It waits for the user's yes. To reuse: `check-scoring-change.js`, `points-change-real.js` (every real game on a backup, read only: what a change does and doesn't), and
+  `scoring-page-static.js`, which works out a draft too.
 - **One Scoring page: picked, being built** (2026-12-23, branch `scoring-round`, joined with 5.3; [scoring-spec.md](design-round/scoring-spec.md)). The user picked Big numbers. Release 1 of six, "See it", for everybody and
   changing nothing, is built and checked, over 5.4 and the old design's removal, and **waits for the user's yes** (BACKLOG 831; [RELEASE-SCORING-1.md](RELEASE-SCORING-1.md); the pictures: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). Release 2, changing the
   points there, starts after that. New to reuse: `check-scoring-page.js` (it runs on a built package too) and `scoring-page-static.js` (the page's pictures with no server).

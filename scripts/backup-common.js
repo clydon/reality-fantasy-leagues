@@ -19,7 +19,7 @@ const LEAGUE_TABLES = [
   "blind_draft_picks", "episode_team_notes", "league_applied_decisions", "chat_messages", "chat_reactions",
   "chat_reads", "couch_chat_reads", "wiki_proposals", "wiki_proposal_items", "league_changes", "league_rulings", "couch_answers",
   "couch_moment_checks", "couch_moment_looks",
-  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes",
+  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes", "point_sets",
   "game_answers",
   // Kept beside a game's state (every route sends the state whole, so a secret can't be in it) and read into its score: who holds a
   // secret role, each episode's twist, the host's card, the couch's word, the line an over/under plays by, the bot's own calls, the votes
@@ -172,6 +172,7 @@ const LATER_TABLES = {
   result_opinions: { since: "0492", fill: null },
   show_cuts: { since: "0499", fill: null },
   episode_notes: { since: "0501", fill: null },
+  point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },
 };
