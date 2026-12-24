@@ -180,3 +180,66 @@ test("the first seasons are missions between two teams: whose each was, the day'
   assert.deepEqual([at(2)["Cal Gate"].leftTheGame, at(2)["Cal Gate"].exitMethod], ["yes", "Disqualified"]);
   assert.deepEqual(["Ann Moat", "Dee Hall"].map((n) => at(4)[n].exitMethod), ["Winner", "Finalist"]);
 });
+
+test("somebody chosen for the day's three isn't at risk, and somebody the three put up is", () => {
+  const m = (s) => Wiki.meaning(s);
+  assert.equal(m("The contestant did not win the challenge but was selected for the Tribunal.").named, undefined);
+  assert.equal(m("The contestant placed in the top three for the challenge and was part of the Authority").named, undefined);
+  assert.equal(m("The contestant won the challenge, but was not part of the Troika or nominated for the Inquisition").named, undefined);
+  assert.equal(m("The contestant was nominated by the Troika for the Inquisition, but was not selected for the Ring").named, true);
+});
+
+test("a week under the finale's own head is the episode after the last, and an elimination is won the night somebody lost it", () => {
+  // The fifth week stands under "Finale" beside the final itself.
+  const two = page(CAST + GUIDE + chart(["1", "2/3", "3", "4", "Finale", "Finale"], ROWS) + legend((c) => `<span style="background-color:${c}">&#160;</span>`));
+  assert.deepEqual(Wiki.chartOf(two).columns.map((c) => [c.label, c.from, c.finale]).slice(-2), [["5", 5, false], ["Finale", null, true]]);
+  // A season's own sentence says what it means there and nowhere else.
+  const means = [[/withdrew/i, { elim: "lost", named: true, left: "out" }]];
+  assert.deepEqual(Wiki.chartOf(two, means).rows.find((r) => r.who === "Dee").at[2].is, means[0][1]);
+  // Weeks over two episodes: the one who lost went in the first of them, so that's when the other won.
+  const rows = [["Ann", E, S, S, S, S, ["WINNER", "first"]], ["Tower", S, S, S, S, S, ["SECOND", "lost"]], ["Cal", S, S, O, N, N, N], ["Dee", S, S, ["MED", "quit"], N, N, N], ["Fay", S, S, S, S, S, ["SECOND", "lost"]], ["Eli", O, N, N, N, N, N]];
+  const read = Season.factsOf({ wikipedia: page(CAST + chart(["1/2", "3", "3", "4", "5", "Finale"], rows) + legend((c) => `<span style="background-color:${c}">&#160;</span>`)) });
+  assert.deepEqual(read.facts.filter((f) => ["Ann Moat", "Eli Spire"].includes(f.name) && f.label === "1/2").map((f) => [f.key, f.n]).sort(), [["elim", 1], ["elim", 1], ["left", 1], ["named", 1], ["named", 1]]);
+});
+
+test("who's with whom: as they began, and week by week where a page charts it", () => {
+  const picks = page(`<table><tr><th>Pick #</th><th>Prospect</th><th>Veteran</th><th>Team</th></tr>${[["1", "Ann Moat", "Cal Gate"], ["2", "Ben Keep", "Dee Hall"], ["3", "Eli Spire", "Fay Weir"], ["4", "Gus Tor", "Hal Dun"]].map((r) => `<tr>${[...r, "x"].map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`);
+  assert.deepEqual(Wiki.pairsOf(picks)[0], ["Ann Moat", "Cal Gate"]);
+  const weeks = [["Ann", "Cal", "Dee"], ["Ben", "Dee", "Cal"], ["Cal", "Ann", "Ben"], ["Dee", "Ben", "Ann"], ["Eli", "Fay", "Fay"], ["Fay", "Eli", "Eli"], ["Gus", "Hal", "Hal"], ["Hal", "Gus", "Gus"]];
+  const by = page(`<table><tr><th rowspan="2">Contestants</th><th colspan="5">Episodes</th></tr><tr>${[1, 2, 3, 4, 5].map((n) => `<th>${n}</th>`).join("")}</tr>${weeks.map(([who, a, b]) => `<tr><td>${who}</td>${[a, a, b, b, b].map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</table>`);
+  assert.deepEqual(Wiki.partnersOf(by, 2).map((p) => p.join("+")), ["Ann+Cal", "Ben+Dee", "Eli+Fay", "Gus+Hal"]);
+  assert.deepEqual(Wiki.partnersOf(by, 3).map((p) => p.join("+")), ["Ann+Dee", "Ben+Cal", "Eli+Fay", "Gus+Hal"]);
+});
+
+test("a season that changes shape is answered by what they stand in that week, and says who's with whom where a stage begins", () => {
+  const Rules = require("../src/lib/game/sources/challenge-rules.js");
+  const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
+  const { groupsAt } = require("../src/lib/game/formats/rulebook-compile.js");
+  const { standing } = require("../scripts/challenge-season.js");
+  const S = Rules.SEASONS["40"];
+  const nights = { to: new Map(Array.from({ length: 19 }, (_, i) => [i + 1, i + 1])), nights: Array.from({ length: 19 }, (_, i) => ({ n: i + 1, was: i + 1, kind: "played" })) };
+  const blocks = Rules.rulesFor("40", { size: 4 });
+  const starts = Rules.startsOf("40", nights);
+  assert.deepEqual([blocksProblems(blocks), starts], [[], { onTheirOwn: 10 }]);
+  // Nothing in the rules says when it comes, and the season's own starts do.
+  assert.deepEqual(blocks.season.phases.map((p) => p.starts.type), ["episode", "announced"]);
+  assert.deepEqual([groupsAt(blocks, starts, 9)?.type, groupsAt(blocks, starts, 10)], ["sides", null]);
+  const cast = [["Ann", "Era I"], ["Ben", "Era I"], ["Cal", "Era II"], ["Dee", "Era II"]].map(([name, side]) => ({ name, side }));
+  const daily = (name, n) => ({ name, key: "daily", value: true, from: n, to: n, n, finale: false });
+  const read = { cast, cells: cast.flatMap((c) => [1, 5, 10].map((n) => ({ name: c.name, from: n, to: n, finale: false }))), facts: [daily("Ann", 1), daily("Cal", 1), daily("Ann", 5), daily("Dee", 10)], days: [{ from: 1, side: "Era I", people: [], how: "agreed" }, { from: 5, side: "Era I", people: [], how: "agreed" }] };
+  const checklist = ["dailyChallengeWon", "dailyChallengeGroupWon", "leftTheGame"].map((key) => ({ key }));
+  const won = (n) => Object.fromEntries(Object.entries(Rules.answersFor("40", read, nights, n, { people: cast.map((c) => c.name), checklist }, blocks).people).map(([k, v]) => [k, `${v.dailyChallengeWon}/${v.dailyChallengeGroupWon}`]));
+  // Inside each team at first; then a team's day is everybody's on it, though the chart marks one; then each on their own.
+  assert.deepEqual(won(1), { Ann: "yes/no", Ben: "no/no", Cal: "yes/no", Dee: "no/no" });
+  assert.deepEqual(won(5), { Ann: "no/yes", Ben: "no/yes", Cal: "no/no", Dee: "no/no" });
+  assert.deepEqual(won(10), { Ann: "no/no", Ben: "no/no", Cal: "no/no", Dee: "yes/no" });
+  const at = (n, s = S, more = {}) => standing(s, n, { nights, cast, pairs: () => [["Ann", "Cal"], ["Ben", "Dee"]], still: ["Ann", "Cal", "Dee"], fresh: [], ...more });
+  assert.equal(at(9), null);
+  assert.deepEqual([at(10).playedAs, at(10).groups, at(10).alone, at(10).changes.map((c) => [c.kind, c.from])], ["individuals", [], ["Ann", "Cal", "Dee"], [["split-into-individuals", 10]]]);
+  // Pairs, of those still in: whoever's lost theirs is on their own.
+  const pairs = at(2, Rules.SEASONS.WC);
+  assert.deepEqual([pairs.playedAs, pairs.groups.map((g) => g.members), pairs.alone], ["pairs", [["Ann", "Cal"]], ["Dee"]]);
+  // Somebody who changes teams is on the new one from the next episode.
+  const moved = at(3, Rules.SEASONS.USA2, { cast: cast.map((c) => ({ ...c, weeks: [{ from: 1, to: 3, side: c.side }, { from: 4, to: 4, side: c.name === "Dee" ? "Era I" : c.side }] })) });
+  assert.deepEqual([moved.groups.map((g) => [g.name, g.members]), moved.changes.map((c) => [c.kind, c.from])], [[["Era I", ["Ann", "Dee"]], ["Era II", ["Cal"]]], [["swap", 4]]]);
+});

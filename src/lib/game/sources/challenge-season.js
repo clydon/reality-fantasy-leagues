@@ -86,10 +86,14 @@ function placed(names, cast) {
 
 const KEYS = ['daily', 'power', 'named', 'elim', 'left', 'end', 'away'];
 
-function factsOf(pages) {
+/**
+ * `o`: what's a season's own to say (challenge-rules.js): `means` (chartOf's), `weeks` (its page charts the teams week by week, and then everybody on their
+ * own), `arrive` (whoever's row begins with nothing came in partway, and wasn't sitting there).
+ */
+function factsOf(pages, o = {}) {
   const cast = castOfSeason(pages);
   const charts = Object.entries({ Wikipedia: pages.wikipedia, 'fan wiki': pages['fan-wiki'] })
-    .map(([by, p]) => ({ by, chart: p ? Wiki.chartOf(p) : null }))
+    .map(([by, p]) => ({ by, chart: p ? Wiki.chartOf(p, o.means) : null }))
     .filter((x) => x.chart);
   // The same columns under other labels ("8" and "7/8"): the first's, so what happened there is one thing.
   if (charts.length === 2 && charts[0].chart.columns.length === charts[1].chart.columns.length) charts[1].chart = { ...charts[1].chart, columns: charts[0].chart.columns };
@@ -143,10 +147,17 @@ function factsOf(pages) {
     const went = wentIn.get(f.name);
     f.n = f.finale ? null : ['daily', 'power', 'away'].includes(f.key) ? f.from : f.to;
     if (f.key === 'left' && went && went.length && !f.finale) {
-      const it = went.find((n) => n >= f.from && n <= f.to);
+      // ("Episode 7/8" is a week over two of them: the going is in the second.)
+      const it = went.includes(f.to) ? f.to : went.find((n) => n >= f.from && n <= f.to);
       if (it) f.n = it;
       else if (!f.one) odd.push({ what: 'left in another episode than the cast table says', who: f.name, label: f.label, says: went.join('/') });
     }
+  }
+  // Whoever won an elimination won it the night the ones who lost it went.
+  for (const f of facts.filter((x) => !x.finale && x.from !== x.to && ['elim', 'named'].includes(x.key))) {
+    const beaten = facts.filter((x) => x.key === 'left' && x.label === f.label && x.nth === f.nth && facts.some((y) => y.key === 'elim' && y.value === 'lost' && y.name === x.name && y.label === f.label && y.nth === f.nth));
+    const night = uniq(beaten.map((x) => x.n));
+    if (night.length === 1) f.n = night[0];
   }
   for (const c of cast) {
     const went = wentIn.get(c.name);
@@ -163,9 +174,10 @@ function factsOf(pages) {
   // The side somebody began on, where the page charts it week by week and the cast's own tables don't say.
   const weekly = pages.wikipedia ? Wiki.sidesOf(pages.wikipedia) : null;
   const shorts = new Set(charts.flatMap((x) => [...x.where.keys()].map(plain)));
-  if (weekly && !weekly.rows.some((x) => x.at.some((t) => / & |^\d+$|individual/i.test(t) || shorts.has(plain(t))))) {
+  if (weekly && !weekly.rows.some((x) => x.at.some((t) => / & |^\d+$/i.test(t) || (/individual/i.test(t) && !o.weeks) || shorts.has(plain(t))))) {
     const by = placed(uniq(weekly.rows.map((x) => x.who)), cast);
-    for (const x of weekly.rows) {
+    const named = new Map(cast.filter((c) => c.side).map((c) => [sideKey(c.side), c.side]));
+    for (const x of weekly.rows.map((r) => ({ ...r, at: r.at.map((t) => (/individual/i.test(t) ? '' : named.get(sideKey(t)) || t)) }))) {
       const c = by.get(x.who);
       if (c && !c.side) c.side = x.at.find((t) => t && !/^(rnf|—?n\/a|unknown|ineligible)$/i.test(t)) || null;
       if (c) c.weeks = weekly.columns.map(({ from, to, finale }, i) => ({ from, to, finale, side: x.at[i] })).filter((w) => w.side && !w.finale);
@@ -177,6 +189,15 @@ function factsOf(pages) {
   // A pair's own name, as the chart has it, for whoever is in one all season.
   const pairOf = new Map();
   for (const x of charts.slice(0, 1)) if (x.chart.unit === 'pair') for (const r of x.chart.rows) for (const short of two(r.who)) if (x.where.has(short)) pairOf.set(x.where.get(short).name, r.who.replace(' and ', ' & '));
+  // Came in partway: a chart gives them a row with nothing in it till they do.
+  if (o.arrive)
+    for (const x of charts.slice(0, 1))
+      for (const r of x.chart.rows) {
+        const none = r.at.map((a) => !a.is && /n\/a/i.test(a.word || ''));
+        const first = r.at.findIndex((a, i) => a.word && !none[i]);
+        const c = x.where.get(r.who);
+        if (c && first > 0 && none.slice(0, first).some(Boolean)) c.since = x.chart.columns[first].from;
+      }
   return { cast, called, sure, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
 }
 
@@ -262,6 +283,14 @@ function daysOf(pages, cast) {
     out.push({ ...row, how: !row.side || !other.length ? 'lone' : other.some((x) => x.side === row.side) ? 'agreed' : 'split' });
   }
   return out;
+}
+/** Who's with whom at the pages' episode `n`, as [[name, name]] by the cast's full names: as they began, or in that week where a page charts it. */
+function pairsAt(pages, read, n) {
+  if (!pages.wikipedia) return [];
+  const raw = n > 2 ? Wiki.partnersOf(pages.wikipedia, n) : [];
+  const said = raw.length ? raw : Wiki.pairsOf(pages.wikipedia);
+  const at = placed(uniq(said.flat()), read.cast);
+  return said.map((p) => p.map((x) => at.get(x))).filter(([a, b]) => a && b).map((p) => p.map((c) => c.name));
 }
 /** The side somebody stood on in one of the pages' own episodes. */
 const sideIn = (c, n) => {
@@ -383,4 +412,4 @@ function againstGuide(pages, read) {
   return out;
 }
 
-module.exports = { missionsOf, daysOf, sideIn, castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };
+module.exports = { missionsOf, daysOf, pairsAt, sideIn, castOfSeason, fullOf, libraryCast, genderIndex, outOrder, nightsOf, factsOf, againstGuide, placed };
