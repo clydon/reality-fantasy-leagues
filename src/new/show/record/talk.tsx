@@ -242,7 +242,7 @@ export function HowWasIt({ ctx, e, told, lit, unsay }: { ctx: Ctx; e: EpisodeRow
 export function EpisodeBox({ show, n, mark, say, onHeight }: { show: ShowData; n: number; mark: number; say: (text: string) => Promise<unknown>; onHeight: (px: number) => void }) {
   const me = useMe();
   const hears = whoHears(show);
-  const people = hears || !show.people ? [] : show.people.filter((p) => p.userId !== me.id).map((p) => ({ name: p.name, seen: p.seen }));
+  const people = hears || !show.people ? [] : show.people.filter((p) => p.userId !== me.id).map((p) => ({ name: p.name, seen: p.seen ?? null }));
   const behind = behindYou(people, n, mark);
   return (
     <Composer
