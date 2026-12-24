@@ -434,6 +434,8 @@ export interface CouchLine {
   gif: Gif | null;
 }
 
+type HomeRow = JudgedRow & Omit<CouchLine, "held">;
+
 const COUCH_LINES = 40;
 
 /**
@@ -447,7 +449,7 @@ export async function couchLines(me: string, couchId: string, games: { leagueId:
   let open = 0;
   let before: Place | null = null;
   for (let take = COUCH_LINES; ; take = COUCH_LINES * 5) {
-    const { rows }: { rows: (JudgedRow & Omit<CouchLine, "held">)[] } = await pool.query(
+    const got: { rows: HomeRow[] } = await pool.query<HomeRow>(
       `SELECT ${WHOLE}, league_id, season_id,
               CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN (SELECT f.seen_through FROM show_follows f
                 WHERE f.user_id = chat_messages.user_id AND f.season_id = COALESCE(gs.gs_season, chat_messages.season_id) AND f.following AND NOT f.private) END AS author_at
@@ -457,6 +459,7 @@ export async function couchLines(me: string, couchId: string, games: { leagueId:
         ORDER BY created_at DESC, id DESC LIMIT ${take}`,
       [games.map((g) => g.leagueId), couchId, me, games.map((g) => g.seasonId), before?.at ?? null, before?.id ?? null]
     );
+    const rows: HomeRow[] = got.rows;
     const readers = await Promise.all(rows.map(readerOf));
     for (const [i, r] of rows.entries()) {
       const reader = readers[i];

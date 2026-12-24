@@ -38,14 +38,14 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   bingo: 1,
   trivia: 1,
   "episode-gifs": 1,
-  "watch-card": 1,
+  "watch-card": 2,
   "moment-votes": 1,
   // A watcher's Games tab holds for it (the couch's polls on the next episode).
   polls: 1,
   backstage: 1,
   recaps: 1,
   scoring: 1,
-  chat: 1,
+  chat: 2,
   "chat-badge": 1,
   "couch-games": 1,
   // A sport's game page: which of its week's games a season is on, then the game's card (sport-game-page.tsx).

@@ -66,7 +66,7 @@ export function authorName(user: { name: string; username?: string | null }): st
 
 // Port of SurvivorDraft's server/routes/chat.js withReactions -- batches one query for every
 // message's reactions rather than N+1ing per message.
-export async function withReactions(messages: RawMessage[]): Promise<ChatMessage[]> {
+export async function withReactions<T extends { id: string }>(messages: T[]): Promise<(T & Pick<ChatMessage, "reactions">)[]> {
   const ids = messages.map((m) => m.id);
   if (!ids.length) return messages.map((m) => ({ ...m, reactions: {} }));
 
@@ -97,7 +97,7 @@ export async function toggleReaction(messageId: string, userId: string, rawEmoji
 export async function editMessage(messageId: string, rawText: unknown): Promise<ChatMessage> {
   const text = messageText(rawText);
   // A GIF is sent as it is (0156): it can be removed, not edited.
-  const updated = await pool.query(`UPDATE chat_messages SET text=$1, edited_at=now() WHERE id=$2 AND gif IS NULL RETURNING ${MESSAGE_COLUMNS}`, [text, messageId]);
+  const updated = await pool.query<RawMessage>(`UPDATE chat_messages SET text=$1, edited_at=now() WHERE id=$2 AND gif IS NULL RETURNING ${MESSAGE_COLUMNS}`, [text, messageId]);
   if (!updated.rows.length) throw new HttpError(400, "A GIF can't be edited");
   return (await withReactions(updated.rows))[0];
 }

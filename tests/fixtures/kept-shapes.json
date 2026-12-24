@@ -88,8 +88,8 @@
     "shape": "100d4587a3c4"
   },
   "watch-card": {
-    "n": 1,
-    "shape": "f78602520b16"
+    "n": 2,
+    "shape": "0a06f1a34bcc"
   },
   "moment-votes": {
     "n": 1,
@@ -112,8 +112,8 @@
     "shape": "83747425df68"
   },
   "chat": {
-    "n": 1,
-    "shape": "ebd67ab12c62"
+    "n": 2,
+    "shape": "87455ea5b955"
   },
   "chat-badge": {
     "n": 1,
@@ -141,7 +141,7 @@
   },
   "couch-hub": {
     "n": 2,
-    "shape": "8084a55e3ebb"
+    "shape": "efcd8a836a23"
   },
   "on-now": {
     "n": 1,
