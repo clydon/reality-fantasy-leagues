@@ -29,6 +29,14 @@ const FRAMES = {
   "lead-episode": "tap=episode&lead=1", "lead-stat": "tap=stat&lead=1", "lead-game": "case=game&lead=1", "lead-votes": "case=votes&lead=1",
 };
 
+// The five shows' faces come from the local file: <show>-<face>, and <show>-pick.
+const FIVE = path.join(".ui-atlas", "one-face", "data", "five.json");
+if (fs.existsSync(FIVE))
+  for (const s of JSON.parse(fs.readFileSync(FIVE, "utf8"))) {
+    for (const f of s.faces) FRAMES[`${s.key}-${f.id}`] = `show=${s.key}&face=${f.id}`;
+    FRAMES[`${s.key}-pick`] = `show=${s.key}&pick=1`;
+  }
+
 const heads = (p) => p.evaluate(() => {
   const s = document.querySelector("[data-face-card]");
   const top = s?.parentElement?.getBoundingClientRect().top ?? 0;
@@ -63,7 +71,7 @@ const faults = (p) => p.evaluate(() => {
     await p.goto(s.url);
     await p.waitForTimeout(1200);
     for (let i = 0; i < 4; i++) {
-      await p.locator('[role="radio"]').nth(i).click();
+      await p.locator(".try-bar:not(.top) button").nth(i).click();
       await p.locator("[data-face-tap]").click();
       await p.waitForTimeout(1100);
       const up = await p.locator("[data-face-card]").count();
@@ -72,11 +80,33 @@ const faults = (p) => p.evaluate(() => {
       await p.keyboard.press("Escape");
       await p.waitForTimeout(600);
     }
-    await p.locator('[role="radio"]').nth(4).click();
+    await p.locator(".try-bar:not(.top) button").nth(4).click();
     await p.locator("[data-who]").nth(6).click();
     await p.waitForTimeout(900);
     await p.screenshot({ path: path.join(OUT, "try-4.png") });
     say("try 4", [...((await p.locator("[data-choose]").count()) ? [] : ["no button to choose"]), ...b.errors.splice(0)]);
+    await p.keyboard.press("Escape");
+    // Every face of the other shows, then each one's list to pick from.
+    const n = await p.locator(".try-bar.top button").count();
+    for (let i = 1; i < n; i++) {
+      await p.locator(".try-bar.top button").nth(i).click();
+      await p.waitForTimeout(300);
+      const key = await p.locator(".try-bar.top button").nth(i).getAttribute("data-try");
+      for (let k = 0; k < (await p.locator("[data-face]").count()); k++) {
+        await p.locator("[data-face]").nth(k).click();
+        await p.waitForTimeout(700);
+        say(`try ${key} ${k}`, [...((await p.locator("[data-face-card]").count()) ? [] : ["no card"]), ...(await faults(p)), ...b.errors.splice(0)]);
+        await p.keyboard.press("Escape");
+        await p.waitForTimeout(400);
+      }
+      if (key === "bb") await p.screenshot({ path: path.join(OUT, "try-shows.png") });
+      await p.locator(".try-bar:not(.top) button").nth(1).click();
+      await p.locator("[data-who]").first().click();
+      await p.waitForTimeout(700);
+      say(`try ${key} pick`, [...((await p.locator("[data-choose]").count()) ? [] : ["no button to choose"]), ...b.errors.splice(0)]);
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+    }
   } else {
     const same = {};
     for (const [name, q] of Object.entries(FRAMES)) {
@@ -90,7 +120,7 @@ const faults = (p) => p.evaluate(() => {
       }
       await p.screenshot({ path: path.join(OUT, `${name}.png`) });
       const parts = order.map((x) => x[0]).join(" ");
-      const wrong = !name.startsWith("lead-") && !name.startsWith("pick-") && !/^(games )?nights (votes )?stats story$/.test(parts) ? [`parts: ${parts}`] : [];
+      const wrong = !name.startsWith("lead-") && !/pick/.test(name) && !/^(games )?nights (votes )?stats story$/.test(parts) ? [`parts: ${parts}`] : [];
       say(name, [...wrong, ...(await faults(p)), ...b.errors.splice(0).map((e) => e.slice(0, 160))]);
       // The card whole: the sheet let out to its full height.
       if (await p.locator("[data-face-card]").count()) {

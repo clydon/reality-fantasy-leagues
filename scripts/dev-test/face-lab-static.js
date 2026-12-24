@@ -6,7 +6,7 @@
 //
 // Needs, on this machine only (none of it is committed): .ui-atlas/one-face/data/{mid-alex,mid-casey,mid-sam,end-alex,pre-alex}.json, the app's own
 // reads of a made-up couch on Survivor 51 (tonight-round-world.js, then its stats, every-stat and games routes: in-process.js asks them with no
-// server), gibbs.json and nfl-players.json (/api/sports/league/player and /players), and today/*.png, pictures of what's live.
+// server), five.json and five/ (five more shows the same way, on a copy with nothing in it past where each reader is), gibbs.json and nfl-players.json (/api/sports/league/player and /players), and today/*.png, pictures of what's live.
 // Also a module: `const { build, serve } = require("./face-lab-static"); const s = await serve(); s.url; s.close()` (face-lab-shots.js uses it).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 const fs = require("fs");
@@ -18,12 +18,19 @@ const out = path.join(base, "lab");
 const read = (f) => fs.readFileSync(path.join(root, f), "utf8");
 
 /** The page to tap through: the four places the same face is tapped, and the list a tap chooses from. */
-const TRY = `import { useState } from "react"; import { createRoot } from "react-dom/client"; import { FaceLab, TAPS } from "@/new/dev/face-lab/lab";
-  const AT = [...Object.entries(TAPS).map(([k, t]) => [k, t.says, { tap: k, shut: "1" }]), ["faces", "Picking", { pick: "faces" }]];
+const TRY = `import { useState } from "react"; import { createRoot } from "react-dom/client"; import { FaceLab, TAPS } from "@/new/dev/face-lab/lab"; import { shows } from "@/new/dev/face-lab/world";
+  const S51 = [...Object.entries(TAPS).map(([k, t]) => [k, t.says, { tap: k, shut: "1" }]), ["faces", "Picking", { pick: "faces" }]];
+  const SHOWS = [["s51", "Survivor", S51], ...shows().map((s) => [s.key, s.show.replace("The ", ""), [["all", "Its faces", { show: s.key }], ["pick", "Picking", { show: s.key, pick: "1" }]]])];
+  function Bar({ says, xs, at, onAt, top }) {
+    return <div className={"try-bar" + (top ? " top" : "")} role="radiogroup" aria-label={says}>{xs.map(([k, l], i) => <button key={k} type="button" role="radio" data-try={k} aria-checked={at === i} onClick={() => onAt(i)}>{l}</button>)}</div>;
+  }
   function Try() {
+    const [show, setShow] = useState(0);
     const [at, setAt] = useState(0);
-    return <><div className="try-bar" role="radiogroup" aria-label="Where you are">{AT.map(([k, l], i) => <button key={k} type="button" role="radio" aria-checked={at === i} onClick={() => setAt(i)}>{l}</button>)}</div>
-      <p className="try-say">{at < 4 ? "Tap Jelly." : "Tap a face to pick it. Tap its i to see who it is."}</p><FaceLab key={at} q={AT[at][2]} /></>;
+    const rows = SHOWS[show][2];
+    const [k, , q] = rows[at];
+    return <><Bar top says="The show" xs={SHOWS} at={show} onAt={(i) => (setShow(i), setAt(0))} /><Bar says="Where you are" xs={rows} at={at} onAt={setAt} />
+      <p className="try-say">{k === "faces" || k === "pick" ? "Tap a face to pick it. Tap its i to see who it is." : show ? "Tap a face." : "Tap Jelly."}</p><FaceLab key={show + k} q={q} /></>;
   }
   document.documentElement.classList.add("dark");
   createRoot(document.getElementById("root")).render(<Try />);`;
@@ -32,12 +39,13 @@ const TRY = `import { useState } from "react"; import { createRoot } from "react
 function data({ tryIt = false } = {}) {
   const at = (f) => JSON.parse(fs.readFileSync(path.join(base, "data", f), "utf8"));
   // The page to tap through is on one person, midway: it carries nobody else's season, nor how it ends.
-  if (tryIt) return `globalThis.__FACE=${JSON.stringify({ mid: at("mid-alex.json") }).replaceAll('"/photos/s51/', '"photos/')};`;
+  const five = fs.existsSync(path.join(base, "data", "five.json")) ? at("five.json") : [];
+  if (tryIt) return `globalThis.__FACE=${JSON.stringify({ five, mid: at("mid-alex.json") }).replaceAll('"/photos/s51/', '"photos/')};`;
   const nfl = at("nfl-players.json");
   const him = nfl.rows.find((r) => r.id === "4429795");
   const nth = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
   const ranks = Object.fromEntries(["RATT", "RYDS", "RTD", "REC", "RECYDS", "RECTD"].map((k) => [k, nth(nfl.rows.filter((r) => (r.stats[k] ?? 0) > (him.stats[k] ?? 0)).length + 1)]));
-  return `globalThis.__FACE=${JSON.stringify({ mid: at("mid-alex.json"), casey: at("mid-casey.json"), sam: at("mid-sam.json"), end: at("end-alex.json"), pre: at("pre-alex.json"), athlete: { name: him.name, short: him.short, number: him.number, team: "Detroit", colour: him.tag.colour, photo: "/pics/gibbs.png", games: at("gibbs.json").games, ranks } }).replaceAll('"/photos/s51/', '"photos/').replaceAll('"/pics/', '"pics/')};`;
+  return `globalThis.__FACE=${JSON.stringify({ five, mid: at("mid-alex.json"), casey: at("mid-casey.json"), sam: at("mid-sam.json"), end: at("end-alex.json"), pre: at("pre-alex.json"), athlete: { name: him.name, short: him.short, number: him.number, team: "Detroit", colour: him.tag.colour, photo: "/pics/gibbs.png", games: at("gibbs.json").games, ranks } }).replaceAll('"/photos/s51/', '"photos/').replaceAll('"/pics/', '"pics/')};`;
 }
 /** The pictures a page needs beside it: the season's faces, the athlete's, and the screens behind. */
 async function pictures(to) {
@@ -47,6 +55,9 @@ async function pictures(to) {
   for (const f of fs.readdirSync(path.join(root, "public", "photos", "s51"))) await put(`photos/${f}`, sharp(path.join(root, "public", "photos", "s51", f)).resize({ width: 420, withoutEnlargement: true }).toBuffer());
   await put("pics/gibbs.png", sharp(path.join(base, "pics", "gibbs.png")).toBuffer());
   for (const f of ["tonight", "cast", "episode", "stat"]) await put(`today/${f}.png`, sharp(path.join(base, "today", `${f}.png`)).resize({ width: 780, withoutEnlargement: true }).png({ palette: true }).toBuffer());
+  // The five shows' (the second round): local too.
+  const five = path.join(base, "five");
+  for (const k of fs.existsSync(five) ? fs.readdirSync(five) : []) for (const f of fs.readdirSync(path.join(five, k))) await put(`five/${k}/${f}`, sharp(path.join(five, k, f)).toBuffer());
   return names;
 }
 
@@ -108,8 +119,12 @@ async function exportTry(bundle, css) {
   fs.mkdirSync(to, { recursive: true });
   await bundle(TRY, path.join(to, "lab.js"), "production");
   fs.writeFileSync(path.join(to, "lab.css"), css);
-  fs.writeFileSync(path.join(to, "data.js"), data({ tryIt: true }));
-  const files = ["lab.js", "lab.css", "data.js", ...(await pictures(to))];
+  const files = ["lab.js", "lab.css", "data.js", ...(await pictures(to)).filter((f) => !f.startsWith("five/") && !f.startsWith("pics/"))];
+  // The five shows' photos go inside the one file, once each: a hundred files is a lot to put up.
+  const said = data({ tryIt: true });
+  const inside = Object.fromEntries([...new Set([...said.matchAll(/"(five\/[^"]+\.jpg)"/g)].map((m) => m[1]))].map((f) => [f, `data:image/jpeg;base64,${fs.readFileSync(path.join(base, f)).toString("base64")}`]));
+  fs.writeFileSync(path.join(to, "data.js"), `${said}
+(function put(o,P){for(const k in o){if(typeof o[k]==="string")o[k]=P[o[k]]??o[k];else if(o[k]&&typeof o[k]==="object")put(o[k],P)}})(globalThis.__FACE.five,${JSON.stringify(inside)});`);
   fs.writeFileSync(
     path.join(to, "index.html"),
     `<title>One Card, to Tap Through</title>
@@ -118,6 +133,7 @@ ${FONTS.replace("display=block", "display=swap")}<link rel="stylesheet" href="la
 .try-bar{display:flex;gap:4px;max-width:390px;margin:auto;padding:8px 6px 4px;font:700 13px Archivo,system-ui,sans-serif}
 .try-bar button{flex:1;min-width:0;min-height:44px;border-radius:3px;background:#131824;color:#c3cad8;border:0;padding:0 2px;font:inherit}
 .try-bar button[aria-checked=true]{background:#2f3440;color:#f3f6fb}.try-bar :focus-visible{outline:2px solid #fff;outline-offset:1px}
+.try-bar.top{display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:0}.try-bar.top button{min-height:44px;font-size:14px}.try-bar.top+.try-bar button{background:none;color:#a6adbb;border-radius:0}.try-bar.top+.try-bar button[aria-checked=true]{background:none;color:#f3f6fb;box-shadow:inset 0 -2px #f3f6fb}
 .try-say{max-width:390px;margin:auto;padding:4px 12px 10px;font:500 15px/1.4 Archivo,system-ui,sans-serif;color:#c3cad8}</style>
 <div class="nd" id="root"></div><script src="data.js"></script><script src="lab.js"></script>`
   );

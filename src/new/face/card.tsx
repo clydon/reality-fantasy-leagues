@@ -58,7 +58,7 @@ export function FaceCardSheet({ card, from = {}, choose, open, onOpenChange, onC
         </span>
       }
       subtitle={
-        <span className="block max-w-[min(236px,64vw)]">
+        <span className="block max-w-[min(208px,58vw)]">
           <span className={`type-row block font-bold leading-snug ${tone === "won" ? "text-(--nd-good)" : tone === "out" ? "text-live" : "text-foreground"}`}>{word}</span>
           <span className="type-small block leading-snug">{[card.name !== card.called ? card.name : null, card.sub].filter(Boolean).join(" · ")}</span>
         </span>
@@ -74,8 +74,12 @@ export function FaceCardSheet({ card, from = {}, choose, open, onOpenChange, onC
 function Cover({ card }: { card: FaceCard }) {
   return (
     <span className="absolute inset-0 bg-plate">
-      <span className="absolute inset-y-0 right-0 w-[48%] [mask-image:linear-gradient(270deg,#000_62%,transparent)]">
-        <Face src={card.photo} name={card.called} out={card.standing.tone === "out"} className="absolute inset-0 size-full object-[50%_18%] text-[64px]" />
+      <span className="absolute inset-y-0 right-0 w-[48%] [mask-image:linear-gradient(270deg,#000_66%,transparent)]">
+        {card.photos.map((src, i, all) => (
+          <span key={i} className="absolute inset-y-0 overflow-hidden" style={{ left: `${(i * 100) / all.length}%`, width: `${100 / all.length}%` }}>
+            <Face src={src} name={all.length > 1 ? (card.called.split(" & ")[i] ?? card.called) : card.called} out={card.standing.tone === "out"} className="absolute inset-0 size-full object-[50%_18%] text-[64px]" />
+          </span>
+        ))}
       </span>
       {/* Close sits on the photo's corner: it keeps its own dark there. */}
       <span className="absolute right-0 top-0 h-24 w-24 bg-[radial-gradient(circle_at_100%_0,rgba(8,10,16,.72),transparent_70%)]" />
@@ -271,7 +275,7 @@ const H = 84;
 function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (n: number) => void }) {
   const [inGame, setInGame] = useState(card.counts[0].id);
   const [asking, setAsking] = useState(false);
-  const { nights, scale, name: game } = card.counts.find((c) => c.id === inGame) ?? card.counts[0];
+  const { nights, scale, name: game, say } = card.counts.find((c) => c.id === inGame) ?? card.counts[0];
   const i = nights.findIndex((n) => n.n === at);
   const n = nights[i];
   const can = (x?: Night) => !!x && x.state !== "gone";
@@ -297,21 +301,23 @@ function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (
         said={
           card.counts.length > 1 ? (
             <button type="button" data-count-in aria-expanded={asking} onClick={() => setAsking((v) => !v)} className={`${press} inline-flex min-h-11 items-center gap-1`}>
-              <span className="max-[359px]:hidden">Points in</span> <span className="font-semibold text-foreground">{game}</span>
+              {!say && <span className="max-[359px]:hidden">Points in</span>} <span className="font-semibold text-foreground">{say ?? game}</span>
               <ChevronDown className={`size-4 ${asking ? "rotate-180" : ""}`} aria-hidden />
             </button>
           ) : game ? (
-            `Points in ${game}`
+            <>
+              <span className="max-[359px]:hidden">Points in</span> {game}
+            </>
           ) : (
-            "Moments each night"
+            (say ?? "Moments each night")
           )
         }
       />
       {asking && (
-        <div role="radiogroup" aria-label="Points in" className="flex flex-wrap gap-1.5 pb-2">
+        <div role="radiogroup" aria-label="What the bars count" className="flex flex-wrap gap-1.5 pb-2">
           {card.counts.map((c) => (
             <button key={c.id} type="button" role="radio" aria-checked={c.id === inGame} onClick={() => (setInGame(c.id), setAsking(false))} className={`${press} type-small min-h-11 rounded-[3px] px-3 font-semibold ${c.id === inGame ? "bg-edge/40 text-foreground" : "bg-secondary text-muted-foreground"}`}>
-              {c.name}
+              {c.say ?? c.name}
             </button>
           ))}
         </div>
@@ -371,7 +377,7 @@ function Nights({ card, at, onAt }: { card: FaceCard; at: number | null; onAt: (
             </button>
           </span>
         </div>
-        {n.state === "held" ? <Quiet>Hidden with the score. It shows when you’ve seen the game.</Quiet> : n.state === "in" && (n.moments.length ? <Receipt moments={n.moments} /> : <Quiet>Nothing recorded.</Quiet>)}
+        {n.state === "held" ? <Quiet>Hidden with the score. It shows when you’ve seen the game.</Quiet> : n.state === "in" && (n.moments.length ? <Receipt moments={n.moments} /> : n.counted && card.counts.some((c) => c.id === "place") ? null : <Quiet>Nothing recorded.</Quiet>)}
         {n.state === "in" && (
           <button type="button" data-not-right className={`${press} type-small inline-flex min-h-11 items-center text-muted-foreground underline decoration-edge underline-offset-4`}>
             Not right? Fix it
@@ -394,7 +400,7 @@ function Receipt({ moments }: { moments: Moment[] }) {
             <span className="type-small pt-[5px] text-muted-foreground">{g.word}</span>
             <span>
               {rows.map((m) => (
-                <span key={m.label} className="flex min-h-[30px] items-center gap-2.5">
+                <span key={m.label} className="flex min-h-[30px] items-center gap-2.5 py-[3px]">
                   <i aria-hidden className="h-3.5 w-1 flex-none rounded-[1px]" style={{ background: BAND(m.band) }} />
                   <span className="min-w-0 flex-1 text-body-small leading-snug">
                     {m.label}
@@ -434,11 +440,11 @@ function Votes({ rows, called, from, ep }: { rows: VoteRow[]; called: string; fr
                 <Face src={r.to.photo} name={r.to.name} className={small} />
                 <span className="type-small min-w-0 leading-tight">
                   <FitName px={13}>{r.to.name}</FitName>
-                  {r.to.right && <span className="block text-badge text-muted-foreground">Went home</span>}
+                  {r.to.went && <span className="block text-badge text-muted-foreground">{r.to.went}</span>}
                 </span>
               </>
             ) : (
-              <span className="type-small text-muted-foreground">{r.away ? "Wasn’t at the vote" : "Not known"}</span>
+              <span className="type-small text-muted-foreground">{r.away ? "Didn’t vote" : "Not known"}</span>
             )}
           </span>
           <span className="flex min-w-0 items-center gap-1.5">

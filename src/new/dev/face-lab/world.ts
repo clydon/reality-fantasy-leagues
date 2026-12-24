@@ -6,11 +6,28 @@ import type { SeasonStats } from "@/lib/server/season-stats";
 import type { CastStat, StatDef } from "@/lib/game/cast-stats";
 import type { GameView } from "@/lib/game/game-view";
 import type { EveryStat } from "@/lib/stats/every";
-import { castCard, type FaceCard, type From, type Moment, type Night, type StatRow } from "../../face/model";
+import { castCard, type About, type FaceCard, type From, type Holds, type Moment, type Night, type Places, type StatRow, type Two } from "../../face/model";
 
 type Read = { stats: SeasonStats; every: EveryStat; games: { games: GameView[] } | GameView[] };
 type LogGame = { week: number | null; opponent: string | null; home: boolean | null; stats: Record<string, number> };
+/** One of the five shows (the second round): what its reads were for each reader, and which of its faces to look at. The people and how far
+ *  each reader is come from the local file too, never from here: this repo is public, and a season's results are spoilers. */
+export interface ShowKept {
+  key: string;
+  show: string;
+  season: string;
+  at: string;
+  words?: About["words"];
+  noExits?: boolean;
+  holds?: Holds;
+  places?: { say: string; field: number[]; of: Record<string, number[]> };
+  two?: Record<string, Two>;
+  pick: { title: string; sub: string; who?: string };
+  faces: { id: string; name: string; say: string; who: string; from: From; /** How far that reader is, where it isn't the show's `at`. */ seen?: string }[];
+  reads: Record<string, { stats: SeasonStats; every: EveryStat; games: GameView[] }>;
+}
 interface Kept {
+  five?: ShowKept[];
   mid: Read;
   casey: Read;
   sam: Read;
@@ -25,6 +42,15 @@ const games = (r: Read) => (Array.isArray(r.games) ? r.games : (r.games?.games ?
 export function onSeason(who: keyof Omit<Kept, "athlete">, name: string, from: From): FaceCard | null {
   const r = kept()[who];
   return castCard({ stats: r.stats, every: r.every, games: who === "casey" ? [] : games(r), name, from });
+}
+export const shows = () => kept().five ?? [];
+export const twoOf = (s: ShowKept, name: string): (string | null)[] => (s.two?.[name] ? [...new Set(s.two[name].map((x) => x.photo))] : [s.reads.alex.stats.cast.find((c) => c.name === name)?.photo ?? null]);
+/** Somebody on one of the five shows, as that reader has it. */
+export function onShow(s: ShowKept, name: string, who = "alex", from: From = {}): FaceCard | null {
+  const r = s.reads[who];
+  const through = r.stats.through;
+  const places: Places | null = s.places ? { say: s.places.say, field: s.places.field.slice(0, through), of: (s.places.of[name] ?? []).slice(0, through) } : null;
+  return castCard({ ...r, name, from, words: s.words, noExits: s.noExits, holds: s.holds, two: s.two?.[name], places });
 }
 export const gameId = (name: string) => games(kept().mid).find((g) => g.name === name)?.leagueId ?? "";
 /** The faces on a list to choose from: who's in, as the season has it. */
@@ -119,7 +145,7 @@ export function athlete({ made = false }: { made?: boolean } = {}): FaceCard {
     id: made ? "made" : a.name,
     called: made ? "Whitfield-Okonkwo #24" : `${a.short} #${a.number}`,
     name: made ? "Dashiell Whitfield-Okonkwo" : a.name,
-    photo: made ? null : a.photo,
+    photos: [made ? null : a.photo],
     colour: a.colour,
     sub: made ? "Running back, Harbor City" : `Running back, ${a.team}`,
     standing: made ? { word: "Questionable, sore ankle", tone: "out" } : { word: "Plays Monday, 8:15 PM", tone: "in" },

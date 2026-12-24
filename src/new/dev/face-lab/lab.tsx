@@ -8,14 +8,15 @@
 //   ?choose=draft|bid|start          a face being chosen: the button in the card's foot
 //   ?pick=faces|rows                 a list a tap chooses from, with its mark
 //   &lead=1                          the other way round: what was tapped goes first
-//   &fold=votes,stats,story          these open, &shut=1 the card not up yet
+//   ?show=bb|tr|tar|bd|ch&face=<id>  one of the five shows' faces (&pick=1 the list to pick from)
+//   &shut=1                          the card not up yet
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Face } from "../../show/parts";
 import { FitName } from "../../ui/fit-line";
 import { FaceCardSheet, WhoMark, type Choose } from "../../face/card";
 import type { FaceCard, From } from "../../face/model";
-import { athlete, cameBack, gameId, longName, onSeason, stillIn, thirty } from "./world";
+import { athlete, cameBack, gameId, longName, onSeason, onShow, shows, stillIn, thirty, twoOf, type ShowKept } from "./world";
 
 export type Q = Record<string, string | undefined>;
 const JELLY = "Jelly Loblack";
@@ -58,8 +59,10 @@ function who(q: Q): { card: FaceCard | null; from: From; choose?: Choose } {
 }
 
 export function FaceLab({ q }: { q: Q }) {
-  const { card, from, choose } = who(q);
+  const five = shows().find((s) => s.key === q.show);
+  const { card, from, choose } = five ? { card: null, from: {}, choose: undefined } : who(q);
   const [open, setOpen] = useState(q.shut !== "1");
+  if (five) return q.pick ? <PickOn s={five} /> : <OnShow key={`${five.key}-${q.face ?? ""}`} s={five} face={q.face} />;
   if (q.pick) return <Picking kind={q.pick} />;
   const tap = q.tap ? TAPS[q.tap] : null;
   if (!card) return <p>Nobody</p>;
@@ -69,6 +72,87 @@ export function FaceLab({ q }: { q: Q }) {
       <img src={tap?.shot ?? "today/tonight.png"} alt="" className="absolute inset-x-0 top-0 w-full" />
       {tap && <button type="button" data-face-tap aria-label="Jelly" onClick={() => setOpen(true)} className="absolute" style={{ left: tap.box[0], top: tap.box[1], width: tap.box[2], height: tap.box[3] }} />}
       <FaceCardSheet card={card} from={from} choose={choose} open={open} onOpenChange={setOpen} lead={q.lead === "1"} />
+    </main>
+  );
+}
+
+/** A face, or a team of two's, filling its box. */
+export function Two({ photos, name, out, className }: { photos: (string | null)[]; name: string; out?: boolean; className: string }) {
+  return (
+    <span className={`flex overflow-hidden ${className}`}>
+      {photos.map((src, i) => (
+        <Face key={i} src={src} name={photos.length > 1 ? name.split(" & ")[i] : name} out={out} className="h-full min-w-0 flex-1" />
+      ))}
+    </span>
+  );
+}
+
+/** One of the five shows: its few faces, each opening its card. */
+export function OnShow({ s, face }: { s: ShowKept; face?: string }) {
+  const [see, setSee] = useState<string | null>(face ?? null);
+  const at = s.faces.find((f) => f.id === see);
+  const card = at ? onShow(s, at.name, at.who, at.from) : null;
+  return (
+    <main className="relative mx-auto min-h-[844px] w-full max-w-[390px] bg-background px-4 pt-6">
+      <h1 className="type-section">{s.season}</h1>
+      <p className="type-small mb-4 mt-2 text-muted-foreground">Seen through {at?.seen ?? s.at}</p>
+      <ul>
+        {s.faces.map((f) => {
+          const c = s.reads[f.who].stats.cast.find((x) => x.name === f.name)!;
+          return (
+            <li key={f.id} className="border-t border-border">
+              <button type="button" data-face={f.id} onClick={() => setSee(f.id)} className="nd-press flex min-h-[76px] w-full items-center gap-4 py-2 text-left">
+                <Two photos={twoOf(s, f.name)} name={c.first} out={c.out !== null && !c.finish} className="size-[60px] flex-none rounded-[3px]" />
+                <span className="min-w-0 flex-1">
+                  <b className="type-row block">{c.first}</b>
+                  <span className="type-small text-muted-foreground">{f.say}</span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {card && at && <FaceCardSheet key={at.id} card={card} from={at.from} open onOpenChange={(o) => !o && setSee(null)} />}
+    </main>
+  );
+}
+
+/** A list on one of them that a tap picks from, with its i. */
+export function PickOn({ s }: { s: ShowKept }) {
+  const reader = s.pick.who ?? "alex";
+  const cast = s.reads[reader].stats.cast.filter((c) => c.out === null);
+  const [on, setOn] = useState<string | null>(null);
+  const [see, setSee] = useState<string | null>(null);
+  const card = see ? onShow(s, see, reader) : null;
+  const seen = cast.find((c) => c.name === see);
+  const two = !!s.two;
+  return (
+    <main className="mx-auto min-h-[844px] w-full max-w-[390px] bg-background px-4 pt-6">
+      <h1 className="type-section">{s.pick.title}</h1>
+      <p className="type-small mb-4 mt-2 text-muted-foreground">{s.pick.sub}</p>
+      <div className={`grid gap-x-3 gap-y-4 ${two ? "grid-cols-2" : "grid-cols-3"}`}>
+        {cast.map((c) => (
+          <div key={c.name} className="relative">
+            <button type="button" data-pick={c.name} aria-pressed={on === c.name} onClick={() => setOn(c.name)} className="nd-press block w-full text-left">
+              <span className={`relative block overflow-hidden rounded-[4px] ${on === c.name ? "outline-3 outline-foreground" : ""}`}>
+                <Two photos={twoOf(s, c.name)} name={c.first} className={two ? "aspect-[8/5] w-full" : "aspect-square w-full"} />
+                {on === c.name && (
+                  <span className="absolute bottom-1.5 left-1.5">
+                    <Ring on />
+                  </span>
+                )}
+              </span>
+              <span className="type-row mt-1 block font-bold">
+                <FitName px={15}>{c.first}</FitName>
+              </span>
+            </button>
+            <WhoMark name={c.first} onOpen={() => setSee(c.name)} />
+          </div>
+        ))}
+      </div>
+      {card && seen && (
+        <FaceCardSheet card={card} open onOpenChange={(o) => !o && setSee(null)} choose={{ label: on === seen.name ? `${seen.first} ${two ? "are" : "is"} your pick` : `Pick ${seen.first}`, off: on === seen.name, onChoose: () => (setOn(seen.name), setSee(null)) }} />
+      )}
     </main>
   );
 }

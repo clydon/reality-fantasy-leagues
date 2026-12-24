@@ -1,6 +1,7 @@
 # One card for a face (BACKLOG 843)
 
-> **Status (2026-12-23, evening): drawn, waiting on the user.** Nothing is wired. Story: https://claude.ai/artifact/HPkW364WLvwMoh4MaZyQJX · to tap through: https://claude.ai/artifact/BZaW52YxLzSw3JCUsFeM7g.
+> **Status (2026-12-23): drawn, and yes from the user.** Story: https://claude.ai/artifact/HPkW364WLvwMoh4MaZyQJX · to tap through: https://claude.ai/artifact/BZaW52YxLzSw3JCUsFeM7g.
+> **Yes, 2026-12-23, about 10:45 PM**, with five more shows to see first; being built since, nothing live before they've looked.
 > Branch `one-face` (over `structure-audit`). The card: `src/new/face/{model.ts,card.tsx}` and `Sheet`'s `clear`. The lab: `src/new/dev/face-lab/`, drawn with no server by `scripts/dev-test/face-lab-static.js`, checked by `face-lab-shots.js`.
 
 **The user:** "I generally agree with #4 #7. Especially 4 for consistency and predictability."
@@ -63,6 +64,24 @@ Voted out · winner · final three · a reader two episodes behind · somebody w
 
 **Real:** Survivor 51's people and nights, one athlete's season. **Made up:** the couch, its games, the show nobody leaves, the one who came back, 30 episodes, the hurt athlete and the bye.
 **Not drawn:** more than five games on one card (built: four, then "3 more games"), secret roles before they're told, teams of two, an athlete's past seasons and form (they go under Every number and Every game).
+
+## Five more shows (2026-12-23, late evening)
+
+The user: "Yes to all. For the face card I want to see more examples on different shows to feel completely comfortable in the design". Drawn on Big Brother 28 (through Episode 15), The Traitors: New Blood (whole),
+The Amazing Race 39 (Leg 6), Below Deck 13 and The Challenge 42 (Episode 4 each), from the app's own reads on a throwaway copy with nothing in it past those. Story: https://claude.ai/artifact/Vj4oCnfpTR6iQEQ7hUaChq. The parts and their order held on all five. What changed:
+
+- **What they are tonight** is said beside "Still in": a title won or a naming, until somebody leaves or it's taken off them (`Holds`: Head of Household, nominated). From the rulebook: a segment everybody plays for safety, and one that puts people at risk.
+- **It opens on their last episode that has something in it.** At three episodes a week most say nothing about most people. An episode with nothing has no "0" over it.
+- **A secret role is told in the line of how they left** ("A Faithful, murdered Episode 2"); before that, no part of the card says it. What would give it away reads "Told once they've left", its points counted, as the app does today.
+- **A team of two is one card** (`Two`): both faces (one photo of both shown once), both names, one tile in a list.
+- **A race counts where they came** (`Places`): beside the points for somebody who plays, first for somebody who only watches; each leg says "5th of 8".
+- **On a show nobody's voted off, their job stands where "Still in" would**; a main property of the cast (veteran or rookie) goes beside their team.
+- **A tie is said** ("Tied 7th of 17"); no place at all when more than half are level. "Tied for the most" only of three or fewer.
+- The way out is the show's own word, shortened ("Banished", "Lost the Gulag"), on the vote that sent them too. Leaving is always in the night's list, at 0 where it cost nothing.
+- What's under the name keeps to its half, off the photo.
+
+**Needs from the app:** The Amazing Race's cast is 26 people where its rulebook has teams of two (`cast.unit: "pairs"`), and a first name is the first word ("Ali" for "Ali & Joanna"); a full order's places (`decides: "fullOrder"`) are kept only as first and last.
+**Not met:** a jury, a way back won, a season of partners (Cutthroat is three teams).
 
 ## To build, once the user says yes
 
