@@ -62,7 +62,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const follows = !!useYourTeams().data?.leagues.includes(league);
   const picked = useMySportsGames(true).data?.games;
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null).games;
-  const next = useUpcomingGames(league, lnow)[0]?.at ?? null;
+  const next = useUpcomingGames(league, lnow)[0] ?? null;
   const [toJoin, setToJoin] = useState<JoinGame | null>(null);
   const [startOpen, setStartOpen] = useState(false);
   const [at, setAt] = useState<StartAt>({ long: "night", game: null });
@@ -80,11 +80,11 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const plays = follows || !!me?.cols.at(-1)?.picked || games.some((g) => g.mine);
   // (Where nobody's ever made the league's own list of games, the read can't say what a week has in it: the phone's list can.)
   const due = !t || !plays ? null : (t.due ?? (t.unit === "week" && lnow?.week && lnow.from ? ownDue(week, (id) => !!picked?.some((p) => p.event === id && p.pick), { key: lnow.from, label: lnow.week }, now) : null));
-  const toPicks = usePicksDoor(league, couch?.id ?? null, due, (round) => sheet.showWith({ round }));
+  const toPicks = usePicksDoor(league, couch?.id ?? null, due, next?.id ?? null, (round) => sheet.showWith({ round }));
   const said = new Set([...(t?.justPicks ?? []), ...(due?.sheet?.mine ? [due.sheet.leagueId] : [])]);
   const nameOf = (id: string) => games.find((g) => g.id === id)?.name;
   const plate = duePlate({ picks: due, unit: t?.unit ?? "week", sheets: said, moves: moves.map((m) => ({ leagueId: m.leagueId, kind: m.kind, text: m.text, leagueName: nameOf(m.leagueId) ?? m.leagueName, deadline: m.deadline })), next: null, now });
-  const quiet = off ? (lnow?.back ? `The season starts ${monthDay(lnow.back)}.` : null) : t?.unit === "week" && plays && next ? nothingDue({ next: { label: (lnow && weekAt(lnow.weeks, eastDay(Date.parse(next)))?.label) || "The next game", at: next }, now }) : null;
+  const quiet = off ? (lnow?.back ? `The season starts ${monthDay(lnow.back)}.` : null) : t?.unit === "week" && plays && next?.at ? nothingDue({ next: { label: (lnow && weekAt(lnow.weeks, eastDay(Date.parse(next.at)))?.label) || "The next game", at: next.at }, now }) : null;
 
   const line = (g: OurLine): OnLine => ({
     id: g.id,

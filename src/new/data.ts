@@ -3204,16 +3204,35 @@ export function useCouchRound(couchId: string | null, league: string, round: str
     staleTime: 60_000,
   });
 }
+/**
+ * Who wins, picked: on the couch's one sheet for that week, which your first pick puts you on, and in every other game of yours there that asks the same
+ * (POST /api/sports/couch/picks: src/lib/server/sports/week-picks.ts). `pick`: a side a game, null takes it back; what it wouldn't take is thrown in
+ * words. `open`: the sheet a game's week is on, to go to.
+ */
+export function useWeekPick(couchId: string | null, league: string) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const send = async (body: { picks: Record<string, string | null> } | { open: string }) => {
+      const r = await post<WeekPicked>(`/api/sports/couch/picks?couch=${couchId}`, { league, ...body });
+      for (const k of [COUCH_PICKS, ["new-design", "answers"], ["new-design", "matchup-couch", couchId, league], ["new-design", "calls", couchId, league], ["new-design", "my-sports-games"], couchKey(couchId, "games"), HOME_KEY]) void client.invalidateQueries({ queryKey: k });
+      if (r.refused.length) throw new Error(r.refused[0].why);
+      return r;
+    };
+    return { pick: (picks: Record<string, string | null>) => send({ picks }), open: (event: string) => send({ open: event }) };
+  }, [client, couchId, league]);
+}
+import type { WeekPicked } from "@/lib/server/sports/week-picks";
+
 /** How often each of us is right, by what we picked: asked as the season's page opens. */
 export function useCouchSeason(couchId: string | null, league: string, enabled = true) {
   return useQuery({
     queryKey: [...COUCH_PICKS, couchId, league, "season"],
-    queryFn: () => get<CouchSeason>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}&season=1`),
+    queryFn: () => get<SeasonPicks>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}&season=1`),
     enabled: enabled && !!couchId,
     staleTime: 60_000,
   });
 }
-import type { CouchRound, CouchSeason, CouchTable } from "@/lib/sports/couch-picks";
+import type { CouchRound, CouchTable, SeasonPicks } from "@/lib/sports/couch-picks";
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
 export type { CouchAsk } from "@/lib/server/sports/asks";

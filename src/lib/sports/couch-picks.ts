@@ -79,7 +79,7 @@ export interface CouchTable {
 
 /** How often somebody's right, by what they picked: the team that was favored, the one that wasn't, and any game their own team was in. */
 export type SplitKey = "favorite" | "underdog" | "own";
-export interface CouchSeason {
+export interface SeasonPicks {
   people: { id: string; name: string; you?: true; splits: Record<SplitKey, { right: number; of: number }> }[];
 }
 
@@ -385,7 +385,7 @@ function dueOf(raw: RawPicks, told: Map<string, Told>, c: Ctx, k: ReturnType<typ
 // ---------- the season, opened ----------
 
 /** How often each of us is right, by what we picked: only games decided, as far as the reader may be told, and a tie in none of it. */
-export function seasonOf(raw: RawPicks, c: Ctx): CouchSeason {
+export function seasonOf(raw: RawPicks, c: Ctx): SeasonPicks {
   const k = clock(c);
   const told = tell(raw, c, k);
   const from = seasonFrom(c);

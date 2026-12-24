@@ -324,6 +324,8 @@ export interface SheetMove {
   /** A question about each game of the episode: its games still to pick from (not started, not called off) and how many of them
    *  have your pick. The sheet is done when every one has (one pick of seven isn't the week picked: the user, 2026-12-06). */
   picks?: { of: number; picked: number } | null;
+  /** One of them picked and no more, of a week of more than four: made on that game's own page, so never a move on Home or the bell (answers.ts sheetMoves). */
+  one?: true;
   /** Round e3b, a bank's bets: one move, done once any stake is placed (every bet, the ticket too, is optional): your bank and what
    *  you've staked on these. Absent for a game without a bank. */
   bank?: { balance: number; staked: number; bonus?: number; /** The bonus bets still to place (each held to the most on one bet). */ left?: number } | null;

@@ -244,7 +244,7 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 | Part | What it takes |
 |---|---|
 | `DuePlate` | the tag (which week or episode), what there is to do, until when, the button (`onGo`, or `action` where a tap saves something first), `done` (nothing left: a way back, its button an outline), and what follows in a line |
-| `HowWereDoing` | `what` the numbers count, over the names; the columns; a line a person: name, a word under it, a cell a column (`n`, `of` what, `yet`: there could still be one, `held`, `lit`), and a tap for the person and for each number; `show`, the one button for what's held; two doors at the foot |
+| `HowWereDoing` | `what` the numbers count, over the names; the columns; a line a person: name, a word under it, a cell a column (`n`: a count, or a word that stands for one, "1st"; `of` what, or a `note` under it, "22 points"; `yet`: there could still be one; `held`; `lit`), and a tap for the person and for each number; `aside`, as of when, beside the heading; `foot`, a line under them all; `show`, the one button for what's held; two doors at the foot. Three columns, or a narrow phone: "9" stands over "of 15", so a name keeps its room |
 | `WhatsOn`, `GameLines` | the groups by how long each lasts, each with its lines: a picture, a name, how it stands in words, the dot where something's yours to do, its page, and what stands at its end instead of the arrow (Join); what's said where there's nothing; where Start a game goes |
 | `StartByLength` | the lengths, each with what it covers now, Change, and what can be played for that long, a line each; the way to everything else |
 | `YouAndThem`, `PairGroup`, `PairSeason` | the two of you and a number each; a heading over some of it with how it went; the season as a pair of bars a turn |
@@ -252,9 +252,11 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 | `Steps` | what you're on, the one before and the one after |
 | `AddedUp`, `WonEach`, `HowOften` | a line a person over the turns; who had the best of each; a question a line with each person's share and count |
 
-**One pick, wherever it's made.** A week's picks are always there with nobody starting them: the first pick makes the couch's one sheet for that week, everybody's first pick puts them on it, and every other game of yours on that couch that asks who wins the same one gets it too, whichever page you picked on. A week's Pick'em somebody already started is that week's sheet. A game ranked by how sure isn't part of it (a pick there is a rank as well), nor a bet. One tap on one game isn't a promise of the rest: Home and the bell ask for the others from your second pick on. The only one you had, taken back, takes you off the sheet again.
+**One pick, wherever it's made.** A week's picks are always there with nobody starting them: the first pick makes the couch's one sheet for that week, everybody's first pick puts them on it, and every other game of yours on that couch that asks who wins the same one gets it too, whichever page you picked on. A week's Pick'em somebody already started is that week's sheet. A game you start or join comes with the winners you'd already picked, so nothing's asked twice. A game ranked by how sure isn't part of it (a pick there is a rank as well), nor a bet. One tap on one game isn't a promise of the rest: Home and the bell ask for the others from your second pick on. The only one you had, taken back, takes you off the sheet again.
 
 **When one of ours leaves the list:** a night's by four the next morning, a week's as the league's week turns, a longer one a week after its last game. Till then its line says how it went; after, it's on its week's page.
+
+**Start a game opens on this week's first:** your team against a friend's, then your team's next, then two of your friends', then whatever's next; a later week only once nothing of this one is left (three days ahead, in a league with a game most nights).
 
 **To look at it:** `scripts/dev-test/page-here.js` puts any of these pages up from the source in under a minute, with no build; `league-us-walk.js` walks them as each of the people in section 7.
 

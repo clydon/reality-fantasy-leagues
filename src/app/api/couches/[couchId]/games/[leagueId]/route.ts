@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { askToJoin, joinGame, joinOptions, withdrawAsk } from "@/lib/server/couch-joins";
+import { bringPicks } from "@/lib/server/sports/week-picks";
 
 type Params = { params: Promise<{ couchId: string; leagueId: string }> };
 
@@ -20,7 +21,11 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   const { couchId, leagueId } = await params;
   const user = await requireAuth(req);
   const body = (await req.json().catch(() => ({}))) as { action?: string; start?: unknown; team?: unknown };
-  if (body.action === "join") return NextResponse.json(await joinGame(user, couchId, leagueId, body));
+  if (body.action === "join") {
+    const joined = await joinGame(user, couchId, leagueId, body);
+    await bringPicks(user, leagueId);
+    return NextResponse.json(joined);
+  }
   if (body.action === "ask") return NextResponse.json(await askToJoin(user, couchId, leagueId));
   if (body.action === "withdraw") return NextResponse.json(await withdrawAsk(user, couchId, leagueId));
   throw new HttpError(400, "action must be join, ask or withdraw");

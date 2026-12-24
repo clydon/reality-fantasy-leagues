@@ -341,7 +341,9 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
     setPending({ side: next });
     setSaving(true);
     const run = async (s: string | null) => {
-      const jobs = plan.targets.length
+      const jobs: Promise<unknown>[] = write.all
+        ? [write.all(event, s)]
+        : plan.targets.length
         ? plan.targets.map((t) =>
             t.kind === "call" ? write.call(event, home.id, s) : t.kind === "week" ? write.week(event, s) : answersApi.answer(t.seasonId, t.leagueId, t.episode, { [t.question!]: s })
           )

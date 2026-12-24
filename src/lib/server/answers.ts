@@ -1412,6 +1412,8 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
+    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves).
+    ...(open.length === 1 && open[0].each === "game" && (open[0].games?.length ?? 0) > 4 && Object.keys(mineOf(open[0])).length === 1 ? { one: true as const } : {}),
   };
 }
 
@@ -1763,7 +1765,8 @@ export async function sheetMoves<G extends SheetGame>(user: SessionUser, games: 
   const out = [];
   for (const [i, g] of sheets.entries()) {
     const m = reads[i];
-    if (!m || m.answered >= m.of) continue;
+    // A week's picks are always there, and a tap on one game is a pick on its sheet (sports/week-picks.ts): it doesn't put the other fifteen on your list.
+    if (!m || m.answered >= m.of || m.one) continue;
     const call = callOf(g);
     out.push({
       kind: "questions" as const,

@@ -1,5 +1,5 @@
 import { pool } from "../db";
-import { roundOf, seasonOf, tableOf, type CouchRound, type CouchSeason, type CouchTable, type RawPicks } from "@/lib/sports/couch-picks";
+import { roundOf, seasonOf, tableOf, type CouchRound, type CouchTable, type RawPicks, type SeasonPicks } from "@/lib/sports/couch-picks";
 import { eastDay } from "@/lib/sports/hold";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { holdWindows } from "./held";
@@ -179,7 +179,7 @@ export async function couchTable(readerId: string, couchId: string, league: stri
 }
 
 /** How often each of us is right, for somebody on the couch; null for anybody else. */
-export async function couchSeason(readerId: string, couchId: string, league: string, o: PicksOpts = {}): Promise<CouchSeason | null> {
+export async function couchSeason(readerId: string, couchId: string, league: string, o: PicksOpts = {}): Promise<SeasonPicks | null> {
   const x = await read(readerId, couchId, league, null, o, true);
   return x && seasonOf(x.raw, x.ctx);
 }

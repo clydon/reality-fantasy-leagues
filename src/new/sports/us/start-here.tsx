@@ -11,10 +11,11 @@ import { StartByLength, type StartKind, type StartLength } from "../../couch/us/
 import { useTableTeams, useUpcomingGames } from "../../screens/league-page";
 import { Sheet } from "../../ui/sheet";
 import { fanOf, rivalriesOf } from "@/lib/sports/couch-table";
+import { eastDay } from "@/lib/sports/hold";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { dayWords } from "@/lib/sports/us";
-import { kindsFor, seasonCovers, type HowLong, type StartKindOf } from "@/lib/sports/us-start";
+import { firstGame, kindsFor, seasonCovers, type HowLong, type StartKindOf } from "@/lib/sports/us-start";
 import { openMakeGame } from "../make-open";
 import { TeamMark } from "../parts";
 import { begun, clockOf, dayOf, isOn, useGameScores, useHideSports, useNow } from "../scores";
@@ -33,7 +34,7 @@ type Props = {
   lnow: LeagueNow | null;
   at: StartAt;
   onAt: (at: StartAt) => void;
-  /** The way to the week's own picks; null: there's none to go to, so Pick'em is started like any other. */
+  /** The way to the week's own picks, which are always on; null: there are none, so Pick'em is started like any other. */
   onPicks: (() => void) | null;
 };
 
@@ -69,8 +70,9 @@ function Inside({ league, name, lnow, at, onAt, onPicks, choosing, onChoosing, l
     if (fans.length < 2 || fans[0].id === fans[1].id) return null;
     return [...fans].sort((a, b) => Number(b.id === meId) - Number(a.id === meId)).map((f) => (f.id === meId ? "You" : f.name)).join(" and ");
   };
-  // Your team against one of theirs, then your team's next, then two of theirs, then whatever's next.
-  const first = upcoming.find((g) => yours(g) && between(g)) ?? upcoming.find(yours) ?? upcoming.find(between) ?? upcoming[0] ?? live[0] ?? null;
+  // (Three days ahead is as far as a league with games every night is asked to look before it's whatever's next.)
+  const soon = (g: WeekGame) => (lnow?.week && lnow.to ? eastDay(Date.parse(g.at!)) <= lnow.to : Date.parse(g.at!) - now < 3 * 86_400_000);
+  const first = firstGame(upcoming, { soon, yours, between: (g) => !!between(g) }) ?? live[0] ?? null;
   const game = [...upcoming, ...live].find((g) => g.id === at.game) ?? first;
   const on = !!game && live.some((g) => g.id === game.id);
 
@@ -89,7 +91,7 @@ function Inside({ league, name, lnow, at, onAt, onPicks, choosing, onChoosing, l
     if (game && side) leave(() => openSports({ kind: "start", target: { kind: "team", league, team: side.id, teamName: side.short, when: { kind: "games", games: [game.id] }, base }, back: reopen }));
   };
   const pick = (k: StartKindOf) => (k.id === "sp-pickem" && onPicks ? leave(onPicks) : k.long === "night" ? onGame(k.id) : slate(k.id, k.long === "week" ? { length: "next" } : {}));
-  const of = (long: HowLong): StartKind[] => kindsFor(league).filter((k) => k.long === long).map((k) => ({ id: k.id, icon: k.icon, name: k.name, line: k.line, onPick: () => pick(k) }));
+  const of = (long: HowLong): StartKind[] => kindsFor(league).filter((k) => k.long === long).map((k) => ({ id: k.id, icon: k.icon, name: k.name, line: k.id === "sp-pickem" && onPicks ? `Always on. ${k.line}` : k.line, onPick: () => pick(k) }));
 
   /** Your team's season; how many it'll win; two of you whose teams meet again. */
   const seasons = (): StartKind[] => {
