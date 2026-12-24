@@ -3,7 +3,8 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { cardArtSql } from "./art-sql";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import type { GameUndo } from "./change-log";
-import { gameOver, normalizeCode } from "./couch-joins";
+import { normalizeCode } from "./codes";
+import { gameOver } from "./couch-joins";
 import { likeOf, pool, tx, withLeagueLock, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, STRANDED, type DeskLine } from "./desk";
 import { archiveLeague, deleteLeague, purgeDeleted, RESTORE_DAYS, restoreGame } from "./end-game";
@@ -71,7 +72,7 @@ export interface GamesList {
 
 /**
  * A search shaped like a join code: three to six letters and numbers, any case, a dash anywhere or one space after the
- * first three (a code read out as "7VM AEC"), as the join flow reads it (couch-joins.ts normalizeCode); else null. Two
+ * first three (a code read out as "7VM AEC"), as the join flow reads it (codes.ts normalizeCode); else null. Two
  * words ("zt dg", "race night") aren't one; a word may be (the list's no-match tells a word from a code).
  */
 export function codeQuery(q: string | null | undefined): string | null {

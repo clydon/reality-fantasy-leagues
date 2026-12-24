@@ -326,7 +326,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
         </div>
       </section>
       {record && record.played > 0 && <RecordRowDoor record={record} onClick={door.show} />}
-      {couchId && <JoinGameSheet couchId={couchId} game={joinSheet} onOpenChange={(o) => !o && setJoinSheet(null)} />}
+      {couchId && <JoinGameSheet door={couchId} game={joinSheet} onOpenChange={(o) => !o && setJoinSheet(null)} />}
       <ArchivePage show={show} open={door.open} onClose={door.close} />
     </div>
   );

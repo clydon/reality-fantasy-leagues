@@ -115,7 +115,7 @@ export function WhoIsInTab({ show, wg, gl, stages, lines, drill }: { show: ShowD
         <OwnBefore show={show} wg={wg} gl={gl} stages={stages} lines={lines} drill={drill} />
         <WhoHolds wg={wg} gl={gl} drill={drill} />
       </div>
-      {show.couch && !show.solo && (
+      {show.couch && (
         <div className="mt-4">
           <SendGame couchId={show.couch.id} leagueId={wg.leagueId} show={`${(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(show.header)}`} tone="optional" />
         </div>

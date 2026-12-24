@@ -25,7 +25,7 @@ import { asksFar, placesOf } from "./places";
 type Phase = "idle" | "account" | "where" | "waiting";
 
 /** `game`: a game's own link (game-invite.tsx): its button's words, and where to go once you're on the couch. */
-export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean; game?: { leagueId: string; label: string; /** The episode it starts with, at your own pace. */ from?: number | null; open: (couchId: string) => Promise<void> } }) {
+export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean; game?: { leagueId: string; /** What it's called, for a link of its own (`inv.just`), which has no couch to name. */ name: string; label: string; /** The episode it starts with, at your own pace. */ from?: number | null; open: (couchId: string) => Promise<void> } }) {
   const qc = useQueryClient();
   const [signedIn, setSignedIn] = useState(!!way.me);
   const [named, setNamed] = useState(!way.me || !!way.me.username);
@@ -37,15 +37,22 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
   const asks = asksFar(inv.seasons);
   const all = asks.every((s) => said.includes(s.seasonId));
   const [busy, setBusy] = useState(false);
-  const link = game ? paths.joinGame(code, game.leagueId) : paths.join(code);
-  const here = `${link}${game ? "&" : "?"}welcome=1`;
-  const name = inv.couch.name;
+  // A game's own link is its code alone; the couch's says which game.
+  const link = game && !inv.just ? paths.joinGame(code, game.leagueId) : paths.join(code);
+  const and = link.includes("?") ? "&" : "?";
+  const here = `${link}${and}welcome=1`;
+  const name = (inv.just && game?.name) || inv.couch.name;
+  const sees = inv.just ? "What everybody in it will see" : `What ${name} will see`;
 
   async function join(at = where) {
     setBusy(true);
     try {
       const { follows, leagues } = placesOf(inv.seasons, at);
       if (follows.length || leagues.length) await saveFirstRun(follows, leagues);
+      if (inv.just && game) {
+        await game.open("");
+        return setPhase("idle");
+      }
       const r = await couchApi.join(code);
       setCouch(r.couchId);
       setPhase("idle");
@@ -102,14 +109,14 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
         </p>
       )}
 
-      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Who are you?" subtitle={`What ${name} will see`}>
+      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Who are you?" subtitle={sees}>
         <div className="flex flex-col gap-2.5" data-invite-account>
           {check ? (
             <CheckEmail email={check} line={`Open it on this phone to finish joining ${name}.`} />
           ) : (
             <WhoForm
               way={way}
-              back={{ to: here, error: `${link}${game ? "&" : "?"}error=google` }}
+              back={{ to: here, error: `${link}${and}error=google` }}
               verified={here}
               signIn={paths.signin(link)}
               onCheck={setCheck}
@@ -164,7 +171,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
       </Sheet>
 
       {/* Back from Google, with no name of theirs yet. */}
-      <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={`What ${name} will see`}>
+      <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={sees}>
         <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(link)} onCheck={setCheck} onIn={() => setNamed(true)} />
       </Sheet>
     </div>

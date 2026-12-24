@@ -372,7 +372,7 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
       id: "request",
       episode: 0,
       title: `${r.name} asked to join ${r.gameName}`,
-      detail: `${r.newToCouch ? "New to the couch · " : ""}${askedWhen(r.at)}`,
+      detail: `${r.outside ? (r.outside.by ? `By ${r.outside.by}’s link, not on the couch · ` : "Not on the couch · ") : r.newToCouch ? "New to the couch · " : ""}${askedWhen(r.at)}`,
       leagueId: r.leagueId,
       request: { id: r.id, userId: r.userId, name: r.name },
     });

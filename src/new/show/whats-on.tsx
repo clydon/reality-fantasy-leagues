@@ -438,7 +438,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
       {/* With no episode to start a one-episode game on (a season played out), the extras fold sits on its own. */}
       {home === null && <section className="mt-[26px] px-4">{extrasFold}</section>}
       {record && record.played > 0 && <RecordRowDoor record={record} onClick={door.show} />}
-      {couchId && <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
+      {couchId && <JoinGameSheet door={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
       <ArchivePage show={show} open={door.open} onClose={door.close} />
     </div>
   );

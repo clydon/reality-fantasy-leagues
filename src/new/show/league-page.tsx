@@ -207,7 +207,7 @@ export function LeaguePage(p: LeagueProps) {
       {behind && <BehindAlert {...p} gl={gl} />}
       {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
       {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
-      {!p.watcher && !final && !show.solo && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
+      {!p.watcher && !final && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
       {lifeCard === "finale" && (
         <div className="mx-4 mt-3">
           <FinaleCard show={show} wg={wg} gl={gl} />
@@ -636,7 +636,7 @@ function JoinTab({ show, g, wg, gl, faces = true }: LeagueProps & { gl: GlanceM;
     <div data-join-tab>
       <Panel data="join">
         {jg && couchId ? (
-          <JoinStart couchId={couchId} game={jg} inPlace noPlaying={!faces} lateFrom={lateFrom} />
+          <JoinStart door={couchId} game={jg} inPlace noPlaying={!faces} lateFrom={lateFrom} />
         ) : q.isLoading ? (
           <div aria-busy className="h-[178px] animate-pulse rounded-[3px] bg-secondary" />
         ) : (

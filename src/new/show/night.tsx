@@ -1044,7 +1044,7 @@ export function JoinRows({ show, ep }: { show: ShowData; ep: number }) {
           <ChevronRight className="size-4" aria-hidden />
         </NavLink>
       )}
-      <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
+      <JoinGameSheet door={couchId} game={joining} onOpenChange={(o) => !o && setJoining(null)} />
     </>
   );
 }

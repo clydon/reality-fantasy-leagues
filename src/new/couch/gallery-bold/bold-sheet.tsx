@@ -8,7 +8,7 @@ import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type * as SportsModule from "@/lib/game/start-gallery/sports.js";
 import type { Base, ChangeState, Spec } from "@/lib/game/start-gallery/index.js";
-import { useAfterReveal, useHome, useInviteCode, useSeasonStats, wizardApi, type WizardOptions } from "../../data";
+import { useAfterReveal, useHome, useSeasonStats, wizardApi, type WizardOptions } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { keepToPath, PracticeFinish, PracticeStrip, useNudge } from "../../tour/practice";
@@ -528,8 +528,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     return people.length || (ask?.kind === "question" && ask.answer !== "person") ? ask : null;
   };
   const epAt = (g: { span: Span }) => epOf(input, typeof g.span.from === "number" ? g.span.from : input.from, "long");
-  // Your code, read while you choose: Send it has it the moment the game's made.
-  useInviteCode(input.couch.id, front === "front" && !!input.couch.id);
   // The game just made, for its own view (made.tsx).
   const [made, setMade] = useState<MadeGame | null>(null);
   /** What the maker's move says and the one thing that's next, for the view after it. */

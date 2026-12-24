@@ -53,6 +53,7 @@ const GROUP_SLICES = {
   couches: "id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))",
   couch_members: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))",
   couch_invites: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))",
+  game_invites: "league_id = ANY($L::uuid[])",
   league_invites: "league_id = ANY($L::uuid[])",
   league_rulesets: "league_id = ANY($L::uuid[]) OR id IN (SELECT ruleset_id FROM leagues WHERE id = ANY($L::uuid[]))",
   waiver_claims: "league_id = ANY($L::uuid[])",

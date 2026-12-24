@@ -168,7 +168,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           );
         })}
       </div>
-      <JoinGameSheet couchId={couchId} game={joining} onOpenChange={(o) => (!o ? (setJoining(null), onChanged()) : undefined)} />
+      <JoinGameSheet door={couchId} game={joining} onOpenChange={(o) => (!o ? (setJoining(null), onChanged()) : undefined)} />
     </section>
   );
 }

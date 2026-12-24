@@ -15,7 +15,7 @@ const crypto = require("crypto");
 
 // Every table a backup holds, in four groups. People are only those the other rows point at.
 const LEAGUE_TABLES = [
-  "leagues", "league_memberships", "league_groups", "couches", "couch_members", "couch_invites", "league_invites", "league_rulesets", "waiver_claims",
+  "leagues", "league_memberships", "league_groups", "couches", "couch_members", "couch_invites", "game_invites", "league_invites", "league_rulesets", "waiver_claims",
   "blind_draft_picks", "episode_team_notes", "league_applied_decisions", "chat_messages", "chat_reactions",
   "chat_reads", "couch_chat_reads", "wiki_proposals", "wiki_proposal_items", "league_changes", "league_rulings", "couch_answers",
   "couch_moment_checks", "couch_moment_looks",
@@ -131,6 +131,7 @@ const LATER_TABLES = {
   couches: { since: "0100", fill: "0101_couches_backfill.sql" },
   couch_members: { since: "0100", fill: "0101_couches_backfill.sql" },
   couch_invites: { since: "0100", fill: null },
+  game_invites: { since: "0517", fill: null },
   show_follows: { since: "0102", fill: "0103_show_follows_backfill.sql" },
   couch_chat_reads: { since: "0110", fill: null },
   league_changes: { since: "0111", fill: null },

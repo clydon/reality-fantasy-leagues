@@ -156,7 +156,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
       {couch && <SeasonPage league={league} couchId={couch.id} t={t} open={season.open} onClose={season.close} onPerson={toPair} onWeek={(round, from) => sheet.showWith({ round, from })} onMine={(from) => past.showWith({ from })} />}
       {couch && <PairPage league={league} couchId={couch.id} t={t} open={pair.open} onClose={pair.close} />}
       {!off && <StartHere league={league} name={name} lnow={lnow} at={at} onAt={setAt} open={startOpen} onOpenChange={setStartOpen} onPicks={couch && t?.unit === "week" ? () => void toPicks() : null} />}
-      {couch && <JoinGameSheet couchId={couch.id} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
+      {couch && <JoinGameSheet door={couch.id} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
     </div>
   );
 }

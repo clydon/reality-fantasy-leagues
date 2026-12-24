@@ -3,13 +3,10 @@
 import { useState } from "react";
 import { KeyRound } from "lucide-react";
 import type { WayIn } from "@/lib/server/way-in";
-import { couches as couchApi, setCouch, useAfterCouch, useCouchInvite, type CouchInvite, type JoinGame } from "../data";
+import { couches as couchApi, setCouch, useAfterCouch, useInvite, type JoinGame } from "../data";
 import { FaceStack } from "../couch/couch-sheets";
 import { JoinGameRow, JoinGameSheet, joinLine } from "../couch/join-game";
 import { gameColour, ownName } from "../games";
-import { colourOf } from "@/lib/people";
-import { faceSeed } from "@/lib/faces";
-import { faceUri } from "../ui/face-art";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { PageHeader, Wordmark } from "../ui/bars";
@@ -18,33 +15,20 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { GameInvite, GameInviteLoading, invitedGame } from "../welcome/game-invite";
 import { InviteWayIn } from "../welcome/invite";
+import { Faces } from "../welcome/invite-faces";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // Joining a couch (/join/[code]): real signed in (step 9 part 1) and for someone new (part 2: welcome/invite.tsx makes the
 // account). First run is welcome/first-run.tsx; Settings is settings/settings.tsx (step 15).
 
-/** Who's on it, for somebody not signed in: the invite's own faces, since there's no home of theirs to read them from. */
-const Faces = ({ people }: { people: CouchInvite["couch"]["faces"] }) => (
-  <span className="flex flex-none" aria-hidden>
-    {people.slice(0, 3).map((m, i) => {
-      const seed = m.face ? faceSeed(m.userId, m.face) : null;
-      return (
-        <span key={m.userId} data-face-of={m.userId} className={`type-num grid size-[34px] place-items-center overflow-hidden rounded-[3px] text-[16px] text-[#121018] shadow-[0_0_0_2px_var(--card)] ${i ? "-ml-1.5" : ""}`} style={{ background: colourOf(m.userId, m.colour) }}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a face drawn here from its seed (a data URL), nothing fetched */}
-          {seed ? <img src={faceUri(seed)} alt="" className="size-full" /> : m.name.slice(0, 1).toUpperCase()}
-        </span>
-      );
-    })}
-  </span>
-);
-
 /**
  * An invite (/join/[code]; the mock's round2.js joinRoute): the couch first (whose code, who's on it), then joining it,
  * then its games, each saying who may join (Join, Ask to join, Locked). Someone new (signed out, back from making an
  * account with ?welcome=1, or not let in yet) joins through welcome/invite.tsx: an account, where you are, the couch.
+ * `just`: the code's a game's own (docs/PLAN-ways-in.md), which leads to that game, and says nothing of any couch.
  */
-export function JoinScreen({ code, way, welcome, game = null }: { code: string; way: WayIn; welcome: boolean; /** A game's own link: it leads (welcome/game-invite.tsx), while the couch still has it. */ game?: string | null }) {
-  const q = useCouchInvite(code.toUpperCase());
+export function JoinScreen({ code, way, welcome, game = null, just = false }: { code: string; way: WayIn; welcome: boolean; /** The couch's code with a game on it: it leads (welcome/game-invite.tsx), while the couch still has it. */ game?: string | null; just?: boolean }) {
+  const q = useInvite(code.toUpperCase(), just);
   const after = useAfterCouch();
   const nav = useNav();
   const [busy, setBusy] = useState(false);
@@ -53,21 +37,22 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
   if (q.error) {
     return (
       <div className="pb-16">
-        <PageHeader title="Join a couch" back={{ label: "Home", parent: way.me ? paths.home : paths.welcome }} />
+        <PageHeader title={just ? "Join a game" : "Join a couch"} back={{ label: "Home", parent: way.me ? paths.home : paths.welcome }} />
         <EmptyState
           icon={KeyRound}
-          title="No couch with that code"
-          line={`Check ${code.toUpperCase()} with whoever sent it.`}
+          title={just ? "That link's stopped working" : "No couch with that code"}
+          line={just ? "Ask whoever sent it for a new one." : `Check ${code.toUpperCase()} with whoever sent it.`}
           action={<BtnLink href={way.me ? paths.home : paths.welcome}>{way.me ? "Home" : "Game Your Show"}</BtnLink>}
         />
       </div>
     );
   }
   const lead = inv?.seasons[0];
-  // Left with just their games since this link was sent (docs/PLAN-ways-in.md): it's a way to those, the one it names first, and to nothing else.
-  const invited = invitedGame(inv, game) ?? (inv?.theirs && lead?.games[0] ? { g: lead.games[0], season: lead } : null);
+  // A game's own link; or the couch's, for somebody left with just their games since it was sent (docs/PLAN-ways-in.md): a way to the game it names, else
+  // the first of them, and to nothing else.
+  const invited = invitedGame(inv, game) ?? ((inv?.just || inv?.theirs) && lead?.games[0] ? { g: lead.games[0], season: lead } : null);
   // Its own place held while it's read, never the couch's page first and the game's after.
-  if (game && !inv && !q.error) return <GameInviteLoading home={way.me ? paths.home : paths.welcome} />;
+  if ((game || just) && !inv && !q.error) return <GameInviteLoading home={way.me ? paths.home : paths.welcome} />;
   if (inv && invited) return <GameInvite code={code.toUpperCase()} inv={inv} g={invited.g} season={invited.season} way={way} welcome={welcome} />;
   // Someone new: signed out, back from making an account, or not let in yet (early access).
   const newcomer = !way.me || welcome || !way.me.approved;
@@ -90,7 +75,7 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
         <h1 className="type-caption mt-2 min-h-[46px] text-[48px] leading-[.95]">{inv ? (game ? "That game is over" : inv.onIt ? "You’re on the couch" : inv.from ? `${inv.from} saved you a seat` : "Pull up a seat") : ""}</h1>
         {inv && (
           <div className="mt-3 flex items-center gap-2.5 text-row font-semibold">
-            {way.me && inv.signedIn ? <FaceStack people={inv.couch.faces} size={34} /> : <Faces people={inv.couch.faces} />}
+            {way.me && inv.signedIn ? <FaceStack people={inv.couch.faces} size={34} /> : <Faces people={inv.couch.faces.slice(0, 3)} />}
             {inv.onIt ? `${inv.couch.size} of you` : `${inv.couch.name} · ${inv.couch.size} on the couch`}
           </div>
         )}
@@ -172,7 +157,7 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
             </section>
             );
           })}
-          {inv.onIt && <JoinGameSheet couchId={inv.couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
+          {inv.onIt && <JoinGameSheet door={inv.couch.id} game={joining} onOpenChange={(o) => !o && setJoining(null)} />}
         </>
       )}
     </div>

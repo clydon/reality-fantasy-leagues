@@ -140,6 +140,9 @@ async function up(pool) {
   await pool.query("UPDATE leagues SET couch_id = $1 WHERE id = ANY($2::uuid[])", [couch, [classic, roster, poolLeague]]);
   await pool.query(`INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'owner', 'game'), ($1, $3, 'member', 'couch')`, [couch, me, ann]);
   await pool.query(`INSERT INTO couch_invites (code, couch_id, created_by) VALUES ('ZTCOUCH1', $1, $2)`, [couch, me]);
+  // A game's own link (0517), and whose link somebody came by.
+  await pool.query(`INSERT INTO game_invites (code, league_id, created_by) VALUES ('ZTGAME01', $1, $2)`, [classic, me]);
+  await pool.query(`UPDATE league_memberships SET invited_by = $2 WHERE league_id = $1 AND user_id = $3`, [classic, me, ann]);
   await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 4), ($3, $2, 0)`, [me, season, ann]);
   // The couch's own chat about the season (step 4, migration 0110: no league), with a reaction, and how far it's read.
   const couchMsg = (await one(`INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text) VALUES ($1, $2, $3, $4, 'message', 'zt couch hi') RETURNING id`, [
