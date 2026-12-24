@@ -31,8 +31,8 @@ To take it back, put the release before it back ([DEPLOY.md](DEPLOY.md)). The ta
   With every number the show gives moved by one, as the desk might, five of those tables would have moved, and none did. What the preview says is what the table then says, and undoing gives the game back whole.
   `real-leagues-same.js --ref=dba9b6c91` (release 5.7): every league and every read the same.
 - **The built package** (8c4cc11c1, `try-release.sh`, port 3135): `check-scoring-change.js` at 390 and 320, on a made-up couch: who may; a preview writes nothing and is right; every other game on the couch byte for byte the same; nobody told when it's undone in time, everybody
-  told once when it isn't, and told again if it's undone later; what's refused; names; the page from tap to Undo. RESULT
-  `check-scoring-page.js`: all passed.
+  told once when it isn't, and told again if it's undone later; what's refused; names; the page from tap to Undo. 114 checks, all passed.
+  `check-scoring-page.js`: all passed. `check-new-ours.js`: all passed, with the desk really changing a number under a scored game. `check-new-backstage-ii.js`: its points and rules parts passed; two lines about waivers (the waiver row after Episode 5, and the strip's deadline) failed, which this release doesn't touch, and weren't looked into.
 - **The unit set:** 4,576 passed, none failed, 2 skipped, `tests/scoring-sets.test.js` among them. **Types:** clean. **Lint:** clean on the page's files.
 - **Migration 0509** on a copy that had 0510 already: it runs, runs twice safely, and every game's row is the same.
 - **Golden, once** (`--before=dba9b6c91`): Survivor 49 and 50, 52 games, 5,940 reads, every one the same. The engine isn't changed. Dancing with the Stars made no games on this machine's database (its season isn't set up for games here), and 12 taped seasons aren't loaded here, so it read none of those.
