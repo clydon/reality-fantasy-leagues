@@ -119,7 +119,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
     const k = c.ruling || c.hereOnly || !c.batch ? c.decisionId : c.batch;
     saves.set(k, [...(saves.get(k) ?? []), c]);
   }
-  if (waiting || (!had && !calls.asked)) return <FootHeld />;
+  if (waiting || moves.isLoading || (!had && !calls.asked)) return <FootHeld />;
   return (
     <>
       {/* The couch's own, only when there's something in them. */}
@@ -129,6 +129,14 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
           <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name} ${show.header!.seasonNumber ?? ""}`.trim()} />
         </div>
+      )}
+      {/* The one thing here with a time on it comes first. */}
+      {weeks.length > 0 && (
+        <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
+          {weeks.map(({ w, r }) => (
+            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} plain />
+          ))}
+        </section>
       )}
       <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
         {plays && (
@@ -151,13 +159,6 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
           </FootRow>
         )}
       </section>
-      {weeks.length > 0 && (
-        <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
-          {weeks.map(({ w, r }) => (
-            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} plain />
-          ))}
-        </section>
-      )}
       {/* Once all that's over it is in, so it never moves under a thumb either. */}
       {!moves.isLoading && <Neighbours n={n} last={last} />}
       {changes && (
