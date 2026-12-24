@@ -70,7 +70,14 @@ export type RulebookTwist = { id: string; name: string; summary?: string; moment
       /** With savesSomeone or hurtsSomeone: research says whom it was played on, and the other side's moment is built (a U-Turn). */
       onWhom?: boolean;
     }
-  | { type: "comeback"; who: "peopleWhoLeft" | "newPeople"; how: "winHeadToHead" | "viewersVote" | "theShow" }
+  | {
+      type: "comeback";
+      who: "peopleWhoLeft" | "newPeople";
+      how: "winHeadToHead" | "viewersVote" | "theShow";
+      /** With peopleWhoLeft: where they live till they're back or out for good, as the show says it ("Redemption Island"); left out where they
+       *  just go home. */
+      place?: string;
+    }
   | {
       type: "sideTrip";
       oneIsCalled: string;

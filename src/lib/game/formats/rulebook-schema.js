@@ -373,7 +373,7 @@ const QUESTIONS = {
   twist: {
     type: 'What kind of twist?', name: "What's it called?", summary: 'In a sentence',
     roles: 'What are the roles?', revealed: 'When is it revealed?', canSwitch: 'Can someone switch?',
-    oneIsCalled: "What's one called?", gotBy: 'How do they get it?', wonAt: 'Which segment?', does: 'What does it do?', lasts: 'How long does it last?',
+    oneIsCalled: "What's one called?", place: 'Where do they wait? (blank if they go home)', gotBy: 'How do they get it?', wonAt: 'Which segment?', does: 'What does it do?', lasts: 'How long does it last?',
     comebackWho: 'Who comes in?', comebackHow: 'How?', tripWho: 'Who goes?', canGet: 'What can they come back with?',
     cancelled: 'How are cancelled votes known?', away: 'Does it take them away from their group?', onWhom: 'Is it known whom it was played on?',
   },
@@ -800,6 +800,11 @@ function blocksProblems(blocks) {
       else oneOf(`${at}.away`, name, 'away', t.away, 'whether it takes them away from their group');
       // An episode records who was away, not on which trip, so only one trip can be it.
       if (t.type === 'sideTrip' && t.away === 'yes' && twists.find((x) => isObj(x) && x.type === 'sideTrip' && x.away === 'yes') !== t) add(`${at}.away`, `${name}: only one side trip can take them away from their group`);
+    }
+    // Where people who've left wait to come back (docs/PLAN-returns.md): words on their face, and nothing more.
+    if (t.place !== undefined) {
+      if (t.type !== 'comeback' || t.who !== 'peopleWhoLeft') add(`${at}.place`, `${name}: where they wait only goes with people who left coming back`);
+      else if (!isText(t.place) || t.place.trim().length > 24) add(`${at}.place`, `${name}: where they wait should be the show's own name for it, 24 letters at most`);
     }
     if (t.onWhom !== undefined) {
       if (typeof t.onWhom !== 'boolean') add(`${at}.onWhom`, `${name}: whether it's known whom it was played on should be yes or no`);

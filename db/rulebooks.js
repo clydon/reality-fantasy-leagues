@@ -35,7 +35,6 @@ const { applyOps, blocksAt, mergeAtEpisode } = require("../src/lib/game/formats/
 const { blocksProblems, kindOf } = require("../src/lib/game/formats/rulebook-schema.js");
 const { formatProblems } = require("../src/lib/game/formats/define.js");
 const ShowFormats = require("./show-formats.js");
-const { whoIsIn } = require("./who-is-in.js");
 
 // ---------- the flag ----------
 
@@ -572,7 +571,8 @@ async function phaseCues(db, seasonId, blocks) {
     [seasonId]
   );
   const { rows: results } = await db.query(
-    `SELECT episode_number AS n, bool_or(post_merge) AS merged
+    `SELECT episode_number AS n, bool_or(post_merge) AS merged, count(DISTINCT castaway_name) FILTER (WHERE kind = 'elimination')::int AS out,
+            count(DISTINCT castaway_name) FILTER (WHERE kind = 'event' AND event_type LIKE '%CameBack')::int AS back
        FROM season_decisions WHERE season_id=$1 AND status='accepted' GROUP BY episode_number ORDER BY episode_number`,
     [seasonId]
   );
@@ -583,14 +583,14 @@ async function phaseCues(db, seasonId, blocks) {
     if (!cues[p.id] || episode < cues[p.id].episode) cues[p.id] = { episode, by, ...(left != null ? { left } : {}) };
   };
   for (const f of flagged) for (const p of phases) if (f.phase === p.id || (f.merged && p === ends)) cue(p, f.n, "research");
-  // How many are in as each episode begins: somebody who's come back is in again.
-  const at = counted ? await whoIsIn(db, seasonId) : null;
+  let left = cast;
   for (const r of results) {
-    const left = cast - (at ? at.names.filter((name) => at.goneBefore(name, r.n)).length : 0);
     for (const p of phases) {
       if (r.merged && p === ends) cue(p, r.n, "results");
       if (p.starts.type === "remaining" && cast > 0 && left <= p.starts.n) cue(p, r.n, "left", left);
     }
+    // Somebody who came back is in again (docs/PLAN-returns.md).
+    left += (r.back || 0) - r.out;
   }
   return cues;
 }

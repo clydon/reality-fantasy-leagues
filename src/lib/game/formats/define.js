@@ -21,10 +21,10 @@ const { tagsProblem } = require('./moment-tags.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 // What each half may hold, in the order the assembled object lists them.
-const DATA_KEYS = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'hasMerge', 'hasGroups', 'roles', 'wiki', 'research', 'rules'];
+const DATA_KEYS = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research', 'rules'];
 // impliedEvents and research.items are built from data.rules, so code can't supply them.
 const CODE_KEYS = ['roles', 'research'];
-const ORDER = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'impliedEvents', 'hasMerge', 'hasGroups', 'roles', 'wiki', 'research'];
+const ORDER = ['id', 'name', 'exitMethods', 'terms', 'winnerExitMethod', 'endgameExitMethods', 'events', 'eventCategories', 'recap', 'impliedEvents', 'hasMerge', 'hasGroups', 'roles', 'wayBack', 'wiki', 'research'];
 // The old wiki read's data (nothing reads it since the read retired, 2026-10-29): stored formats and rulebooks carry it, so it's still
 // checked and kept. Its code half went on 2026-12-23.
 const WIKI_DATA = ['version', 'voteSections', 'guideSections', 'contextSections', 'missingVotesNote', 'missingGuideNote', 'castNote', 'eventTypes', 'routineEliminations'];
@@ -144,6 +144,12 @@ function formatProblems(data) {
         }
       }
     }
+  }
+
+  // Where people who've left wait to come back (docs/PLAN-returns.md): its name, and the moments that say somebody's back from it, or out of it.
+  if ('wayBack' in data) {
+    p.push(...unknownKeys(data.wayBack, ['place', 'back', 'gone'], 'wayBack'));
+    if (!data.wayBack || !isText(data.wayBack.place) || !ids.has(data.wayBack.back) || !ids.has(data.wayBack.gone)) p.push('wayBack: a place, and the moments for back and for gone, in the catalog');
   }
 
   const w = data.wiki;

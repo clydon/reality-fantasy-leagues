@@ -795,6 +795,8 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     recap.push({ label: s.name, events: [...new Set(ids)], ...(tribe ? { tribeEvents: tribe } : {}) });
   }
 
+  const waits = twists.find((t) => t.type === 'comeback' && t.who === 'peopleWhoLeft' && t.place);
+  const wayBack = waits && built.has(ev(`${waits.id}CameBack`)) && built.has(ev(`${waits.id}OutForGood`)) ? { place: waits.place.trim(), back: ev(`${waits.id}CameBack`), gone: ev(`${waits.id}OutForGood`) } : null;
   const name = b.show || (legacy && legacy.name) || 'A show';
   const data = {
     id: (legacy && legacy.id) || id || formatIdFor(name),
@@ -809,6 +811,7 @@ function compileRulebook(blocks, { aliases = {}, id, reader, base, phaseStarts =
     hasMerge: list(b.season && b.season.phases).some((p) => list(p.changes).includes('groupsEnd')),
     hasGroups: !!groups,
     ...(roles ? { roles } : {}),
+    ...(wayBack ? { wayBack } : {}),
     wiki: legacy
       ? { ...legacy.wiki, eventTypes: legacy.wiki.eventTypes.filter((e) => built.has(e)) }
       : {
