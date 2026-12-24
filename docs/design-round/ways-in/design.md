@@ -52,7 +52,7 @@ Prime Time as it stands: no new part, colour or type. One yellow a screen, none 
 
 ## The check
 
-One look in a browser and its fixes, then one cold read (somebody shown the pictures and told nothing), then its fixes and a look to see they took. Drawings: nothing here has met the app's code.
+One look in a browser and its fixes, then one cold read (a fresh agent, not a person, shown only the pictures; the project's notes were loaded for it, so it knew what a couch is), then its fixes and a look to see they took. Drawings: nothing here has met the app's code.
 
 **Mended after the look:** a party's fourth letter was cut off; a long team name ran into its time; crosses beside what Lou stops seeing looked like something to tap; the two teams on the link were too dark to look like answers; the lobby lay over
 itself on a short phone when tapped through; a week's two chances didn't make 100, and the Broncos played twice in one week.
