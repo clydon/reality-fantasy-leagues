@@ -14,6 +14,7 @@ import { providersFor } from "./sports";
 import { holdWindows } from "./sports/held";
 import { clockOf, placeOf } from "./sports/places";
 import { requestSports } from "./sports/request-sports";
+import { scoresWait } from "./sports/score-switch";
 
 // The one way out for anything anybody typed (docs/PLAN-talk.md, "The one guard"): the only file that may select somebody's `text` or `gif`
 // from chat_messages (tests/said-one-reader.test.js says so). It reads the rows, builds who's asking (SaidReader: how far
@@ -191,14 +192,13 @@ async function windowFrom(league: string): Promise<number | null> {
 async function reachOf(users: string[], league: string, games: string, params: unknown[]): Promise<Map<string, Map<string, number>>> {
   const out = new Map<string, Map<string, number>>(users.map((id) => [id, new Map()]));
   const { rows } = await pool.query(
-    `SELECT w.id AS user_id, g.event, g.at, COALESCE(us.hide_sports_scores, true) AS hides,
+    `SELECT w.id AS user_id, g.event, g.at, ${scoresWait("w.id", `$${params.length + 2}`, "g.event")} AS hides,
             EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = w.id AND s.event_id = g.event) AS shown,
             EXISTS (SELECT 1 FROM sports_recordings r WHERE r.user_id = w.id AND r.game_id = g.event) AS recorded,
             p.place, p.clock, (SELECT max(f.final_at) FROM sports_events f WHERE f.event_id = g.event AND f.final) AS final_at
        FROM unnest($1::text[]) AS w(id) CROSS JOIN (${games}) g
-       LEFT JOIN user_settings us ON us.user_id = w.id
        LEFT JOIN sports_places p ON p.user_id = w.id AND p.game_id = g.event AND p.updated_at > now() - interval '3 days'`,
-    [users, ...params]
+    [users, ...params, league]
   );
   const from = rows.some((r) => r.hides && !r.shown) ? await windowFrom(league) : null;
   const now = Date.now();
@@ -638,7 +638,7 @@ export const LINES_COUNTED = (me: string, couch: string) => `(
    WHERE c.type = 'message' AND (c.couch_id = ${couch} OR (c.couch_id IS NULL AND c.league_id IN (SELECT l_.id FROM leagues l_ WHERE l_.couch_id = ${couch})))
      AND (c.user_id = ${me} OR ((c.sports_league IS NOT NULL OR c.episode IS NOT NULL) AND COALESCE(c.episode <= mine.mark, true)
        AND (c.sports_event IS NULL OR c.sports_event_at < now() - interval '8 days'
-         OR NOT COALESCE((SELECT us_.hide_sports_scores FROM user_settings us_ WHERE us_.user_id = ${me}), true)))))`;
+         OR NOT ${scoresWait(me, "c.sports_league", "c.sports_event")}))))`;
 
 // ---------- a call ----------
 

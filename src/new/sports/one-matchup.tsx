@@ -93,7 +93,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const qc = useQueryClient();
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(mm.couchId, league);
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   const [stats, setStats] = useState<PickStats | null>(null);
   const game = mm.game!;
   const { moment, held } = mm;

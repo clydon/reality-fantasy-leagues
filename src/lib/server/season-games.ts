@@ -19,6 +19,7 @@ import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
 import { heldWeek } from "./sport-pace";
 import { momentsIn } from "./sports/places";
+import { scoreOpen } from "./sports/score-switch";
 import { games, type Game } from "./show-space";
 import { kindOf } from "@/lib/game/spans";
 import { defaultNewMoments } from "@db/rulebooks.js";
@@ -154,7 +155,7 @@ function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
  * Lane 6 part 16's find (BACKLOG 590): a Squares game pays as its game goes (a quarter's end, the half), but a player hiding sports
  * scores reads it at their mark, with no game being played counted (liveFor), so the one who taps Show on its game (sports_shown, the
  * shield's Show the score: the only one a pay is told to, game-pushes.ts tellSquares) read no live score and no pay, on the page or in
- * the push. Its one game shown (every game of its episode, and there's one), it reads as everything: a Squares game rests on that
+ * the push. Its one game theirs to see (score-switch.ts scoreOpen) (every game of its episode, and there's one), it reads as everything: a Squares game rests on that
  * game alone. Not at its own pace (a seat's mark there is its game's), nor a late joiner's seat. One query, only for such a game.
  */
 async function shownSquares(userId: string, seasonId: string, state: LeagueState, seat: Seat, seen: number): Promise<boolean> {
@@ -163,7 +164,7 @@ async function shownSquares(userId: string, seasonId: string, state: LeagueState
   if (ep === null) return false;
   const { rows } = await pool.query(
     `SELECT count(*)::int AS games,
-            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id))::int AS shown
+            count(*) FILTER (WHERE ${scoreOpen("$1", "e.league", "e.event_id")})::int AS shown
        FROM season_events e WHERE e.season_id = $2 AND e.episode = $3`,
     [userId, seasonId, ep]
   );
@@ -182,7 +183,7 @@ export interface Moment {
  * at what mark (null: everything); undefined when not. Its games being played are cut at the moment (live-lines.ts `at`), so nothing
  * past where you are is read: a categories week so far at your moment (lane 6 part 43). Someone the season shows everything to reads
  * as ever (their mark none). Someone hiding sports scores, only when that game's week is the one after their mark (every week before
- * it seen) and every other game of it begun is one they've shown: then at that week. Never at its own pace or for a late joiner (their
+ * it seen) and every other game of it begun is theirs to see (score-switch.ts scoreOpen): then at that week. Never at its own pace or for a late joiner (their
  * mark is their game's), nor for a game of a week ahead.
  */
 async function momentMark(userId: string, seasonId: string, state: LeagueState, seat: Seat, seen: number, m: Moment): Promise<number | null | undefined> {
@@ -193,7 +194,7 @@ async function momentMark(userId: string, seasonId: string, state: LeagueState, 
   const { rows } = await pool.query(
     `SELECT e.episode,
             count(o.event_id) FILTER (WHERE o.event_id <> $3 AND o.starts_at IS NOT NULL AND o.starts_at <= now()
-                                        AND NOT EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = o.event_id))::int AS unseen
+                                        AND NOT ${scoreOpen("$1", "o.league", "o.event_id")})::int AS unseen
        FROM season_events e
        LEFT JOIN season_events o ON o.season_id = e.season_id AND o.episode = e.episode
       WHERE e.season_id = $2 AND e.event_id = $3

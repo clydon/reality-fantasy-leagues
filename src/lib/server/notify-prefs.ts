@@ -2,11 +2,12 @@ import { CHAT_CHOICES, chatMode, MOMENTS, momentOn, momentOf, mutedNow, showOffS
 import { nextMorning } from "@/lib/next-morning";
 import { cardArtSql } from "./art-sql";
 import { pool, HttpError } from "./db";
-import { immediateOn, seenThroughAll } from "./guard";
+import { seenThroughAll } from "./guard";
 import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
 import { stampAirTimes } from "./air-times";
 import { behindOn, momentsOn } from "./sports/places";
+import { scoresFor } from "./sports/score-switch";
 import { shownAt, waitedAt, type Waits } from "@/lib/sports/moment-table";
 import { waitedLine } from "@/lib/sports/game-push";
 import { matchupOver } from "@/lib/sports/bell-fold";
@@ -422,18 +423,18 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   ]);
   const readAt = (read[0]?.notes_read_at as Date | null) ?? null;
   const sportsHeld = rows.filter((r) => eventsOf(r).length);
-  const [holds, [shownEvents, sees, behind]] = await Promise.all([
+  const [holds, [shownEvents, scores, behind]] = await Promise.all([
     holding(rows, (seasonId) => seen.get(seasonId) ?? 0),
     sportsHeld.length
       ? Promise.all([
           shownGames(userId),
-          Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
+          scoresFor(userId, sportsHeld.flatMap((r) => eventsOf(r).map((event) => ({ league: (r.league as string | null) ?? null, event })))),
           behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
         ])
-      : ([new Map<string, number>(), new Map<string, boolean>(), new Set<string>()] as const),
+      : ([new Map<string, number>(), new Map<string, { waits: boolean; shown: boolean }>(), new Set<string>()] as const),
   ]);
-  // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
-  // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
+  // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or its score
+  // doesn't wait for you (sports/score-switch.ts); and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn). One that waited for someone behind (`safe.wait`) is out of the list till they've caught up or the morning.
   // A pay kept till your own clock reaches its period's end (lane 6 part 34, sports/game-pushes.ts: safe.until): out of the list till
   // then, and new from when your clock got there.
@@ -441,8 +442,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   const heldNow = (r: (typeof rows)[number]) => {
     const events = (r.safe as { events?: string[] } | null)?.events;
     if (!Array.isArray(events)) return false;
-    const open = events.filter((e) => !shownEvents.has(String(e)));
-    return (!sees.get(r.season_id) && open.length > 0) || open.some((e) => behind.has(String(e)));
+    return events.some((e) => !shownEvents.has(String(e)) && ((scores.get(String(e))?.waits ?? true) || behind.has(String(e))));
   };
   return {
     readAt: readAt ? readAt.toISOString() : null,

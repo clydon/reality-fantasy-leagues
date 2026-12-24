@@ -12,7 +12,7 @@ import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
 import { TeamMark } from "../sports/parts";
-import { clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
+import { clockOf, dayOf, useNow, useSumsWait } from "../sports/scores";
 import { MatchupPanel } from "../sports/matchup-panel";
 import { favoriteOf, pickersIn, useListedGames, type Picker } from "../sports/week-picks";
 import { useCouchTeams, useCurrentCouch, useHome, type WeekGame } from "../data";
@@ -542,7 +542,7 @@ function EachGame({ q, value, onValue }: Props) {
   const n = q.games?.length ?? 0;
   const listed = useListedGames(q.games);
   const now = useNow();
-  const hide = useHideSports();
+  const waits = useSumsWait();
   // The couch's fans of each team, as nameplates under it (This week's cards show the same: whose team it is).
   const home = useHome().data;
   const couchTeams = useCouchTeams(useCurrentCouch(home)?.id ?? null).data?.teams;
@@ -550,7 +550,7 @@ function EachGame({ q, value, onValue }: Props) {
     (couchTeams ?? []).find((t) => t.league === league && t.id === team)?.followers.map((f) => ({ id: f.id, name: f.name, you: f.id === home?.user.id })) ?? [];
   // Show records: every matchup and row on the page, for this visit (records and results are scores).
   const [recordsShown, setRecordsShown] = useState(false);
-  const shown = !hide || recordsShown;
+  const shown = (league: string | null) => recordsShown || !waits(league);
   // Matchups open where they're asked, each on its own (opening one never closes another above it, which would move the page).
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) => setOpened((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])));
@@ -641,7 +641,7 @@ function EachGame({ q, value, onValue }: Props) {
                 g={g}
                 listed={listed.get(g.id) ?? null}
                 started={started(g)}
-                records={shown}
+                records={shown(g.league ?? listed.get(g.id)?.league ?? null)}
                 // Everyone's pick on a game: as it's made where the game shows picks so (every sports pick game's since 2026-12-19),
                 // else once it starts.
                 pickers={started(g) || q.shown ? pickersIn(q.people, g.id) : null}

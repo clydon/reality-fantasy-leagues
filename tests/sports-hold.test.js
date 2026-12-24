@@ -93,10 +93,10 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const LOCAL = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB);
 
 test("the bell's line at a final, holding off: the result straight away (rolled back)", { skip: !LOCAL && "needs the local database" }, async (t) => {
-  // A sports final's push and the bell's held line both ask guard.ts immediateOn (game-pushes.ts `sees`, notify-prefs.ts heldNow):
-  // true, and the notice is the result itself, never "Results ready: ... · Your result is hidden".
+  // A sports final's push and the bell's held line both ask sports/score-switch.ts of its games (game-pushes.ts `sees`, notify-prefs.ts heldNow):
+  // true, and the notice is the result itself, never "Results ready: ... · Your result is hidden". (A league's own switch: score-switch.test.js.)
   const { Pool } = require("pg");
-  const { immediateOn } = jiti("../src/lib/server/guard.ts");
+  const { seesScores } = jiti("../src/lib/server/sports/score-switch.ts");
   const pool = new Pool({ connectionString: DB, max: 1 });
   let c;
   try {
@@ -107,15 +107,13 @@ test("the bell's line at a final, holding off: the result straight away (rolled 
   }
   try {
     await c.query("BEGIN");
-    const s = (await c.query(`SELECT x.id FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE sh.kind = 'sport' LIMIT 1`)).rows[0];
-    const u = (await c.query(`SELECT id FROM "user" WHERE username LIKE 'zt\_%' LIMIT 1`)).rows[0];
-    if (!s || !u) return t.skip("no sport season or zt person here");
-    await c.query("DELETE FROM show_follows WHERE user_id = $1 AND season_id = $2", [u.id, s.id]);
+    const u = (await c.query(`INSERT INTO "user" (id, name, email, "emailVerified", username) VALUES ('zt_hold_me', 'me', 'zt_hold_me@zt.invalid', true, 'zt_hold_me') RETURNING id`)).rows[0];
+    const sees = () => seesScores(u.id, "football/zt-hold", ["zt-hold-1"], c);
     const hold = (on) => c.query("INSERT INTO user_settings (user_id, hide_sports_scores) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = $2", [u.id, on]);
     await hold(false);
-    assert.equal(await immediateOn(u.id, s.id, c), true, "holding off: the result straight away");
+    assert.equal(await sees(), true, "holding off: the result straight away");
     await hold(true);
-    assert.equal(await immediateOn(u.id, s.id, c), false, "holding on: held until shown");
+    assert.equal(await sees(), false, "holding on: held until shown");
   } finally {
     await c.query("ROLLBACK").catch(() => {});
     c.release();

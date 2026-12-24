@@ -5,6 +5,7 @@ import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
 import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
+import type { OwnSwitches } from "@/lib/sports/hide";
 import { USERNAME_RULE } from "@/lib/usernames";
 import { isImpersonating, isSuperAdminUser, type Session, type SessionUser } from "./auth-helpers";
 import { pool, HttpError, withLeagueLock } from "./db";
@@ -15,6 +16,7 @@ import { inNight, quickOf } from "./said";
 import { googleOn } from "./way-in";
 import { facesNear } from "./own-face";
 import { readNotify, saveNotify, type NotifySettings } from "./notify-prefs";
+import { ownOf, ownSwitches } from "./sports/score-switch";
 
 // Your profile and your account settings in the new design (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js;
 // settings Round 1): your name, colour and picture, When results show, and what your account signs in with; and What
@@ -47,6 +49,8 @@ export interface Profile {
   /** Sports scores too (user_settings.hide_sports_scores, U1's sports slice): a sports game that's begun says only when it started
    *  until you show it. On by default since 2026-12-07 (the spoiler shield, BACKLOG 427: held for everyone; Settings turns it off). */
   hideSportsScores: boolean;
+  /** Your own switches on a league, a team's season or one game (a season's options, Scores), which go before it: hide.ts scoreWaits. */
+  ownScores: OwnSwitches;
   /** Swearing in Reddit's comments shown as written (user_settings.reddit_swearing, 0463); false masks it, the default. */
   redditSwearing: boolean;
   /** Cast members' and players' names covered in Reddit's comments, a tap showing each (user_settings.reddit_names_hidden, 0485); off
@@ -74,7 +78,7 @@ export interface Profile {
 export async function readProfile(user: SessionUser): Promise<Profile> {
   const [{ rows }, { rows: first }, notify, near] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
+      `SELECT u.username, u.name, u.email, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, ${ownSwitches("u.id")} AS own_scores, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google
@@ -106,6 +110,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     taken,
     hideScores: !r.immediate,
     hideSportsScores: !!r.sports_hidden,
+    ownScores: ownOf(r.own_scores),
     redditSwearing: !!r.reddit_swearing,
     redditNamesHidden: !!r.reddit_names_hidden,
     since: first[0] ? `${(first[0].name as string).replace(/^The /, "")}${first[0].season_number ? ` ${first[0].season_number}` : ""}` : null,

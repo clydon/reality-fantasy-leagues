@@ -11,6 +11,7 @@ import { draftNeedsYou, openWhere, useBackstageNeeds, useShow, type ShowData } f
 import { useMe } from "../session";
 import { useReach } from "../show/remind";
 import { ShowNotifySheet } from "../show/notify-sheet";
+import { useScoreWaits } from "../sports/scores";
 import { useNow } from "../ui/bars";
 import { HoldSheet } from "../ui/guards";
 import { OptionsButton, OptionsSheet, Tile, Tiles } from "../ui/options";
@@ -71,6 +72,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
   const afterWatching = useAfterWatching();
   const afterReveal = useAfterReveal();
   const { data: p } = useProfile(open);
+  const waits = useScoreWaits(open);
   const notify = useShowNotify(seasonId, open).data;
   const { phone, reaches } = useReach(open);
   const needs = useBackstageNeeds(seasonId, show);
@@ -90,7 +92,8 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
   const short = plain.replace(/^The /, "");
   const sport = h.show.kind === "sport";
   const finished = h.status === "completed";
-  const usualNow = sport ? !p?.hideSportsScores : p ? !p.hideScores : false;
+  // With nothing chosen here, a sport's goes by its league's own switch (this may be the league's), else by your page's, as a show's does.
+  const usualNow = sport ? !waits({ id: null, league: h.sportsSlate ? null : (h.sportsLeague ?? null) }) : p ? !p.hideScores : false;
   const resultsNow = show.results ? show.results === "now" : usualNow;
   const liveSport = sport && resultsNow;
   const onCouch = !!show.couch && !show.solo;

@@ -2,10 +2,10 @@ import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { catchUpBots } from "./bots";
-import { immediateOn } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { pool } from "./pool";
 import { behindOn } from "./sports/places";
+import { scoresFor } from "./sports/score-switch";
 
 // A team sport's game at its own pace, never more than one game behind (docs/PLAN-sports-ready.md step 2.6; BACKLOG 218), the
 // server's half. The floor (the last episode its seats have watched by now at the latest: sports/pace.ts) is stamped with the air
@@ -30,9 +30,9 @@ async function waitsOn(db: Queryable, userId: string, events: string[]): Promise
 }
 
 /** An episode's games begun by now, on a season. */
-async function begunIn(db: Queryable, seasonId: string, episode: number): Promise<string[]> {
-  const { rows } = await db.query("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2 AND starts_at <= now()", [seasonId, episode]);
-  return rows.map((r) => String(r.event_id));
+async function begunIn(db: Queryable, seasonId: string, episode: number): Promise<{ league: string; event: string }[]> {
+  const { rows } = await db.query("SELECT league, event_id FROM season_events WHERE season_id = $1 AND episode = $2 AND starts_at <= now()", [seasonId, episode]);
+  return rows.map((r) => ({ league: String(r.league), event: String(r.event_id) }));
 }
 
 /** The seats short of the week being played whose people all show scores and wait on none of its games. Asked of the database only
@@ -48,11 +48,14 @@ export async function seatsShowing(db: Queryable, leagueId: string, state: Leagu
     [leagueId, short]
   );
   const waits = new Set<string>();
-  let events: string[] | null = null;
+  let games: { league: string; event: string }[] | null = null;
   // One at a time: inside a write they share its connection.
   for (const r of rows) {
     if (waits.has(r.player_id)) continue;
-    const sees = (await immediateOn(r.user_id, r.season_id, db)) && !(await waitsOn(db, r.user_id, (events ??= await begunIn(db, r.season_id, n))));
+    games ??= await begunIn(db, r.season_id, n);
+    // (By their switches alone: a score they hold and have had shown moves them on by the reveal, never here.)
+    const theirs = [...(await scoresFor(r.user_id, games, db)).values()];
+    const sees = theirs.length > 0 && theirs.every((g) => !g.waits) && !(await waitsOn(db, r.user_id, games.map((g) => g.event)));
     if (!sees) waits.add(r.player_id);
   }
   return [...new Set(rows.map((r) => r.player_id as string))].filter((id) => !waits.has(id));
@@ -67,7 +70,7 @@ export async function heldWeek(userId: string, seasonId: string, state: LeagueSt
     [seasonId, StateLogic.startEpisode(state) ?? 1, StateLogic.lastEpisode(state)]
   );
   const n = rows[0]?.n as number | null;
-  return n !== null && (await waitsOn(pool, userId, await begunIn(pool, seasonId, n))) ? n - 1 : null;
+  return n !== null && (await waitsOn(pool, userId, (await begunIn(pool, seasonId, n)).map((g) => g.event))) ? n - 1 : null;
 }
 
 /** A sport's week revealed in a game at its own pace: its begun games' scores are shown too (sports/held.ts), so the page, the cards and
