@@ -380,7 +380,8 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
               )}
             </div>
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
-              {[...list].sort((p, q) => Number(mine(q)) - Number(mine(p))).map((c) => {
+              {/* (Who's gone stays in the order they went, and the finalists the winner first.) */}
+              {(list.some((c) => c.out !== null) ? list : [...list].sort((p, q) => Number(mine(q)) - Number(mine(p)))).map((c) => {
                 const out = goneHome(c);
                 const n = worth ? (worth.by.get(c.name) ?? 0) : null;
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;

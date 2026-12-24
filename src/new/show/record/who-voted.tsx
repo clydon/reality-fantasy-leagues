@@ -7,7 +7,7 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { FitLine, FitName } from "../../ui/fit-line";
 import { Tag } from "../tonight/parts";
-import { paidOf, signed, type Moment } from "./moments";
+import { paidOf, signed, sum, type Moment } from "./moments";
 import { Pic, VoteBoard, type Ctx } from "./pieces";
 import { votesSaid, type VotedFor } from "./votes";
 
@@ -23,7 +23,7 @@ export function WhoVoted({ rows, moments, ctx, cancelled = false, saves = NONE, 
   // Somebody stayed with the most and nobody up for it played anything: it was played for them, so whose votes any idol cancelled isn't known.
   const known = rows.some((r) => r.stayed && r.votes && !saves.has(r.name) && !(r.mate && saves.has(r.mate))) ? NONE : saves;
   // What it came to in your game: yours, else how many people it scored.
-  const paid = moments.reduce((n, x) => n + paidOf(x, ctx.night, ctx.facts), 0);
+  const paid = sum(moments.map((x) => paidOf(x, ctx.night, ctx.facts)));
   const people = new Set(moments.flatMap((x) => x.units.flatMap((u) => u.people))).size;
   return (
     <div data-who-voted className="overflow-hidden rounded-[4px] bg-card">
