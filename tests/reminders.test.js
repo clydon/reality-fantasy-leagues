@@ -118,3 +118,34 @@ test("someone behind isn't told a place is empty: that says one of theirs went h
   // Somebody who sees results as they come in is never behind.
   assert.equal((await runReminders(fakePool(league(), { seen: 0, immediate: true }), { now })).sent, 1);
 });
+
+test("behind at your own pace: one back hears to watch first, further back nothing (the walk, 2026-12-23)", async () => {
+  const now = new Date(EP2_AIRS.getTime() - 20 * HOUR);
+  const s = league();
+  s.settings.lockAtAir = false;
+  const say = [];
+  const log = console.log;
+  console.log = (l) => say.push(l);
+  try {
+    // (Nobody's lineup stands at all, so somebody behind is still asked for one.)
+    s.episodes.forEach((e) => (e.lineups = {}));
+    // Episode 1's own isn't in either: that one's said, and only that one.
+    await runReminders(fakePool(structuredClone(s), { seen: 0 }), { now, dry: true });
+    assert.equal(say.length, 1);
+    assert.match(say[0], /Ep 1 is out: set your lineup before you watch/);
+    say.length = 0;
+    // Episode 1's pick is in and Episode 2's isn't.
+    s.settings.leagueTypeId = "pickem";
+    s.episodes[0].picks = [{ playerId: "p1", castawayId: "a" }];
+    await runReminders(fakePool(structuredClone(s), { seen: 0 }), { now, dry: true });
+    assert.match(say.join(" | "), /Watch Ep 1, then pick who stays/);
+    say.length = 0;
+    const later = structuredClone(s);
+    later.episodes[1].events = [{ castawayId: "z", method: "Voted Out" }];
+    later.episodes.push({ id: "e3", number: 3, events: [], scoringEvents: [], bets: [], picks: [], lineups: {} });
+    await runReminders(fakePool(later, { seen: 0 }), { now: new Date(now.getTime() + 7 * 24 * HOUR), dry: true });
+    assert.ok(!/Ep 3|Watch Ep/.test(say.join(" | ")), say.join(" | "));
+  } finally {
+    console.log = log;
+  }
+});

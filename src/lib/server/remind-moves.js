@@ -67,9 +67,15 @@ const plain = (text) => text.replace(/ episode \d+/i, "");
  * `moves` are their open items (each with leagueId, leagueName, text, href, kind, episode, and ownPace when it locks only as they
  * watch); `season` { id, label, ep? } (ep: the season's short word, shortEp; "Ep" when not given); `next` { number, airAt } the episode they're for, or null; `byName` whoever sent it, or null for
  * the hourly job's own; `verb` what they did, "sent a reminder" unless said (a friend's Nudge: "nudged you", BACKLOG 321).
+ *
+ * A move somebody behind can't make yet carries `after`, the episode to watch first: it's only said when nothing else is open, and the tap
+ * opens Tonight, never a sheet (the walk, 2026-12-23: "Ep 6: pick who stays" opened Episode 5's picks). One they can make from there though
+ * their own week has locked carries `page`: its game's page, which asks before it shows who's still in.
  */
 function remindMessage(moves, season, next, byName, now = new Date(), verb = "sent a reminder") {
   if (!moves.length) return null;
+  const theirs = moves.filter((m) => !m.after);
+  if (theirs.length && theirs.length < moves.length) return remindMessage(theirs, season, next, byName, now, verb);
   const leagues = new Set(moves.map((m) => m.leagueId));
   const airAt = next && next.airAt ? new Date(next.airAt) : null;
   const ahead = airAt && airAt.getTime() > now.getTime();
@@ -92,13 +98,23 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
       : n
         ? `${ep} ${n}: ${moves.length === 1 ? "a move is" : "moves are"} still open`
         : "A move is still open";
+  if (first.after) {
+    const many = moves.length > 1;
+    return {
+      title: `Watch ${ep} ${first.after}, then ${many ? "make your moves" : lower(plain(first.text)).split(" (")[0]}`,
+      body: [season.label, byName ? `${byName} ${verb}` : null, many ? null : first.leagueName, n ? `${many ? "They're" : "It's"} yours until you start ${ep} ${n}` : null].filter(Boolean).join(" · "),
+      url: `${(first.href || "/").split("#")[0] || "/"}?league=${encodeURIComponent(first.leagueId)}`,
+      next: `/show/${season.id}/tonight`,
+      tag: `reminder-${season.id}`,
+    };
+  }
   const lines = moves.map((m) => (leagues.size > 1 ? `${m.leagueName}: ${lower(plain(m.text))}` : plain(m.text)));
   const tab = TAB[first.kind];
   return {
     title,
     body: [season.label, byName ? `${byName} ${verb}` : null, ...lines, paced && (ahead || aired) ? "It locks when you start watching" : null].filter(Boolean).join(" · "),
     url: `${(first.href || "/").split("#")[0] || "/"}?league=${encodeURIComponent(first.leagueId)}`,
-    next: tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
+    next: first.page ? `/show/${season.id}/game/${first.leagueId}` : tab ? `/show/${season.id}/tonight?moves=${tab}&game=${first.leagueId}` : `/show/${season.id}/tonight`,
     tag: `reminder-${season.id}`,
   };
 }

@@ -427,6 +427,12 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
   );
   for (const m of members) {
     if (!m.player_id) continue;
+    // Behind at their own pace, the next one isn't theirs to make until they've watched the one before it (Home leaves it out: due-moves.ts):
+    // one behind hears to watch first; further back it waits for them, and nothing's said (the walk, 2026-12-23).
+    const G = StateLogic.GhostLogic;
+    const ownPace = !!G.playsOwnPace(state, m.player_id);
+    const back = m.immediate || G.isCatchingUp(state, m.player_id) || G.kicksOff(state) ? 0 : Math.max(0, ep.number - 1 - m.seen);
+    if (ownPace && back > 1) continue;
     const due = actionItems(state, m.player_id, m.immediate || StateLogic.GhostLogic.isCatchingUp(state, m.player_id) ? null : m.seen).filter((it) => REMINDABLE.has(it.kind) && it.episode === ep.number);
     // Record first, push only what was newly recorded: a rerun can't repeat a reminder.
     const fresh = [];
@@ -445,8 +451,8 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
     if (!fresh.length) continue;
     // Everything still open, gathered with their other games on the show (sendQueued sends one push for them all). Someone at
     // their own pace locks as they watch, so their reminder says when it airs rather than when it locks.
-    const ownPace = !!StateLogic.GhostLogic.playsOwnPace(state, m.player_id);
-    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace }));
+    const weekly = (it) => it.kind === "lineup" || it.kind === "pick";
+    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace, ...(back && weekly(it) ? (ownPace ? { after: ep.number - 1 } : { page: true }) : {}) }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves }, now, opts);
     sent++;
@@ -488,6 +494,8 @@ async function sendOne(pool, r, now, opts) {
 async function sendQueued(pool, queue, now, opts) {
   let sent = 0;
   for (const r of queue.values()) {
+    // Told in the same run to set the one they're on: what comes after it can wait.
+    if (r.moves.every((m) => m.after) && [...queue.values()].some((x) => x.userId === r.userId && x.season.id === r.season.id && x.window === "late")) continue;
     try {
       sent += await sendOne(pool, r, now, opts);
     } catch (e) {

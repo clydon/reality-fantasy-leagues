@@ -82,3 +82,17 @@ test("whenText rounds to hours and never says zero", () => {
   assert.equal(whenText(new Date(NOW.getTime() + 20 * 60 * 1000), NOW), "in about an hour");
   assert.equal(whenText(new Date(NOW.getTime() + 90 * 60 * 1000), NOW), "in about 2 hours");
 });
+
+test("behind: what they can't make yet says what to watch first and opens Tonight; what they can, its game's page (the walk, 2026-12-23)", () => {
+  const next = { number: 6, airAt: new Date(NOW.getTime() + 3600 * 1000).toISOString() };
+  const stay = { ...pick, text: "Pick who stays", kind: "pick", ownPace: true, after: 5 };
+  const m = remindMessage([stay], SEASON, next, null, NOW);
+  assert.equal(m.title, "Watch Ep 5, then pick who stays");
+  assert.equal(m.body, "Survivor 51 · Pool · It's yours until you start Ep 6");
+  assert.equal(m.next, "/show/s51/tonight");
+  assert.equal(remindMessage([stay, { ...lineup, kind: "lineup", ownPace: true, after: 5 }], SEASON, next, null, NOW).title, "Watch Ep 5, then make your moves");
+  // One of theirs open now leads, alone.
+  assert.equal(remindMessage([stay, { ...lineup, kind: "lineup" }], SEASON, next, null, NOW).next, "/show/s51/tonight?moves=lineup&game=L1");
+  // A game that locks at airtime takes it from there: its own page.
+  assert.equal(remindMessage([{ ...pick, kind: "pick", page: true }], SEASON, next, null, NOW).next, "/show/s51/game/L2");
+});

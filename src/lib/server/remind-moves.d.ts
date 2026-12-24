@@ -12,6 +12,10 @@ export interface OpenMove {
   kind?: string;
   /** It locks only as they watch (their own pace), so the airing isn't its lock. */
   ownPace?: boolean;
+  /** Behind: the episode to watch before it's theirs to make. */
+  after?: number;
+  /** Behind, their own week locked, and this one still open from there: the game's page has it. */
+  page?: boolean;
 }
 
 /** How long after a reminder from here the same person isn't reminded from here again (ms). */
