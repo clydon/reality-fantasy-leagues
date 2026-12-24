@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 process.env.AUTH_DATABASE_URL ??= "postgres://nobody@localhost:1/none";
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db"), "next/server": path.join(__dirname, "..", "db", "after-now.js") } });
-const { passDue, restsTill, keepsQuiet } = jiti("../src/lib/server/cards-warm-start.ts");
+const { fromNow, passDue, rested: after, keepsQuiet } = jiti("../src/lib/server/cards-warm-start.ts");
 const { knocked, stirred, stirredSince, takeStirred, personHere } = jiti("../src/lib/server/looks.ts");
 const { fresh, leftOf, whyDue } = jiti("../src/lib/server/cards-quiet.ts");
 const { leaguesOf } = jiti("../src/lib/server/ask-ahead.ts");
@@ -13,7 +13,7 @@ const { leaguesOf } = jiti("../src/lib/server/ask-ahead.ts");
 const S = 1000;
 const MIN = 60 * S;
 const now = Date.parse("2026-12-24T15:15:00Z");
-const rested = { restsTill: 0, next: null, woke: 0, heeded: 0 };
+const rested = fromNow(now - 60 * MIN);
 const quiet = { first: null, last: now - 10 * MIN, knock: null };
 
 test("a pass half a minute after the last thing that stirred, and within two minutes of the first while it goes on", () => {
@@ -44,16 +44,28 @@ test("the hourly job's knock is heeded, and somebody knocking all night three ti
     stir.knock ??= t;
     if (passDue(t, k, stir)) {
       passes++;
-      k = { ...k, heeded: t, restsTill: restsTill(t, 0) };
+      k = { ...after(k, t, 0), heeded: t };
       stir = { ...quiet };
     }
   }
   assert.equal(passes, 3);
 });
 
-test("it rests a minute, or twenty times what it worked", () => {
-  assert.equal(restsTill(now, 0), now + MIN);
-  assert.equal(restsTill(now, 12 * S), now + 4 * MIN);
+test("it rests a minute, and longer only once it has had three minutes' work, given back three an hour", () => {
+  const fresh = fromNow(now);
+  assert.equal(after(fresh, now, 0).restsTill, now + MIN);
+  assert.equal(after(fresh, now, 59 * S).restsTill, now + MIN, "one big pass keeps nobody else's cards waiting");
+  assert.equal(after(fresh, now, 3 * MIN + 30 * S).restsTill, now + 10 * MIN, "half a minute over: ten minutes to give it back");
+  // A night when everything keeps moving: a pass of 40 s whenever there may be one.
+  let k = fresh, worked = 0;
+  for (let t = now; t < now + 5 * 60 * MIN; t += 5 * S)
+    if (t >= k.restsTill) {
+      worked += 40 * S;
+      k = after(k, t + 40 * S, 40 * S);
+      t += 40 * S;
+    }
+  assert.ok(worked <= 5 * 3 * MIN + 3 * MIN + 40 * S, `${worked / MIN} minutes in five hours`);
+  assert.ok(worked >= 5 * 3 * MIN, "and it does have its three an hour");
   const busy = { first: now - 5 * MIN, last: now - 5 * MIN };
   assert.equal(passDue(now, { ...rested, restsTill: now + S }, busy), null);
   assert.equal(passDue(now, { ...rested, restsTill: now }, busy), "stirred");
