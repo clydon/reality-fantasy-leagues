@@ -5,18 +5,16 @@
 // (scripts/show-cuts.js), they stand nearer than what's behind them, and in front of the name wherever it can still be read.
 import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isShow, type Chan, type Watch } from "@/lib/hub/channels";
-import { versusLines, type SportChannel } from "@/lib/hub/sports";
+import type { SportChannel } from "@/lib/hub/sports";
 import { colourField } from "../../sports/team-field";
-import { Fit, measureAhead, nameLines, phoneSize, sized } from "./parts";
+import { GoTo } from "./enter";
+import { Fit, measureAhead, phoneSize, sized } from "./parts";
+import { DOOR, named, nameLines, nameOf, shares, shortOf, sportNameOf, tallOf, type Named } from "./shares";
 import { Bands, Fields, SportLight } from "./team-picture";
 
-/** The stage's height, under the phone's own bar. */
+/** The picture's height, under the phone's own bar. */
 const H = 640;
-/** Where every channel's name starts. */
-const NAME = 88;
-/** A short phone (its own bars showing, or a small one: channels.css has the same line): the name and the picture are smaller, so the words
- *  that stand on the row stay clear of both. */
-export const isShort = () => phoneSize().h < 740;
+export const isShort = () => shortOf(phoneSize());
 /** How far down a 16:9 picture its faces start, near enough, where nobody's been cut out of it. */
 const FACES = 0.14;
 /** How far down a name's letters a head comes to: they're read by their tops. */
@@ -69,32 +67,21 @@ export function Pictures({ chans, on }: { chans: Chan[]; on: string }) {
   return (
     <div className="absolute inset-x-0 top-0 -z-10 h-[calc(640px+env(safe-area-inset-top,0px))] overflow-hidden [mask-image:linear-gradient(180deg,#000_52%,transparent_92%)]">
       <div className="absolute inset-x-0 bottom-0 h-[640px]">
-        {chans.map((c) => (isShow(c) ? <Picture key={c.id} w={c.w} on={c.id === on} /> : <SportPicture key={c.id} c={c} on={c.id === on} />))}
+        {chans.map((c) => (isShow(c) ? <Picture key={c.id} w={c.w} most={shares(c, phoneSize()).most} on={c.id === on} /> : <SportPicture key={c.id} c={c} on={c.id === on} />))}
       </div>
     </div>
   );
 }
 
-/** A channel's name as it's set: its lines, and the most each may stand. */
-function nameOf(w: Pick<Watch, "old" | "full" | "name">, short: boolean) {
-  if (w.old) return { the: null, lines: [w.full], max: short ? 52 : 64 };
-  const { the, lines } = nameLines(w.name);
-  return { the, lines, max: lines.length > 1 ? (short ? (the ? 46 : 58) : 84) : short ? 92 : 118 };
-}
-
-/** A sport's: a team's game as its name, both teams whole at any length (its own, while its game's on its way); a league by its own. */
-const sportNameOf = (c: SportChannel, short: boolean) => (c.kind === "team" && c.match ? ((lines) => ({ lines, max: short ? (lines.length > 1 ? 44 : 52) : 64 }))(versusLines(c.match)) : { lines: nameLines(c.name).lines, max: short ? 92 : 118 });
-
 /** A part that moves as the page turns is on a layer of its own from the start: making one is what costs a frame. */
 const OWN = "will-change-[transform,opacity]";
 
 const SportPicture = memo(function SportPicture({ c, on }: { c: SportChannel; on: boolean }) {
-  const { lines, max } = sportNameOf(c, isShort());
   return (
     <span data-picture={on ? "on" : ""} className="absolute inset-0 block">
-      <span data-part="flat" data-of={c.id} className={`block ${OWN} absolute inset-x-0 bottom-0 -top-[env(safe-area-inset-top,0px)] block`}>{c.kind === "team" ? <Fields c={c} short={isShort()} /> : <Bands c={c} short={isShort()} />}</span>
+      <span data-part="flat" data-of={c.id} className={`block ${OWN} absolute inset-x-0 bottom-0 -top-[env(safe-area-inset-top,0px)] block`}>{c.kind === "team" ? <Fields c={c} /> : <Bands c={c} />}</span>
       <span data-part="name" data-of={c.id} className={`absolute inset-0 block ${OWN}`}>
-        <Name the={null} lines={lines} max={max} />
+        <Name {...sportNameOf(c, phoneSize())} />
       </span>
     </span>
   );
@@ -128,21 +115,23 @@ function useCut(cut: Watch["cut"]) {
 /** All a picture is made of. */
 type Pictured = Pick<Watch, "id" | "name" | "full" | "old" | "art" | "poster" | "cut">;
 
-export const Picture = memo(function Picture({ w, on }: { w: Pictured; on: boolean }) {
-  const short = isShort();
-  const { the, lines, max } = nameOf(w, short);
+export const Picture = memo(function Picture({ w, most, on }: { w: Pictured; /** How tall its name may stand. */ most?: number; on: boolean }) {
+  const phone = phoneSize();
+  const { name: starts, gap, most: usual } = shares("show", phone);
+  const [short, set] = [shortOf(phone), nameOf(w, most ?? usual, phone)];
   const wide = !w.old && !!w.art;
   // A crowd: set smaller, for more of them, their heads just under the name, and clear of what's said below.
   const crowd = wide && !!w.cut && !w.cut.near;
   const zoom = (short ? 0.92 : 1.2) * (crowd ? 1 / 1.2 : 1);
-  const top = NAME + (the ? 24 : 0);
-  const tall = lines.reduce((t, l) => t + Math.min(max, 358 / (l.length * 0.47)) * 0.84, 0);
+  const top = starts + (set.the ? 24 : 0);
+  const tall = tallOf({ ...set, the: null }, phone);
   const cut = useCut(wide ? w.cut : null);
   // One person, a name on one line, most of it still in sight: their head comes up over the lower part of its letters. Anyone else's faces start
   // under it. The place is the same before their pictures are here: nothing moves when they come.
   const front = wide && !behindIt(w.cut, w.name);
-  const y = (front ? top + HEAD * tall : crowd ? top + tall + 4 : Math.min(170 + (w.cut?.top ?? FACES) * H * zoom, top + tall - 8)) - (w.cut?.top ?? FACES) * H * zoom;
-  const name = <Name the={the} lines={lines} max={max} />;
+  // (A crowd's start under the button too, where there's the height: it's on nobody's face.)
+  const y = (front ? top + HEAD * tall : crowd ? top + tall + (short ? 4 : gap + DOOR + 4) : Math.min(170 + (w.cut?.top ?? FACES) * H * zoom, top + tall - 8)) - (w.cut?.top ?? FACES) * H * zoom;
+  const name = <Name {...set} />;
   // (Above a crowd its own picture goes on, turned over: it starts lower than anyone's, and a fade there was an empty band.)
   const edge = y > 0 && !crowd ? { maskImage: `linear-gradient(180deg, transparent ${y}px, #000 ${y + 64}px)` } : undefined;
   return (
@@ -210,18 +199,36 @@ function placed(x: number, zoom: number, y: number): CSSProperties {
   return { position: "absolute", height: h, width: w, maxWidth: "none", objectFit: "cover", top: y, left: `min(${BLEED - ROOM}px, max(calc(100% - ${BLEED - ROOM + w}px), calc(${BLEED}px + (100% - ${2 * BLEED}px) * .52 - ${x * w}px)))` };
 }
 
-function Name({ the, lines, max }: { the: string | null; lines: string[]; max: number }): ReactNode {
+const Lines = ({ the, lines, max }: Named) => (
+  <>
+    {the && <span className="type-title ch-the block">{the}</span>}
+    {lines.map((l) => (
+      <span key={l} className="type-title ch-name block">
+        <Fit max={max}>{l}</Fit>
+      </span>
+    ))}
+  </>
+);
+const Name = (n: Named): ReactNode => (
+  <span aria-hidden className="absolute inset-x-4 block" style={{ top: shares("show", phoneSize()).name }}>
+    <Lines {...n} />
+  </span>
+);
+
+/** The way in, under its name and going with it as the page turns (turn.ts): the name again, unseen, so it stands in its place at any size from the first paint. */
+export const Door = memo(function Door({ c, on, enter }: { c: Chan; on: boolean; enter: () => void }) {
+  const { name, gap, clear } = shares("show", phoneSize());
   return (
-    <span aria-hidden className="absolute inset-x-4 block" style={{ top: NAME }}>
-      {the && <span className="type-title ch-the block">{the}</span>}
-      {lines.map((l) => (
-        <span key={l} className="type-title ch-name block">
-          <Fit max={max}>{l}</Fit>
-        </span>
-      ))}
+    <span className="block px-4" style={{ paddingTop: `calc(${name}px + env(safe-area-inset-top, 0px))`, paddingBottom: clear }}>
+      <span aria-hidden className="invisible block">
+        <Lines {...named(c, phoneSize())} />
+      </span>
+      <span data-part="name" data-of={c.id} {...(on ? { "data-door": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className="relative z-[1] block w-fit max-w-full will-change-transform" style={{ marginTop: gap }}>
+        <GoTo c={c} enter={enter} />
+      </span>
     </span>
   );
-}
+});
 
 /** The row's names measured once the page has gone quiet, so tuning to one lays nothing out. */
 export function useNamesAhead(row: Chan[], stage: { current: HTMLElement | null }) {
@@ -231,7 +238,7 @@ export function useNamesAhead(row: Chan[], stage: { current: HTMLElement | null 
     const t = setTimeout(() => {
       void document.fonts?.ready.then(() => {
         const like = off ? null : stage.current?.querySelector<HTMLElement>("[data-picture] [data-fit]");
-        if (like) measureAhead(like, row.flatMap((c) => ((n) => n.lines.map((words) => ({ words, max: n.max })))(isShow(c) ? nameOf(c.w, isShort()) : sportNameOf(c, isShort()))));
+        if (like) measureAhead(like, row.flatMap((c) => ((n) => n.lines.map((words) => ({ words, max: n.max })))(named(c, phoneSize()))));
       });
     }, 900);
     return () => {
