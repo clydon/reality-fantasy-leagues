@@ -101,6 +101,12 @@ test("what's due: how many the week has left, how many are yours to pick, and ho
   assert.equal(tableOf(couch({ games, picks: [pick("me", "a", "A")] }), c).due, null);
 });
 
+test("a friend who tapped one winner, or only Christmas's, isn't said to have the rest of the week left", () => {
+  const games = [game("d", "2026-12-25T01:15:00Z"), game("x", "2026-12-25T18:00:00Z"), game("y", "2026-12-26T01:15:00Z"), game("e", "2026-12-27T18:00:00Z"), game("f", "2026-12-27T21:00:00Z")];
+  const left = (...picked) => of(tableOf(couch({ games, slate: games.map((g) => g.id), picks: picked.map((id) => pick("riley", id, "A")) }), ctx(THURSDAY, 2)), "riley")?.left ?? null;
+  assert.deepEqual([left("e"), left("x"), left("x", "y"), left("x", "e"), left("e", "f")], [null, null, null, 3, 3]);
+});
+
 test("the game that asks for what's due: yours before one to join, then the most of it; one game of it alone isn't the week's sheet", () => {
   const games = ["d", "e", "f"].map((g) => game(g, "2026-12-27T18:00:00Z"));
   const sheet = (...plain) => tableOf(couch({ games, slate: ["d", "e", "f"], plain }), ctx(THURSDAY, 2)).due.sheet;
@@ -214,7 +220,7 @@ test("a league by the night: last night, this week, the season, and its weeks fo
   assert.deepEqual(t.cols.map((c) => [c.label, c.rounds]), [["Last night", ["2026-12-23"]], ["This week", ["2026-12-21", "2026-12-23"]], ["Season", null]]);
   assert.deepEqual(of(t, "me").cols.map((x) => `${x.right} of ${x.of}`), ["0 of 1", "1 of 2", "2 of 3"]);
   assert.deepEqual(t.rounds.map((r) => r.said), ["Week of Dec 14", "This week"]);
-  assert.deepEqual([t.due.round.label, t.due.games, t.due.left], ["Fri, Dec 25", 2, 1]);
+  assert.deepEqual([t.due.round.label, t.due.games, t.due.left, of(t, "me").left], ["Fri, Dec 25", 2, 1, null], "and nobody owes the rest of a night");
 });
 
 test("the league's calendar can't be read: the season alone, and nothing opened", () => {

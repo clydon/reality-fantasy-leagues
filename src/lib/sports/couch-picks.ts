@@ -11,6 +11,7 @@
 //   database's side settles those: the week's own sheet wins over a single).
 //
 // Pure: no clock of its own, no database. Tests: tests/sports-couch-picks.test.js.
+import { fewPicked } from "./big-days";
 import { eastDay } from "./hold";
 import { begun as hasBegun, gameScoreFor, isOver, scoreWaits, type ScoreSwitch } from "./hide";
 import { weekAt, type LeagueNow } from "./league-now";
@@ -356,7 +357,9 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
         const i = nth.get(g.week?.key ?? "");
         if (i !== undefined) add(line.rounds[i], pick, g);
       }
-      if (due && due.all.some((g) => has.has(g.id))) line.left = due.open.filter((g) => !has.has(g.id)).length;
+      // (One of a week's alone, or only Christmas's, isn't a week begun on; and nobody owes the rest of a night.)
+      const its = due?.all.filter((g) => has.has(g.id)) ?? [];
+      if (due && its.length && k.unit === "week" && !fewPicked(c.league, due.all.length, its.map((g) => g.at))) line.left = due.open.filter((g) => !has.has(g.id)).length;
       return line;
     })
     .filter((p) => p.you || theirs.has(p.id))

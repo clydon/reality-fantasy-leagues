@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { namedDay, isNamedDay, bigDayOf } = jiti("../src/lib/sports/big-days.ts");
+const { namedDay, isNamedDay, fewPicked, bigDayOf } = jiti("../src/lib/sports/big-days.ts");
 
 test("the fourth Thursday of November, and Christmas, in the leagues that play on them", () => {
   assert.deepEqual(["2025-11-27", "2026-11-26", "2027-11-25", "2028-11-23", "2029-11-22", "2030-11-28"].map((d) => namedDay("football/nfl", d)), Array(6).fill("Thanksgiving"));
@@ -12,6 +12,14 @@ test("the fourth Thursday of November, and Christmas, in the leagues that play o
   assert.equal(namedDay("basketball/nba", "2026-11-26"), null, "the NBA doesn't play on it");
   assert.deepEqual([namedDay("football/nfl", "2026-12-25"), namedDay("basketball/nba", "2026-12-25"), namedDay("hockey/nhl", "2026-12-25")], ["Christmas", "Christmas", null]);
   assert.deepEqual([isNamedDay("Christmas"), isNamedDay("Week 16")], [true, false]);
+});
+
+test("one of a week's games picked by itself, or only Christmas's, isn't a week begun on", () => {
+  const [xmas, night, sunday] = ["2026-12-25T18:00:00Z", "2026-12-26T01:15:00Z", "2026-12-27T18:00:00Z"];
+  const few = (picked, all = 16, league = "football/nfl") => fewPicked(league, all, picked);
+  assert.deepEqual([few([]), few([sunday]), few([xmas, night]), few([xmas, sunday]), few([sunday, sunday])], [false, true, true, false, false]);
+  assert.equal(few([sunday], 3), false, "a week of three: one is a start on it");
+  assert.equal(few([xmas, night], 16, "hockey/nhl"), false, "no day of theirs by name");
 });
 
 const g = (id, at, o = {}) => ({ id, at, called: null, ...o });

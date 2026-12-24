@@ -15,6 +15,13 @@ export const namedDay = (league: string, day: string): string | null => DAYS.fin
 /** Whether these words are one of those days', as a game on it is said to be on it (play-name.ts). */
 export const isNamedDay = (words: string): boolean => DAYS.some((d) => d.name === words);
 
+/**
+ * Whether all somebody's picked of a week is one of its games, or only those of a day everybody knows: that was what they wanted, not a week begun on, so
+ * nobody asks them for the rest of it. `all`: how many the week has; `picked`: when each one they've picked starts.
+ */
+export const fewPicked = (league: string | null, all: number, picked: (string | null)[]): boolean =>
+  all >= 5 && picked.length > 0 && (picked.length === 1 || picked.every((at) => !!league && !!at && !!namedDay(league, eastDay(Date.parse(at)))));
+
 export interface BigDay<G> {
   name: string;
   /** Its day in the East; and that day's games, in the order they start. */
