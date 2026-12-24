@@ -95,6 +95,7 @@ test("what's due: how many the week has left, how many are yours to pick, and ho
   assert.equal(of(t, "riley").left, null, "not begun on it: nothing's said of her");
   const begun = tableOf(couch({ games, slate, picks: [pick("me", "d", "A"), pick("riley", "e", null)] }), c);
   assert.deepEqual([begun.due.left, of(begun, "me").left, of(begun, "riley").left], [2, 2, 2], "two different picks on one are a pick made");
+  assert.equal(begun.due.next, "2026-12-27T18:00:00Z", "tonight's is picked: the next of mine to go is Sunday's");
   // Everything of the week begun: nothing's due till the league's week turns.
   assert.equal(tableOf(couch({ games, slate, picks: [pick("me", "d", "A")] }), ctx("2026-12-28T05:00:00Z", 2)).due, null);
   // Nobody's ever made the league's slate: nothing here knows what a week has in it.
@@ -105,6 +106,9 @@ test("a friend who tapped one winner, or only Christmas's, isn't said to have th
   const games = [game("d", "2026-12-25T01:15:00Z"), game("x", "2026-12-25T18:00:00Z"), game("y", "2026-12-26T01:15:00Z"), game("e", "2026-12-27T18:00:00Z"), game("f", "2026-12-27T21:00:00Z")];
   const left = (...picked) => of(tableOf(couch({ games, slate: games.map((g) => g.id), picks: picked.map((id) => pick("riley", id, "A")) }), ctx(THURSDAY, 2)), "riley")?.left ?? null;
   assert.deepEqual([left("e"), left("x"), left("x", "y"), left("x", "e"), left("e", "f")], [null, null, null, 3, 3]);
+  // One who came for the week's picks (its link, its button) has the rest of it left from their first.
+  const came = (...who) => of(tableOf(couch({ games, slate: games.map((g) => g.id), picks: [pick("riley", "e", "A")], plain: [{ id: "wk", season: "s", mine: true, once: true, games: games.map((g) => g.id), came: who }] }), ctx(THURSDAY, 2)), "riley").left;
+  assert.deepEqual([came("riley"), came("alex"), came()], [4, null, null]);
 });
 
 test("the game that asks for what's due: yours before one to join, then the most of it; one game of it alone isn't the week's sheet", () => {
@@ -328,6 +332,21 @@ test("what never leaves the database (a made-up couch, rolled back)", { skip: !L
         const [half, total, bet] = [{ settings: { gamePart: { from: { kind: "start" }, to: { kind: "period", period: 2 } } } }, { questions: [{ ...WINNER, answer: "overUnder", settle: { by: "final", take: "total" } }] }, { questions: [{ ...WINNER, wager: "total" }] }];
         for (const x of [half, total, bet]) await play(couchId, { sam: sheet({ a: "aA", b: "bB", c: "cA" }) }, { questions: [EACH], ...x });
         assert.equal(counts(await table("me"), "sam"), undefined, "nothing to say of him");
+      }));
+    await t.test("what Home says of a week's picks: how many are mine and who else has any, never what they took; not one who keeps the league to themselves, nor a week that's over", () =>
+      trying(async () => {
+        const { picksIn } = jiti("../src/lib/server/sports/picks-in.ts");
+        const l = await play(couchId, { riley: sheet({ d: "dB" }), me: sheet({ d: "dA", e: "eA" }), sam: {} }, { questions: [EACH], episode: 16 });
+        const home = (who, o1 = {}) => picksIn(`zt_cp_${who}`, [{ leagueId: l, seasonId: season, couchId, span: { from: 16 }, on: { what: "Week 16" } }], new Set(o1.mine === false ? [] : [l]), new Set(o1.follows ?? []), { db: c, now: o1.now ?? at(THURSDAY) });
+        const [me] = await home("me");
+        assert.deepEqual([me.league, me.label, me.mine, me.in, me.of, me.few, me.who, me.last], [LEAGUE, "Week 16", true, 2, 3, undefined, ["zt_cp_riley"], "2026-12-27T18:00:00.000Z"]);
+        assert.ok(!/"d[AB]"|"eA"/.test(JSON.stringify(me)), "a side never leaves");
+        const [sam] = await home("sam");
+        assert.deepEqual([sam.in, [...sam.who].sort()], [0, ["zt_cp_me", "zt_cp_riley"]], "in it with none: who has");
+        assert.deepEqual([(await home("sam", { mine: false })).length, (await home("sam", { mine: false, follows: [LEAGUE] }))[0].mine], [0, false], "one I'm not in only where the league's mine");
+        await c.query("INSERT INTO show_follows (user_id, season_id, following, private) VALUES ('zt_cp_riley', $1, true, true) ON CONFLICT (user_id, season_id) DO UPDATE SET private = true", [season]);
+        assert.deepEqual([(await home("me"))[0].who, (await home("riley"))[0].in], [[], 1], "her own are still hers");
+        assert.deepEqual(await home("me", { now: at("2026-12-28T06:00:00Z") }), [], "its last game's over");
       }));
     await t.test("anybody who isn't on the couch gets nothing", async () => {
       assert.equal(await table("out"), null);

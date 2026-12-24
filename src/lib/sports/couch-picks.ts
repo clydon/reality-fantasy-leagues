@@ -70,7 +70,7 @@ export interface CouchTable {
   rounds: (Round & { open?: true })[];
   /** Everybody with a pick here this season, by the first column, then the next. */
   people: TablePerson[];
-  /** The round with games still to start: how many it has to pick, how many of those the reader hasn't, and when the next one starts. `sheet`: the game
+  /** The round with games still to start: how many it has to pick, how many of those the reader hasn't, and when the first of those starts (all picked, the next of any). `sheet`: the game
    *  that asks for them, the reader's own or one of the couch's they aren't in yet; null while nobody's started one. */
   due: { round: Round; games: number; left: number; begun: boolean; next: string; sheet: { leagueId: string; seasonId: string; mine: boolean } | null } | null;
   /** The couch's games over one turn, a week or a game, that are who wins, counted, and nothing more: what they ask is in the numbers above, so they're not
@@ -168,9 +168,9 @@ export interface RawPicks {
   /** The couch's other games whose last game is about this round; and when every other game of theirs has its last. */
   ours?: { id: string; season: string; name: string; type: string; who: string[]; games: string[]; first: string; last: string }[];
   lasts?: string[];
-  /** The couch's games that are the picks themselves, the reader's and those they could join: whether they're in each, whether it's over one turn, and its
-   *  games still to start in the next nine days. */
-  plain?: { id: string; season: string; mine: boolean; once: boolean; games: string[] }[];
+  /** The couch's games that are the picks themselves, the reader's and those they could join: whether they're in each, whether it's over one turn, its
+   *  games still to start in the next nine days, and who came for the game itself (game/types.ts Player). */
+  plain?: { id: string; season: string; mine: boolean; once: boolean; games: string[]; came?: string[] | null }[];
   /** The season opened: each person's own team in the league, by who they are. */
   own?: Record<string, string[] | null>;
 }
@@ -349,6 +349,7 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
   const rounds = [...new Map(seen.map((r) => [r.key, r])).values()].sort((a, b) => a.key.localeCompare(b.key)).map((r) => (open.has(r.key) ? { ...r, open: true as const } : r));
   const nth = new Map(rounds.map((r, i) => [r.key, i]));
   const due = dueOf(raw, told, c, k);
+  const came = new Set((raw.plain ?? []).filter((x) => due?.open.some((g) => x.games.includes(g.id))).flatMap((x) => x.came ?? []));
 
   const people = raw.people
     .map((p): TablePerson => {
@@ -360,14 +361,14 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
         const i = nth.get(g.week?.key ?? "");
         if (i !== undefined) add(line.rounds[i], pick, g);
       }
-      // (One of a week's alone, or only Christmas's, isn't a week begun on; and nobody owes the rest of a night.)
+      // (One of a week's alone, or only Christmas's, isn't a week begun on, but for somebody who came for the week's picks; and nobody owes the rest of a night.)
       const its = due?.all.filter((g) => has.has(g.id)) ?? [];
-      if (due && its.length && k.unit === "week" && !fewPicked(c.league, due.all.length, its.map((g) => g.at))) line.left = due.open.filter((g) => !has.has(g.id)).length;
+      if (due && its.length && k.unit === "week" && (came.has(p.id) || !fewPicked(c.league, due.all.length, its.map((g) => g.at)))) line.left = due.open.filter((g) => !has.has(g.id)).length;
       return line;
     })
     .filter((p) => p.you || theirs.has(p.id))
     .sort((a, b) => cols.map((_, i) => better(a.cols[i], b.cols[i])).find((by) => by) ?? (a.name.localeCompare(b.name) || a.id.localeCompare(b.id)));
-  return { unit: k.unit, cols, rounds, people, due: due && { round: due.round, games: due.open.length, left: due.open.filter((g) => !mine.has(g.id)).length, begun: due.all.some((g) => g.begun), next: due.next, sheet: sheetOf(raw, due.open) }, justPicks: (raw.plain ?? []).filter((x) => x.once).map((x) => x.id) };
+  return { unit: k.unit, cols, rounds, people, due: due && { round: due.round, games: due.open.length, left: due.open.filter((g) => !mine.has(g.id)).length, begun: due.all.some((g) => g.begun), next: (due.open.find((g) => !mine.has(g.id)) ?? due.open[0]).at!, sheet: sheetOf(raw, due.open) }, justPicks: (raw.plain ?? []).filter((x) => x.once).map((x) => x.id) };
 }
 
 /** The game that asks for these picks: the one with the most of them in it, one the reader's in before one they aren't. A game on one of them alone isn't a
@@ -385,7 +386,7 @@ function dueOf(raw: RawPicks, told: Map<string, Told>, c: Ctx, k: ReturnType<typ
   const round = k.unit === "week" ? k.now : (slate.find((g) => !g.begun)?.round ?? null);
   const all = slate.filter((g) => g.round!.key === round?.key);
   const open = all.filter((g) => !g.begun);
-  return round && open.length ? { round, all, open, next: open[0].at! } : null;
+  return round && open.length ? { round, all, open } : null;
 }
 
 // ---------- the season, opened ----------

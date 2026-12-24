@@ -107,8 +107,11 @@ WITH me AS MATERIALIZED (
   SELECT * FROM other WHERE last BETWEEN $5::date - interval '1 day' AND $5::date + interval '9 days'
 ), plain AS (
   -- The table's: the couch's games that are the picks themselves, the reader's and those they could walk into, each with what's still to start of it in
-  -- the next nine days: the page says its picks once, and knows which is the week's sheet. once: over one turn, a week or a game.
+  -- the next nine days: the page says its picks once, and knows which is the week's sheet. once: over one turn, a week or a game. came: who's in it for
+  -- itself, not by a winner tapped (types.ts Player).
   SELECT l.id, l.season_id, mine, COALESCE(l.first = l.last, false) AS once,
+         (SELECT json_agg(m.user_id) FROM leagues g CROSS JOIN LATERAL jsonb_array_elements(g.state->'players') p JOIN league_memberships m ON m.league_id = g.id AND m.player_id = p->>'id'
+           WHERE g.id = l.id AND p ? 'came') AS came,
          (SELECT COALESCE(json_agg(DISTINCT e.event_id), '[]') FROM season_events e WHERE e.season_id = l.season_id AND e.league = $2 AND e.episode >= l.first AND (l.last IS NULL OR e.episode <= l.last)
              AND e.starts_at BETWEEN $4::timestamptz AND $4::timestamptz + interval '9 days') AS games
     FROM l CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM league_memberships m WHERE m.league_id = l.id AND m.user_id = $3) AS mine) x
@@ -136,7 +139,7 @@ SELECT EXISTS (SELECT 1 FROM me) AS here,
   -- Whose team is whose: the one they've said is theirs, else the only one they follow here.
   (SELECT json_object_agg(user_id, teams) FROM (SELECT f.user_id, COALESCE(json_agg(f.team_id) FILTER (WHERE f.my_team), CASE count(*) WHEN 1 THEN json_agg(f.team_id) END) AS teams
      FROM team_follows f WHERE $6::boolean AND f.league = $2 AND f.user_id IN (SELECT user_id FROM picks) GROUP BY 1) x) AS own,
-  (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'mine', mine, 'once', once, 'games', games)) FROM plain) AS plain,
+  (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'mine', mine, 'once', once, 'games', games, 'came', came)) FROM plain) AS plain,
   json_build_object(
     'hides', ${scoresWait("$3", "$2", "NULL")},
     'own', ${ownSwitches("$3")},

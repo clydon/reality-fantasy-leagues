@@ -13,7 +13,7 @@ const WEEK = [["thu", "2026-12-25T01:15:00Z"], ["xmas1", "2026-12-25T18:00:00Z"]
 const owed = (picked, o = {}) => {
   const games = o.games ?? WEEK;
   const q = { id: "winner", ask: "Who wins?", answer: "side", each: "game", asked: "each", status: "open", points: 1, closesAt: games[0].startsAt, games, mine: picked.length ? Object.fromEntries(picked.map((id) => [id, "a"])) : null };
-  const m = summaryOf({ out: null, done: null, bank: null, word: o.word ?? "Week", episode: 16, questions: [q], cast: [], groups: [] }, false);
+  const m = summaryOf({ out: null, done: null, bank: null, word: o.word ?? "Week", episode: 16, questions: [q], cast: [], groups: [], ...(o.came ? { came: true } : {}) }, false);
   return !!m && m.answered < m.of && !m.one;
 };
 
@@ -28,6 +28,11 @@ test("nor are Christmas's, however many of the three", () => {
   assert.equal(owed(["xmas1", "xmas2"]), false);
   assert.equal(owed(["xmas1", "xmas2", "xmas3"]), false);
   assert.equal(owed(["xmas1", "xmas2", "sun1"]), true, "another day's as well: a week begun on");
+});
+
+test("somebody who came for the week's picks, by its link or its button, is asked for the rest from their first", () => {
+  assert.deepEqual([owed([], { came: true }), owed(["sun1"], { came: true }), owed(["xmas1", "xmas2"], { came: true }), owed(WEEK.map((g) => g.id), { came: true })], [true, true, true, false]);
+  assert.equal(owed(["xmas1"], { came: true, games: WEEK.slice(1, 4).map((g) => ({ ...g, league: "basketball/nba" })), word: "Day" }), false, "a night's is still nobody's to finish");
 });
 
 test("a league with a game most nights owes nobody the rest of a night", () => {

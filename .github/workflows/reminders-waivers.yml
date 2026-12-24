@@ -67,6 +67,12 @@ jobs:
           AUTH_DATABASE_URL: ${{ secrets.AUTH_DATABASE_URL }}
         run: node db/sports-refresh.js
 
+      # The three above write to the database without the site knowing. This tells it (src/app/api/moved): it makes again whatever pages they put out,
+      # so whoever opens the app first doesn't wait for it (BACKLOG 742). The route is open and says nothing back; no secret goes with it.
+      - name: Tell the site
+        if: ${{ !cancelled() }}
+        run: curl -fsS -m 20 -X POST https://www.gameyourshow.com/api/moved || echo "the site did not answer: the next look makes them"
+
       # Live previews' sweep (docs/PLAN-preview-release.md, step 7): any preview past its time goes, and any copy older than the
       # longest a preview lives, even one the registry never knew. The route is open (it only removes what's due) and does it at
       # most once a minute; nothing here needs the service's database.

@@ -62,6 +62,7 @@ import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { fewPicked } from "@/lib/sports/big-days";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
+import { inRequest, wrote } from "./request-once";
 import { someNamed } from "@/lib/game/people-named";
 import { startWord } from "@/lib/sports/make-game";
 
@@ -284,6 +285,8 @@ export interface GameQuestions {
   out: number | null;
   /** You can't score any more, as far as you've seen (seat-done.js: a head to head's playoffs too): its sheet is no move. */
   done: SeatDone | null;
+  /** You came for the game itself, never onto it by a winner tapped somewhere (types.ts Player): from your first pick the rest is yours to make. */
+  came?: true;
   /** Where the game ended early (a race won, one left; step A11 part 3: a co-op game's last life lost; part 4b: head to head's
    *  final played), as far as you've seen, else null: nothing after it is asked. */
   ended: number | null;
@@ -1012,6 +1015,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     untilWatching,
     out: StateLogic.KnockoutLogic.outOf(view, me),
     done: seatDone(view, me),
+    ...(h.state.players.some((p) => p.id === me && p.came) ? { came: true as const } : {}),
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
@@ -1095,7 +1099,17 @@ async function episodeWord(seasonId: string): Promise<string> {
 }
 
 /** Answer, change or take back your answers before each question locks. */
-export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+export function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+  // Its reads shared, up to the answer being written (request-once.ts `wrote`).
+  return inRequest(async () => readQuestions((await answerAt(user, seasonId, leagueId, body, now))!, undefined, sports));
+}
+
+/** The same, for whoever says it their own way (a call: sports/calls.ts): the answers written, and nothing read back. */
+export const answerOnly = (user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date()): Promise<void> =>
+  inRequest(async () => void (await answerAt(user, seasonId, leagueId, body, now, false)));
+
+/** The answers written, and the game's questions read again with them (`back`). */
+async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now: Date, back = true): Promise<Awaited<ReturnType<typeof readOf>> | null> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
@@ -1298,9 +1312,11 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       client.release();
     }
   }
+  wrote("game");
   // Read again with what was written: the state's, or the answers (an answer to an open question settles nothing, so the walk the
   // league carries still holds).
-  return readQuestions(stateWrites.length ? await readOf(user, seasonId, leagueId, now) : rows.length ? await readFrom({ ...h, answers: undefined }, seasonId, now, undefined, user.id) : r, undefined, sports);
+  if (!back) return null;
+  return stateWrites.length ? readOf(user, seasonId, leagueId, now) : rows.length ? readFrom({ ...h, answers: undefined }, seasonId, now, undefined, user.id) : r;
 }
 
 /**
@@ -1420,9 +1436,10 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
-    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). So are Christmas's, picked by themselves. And a
-    // night's in a league with games most nights (its season cut by the day): the rest of the night is nobody's to do.
-    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || fewOf(open[0].games ?? [], mineOf(open[0]))) ? { one: true as const } : {}),
+    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). So are Christmas's, picked by themselves. Not for
+    // somebody who came for the week's picks (its link, its button). And a night's in a league with games most nights (its season cut by the day): the rest of
+    // the night is nobody's to do.
+    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || (!g.came && fewOf(open[0].games ?? [], mineOf(open[0])))) ? { one: true as const } : {}),
   };
 }
 

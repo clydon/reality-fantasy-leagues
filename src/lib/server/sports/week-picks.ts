@@ -1,4 +1,4 @@
-import { answerQuestions } from "../answers";
+import { answerOnly } from "../answers";
 import type { SessionUser } from "../auth-helpers";
 import { requireCouch } from "../couches";
 import { joinGame } from "../couch-joins";
@@ -148,19 +148,20 @@ async function kept(x: Asking): Promise<Record<string, unknown>> {
 /** These sides on one game's question: the whole week's again, since a sheet is one answer. */
 async function write(user: SessionUser, xs: Asking[], picks: Record<string, string | null>, now: Date): Promise<void> {
   const [x] = xs;
-  if (!x.each) return void (await answerQuestions(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: picks[x.event] } }, now));
+  if (!x.each) return void (await answerOnly(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: picks[x.event] } }, now));
   const all = await kept(x);
   const was = JSON.stringify(all);
   for (const { event } of xs) {
     if (picks[event] === null) delete all[event];
     else all[event] = picks[event];
   }
-  if (JSON.stringify(all) !== was) await answerQuestions(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: Object.keys(all).length ? all : null } }, now);
+  if (JSON.stringify(all) !== was) await answerOnly(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: Object.keys(all).length ? all : null } }, now);
 }
 /** The only pick somebody had on a sheet, taken back on the game's own page: they're off it again, as before the tap, so it never asks them for the rest
- *  of the week; and a sheet with nobody on it goes. */
+ *  of the week; and a sheet with nobody on it goes. Not somebody who came for the sheet itself. */
 async function offAgain(user: SessionUser, couchId: string, x: Asking): Promise<void> {
   if (Object.keys(await kept(x)).length) return;
+  if ((await pool.query("SELECT 1 FROM leagues l, jsonb_array_elements(l.state->'players') p WHERE l.id = $1 AND p->>'id' = $2 AND p ? 'came'", [x.leagueId, x.player])).rowCount) return;
   const { rows } = await pool.query("SELECT user_id FROM league_memberships WHERE league_id = $1 AND user_id <> $2 ORDER BY created_at", [x.leagueId, user.id]);
   const text = `${personName(user)} took back their pick`;
   if (rows[0]) await stepOut(user, x.leagueId, rows[0].user_id as string, text);
@@ -262,8 +263,9 @@ export async function pickWinners(user: SessionUser, couchId: string, body: { le
           if (there?.player) continue;
           const quiet = await notTheirs(user.id, league, there?.seasonId ?? weeks.seasonId);
           // (Joined by picking, as a game of public picks is: news on the tab, never a push to whoever picked before.)
-          if (there) await joinGame(user, couchId, there.leagueId, {}, { quiet: true });
-          else await startSport(user, couchId, { seasonId: weeks.seasonId, game: "pickem", only: true, tell: false, ...(w.begun ? {} : { from: w.episode }) }, o);
+          // One tapped isn't the week taken up; the sheet asked for is (types.ts Player `came`).
+          if (there) await joinGame(user, couchId, there.leagueId, {}, { quiet: true, tapped: !open });
+          else await startSport(user, couchId, { seasonId: weeks.seasonId, game: "pickem", only: true, tell: false, ...(w.begun ? {} : { from: w.episode }) }, { ...o, tapped: !open });
           await quiet();
           xs = await asking(couchId, league, user.id, events);
         }

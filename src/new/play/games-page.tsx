@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { ChevronRight, Shuffle } from "lucide-react";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
 import { wayName } from "@/lib/game/start-gallery/menu.js";
@@ -24,6 +25,11 @@ import { seasonTail } from "@/lib/game/season-name.js";
 // you are in each; then the wall, one kind of game at a time, already played by the engine on a show you watch with your couch in it, never
 // past your own mark; Surprise me deals another, and the rows deal by how a game feels. Home keeps what's due: nothing anyone must do is
 // only here. Playing one for real is Start a game's own card, with everything set.
+
+/** What leads for somebody here for a sport and no show (sport-first.tsx): not sent with this page, and fetched only for them. */
+const SportFirst = dynamic(() => import("./sport-first").then((m) => m.SportFirst), { loading: () => <div aria-busy className="mx-4 mt-6 h-[420px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" /> });
+/** A sport is theirs and no show is, watched or played on. */
+const sportAlone = (home: Home) => home.sports === true && !home.shows.some((s) => s.show.kind !== "sport");
 
 type Kind = { id: string; name: string; line: string };
 const BASES = new Map(Gallery.BASES.map((b) => [b.id, b]));
@@ -54,10 +60,8 @@ export function GamesPage() {
   const [on, setOn] = useState(0);
   const show = shows[on % Math.max(1, shows.length)] ?? null;
   const start = () => openStartGame({ couchId: couch?.id ?? null, door: "games" });
-  return (
-    <div className="pb-24" data-games-page>
-      <PageHeader title="Games" back={{ label: "Home", parent: paths.home }} />
-      <YourRow home={home} hub={hub} couch={couch} />
+  const page = (
+    <>
       <LookProvider look={look}>
         {show && couch ? (
           <Wall key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? (hubRead.isError ? [] : null)} onShow={shows.length > 1 ? () => setOn((n) => (n + 1) % shows.length) : null} />
@@ -81,6 +85,19 @@ export function GamesPage() {
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
+    </>
+  );
+  return (
+    <div className="pb-24" data-games-page>
+      <PageHeader title="Games" back={{ label: "Home", parent: paths.home }} />
+      <YourRow home={home} hub={hub} couch={couch} />
+      {home && sportAlone(home) ? (
+        <LookProvider look={look}>
+          <SportFirst home={home} couch={couch} rest={page} />
+        </LookProvider>
+      ) : (
+        page
+      )}
     </div>
   );
 }

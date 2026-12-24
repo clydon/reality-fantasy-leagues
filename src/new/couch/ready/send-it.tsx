@@ -7,6 +7,7 @@ import { paths } from "../../routes";
 import { Btn } from "../../ui/parts";
 import { toast } from "../../ui/toast";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { picksAsked, sportsGameName } from "@/lib/sports/play-name";
 
 // Send it to someone (docs/design-round/first-card-shape.md): a game's link, in the phone's own share sheet, else copied, with the code
 // under it for somebody on the other end of a call. The link is the sender's couch code with the game on it (/join/CODE?game=), so it
@@ -20,12 +21,14 @@ export interface SendWhat {
   show: string;
   /** Its question, whole: what they'd be answering. */
   question?: string | null;
+  /** The whole message, where a game's own says it better than its name does (a week's picks). */
+  message?: string | null;
 }
 
 export const gameLink = (code: string, leagueId: string) => `${typeof window === "undefined" ? "" : window.location.origin}${paths.joinGame(code, leagueId)}`;
 
 /** What the message says: who asks, what to, on what. */
-export const sendWords = (w: Pick<SendWhat, "game" | "show" | "question">) => `${w.question ? `${w.question} ` : ""}Play ${w.game} with me on ${w.show}.`;
+export const sendWords = (w: Pick<SendWhat, "game" | "show" | "question" | "message">) => w.message ?? `${w.question ? `${w.question} ` : ""}Play ${w.game} with me on ${w.show}.`;
 
 /** Send it, from a game's own pages: nothing where nobody new can join (its own Who can join says so). */
 export function SendGame({ couchId, leagueId, show, tone }: { couchId: string | null; leagueId: string; /** "Below Deck 13"; null: read with the game. */ show: string | null; tone?: "must" | "optional" }) {
@@ -33,7 +36,8 @@ export function SendGame({ couchId, leagueId, show, tone }: { couchId: string | 
   const g = games?.games.find((x) => x.leagueId === leagueId);
   if (!couchId || !g || g.mode === "locked" || g.ended) return null;
   const season = games?.seasons.find((s) => s.seasonId === g.seasonId);
-  return <SendIt tone={tone} what={{ couchId, leagueId, game: ownName(g), show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
+  const game = g.sport ? sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null, event: g.event ?? null }) : ownName(g);
+  return <SendIt tone={tone} what={{ couchId, leagueId, game, message: g.sport ? picksAsked({ ...g, on: g.on ?? null })?.message : null, show: show ?? (season ? `${season.name.replace(/^The /, "")}${seasonTail(season)}` : "it") }} />;
 }
 
 export function SendIt({ what, tone = "must", label = "Send it to someone", onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; onSent?: () => void }) {

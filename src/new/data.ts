@@ -17,6 +17,7 @@ import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
 import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
 import type { FirstSport } from "@/lib/server/sports/first";
+import type { PicksIn } from "@/lib/server/sports/picks-in";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
@@ -366,6 +367,9 @@ export interface Home {
   /** Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows). False: the hub asks none
    *  of its sports reads. Absent (a home kept from before it was sent): asked, as before. */
   sports?: boolean;
+  /** The picks of a week (or a day) on your couches, yours and those of a league of yours, while they've a game to come or on: how many you've made, and
+   *  who else has any (server/sports/picks-in.ts). Absent: there are none. */
+  picks?: PicksIn[];
   /** Your couches' planned nights still to come (step 11 part 3): the guide, a show's Tonight. */
   plans: WatchPlan[];
   /** The bell (step 15 part 2): how many notices are new since you last looked. */

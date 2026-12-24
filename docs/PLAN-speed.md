@@ -299,6 +299,38 @@ Every signed-in page fetched all of the app before it could be used: 1.9 MB of s
 - **What decides it isn't the sheets' own size** but what only they bring: the couch's, trivia, bingo and polls are used by Home as well, so taking them off the layout saves nothing. The next to look at: the rulebook's
   schema and the rules' words (`game-spec/schema.js`, `describe.js`: 310 KB before zipping) on every page.
 
+## Step 11: nobody's first Home pays for what moved while nobody was on (2026-12-24, branch `quiet-cards`; BACKLOG 742)
+
+The user's Home at 10:30 AM, 55 minutes after release 5.12, took about 10 s: 5 of its 35 cards to make and 7 of the couch's 41, "its season moved". The hourly job had put them
+out 16 minutes before (a line on a game to come), after the library's import had put out others. A card is about 0.5 s of the live server, and whoever looked first paid.
+
+- **The server makes them itself, once it's quiet** (`src/lib/server/cards-quiet.ts`; when, `cards-warm-start.ts` `passDue`). Half a minute after anything that could have moved one: a look, a
+  write, an import, the hourly job's knock (`POST /api/moved`, its last step). Or as the next card's own moment comes. One card at a time after two quiet seconds each, giving way to anybody
+  who's on, for whoever's been here in two weeks. What no kept card names (a mark that moved, a new game) is found by asking for that person's first screens, as after a release.
+- **Bounded:** a pass begins nothing after four minutes, and they have three minutes' work an hour between them, so on the busiest night about a twentieth of the core. Between passes it looks at a
+  clock in memory and asks the database nothing. The look at what's due is one read of versions (3 ms, 4 KB).
+- **By age too:** a mark lapses after six hours whatever happens, so a night with nobody on lapsed all of them. They're made again in their last hour.
+- **A sport's results join the first looks made ahead** (`ask-ahead.ts`), so in the step beside a release too: 19 cards had "no such part" for whoever opened the NFL's Games tab first.
+- **While a game's on** (`cards.ts` `liveFor`): a card was never kept while any game of its season was being played, so on a Thursday night every opening of the NFL's Games tab made last week's picks and all the weeks before
+  again (4 to 6 s live). One whose own games are all over is kept now, but for a game scored by its players' stats. `cards-ended-live.js` (new): 72 such cards, the same with the live feed and without.
+- **What moves nothing now** (0514): a show's pictures, a season's name and pictures, and a season added to a show that has two or more. 0482 moved every other season of the show for each.
+- `CARDS_QUIET=off` turns it off. The log, a line a pass: `[cards] in the quiet: 5 its season moved; 5 cards made (5 kept), 2 marks, 0 calls for 0 people, in 4.1 s`.
+
+`cards-quiet.js` (new) does each thing that puts cards out on a copy of production, 142 cards for three people: after a pass nobody has a card to make, and everybody's told the same.
+
+**A tap that waited** (the same day). The first tap on Call it took 2.3 s live, and the couch's calls 2.4 to 3.1:
+
+| On a copy of production, 16 ms a trip | Trips in a row | Took here |
+|---|---|---|
+| A call's first tap (it starts the couch's game on that matchup) | 110 to **42** | 3.5 s to **1.5** |
+| The couch's calls in a league | 5, but 14 MB: each game's state once for each game of its season | 0.53 s to **0.19** |
+
+- **A week's first pick** (it makes the week's sheet; 4.4 s live) is the same start: 55 trips in a row now.
+- **A write shares its reads now**, as a look does (`request-once.ts`): starting a game asked for its season five times over. As soon as it has written it says so (`wrote`), and what's asked from there is read again.
+- **What a new game takes from its season is read while the start is still being checked** (`new-game.ts` `readSeason`), so the game's own lock takes 19 trips and not 31. Every start is quicker by it, a show's too.
+- **The same games, the same calls:** `starts-same.js` (new) starts 342 games by the old code and the new, every kind on four shows and the NFL, and lays them side by side: the same but for whom two secret Traitors were dealt to, which is chance.
+  `calls-evening.js` (new) plays an evening of a real game on a made-up couch, five people, one of them behind on a clock of his own: 48 answers, the same from both.
+
 ## With release 3: what was proven (2026-12-22, on the merged code)
 
 | Check | What it says |

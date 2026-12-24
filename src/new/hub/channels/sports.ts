@@ -16,6 +16,7 @@ import { leagueName } from "@/lib/sports/matchup";
 import { needsLaterWeek } from "@/lib/sports/strip";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { useCouchTeams, useFirstSport, useLeagueArt, useLeaguesNow, useMySportsGames, useProfile, useSportsHeld, useYourTeams, type Couch, type Home } from "../../data";
+import { paths } from "../../routes";
 import { seenBefore, useGameScores } from "../../sports/scores";
 import { useWeekWithScores } from "../../sports/week-scores";
 
@@ -52,6 +53,7 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
     const one = new Map<string, string | null>(mineQ.data ? mineQ.data.times.map((t) => [t.leagueId, t.event]) : Object.entries(early?.on ?? {}));
     return new Map(home.shows.flatMap((s) => (s.show.kind === "sport" && s.sportsLeague ? s.games.filter((g) => !g.archived).map((g) => [g.leagueId, { league: s.sportsLeague!, events: ((e) => (e ? [e] : []))(one.get(g.leagueId)) }] as const) : [])));
   }, [mineQ.data, early, home.shows]);
+  const picks = useMemo<Sports["picks"]>(() => (home.picks ?? []).filter((p) => !couch || p.couchId === couch.id).map((p) => ({ ...p, href: paths.gamePage(p.seasonId, p.leagueId) })), [home.picks, couch]);
   const followed = couch ? (couchQ.data?.leagues ?? NONE).filter((l) => l.you).map((l) => l.league) : (ownQ.data?.leagues ?? NONE);
   const leagues = [...new Set([...followed, ...teams.map((t) => t.league), ...[...plays.values()].map((p) => p.league)])].sort();
   const known = (couch ? couchQ : ownQ).data !== undefined && (mineQ.data !== undefined || !!early);
@@ -101,6 +103,6 @@ export function useSports(home: Home, couch: Couch | null, now: number): { sport
   const failed = lost(couch ? couchQ : ownQ) || (lost(mineQ) && !early) || (first.isError && !first.data);
   // (With the home read's, a league whose calendar nobody had asked for is said as in season till it's here.)
   const ready = !on || failed || (known && (!leagues.length || (!!first.data && (!!early || nows.every((q) => q.data !== undefined || q.isError)))));
-  const sports = useMemo<Sports | null>(() => (on && ready && !failed ? { teams, leagues: lines, matches, plays, coming: new Set(coming ? coming.split(",") : []), seen: seenBefore } : null), [on, ready, failed, teams, lines, matches, plays, coming]);
+  const sports = useMemo<Sports | null>(() => (on && ready && !failed ? { teams, leagues: lines, matches, plays, picks, coming: new Set(coming ? coming.split(",") : []), seen: seenBefore } : null), [on, ready, failed, teams, lines, matches, plays, picks, coming]);
   return { sports, ready, sure: !on || (ready && settings && heldQ.data !== undefined && mineQ.data !== undefined && !coming) };
 }

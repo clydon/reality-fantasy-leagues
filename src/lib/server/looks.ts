@@ -12,6 +12,8 @@ import { AHEAD } from "./ahead";
 // instrumentation.ts (which starts the warm-up) apart from the routes, each with its own copy of this module, and the warm-up must see the
 // routes' requests (the cold-start proof's first runs: it never paused, "0.0 s of it waiting for looks"). A second server would count its
 // own requests only, and its background work would slow the other's looks on a shared core; production runs one (docs/DEPLOY.md).
+// It also keeps when anything last happened that could move what a kept card says (`stirred`), so the cards are made again once it's quiet
+// (cards-quiet.ts) with nothing asked of the database meanwhile.
 // Not counted (the review of the first look after a release, finding 4): a page's own render past its layout's session read (a server
 // component's work, which nothing ends where a wrapper could see it: mostly the app's shell, the screens' reads being routes), the files
 // served as they are (Next's static files, the icons, the manifest), and Next's own work before a handler runs (a route's first load after
@@ -54,8 +56,34 @@ export function counted<A extends unknown[]>(handler: (...a: A) => Response | Pr
   };
 }
 
+// Its own key on the process: an older copy of `shared` (a reload under next dev) hasn't got it.
+/** What has stirred since it was last taken: the first and the last of it (`first` null: nothing), and the hourly job's knock (null: none). */
+export interface Stirred {
+  first: number | null;
+  last: number;
+  knock: number | null;
+}
+const stir = ((globalThis as { __gysStirred?: Stirred }).__gysStirred ??= { first: null, last: 0, knock: null });
+/** Something may have moved what a kept card says: somebody here (a look settles what's due), or a write answered (a pick, a result, an import).
+ *  Noted, never worked out: cards-quiet.ts asks the database what has, once it's quiet. */
+export function stirred(now = Date.now()) {
+  stir.first ??= now;
+  stir.last = now;
+}
+/** The hourly job's word that it has run (api/moved). Apart from the rest: anybody can knock, so it's heeded a few times an hour at most (passDue). */
+export const knocked = (now = Date.now()) => void (stir.knock ??= now);
+export const stirredSince = (): Readonly<Stirred> => stir;
+/** Taken: whatever happens from here on is new. */
+export const takeStirred = () => {
+  stir.first = null;
+  stir.knock = null;
+};
+
 /** Somebody signed in has asked for something (auth-helpers.ts): a person, where the bot's clock and a check of the site are requests too. */
-export const personHere = () => void (shared.person = Date.now());
+export const personHere = () => {
+  shared.person = Date.now();
+  stirred();
+};
 /** When somebody last did (as the server starts, now: a restart holds whoever's here at the door). */
 export const personLast = () => shared.person;
 

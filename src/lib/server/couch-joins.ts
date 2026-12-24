@@ -755,8 +755,9 @@ const JOIN_UNDO_HOLD_MS = 12_000;
 
 /** Join a game on the couch: open, or let in. Underway: `start` (live or catch up) and `team` (the castaways picked; a game whose
  *  teams came out of a hat deals them instead, and `team` isn't read: GhostLogic.begin). */
-export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }, o: { /** Nobody in it hears: a winner tapped, on the week's sheet by it (sports/week-picks.ts). */ quiet?: boolean } = {}) {
+export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }, o: { /** Nobody in it hears: onto the week's sheet (sports/week-picks.ts). */ quiet?: boolean; /** By a winner tapped, not for the game itself (types.ts Player `came`). */ tapped?: boolean } = {}) {
   const { game, state, join } = await gameOnCouch(user, couchId, leagueId);
+  const came = !o.tapped && !!join.sport;
   if (join.you?.playing) throw new HttpError(409, "You're already in it");
   if (join.ended) throw new HttpError(409, "That game's over");
   if (join.mode === "locked") throw new HttpError(403, join.lockedDown ? "This game is locked down for the season: nobody new joins" : "Nobody new can join this game");
@@ -788,7 +789,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
     await joinLeague(leagueId, user, async (c) => {
       await used(c);
       await recordChange(c, leagueId, null, plainChange(user.id, "member", ownSeat ? `${name} came back to ${joinedName(game)}` : `${name} joined ${joinedName(game)}`));
-    }, null, !o.quiet);
+    }, null, { tell: !o.quiet, came });
     const waits = back && own ? await startInStages(user, back.late, wants, team, own.id) : [];
     return { leagueId, seasonId: game.seasonId, start: null as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
   }
@@ -826,6 +827,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
       if (there.length) throw new HttpError(409, "You're already in it");
       const p = StateLogic.addPlayer(s, name);
       if (!p.lateJoin) throw new HttpError(409, "Nobody new can join this game");
+      if (came) p.came = true;
       // Exclusive at your own pace: a seat in the draft, with everyone; else the late joiner's start and team.
       const problem = together ? G.paceSeat(s, p.id) : G.begin(s, p.id, start, team, { freeAgents: !join.shared });
       if (problem) throw new HttpError(400, problem);

@@ -4,7 +4,7 @@
 import { isShow, type Chan, type Channel, type Watch } from "@/lib/hub/channels";
 import { versusLines, type SportChannel } from "@/lib/hub/sports";
 
-/** Its browser's bars showing; `notch`: how much of its top is its own, with the page running under it. */
+/** Its browser's bars showing; `w`: how wide the page is on it (ui/column.ts); `notch`: how much of its top is its own, with the page running under it. */
 export interface Phone {
   w: number;
   h: number;
@@ -16,8 +16,8 @@ export const shortOf = (p: Phone) => p.h < 740;
 
 /** The button under a name. */
 export const DOOR = 38;
-/** How wide the stage's own column is. */
-const wide = (p: Phone) => Math.min(390, p.w) - 32;
+/** How wide what's on the stage may be. */
+const wide = (p: Phone) => p.w - 32;
 /** From the stage's foot up to what a channel says first, with all of its lines, what it says on one (HEAD) and nothing under that: a show's; a team's, with its number and
  *  a line under what it says (smaller on a short phone); a league's, with that line. */
 const WORDS = { show: 396, team: 454, league: 349 };

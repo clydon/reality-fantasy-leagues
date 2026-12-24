@@ -161,8 +161,9 @@ const say = ({ on, page, x, max, w, at, ms, steps, oneWay }) => ({ on, page, x, 
 const PARTS = {
   rest: async (p) => {
     const s = await p.now();
-    const cut = s.all.slice(0, -1).find(([l, r]) => l < s.wide && r > s.wide - 26);
-    check(s.x === 0 && cut && s.wide - cut[0] >= 44, `as it opens a poster melts away at the edge${cut ? ` (${s.wide - cut[0]} of ${cut[1] - cut[0]} px of it in sight, ${Math.max(0, s.wide - 44 - cut[0])} of those its own to a thumb)` : ""}`, say(s));
+    // (Where it melts from all of itself to a tenth: 66 px.)
+    const melting = s.all.slice(0, -1).reduce((t, [l, r]) => t + Math.max(0, Math.min(r, s.wide - 26) - Math.max(l, s.wide - 92)), 0);
+    check(s.x === 0 && melting >= 40, `as it opens the posters melt away at the edge (${melting} of the 66 px where they do are poster)`, say(s));
     await p.shot("rest");
     await p.end(1);
     await p.page.waitForTimeout(300);

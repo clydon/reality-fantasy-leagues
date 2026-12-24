@@ -32,6 +32,10 @@ beside whatever's due that night; the whole list at the row's end: `src/lib/game
 couch in it, never past your own mark; **Surprise me** deals another; five moods deal by feel; one row down, everything the old Games sheet had. Home's Games button opens it.
 **Play it for real is Start a game's own card**, opened on that kind with everything set.
 
+**For somebody here for a sport and no show** (2026-12-24: sent the link to a week's picks, their second tap said "Watch two episodes of a show…"): under your games, what's
+on next in their league, to pick right there (the rows of the league's own Games tab: `sports/us/big-day.tsx`), then that league's Start a game, how long first; "Something to play
+on a show" is a line at the end. `src/new/play/sport-first.tsx`, fetched only for them; with a show on your list, or no league of yours in season, the page is as above.
+
 **The front of Start a game is the same wall with the move first** ([first-card-shape.md](design-round/first-card-shape.md)): one game already made for this show
 and where you are; its first move starts it (`src/lib/server/first-move.ts`); then you and what you picked, who hears, Undo, Send it to someone. "Every game" under it is the
 gallery as it was.

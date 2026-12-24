@@ -64,7 +64,8 @@ export function duePlate(o: DueIn): DuePlate | null {
     kind: "picks",
     tag: p.round.label,
     head: one ? "One winner to pick" : `${p.left} ${p.left === 1 ? "winner" : "winners"}${p.left < p.games ? " left" : ""} to pick`,
-    line: `${one ? "It" : p.begun ? "The next game" : "The first game"} ${starts(p.next, o.now, o.tz)}`,
+    // (The first one of theirs to go, never one they've picked.)
+    line: `${one ? "It" : p.left === 1 ? "That game" : p.left < p.games ? "The first of them" : p.begun ? "The next game" : "The first game"} ${starts(p.next, o.now, o.tz)}`,
     go: p.left === 1 ? "Pick who wins" : some && p.left < p.games ? "Finish your picks" : "Make your picks",
     done: false,
     then: thenOf(moves.map(said)),
@@ -76,7 +77,7 @@ export function bigSays(o: { games: number; open: number; mine: number; others: 
   if (!o.open) return null;
   const them = o.others.length ? ` ${someNamed(o.others)} ${o.others.length === 1 ? "has" : "have"} picked.` : "";
   if (!o.mine) return `Tap who you think wins.${them}`;
-  if (o.mine >= o.games) return `All ${o.games} picked. Change one until it starts.`;
+  if (o.mine >= o.games) return o.games === 1 ? "You’ve picked it. Change it until it starts." : `All ${o.games} picked. Change one until it starts.`;
   return `You’ve picked ${o.mine} of ${o.games}.${them}`;
 }
 /** Nothing due at all: what's next, or null where nobody knows. */
@@ -87,7 +88,7 @@ export function ownDue(games: { id: string; at: string | null; state: string; ca
   const all = games.filter((g) => g.at && g.called !== "postponed" && g.called !== "canceled").sort((a, b) => a.at!.localeCompare(b.at!));
   const open = all.filter((g) => g.state === "pre" && Date.parse(g.at!) > now);
   if (!open.length) return null;
-  return { round: { ...week, said: "This week", short: /\d+$/.exec(week.label)?.[0] ?? week.label }, games: open.length, left: open.filter((g) => !picked(g.id)).length, begun: open.length < all.length, next: open[0].at!, sheet: null };
+  return { round: { ...week, said: "This week", short: /\d+$/.exec(week.label)?.[0] ?? week.label }, games: open.length, left: open.filter((g) => !picked(g.id)).length, begun: open.length < all.length, next: (open.find((g) => !picked(g.id)) ?? open[0]).at!, sheet: null };
 }
 
 // ---------- how we're doing ----------

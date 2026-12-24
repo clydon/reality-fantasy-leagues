@@ -16,9 +16,9 @@ const move = (o = {}) => ({ leagueId: "l", text: "Set your lineup (2 empty slots
 test("the week's picks: how many, when the first one starts, and what the button says as they're made", () => {
   assert.deepEqual(due({ picks: picks() }), { kind: "picks", tag: "Week 16", head: "16 winners to pick", line: "The first game starts at 8:15 PM tonight", go: "Make your picks", done: false, then: null });
   const some = due({ picks: picks({ left: 6 }) });
-  assert.deepEqual([some.head, some.line, some.go], ["6 winners left to pick", "The first game starts at 8:15 PM tonight", "Finish your picks"]);
+  assert.deepEqual([some.head, some.line, some.go], ["6 winners left to pick", "The first of them starts at 8:15 PM tonight", "Finish your picks"]);
   const sunday = due({ picks: picks({ left: 1, begun: true, next: "2026-12-28T18:00:00Z" }) });
-  assert.deepEqual([sunday.head, sunday.line, sunday.go], ["1 winner left to pick", "The next game starts Mon 1 PM", "Pick who wins"]);
+  assert.deepEqual([sunday.head, sunday.line, sunday.go], ["1 winner left to pick", "That game starts Mon 1 PM", "Pick who wins"]);
   const begun = due({ picks: picks({ games: 14, left: 14, begun: true }) });
   assert.deepEqual([begun.head, begun.go], ["14 winners to pick", "Make your picks"], "none of those left picked: nothing to finish");
 });
@@ -65,6 +65,7 @@ test("a day everybody knows: what a pick is, who else has picked, then how many 
   assert.equal(says({ mine: 2, others: ["Riley"] }), "You’ve picked 2 of 5. Riley has picked.");
   assert.equal(says({ mine: 5, others: ["Riley"] }), "All 5 picked. Change one until it starts.");
   assert.equal(says({ open: 0, mine: 5 }), null, "all of them begun: the rows say the rest");
+  assert.equal(says({ games: 1, open: 1, mine: 1, others: ["Riley"] }), "You’ve picked it. Change it until it starts.", "a night with one game is never \"All 1\"");
 });
 
 test("a league nobody's ever made the list of: what's due by the phone's own", () => {
@@ -245,6 +246,18 @@ test("Start a game opens on one of this turn's games, yours against a friend's f
   assert.equal(first(tonight, next), "tonight", "none of ours is left this week: whatever's on tonight, never next week's");
   assert.equal(first(g("a", ["DET", "MIN"], false), next), "next", "nothing left this week: the same order over the next");
   assert.equal(first(), null);
+});
+
+test("what's next to play on, for somebody here only for a sport: the next day with any to start, theirs first, or what's on once today has none left", () => {
+  const { nextUp } = jiti("../src/lib/sports/us-start.ts");
+  const g = (id, at, mine = false) => ({ id, at, mine });
+  const o = { day: (at) => at.slice(0, 10), today: "2026-12-27", yours: (x) => x.mine, most: 2 };
+  const said = (up, live) => ((x) => [x.games.map((y) => y.id).join(), x.first?.id ?? null, x.all, x.live])(nextUp(up, live, o));
+  const [one, late, monday] = [g("one", "2026-12-27T18:00"), g("late", "2026-12-27T21:25", true), g("monday", "2026-12-28T01:15")];
+  assert.deepEqual(said([one, g("two", "2026-12-27T18:00"), late, monday], []), ["late,one", "one", 3, false], "today's three, two of them, mine first; it's called by the first to start");
+  assert.deepEqual(said([late, monday], [one]), ["late", "late", 1, false], "one's on, but there's one to come today to pick");
+  assert.deepEqual(said([monday], [one, late]), ["late,one", "one", 2, true], "none left to start today: what's on");
+  assert.deepEqual([said([monday], []), said([], [])], [["monday", "monday", 1, false], ["", null, 0, false]]);
 });
 
 test("a day is the reader's own, across a clock change too", () => {

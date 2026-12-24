@@ -1,6 +1,7 @@
-import { CARDS_FORMAT, ENGINE, cardContexts, cardsFlag, warmCard, type Screen } from "./cards";
+import { CARDS_FORMAT, ENGINE, cardContexts, cardsFlag, liveFor, warmCard, type Screen } from "./cards";
 import { versionsOn } from "./card-switch";
 import { pool } from "./db";
+import { readStates } from "./league-states";
 import { inBackground, untilQuiet, type Background } from "./looks";
 import { seasonMarks } from "./marks";
 import { inRequest } from "./request-once";
@@ -47,6 +48,37 @@ export interface Warmed {
 
 type Queryable = { query: typeof pool.query };
 
+/** One piece of work as background work of its own (a look that waits on one promotes that one alone), with a request's store, so what it reads
+ *  twice it reads once (request-once.ts). Started once it's quiet. */
+export async function piece<T>(did: { pausedMs: number }, fn: () => Promise<T>): Promise<T> {
+  const from = Date.now();
+  await untilQuiet();
+  did.pausedMs += Date.now() - from;
+  const b: Background = { promoted: false, pausedMs: 0 };
+  try {
+    return await inBackground(b, () => inRequest(fn));
+  } finally {
+    did.pausedMs += b.pausedMs;
+  }
+}
+
+/** A kept card to make again: which, the parts it has, and whether Home would serve it as it is (`home_holds`). */
+export interface Stale {
+  league_id: string;
+  seat: string;
+  mark: number;
+  hub: boolean;
+  sport: boolean;
+  games: boolean;
+  episodes: boolean;
+  home_holds: boolean;
+}
+/** The columns of `c` (game_cards) a Stale is read by. */
+export const STALE_COLUMNS = `c.league_id, c.seat, c.mark, (c.list -> 'hub') IS NOT NULL AS hub, (c.list -> 'sport') IS NOT NULL AS sport,
+            (c.list -> 'games') IS NOT NULL AS games, (c.list -> 'episodes') IS NOT NULL AS episodes`;
+
+export const nothingYet = (): Warmed => ({ marks: 0, made: 0, kept: 0, busy: 0, fresh: 0, leftOut: 0, failed: 0, ms: 0, pausedMs: 0 });
+
 /** The parts a kept card had, as its making's parts (Home's are every card's). */
 const PARTS: [string, Screen][] = [
   ["hub", "hub"],
@@ -67,20 +99,7 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
   const days = o.days ?? WARM_DAYS;
   const leagues = o.leagues ?? null;
   const t0 = Date.now();
-  const did: Warmed = { marks: 0, made: 0, kept: 0, busy: 0, fresh: 0, leftOut: 0, failed: 0, ms: 0, pausedMs: 0 };
-  // Each piece of work as background work of its own (a look that waits on one promotes that one alone), with a request's store, so
-  // what it reads twice it reads once (request-once.ts).
-  const background = async <T>(fn: () => Promise<T>): Promise<T> => {
-    const from = Date.now();
-    await untilQuiet();
-    did.pausedMs += Date.now() - from;
-    const b: Background = { promoted: false, pausedMs: 0 };
-    try {
-      return await inBackground(b, () => inRequest(fn));
-    } finally {
-      did.pausedMs += b.pausedMs;
-    }
-  };
+  const did = nothingYet();
 
   // The marks first: a look reads its marks before its cards (the hub's, the Games tab's), and a sheet's mark is one of them.
   const { rows: people } = await db.query<{ user_id: string; seasons: string[] }>(
@@ -97,7 +116,7 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
     let failed = false;
     for (const season of p.seasons) {
       try {
-        await background(() => seasonSchedules([season]).then((s) => seasonMarks(p.user_id, [season], s)));
+        await piece(did, () => seasonSchedules([season]).then((s) => seasonMarks(p.user_id, [season], s)));
       } catch (e) {
         console.error(`[cards] warming a person's marks on ${season}:`, e);
         failed = true;
@@ -110,9 +129,8 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
   // Home serves a final card whatever engine made it, but only of this format (cards.ts keptCards): `home_holds`. A release that bumps
   // CARDS_FORMAT makes every card stale, Home's alone of a finished game too (the review of the first look after a release, finding 1:
   // this asked for this format's cards alone, and such a release warmed none).
-  const { rows: cards } = await db.query<{ league_id: string; seat: string; mark: number; hub: boolean; sport: boolean; games: boolean; episodes: boolean; home_holds: boolean }>(
-    `SELECT c.league_id, c.seat, c.mark, (c.list -> 'hub') IS NOT NULL AS hub, (c.list -> 'sport') IS NOT NULL AS sport,
-            (c.list -> 'games') IS NOT NULL AS games, (c.list -> 'episodes') IS NOT NULL AS episodes,
+  const { rows: cards } = await db.query<Stale>(
+    `SELECT ${STALE_COLUMNS},
             (c.final AND c.format = $2 AND (c.next_at IS NULL OR c.next_at > now())) AS home_holds
        FROM game_cards c
        JOIN leagues l ON l.id = c.league_id AND l.deleted_at IS NULL
@@ -130,22 +148,35 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
       ORDER BY c.made_at DESC, c.league_id, c.seat, c.mark`,
     [ENGINE, CARDS_FORMAT, days, leagues]
   );
-  // Whether a sports game on each one's season is being played now, as a making reads it.
-  const live = new Map([...(await cardContexts([...new Set(cards.map((c) => c.league_id))])).values()].map((v) => [v.id, v.live]));
+  await remake(cards, did, db);
+  did.ms = Date.now() - t0;
+  return did;
+}
+
+/** These kept cards made again, one at a time, each at the mark and with the parts it has; none begun after `until`. */
+export async function remake(cards: Stale[], did: Warmed, db: Queryable = pool, until = Infinity): Promise<void> {
+  // Whether a sports game of each one's own is being played now, as a making reads it.
+  const live = new Set<string>();
+  const on = [...(await cardContexts([...new Set(cards.map((c) => c.league_id))])).values()].filter((v) => v.live);
+  const states = await readStates(on.map((v) => v.id));
+  for (const v of on) if (!states.has(v.id) || liveFor(true, v.of.clock, states.get(v.id)!)) live.add(v.id);
   for (const c of cards) {
+    if (Date.now() > until) break;
     const parts = new Set<Screen>(PARTS.filter(([k]) => c[k as "hub" | "sport" | "games" | "episodes"]).map(([, s]) => s));
-    if (live.get(c.league_id)) for (const s of LIVE) parts.delete(s);
+    if (live.has(c.league_id)) for (const s of LIVE) parts.delete(s);
     // Home's part alone of a finished game: served whatever engine made it, if it's of this format.
     if (c.home_holds && !parts.size) continue;
     try {
-      const got = await background(async () => {
+      const got = await piece(did, async () => {
         // A look may have made it since this list was read, with every part this would make: looked at once no request is in flight,
         // and a card kept after the look counts too (warmCard's `since`). One a look kept with fewer parts (Home's alone, its first look
         // after a release) is made again with them, as is one a look made and didn't keep (the second review of the rebuild fix, finding 1).
         const since = Date.now();
         const { rows: now } = await db.query(
-          `SELECT 1 FROM game_cards WHERE league_id = $1 AND seat = $2 AND mark = $3 AND engine = $4 AND format = $5 AND (next_at IS NULL OR next_at > now())
-              AND NOT EXISTS (SELECT 1 FROM unnest($6::text[]) p WHERE (list -> p) IS NULL)`,
+          `SELECT 1 FROM game_cards c LEFT JOIN league_versions lv ON lv.league_id = c.league_id LEFT JOIN season_versions sv ON sv.season_id = c.season_id
+            WHERE c.league_id = $1 AND c.seat = $2 AND c.mark = $3 AND c.engine = $4 AND c.format = $5 AND (c.next_at IS NULL OR c.next_at > now())
+              AND c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0)
+              AND NOT EXISTS (SELECT 1 FROM unnest($6::text[]) p WHERE (c.list -> p) IS NULL)`,
           [c.league_id, c.seat, c.mark, ENGINE, CARDS_FORMAT, PARTS.filter(([, s]) => parts.has(s)).map(([k]) => k)]
         );
         return now.length ? ("fresh" as const) : warmCard(c.league_id, c.seat, c.mark, parts, since);
@@ -160,8 +191,6 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
       did.failed++;
     }
   }
-  did.ms = Date.now() - t0;
-  return did;
 }
 
 let started = false;

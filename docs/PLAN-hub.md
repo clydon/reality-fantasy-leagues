@@ -175,7 +175,9 @@ reads), `team.tsx` (what it says, Show the score, a score as it happens), `team-
   for; over, who won, and the next one. The bar: a pick that's due, else See the matchup, Watch along (yellow; it opens the live view over Home
   and says I'm in it), or nothing. The fifth line: a due move, who's watching, my place in a game there, who else follows them.
 - **A league is a channel** when I follow it, or play in it, with no team of mine in it: its next games as bands of the two teams' colours, each
-  one its game's way in, Show the scores, its due move.
+  one its game's way in, Show the scores, its due move. In a week's picks (2026-12-24, the first Home of somebody sent the link to Week 16's): with
+  every one of them in the bar is the way back, "See your picks. Week 16, all 16 in", never yellow; the fifth line says who else has picked before who
+  follows it, and of how many of us ("3 of the 6 of you on the couch"). One winner tapped somewhere is no week begun on, so nothing's said of it.
 - **Each league in a line** under the row, two rows taller for the games I've asked for. The scores strip, Your sport games and the league cards
   are gone from under Channels; with the switch off, today's Home has them as it did.
 
@@ -418,8 +420,8 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
   once with less motion. Nothing of ours runs as a thumb moves. The plus at rest stands beside the row, as what melts the posters would melt it too: a picture and no more. The card has its own, and one or the other is in sight,
   never both: whichever's next starts where the other was and goes to its own place in the same 0.2 s. The button is Add itself, in the row all along (a thumb that starts on it slides the row): sticky, its right side allowed 34 px
   past the row's, and it reaches 8 px to the left, over a gap. So 44 px at the edge are its to a thumb, and a poster that's melting is its own up to there. Come to with Tab, or by the tour, the row goes to its end.
-- **The gaps** are what's left when four posters and 60 px of a fifth fill the row from its margin on: 5 px at 360, 8.5 from 390 on (the page is no wider than that); under 360, three and a fourth that ends where the phone does. So as
-  Home opens one melts away and there's plainly more. One brought into the row stands clear of what melts (`scroll-padding`, 92 px).
+- **The gaps** are 8 px on every phone. (They were worked out from its width, so that the edge cut a poster and there was plainly more; what melts is wider than a poster and its gap, so there's always one in it.) One brought into the
+  row stands clear of what melts (`scroll-padding`, 92 px).
 - **No snap.** On a copy of the row in this PC's Chrome, `proximity` brought the same flick to rest at 156 px once and at 546 the next time, sped the row up after the thumb had gone, and stopped a hard one at 312 that runs to the end
   (882) by itself. Without it the same flick comes to rest in the same place. (`mandatory` was the version before: a fling runs four frames before Chrome looks for a stop, and `scrollTo` while it runs is a tug of war.)
 - **What it costs:** nothing on the page is written as it goes, and nothing's asked of the server. In `check-hub-channels.js --only=thumb` (a thumb there and back twice, the processor slowed four times; the release before and this one in turn, six
