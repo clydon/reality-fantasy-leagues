@@ -1,6 +1,6 @@
 # Scoring: one page, everywhere (the page spec)
 
-> **Status (2026-12-23, evening): Picked; release 1 written, not yet checked in a browser or shown.** The user: "Scoring I pick Big Numbers." Release 1 is `src/new/show/scoring-page.tsx`, over `src/lib/game/scoring-page.ts`. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
+> **Status (2026-12-23, night): Picked; release 1 built and checked, waiting for the user's yes** ([RELEASE-SCORING-1.md](../RELEASE-SCORING-1.md); the story: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). The user: "Scoring I pick Big Numbers." Release 1 is `src/new/show/scoring-page.tsx`, over `src/lib/game/scoring-page.ts`. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
 > The story: https://claude.ai/artifact/Dsyyc6U1qtLSjDgPY19Mug. To tap through: https://claude.ai/artifact/MgBEGvchu5mGE6bBwBA2tm. The recommendation was By worth; the user picked Big numbers, so that's what's built.
 > The lab: `src/new/dev/scoring-lab/` (`/home/scoring-lab`), or with no server `scripts/dev-test/scoring-lab-world.js`, then `scoring-lab-static.js [--try]` and `scoring-lab-shots.js`. Today's screens: `scoring-before-shots.js`.
 

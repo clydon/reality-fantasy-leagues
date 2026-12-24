@@ -21,8 +21,8 @@ puts its build notes in its plan, not here.
 
 Newest first. The plan or archive section named holds the detail.
 - **One Scoring page: picked, being built** (2026-12-23, branch `scoring-round`, joined with 5.3; [scoring-spec.md](design-round/scoring-spec.md)). The user picked Big numbers. Release 1 of six, "See it", for everybody and
-  changing nothing, is written (BACKLOG 831) and its sums are tested (`tests/scoring-page.test.js`); it hasn't been type checked, run in a browser or put through impeccable yet. Next: those (`scripts/dev-test/check-scoring-page.js`), docs/RELEASE-SCORING-1.md, then the
-  user sees it before it goes up. `old-design-out` goes live first and isn't joined into it yet.
+  changing nothing, is built and checked, over 5.4 and the old design's removal, and **waits for the user's yes** (BACKLOG 831; [RELEASE-SCORING-1.md](RELEASE-SCORING-1.md); the pictures: https://claude.ai/artifact/Vf73RJcbAedV1DVfEJE1pu). Release 2, changing the
+  points there, starts after that. New to reuse: `check-scoring-page.js` (it runs on a built package too) and `scoring-page-static.js` (the page's pictures with no server).
 - **A moment you add is our AI's to look up: built, not released** (2026-12-23, branch `own-moments`, over release 5; [RELEASE-OWN-MOMENTS.md](RELEASE-OWN-MOMENTS.md),
   migration 0506). Start a game's Scoring, a show's rules and a typed game on a couch with its own rules, all one way. Left: BACKLOG 815 to 818.
 - **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
