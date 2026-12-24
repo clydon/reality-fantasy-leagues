@@ -220,7 +220,7 @@ test("a league by the night: last night, this week, the season, and its weeks fo
   assert.deepEqual(t.cols.map((c) => [c.label, c.rounds]), [["Last night", ["2026-12-23"]], ["This week", ["2026-12-21", "2026-12-23"]], ["Season", null]]);
   assert.deepEqual(of(t, "me").cols.map((x) => `${x.right} of ${x.of}`), ["0 of 1", "1 of 2", "2 of 3"]);
   assert.deepEqual(t.rounds.map((r) => r.said), ["Week of Dec 14", "This week"]);
-  assert.deepEqual([t.due.round.label, t.due.games, t.due.left, of(t, "me").left], ["Fri, Dec 25", 2, 1, null], "and nobody owes the rest of a night");
+  assert.deepEqual([t.due.round.label, t.due.games, t.due.left, of(t, "me").left], ["Christmas", 2, 1, null], "a night by its date, but this one; and nobody owes the rest of one");
 });
 
 test("the league's calendar can't be read: the season alone, and nothing opened", () => {
