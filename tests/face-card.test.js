@@ -1,0 +1,128 @@
+// The card for a face (docs/design-round/one-face.md): what it says about somebody, from the reads the app already has. A role is never on it before
+// they leave, somebody's job for the week goes when the week does, a night always adds up, and a tie is said as one. Made-up people. `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { castCard } = jiti("../src/new/face/model.ts");
+const { athleteCard } = jiti("../src/new/face/athlete.ts");
+const { holdsOf } = jiti("../src/lib/stats/holds.ts");
+const { called } = jiti("../src/lib/game/cast-name.js");
+
+/** "Episode 2" is kept on one line. */
+const words = (s) => s.replace(/ /g, " ");
+const DEFS = [["won", "Won the challenge", 2], ["idol", "Found an idol", 1], ["against", "Votes against", -1]];
+/** Four people over `through` episodes; `did`: { name: [[episode, key, points, times]] }. */
+const season = ({ through = 3, did = {}, out = {}, more = {} } = {}) => {
+  const cast = ["Ann Moss", "Bo Lund", "Cy Kim", "Di Petrov"].map((name) => ({
+    name, first: name.split(" ")[0], photo: null, group: null, start: null, out: out[name] ?? null, how: out[name] ? "Voted out" : null, role: null, position: null,
+    bio: { age: 30, occupation: "Baker", hometown: "Leeds" }, points: 0, counts: {}, perEp: [], events: did[name] ?? [], ...(more[name] ?? {}),
+  }));
+  return {
+    stats: { through, from: 1, to: 10, groupWord: "tribe", castWord: "castaway", groups: [], roles: false, stats: DEFS.map(([key, name, points]) => ({ key, name, unit: "times", points })), typical: 1, featured: [], patterns: [], cast, properties: [], seenThrough: through, pointsFrom: null, unsure: {}, turns: [] },
+    every: {
+      mark: through, missing: [], early: [], votes: [], games: [], turns: [],
+      people: cast.map((c) => ({ name: c.name, first: c.first, photo: null, out: c.out, finish: null })),
+      parts: [{ id: "segment:c", label: "Challenge", full: "Challenge", stats: DEFS.map(([key, name, p]) => ({ key, label: name, full: name, short: name, ...(p < 0 ? { bad: true } : {}) })) }],
+      did: cast.flatMap((c, i) => c.events.map(([e, k, , u]) => [e, i, k, u])),
+      left: cast.flatMap((c, i) => (c.out ? [[c.out, i]] : [])),
+    },
+  };
+};
+const card = (s, name, x = {}) => castCard({ ...season(s), games: [], name, ...x });
+
+test("the same parts for everybody, and no games part for somebody in none", () => {
+  const c = card({ did: { "Ann Moss": [[1, "won", 2, 1]] } }, "ann moss");
+  assert.equal(c.name, "Ann Moss");
+  assert.equal(c.standing.word, "Still in");
+  assert.equal(c.games, null);
+  assert.deepEqual(c.counts[0].nights.map((n) => n.top), ["1", null, null], "an empty night has no number over it");
+  assert.equal(card({}, "Nobody Here"), null);
+});
+
+test("somebody who's left stops the night they left", () => {
+  const c = card({ through: 4, out: { "Di Petrov": 2 } }, "Di Petrov");
+  assert.equal(words(c.standing.word), "Voted out, Episode 2");
+  assert.equal(c.standing.tone, "out");
+  assert.deepEqual(c.counts[0].nights.map((n) => n.state), ["in", "in", "gone", "gone"]);
+  assert.equal(c.counts[0].nights[1].moments.at(-1).type, "left");
+});
+
+test("a secret role is told with how they left", () => {
+  const told = card({ through: 3, out: { "Di Petrov": 2 }, more: { "Di Petrov": { role: "Traitor", how: "Banished at the Round Table" } } }, "Di Petrov");
+  assert.equal(words(told.standing.word), "A Traitor, banished Episode 2");
+});
+
+const WEEK = {
+  segments: [
+    { id: "hoh", name: "Head of Household", onTheLine: "safety", decidedBy: "result", takesPart: "everyone" },
+    { id: "noms", name: "Nominations", onTheLine: "atRisk", decidedBy: "pick", takesPart: "everyone" },
+    { id: "veto", name: "Power of Veto", onTheLine: "safety", decidedBy: "result", takesPart: "atRisk" },
+  ],
+};
+test("what somebody holds for the week, from the rulebook, until somebody leaves", () => {
+  const holds = holdsOf(WEEK);
+  assert.deepEqual(holds.risk, { nomsPicked: "nominated", vetoReplacement: "nominated" });
+  assert.deepEqual(holds.clear, ["vetoWon", "vetoSaved"]);
+  // Immunity on its own is over by the end of its night.
+  assert.equal(holdsOf({ segments: [WEEK.segments[0]] }), null);
+  const at = (did, name, out = {}) => {
+    const s = season({ through: 3, did, out });
+    return castCard({ ...s, every: { ...s.every, holds }, games: [], name }).standing.word;
+  };
+  assert.match(at({ "Ann Moss": [[2, "hohWon", 2, 1]] }, "Ann Moss"), /^Still in, Head of Household/);
+  assert.equal(at({ "Bo Lund": [[2, "nomsPicked", -1, 1]] }, "Bo Lund"), "Still in, nominated");
+  assert.equal(at({ "Bo Lund": [[2, "nomsPicked", -1, 1], [3, "vetoWon", 2, 1]] }, "Bo Lund"), "Still in", "off the block");
+  assert.equal(at({ "Ann Moss": [[2, "hohWon", 2, 1]] }, "Ann Moss", { "Di Petrov": 3 }), "Still in", "a new week");
+});
+
+test("a team of two is one card, both faces, called by both", () => {
+  const c = card({ more: { "Ann Moss": { bio: { two: [{ name: "Ann", photo: "a.jpg" }, { name: "Al", photo: "b.jpg" }] } } } }, "Ann Moss");
+  assert.deepEqual(c.photos, ["a.jpg", "b.jpg"]);
+  assert.equal(called("Erin & Javi"), "Erin & Javi");
+  assert.equal(called("Erin Moss"), "Erin");
+});
+
+const seat = (playerId, name, you, team, weeks = []) => ({ playerId, name, you, team, weeks });
+const game = (points, x = {}) => ({
+  leagueId: "g", name: "Lineup League", gameName: "Lineup", solo: null, plays: { kind: "week", rows: {} }, you: null,
+  cast: ["Ann Moss", "Bo Lund", "Cy Kim", "Di Petrov"].map((name, i) => ({ id: `c${i}`, name, points: points[i], out: null })),
+  table: [seat("me", "You", true, ["c0"]), seat("r", "Riley Fox", false, ["c1"])],
+  castWeeks: { episodes: [1, 2, 3], points: { c0: [2, 0, 1.5] }, moments: { labels: ["Won the challenge"], keys: { "Won the challenge": "won" }, of: { c0: [[["Won the challenge", 2]], [], []] } } },
+  ...x,
+});
+test("in your games: who has them, what they scored, and a tie said as a tie", () => {
+  const c = card({ did: { "Ann Moss": [[1, "won", 2, 1]] } }, "Ann Moss", { games: [game([3.5, 1, 1, 0])] });
+  assert.equal(c.games[0].who, "On your team");
+  assert.equal(c.games[0].points, 3.5);
+  assert.equal(c.games[0].place, "1st of 4");
+  assert.equal(card({}, "Bo Lund", { games: [game([3.5, 1, 1, 0])] }).games[0].place, "Tied 2nd of 4");
+  assert.equal(card({}, "Cy Kim", { games: [game([3, 0, 0, 0])] }).games[0].place, null, "no place when over half are level");
+  assert.equal(card({}, "Bo Lund", { games: [game([3.5, 1, 1, 0])] }).games[0].who, "On Riley’s team");
+});
+test("a night always adds up to what the game says it came to", () => {
+  const c = card({ did: { "Ann Moss": [[1, "won", 2, 1]] } }, "Ann Moss", { games: [game([3.5, 1, 1, 0])] });
+  for (const n of c.counts[0].nights) assert.equal(Math.round(n.moments.reduce((t, m) => t + (m.points ?? 0), 0) * 10) / 10, n.total);
+  assert.match(c.counts[0].nights[2].moments[0].label, /own rules$/);
+});
+
+const COLS = [
+  { id: "GP", short: "GP", label: "Games played", of: { GP: 1 }, better: "higher", digits: 0 },
+  { id: "YDS", short: "YDS", label: "Rushing yards", of: { RYDS: 1 }, better: "higher", digits: 0 },
+];
+const row = (id, name, y) => ({ id, name, short: name, photo: null, tag: null, sub: "RB", games: 3, stats: { GP: 3, RYDS: y } });
+const TABLE = { chips: [{ key: "rush", label: "Rushing", cols: COLS }], names: { RYDS: { label: "Rushing yards" } }, rows: [row("1", "Jo Back", 300), row("2", "Al Runner", 200)] };
+const PLAYED = [
+  { week: 1, at: null, opponent: "MIN", home: false, stats: { RYDS: 100 } },
+  { week: 3, at: null, opponent: "GB", home: true, stats: { RYDS: 200 } },
+];
+const nfl = (x = {}) => athleteCard({ name: "Jo Back", called: "Back #4", photo: null, colour: null, sub: "Running back, Leeds", standing: { word: "Plays Sunday", tone: "in" }, table: TABLE, row: TABLE.rows[0], played: PLAYED, held: false, games: [], ...x });
+test("a player's card: weeks for episodes, a bye said, a held score never", () => {
+  const c = nfl();
+  assert.deepEqual(c.counts[0].nights.map((n) => n.state), ["in", "off", "in"]);
+  assert.equal(c.counts[0].nights[0].title, "Week 1 at MIN");
+  assert.match(c.about[1], /1st in the league in rushing yards/);
+  const held = nfl({ held: true }).counts[0].nights.at(-1);
+  assert.equal(held.state, "held");
+  assert.deepEqual([held.top, held.total, held.moments], [null, null, []]);
+});
