@@ -14,6 +14,8 @@
 //   to play, a game called off; the user's 76ers sentence graded from it (the 76ers, Maxey and Mitchell's 32, the under); the
 //   sequence's line for a stat on it the same as the phone's scorer on ESPN's own summary; a side answer's faces.
 // An answer the sport's reader throws on is said and, two days on, kept as none (it never holds up the rest).
+// And a final mended after it was kept (BACKLOG 746): on a game somebody plays on, read again by the hourly job's first run past half an hour and
+// past an hour and a half, the mended count kept; on one nobody plays on, a day later as ever.
 // Every row it makes is keyed "zt-" (the show's slug; its season, episodes and people go with it) or provider "zt-espn"; it
 // removes them at the end (--keep leaves them; the next run removes them first). Refuses a non-local database. Prints PASS/FAIL.
 //
@@ -28,6 +30,7 @@ const keep = process.argv.includes("--keep");
 const DAY = 86_400_000;
 const P = "zt-espn";
 const SLUG = "zt-finals";
+const USER = "zt-finals-user";
 
 const { pool } = jiti("../../src/lib/server/db.ts");
 const { saveFinals } = jiti("../../src/lib/server/sports/finals.ts");
@@ -50,7 +53,9 @@ function check(ok, what, detail = "") {
 async function down() {
   const shows = await pool.query("DELETE FROM shows WHERE slug = $1", [SLUG]);
   const events = await pool.query("DELETE FROM sports_events WHERE provider = $1", [P]);
-  return shows.rowCount + events.rowCount;
+  const leagues = await pool.query("DELETE FROM leagues WHERE slug = $1", [SLUG]);
+  const user = await pool.query('DELETE FROM "user" WHERE id = $1', [USER]);
+  return shows.rowCount + events.rowCount + leagues.rowCount + user.rowCount;
 }
 
 (async () => {
@@ -68,6 +73,7 @@ async function down() {
   const iso = (ms) => new Date(now + ms).toISOString();
   // The provider: the recorded opener for its event, nothing for any other; each ask counted.
   const asked = [];
+  const mended = storedGame(nba, SIXERS);
   const provider = {
     id: P,
     name: "ZT ESPN",
@@ -77,6 +83,7 @@ async function down() {
       if (event === "zt-bad") throw new TypeError("Cannot read properties of undefined (reading 'plays')");
       if (event === "401850917") return storedField(golf, BERMUDA);
       if (event === "189-2026") return storedCard(tennis, USOPEN);
+      if (event === "zt-mended" || event === "zt-alone") return structuredClone(mended);
       return event === "401909093" ? storedGame(nba, SIXERS) : null;
     },
   };
@@ -184,6 +191,42 @@ async function down() {
     const phone = statePoints(nba, score, nba.stateAt(SIXERS));
     const maxey = moments.find((m) => m.castawayId === "c-maxey");
     check(maxey?.points === phone[athlete("Tyrese Maxey")].points && moments.length === Object.values(phone).filter((s) => s.points).length, "each holding's moments at the game's table, as the phone scores them", `${maxey?.points} vs ${phone[athlete("Tyrese Maxey")].points}`);
+
+    // A final mended after it was kept: each run of the hourly job, in minutes from the game's end.
+    const over = now - 2 * 3600_000;
+    const at = (min) => new Date(over + min * 60_000);
+    const own = (await pool.query("INSERT INTO show_seasons (show_id, season_number) VALUES ($1, 2) RETURNING id", [show])).rows[0].id;
+    const teams = JSON.stringify(games[0][6]);
+    for (const [season, event] of [[seasonId, "zt-mended"], [own, "zt-alone"]]) {
+      await pool.query("INSERT INTO season_episodes (season_id, number, air_at, source) VALUES ($1, 20, $2, 'listing')", [season, at(-150)]);
+      await pool.query("INSERT INTO season_events (season_id, episode, provider, league, event_id, starts_at, teams) VALUES ($1, 20, $2, 'basketball/nba', $3, $4, $5::jsonb)", [season, P, event, at(-150), teams]);
+      await pool.query("INSERT INTO sports_events (provider, league, event_id, starts_at, state, teams, final, final_at) VALUES ($1, 'basketball/nba', $2, $3, 'post', $4::jsonb, true, $5)", [P, event, at(-150), teams, at(0)]);
+    }
+    await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ($1, 'ZT Finals', 'zt-finals@example.invalid', true, now(), now())`, [USER]);
+    const league = (await pool.query("INSERT INTO leagues (name, slug, join_code, state) VALUES ('ZT Finals', $1, $1, $2::jsonb) RETURNING id", [SLUG, JSON.stringify(state)])).rows[0].id;
+    await pool.query("INSERT INTO league_memberships (league_id, user_id, player_id, role) VALUES ($1, $2, 'p1', 'member')", [league, USER]);
+    const who = athlete("Tyrese Maxey");
+    const kept = (event) => pool.query("SELECT lines, lines_at, checked_at, updated_at FROM sports_events WHERE provider = $1 AND event_id = $2", [P, event]).then((x) => x.rows[0]);
+    const run = async (min) => {
+      const from = asked.length;
+      const r = await saveFinals({ providers, seasons: [seasonId, own], now: at(min) });
+      return { ...r, asked: asked.slice(from).filter((e) => e === "zt-mended" || e === "zt-alone").sort() };
+    };
+    const first = await run(10);
+    const was = (await kept("zt-mended")).lines[who].PTS;
+    check(first.asked.join() === "zt-alone,zt-mended", "both kept ten minutes after they ended", first.asked.join());
+    mended.lines[who].PTS += 1;
+    check((await run(25)).asked.length === 0, "a quarter of an hour on, neither's read again");
+    const hour = await run(70);
+    const m1 = await kept("zt-mended");
+    check(hour.asked.join() === "zt-mended" && hour.corrected === 1 && m1.lines[who].PTS === was + 1 && +m1.lines_at === +at(70), "the next hourly run: the one somebody plays on is read again, its mended count kept", JSON.stringify(hour));
+    check((await run(75)).asked.length === 0, "...once");
+    const second = await run(130);
+    const m2 = await kept("zt-mended");
+    check(second.asked.join() === "zt-mended" && second.corrected === 0 && +m2.lines_at === +m1.lines_at && +m2.updated_at === +m1.updated_at && +m2.checked_at === +at(130), "the one after: read again, the same, and nothing of it moves", JSON.stringify(second));
+    check((await run(190)).asked.length === 0, "then no more that night");
+    const day = await run(10 + 25 * 60 + 5);
+    check(day.asked.includes("zt-alone") && (await kept("zt-alone")).lines[who].PTS === was + 1, "the one nobody plays on: a day later, as ever", day.asked.join());
   } finally {
     if (!keep) await down();
     await pool.end();
