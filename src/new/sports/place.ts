@@ -70,10 +70,12 @@ export const onBehind = (f: (event: string) => void) => void (behind = f);
 
 /** Places that didn't get through: each is sent again as it's next written (every 15 s while you watch), and before an answer given behind live,
  *  which counts as one by the clock your account has (server/sports/midgame.ts). */
-const unsent = new Map<string, string>();
+const unsent = new Map<string, { league: string; /** When it was sent; 0 once it's known not to have got there. */ at: number }>();
+/** One that's been out this long is as good as lost. */
+const HUNG_MS = 10_000;
 /** Said before an answer given on a clock of your own, when your account hasn't heard of that clock. */
 export function placeFirst(event: string): { url: string; body: Record<string, unknown> }[] {
-  const [league, v] = [unsent.get(event), readLeft(event)];
+  const [league, v] = [unsent.get(event)?.league, readLeft(event)];
   return league && v ? [{ url: "/api/sports/places", body: { game: event, league, place: v, clock: clockOn(league, event) } }] : [];
 }
 const clockOn = (league: string, event: string): unknown => {
@@ -89,8 +91,8 @@ const clockOn = (league: string, event: string): unknown => {
  *  not. Your account answers how far live had told you (`seen`). */
 function send(event: string, league: string, v: Left | null, turned: boolean, gone: "live" | "back" | null) {
   const clock = clockOn(league, event);
-  // (Till it's in: one that hangs is as good as lost.)
-  unsent.set(event, league);
+  const out = { league, at: Date.now() };
+  unsent.set(event, out);
   void fetch("/api/sports/places", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -98,13 +100,13 @@ function send(event: string, league: string, v: Left | null, turned: boolean, go
     keepalive: true,
   })
     .then(async (r) => {
-      if (r.ok || (r.status >= 400 && r.status < 500)) unsent.delete(event);
+      if ((r.ok || (r.status >= 400 && r.status < 500)) && unsent.get(event) === out) unsent.delete(event);
       const seen = gone && r.ok ? ((await r.json()) as { seen?: number | null }).seen : null;
       const here = all()[event];
       if (seen && here?.mode === "synced" && seen > (here.seen ?? 0)) keep(event, { ...here, seen });
       if (turned) moved?.(v?.mode === "synced");
     })
-    .catch(() => {});
+    .catch(() => void (out.at = 0));
 }
 
 /** A place on this phone, its screens told. */
@@ -140,7 +142,7 @@ export function writeLeft(event: string, place: Left | null, sync?: { league: st
   const wall = place && was && place.wall <= was.wall && was.wall - place.wall < 1000 ? was.wall + 1 : place?.wall;
   const v = place && { ...place, wall: wall!, ...(seen ? { seen } : {}) };
   const said = (x: Left | null) => (x ? `${x.mode}|${x.words}|${x.running}` : "");
-  if (sync && (sync.flush || said(was) !== said(v) || unsent.has(event)) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"), !gone || sync.again ? null : was?.mode === "live" && Date.now() - was.wall < 60_000 ? "live" : "back");
+  if (sync && (sync.flush || said(was) !== said(v) || Date.now() - (unsent.get(event)?.at ?? Infinity) > HUNG_MS) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"), !gone || sync.again ? null : was?.mode === "live" && Date.now() - was.wall < 60_000 ? "live" : "back");
   if (said(was) === said(v)) {
     // Only the time moved: the same snapshot, updated in place (no screen redraws for it).
     store(event, v);
