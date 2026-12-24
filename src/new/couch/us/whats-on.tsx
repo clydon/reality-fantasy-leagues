@@ -62,7 +62,8 @@ export function GameLine({ x }: { x: OnLine }) {
     </>
   );
   return (
-    <div data-on={x.id} data-due={x.due ? "yes" : undefined} className="flex items-center gap-3 border-t border-border pr-3.5 first:border-t-0">
+    // (`game-<id>`: what a game preview and a link into the page look for.)
+    <div id={`game-${x.id}`} data-on={x.id} data-due={x.due ? "yes" : undefined} className="flex items-center gap-3 border-t border-border pr-3.5 first:border-t-0">
       {x.href ? (
         <NavLink href={x.href} onClick={x.onLeave} className={LINE}>
           {body}

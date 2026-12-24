@@ -73,7 +73,7 @@ export function Solo({ show, games, ep, under }: { show: ShowData; games: { g: G
         const night = x.g.through === ep ? x.night : null;
         const said = [x.name, x.place && (x.place.word === "Level" ? "level with everybody" : `${x.place.word}${x.place.of ? ` of ${x.place.of}` : ""}${x.place.tied ? ", tied" : ""}`), x.says, x.apart, night && ep != null ? `${epName(show.words, ep, "short")}: ${night.say}` : null];
         return (
-          <NavLink key={x.g.leagueId} href={paths.gamePage(seasonId, x.g.leagueId)} data-own-game={x.g.leagueId} aria-label={said.filter(Boolean).join(". ")} className={`nd-press ${GRID} min-h-[62px] border-t border-border px-3.5 py-2.5 ${FOCUS}`}>
+          <NavLink key={x.g.leagueId} href={paths.gamePage(seasonId, x.g.leagueId)} id={`game-${x.g.leagueId}`} data-own-game={x.g.leagueId} aria-label={said.filter(Boolean).join(". ")} className={`nd-press ${GRID} min-h-[62px] border-t border-border px-3.5 py-2.5 ${FOCUS}`}>
             <span className="min-w-0">
               <b className="type-row block text-pretty [overflow-wrap:anywhere]">{x.name}</b>
               <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
