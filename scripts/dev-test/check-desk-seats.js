@@ -365,6 +365,29 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-game-seats]").scrollIntoViewIfNeeded();
     await shot("seats");
 
+    // dana, out of the pool since step 4: they had picked in Episode 1, and Episode 2 was played without her
+    const ps = await state(ids.pool);
+    for (let i = 0; i < 6; i++) S.addCastaway(ps, `C${i}`);
+    for (const n of [1, 2]) S.ensureEpisodeNumber(ps, n, false);
+    const [e1, e2] = [1, 2].map((n) => ps.episodes.find((e) => e.number === n));
+    e1.picks = [{ playerId: "p2", castawayId: ps.castaways[0].id }];
+    S.addElimination(ps, e1.id, ps.castaways[5].id, "Voted Out");
+    S.addElimination(ps, e2.id, ps.castaways[4].id, "Voted Out");
+    await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids.pool, ps]);
+    await pg.goto(`${BASE}/desk/game/${ids.pool}`);
+    await pg.locator(`[data-seat-out='${U("dana")}']`).click();
+    await pg.locator("[data-out-sheet]").waitFor({ timeout: 10000 });
+    const missed = pg.locator("[data-out-missed]");
+    check((await missed.count()) === 1 && (await missed.innerText()) === "Episode 2 was played while they were out, so it counts as missed.", "dana, out of the pool: what it costs, before it's done", await sheet().innerText());
+    check((await missed.boundingBox()).y < (await pg.locator("[data-out-back]").boundingBox()).y, "said over the button");
+    await fits("someone out who missed an episode");
+    await shot("out-missed");
+    await pg.locator("[data-out-back]").click();
+    check(/zt_dt_dana is back in ZT DT Pool/.test(await toasted(/is back in/)), "Put dana back: the toast");
+    const after = await state(ids.pool);
+    check((await member("dana", ids.pool))?.player_id === "p2" && S.computeScores(after).find((x) => x.playerId === "p2")?.total === 1, "their own seat, with Episode 1's pick", JSON.stringify(S.computeScores(after).map((x) => [x.playerId, x.total])));
+    await page();
+
     // fern's seat
     await pg.locator(`[data-seat='${U("fern")}']`).click();
     await pg.locator("[data-seat-sheet]").waitFor({ timeout: 10000 });
@@ -397,7 +420,11 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-link-go]").click();
     check(/zt_dt_kat is in zt_dt_fern's seat in ZT DT Outlast, as a Game admin/.test(await toasted(/is in/)), "Link: the toast");
     await pg.locator(`[data-seat='${U("kat")}']`).waitFor({ timeout: 15000 });
+    // As a person would: the toast takes no tap in its first half second (toast.tsx UNDO_GUARD_MS: it can rise under a double tap).
+    await pg.waitForTimeout(700);
     await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    const undid = await toasted(/^(?!.*is in zt_dt_fern's seat).+/);
+    check(/Undone/.test(undid), "the toast's Undo says so", undid);
     await pg.locator(`[data-seat='${U("fern")}']`).waitFor({ timeout: 15000 });
     check(!(await member("kat")) && (await member("fern"))?.player_id === "p4", "the toast's Undo: fern back");
     // an empty seat's Link
@@ -483,27 +510,6 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(/Removed \w+ \d+, by you/.test(await pg.locator("[data-seat-out='mo']").innerText()), "under Out of it: removed, by you");
     await fits("the game after");
     await shot("seats-after", true);
-    // dana, out of the pool since step 4: they had picked in Episode 1, and Episode 2 was played without her
-    const ps = await state(ids.pool);
-    for (let i = 0; i < 6; i++) S.addCastaway(ps, `C${i}`);
-    for (const n of [1, 2]) S.ensureEpisodeNumber(ps, n, false);
-    const [e1, e2] = [1, 2].map((n) => ps.episodes.find((e) => e.number === n));
-    e1.picks = [{ playerId: "p2", castawayId: ps.castaways[0].id }];
-    S.addElimination(ps, e1.id, ps.castaways[5].id, "Voted Out");
-    S.addElimination(ps, e2.id, ps.castaways[4].id, "Voted Out");
-    await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids.pool, ps]);
-    await pg.goto(`${BASE}/desk/game/${ids.pool}`);
-    await pg.locator(`[data-seat-out='${U("dana")}']`).click();
-    await pg.locator("[data-out-sheet]").waitFor({ timeout: 10000 });
-    const missed = pg.locator("[data-out-missed]");
-    check((await missed.count()) === 1 && (await missed.innerText()) === "Episode 2 was played while they were out, so it counts as missed.", "dana, out of the pool: what it costs, before it's done", await sheet().innerText());
-    check((await missed.boundingBox()).y < (await pg.locator("[data-out-back]").boundingBox()).y, "said over the button");
-    await fits("someone out who missed an episode");
-    await shot("out-missed");
-    await pg.locator("[data-out-back]").click();
-    check(/zt_dt_dana is back in ZT DT Pool/.test(await toasted(/is back in/)), "Put dana back: the toast");
-    const after = await state(ids.pool);
-    check((await member("dana", ids.pool))?.player_id === "p2" && S.computeScores(after).find((x) => x.playerId === "p2")?.total === 1, "their own seat, with Episode 1's pick", JSON.stringify(S.computeScores(after).map((x) => [x.playerId, x.total])));
     // the person page's seat sheet
     await pg.goto(`${BASE}/desk/person/${ids.dana}`);
     await pg.locator("[data-person-game='ZT DT Outlast']").click();

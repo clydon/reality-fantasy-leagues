@@ -235,12 +235,15 @@ function check(ok, label, detail) {
         await a.page.locator("[data-gallery=gallery]").waitFor({ timeout: 60000 });
         await a.page.locator('[data-gallery-lead="pool"], [data-gallery-base="pool"]').first().click();
         // How moves lock is a line among the game's choices, opened with a tap.
-        await a.page.locator('[data-setup-row="pace"]').first().click();
+        const paceRow = a.page.locator('[data-setup-row="pace"]').first();
+        const rowSays = async () => ((await paceRow.textContent()) || "").replace(/\s+/g, " ");
+        check(/Your own pace/.test(await rowSays()), "a game's screen: Pace, at your own pace already", await rowSays());
+        await paceRow.click();
         const paceBox = a.page.locator("[data-gallery-lock]");
         await paceBox.waitFor();
         await paceBox.scrollIntoViewIfNeeded();
         let said = ((await paceBox.textContent()) || "").replace(/\s+/g, " ");
-        check((await paceBox.getAttribute("data-gallery-lock")) === "own" && /Together, or at your own pace\?/i.test(said) && (await a.page.locator("[data-gallery-option=lock-own][data-chosen]").count()) === 1, "a game's screen: Together, or at your own pace?, at your own pace already chosen", said);
+        check((await paceBox.getAttribute("data-gallery-lock")) === "own" && (await a.page.locator("[data-gallery-option=lock-own][data-chosen]").count()) === 1, "  opened: at your own pace chosen", said);
         const choices = a.page.locator("[data-gallery-option^=lock-]");
         check((await choices.count()) === 2 && !/Recommended|airtime/i.test(said), "  two plain cards, nothing marked Recommended, no At airtime", said);
         const wide = await a.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -248,16 +251,17 @@ function check(ok, label, detail) {
         check(wide <= 0 && tall.every((h) => h >= 44), "  each a full tap target, nothing wider than the screen", { wide, tall });
         await shot(a.page, "wizard-when-moves-lock");
         await a.page.locator("[data-gallery-option=lock-live]").click();
-        said = ((await a.page.locator("[data-gallery-stretch]").textContent()) || "").replace(/\s+/g, " ");
-        check((await paceBox.getAttribute("data-gallery-lock")) === "live" && /^Together/.test(said), "  Together chosen: the Start bar says so", said);
+        said = await rowSays();
+        check(/Together$/.test(said.trim()) && !/Your own pace/.test(said), "  Together chosen: its line says so", said);
         await shot(a.page, "wizard-together");
         await a.page.keyboard.press("Escape");
         await a.page.goto(`${a.BASE}/show/${sid}/backstage/settings`);
-        const row = a.page.locator(`[data-settings=pace][data-pace=own]`).first();
+        await a.page.locator(`[data-settings-row="${G}"]`).click();
+        const row = a.page.locator('[data-setting-line="pace"]').first();
         await row.waitFor();
         await row.scrollIntoViewIfNeeded();
-        said = ((await row.textContent()) || "").replace(/\s+/g, " ");
-        check(/When you.ve watched it\./.test(said) && /At your own pace/.test(said) && /Chosen when the game started/.test(said), "Game settings: When you've watched it, at your own pace, chosen when the game started", said);
+        said = ((await row.textContent()) || "").split(String.fromCharCode(160)).join(" ");
+        check(/At your own pace/.test(said) && /moves lock as you each watch/.test(said) && /Chosen when the game started/.test(said), "Manage this game: at your own pace, moves lock as you each watch, chosen when the game started", said);
         await shot(a.page, "settings-own-pace");
         check(/later for anyone who hasn.t watched it|still open to anyone who hasn.t watched it/.test((await a.page.locator("body").textContent()) || ""), "  its lock row says a move stays open for whoever hasn't watched");
         // Tonight and the game's own page, with Episode 7's results in and alex still to reveal it (as it looks on a season still airing).
@@ -280,6 +284,7 @@ function check(ok, label, detail) {
         if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
         await a.page.locator("[data-gallery-made] [data-gallery-community-row]").first().click();
         await a.page.locator("[data-gallery-change-first]").click();
+        await a.page.locator('[data-setup-row="pace"]').first().click();
         const pace2 = a.page.locator("[data-gallery-lock]");
         await pace2.waitFor();
         await pace2.scrollIntoViewIfNeeded();
@@ -289,8 +294,8 @@ function check(ok, label, detail) {
         const ownChoice = ((await a.page.locator("[data-gallery-option=lock-own]").textContent()) || "").replace(/\s+/g, " ");
         check(!/Recommended/.test(said) && /no one new can join/i.test(ownChoice), "  At your own pace says what it closes, before it's chosen; nothing Recommended", ownChoice);
         await a.page.locator("[data-gallery-option=lock-own]").click();
-        said = ((await a.page.locator("[data-gallery-stretch]").textContent()) || "").replace(/\s+/g, " ");
-        check((await pace2.getAttribute("data-gallery-lock")) === "own" && /the draft together first/.test(said), "  own pace chosen: the Start bar says the draft is together first", said);
+        said = ((await a.page.locator("[role=dialog]").last().textContent()) || "").replace(/\s+/g, " ");
+        check((await pace2.getAttribute("data-gallery-lock")) === "own" && /the draft together first/.test(said), "  own pace chosen: it says the draft is together first", said.slice(0, 400));
         const wide2 = await a.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         check(wide2 <= 0, "  nothing wider than the screen", wide2);
         await shot(a.page, "wizard-own-teams-own-pace");
