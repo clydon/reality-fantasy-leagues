@@ -46,11 +46,11 @@ your own" would promise what the screen doesn't do. "With the couch" stays (it's
 
 | # | Who, when | First need |
 | --- | --- | --- |
-| 1 | Joanna, a pick due in the couch's Pick'em | the move, in words, one tap |
-| 2 | Andrew, Wednesday, the couch has no game this week | Play this week's games, one tap |
+| 1 | The forgetful one, a pick due in the couch's Pick'em | the move, in words, one tap |
+| 2 | The one who drives by, on a Wednesday: the couch has no game this week | Play this week's games, one tap |
 | 3 | Riley, the Eagles at the Jets next week (his rivalry) | Start a game on it |
 | 4 | Sam, the couch plays a season-long league he isn't in | Join (or Ask) |
-| 5 | Conor tinkers | every start: the season, a rivalry's meetings, a team's season |
+| 5 | The one who tinkers | every start: the season, a rivalry's meetings, a team's season |
 | 6 | Solo (no couch) | his games here; honestly, that starting one needs a couch for now |
 | 7 | A spectator (follows the league, no team) | With the couch; no Rivals, no Your team |
 | 8 | Off-season | his games (if any); nothing to start, said once |
