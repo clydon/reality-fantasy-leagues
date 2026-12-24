@@ -11,6 +11,7 @@
 //                    and of a pair: `partner` (it was the other one's doing), `one` (one of them left and the other stayed)
 //   guideOf(page)    a row a daily: { from, to, challenge, winners, sentIn, game, won, out }, as the cells' words
 //   castOf(page)     [{ name, side, from, finish, gender }]
+//   episodesOf(page) its own list of them: { n, title, date }
 //   facesOf(page)    the fan wiki's face of each of them, by the name of their own page and of the picture
 //   sidesOf(page)    who was on which team each week, where the page charts it
 //   agree(a, b)      two charts of one season side by side: how much they both say, and where they differ
@@ -341,6 +342,27 @@ function castOf(page) {
   return out;
 }
 
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+/** The page's own list of episodes: [{ n, title, date }], by its own numbers. */
+function episodesOf(page) {
+  for (const g of gridsIn(htmlOf(page))) {
+    const h = g.slice(0, 3).findIndex((r) => r.some((c) => /original (air|release)|air ?date/i.test(text(c))));
+    if (h < 0) continue;
+    const heads = g[h].map(text);
+    const at = { n: heads.findIndex((t) => /in season/i.test(t.replace(/\W+/g, ' '))), date: heads.findIndex((t) => /original (air|release)|air ?date/i.test(t)) };
+    if (at.n < 0) at.n = 0;
+    const out = g.slice(h + 1).flatMap((r) => {
+      const cells = r.map(text);
+      const d = /([A-Za-z]+) (\d{1,2}), (\d{4})/.exec(cells[at.date] || '');
+      const month = d ? MONTHS.indexOf(d[1].toLowerCase()) : -1;
+      const title = cells.slice(at.n + 1, at.date).filter(Boolean).pop() || '';
+      return /^\d+$/.test(cells[at.n] || '') && month >= 0 ? [{ n: Number(cells[at.n]), title: title.replace(/^["“]|["”]$/g, ''), date: `${d[3]}-${String(month + 1).padStart(2, '0')}-${d[2].padStart(2, '0')}` }] : [];
+    });
+    if (out.length > 3) return out;
+  }
+  return [];
+}
+
 const unescaped = (s) => s.replace(/&#0?39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 /**
  * Everybody the fan wiki's cast table has a face for: [{ who: their own page's title, file: the season's portrait of them, icon }]. The table's own are cut to
@@ -420,4 +442,4 @@ function agree(one, two) {
   return out;
 }
 
-module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, guideOf, castOf, facesOf, personFor, folded, agree };
+module.exports = { TITLES, urlOf, legendOf, meaning, chartOf, sidesOf, guideOf, castOf, episodesOf, facesOf, personFor, folded, agree };

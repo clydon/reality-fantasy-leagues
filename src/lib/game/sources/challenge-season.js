@@ -118,6 +118,7 @@ function factsOf(pages) {
           said.get(k).by[by] = is;
         });
       }
+  const cells = [...said.values()].map(({ name, from, to, finale }) => ({ name, from, to, finale }));
   const how = { agreed: 0, lone: 0, split: 0 };
   const facts = [];
   for (const cell of said.values()) {
@@ -166,7 +167,37 @@ function factsOf(pages) {
       if (c && !c.side) c.side = x.at.find((t) => t && !/^(rnf|—?n\/a|unknown|ineligible)$/i.test(t)) || null;
     }
   }
-  return { cast, called, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
+  // A pair's own name, as the chart has it, for whoever is in one all season.
+  const pairOf = new Map();
+  for (const x of charts.slice(0, 1)) if (x.chart.unit === 'pair') for (const r of x.chart.rows) for (const short of two(r.who)) if (x.where.has(short)) pairOf.set(x.where.get(short).name, r.who.replace(' and ', ' & '));
+  return { cast, called, cells, pairOf, facts, how, odd, last, charts: charts.map((x) => ({ by: x.by, unit: x.chart.unit, columns: x.chart.columns })) };
+}
+
+/**
+ * The listing's episodes beside the wiki's own, which leave out what wasn't the game: { to: Map(theirs → the listing's), nights: [{ n, was, kind }] }.
+ * kind: 'played'; 'recap' (in the middle, and nobody's list of the game has it); 'reunion' (after the finale). By title first, then by the night it aired.
+ */
+function nightsOf(pages, listing) {
+  const theirs = [pages.wikipedia, pages['fan-wiki']].map((p) => (p ? Wiki.episodesOf(p) : [])).find((x) => x.length) || [];
+  const eps = listing.filter((e) => e.number && (!e.type || e.type === 'regular')).sort((a, b) => a.number - b.number);
+  const to = new Map();
+  const taken = new Set();
+  const take = (t, e) => {
+    if (!e || to.has(t.n)) return;
+    to.set(t.n, e.number);
+    taken.add(e.number);
+  };
+  const title = (s) => plain(s).replace(/^the /, '');
+  for (const t of theirs) take(t, eps.find((e) => !taken.has(e.number) && title(e.name) === title(t.title)));
+  // What's left goes by its night, and only where that keeps them in order.
+  for (const t of theirs) {
+    if (to.has(t.n)) continue;
+    const [low, high] = [Math.max(0, ...[...to].filter(([n]) => n < t.n).map(([, x]) => x)), Math.min(Infinity, ...[...to].filter(([n]) => n > t.n).map(([, x]) => x))];
+    take(t, eps.find((e) => !taken.has(e.number) && e.number > low && e.number < high && e.airdate === t.date && !/reunion/i.test(e.name || '')) || eps.find((e) => !taken.has(e.number) && e.number > low && e.number < high && !/reunion/i.test(e.name || '')));
+  }
+  const last = Math.max(0, ...to.values());
+  const was = new Map([...to].map(([n, x]) => [x, n]));
+  return { to, theirs, nights: eps.map((e) => ({ n: e.number, was: was.get(e.number) ?? null, kind: was.has(e.number) ? (/reunion/i.test(e.name || '') ? 'reunion' : 'played') : e.number > last ? 'reunion' : 'recap' })) };
 }
 
 /** The nickname a page gives in quotes, and the name without it: 'Johnny "Bananas" Devenanzio' is Johnny Devenanzio, called Bananas. */
@@ -218,4 +249,4 @@ function againstGuide(pages, read) {
   return out;
 }
 
-module.exports = { castOfSeason, fullOf, libraryCast, genderIndex, factsOf, againstGuide, placed };
+module.exports = { castOfSeason, fullOf, libraryCast, genderIndex, nightsOf, factsOf, againstGuide, placed };

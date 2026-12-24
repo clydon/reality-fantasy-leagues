@@ -22,14 +22,14 @@ const rowsOf = (t) => (Array.isArray(t) ? t : t && typeof t === 'object' ? Objec
 const uniq = (xs) => [...new Set(xs)];
 const first = (xs) => xs.reduce((m, x) => Math.min(m, x), Infinity);
 
-/** One season's rows of every table, by the listing's episode numbers. */
-function seasonOf(tables, season, listing) {
-  const vs = `US${String(season).padStart(2, '0')}`;
+/** One season's rows of every table, by the listing's episode numbers. `show`: which country's, as survivor-r.js has them. */
+function seasonOf(tables, season, listing, show = { version: 'US' }) {
+  const vs = SurvivoR.vsOf(show, season);
   const t = Object.fromEntries(TABLES.map((k) => [k, rowsOf(tables[k]).filter((r) => r.version_season === vs)]));
   const ids = new Set(t.castaways.map((c) => c.castaway_id));
   t.castaway_details = rowsOf(tables.castaway_details).filter((c) => ids.has(c.castaway_id));
   const nights = nightsOf(t, listing);
-  return { season, tables: renumbered(t, nights), nights };
+  return { season, show, tables: renumbered(t, nights), nights };
 }
 
 /**
@@ -137,7 +137,7 @@ function shapeOf(s, pages = {}) {
     exile: boot.some((b) => /exile/i.test(status(b))) || votes.some((v) => /^exiled/i.test(v.vote_event || '')) || Object.values(pages).some(Wikis.hasExile),
     fireAtFour: votes.some((v) => /^fire challenge \(f4\)/i.test(v.vote_event || '')),
     fire: votes.some((v) => /^fire challenge/i.test(v.vote_event || '')) || castaways.some((c) => /fire/i.test(c.result || '')),
-    shotInTheDark: votes.some((v) => /^shot in the dark/i.test(v.vote_event || '')) || s.season >= 41,
+    shotInTheDark: votes.some((v) => /^shot in the dark/i.test(v.vote_event || '')) || (s.season >= 41 && (s.show || {}).version !== 'AU'),
     lostVotes: votes.some((v) => /^lost vote/i.test(v.vote_event_outcome || '')) || journeys.some((j) => j.lost_vote),
     comesBack: backOf(boot),
     given: moves.some((m) => ['Gave', 'Received'].includes(m.event)),
@@ -255,7 +255,7 @@ const stillIn = (s, n) => s.tables.castaways.filter((c) => c.episode != null && 
 function episodeOf(s, n, pages, ctx, people = stillIn(s, n)) {
   const night = s.nights.find((x) => x.n === n);
   const called = Object.fromEntries(s.tables.castaways.map((c) => [splitName(c), String(c.castaway || '')]));
-  const ask = { show: { version: 'US' }, season: s.season, episode: n, people, called, checklist: ctx.checklist, episodeFields: ctx.episodeFields || [], exitMethods: ctx.exitMethods || [], hasMerge: true };
+  const ask = { show: s.show || { version: 'US' }, season: s.season, episode: n, people, called, checklist: ctx.checklist, episodeFields: ctx.episodeFields || [], exitMethods: ctx.exitMethods || [], hasMerge: true };
   const read = [];
   const own = SurvivoR.feed.read(s.tables, ask);
   if (own.found) read.push({ id: 'survivoR', answer: own });

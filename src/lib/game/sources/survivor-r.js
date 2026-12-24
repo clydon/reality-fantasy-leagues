@@ -78,8 +78,11 @@ function matchPeople(people, cast, called = {}) {
   return { ids, unmatched };
 }
 
+/** The data's own name for a season: "US48". The listings count two old ones for Australia (2002 and 2006) that the data doesn't have (`before`). */
+const vsOf = (show, season) => `${show.version}${String(season - (show.before || 0)).padStart(2, '0')}`;
+
 function read(tables, { show, season, episode, people, called = {}, checklist, episodeFields = [], exitMethods = [], hasMerge = false }) {
-  const vs = `${show.version}${String(season).padStart(2, '0')}`;
+  const vs = vsOf(show, season);
   const of = (t) => rowsOf(tables[t]).filter((r) => r.version_season === vs);
   const cast = of('castaways');
   // The last episode the data has something that HAPPENED in: a vote or a challenge. (boot_mapping runs one ahead: it lists
@@ -211,13 +214,14 @@ module.exports = {
   credit: 'survivoR by Daniel Oehm and contributors (github.com/doehm/survivoR), MIT licence',
   shows: [
     { name: /^survivor$/i, version: 'US' },
-    { name: /^australian survivor$/i, version: 'AU' },
+    { name: /^australian survivor$/i, version: 'AU', before: 2 },
     { name: /^survivor south africa$/i, version: 'SA' },
     { name: /^survivor (nz|new zealand)$/i, version: 'NZ' },
     { name: /^survivor uk$/i, version: 'UK' },
   ],
   feed: { tables: TABLES.map((name) => ({ name, url: `${BASE}/${name}.json` })), read },
   // for tests
+  vsOf,
   exitFrom,
   matchPeople,
   atTribal,

@@ -38,6 +38,8 @@ export interface SeasonFile {
     episodes: TvEpisode[];
     art: string | null;
     called?: string | null;
+    /** The listing's episodes after the last of the game, left out: the reunion. The season's count holds without them, whatever the listing says later. */
+    leftOut?: number[];
     /** How this one season was played, where the show's own rules today would say what wasn't so (no idols yet, a final two): its rulebook's blocks, and the
      *  episode each phase began in, which is told only to somebody who's got there. */
     rules?: { blocks: Record<string, unknown>; phaseStarts?: Record<string, number> } | null;
@@ -76,6 +78,7 @@ export function fileProblems(raw: unknown): string[] {
   if (f.cast && (f.cast.from === "chat" ? !isObj(f.cast.answer) : !Array.isArray(f.cast.answer))) out.push("cast.answer: who's in it");
   if (f.cast?.again && f.cast.from !== "chat") out.push("cast.again: only a cast somebody looked up is put in another's place");
   if (f.season.called != null && (typeof f.season.called !== "string" || !f.season.called.trim() || f.season.called.length > 40)) out.push("season.called: what its network calls it, 40 letters or fewer");
+  if (f.season.leftOut != null && !(Array.isArray(f.season.leftOut) && f.season.leftOut.every((n) => Number.isInteger(n) && n > Math.max(0, ...f.season.episodes.map((e) => e.number ?? 0))))) out.push("season.leftOut: the listing's episodes after the last one here");
   if (f.season.rules != null && !(isObj(f.season.rules) && isObj(f.season.rules.blocks))) out.push("season.rules: how this season was played, as a rulebook's blocks");
   if (!Array.isArray(f.unknown)) out.push("unknown: what couldn't be found (none: [])");
   if (!Array.isArray(f.episodes)) return [...out, "episodes: a list"];

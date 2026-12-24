@@ -224,11 +224,18 @@ const NAMED = [
 ];
 const titleOf = (season) => (season >= 41 ? `Survivor ${season}` : NAMED[season - 1] ? `Survivor: ${NAMED[season - 1]}` : null);
 
+// Australian Survivor by the listings' numbers, which count the two from before 2016: each wiki's own title for it.
+const AUSTRALIAN = {
+  wikipedia: ['season 1', 'season 2', 'season 3', 'season 4', ': Champions vs. Contenders', ': Champions vs. Contenders II', ': All Stars', ': Brains vs. Brawn', ': Blood vs. Water', ': Heroes vs. Villains', ': Titans vs. Rebels', ': Brains vs. Brawn II', ': Australia vs. The World', ': Redemption', ': Rivals'],
+  fandom: ['(2002)', null, '(2016)', '(2017)', ': Champions v Contenders (2018)', ': Champions v Contenders (2019)', ': All Stars', ': Brains v Brawn (2021)', ': Blood v Water', ': Heroes v Villains', ': Titans v Rebels', ': Brains v Brawn II', ': Australia v The World', ': Redemption', ': Rivals'],
+};
+const australian = (list) => (season) => (list[season - 1] ? `Australian Survivor${list[season - 1].startsWith(':') ? '' : ' '}${list[season - 1]}` : null);
+
 const wikipedia = {
   id: 'wikipedia',
   name: 'Wikipedia',
   credit: "Wikipedia (en.wikipedia.org), its text under CC BY-SA 4.0: read through its API",
-  shows: [{ name: /^survivor$/i, title: titleOf }],
+  shows: [{ name: /^survivor$/i, title: titleOf }, { name: /^australian survivor$/i, title: australian(AUSTRALIAN.wikipedia) }],
   pages: ({ show, season }) => (show.title(season) ? [{ url: `https://en.wikipedia.org/wiki/${show.title(season).replace(/ /g, '_')}`, what: "the season's page: each episode's challenge winners, who went home, and the voting history" }] : []),
   feed: {
     tables: ({ show, season }) => (show.title(season) ? [{ name: 'page', url: api('en.wikipedia.org', '/w/api.php', show.title(season)) }] : []),
@@ -240,7 +247,7 @@ const fandom = {
   id: 'survivor-wiki',
   name: 'Survivor Wiki',
   credit: 'Survivor Wiki (survivor.fandom.com), its text under CC BY-SA: read through its API',
-  shows: [{ name: /^survivor$/i, title: titleOf }],
+  shows: [{ name: /^survivor$/i, title: titleOf }, { name: /^australian survivor$/i, title: australian(AUSTRALIAN.fandom) }],
   // No page for ChatGPT: the wiki turns its reader away (tried 2026-12-14).
   feed: {
     tables: ({ show, season }) => (show.title(season) ? [{ name: 'page', url: api('survivor.fandom.com', '/api.php', show.title(season)) }] : []),

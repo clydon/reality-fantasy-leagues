@@ -25,7 +25,12 @@ const by = (answer, name) => answer.people.find((p) => p.name === name);
 test("which sources cover a show, and the page ChatGPT reads first", () => {
   assert.deepEqual(Sources.sourcesFor({ name: "Survivor" }).map((s) => s.id), ["survivoR", "wikipedia", "survivor-wiki", "true-dork-times"]);
   assert.deepEqual(Sources.feedsFor({ name: "Survivor" }).map((s) => s.id), ["survivoR", "wikipedia", "survivor-wiki"]);
-  assert.deepEqual(Sources.sourcesFor({ name: "Australian Survivor" }).map((s) => s.id), ["survivoR"]);
+  assert.deepEqual(Sources.sourcesFor({ name: "Australian Survivor" }).map((s) => s.id), ["survivoR", "wikipedia", "survivor-wiki"]);
+  // By the listings' number, which counts two seasons the data doesn't have.
+  const au = Sources.SOURCES.map((x) => Sources.covers(x, { name: "Australian Survivor" }));
+  assert.equal(SurvivoR.vsOf(au[0], 14), "AU12");
+  assert.equal(SurvivoR.vsOf({ version: "US" }, 9), "US09");
+  assert.deepEqual([au[1].title(14), au[2].title(3), au[2].title(2)], ["Australian Survivor: Redemption", "Australian Survivor (2016)", null]);
   assert.deepEqual(Sources.sourcesFor({ name: "Below Deck" }), []);
   assert.deepEqual(Sources.pagesFor({ name: "Survivor" }, { season: 51, episode: 10 }).map((p) => p.url), ["https://en.wikipedia.org/wiki/Survivor_51", "https://www.truedorktimes.com/s51/boxscores/e10.htm"]);
   // a feed's files can depend on the season, which goes by its name before 41
