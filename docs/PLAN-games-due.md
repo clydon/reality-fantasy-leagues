@@ -2,7 +2,7 @@
 
 > **Status (2026-12-23, late): parts 1, 2 and 3 done; the user said yes to the drawing (11:15 PM).** Branch `games-due`. The story: https://claude.ai/artifact/TNs5Td1qb1ADoAyzbzT4V2 ("Josie's Wednesday").
 > The spec, what the eye meets first and the look: [games-due-spec.md](design-round/games-due-spec.md). The brief is `.session-loop/inputs/seed-games-due.md`.
-> Nothing drawn goes live before the user has seen it. The faults could: part 1's and three of the walk's are in release 5.5.
+> All of that is in release 5.7. **Since the yes** (part 4, below): the fixes a sport's check found go up as they are; three new screens wait for the user to see them in the story.
 
 **The aim, and the test of every choice:** Josie opens the app on any page and within five seconds knows what to do, when it's due, and is one tap from doing it. When she's done it, she knows she's done.
 The smallest change that does that wins: tabs, names, the yellow button, Home and Tonight stay.
@@ -107,4 +107,26 @@ an optional swap was a push (88ed6baa2); a save from a push, Home or Tonight did
 - **One reminder** for everything due that night, questions, bets, trivia and calls too (`db/sheet-dues.js`, BACKLOG 860), in the first screen's words and the reader's own time zone.
 
 Its checks: `tests/games-due.test.js`, `due-words.test.js`, `night-plate.test.js`; `check-moves-run.js`; the due check on ten kinds of game at two paces, nothing new. A cold read and a critique ran once each on the built screens and their fixes are in.
-**Not done:** a sport's tab (it keeps its own design); the game's own page (it says two things at once over a missed pick, and doesn't offer the next game's move after a save: BACKLOG 868).
+**Left then, done since:** a sport's games and the game's own page (part 4).
+
+## Part 4. After the yes (2026-12-24)
+
+- **The hourly job** still sends every lineup and pick when the app's own code won't load there, and its log says what was left out (79bf406fb; HOSTING.md).
+- **The game's own page** (BACKLOG 868): a pick, a lineup, answers or a twist saved there brings the next game's move as a sheet (`usePageRun` in moves-run.tsx: read from the game as it stands, so every way of making the move counts; taken back
+  with the toast's button, what it brought goes too). A pick that never went in is one thing in one place: "No pick for Ep 6 · Closed at airtime · your next pick opens after Ep 6's results".
+- **Home, a pick that never went in:** the same title and "The next opens after its results", where the due one was, in the empty half of Watch along's row, so nothing moves (`src/lib/hub/missed.ts`; Channels says it under the show's name).
+- **"If you like"** (BACKLOG 869): this week's trivia and the next episode's calls join the swap in the one line. Two or more: "2 if you like: a swap and this week's trivia", the tap lists them, each with its ×. Only for somebody who's done one on
+  this show before, or whose couch has done this one: both come with every episode of every show. `likes.ts`, migration 0511 `put_away`.
+
+**A sport's games.** The same question, asked of a season: `node scripts/dev-test/due-check-sports.js [--league=basketball/nba|baseball/mlb|hockey/nhl] [--before=76] [--say]`: a week's picks, a season of them, a head to head, an over/under, a season league's
+lineup, best ball and a draft, at nine moments of a recorded NFL week or a made-up league that plays every day. What a game's own routes would still take, beside Home, the league's Schedule, the page and the hourly push. One to three minutes. Worst first:
+
+| | What was wrong | Who saw it | Now |
+|---|---|---|---|
+| 1 | "Set your lineup" on Home and "3 lineup slots need you" in a push, over a full lineup | Anybody in an NBA, baseball or hockey season league with a player in a place any guard, forward or batter fills | Both read a player's position group, as the game's page did (lineup-stamp.ts) |
+| 2 | Nothing about next week's lineup, a starter on a bye included, on Home or in a push | A season league nobody had opened since the last week ended: the next week is made by whoever looks first | The hourly sports job makes it (sport-pace-clock.ts `openNextWeeks`) |
+| 3 | No reminder at all | A season-long Pick'em, a head to head | The week that's open, as a one-week game's is; once a day a game, and one push over every game (pick-pushes.ts) |
+| 4 | "Make your 26 picks" when three had a line to pick on | An over/under by the week | Only what can be picked is asked for, or counted |
+| 5 | "Your move" on the league's Schedule was the first game in the list, with no time | Everybody with two things due | The soonest to lock, and "by Sun 1 PM" (league-move.ts) |
+
+Left: a lineup's reminder and the picks' are two pushes when both are due; a lineup's problem is told once a week, so one still there on the last day isn't told again; tennis, golf and the rest aren't in it.
