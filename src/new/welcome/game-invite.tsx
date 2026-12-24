@@ -89,7 +89,9 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
   const show = picks?.of ?? `${season.name.replace(/^The /, "")}${seasonTail(season)}`;
   const runner = g.runners[0] ?? "whoever runs it";
   const playing = !!g.you?.playing;
-  const closed = g.mode === "locked" && !playing;
+  // (A couch's invite leaves out a game that's over; the game's own link is still in somebody's messages.)
+  const over = !playing && (g.ended || !!g.played);
+  const closed = over || (g.mode === "locked" && !playing);
   // Someone new, or on this show for the first time: where they are comes first, so nothing on it spoils them.
   const newcomer = !way.me || welcome || !way.me.approved;
   const open = () => nav.push(paths.gamePage(season.seasonId, g.leagueId));
@@ -175,7 +177,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           {closed && inv.just ? (
             <>
               <p data-invite-closed className="text-body text-muted-foreground">
-                Nobody new can join this one now.{inv.onIt || !inv.from ? "" : ` Ask ${inv.from} about the next one.`}
+                {over ? "This one’s over." : "Nobody new can join this one now."}{inv.onIt || !inv.from ? "" : ` Ask ${inv.from} about the next one.`}
               </p>
               <BtnLink wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : way.me ? paths.home : paths.welcome}>
                 {inv.onIt ? "See how it’s going" : way.me ? "Home" : "Game Your Show"}
