@@ -3325,6 +3325,10 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
+### A release nobody waits for (890)
+
+- **890** After a release every kept card is made again, and until the warming has run (about a minute after the start) whoever opens the app makes theirs: on December 24, 12:41 AM, somebody's Home was given up on after 9 s. The new release could start beside the old one on another port, make the cards and the recent people's first looks (cards.ts, ask-ahead.ts), and only then take over (Caddy's upstream, a reload); then the old one stops. To settle: whether both fit on the server (952 MB: 5.6 and later take 235 to 330 MB each) and whether cards made by the new one put the old one's out while it still answers (a card is kept by the build that made it). [M · server]
+
 ### The row of posters on Home (880)
 
 - **880** A slide of the thumb along the row makes the page work about twice as long on its styles as it did (0.9 s to 1.7 in the thumb drill, the processor four times slower; 19 in 20 frames in 117 to 131 ms, 82 to 105 before).
