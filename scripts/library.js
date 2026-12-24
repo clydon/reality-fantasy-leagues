@@ -362,6 +362,10 @@ const commands = {
       for (const d of r.differs) console.log(`  ≠ ${d.line}`);
     }
     for (const u of f.unknown) console.log(`  ? ${u}`);
+    // Made by program, and somebody comes back in it: not till its rules can say so (docs/SHOW-GAPS.md, row 1).
+    const howAt = path.join(dirOf(name), "answers", "how.json");
+    const back = fs.existsSync(howAt) ? (JSON.parse(fs.readFileSync(howAt, "utf8")).shape?.comesBack ?? 0) : 0;
+    if (back && !(f.season.rules?.blocks.twists ?? []).some((t) => t.type === "comeback")) out.push(`${back} come back into the game, and its rules don't say how`);
     // Everybody leaves once or is there at the end, and somebody wins: what no reader notices.
     const itself = require("./season-whole.js").heldAgainstItself(f);
     out.push(...itself.wrong);
