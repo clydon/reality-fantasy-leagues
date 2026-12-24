@@ -51,6 +51,16 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 - **A tap on somebody** opens their shelf there: every show they share and how far, me beside them; then a line a league with their teams.
 - **Somebody who keeps it to themselves** isn't there, and nothing counts who's missing.
 
+## Add a show (the sheet behind Add)
+
+It had never had a design pass; it's Home's own language now.
+- **Before you type:** what your couch watches, posters whole, who's on each standing on it, Add in the corner (it was landscape crops with a second
+  title over the poster's own).
+- **Found:** a small whole poster, its name, its line, and Add at the end, or "On your list". Where it stood as a game ("Ready", "Not a game yet",
+  "Latest season") was the desk's word for it and is gone.
+- **How far are you?** in words, as the first evening asks it (`welcome/how-far.tsx`): all caught up, partway, haven't started, which is what's chosen
+  till you say. It was a stepper from 0, a tap an episode. A mark on a show of yours is still the season's episodes.
+
 ## When the couch is quiet
 
 - **Ask them** (`lib/server/watch-ask.ts`, migration 0502): nobody shares a thing I haven't got, so their own Home asks each of them "What do you watch?",

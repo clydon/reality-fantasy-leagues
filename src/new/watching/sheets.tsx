@@ -223,7 +223,7 @@ function ListingSheet({ hit, then, onOpenChange }: { hit: ListingHit | null; the
 /** Who on your couch openly watches each season (not you). */
 function watchersOf(home: Home | undefined, couchId: string | null, me: string) {
   const couch = home?.couches.find((c) => c.id === couchId);
-  return (seasonId: string) => (couch?.members ?? []).filter((m) => m.userId !== me && m.watching.includes(seasonId)).map((m) => m.name);
+  return (seasonId: string) => (couch?.members ?? []).filter((m) => m.userId !== me && m.watching.includes(seasonId)).map((m) => ({ id: m.userId, name: m.name }));
 }
 
 type Step =
@@ -273,7 +273,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // On your list: what you follow or play.
   const mine = useMemo(() => new Set((home?.shows ?? []).filter((s) => s.following || s.games.length).map((s) => s.seasonId)), [home]);
   const watchers = useMemo(() => watchersOf(home, couch?.id ?? null, me), [home, couch?.id, me]);
-  const search = useShowSearch(q, catalog, mine, watchers);
+  const named = useMemo(() => (seasonId: string) => watchers(seasonId).map((p) => p.name), [watchers]);
+  const search = useShowSearch(q, catalog, mine, named);
   // Teams and leagues beside the shows (not in the tour's practice, which types a show).
   const teams = useTeamSearch(practice ? "" : q);
   const ranked = useRankedSports(teams.data, asked);
@@ -325,7 +326,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
 
   // Before you type: what the couch watches that you don't, then what's on now or coming up, six at most.
   const suggestions = useMemo(() => {
-    const out: { key: string; title: string; sub: string; art: string | null; position: string; s: WhereSeason; ready: boolean }[] = [];
+    const out: { key: string; title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; s: WhereSeason; ready: boolean }[] = [];
     for (const h of home?.couchShows ?? []) {
       const who = watchers(h.seasonId);
       if (!who.length || mine.has(h.seasonId)) continue;
@@ -333,7 +334,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
       out.push({
         key: h.seasonId,
         title: label,
-        sub: `${who.slice(0, 2).join(" and ")} ${who.length === 1 ? "watches" : "watch"}`,
+        sub: who.length > 2 ? `${who.length} of you watch it` : `${who.map((p) => p.name).join(" and ")} ${who.length === 1 ? "watches" : "watch"} it`,
+        who,
         art: h.show.artUrl,
         position: "center",
         s: { seasonId: h.seasonId, label, show: h.show.name, artUrl: h.show.artUrl, artPosition: "center", aired: h.latestAired, status: (h.status ?? "airing") as CatalogSeason["status"], premiere: h.premiereDate, seasonNumber: h.seasonNumber ?? null },
@@ -514,7 +516,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
           ? `Add ${step.name}?`
           : step.kind === "league"
               ? step.leagueName
-              : "Where are you?";
+              : "How far are you?";
   const subtitle = !step
     ? practice
       ? "Everything on TV. Playing is optional."
@@ -612,10 +614,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                   {scope === "all" && couchFollows.length > suggestions.length && <CouchFollows teams={couchFollows} onOpen={pickTeam} />}
                   {suggestions.length ? (
                     <>
-                    {!practice && <p className="type-label mb-1 mt-5 text-muted-foreground">Shows to add</p>}
-                    <div className="mt-3 grid grid-cols-2 gap-2.5" data-suggestions>
+                    {!practice && <p className="mt-5 text-row font-bold">{suggestions[0].who ? "What your couch watches" : "On now"}</p>}
+                    <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5" data-suggestions>
                       {suggestions.map((x) => (
-                        <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
+                        <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} who={x.who} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
                       ))}
                     </div>
                     </>
