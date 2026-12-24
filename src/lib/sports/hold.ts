@@ -13,9 +13,11 @@ import type { LeagueNow } from "./league-now";
 const ZONE = "America/New_York";
 const DAY = 86_400_000;
 
+// Kept: a read of a season's games asks each one's day, and making a formatter for each took longer than reading them.
+const inEast = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 /** A day's date in the East, `n` days from `now`'s. */
 export function eastDay(now: number, n = 0): string {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
+  const today = inEast.format(new Date(now));
   return n ? new Date(Date.parse(`${today}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10) : today;
 }
 

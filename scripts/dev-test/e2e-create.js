@@ -463,9 +463,11 @@ async function openSheet(p, seasonId) {
   await p.goto(`${BASE}/show/${seasonId}/games`, { waitUntil: "domcontentloaded" });
   await p.evaluate(() => localStorage.removeItem("gys_saved_games")).catch(() => {});
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
-  await p.locator("[data-start-row], [data-play-start], [data-games-every]").first().waitFor({ timeout: 90000 });
+  await p.locator("[data-start-row], [data-play-start], [data-start-a-game]").first().waitFor({ timeout: 90000 });
   const own = p.locator('[data-start-row="start"], [data-play-start]');
-  await ((await own.count()) ? own.first() : p.locator("[data-start-row], [data-play-start], [data-games-every]").first()).click();
+  // (A sport's is its league's Games tab: Start a game, then Every kind of game.)
+  if (!(await own.count()) && (await p.locator("[data-start-a-game]").count())) await require("./league-tab").start(p, { kind: "every" });
+  else await ((await own.count()) ? own.first() : p.locator("[data-start-row], [data-play-start]").first()).click();
   await p.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
   await wait(p, 500);
 }

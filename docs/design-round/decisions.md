@@ -1832,7 +1832,7 @@
   group is "Your team", not round 2's "On your own": every start is on the couch.
 - Also settled in the check, by the process's rules: starts are quiet rows on Games unless this week's is the plate; a rival's
   Start is a quiet text button; the focus ring, the marks' 11 px letters and the folds stay as the app has them elsewhere.
-- Rests on: docs/design-round/league-games-spec.md, -first-view.md, -shape.md, -check.md; docs/PLAN-sports-couch.md, B1 session 3.
+- Rests on: docs/design-round/league-games-spec-2026-11-22.md, league-games-first-view.md, -shape.md, -check.md; docs/PLAN-sports-couch.md, B1 session 3.
 
 ## 2026-11-22 · A league's Standings tab, with BACKLOG 254 (k) (sports-couch B1, session 4)
 - Decided by: Claude, on the user's "Continue" after B1 session 4's story https://claude.ai/artifact/9ydPz541VZbpKE5u8sZXvY, read as

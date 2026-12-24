@@ -3408,6 +3408,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
   people's first looks before it's live ([DEPLOY.md](DEPLOY.md), "What the release does", step 3; src/lib/server/ahead.ts). On this PC, both held to the server's size, the first Home asked for the moment the new release answered: **30.9 s without it, 7.2 with it**, 32 of 35 cards to make and none. Of those 7.2, Home's own work is 2.4:
   the rest is the new server loading its code for the first time, which nothing here touches. [Next, if it's still felt: it loads its own code before Caddy sends it anyone. S]
 
+### A league's Games tab: found on the way (899 to 901; 2026-12-24, branch `league-games`; docs/design-round/league-games-spec.md, 9)
+
+- **899** A football game picked twice, alone and on the week's sheet, counts twice in Your picks and on a friend's own page (`src/new/sports/results.tsx:126 to 137`). Help me choose's record (`src/lib/server/sports/pick-record.ts`) counts it once, but takes the two as equals and counts a quarter's "Who wins" as the game's: on the user's couch it says 7 of 12 and 10 of 19 where it's 9 of 15 and 10 of 18. Have both count as `src/lib/sports/couch-picks.ts` does: a game once, the week's sheet over a single, the whole game's winner alone. [S · with the table]
+- **900** Joining one game on one matchup puts a team's whole season on your list of what you watch: the game is made on that team's season, and `couch-joins.ts:839` follows it (`follows.ts:19` followLeagueProgress; its row's `following` is on by default). That's the eighteen "shows" the user saw on a friend's list. Keep the mark and leave `following` off for a sport joined that way; settle what to do about the rows there already. [S · server; ask before touching anybody's list]
+- **901** The scoring lab's still page can't be built since 5.7: `new.css` opens with an `@import` (`src/app/(new)/new.css:3`) that isn't found from `globals.css`'s folder, where `scripts/dev-test/scoring-lab-static.js` compiles the two together. `league-games-static.js` takes the line out; do the same. [S · a check]
+
 ### Talk as one conversation (2026-12-23, branch `talk-round`; 850 to 859)
 
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no

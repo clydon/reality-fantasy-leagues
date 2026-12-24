@@ -24,6 +24,7 @@ const COUCH = opt("couch");
 const OUT = path.resolve(opt("out", ".ui-atlas/e2e/matchup-walk"));
 if (!LEAGUE || !/^[a-z]+\/zt-/.test(LEAGUE) || !USER || !/^zt_/.test(USER)) throw new Error("--league=<a zt league> --user=<a zt account> --couch=<id>");
 const E2E = require("./e2e-create");
+const Tab = require("./league-tab");
 
 async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
@@ -52,17 +53,21 @@ async function main() {
     if (COUCH) await p.evaluate((id) => localStorage.setItem("gys.couch", id), COUCH);
     await p.goto(`${BASE}/league/${LEAGUE}/games`, { waitUntil: "domcontentloaded" });
     await p.locator("[data-league-games-tab]:not([data-loading])").waitFor({ timeout: 90000 });
-    await p.locator(`[data-games-next="${EVENT}"]`).first().waitFor({ timeout: 30000 });
   };
+  /** Start a game on this one, on that kind; or the matchup's own Make a game. */
   const tile = async (key) => {
     await gamesTab();
-    await p.locator(`[data-games-next="${EVENT}"] [data-game-tile="${key}"]`).first().click();
+    if (key !== "make") await Tab.start(p, { event: EVENT, kind: key });
+    else {
+      await p.goto(`${BASE}/league/${LEAGUE}/game/${EVENT}`, { waitUntil: "domcontentloaded" });
+      await p.locator("[data-make-door]").first().click({ timeout: 60000 });
+    }
     await p.locator('[data-gallery="base"]:visible, [role=dialog]:visible').first().waitFor({ timeout: 30000 });
     await p.waitForTimeout(1500);
   };
   // 1. The Game-night draft as it opens: who it drafts from, the team, who scores, the points.
   await step("draft", async () => {
-    await tile("next-draft");
+    await tile("sp-game-draft");
     await p.locator('[data-gallery="base"]').waitFor({ timeout: 20000 });
     await shoot("draft");
   });
@@ -83,7 +88,7 @@ async function main() {
   });
   // 4. The points: every stat that scores opened (where touchdowns and yards sit).
   await step("all-stats", async () => {
-    await tile("next-draft");
+    await tile("sp-game-draft");
     const all = p.getByRole("button", { name: /all \d+ score/i }).first();
     await all.click();
     await p.waitForTimeout(600);
@@ -91,7 +96,7 @@ async function main() {
   });
   // 5. More on it › a pool: What counts (touchdowns? yards?), Players each, How you pick.
   await step("more-on-it", async () => {
-    await tile("next-make");
+    await tile("make");
     await shoot("more-on-it");
   });
   await step("make-pool", async () => {

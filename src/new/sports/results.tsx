@@ -546,13 +546,14 @@ function useFilter(): [Filter, (f: Filter) => void] {
   return [f, set];
 }
 
-/** The page's own address keys (usePushedPage `owns` them): the filter, the row you left from, where it opened. */
-export const PICKS_KEYS = ["pf", "pr", "to"];
+/** The page's own address keys (usePushedPage `owns` them): the filter, the row you left from, where it opened, and the page it was opened from. */
+export const PICKS_KEYS = ["pf", "pr", "to", "from"];
 
 /** Your picks: the rate, by week, by kind, your teams, against the couch; then a row for each pick, by week, narrowed by a tap above. */
 export function YourPicksPage({ league, lnow, open, onClose }: { league: string; lnow: LeagueNow | null; open: boolean; onClose: () => void }) {
+  const from = useSearchParams().get("from");
   return (
-    <PushedPage open={open} onClose={onClose} title="Your picks" back="Games">
+    <PushedPage open={open} onClose={onClose} title="Your picks" back={(open && from) || "Games"}>
       {open && <PicksBody league={league} lnow={lnow} />}
     </PushedPage>
   );
