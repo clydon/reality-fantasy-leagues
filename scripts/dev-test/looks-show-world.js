@@ -87,6 +87,8 @@ const SHOWS = {
       if (key === "crew") out.leagues.crew = await crewGames(pool, { seasonId, format, users, couchId, through: s.through, seen: s.seen, episodes: total ?? 16 });
       if (key === "ready") await gettingReady(pool, seasonId, users.alex, arg("ready", "cast"));
     }
+    // By their own names, for pictures somebody reads (their slugs still say whose they are).
+    await pool.query("UPDATE shows SET name = regexp_replace(name, '^ZT ', '') WHERE slug LIKE 'zt-nd-%'");
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(OUT, JSON.stringify(out, null, 2));
     // One a show, as episodes-lab-shots.js reads a world (--world=.ui-atlas/looks/world-crew.json).
