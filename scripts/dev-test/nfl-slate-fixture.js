@@ -54,7 +54,9 @@ const app = require("jiti")(__filename, {
 const fakeEspn = require("./fake-espn");
 const snapshot = require("./espn-snapshot");
 
-const LEAGUE = "football/zt-nfl-slate";
+/** ZT_SLATE="basketball/nba" (or baseball/mlb, hockey/nhl): a made-up daily league in the recording's place (daily-league.js). */
+const DAILY = process.env.ZT_SLATE || null;
+const LEAGUE = DAILY ? `${DAILY.split("/")[0]}/zt-nfl-slate` : "football/zt-nfl-slate";
 const CACHE = "zt-nfl-slate-standin:";
 /** Everyone the fixture can make; `up({ people })` makes the first so many (4 unless said). */
 const PEOPLE = ["ann", "bo", "cy", "di", "ed", "flo", "gus", "hal"];
@@ -78,6 +80,10 @@ const NO_PHOTO = "https://a.espncdn.com/i/headshots/nophoto.png";
  * named from it), everyone with a headshot. Throws with what to run when it's missing.
  */
 function recording(file) {
+  if (DAILY) {
+    const input = require("./daily-league").dailyLeague(DAILY, LEAGUE);
+    return { input, file: null, recordedNow: input.calendars[LEAGUE].now };
+  }
   let found;
   try {
     found = snapshot.latest("football/nfl", file);
@@ -127,6 +133,7 @@ function serveAsOf(espn, input, at) {
 /** Each regular-season week of the recording (`type` 3: its playoff weeks, numbered on after the regular season's, as a full slate
  *  numbers them), with its games' first and last start. */
 function weeksOf(input, type = 2) {
+  if (DAILY) return type === 2 ? require("./daily-league").dailyWeeks(input.events) : [];
   const cal = input.calendars[LEAGUE];
   const regular = (cal.weeks ?? []).filter((w) => w.type === 2).length;
   return (cal.weeks ?? [])
