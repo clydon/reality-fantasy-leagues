@@ -78,6 +78,22 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**840 to 849. Should each of these screens exist, and where?** (2026-12-23; [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) has the verdicts, how often each is opened, and the reasons; drawn: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj). **Answered December 23:** 843 and 846 yes, 841 yes to its aim; **840, 842, 844, 845 and 847 not picked on 2026-12-23** ("I'm not sold on more drastic changes") and still open: bring one back when something new speaks for it (the page has changed, somebody trips over it, a neighbouring piece makes it cheap).
+- **840. (Not picked on 2026-12-23.) Tonight stops at last time:** what's under the recap card is whole on Episodes and Castaways; trivia to Games; one row for the talk (the talk round's). [M · redesign]
+- **841. (Yes to the aim: Josie's "what to do, what's due, and where to go"; branch `games-due`.) A show's Games tab is a line a game,** the one that needs you open; three or fewer stay cards; "Quick ones for Episode 9" unfolded. Takes PERSONA-PASS 16. [M · redesign]
+- **842. (Not picked on 2026-12-23.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Where everyone is are one sheet. Takes PERSONA-PASS 20. [M · redesign]
+- **843. (Yes, "especially 4 for consistency and predictability"; **built 2026-12-23 on `one-face`**, live once the user has looked at it: https://claude.ai/artifact/LGLHgc6xC9XBLRPELEdJ22; the five shows drawn: https://claude.ai/artifact/Vj4oCnfpTR6iQEQ7hUaChq; the first: https://claude.ai/artifact/HPkW364WLvwMoh4MaZyQJX, [one-face.md](design-round/one-face.md).) A face opens the same card everywhere,** opened on what was tapped; an athlete's too, with their position's line. Takes PERSONA-PASS 15 and 21. [L · redesign]
+  - **Left over from it:** (a) The Amazing Race 39 is on the site as 26 people where its rulebook has 13 teams of two (`cast.unit: "pairs"`): each a row like "Erin & Javi" with both in `bio.two`, and the card, the wall and every list show the two of them. [S · the library's import]
+  - (b) A race keeps who came first and last each leg, not everybody's place. With the whole order kept (`decides: "fullOrder"`), the card counts "Place each leg" (`castCard`'s `places`, drawn and tested, nothing gives it yet). [M · results]
+  - (c) An athlete's Every game doesn't open the game, as his old log did on a show's season; and two athletes can't be compared. [S each]
+  - (d) Not met yet: a jury, a way back won, a season of partners.
+- **844. (Not picked on 2026-12-23.) A league's week holds your games:** Week · Standings · Players · Chat; the league's Games tab goes. Changes the tabs approved on December 6. Takes PERSONA-PASS 9 and 18. [L · redesign]
+- **845. (Not picked on 2026-12-23.) Who's the best of us is one page** behind the couch's name. The user says whether winning or joining in leads. Takes PERSONA-PASS 23. [M · redesign]
+- **846. (Yes; branch `home-below`.) The TV guide goes away** into the new Home's week (`home-below`: altogether under way 1; behind the TV button under way 2). Takes PERSONA-PASS 13. [M · redesign]
+- **847. (Not picked on 2026-12-23.) Running a game is one page,** after the scoring round: Games you run and Results go. [M · redesign]
+- **848. The small ones that need no pick:** Join and Let in on the bell's own row (PERSONA-PASS 17); one name for Get the results; a number on a draft's faces (24); one bingo card (19); faces before the filters (22); Getting it ready as one line. [S each]
+- **849. The small faults seen on the way, and what nothing reaches,** both listed at the foot of STRUCTURE-AUDIT.md. The worst: the bell's "X started a poll" opens a page with no poll on it. [S · fixes]
+
 **700 to 709. The whole app walked as two people: what it left** (2026-12-23; [PERSONA-PASS.md](PERSONA-PASS.md) has the ranked list, the scores and the proof). Create a game's own list is
 [create-a-game-verdict.md](design-round/create-a-game-verdict.md), with the Games session.
 - **700. The yellow button for somebody who hasn't watched yet: built** (2026-12-23, branch `persona-pass`, not released; [design-round/partway-spec.md](design-round/partway-spec.md)). Watch Episode 8 leads, or the move due before it, and "I've seen it" is beside it, smaller, on Tonight, the line
@@ -1762,6 +1778,18 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ---
 
+### Home, below the posters (branch `home-below`, 2026-12-23; docs/design-round/home-below.md)
+
+- **760** Ask them ("What do you watch?", once ever, on each friend's own Home) is built and switched off (the desk's Settings). It waits for the user's yes.
+- **761** Talked about last night has only met the stand-in Reddit. The morning after it's released, read app_settings `tv_talk`: are they the shows people
+  here would know, and are the counts right? If it's mostly anime, the ask goes to the shows on last night's list instead.
+- **762** The older Home keeps the TV guide's page (hub/guide.tsx, streaming.tsx, the four filters) until that Home goes; then they go with it, and
+  `usePushedPage("guide")`, `check-new-guide.js`, `check-new-listings.js`'s guide parts and `check-new-streaming.js`.
+- **763** Getting it ready as the show's own page (the audit's 7, its last line): a show added opens at once and each part says so until it's in, where
+  today a sheet steps through it. Not begun.
+- **764** Wrestling is listed as a sport on TVmaze, so WWE and AEW are on neither a day's list nor a league's line. Searching finds them.
+- **765** On a 320 px phone Home's yellow button reads "WATCH E…" beside "I've seen it" (the stage, as it's live; the work under the posters left it alone).
+
 ## Next: worth doing, about a session each
 
 **641. Uploading your own art for sports, made easy (the user, 2026-12-21).** "we need an easy way for users to upload their own art
@@ -2206,11 +2234,13 @@ are under Waiting on you (169). [M · game page]
 **863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
 **864. Replacements at your own pace with people episodes apart** (the due check's guillotine): Home says "Replace …" to somebody whose Games tab says "Everyone's here, see", and the other way round. [M]
 **865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
-**866. The due check plays shows only.** A sport's lineups are held by sports-lineup-due.test.js; its Pick'ems, drafts and weeks aren't in it: a season from sports-proof.cjs in due-check.js's list. [M · games-due]
+**866. (Built 2026-12-24 on `games-due`: scripts/dev-test/due-check-sports.js, five faults found and fixed, PLAN-games-due.md part 4.) The due check for a sport's games.** The big four; golf, tennis, racing and MMA aren't in it.
 
 **867. Home ticks "All set for Ep 6" for somebody whose only game asks nothing** (an Outlast team between its draft and its finale): asksOf says "each" for a draft with a finale question (action-items.js, hasDraftQuestions). The strip says "Nothing to do". Its answer is kept on cards, so their version goes up with it. [S · games-due]
-**868. A game's own page, after a save and after a miss:** a pick saved there doesn't offer the next game's move (the strip, Home and a push do), and a missed one says "Change it until you start watching" over "Picks are closed for Episode 6" (the walk, 2026-12-23). For whoever has that page. [S]
-**869. "If you like" for more than swaps:** this week's trivia, the couch's calls, bonus bets left. One line for all of them, the tap lists them when there are two (games-due-spec.md, "If you like" 4). After the user's yes. [S · games-due]
+**868. (Built 2026-12-24 on `games-due`; waits for the user to see it.) A game's own page:** a save there brings the next game's move, and a missed pick is said once.
+**869. (Built 2026-12-24 on `games-due`, migration 0511; waits for the user to see it.) "If you like" takes this week's trivia and the next episode's calls,** in the one line, each put away on its own. Bonus bets left aren't in it. [S]
+**875. A lineup's reminder and the picks' come as two pushes** when a sport's season league and its Pick'ems lock at the same game (lineup-pushes.ts, pick-pushes.ts): one for them all, as a show has. [S · games-due]
+**876. A lineup's problem is told once a week:** an empty place told on Monday isn't told again before Sunday's last lock (lineup-due.js `toldIn`). Once more on the last day it can still be fixed? [S · games-due]
 
 **136. (Built 2026-12-23 as scripts/dev-test/due-check.js, by the engine's own answer; the waits below are part of it.) One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
 /api/me/home's due moves with each show's moves on Tonight's strip and the Games tab's rows. Cover a waiver owed before airtime,
@@ -3346,6 +3376,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **894** The Updating line (`.nd-updating::after`, `new.css`) goes on animating while it's hidden: the only thing on Home still styled again as a thumb moves the row. Let it run only while it's shown. [XS · speed]
 - **895** The first look at a couch just made opened Home on the show to watch, not the one with a move due (seen once on 5.8 and once after it; right on every later look). Find what it hadn't read yet. [S · Home]
 - **896** The row of posters on a real iPhone: it follows a change of show at the browser's own pace (86 px in 0.12 s, 347 in 0.28 in Chrome). If it feels sudden there, the row's own glide is the way; the browser's can't be given a length. [XS · look]
+- **908** Home's big number reads "9 Jury vote received" (the last place in Survivor 51, seen on the copy, 2026-12-24): the count is above one and the words are a single one's. Whatever puts a count beside a moment's name should use the moment's own words for many. A test with a count of 1 and of 9. [XS · words]
 
 ### What the readers' test found (2026-12-24; 891 to 893)
 

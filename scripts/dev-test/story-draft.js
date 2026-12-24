@@ -84,7 +84,7 @@ async function main() {
     { id: "sport-room-search", who: "jordan", go: draftUrl(SP, fx.sport.leagueId), ready: "[data-draft]", type: { sel: "[data-draft-search]", text: "allen" }, tap: '[data-draft-pos="QB"]' },
     { id: "sport-games", who: "alex", go: `/show/${SP}/games`, ready: '[data-tab="games"]' },
     // An athlete's sheet: who they are and their past seasons (ESPN, when the recording gave them ids), the draft's actions at its foot.
-    { id: "sport-sheet", who: "jordan", go: draftUrl(SP, fx.sport.leagueId), ready: "[data-draft]", tap: "[data-draft-list] [data-tile]", wait: "[data-past-seasons], [data-draft-sheet-body]" },
+    { id: "sport-sheet", who: "jordan", go: draftUrl(SP, fx.sport.leagueId), ready: "[data-draft]", tap: "[data-draft-list] [data-tile]", wait: "[data-past-seasons], [data-face-card]" },
     { id: "sport-sheet-past", who: "jordan", go: draftUrl(SP, fx.sport.leagueId), ready: "[data-draft]", tap: "[data-draft-list] [data-tile]", wait: "[data-past-seasons]", scroll: "[data-season-table]" },
   ].filter((x) => !ONLY || new RegExp(ONLY).test(x.id));
 

@@ -16,8 +16,6 @@ import { airedAt, dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useEpisodeTalk, useFill, useSayOnEpisode, useSeasonStats, type EpisodeTalk, type FixesRead, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
-import { useNav } from "../../nav";
-import { paths } from "../../routes";
 import { openWhere, type ShowData } from "../../screens/show-space";
 import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
@@ -48,10 +46,13 @@ import { AddHost } from "./add-sheet";
 import { useFirstReads } from "./ahead";
 import { Neighbours, overPages, turning, UnderTheFold, useBeside, WholePage } from "./beside";
 import { newsOf } from "./fixes";
-import { LowerThird, useFixing, useLookedFixes } from "./fixing";
+import { LowerThird, News, useFixing, useLookedFixes } from "./fixing";
+import type { Acts } from "../../face/card";
+import { ShowFace } from "../../face/face";
+import { LEFT } from "../../face/model";
+import { openFace } from "../../face/open";
 import { MomentSheet } from "./moment-sheet";
 import { useLinkAsk } from "./pick";
-import { NightSheet } from "./sheets";
 import { StillIn } from "./still-in";
 import { EpisodeBox, HeldTalk, HowWasIt, OnTheWay, useTold, WithTalk } from "./talk";
 
@@ -118,8 +119,6 @@ interface Season {
   failed: boolean;
   again: () => Promise<unknown>;
   turns: { from: number; label: string | null }[];
-  /** Something's been counted: a person has a page under Castaways. */
-  counted: boolean;
   fix: FixesRead | null;
   fixes: FixView[];
 }
@@ -131,7 +130,7 @@ function useSeason(seasonId: string, show: ShowData, n: number, seen: boolean): 
   const { refetch } = rec;
   const said = useLanding(fixes.data?.fixes, useCallback(() => refetch({ cancelRefetch: false }), [refetch]), refresh);
   const [data, failed, fix] = [rec.data ?? null, !!rec.error && !rec.data, fixes.data ?? null];
-  return useMemo(() => ({ rec: data, failed, again: refetch, turns: stats?.turns ?? [], counted: !!stats?.through, fix, fixes: said }), [data, failed, refetch, stats, fix, said]);
+  return useMemo(() => ({ rec: data, failed, again: refetch, turns: stats?.turns ?? [], fix, fixes: said }), [data, failed, refetch, stats, fix, said]);
 }
 
 /** The arrow keys turn the page on a computer, one for each press: not in a box being typed in, on something with arrows of its own, or under
@@ -231,7 +230,6 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   const ro = !!show.readOnly;
   // A link may name someone (?who=: a castaway's story, a stat's night), a question (?asked=) or open Add (?add=1: "When did Drew go home?").
   const link = useLinkAsk(ep, beside);
-  const nav = useNav();
   // Its parts arrive once, the first time it's news to you; never under a sheet or the Tune in, where nobody would see it.
   const tuning = useTuningIn(read0.seasonId);
   const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || !!link || tuning || beside });
@@ -447,20 +445,31 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
             }}
           />
         ) : (
-          person && (
-            <NightSheet
-              ctx={ctx}
-              name={person}
-              night={read.nightBy(person)}
-              onMoment={(mo) => setMoment({ mo, who: person })}
-              // Their own page under Castaways: the sheet goes with this one, and Back comes to the night's page.
-              onSeason={() => nav.push(paths.person(ctx.seasonId, person))}
-              onClose={() => setPerson(null)}
-            />
-          )
+          <NightFace ctx={ctx} name={person} night={person ? read.nightBy(person) : []} onMoment={(mo) => setMoment({ mo, who: person! })} onClose={() => setPerson(null)} />
         )}
       </OnlyOnScreen>
     </m.div>
+  );
+}
+
+const lookedUp = (m: Moment) => m.facts.some((f) => f.pages.length > 0);
+
+/** Somebody's card, open at this episode, where a moment of it that's wrong is put right. */
+function NightFace({ ctx, name, night, onMoment, onClose }: { ctx: Ctx; name: string | null; night: Moment[]; onMoment: (mo: Moment) => void; onClose: () => void }) {
+  const drill = useGameDrill(ctx.show);
+  // Kept while it slides away.
+  const [last, setLast] = useState(name);
+  if (name && name !== last) setLast(name);
+  const from = useMemo(() => ({ night: ctx.ep }), [ctx.ep]);
+  const of = (type: string) => night.find((x) => (type === LEFT ? x.kind === "elimination" : x.type === type));
+  const fixing: Acts["fixing"] = ctx.show.readOnly
+    ? undefined
+    : { night: ctx.ep, ai: night.some(lookedUp), onMoment: (type) => { const mo = of(type); if (mo) onMoment(mo); }, news: (type) => { const mo = of(type); return mo ? <News f={newsOf(ctx.fixes, mo)} ctx={ctx} className="mt-1" /> : null; } };
+  return (
+    <>
+      {last && <ShowFace key={last} show={ctx.show} seasonId={ctx.seasonId} name={last} from={from} fixing={fixing} go={drill} open={!!name} onOpenChange={(o) => !o && onClose()} />}
+      {drill.sheets}
+    </>
   );
 }
 
@@ -494,12 +503,9 @@ function progressLine(show: ShowData): string | null {
 
 /** Past your mark: what may be said of it, and the one thing to do; then who's still in it, as far as you've seen. Never what happened, or a
  *  title (one can give it away). */
-const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab, season: { counted } }: PageProps) {
+const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab }: PageProps) {
   const { mark } = lab;
   const now = useNow(false);
-  const nav = useNav();
-  // Someone's own page under Castaways, all of it on the phone already; before anything's counted, who they are (as Castaways' own faces do).
-  const drill = useGameDrill(show);
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
   const pace = paceReveal(show);
@@ -571,11 +577,10 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
       {asking && <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking.n} play={asking.play} onReveal={() => openReveal(asking.n)} />}
     </div>
     {waits && held.data && "held" in held.data && held.data.held && <HeldTalk held={held.data.held} n={n} />}
-    {faces && told && <StillIn show={show} lab={lab} open={(name) => (counted ? nav.open(paths.person(seasonId, name)) : drill.open({ kind: "cast", name }))} />}
+    {faces && told && <StillIn show={show} lab={lab} open={(name) => openFace(seasonId, name)} />}
     <div className="pt-6">
       <Neighbours n={n} last={ends} />
     </div>
-    {drill.sheets}
     </>
   );
 });

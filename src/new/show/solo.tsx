@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { useState } from "react";
 import { Bot, Check, CircleQuestionMark, Shield, Users } from "lucide-react";
 import { airTime } from "../clock";
@@ -269,7 +270,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
         <>
           {pick && (
             <Block title="Your pick" aside={pick.open ? "Closes at airtime" : "Closed"}>
-              <Tiles g={g} ids={pick.open ? pick.available : pick.pick ? [pick.pick] : []} chosen={pick.pick} busy={busy} disabled={!pick.open} onTap={(id) => save("pick", id)} data="pick" />
+              <Tiles seasonId={info.seasonId} g={g} ids={pick.open ? pick.available : pick.pick ? [pick.pick] : []} chosen={pick.pick} busy={busy} disabled={!pick.open} onTap={(id) => save("pick", id)} data="pick" />
               {pick.open && pick.blocked.length > 0 && (
                 <p className="mt-2 text-detail text-muted-foreground">
                   Not this week: {pick.blocked.map((b) => first(faceIn(g, b.id)?.name ?? "")).join(", ")} (picked already).
@@ -279,7 +280,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
           )}
           {call && (
             <Block title="Who goes home?" aside={call.right ? `${call.right} called right` : "One tap a week"}>
-              <Tiles g={g} ids={call.open ? call.available : call.call ? [call.call] : []} chosen={call.call} busy={busy} disabled={!call.open} onTap={(id) => save("call", id)} data="call" />
+              <Tiles seasonId={info.seasonId} g={g} ids={call.open ? call.available : call.call ? [call.call] : []} chosen={call.call} busy={busy} disabled={!call.open} onTap={(id) => save("call", id)} data="call" />
             </Block>
           )}
         </>
@@ -334,8 +335,8 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
   );
 }
 
-function Tiles(props: { g: GameView; ids: string[]; chosen: string | null; busy: string | null; disabled: boolean; onTap: (id: string) => void; data: "pick" | "call" }) {
-  const { g, ids, chosen, busy, disabled, onTap, data } = props;
+function Tiles(props: { seasonId: string; g: GameView; ids: string[]; chosen: string | null; busy: string | null; disabled: boolean; onTap: (id: string) => void; data: "pick" | "call" }) {
+  const { seasonId, g, ids, chosen, busy, disabled, onTap, data } = props;
   if (!ids.length) return <p className="text-sm text-muted-foreground">{disabled ? "None made." : "Nobody to choose."}</p>;
   return (
     <div className="grid grid-cols-4 gap-2">
@@ -343,25 +344,27 @@ function Tiles(props: { g: GameView; ids: string[]; chosen: string | null; busy:
         const c = faceIn(g, id);
         const on = chosen === id;
         return (
-          <button
-            key={id}
-            type="button"
-            disabled={disabled || !!busy}
-            aria-pressed={on}
-            onClick={() => onTap(id)}
-            {...{ [`data-${data}`]: c?.name ?? id }}
-            className={`nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
-          >
-            <Face src={c?.photo ?? null} name={c?.name} className="aspect-square w-full rounded-[3px] text-[24px]" />
-            {on && (
-              <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
-                <Check className="size-3" strokeWidth={3} aria-hidden />
-              </span>
-            )}
-            <b className="type-caption mt-1 block text-body-small">
-              <FitName px={14}>{first(c?.name ?? "")}</FitName>
-            </b>
-          </button>
+          <div key={id} className="relative min-w-0">
+            <button
+              type="button"
+              disabled={disabled || !!busy}
+              aria-pressed={on}
+              onClick={() => onTap(id)}
+              {...{ [`data-${data}`]: c?.name ?? id }}
+              className={`w-full nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
+            >
+              <Face src={c?.photo ?? null} name={c?.name} className="aspect-square w-full rounded-[3px] text-[24px]" />
+              {on && (
+                <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
+                  <Check className="size-3" strokeWidth={3} aria-hidden />
+                </span>
+              )}
+              <b className="type-caption mt-1 block text-body-small">
+                <FitName px={14}>{first(c?.name ?? "")}</FitName>
+              </b>
+            </button>
+            <Peek seasonId={seasonId} who={{ name: c?.name ?? "", photo: c?.photo ?? null }} called={first(c?.name ?? "")} game={g.leagueId} choose={disabled ? undefined : { label: on ? "Your pick" : `Pick ${first(c?.name ?? "")}`, off: on || !!busy, onChoose: () => onTap(id) }} />
+          </div>
         );
       })}
     </div>

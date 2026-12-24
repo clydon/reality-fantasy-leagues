@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarDays, ChevronLeft, Gamepad2, List, MessageCircle, Tv, Users, type LucideIcon } from "lucide-react";
 import { frameStyle, splitFrame, UNFRAMED } from "@/lib/art-frame";
 import { NavLink } from "../nav";
@@ -35,17 +35,20 @@ export function ShowArt({
   /** No art: the dark plate alone, without the name set large (where the name is already on it: Tonight's tall bar). */
   bare?: boolean;
 }) {
-  const { src, frame } = splitFrame(artUrl);
+  const { src: at, frame } = splitFrame(artUrl);
+  // A picture that doesn't come is the plate with its name, as one there never was.
+  const [broken, setBroken] = useState<string | null>(null);
+  const src = at !== broken ? at : null;
   if (src && frame && frame.zoom > 1)
     return (
       <span data-art={seasonId} className={`overflow-hidden ${className}`} style={{ display: "block" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- art_url can be an arbitrary external URL */}
-        <img src={src} alt="" className="block size-full object-cover" style={frameStyle(frame)} />
+        <img src={src} alt="" onError={() => setBroken(src)} className="block size-full object-cover" style={frameStyle(frame)} />
       </span>
     );
   return src ? (
     // eslint-disable-next-line @next/next/no-img-element -- art_url can be an arbitrary external URL
-    <img src={src} alt="" data-art={seasonId} className={`object-cover ${className}`} style={frame ? frameStyle(frame) : { objectPosition: position }} />
+    <img src={src} alt="" onError={() => setBroken(src)} data-art={seasonId} className={`object-cover ${className}`} style={frame ? frameStyle(frame) : { objectPosition: position }} />
   ) : (
     <span
       data-art={seasonId}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { SeasonFace } from "../face/season-face";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
 import { useGameSettingsPage } from "../backstage/game-settings";
@@ -1023,6 +1024,7 @@ export function ClaimSheet({ show, wg, wk, open, onClose }: { show: ShowData; wg
   const dropId = wk.replace[0] ?? null;
   const out = dropId ? wk.team.find((f) => f.id === dropId) ?? null : null;
   const saved = wk.spots.find((x) => x.dropId === dropId)?.addIds ?? [];
+  const [looking, setLooking] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
@@ -1077,15 +1079,25 @@ export function ClaimSheet({ show, wg, wk, open, onClose }: { show: ShowData; wg
               return x.includes(id) ? x.filter((y) => y !== id) : wk.shared ? [id] : [...x, id].slice(0, 3);
             }),
           }}
-          onOpen={() => {}}
+          onOpen={(_, name) => setLooking(name)}
           latest={show.latestAired}
         />
+        <LookUp seasonId={show.header?.seasonId ?? ""} name={looking} game={wg.leagueId} onClose={() => setLooking(null)} />
         <button type="button" data-claim-save disabled={!now.length || busy || (chosen === null && saved.length > 0)} onClick={save} className="nd-press mt-4 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron px-3 text-body font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
           {busy ? "Saving…" : now.length ? `Bring in ${now.map(name).join(", then ")}` : "Choose who comes in"}
         </button>
       </div>
     </Sheet>
   );
+}
+
+/** Somebody in a list you pick from by their numbers: their card, from their name (the ring beside it picks). */
+function LookUp({ seasonId, name, game, onClose }: { seasonId: string; name: string | null; game?: string; onClose: () => void }) {
+  // Kept while it slides away.
+  const [last, setLast] = useState(name);
+  if (name && name !== last) setLast(name);
+  const from = useMemo(() => (game ? { game } : undefined), [game]);
+  return <SeasonFace seasonId={seasonId} who={last ? { name: last } : null} from={from} open={!!name} onOpenChange={(o) => !o && onClose()} />;
 }
 
 /** The run's moves (a sheet from the block): the week in picking order, then free agency since. */
@@ -1484,6 +1496,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
   const seen = show.seenThrough ?? 0;
   const span: [number, number] | null = prev && prev.from ? [prev.from, Math.min(prev.to ?? seen, seen)] : seen >= 1 ? [1, seen] : null;
   const [tSpan, setTSpan] = useState<[number, number] | null | undefined>(undefined);
+  const [looking, setLooking] = useState<string | null>(null);
   if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
   return (
     <div data-draft-tab="blind">
@@ -1554,9 +1567,10 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
               verb: "Add",
               onToggle: toggle,
             }}
-            onOpen={() => {}}
+            onOpen={(_, name) => setLooking(name)}
             latest={show.latestAired}
           />
+          <LookUp seasonId={show.header?.seasonId ?? ""} name={looking} onClose={() => setLooking(null)} />
         </>
       ) : (
       <>

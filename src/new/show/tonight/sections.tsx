@@ -14,7 +14,7 @@ import { FitLine, FitName } from "../../ui/fit-line";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { openTrivia } from "../../show/trivia";
-import { statColour } from "../../show/cast-sheet";
+import { statColour } from "../../show/board-row";
 import { useEvery } from "../../show/every/page";
 import { upTo } from "../../show/every/home";
 import { useOpenStats } from "../../show/every/pieces";

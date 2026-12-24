@@ -49,6 +49,7 @@ import { teamKeyOf } from "@/lib/sports/team-badge";
 import { plateRows, verbOf, type PlateRow } from "./plate-rows";
 import { someNamed } from "@/lib/game/people-named";
 import { moveHref } from "./move-href";
+import { missedHere } from "@/lib/hub/missed";
 import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
@@ -413,6 +414,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   }
   const left = second ? more - due.filter((m) => m.leagueId === second.leagueId && here(m)).length : more;
   const moreWords = second ? `And ${left} more to do` : nextMove ? `${nextMove.kind === "draftTurn" ? `Your turn in ${nextMove.leagueName}` : `Also ${nextMove.leagueName}`}${others.length > 1 ? ` and ${others.length - 1} more` : ""}` : `${more} more ${more === 1 ? "move" : "moves"}`;
+  const missed = plate ? null : missedHere(show, home.moves, hub?.games, home.user.id);
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
@@ -545,6 +547,12 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
                 <span className="truncate">{moreWords}</span>
                 <ChevronRight className="size-4 flex-none" aria-hidden />
               </NavLink>
+            ) : missed ? (
+              // Too late for this one: said once, where the due one was, with nothing to tap (the card opens the show).
+              <p data-upnext-missed className="type-small min-w-0 text-pretty leading-snug text-white/75 [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">
+                <span className="block font-semibold text-white">{missed.title}</span>
+                {missed.line}
+              </p>
             ) : (
               <span />
             )}

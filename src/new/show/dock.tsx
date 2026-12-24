@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Peek } from "@/new/face/peek";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
@@ -22,7 +23,9 @@ import { epName } from "@/lib/game/show-words";
 import { CrowdPick, isCrowd } from "./crowd";
 import { dueTitle } from "@/lib/game/due-words.js";
 import { Face, IconBox } from "./parts";
-import { PersonSheet, ShowPick } from "../stats/show-pick";
+import { WhoMark } from "../face/card";
+import { SeasonFace } from "../face/season-face";
+import { ShowPick } from "../stats/show-pick";
 import { headlinePoints, SportPick } from "../stats/sport-pick";
 import { LineupStats } from "../stats/lineup-stats";
 import { TwoWay } from "../stats/stats-table";
@@ -353,12 +356,14 @@ function MovesBody({
     try {
       await write.pick(g.leagueId, p.epId, g.playerId, id);
       await after();
-      toast(`${name(id)}'s your ${ep} pick`, {
+      // With another game's move about to rise over the page, the game it's in is said too (the cold read: "did my pick not count?").
+      const next = !was && !sport && runSteps(show).some((s) => s.leagueId !== g.leagueId);
+      toast(next && g.name ? `${g.name}: ${name(id)}'s your pick` : `${name(id)}'s your ${ep} pick`, {
         label: was ? `Back to ${name(was)}` : "Take it back",
         undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
       });
-      // "Want a nudge?" waits till nothing's left to do: never between one move and the next.
-      if (!runSteps(show).some((s) => s.leagueId !== g.leagueId)) askAfterSave(["pick"]);
+      // "Want a nudge?" waits till nothing's left to do: the next game's move comes first (moves-run.tsx usePageRun).
+      if (!runSteps(show).some((s) => s.leagueId !== g.leagueId)) askAfterSave(["pick"], `All set for ${ep}`);
     } catch (e) {
       setPicks((x) => ({ ...x, [g.leagueId]: was ? [was] : [] }));
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -438,6 +443,8 @@ function MovesBody({
       if (place === "sheet") (onDone ?? closeMoves)();
       if (ran) return;
       const still = tabs.some((t) => t.kind !== "outlast" && open(t));
+      // On the game's own page with another game's move due: that one's about to rise, so nothing here says "All set".
+      if (place === "page" && !still && !sport && runSteps(show).some((s) => !play.some((g) => g.leagueId === s.leagueId))) return void toast("Saved");
       // In the window: what's left, by name, and when it locks (the check: "Something's still open" didn't say what).
       const left = tabs.find((t) => t.kind !== "outlast" && open(t));
       const leftWords = left ? (left.kind === "pool" ? "Pick who stays" : "Fill your lineup") : null;
@@ -528,7 +535,7 @@ function MovesBody({
           }
         />
         {g.pick?.blind && (picks[g.leagueId] ?? [])[0] && (
-          <PickBackupRows g={g} pick={(picks[g.leagueId] ?? [])[0]} order={pickBackupOrder(g, (picks[g.leagueId] ?? [])[0], pickBackups[g.leagueId] ?? [])} onOrder={(b) => setPickBackups((x) => ({ ...x, [g.leagueId]: b }))} />
+          <PickBackupRows seasonId={seasonId} g={g} pick={(picks[g.leagueId] ?? [])[0]} order={pickBackupOrder(g, (picks[g.leagueId] ?? [])[0], pickBackups[g.leagueId] ?? [])} onOrder={(b) => setPickBackups((x) => ({ ...x, [g.leagueId]: b }))} />
         )}
         {aheadRow}
         </>
@@ -843,7 +850,9 @@ function LineupPanel({
   // of players with the sport's numbers, BACKLOG 350, where a sport's lineup had no Stats side at all).
   const statLead = g.lead ?? (league ? { id: "points/game", short: "Pts/G", label: `Points a game in ${g.name}`, of: { points: 1 }, per: "game" as const, better: "higher" as const, digits: 1 } : null);
   // A name on the Stats side opens the person (their episodes, their number), Start or Bench at the foot; Back returns here.
+  // Whose card is over the lineup; the name stays while it slides away.
   const [openedName, setOpenedName] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const statsQ = useSeasonStats(seasonId, couchId, null, rows && view === "stats" && !!g.lead);
   // Revealing decides who you can start: only while the lineup can still change (a strict seat behind: its week locked at airtime,
   // nothing waits on the reveal; BACKLOG 460).
@@ -901,7 +910,7 @@ function LineupPanel({
             wide
             plates
             pick={{ can: (id) => l.roster.includes(id) && !faceIn(g, id)?.left && !stuck.has(id), why: (id) => (l.roster.includes(id) ? why(id) : "Not on your team"), chosen: starters, verb: "Start", onToggle: toggle }}
-            onOpen={(_, name) => setOpenedName(name)}
+            onOpen={(_, name) => (setOpenedName(name), setOpening(true))}
           />
         </div>
         {g.lead && statsQ.data && (() => {
@@ -909,26 +918,12 @@ function LineupPanel({
           const mine = !!c && l.roster.includes(c.id) && !c.left && !stuck.has(c.id);
           const on = !!c && starters.includes(c.id);
           return (
-            <PersonSheet
-              d={statsQ.data}
-              c={statsQ.data.cast.find((x) => x.name === openedName) ?? null}
-              lead={g.lead}
-              open={!!openedName}
-              onClose={() => setOpenedName(null)}
-              back="Your lineup"
-              foot={
-                mine ? (
-                  <div data-person-foot className="flex items-center gap-3">
-                    <span className="min-w-0 flex-1">
-                      <b className="type-caption name-gap block text-[20px]">{on ? `Starting ${first(c!.name)}` : `Start ${first(c!.name)}`}</b>
-                      <span className="block truncate text-detail text-muted-foreground">{g.name} · Ep {l.episode}</span>
-                    </span>
-                    <button type="button" data-person-start onClick={() => (toggle(c!.id), setOpenedName(null))} className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground">
-                      {on ? "Bench" : "Start"}
-                    </button>
-                  </div>
-                ) : null
-              }
+            <SeasonFace
+              seasonId={seasonId}
+              who={c ? { name: c.name, photo: c.photo } : null}
+              open={!!openedName && opening}
+              onOpenChange={(o) => !o && setOpening(false)}
+              choose={mine ? { label: on ? `Bench ${first(c!.name)}` : `Start ${first(c!.name)}`, note: `${g.name} · Ep ${l.episode}`, quiet: on, onChoose: () => (toggle(c!.id), setOpening(false)) } : undefined}
             />
           );
         })()}
@@ -947,7 +942,7 @@ function LineupPanel({
       <>
         <LineupSwitch view={view} onView={setView} />
         <LineupRows g={g} starters={starters} onStarters={onStarters} toggle={toggle} stuck={stuck} filled={filled} slotOf={slotOf} seasonId={seasonId} />
-        {backups && onBackups && <BackupRows g={g} order={backups} onOrder={onBackups} />}
+        {backups && onBackups && <BackupRows seasonId={seasonId} g={g} order={backups} onOrder={onBackups} />}
         {pieces && cap && <CaptainRow g={g} starters={starters} times={cap.times} captain={pieces.captain} onCaptain={pieces.onCaptain} />}
         {pieces && (g.twists?.slots ?? []).map((x) => <SlotRow key={x.slot} g={g} slot={x} picked={pieces.slots[x.slot] ?? null} pending={pieces.slots} onPick={(id) => pieces.onSlot(x.slot, id)} />)}
         {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
@@ -965,7 +960,7 @@ function LineupPanel({
             Set from your draft: your top picks for each spot. Change anyone.
           </p>
         )}
-        <SportLineup g={g} roster={l.roster} starters={starters} onStarters={onStarters} stuck={stuck} ls={ls} games={l.games} />
+        <SportLineup seasonId={seasonId} g={g} roster={l.roster} starters={starters} onStarters={onStarters} stuck={stuck} ls={ls} games={l.games} />
         {pickup && <ReplaceRow pickup={pickup} seasonId={seasonId} />}
       </>
     );
@@ -1006,15 +1001,21 @@ function LineupPanel({
           );
           if (c.left && pickup) {
             return (
-              <NavLink key={c.id} href={paths.showPage(seasonId, "waivers")} className={tile}>
-                {body}
-              </NavLink>
+              <div key={c.id} className="relative">
+                <NavLink href={paths.showPage(seasonId, "waivers")} className={tile}>
+                  {body}
+                </NavLink>
+                <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} />
+              </div>
             );
           }
           return (
-            <button key={c.id} type="button" data-starter={c.id} disabled={c.left} onClick={() => toggle(c.id)} aria-pressed={on} className={`${tile} ${on ? "shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}>
-              {body}
-            </button>
+            <div key={c.id} className="relative">
+              <button type="button" data-starter={c.id} disabled={c.left} onClick={() => toggle(c.id)} aria-pressed={on} className={`${tile} ${on ? "shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}>
+                {body}
+              </button>
+              <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={c.left ? undefined : { label: on ? `Take ${castName(c, g)} out` : `Start ${castName(c, g)}`, quiet: on, off: stuck.has(c.id), onChoose: () => toggle(c.id) }} />
+            </div>
           );
         })}
         {Array.from({ length: Math.max(0, l.need - starters.length) }, (_, i) => (
@@ -1056,8 +1057,11 @@ function Hurt({ code }: { code: string | undefined }) {
  * (its kickoff, BYE, or LOCKED once it's kicked off) and his points this season. A tap on a row lists who can take that place (only
  * those whose position fits; a starter can also go to the bench); a tap there swaps them. Nobody whose game has kicked off moves.
  */
-function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g: GameView; roster: string[]; starters: string[]; onStarters: (s: string[]) => void; stuck: Set<string>; ls: Slots; games: SportGames }) {
+function SportLineup({ seasonId, g, roster, starters, onStarters, stuck, ls, games }: { seasonId: string; g: GameView; roster: string[]; starters: string[]; onStarters: (s: string[]) => void; stuck: Set<string>; ls: Slots; games: SportGames }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [looked, setLooked] = useState<GameView["cast"][number] | null>(null);
+  const [looking, setLooking] = useState(false);
+  const from = useMemo(() => ({ game: g.leagueId }), [g.leagueId]);
   const owner = matchSlots(starters, ls.fits, ls.widths);
   const bench = roster.filter((id) => !starters.includes(id));
   const face = (id: string) => faceIn(g, id);
@@ -1084,6 +1088,12 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
   const projs = roster.map((id) => face(id)?.projected ?? null);
   const anyProj = projs.some((x) => x != null);
   const numbersHead = anyProj ? (projs.every((x) => x != null) ? "Projected" : "Points") : "Points this season";
+  // The rows are made again whenever anything here changes, so whose card is up is kept here and not in one of them.
+  const LookAt = ({ c, size }: { c: NonNullable<ReturnType<typeof face>>; size: string }) => (
+    <span className={`pointer-events-none absolute left-[50px] top-1/2 -translate-y-1/2 [&>button]:pointer-events-auto ${size}`}>
+      <WhoMark small name={castName(c, g)} onOpen={() => (setLooked(c), setLooking(true))} />
+    </span>
+  );
   const Row = ({ id, slot, k, empty }: { id: string | null; slot: string; k: string; empty?: boolean }) => {
     const c = id ? face(id) : null;
     const l = id ? line(id, slot) : null;
@@ -1091,54 +1101,57 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
     const locked = id ? !can(id) : false;
     const pts = c?.points ?? null;
     return (
-      <button
-        type="button"
-        {...(id ? { "data-starter": id, "aria-pressed": starters.includes(id) } : { "data-open-slot": slot })}
-        data-slot={slot}
-        aria-expanded={on}
-        onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has started: they stay where they are`) : setOpen(on ? null : k))}
-        className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
-      >
-        <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-detail tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>
-        {c ? <Face src={c.photo} name={c.name} className={`size-9 rounded-[3px] text-detail ${l?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="size-9 rounded-[3px] bg-secondary" />}
-        <span className="min-w-0">
-          <b className={`block truncate text-row leading-tight ${empty ? "font-semibold text-muted-foreground" : "font-semibold"}`}>
-            {c ? castName(c, g) : "Empty"}
-            {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
-            <Hurt code={c?.hurt} />
-          </b>
-          <small className="block truncate text-detail leading-tight text-muted-foreground">
-            {c ? (
-              <>
-                {l!.who}
-                {l!.game ? " · " : ""}
-                {l!.bye ? <span className="font-bold text-live">BYE</span> : l!.game}
-              </>
-            ) : (
-              `Tap to fill ${slot}`
-            )}
-          </small>
-        </span>
-        {/* BACKLOG 471: this game's projection where there is one (what a starter's chosen on), else the season's points. */}
-        {c && c.projected != null ? (
-          <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
-            <span className="type-num text-num-row text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
-            {/* Tagged only beside a season's points (the head "Points"): under "Projected" every row is one (lane 6 part 27). */}
-            {numbersHead !== "Projected" && <small className="mt-0.5 text-badge text-muted-foreground">proj</small>}
+      <div className="relative">
+        <button
+          type="button"
+          {...(id ? { "data-starter": id, "aria-pressed": starters.includes(id) } : { "data-open-slot": slot })}
+          data-slot={slot}
+          aria-expanded={on}
+          onClick={() => (locked ? toast.quiet(`${castName(c, g)}'s game has started: they stay where they are`) : setOpen(on ? null : k))}
+          className={`nd-press grid min-h-12 w-full grid-cols-[40px_36px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-1 text-left ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-secondary px-2" : ""}`}
+        >
+          <span className={`type-caption grid h-6 place-items-center rounded-[3px] text-detail tracking-[0.04em] ${slot === "BN" ? "text-muted-foreground" : "bg-secondary text-foreground"}`}>{slot}</span>
+          {c ? <Face src={c.photo} name={c.name} className={`size-9 rounded-[3px] text-detail ${l?.bye ? "opacity-60" : ""}`} /> : <span aria-hidden className="size-9 rounded-[3px] bg-secondary" />}
+          <span className="min-w-0">
+            <b className={`block truncate text-row leading-tight ${empty ? "font-semibold text-muted-foreground" : "font-semibold"}`}>
+              {c ? castName(c, g) : "Empty"}
+              {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
+              <Hurt code={c?.hurt} />
+            </b>
+            <small className="block truncate text-detail leading-tight text-muted-foreground">
+              {c ? (
+                <>
+                  {l!.who}
+                  {l!.game ? " · " : ""}
+                  {l!.bye ? <span className="font-bold text-live">BYE</span> : l!.game}
+                </>
+              ) : (
+                `Tap to fill ${slot}`
+              )}
+            </small>
           </span>
-        ) : anyProj && hurtWord(c?.hurt)?.out ? (
-          // Ruled out: no number, never "0 season" beside everyone's projections (lane 6 part 58).
-          <span className="type-num text-num-row text-muted-foreground">–</span>
-        ) : anyProj && c && pts !== null ? (
-          // Beside projections, a season's points say so (lane 6 part 26: "PTS THIS SEASON" sat over projected numbers).
-          <span className="flex flex-col items-end leading-none">
-            <span className="type-num text-num-row text-foreground/90">{String(Math.round(pts * 10) / 10)}</span>
-            <small className="mt-0.5 text-badge text-muted-foreground">season</small>
-          </span>
-        ) : (
-          <span className="type-num text-num-row text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
-        )}
-      </button>
+          {/* BACKLOG 471: this game's projection where there is one (what a starter's chosen on), else the season's points. */}
+          {c && c.projected != null ? (
+            <span className="flex flex-col items-end leading-none" data-slot-proj={c.projected}>
+              <span className="type-num text-num-row text-foreground/90">{String(Math.round(c.projected * 10) / 10)}</span>
+              {/* Tagged only beside a season's points (the head "Points"): under "Projected" every row is one (lane 6 part 27). */}
+              {numbersHead !== "Projected" && <small className="mt-0.5 text-badge text-muted-foreground">proj</small>}
+            </span>
+          ) : anyProj && hurtWord(c?.hurt)?.out ? (
+            // Ruled out: no number, never "0 season" beside everyone's projections (lane 6 part 58).
+            <span className="type-num text-num-row text-muted-foreground">–</span>
+          ) : anyProj && c && pts !== null ? (
+            // Beside projections, a season's points say so (lane 6 part 26: "PTS THIS SEASON" sat over projected numbers).
+            <span className="flex flex-col items-end leading-none">
+              <span className="type-num text-num-row text-foreground/90">{String(Math.round(pts * 10) / 10)}</span>
+              <small className="mt-0.5 text-badge text-muted-foreground">season</small>
+            </span>
+          ) : (
+            <span className="type-num text-num-row text-foreground/90">{pts === null || !c ? "" : String(Math.round(pts * 10) / 10)}</span>
+          )}
+        </button>
+        {c && <LookAt c={c} size="size-9" />}
+      </div>
     );
   };
   // `of`: the slot a choice would fill, so its line doesn't say the position twice (its kickoff was cut off: "Tu…").
@@ -1150,32 +1163,35 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
         const c = x.id ? face(x.id) : null;
         const l = x.id ? line(x.id, x.of ?? x.slot) : null;
         return (
-          <button key={x.key} type="button" data-swap-to={x.id ?? ""} onClick={() => onPick(x.id)} className="nd-press grid min-h-12 w-full grid-cols-[40px_32px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border/70 py-1 text-left">
-            <span className="type-label text-center text-muted-foreground">{x.slot}</span>
-            {c ? <Face src={c.photo} name={c.name} className="size-8 rounded-[3px] text-[12px]" /> : <span aria-hidden className="size-8 rounded-[3px] bg-background/40" />}
-            <span className="min-w-0">
-              <b className="block truncate text-[14.5px] font-semibold">
-                {c ? castName(c, g) : (x.label ?? "Empty")}
-                {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
-                <Hurt code={c?.hurt} />
-              </b>
-              {l && <small className="block truncate text-detail text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
-            </span>
-            <span className="flex items-center gap-2.5">
-              {c && (c.projected != null ? (
-                <span className="type-num text-num-row text-foreground/90" data-swap-proj={c.projected}>
-                  {String(Math.round(c.projected * 10) / 10)}
-                  <small className="ml-0.5 text-badge font-normal text-muted-foreground">proj</small>
-                </span>
-              ) : (
-                <span className="type-num text-num-row text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
-              ))}
-              <span className="inline-flex items-center gap-1 text-[13.5px] font-bold">
-                <ArrowLeftRight className="size-3.5" aria-hidden />
-                {x.verb}
+          <div key={x.key} className="relative">
+            <button type="button" data-swap-to={x.id ?? ""} onClick={() => onPick(x.id)} className="nd-press grid min-h-12 w-full grid-cols-[40px_32px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border/70 py-1 text-left">
+              <span className="type-label text-center text-muted-foreground">{x.slot}</span>
+              {c ? <Face src={c.photo} name={c.name} className="size-8 rounded-[3px] text-[12px]" /> : <span aria-hidden className="size-8 rounded-[3px] bg-background/40" />}
+              <span className="min-w-0">
+                <b className="block truncate text-[14.5px] font-semibold">
+                  {c ? castName(c, g) : (x.label ?? "Empty")}
+                  {c?.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{c.number}</span> : null}
+                  <Hurt code={c?.hurt} />
+                </b>
+                {l && <small className="block truncate text-detail text-muted-foreground">{l.who}{l.game ? " · " : ""}{l.bye ? <span className="font-bold text-live">BYE</span> : l.game}</small>}
               </span>
-            </span>
-          </button>
+              <span className="flex items-center gap-2.5">
+                {c && (c.projected != null ? (
+                  <span className="type-num text-num-row text-foreground/90" data-swap-proj={c.projected}>
+                    {String(Math.round(c.projected * 10) / 10)}
+                    <small className="ml-0.5 text-badge font-normal text-muted-foreground">proj</small>
+                  </span>
+                ) : (
+                  <span className="type-num text-num-row text-foreground/90">{c.points === null ? "" : String(Math.round(c.points * 10) / 10)}</span>
+                ))}
+                <span className="inline-flex items-center gap-1 text-[13.5px] font-bold">
+                  <ArrowLeftRight className="size-3.5" aria-hidden />
+                  {x.verb}
+                </span>
+              </span>
+            </button>
+            {c && <LookAt c={c} size="size-8" />}
+          </div>
         );
       })}
       {back && (
@@ -1228,6 +1244,7 @@ function SportLineup({ g, roster, starters, onStarters, stuck, ls, games }: { g:
           </div>
         );
       })}
+      {looked && <SeasonFace seasonId={seasonId} who={looked} from={from} open={looking} onOpenChange={setLooking} />}
     </div>
   );
 }
@@ -1243,7 +1260,7 @@ function backupOrder(base: string[], chosen: string[], starters: string[]): stri
  * home before the episode. Preset to the whole bench in draft order, so there's nothing to do; a tap makes someone 1st. The team as the
  * seat has seen it: nobody here is marked gone.
  */
-function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrder: (b: string[]) => void }) {
+function BackupRows({ seasonId, g, order, onOrder }: { seasonId: string; g: GameView; order: string[]; onOrder: (b: string[]) => void }) {
   if (!order.length) return null;
   const ord = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
   return (
@@ -1254,18 +1271,20 @@ function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrd
         const c = faceIn(g, id);
         if (!c) return null;
         return (
-          <button
-            key={id}
-            type="button"
-            data-backup={id}
-            data-backup-place={i + 1}
-            onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
-            className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
-          >
-            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
-            <b className="block text-row leading-snug">{c.name}</b>
-            <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i] ?? `${i + 1}th`} backup</span>
-          </button>
+          <div key={id} className="relative">
+            <button
+              type="button"
+              data-backup={id}
+              data-backup-place={i + 1}
+              onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
+              className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
+            >
+              <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
+              <b className="block text-row leading-snug">{c.name}</b>
+              <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i] ?? `${i + 1}th`} backup</span>
+            </button>
+            <Peek at="left-0 size-10" seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={i > 0 ? { label: `Make ${castName(c, g)} first`, onChoose: () => onOrder([id, ...order.filter((x) => x !== id)]) } : undefined} />
+          </div>
         );
       })}
     </div>
@@ -1284,7 +1303,7 @@ function pickBackupOrder(g: GameView, pick: string, chosen: string[]): string[] 
  * the episode. Preset, so there's nothing to do; a tap makes someone first. Who's still in as the seat has seen it: nobody here is
  * marked gone.
  */
-function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string; order: string[]; onOrder: (b: string[]) => void }) {
+function PickBackupRows({ seasonId, g, pick, order, onOrder }: { seasonId: string; g: GameView; pick: string; order: string[]; onOrder: (b: string[]) => void }) {
   if (!order.length) return null;
   const shown = order.slice(0, 3);
   const ord = ["1st", "2nd", "3rd"];
@@ -1296,18 +1315,20 @@ function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string
         const c = faceIn(g, id);
         if (!c) return null;
         return (
-          <button
-            key={id}
-            type="button"
-            data-pick-backup={id}
-            data-backup-place={i + 1}
-            onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
-            className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
-          >
-            <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
-            <b className="block text-row leading-snug">{c.name}</b>
-            <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i]} backup</span>
-          </button>
+          <div key={id} className="relative">
+            <button
+              type="button"
+              data-pick-backup={id}
+              data-backup-place={i + 1}
+              onClick={() => i > 0 && onOrder([id, ...order.filter((x) => x !== id)])}
+              className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
+            >
+              <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
+              <b className="block text-row leading-snug">{c.name}</b>
+              <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i]} backup</span>
+            </button>
+            <Peek at="left-0 size-10" seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={i > 0 ? { label: `Make ${castName(c, g)} first`, onChoose: () => onOrder([id, ...order.filter((x) => x !== id)]) } : undefined} />
+          </div>
         );
       })}
       {order.length > 3 && <p className="mt-1.5 text-detail text-muted-foreground">Then the other {order.length - 3}, in this order.</p>}
@@ -1436,32 +1457,34 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
       {[...still, ...gone].map((c) => {
         const on = starters.includes(c.id);
         return (
-          <button
-            key={c.id}
-            type="button"
-            data-starter={c.id}
-            aria-pressed={on}
-            disabled={c.left}
-            onClick={() => toggle(c.id)}
-            className={`nd-press grid grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t border-border py-2 text-left ${c.left ? "opacity-45" : ""} ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-foreground/[0.07] px-2" : "w-full"}`}
-          >
-            <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left ? "grayscale" : ""}`} />
-            <span className="min-w-0">
-              <b className="block text-row leading-snug">{c.name}</b>
-              <small className="text-detail text-muted-foreground">
-                {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
-                {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
-                {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
-              </small>
-            </span>
-            {c.left ? <span /> : <Spark points={lastFive(g, c.id)} />}
-            {c.left ? <span /> : (
-              // Chosen on the grey lift with a bone tick (round e3r check: three yellow ticks beside the yellow Save; Save is the one yellow).
-              <span aria-hidden className={`grid size-[26px] place-items-center rounded-full ${on ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
-                {on && <Check className="size-4" strokeWidth={3} />}
+          <div key={c.id} className="relative">
+            <button
+              type="button"
+              data-starter={c.id}
+              aria-pressed={on}
+              disabled={c.left}
+              onClick={() => toggle(c.id)}
+              className={`nd-press grid grid-cols-[44px_minmax(0,1fr)_auto_28px] items-center gap-x-2.5 border-t border-border py-2 text-left ${c.left ? "opacity-45" : ""} ${on ? "-mx-2 w-[calc(100%+16px)] rounded-[6px] bg-foreground/[0.07] px-2" : "w-full"}`}
+            >
+              <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left ? "grayscale" : ""}`} />
+              <span className="min-w-0">
+                <b className="block text-row leading-snug">{c.name}</b>
+                <small className="text-detail text-muted-foreground">
+                  {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
+                  {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
+                  {filled.includes(c.id) && on ? <span className="text-chyron-line"> · filled for you</span> : null}
+                </small>
               </span>
-            )}
-          </button>
+              {c.left ? <span /> : <Spark points={lastFive(g, c.id)} />}
+              {c.left ? <span /> : (
+                // Chosen on the grey lift with a bone tick (round e3r check: three yellow ticks beside the yellow Save; Save is the one yellow).
+                <span aria-hidden className={`grid size-[26px] place-items-center rounded-full ${on ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : "shadow-[inset_0_0_0_2px_var(--edge)]"}`}>
+                  {on && <Check className="size-4" strokeWidth={3} />}
+                </span>
+              )}
+            </button>
+            <Peek at="left-0 size-11" seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={c.left ? undefined : { label: on ? `Take ${castName(c, g)} out` : `Start ${castName(c, g)}`, quiet: on, off: stuck.has(c.id), onChoose: () => toggle(c.id) }} />
+          </div>
         );
       })}
     </div>
@@ -1710,7 +1733,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           poolName={`${g.name} · Ep ${p.episode}`}
         />
       ) : where === "page" && (tapSaves(g) || two) ? (
-        <PageFaces g={g} choices={choices} blocked={blocked} chosen={chosen} second={two ? pieces!.second : null} onTap={tap} />
+        <PageFaces seasonId={seasonId} g={g} choices={choices} blocked={blocked} chosen={chosen} second={two ? pieces!.second : null} onTap={tap} />
       ) : (
       <ShowPick
         seasonId={seasonId}
@@ -1735,29 +1758,31 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           const isSecond = two && pieces!.second === c.id;
           const on = chosen.includes(c.id) || isSecond;
           return (
-            <button
-              key={c.id}
-              type="button"
-              data-pick={c.id}
-              disabled={!!no}
-              onClick={() => tap(c.id)}
-              aria-pressed={on}
-              aria-label={two && on ? `${c.name}, ${isSecond ? "your second pick" : "your pick"}` : undefined}
-              className={`relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${no ? "opacity-45" : ""} ${on ? "shadow-[0_0_0_3px_var(--good)]" : ""}`}
-            >
-              <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
-              {on && (
-                <span className="type-num absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-good text-num-row text-good-foreground">
-                  {two ? (isSecond ? "2" : "1") : <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+            <div key={c.id} className="relative min-w-0">
+              <button
+                type="button"
+                data-pick={c.id}
+                disabled={!!no}
+                onClick={() => tap(c.id)}
+                aria-pressed={on}
+                aria-label={two && on ? `${c.name}, ${isSecond ? "your second pick" : "your pick"}` : undefined}
+                className={`w-full relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${no ? "opacity-45" : ""} ${on ? "shadow-[0_0_0_3px_var(--good)]" : ""}`}
+              >
+                <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
+                {on && (
+                  <span className="type-num absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-good text-num-row text-good-foreground">
+                    {two ? (isSecond ? "2" : "1") : <Check className="size-3.5" strokeWidth={3} aria-hidden />}
+                  </span>
+                )}
+                <span className="block px-1.5 pb-1.5 pt-1">
+                  <b className="type-caption block text-body-small">
+                    <FitName px={14}>{castName(c, g)}</FitName>
+                  </b>
+                  <small className="block truncate text-badge text-plate-muted">{no ? `Used Ep ${no.episode}` : (c.tribe?.name ?? "Still in")}</small>
                 </span>
-              )}
-              <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block text-body-small">
-                  <FitName px={14}>{castName(c, g)}</FitName>
-                </b>
-                <small className="block truncate text-badge text-plate-muted">{no ? `Used Ep ${no.episode}` : (c.tribe?.name ?? "Still in")}</small>
-              </span>
-            </button>
+              </button>
+              <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={no ? { label: `Used Ep ${no.episode}`, off: true } : { label: on ? "Your pick" : `Pick ${castName(c, g)}`, off: on, onChoose: () => tap(c.id) }} />
+            </div>
           );
         })}
       </div>
@@ -1800,7 +1825,7 @@ function PoolExtras({ g }: { g: GameView }) {
  * used stays in place, dimmed, "Used Ep 3" on it; yours is the grey lift with "Your pick". No rule, sort or toggle: the numbers live on
  * Castaways, the rule behind Rules.
  */
-function PageFaces({ g, choices, blocked, chosen, second = null, onTap }: { g: GameView; choices: GameView["cast"]; blocked: Map<string, { reason?: string; episode: number }>; chosen: string[]; second?: string | null; onTap: (id: string) => void }) {
+function PageFaces({ seasonId, g, choices, blocked, chosen, second = null, onTap }: { seasonId: string; g: GameView; choices: GameView["cast"]; blocked: Map<string, { reason?: string; episode: number }>; chosen: string[]; second?: string | null; onTap: (id: string) => void }) {
   const groups: { name: string | null; colour: string | null; cast: GameView["cast"] }[] = [];
   for (const c of choices) {
     const name = c.tribe?.name ?? null;
@@ -1838,29 +1863,31 @@ function PageFaces({ g, choices, blocked, chosen, second = null, onTap }: { g: G
               const on = chosen.includes(c.id) || isSecond;
               const used = no ? `Used Ep ${no.episode}` : null;
               return (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-pick={c.id}
-                  data-answer-face={c.id}
-                  data-answer-name={c.name}
-                  disabled={!!no}
-                  onClick={() => onTap(c.id)}
-                  aria-pressed={on}
-                  aria-label={`${c.name}${isSecond ? ", also stays" : on ? ", your pick" : used ? `, ${used.toLowerCase()}` : ""}`}
-                  className={`nd-press grid justify-items-center gap-1 rounded-[3px] px-1 pb-1.5 pt-1.5 text-center focus-visible:outline-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
-                >
-                  <span className={`relative block w-full overflow-hidden rounded-[2px] ${used ? "opacity-35 grayscale" : ""}`}>
-                    <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[2px] text-[22px]" />
-                    {c.tribe?.colour && <i className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} aria-hidden />}
-                  </span>
-                  <b className={`min-w-0 max-w-full text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>
-                    <FitName px={13.5}>{castName(c, g)}</FitName>
-                  </b>
-                  {(on || used) && (
-                    <small className={`type-caption max-w-full truncate text-[12px] tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{isSecond ? "Also stays" : on ? "Your pick" : used}</small>
-                  )}
-                </button>
+                <div key={c.id} className="relative min-w-0">
+                  <button
+                    type="button"
+                    data-pick={c.id}
+                    data-answer-face={c.id}
+                    data-answer-name={c.name}
+                    disabled={!!no}
+                    onClick={() => onTap(c.id)}
+                    aria-pressed={on}
+                    aria-label={`${c.name}${isSecond ? ", also stays" : on ? ", your pick" : used ? `, ${used.toLowerCase()}` : ""}`}
+                    className={`w-full nd-press grid justify-items-center gap-1 rounded-[3px] px-1 pb-1.5 pt-1.5 text-center focus-visible:outline-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
+                  >
+                    <span className={`relative block w-full overflow-hidden rounded-[2px] ${used ? "opacity-35 grayscale" : ""}`}>
+                      <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[2px] text-[22px]" />
+                      {c.tribe?.colour && <i className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} aria-hidden />}
+                    </span>
+                    <b className={`min-w-0 max-w-full text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>
+                      <FitName px={13.5}>{castName(c, g)}</FitName>
+                    </b>
+                    {(on || used) && (
+                      <small className={`type-caption max-w-full truncate text-[12px] tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{isSecond ? "Also stays" : on ? "Your pick" : used}</small>
+                    )}
+                  </button>
+                  <Peek seasonId={seasonId} who={c} called={castName(c, g)} game={g.leagueId} choose={used ? { label: used, off: true } : { label: on ? "Your pick" : `Pick ${castName(c, g)}`, off: on, onChoose: () => onTap(c.id) }} />
+                </div>
               );
             })}
           </div>

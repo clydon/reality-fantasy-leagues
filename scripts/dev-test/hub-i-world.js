@@ -24,6 +24,8 @@
 //   R3  D3's evening, riley just into a season alex finished in September.   S3  alex on a couch alone, four episodes into Survivor 28 (2014:
 //   its episodes and poster from .ui-atlas/hub-j/old.json, TVmaze's).   F4  F3 with alex behind the front on Survivor, twelve on it.
 //
+//   Home below its first screen: H5, Q5, O5, S5, P5, B5, N5, T5 (said where they're made).
+//
 //   Slice 4 (the real page's sport): in every stage whose number is 3 or 4, but D3, E3, R3 and S3, alex and riley follow the Patriots, riley is
 //   watching their game at G3, and the couch has the league's marks as its own team pictures (the user's rule for local frames; ESPN's,
 //   downloaded once into .ui-atlas/real-pictures/, never committed). The games are the real ones as they stood that minute: espn-at.js, which
@@ -212,6 +214,51 @@ STAGES.S3 = {
 STAGES.F4 = {
   ...STAGES.F3, due: ["pool"],
   marks: { ...STAGES.F3.marks, alex: { ...STAGES.F3.marks.alex, [S]: [6, "2026-10-29T21:40"] }, drew: { ...STAGES.F3.marks.drew, [S]: [7, "2026-11-05T21:00"] }, nell: { ...STAGES.F3.marks.nell, [S]: [6, "2026-11-01T21:00"] }, tess: { ...STAGES.F3.marks.tess, [S]: [7, "2026-11-10T19:12"] } },
+};
+
+// Home below its first screen (docs/design-round/home-below.md), on this week's real listings (tv_listings, read by the daily job): the evening of
+// Wednesday 23 December. H5: three of us, riley a night into an Australian Traitors, casey just done with The Traitors 5. Q5: the same evening, and
+// nobody but alex has added a thing past Survivor. O5: nell, one show. S5: alex on their own. T5: twelve. Nothing said past Episode 7 of Below Deck.
+const X_SAID = [
+  ["riley", S, 13, "2026-12-17T21:10", "Sharonda. The right winner, no notes."],
+  ["casey", S, 13, "2026-12-17T21:30", "Eric went from four votes at the merge to second place"],
+  ["casey", B, 5, "2026-11-10T09:15", "Is anyone on that boat going to eat a proper dinner?"],
+];
+const X_GIFS = [["riley", S, 13, "clap"], ["casey", S, 13, "mind"], ["alex", S, 13, "gasp"], ["casey", B, 5, "popcorn"]];
+const X_AT = "2026-12-23T19:30:00-05:00";
+const X_ALEX = { [S]: [13, "2026-12-16T22:40"], [B]: [6, "2026-12-20T20:50"], [T6]: [0, "2026-11-21T12:00"] };
+STAGES.H5 = {
+  at: X_AT, couch: "Couch Club", games: ["alex", "riley"], due: [], over: true, said: X_SAID, gifs: X_GIFS,
+  marks: {
+    alex: X_ALEX,
+    riley: { [S]: [13, "2026-12-17T21:00"], [B]: [7, "2026-12-21T21:30"], [O]: [2, "2026-12-22T21:55"], [C]: [14, "2026-10-29T22:10"], [T6]: [0, "2026-11-21T12:00"] },
+    casey: { [S]: [13, "2026-12-16T22:45"], [T]: [12, "2026-12-22T22:20"], [R]: [5, "2026-12-20T21:00"], [B]: [6, "2026-12-19T21:05"] },
+  },
+  began: { riley: { [O]: "2026-12-22T19:00" } },
+};
+STAGES.Q5 = {
+  ...STAGES.H5, said: X_SAID.slice(0, 2), gifs: X_GIFS.slice(0, 3), began: {},
+  marks: { alex: { ...X_ALEX, [O]: [4, "2026-12-22T21:00"] }, riley: { [S]: [13, "2026-12-17T21:00"] }, casey: { [S]: [12, "2026-12-16T22:45"] } },
+};
+STAGES.O5 = { at: X_AT, couch: "Nell and Theo", people: ["nell", "theo"], joined: { nell: "2026-12-23T19:10", theo: "2026-12-22T18:50" }, games: null, said: [], gifs: [], marks: { nell: { [B]: [2, "2026-12-23T19:15"] }, theo: { [B]: [6, "2026-12-21T21:20"], [T]: [3, "2026-12-22T21:20"] } }, began: { theo: { [T]: "2026-12-21T20:00" } } };
+STAGES.S5 = { at: X_AT, couch: "Alex's couch", people: ["alex"], games: null, said: [], gifs: [], marks: { alex: X_ALEX } };
+// One show, on their own. Behind on two shows that are out. Nothing of theirs on all week (the listings are the rest of TV's).
+STAGES.P5 = { at: X_AT, couch: "Alex's couch", people: ["alex"], games: null, said: [], gifs: [], marks: { alex: { [B]: [6, "2026-12-20T20:50"] } } };
+STAGES.B5 = { ...STAGES.H5, marks: { ...STAGES.H5.marks, alex: { ...X_ALEX, [B]: [4, "2026-12-01T20:50"], [O]: [5, "2026-12-13T20:50"] } } };
+STAGES.N5 = {
+  ...STAGES.H5, said: X_SAID.slice(0, 2), gifs: X_GIFS.slice(0, 3),
+  marks: { alex: { [S]: [13, "2026-12-16T22:40"], [T6]: [0, "2026-11-21T12:00"] }, riley: { [S]: [13, "2026-12-17T21:00"], [O]: [2, "2026-12-22T21:55"] }, casey: { [S]: [13, "2026-12-16T22:45"], [T]: [12, "2026-12-22T22:20"] } },
+};
+STAGES.T5 = {
+  ...STAGES.H5, couch: "The Office", hides: ["quinn"], games: ["alex", "riley", "jordan", "sam"],
+  marks: {
+    ...STAGES.H5.marks,
+    jordan: { [S]: [13, "2026-12-16T22:33"], [R]: [9, "2026-12-23T18:10"] }, sam: { [S]: [11, "2026-12-10T20:00"], [B]: [7, "2026-12-22T13:00"] },
+    priya: { [S]: [13, "2026-12-17T08:00"], [T]: [12, "2026-11-22T21:05"], [B]: [6, "2026-12-15T21:01"] }, marcus: { [C]: [14, "2026-12-19T21:00"], [S]: [13, "2026-12-18T21:00"] },
+    drew: { [O]: [5, "2026-12-22T22:30"], [T]: [12, "2026-11-23T21:00"] }, tess: { [R]: [9, "2026-12-14T21:00"], [S]: [13, "2026-12-18T21:00"] },
+    omar: { [S]: [13, "2026-12-16T22:45"] }, theo: { [T]: [3, "2026-12-22T21:20"] }, nell: { [B]: [4, "2026-12-04T21:20"], [T]: [12, "2026-12-01T21:20"] },
+    quinn: { [S]: [13, "2026-12-16T21:45"], [C]: [3, "2026-12-22T21:45"] },
+  },
 };
 
 // The world is written on its stage's clock (the games' waiver weeks and locks are set from now), so the clock moves first.
@@ -412,6 +459,7 @@ async function up(pool, stage) {
   for (const who of people) await pool.query("INSERT INTO couch_members (couch_id, user_id, role, joined_at) VALUES ($1, $2, $3, $4)", [couchId, users[who], who === people[0] ? "owner" : "member", S1.joined?.[who] ? et(S1.joined[who]) : "2026-09-01T12:00:00-04:00"]);
 
   const wanted = [...new Set(Object.values(S1.marks).flatMap((m) => Object.keys(m)))];
+  if (wanted.includes(T6) && !wanted.includes(T)) wanted.unshift(T); // (its show)
   const seasons = {};
   for (const key of wanted.filter((k) => k !== T6 && k !== OLD)) {
     seasons[key] = await season(insert, from, key, owner, now, titles);
@@ -437,7 +485,7 @@ async function up(pool, stage) {
   }
   for (const [who, marks] of Object.entries(S1.marks))
     for (const [key, [seen, at]] of Object.entries(marks))
-      await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through, created_at, updated_at, seen_at, finished_at) VALUES ($1, $2, $3, $4, $5, $5, $6)", [users[who], seasons[key].seasonId, seen, S1.since?.[key] ?? "2026-09-15T12:00:00-04:00", et(at), seen >= seasons[key].count ? et(at) : null]);
+      await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through, created_at, updated_at, seen_at, finished_at) VALUES ($1, $2, $3, $4, $5, $5, $6)", [users[who], seasons[key].seasonId, seen, S1.began?.[who]?.[key] ? et(S1.began[who][key]) : (S1.since?.[key] ?? "2026-09-15T12:00:00-04:00"), et(at), seen >= seasons[key].count ? et(at) : null]);
   // Said on the couch's own chat (no game carries it: casey plays none), each with how far they'd seen.
   for (const [who, key, seen, at, text] of S1.said ?? [])
     if (seasons[key]) await pool.query("INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, created_at, author_seen) VALUES ($1, $2, $3, $4, 'message', $5, $6, $7)", [couchId, seasons[key].seasonId, users[who], who[0].toUpperCase() + who.slice(1), text, et(at), seen]);
@@ -513,7 +561,7 @@ if (require.main === module) {
       fs.rmSync(CLOCK, { force: true });
       return console.log("[hub-i] down; the clock is now");
     }
-    if (args[0] !== "up") throw new Error("usage: up --stage=A|B|D|D2|E|E2|F|G, or round 3's A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3 | down");
+    if (args[0] !== "up") throw new Error("usage: up --stage=A|B|D|D2|E|E2|F|G, or round 3's A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3, or home below's H5|Q5|O5|S5|P5|B5|N5|T5 | down");
     const w = await up(pool, STAGE);
     // The people cut out of their shows' pictures, as our machine makes them; from what it kept, so only a first time takes a while.
     if (!args.includes("--nocuts")) {

@@ -105,7 +105,7 @@ const paneInView = (p) => p.evaluate((width) => {
   const x = panes.reverse().find((e) => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.left < width - 1 && r.width > 0; });
   return x ? x.getAttribute("data-week-pane") : null;
 }, W);
-const castSheet = (p) => p.locator("[data-cast-sheet]").last().waitFor({ timeout: 20000 });
+const castSheet = (p) => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
 
 async function couch() {
   const pool = new Pool({ connectionString: DB });

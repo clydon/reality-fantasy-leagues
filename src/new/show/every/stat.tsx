@@ -4,19 +4,17 @@
 // voted for whom; and someone on that stat, a night at a time, in a sheet.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, List, Plus, SlidersHorizontal, UserRound } from "lucide-react";
-import {
-  VOTES, allOf, alsoOn, isPoints, missingOf, nightNumber, nightsOf, numberOf, placeWords, rankOf, topOf, unitOf, valueOf,
-  type Cell, type Person, type Standing, type Stat,
-} from "@/lib/stats/every";
+import { ChevronDown, Plus, SlidersHorizontal } from "lucide-react";
+import { VOTES, allOf, isPoints, missingOf, nightNumber, nightsOf, numberOf, rankOf, topOf, valueOf, type Cell, type Person, type Standing, type Stat } from "@/lib/stats/every";
 import { listed } from "../record/moments";
 import { useNav } from "../../nav";
+import { openFace } from "../../face/open";
 import { paths } from "../../routes";
 import { CalmChoices, SpanPanel, presetsOf, rangeWords } from "../../stats/stat-table";
 import { FitName, roomFor } from "../../ui/fit-line";
 import { Sheet } from "../../ui/sheet";
 import { PlateLine, StatList, useRanks } from "./home";
-import { Door, FaceRow, INK, MISS, Pic, RAMP, SubBar, UNKNOWN, keepBy, keepLately, press, readBy, readLately, useBring, useSeat, useSeatKey, useWidth, type Ctx, type Seat } from "./pieces";
+import { FaceRow, INK, MISS, Pic, RAMP, SubBar, UNKNOWN, keepBy, keepLately, press, readBy, readLately, useBring, useSeat, useSeatKey, useWidth, type Ctx, type Seat } from "./pieces";
 
 export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const { book, show, seasonId } = ctx;
@@ -25,7 +23,7 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const who = book.who.has(params.get("who") ?? "") ? params.get("who") : null;
   const night = Number(params.get("ep")) || null;
   const asked = params.get("by");
-  const [start] = useState((): Seat => ({ by: asked === "episode" || asked === "totals" ? asked : readBy(), open: who && params.get("sheet") ? { name: who, ep: night } : null }));
+  const [start] = useState((): Seat => ({ by: asked === "episode" || asked === "totals" ? asked : readBy() }));
   const [seat, setSeat] = useSeat(useSeatKey(paths.stat(seasonId, s.key)), start);
   useEffect(() => keepLately(seasonId, s.key), [seasonId, s.key]);
   const by = seat.by ?? "totals";
@@ -51,7 +49,8 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const once = hits.length === 1 ? hits[0] : null;
   // What isn't in is said where the stat is named: a total beside it would pass for final.
   const lacks = out.length ? `${out.length === 1 ? ctx.episode : `${ctx.episode}s`} ${listed(out.map(String), 9)} ${out.length === 1 ? "isn’t" : "aren’t"} in yet.` : "";
-  const open = (name: string, ep: number | null = null) => setSeat({ open: { name, ep } });
+  // Somebody on it: their card, open at this stat (or that vote, or that game's points) on the night tapped.
+  const open = (name: string, ep: number | null = null) => openFace(seasonId, name, { ...(faces ? { votes: true } : isPoints(s) ? { game: s.key.slice("points:".length) } : { stat: s.key }), ...(ep ? { night: ep } : {}) });
   const order = useMemo(() => (faces ? people.slice().sort((a, b) => b.last - a.last || a.name.localeCompare(b.name)) : rank), [faces, people, rank]);
   const view: ViewProps = { ctx, s, eps, rank, people, open, lit: who, night };
   return (
@@ -115,14 +114,13 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
         <SeasonGrid {...view} />
       )}
       {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} yet={out.length > 0} gone={without.length - none.length} />}
-      {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER)} onPerson={(name) => nav.push(paths.person(seasonId, name))} />}
+      {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER)} onPerson={(name) => setTimeout(() => openFace(seasonId, name), AFTER)} />}
       <Sheet open={filter} onOpenChange={setFilter} title="Who and when">
         <div className="flex flex-col gap-4 pb-5 pt-1">
           {book.people.some((p) => p.home) && <CalmChoices label="Who" data="stat-of" value={of} options={[{ id: "all", label: "Everyone" }, { id: "in", label: ctx.complete ? "Reached the end" : "Still in" }]} onPick={(v) => setSeat({ who: v })} />}
           <SpanPanel span={span} seen={book.mark} latest={show.latestAired || null} turns={book.turns} pad={0} presets={presets} lacks={out.length} onPick={(next) => setSeat({ span: next })} />
         </div>
       </Sheet>
-      {seat.open && <SpotSheet ctx={ctx} s={s} eps={eps} order={order.map((p) => p.name)} rank={rank} open={seat.open} onMove={(next) => setSeat({ open: next })} />}
     </section>
   );
 }
@@ -531,163 +529,3 @@ function VoteRow({ ctx, s, open, lit, night, p, voted, W }: ViewProps & { p: Per
     </button>
   );
 }
-
-// ---------- a person on that stat, a night at a time ----------
-
-function SpotSheet({ ctx, s, eps, order, rank, open, onMove }: { ctx: Ctx; s: Stat; eps: number[]; order: string[]; rank: Standing[]; open: { name: string; ep: number | null }; onMove: (next: Seat["open"]) => void }) {
-  const { book, call, seasonId } = ctx;
-  const nav = useNav();
-  const p = book.who.get(open.name)!;
-  const over = eps.filter((e) => e <= p.last);
-  const v = (e: number) => valueOf(s.cell(p.name, e));
-  const chart = s.unit === "faces";
-  const best = over.slice().sort((a, b) => v(b) - v(a) || b - a)[0];
-  const ep = open.ep && over.includes(open.ep) ? open.ep : chart ? (over.filter((e) => book.wrote.get(e)?.some(([by]) => by === p.name)).at(-1) ?? best) : best;
-  const pick = (e: number) => onMove({ name: p.name, ep: e });
-  const i = order.indexOf(p.name);
-  // Someone with none of it isn't in the ranking: nobody's before or after them.
-  const step = (d: number) => (i < 0 ? null : (order[i + d] ?? null));
-  const me = rank.find((r) => r.name === p.name);
-  const H = 72;
-  const top = Math.max(1, ...rank.flatMap((r) => eps.map((e) => valueOf(s.cell(r.name, e)))));
-  const many = eps.length > 16;
-  const leave = (href: string) => {
-    onMove(null);
-    nav.push(href);
-  };
-  return (
-    <Sheet
-      open
-      onOpenChange={(o) => !o && onMove(null)}
-      title={p.first}
-      subtitle={chart ? s.label : `${s.label} · ${placeWords(s, rank, p.name)}`}
-      stepper={{ prev: step(-1) && call(step(-1)!), next: step(1) && call(step(1)!), onStep: (d) => step(d) && onMove({ name: step(d)!, ep: null }) }}
-    >
-      <div data-spot={`${p.name}:${s.key}`} className="pb-2">
-        <div className="flex items-end gap-3">
-          <Pic p={p} size={64} gone={p.grey} />
-          {me && !chart && (
-            <>
-              <b className="type-score text-headline leading-none">{numberOf(s, me)}</b>
-              <span className="type-small pb-1 text-muted-foreground">{s.unit === "share" ? "votes" : unitOf(s, me.v)}</span>
-            </>
-          )}
-        </div>
-        {over.length > 0 && (
-          <>
-            <div className="mt-5 flex" role="group" aria-label="Pick a night">
-              {eps.map((e) => {
-                const inIt = e <= p.last;
-                const c: Cell = inIt ? s.cell(p.name, e) : { k: "away" };
-                const to = chart && inIt ? book.wrote.get(e)?.find(([by]) => by === p.name)?.[1] : null;
-                const on = e === ep;
-                const h = c.k === "num" ? Math.max(4, (Math.abs(c.v) / top) * (H - 16)) : 26;
-                const hollow = c.k === "miss" || (c.k === "num" && c.v < 0);
-                return (
-                  <button key={e} type="button" data-night={e} aria-pressed={on} disabled={!inIt} aria-label={`${ctx.episode} ${e}`} onClick={() => pick(e)} className="nd-press relative flex min-w-0 flex-1 flex-col justify-end pt-1" style={{ height: H + 26 }}>
-                    <span className={`relative flex flex-1 flex-col items-center justify-end rounded-t-[2px] ${many ? "" : "mx-px"} ${on ? "bg-secondary" : ""}`}>
-                      {to ? (
-                        <span className="relative block w-[calc(100%-2px)] overflow-hidden rounded-[2px]" style={{ height: 40 }}>
-                          <Pic p={book.who.get(to)} wide className="inset-0 [&>img]:object-top" />
-                          {book.votedOut.get(e)?.includes(to) && <i aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-good" />}
-                        </span>
-                      ) : c.k === "num" || c.k === "yes" || c.k === "miss" ? (
-                        <>
-                          {c.k === "num" && (!many || on) && <b className={`type-num whitespace-nowrap text-badge ${c.v < 0 ? "text-muted-foreground" : ""}`}>{nightNumber(c.v)}</b>}
-                          <i aria-hidden className={`mt-0.5 block rounded-t-[1px] ${many ? "w-[calc(100%-2px)]" : "w-[calc(100%-4px)]"}`} style={{ height: h, background: hollow ? undefined : on ? RAMP[4] : RAMP[2], boxShadow: hollow ? MISS : undefined }} />
-                        </>
-                      ) : c.k === "unknown" ? (
-                        <i aria-hidden className="block h-[14px] w-[calc(100%-4px)] rounded-t-[1px]" style={{ background: UNKNOWN }} />
-                      ) : c.k === "none" ? (
-                        <i aria-hidden className="mb-0.5 block size-[3px] rounded-full bg-muted-foreground/60" />
-                      ) : null}
-                    </span>
-                    <b className={`type-num grid h-[26px] place-items-center whitespace-nowrap border-t text-num-row ${on ? "border-foreground text-foreground" : `border-border ${inIt ? "text-muted-foreground" : "text-muted-foreground/35"}`}`}>
-                      {!many || on || ((e === eps[0] || e % 5 === 0) && Math.abs(e - ep) > 1) ? e : ""}
-                    </b>
-                  </button>
-                );
-              })}
-            </div>
-            <Night ctx={ctx} s={s} p={p} ep={ep} prev={over[over.indexOf(ep) - 1] ?? null} next={over[over.indexOf(ep) + 1] ?? null} onPick={pick} />
-          </>
-        )}
-        <div className="mt-3 border-t border-border [&>:last-child]:border-b-0">
-          {ep && <Door icon={List} attr="episode" onClick={() => leave(paths.episode(seasonId, ep))}>{`All of ${ctx.episode} ${ep}`}</Door>}
-          <Door icon={UserRound} attr="person" onClick={() => leave(paths.person(seasonId, p.name))}>{`Everything ${p.first} did`}</Door>
-        </div>
-      </div>
-    </Sheet>
-  );
-}
-
-/** What happened to them that night, on this stat: who wrote their name, whose they wrote, or that it did; and what else they did. */
-function Night({ ctx, s, p, ep, prev, next, onPick }: { ctx: Ctx; s: Stat; p: Person; ep: number; prev: number | null; next: number | null; onPick: (e: number) => void }) {
-  const { book, call } = ctx;
-  const c = s.cell(p.name, ep);
-  const wrote = book.wrote.get(ep) ?? [];
-  const by = [...new Set(wrote.filter(([, to]) => to === p.name).map(([x]) => x))];
-  const to = wrote.find(([x]) => x === p.name)?.[1];
-  const out = book.votedOut.get(ep) ?? [];
-  const left = !!book.gone.get(ep)?.includes(p.name) && p.last === ep;
-  const voting = s.noun?.[1] === "votes";
-  const voted = s.unit === "faces" || s.key === VOTES.right;
-  const n = c.k === "num" ? c.v : 0;
-  const also = alsoOn(book, s, p.name, ep);
-  const cancelled = voting && n ? (book.cancelled.get(ep) ?? []) : [];
-  const head = voting
-    ? c.k === "unknown" ? "Votes not known yet" : n ? `${n} ${n === 1 ? "vote" : "votes"} against` : left ? "The vote that sent them home" : c.k === "away" ? "No vote known" : "No votes against"
-    : voted
-      ? to ? `Voted for ${call(to)}` : c.k === "unknown" ? "Votes not known yet" : c.k === "away" ? "No vote known" : "Vote not known"
-      : c.k === "num" ? `${numberOf(s, { v: c.v, tries: 0 })} ${unitOf(s, c.v)}` : c.k === "yes" ? s.label : c.k === "unknown" ? "Not in yet" : "Not that night";
-  const arrow = "nd-press grid size-11 flex-none place-items-center rounded-[3px] disabled:opacity-30";
-  return (
-    <div data-readout={ep} aria-live="polite" className="mt-4 min-h-[148px]">
-      <div className="-mx-2 flex items-center gap-1">
-        {/* Around the night they change, so they're never read as the person's arrows over them. */}
-        <button type="button" data-night-back aria-label="The night before" disabled={prev === null} onClick={() => prev !== null && onPick(prev)} className={arrow}>
-          <ChevronLeft className="size-5" aria-hidden />
-        </button>
-        <span className="min-w-0 flex-1 text-center">
-          <span className="type-small block text-muted-foreground">
-            {ctx.episode} {ep}
-            {left && p.home ? " · the night they left" : ""}
-          </span>
-          <b className="type-head block [overflow-wrap:anywhere]">{head}</b>
-        </span>
-        <button type="button" data-night-next aria-label="The next night" disabled={next === null} onClick={() => next !== null && onPick(next)} className={arrow}>
-          <ChevronRight className="size-5" aria-hidden />
-        </button>
-      </div>
-      {voting && by.length > 0 && (
-        <ul data-by={by.length} className="mt-2 flex flex-wrap gap-1.5">
-          {by.map((x) => (
-            <li key={x} className="flex flex-col items-center" style={{ width: roomFor(by.map(call), 48) }}>
-              <Pic p={book.who.get(x)} size={48} />
-              <span className="mt-0.5 block w-full text-center text-badge tracking-[-0.02em] text-muted-foreground">
-                <FitName px={11}>{call(x)}</FitName>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {voting && n > 0 && by.length === 0 && <Said>The recaps don’t say whose</Said>}
-      {voting && by.length > 0 && n !== by.length && <WhyFaces key={`${p.name}:${ep}`} n={n} faces={by.length} />}
-      {cancelled.length > 0 && <Said>{listed([...new Set(cancelled)].map(call))} cancelled votes that night</Said>}
-      {voting && n > 0 && !out.includes(p.name) && out.length > 0 && <Said>{listed(out.map(call))} went home instead</Said>}
-      {voted && to && <p className="type-row mt-1 text-center font-normal text-muted-foreground">{out.includes(to) ? `${call(to)} went home` : out.length ? `${listed(out.map(call))} went home instead` : "Nobody went home"}</p>}
-      {also.length > 0 && <p className="type-small mt-2 text-muted-foreground">Also: {also.join(", ")}</p>}
-    </div>
-  );
-}
-/** More faces than votes, or fewer: said to whoever wonders. */
-function WhyFaces({ n, faces }: { n: number; faces: number }) {
-  const [open, setOpen] = useState(false);
-  if (open) return <Said>{`The recaps count ${n} ${n === 1 ? "vote" : "votes"} and name ${faces} ${faces === 1 ? "person" : "people"}.`}</Said>;
-  return (
-    <button type="button" data-why-faces onClick={() => setOpen(true)} className="nd-press type-small flex min-h-11 items-center text-muted-foreground underline decoration-edge underline-offset-4">
-      Why {faces} {faces === 1 ? "face" : "faces"}?
-    </button>
-  );
-}
-const Said = ({ children }: { children: ReactNode }) => <p className="type-small mt-1.5 text-muted-foreground">{children}</p>;

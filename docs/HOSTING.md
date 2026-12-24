@@ -1222,6 +1222,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-24 7:25 AM ET, released on the user's yes (7:13 AM; 26f70eeed, migrations 0502 and 0511, both only add): release 5.10, a week of TV under Home's posters, one card for a face, and what's due to its end.** The person who'd been on last had left 17 minutes before; the site answered 2 seconds after the switch. Types clean, 4,600 tests pass (2 skipped), and each of the couch's three walked on a copy of production with no errors.
+  - **Home** ([home-below.md](design-round/home-below.md)): the week's days and what's on each, a day's whole list a tap in (what the TV guide was; `/home/guide`'s old address lands on the week), a friend's line that opens to everything they're on, Add always in sight at the end of the posters, and Add a show redrawn. **"Ask them" is built and off** (a couch asks its people once what they watch; 0502 keeps who was asked and when).
+  - **A face opens the same card everywhere** ([one-face.md](design-round/one-face.md)), at the part that was tapped: your games with them, episode by episode, votes, every stat, their story. Four sheets and a page went for it. `tests/one-face.test.js` fails for any new face whose tap goes elsewhere.
+  - **What's due** ([PLAN-games-due.md](PLAN-games-due.md)): a save on a game's own page brings the next game's move; a pick that never went in is said once, quietly; trivia and an episode's calls sit in "If you like" and are put away one by one (0511, `put_away`: a row a person, season and thing).
+  - The hourly job no longer fails once a day on the paused preview site.
+  - To go back: `rollback.sh`; 5.9 doesn't read the new column or table.
+  - After it: the warm-up took 48 seconds beside the live release, 142 cards were ready at the switch and none had to be made after it; no errors in the log.
 - **2026-12-24 2:53 AM ET, released on the user's word for the row (8517e827f, gys-8517e827f-x64, no migration): release 5.9, the row of posters on Home only browses,** and a seat put back in a game has what it had. Answered 4 s after it started; no error. 4,568 tests pass, 2 skipped, none failing; the row's own check, 205 at four widths and on a phone four times slower, all pass; walked first as this package on a copy of the couch.
   - **The row (the user, 1:14 AM: "the swiping here should just navigate the shows in the bar"):** a thumb on it moves the row by the browser's own scrolling and nothing else, so no request goes out and nothing is styled again while it moves (BACKLOG 880 closes); a tap on a poster goes to that show; a swipe on the big part on top changes the show, and the row brings its poster into view by itself.
   - **Put back in a game** (the desk, or Undo): a pool's seat used to come back as a new one with no points and no way to start. Now it's their own seat with what they did in it, and the desk says first which episodes count as missed. The state is the same byte for byte through taken out and straight back, in four kinds of game.
@@ -1248,6 +1255,10 @@ never handles it: the user does the reset and the pasting.
   - **Nothing of the database goes:** no column or table is dropped, so going back is `rollback.sh` alone.
   - **A sign-in that has run out** now goes to /signin on every phone that still holds one. Before, a phone without the new design's cookie went to the front page; that cookie went with the old design.
   - **Caddy's line is up too** (12:03 AM, `scripts/server/caddy.sh --go`, a reload): an `x-gys-ahead` header that comes from outside is dropped.
+- **2026-12-23 (branch `home-below`, not released; migration 0502 adds three columns to user_settings).** Home's week on TV for whoever is on the new
+  Home: `/api/listings/week` is now asked on their first Home of each hour, not only when the guide opened: one query (150 to 900 rows), kept five
+  minutes in the server's memory. The daily listings job asks Reddit one thing more a day (last night's most commented episode threads) and keeps five
+  show ids with counts in app_settings `tv_talk`. No new polling, schedule or service.
 - **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
   - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
     (`/was/…`); an /api address with no route answers in words with no database at all.
@@ -2146,6 +2157,8 @@ never handles it: the user does the reset and the pasting.
   per season (a primary-key lookup, for the job, waivers and the bot's plan), and the plan reads 'bot_usual' once. Our
   usual runs: who went home at the episode's end, full results 1 h and 12 h after, trivia, bingo. Nothing else new polls
   or runs on a schedule.
+- **"If you like", put away (0511 `put_away`, 2026-12-24):** a row of about 80 bytes a tap on its ×, a week at most for trivia and one an episode for calls; not backed up. Its read (`/likes`) is five small ones as the Games tab opens, kept a minute.
+- **A sports game's next week (2026-12-24, sport-pace-clock.ts `openNextWeeks`):** the hourly sports job readies each game whose last week is over and next isn't made, once a week a game.
 - **Reminders about questions, bets, trivia and calls (2026-12-23, `db/sheet-dues.js`):** the hourly job reads these through the app's own TypeScript,
   loaded with jiti (a dev dependency: the job's `npm ci` installs it), about 195 MB and 7 s, only in an hour when a game that asks questions airs within
   a day; each person in one is then a few reads. If that code won't load there (a module that needs Next, a missing package), or one person's read

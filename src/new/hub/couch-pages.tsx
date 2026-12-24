@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChartColumn, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, ShieldCheck, Trophy, Tv, Zap, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
@@ -135,7 +136,7 @@ export function MoreOnTheCouch({ home, hub }: { home: Home; hub: CouchHub | unde
 }
 
 function CouchPage({ k, children }: { k: PageKey; children: ReactNode }) {
-  const page = usePushedPage(k);
+  const page = usePushedPage(k, k === "previously" ? ["show"] : []);
   return (
     <PushedPage open={page.open} onClose={page.close} title={PAGES[k].title} back="Home">
       <div data-couch-page={k} className="mb-10 mt-3 pb-4">
@@ -704,7 +705,8 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
  * season-stats.ts). A show with no cast data gets the same frame, its last episode as large type.
  */
 function PreviouslyOn({ shows, couch }: { shows: HomeShow[]; couch: Couch | null }) {
-  const [pick, setPick] = useState<string | null>(null);
+  // Come to from a show (Where everyone is on it): that one.
+  const [pick, setPick] = useState<string | null>(useSearchParams().get("show"));
   const s = shows.find((x) => x.seasonId === pick) ?? shows[0];
   if (!s) return <Empty icon={Tv} title="Nothing to recap yet" line="Add a show and say where you are; its story so far shows up here." />;
   return <ShowRecap key={s.seasonId} s={s} shows={shows} couch={couch} onPick={setPick} />;

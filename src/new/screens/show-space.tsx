@@ -44,6 +44,7 @@ import { GettingReadySheet, ReadyChip, ReadyLine, useFillSync } from "../show/ge
 import { openWatching, type WhereTarget } from "../watching/sheets";
 import { WatchAlongPage } from "../show/watch-along";
 import { EpisodeAskHost } from "../show/episode-ask";
+import { FaceHost } from "../face/face-host";
 import { ShowNotifySheet } from "../show/notify-sheet";
 import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
 import { ownPace } from "@/lib/game/streaming";
@@ -435,6 +436,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <EpisodeAskHost show={show} seasonId={seasonId} />
         </>
       )}
+      {/* Somebody's card (openFace), over any tab: read-only too. */}
+      <FaceHost show={show} seasonId={seasonId} />
       {show.header && (
         <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} />
       )}

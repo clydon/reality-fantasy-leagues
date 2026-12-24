@@ -793,6 +793,7 @@ function SettingsTab() {
         <DeskRow data="confirm" onClick={() => setSheet("confirm")} lead={<IconLead icon={CheckCheck} />} title="Sources to confirm a result" dot={s.confirmAt !== 2} line={`${s.confirmAt} that agree${s.confirmAt === 2 ? " · recommended" : ""}`} />
         <DeskRow data="tiebreak" onClick={() => setSheet("tiebreak")} lead={<IconLead icon={RotateCcw} />} title="When answers disagree" line={disputed(s.tiebreak.on)} />
         <DeskRow data="couches" onClick={() => setSheet("couches")} lead={<IconLead icon={Users} />} title="Who fills in results on new couches" dot={!s.newCouchesAnyone} line={`${fill(s.newCouchesAnyone)}${s.newCouchesAnyone ? " · recommended" : ""}`} />
+        <DeskRow data="watch-ask" onClick={() => put({ watchAsk: !s.watchAsk }, s.watchAsk ? "Friends can ask each other what they watch: off" : "Friends can ask each other what they watch: on")} lead={<IconLead icon={Users} />} title="Friends ask each other what they watch" line={s.watchAsk ? "On: each person's Home asks them once. Tap to turn it off" : "Off. Tap to turn it on"} />
       </SetSection>
       <SetSection title="Our bot" line="What it looks up on its own, and with which AI.">
         <DeskRow

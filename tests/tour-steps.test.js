@@ -154,7 +154,8 @@ test("one you have is passed over", () => {
 
 test("on Channels: the same steps, in its words and on its parts; today's Home keeps its own", () => {
   const s = byId(tourSteps(at({ flip: false, channels: true })));
-  assert.deepEqual(ids(tourSteps(at({ flip: false, channels: true }))), ids(tourSteps(at({ flip: false }))));
+  assert.deepEqual(ids(tourSteps(at({ flip: false, channels: true }))), ids(tourSteps(at({ flip: false }))).filter((x) => x !== "more"), "no list of the other pages there");
+  assert.deepEqual(s.guide.targets, ["[data-guide]"]);
   assert.match(s.moves.line, /yellow bar/);
   assert.match(s.shows.line, /^Tap a poster/);
   assert.deepEqual([s.home.targets, s.home.union], [["[data-says]", "[data-act]"], true]);

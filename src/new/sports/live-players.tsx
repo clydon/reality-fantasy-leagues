@@ -12,7 +12,7 @@ import { useLeaguePlayers } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
 import { FoldMark, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { CalmChoices, CalmTop } from "../stats/stat-table";
-import { PlayerSheet } from "../stats/player-sheet";
+import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "../stats/stats-table";
 import { useHeldFrom } from "./scores";
@@ -361,7 +361,7 @@ export function PlayersCard({
           </div>
         </div>
       )}
-      {chip && col && <PlayerSheet league={league} row={opened} chip={chip} col={col} hide={held.from} names={season?.names ?? names} open={sheet} onOpenChange={setSheet} />}
+      {opened && <AthleteFace key={opened.id} league={league} who={playerOf(opened)} open={sheet} onOpenChange={setSheet} />}
     </CastShell>
   );
 }

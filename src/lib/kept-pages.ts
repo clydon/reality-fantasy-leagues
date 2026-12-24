@@ -21,6 +21,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   archive: 1,
   answers: 2,
   waivers: 1,
+  // "If you like" over the games (likes.ts).
+  likes: 1,
   stats: 1,
   // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
   "every-stat": 1,

@@ -225,7 +225,7 @@ function ListingSheet({ hit, then, onOpenChange }: { hit: ListingHit | null; the
 /** Who on your couch openly watches each season (not you). */
 function watchersOf(home: Home | undefined, couchId: string | null, me: string) {
   const couch = home?.couches.find((c) => c.id === couchId);
-  return (seasonId: string) => (couch?.members ?? []).filter((m) => m.userId !== me && m.watching.includes(seasonId)).map((m) => m.name);
+  return (seasonId: string) => (couch?.members ?? []).filter((m) => m.userId !== me && m.watching.includes(seasonId)).map((m) => ({ id: m.userId, name: m.name }));
 }
 
 type Step =
@@ -275,7 +275,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // On your list: what you follow or play.
   const mine = useMemo(() => new Set((home?.shows ?? []).filter((s) => s.following || s.games.length).map((s) => s.seasonId)), [home]);
   const watchers = useMemo(() => watchersOf(home, couch?.id ?? null, me), [home, couch?.id, me]);
-  const search = useShowSearch(q, catalog, mine, watchers);
+  const named = useMemo(() => (seasonId: string) => watchers(seasonId).map((p) => p.name), [watchers]);
+  const search = useShowSearch(q, catalog, mine, named);
   // Teams and leagues beside the shows (not in the tour's practice, which types a show).
   const teams = useTeamSearch(practice ? "" : q);
   const ranked = useRankedSports(teams.data, asked);
@@ -325,9 +326,9 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   });
   useEffect(() => () => void run_.current++, []);
 
-  // Before you type: what the couch watches that you don't, then what's on now or coming up, six at most.
+  // Before you type: what the couch watches that you don't, six at most.
   const suggestions = useMemo(() => {
-    const out: { key: string; title: string; sub: string; art: string | null; position: string; s: WhereSeason; ready: boolean }[] = [];
+    const out: { key: string; title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; s: WhereSeason; ready: boolean }[] = [];
     for (const h of home?.couchShows ?? []) {
       const who = watchers(h.seasonId);
       if (!who.length || mine.has(h.seasonId)) continue;
@@ -335,14 +336,15 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
       out.push({
         key: h.seasonId,
         title: label,
-        sub: `${who.slice(0, 2).join(" and ")} ${who.length === 1 ? "watches" : "watch"}`,
+        sub: who.length > 2 ? `${who.length} of you watch it` : `${who.map((p) => p.name).join(" and ")} ${who.length === 1 ? "watches" : "watch"} it`,
+        who,
         art: h.show.artUrl,
         position: "center",
         s: { seasonId: h.seasonId, label, show: h.show.name, artUrl: h.show.artUrl, artPosition: "center", aired: h.latestAired, status: (h.status ?? "airing") as CatalogSeason["status"], premiere: h.premiereDate, seasonNumber: h.seasonNumber ?? null },
         ready: h.ready !== false,
       });
     }
-    return out.slice(0, 4);
+    return out.slice(0, 6);
   }, [home, mine, watchers]);
   // Then what's on now, starting soon and just over, a shelf each: every one ready the moment it's added.
   const shelves = useMemo(() => {
@@ -517,7 +519,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
           ? `Add ${step.name}?`
           : step.kind === "league"
               ? step.leagueName
-              : "Where are you?";
+              : "How far are you?";
   const subtitle = !step
     ? practice
       ? "Everything on TV. Playing is optional."
@@ -528,11 +530,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
       ? "Practice run"
       : step.kind === "name"
         ? "A show nobody here has added yet"
-        : step.kind === "season"
-          ? step.s.label
-          : step.kind === "league"
-              ? "Every game, week by week"
-              : step.hit.name;
+        : step.kind === "league"
+          ? "Every game, week by week"
+          : // (Its poster and its name are the first thing under it.)
+            undefined;
   // The practice's one path (tour/practice.tsx keepToPath): the show it typed in, where you are and Add to my shows, then its finish;
   // nothing while the demo adds its shows by itself. A practice with no show typed in takes any show.
   const here = (sel: string) => document.querySelector(`[role=dialog][data-open] ${sel}`);
@@ -579,14 +580,14 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         )}
         {step?.kind === "ready" && <AddedReady seasonId={step.seasonId} onDone={() => onOpenChange(false)} />}
         {step && step.kind !== "practiced" && step.kind !== "demoed" && step.kind !== "ready" && (
-          <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-10 items-center gap-1 text-body-small font-semibold text-muted-foreground">
+          <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground">
             <ChevronLeft className="size-4" aria-hidden /> Back to search
           </button>
         )}
         {!step && (
           <>
             <div data-search-head className="sticky top-0 z-10 -mx-4 bg-card px-4 pb-0.5">
-            <label className="flex h-[50px] items-center gap-2.5 rounded-[3px] bg-background px-3 outline-2 -outline-offset-2 outline-chyron-line">
+            <label className="flex h-[50px] items-center gap-2.5 rounded-[3px] bg-background px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-foreground/70">
               <Search className="size-[18px] text-muted-foreground" aria-hidden />
               <input
                 ref={input}
@@ -617,18 +618,18 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                     <>
                       {suggestions.length > 0 && (
                         <section data-suggestions className="mt-5">
-                          <h3 className="type-head">The couch watches</h3>
-                          <div className="mt-3 grid grid-cols-2 gap-2.5">
+                          {!practice && <h3 className="text-row font-bold">What your couch watches</h3>}
+                          <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5">
                             {suggestions.map((x) => (
-                              <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
+                              <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} who={x.who} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
                             ))}
                           </div>
                         </section>
                       )}
                       {shelves.map((shelf) => (
-                        <section key={shelf.key} data-shelf={shelf.key} className="mt-6">
-                          <h3 className="type-head">{shelf.title}</h3>
-                          <div className="mt-3 grid grid-cols-2 gap-2.5">
+                        <section key={shelf.key} data-shelf={shelf.key} className="mt-7 first:mt-5">
+                          <h3 className="text-row font-bold">{shelf.title}</h3>
+                          <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5">
                             {shelf.shows.map((c) => (
                               <SuggestionCard key={c.seasonId} title={c.label} sub={whenLine(c)} art={c.artUrl} position={c.artPosition} on={false} onClick={() => pickSeason(c, c.ready)} />
                             ))}

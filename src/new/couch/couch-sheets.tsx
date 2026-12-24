@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Copy, Crown, KeyRound, LogOut, PenLine, Plus, RefreshCw, Repeat, Share2, UserPlus } from "lucide-react";
-import { couches, setCouch, useAfterCouch, useCouchTeams, useCurrentCouch, useHome, useInviteCode, useLeagueNames, type LeaveCouch } from "../data";
+import { Check, ChevronRight, Copy, Crown, KeyRound, LogOut, Medal, PenLine, Plus, RefreshCw, Repeat, Share2, Trophy, UserPlus } from "lucide-react";
+import { couches, setCouch, useAfterCouch, useCouchTeams, useCouchHub, useCurrentCouch, useHome, useInviteCode, useLeagueNames, type LeaveCouch } from "../data";
 import { useMe } from "../session";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -282,6 +282,15 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
   // The first show they had together, one of the rows below. Not said when a sport goes back further: a team's season is no way to say since when.
   const first = couch?.seasons.at(-1);
   const since = first && !first.league ? first.label : null;
+  // Couch points and Trophies (docs/design-round/home-below.md): the couch's, so they're here. Their pages are Home's, and Home shows one couch.
+  const here = useCurrentCouch(home)?.id === couchId;
+  const hub = useCouchHub(here ? couchId : null).data;
+  const top = (hub?.rankings?.year ?? hub?.rankings?.all)?.[0];
+  const nav = useNav();
+  const openPage = (page: "rankings" | "trophies") => {
+    closeCouchSheet();
+    nav.push(`${paths.home}?page=${page}`);
+  };
   const qc = useQueryClient();
   const [renewing, setRenewing] = useState<"ask" | "busy" | null>(null);
   const renew = async () => {
@@ -346,6 +355,13 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
               </Under>
             )}
           </Rows>
+          {/* What it's done together, once there's something: each opens its page over Home, which shows this couch. */}
+          {here && (hub?.rankings || hub?.trophies) && (
+            <Rows flat data="couch-pages" className="mt-3">
+              {hub.rankings && <ValueRow data="points" icon={Medal} title="Couch points" value={top?.total ? `${top.userId === home?.user.id ? "You lead" : `${top.name} leads`} with ${top.total}` : "Who joins in most"} onClick={() => openPage("rankings")} />}
+              {hub.trophies && <ValueRow data="trophies" icon={Trophy} title="Trophies" value={`${hub.trophies.titles} ${hub.trophies.titles === 1 ? "title" : "titles"}`} onClick={() => openPage("trophies")} />}
+            </Rows>
+          )}
           {plays.length > 0 && (
             <>
               <p className="mb-2 mt-5 text-detail font-semibold text-muted-foreground">What you play together</p>

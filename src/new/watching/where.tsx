@@ -11,6 +11,7 @@ import { SwitchRow } from "../settings/controls";
 import { Btn, Stepper } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { whereCap, whereLabel } from "../way-in";
+import { FarChoices } from "../welcome/how-far";
 
 // Where you are in a season (docs/PLAN-new-design.md step 9 part 2's first run, step 10 part 1's show space): a stepper
 // from Haven't started to what's aired, never past it (the guard shows nothing after it: guard.ts). A season you play has
@@ -310,15 +311,31 @@ export function WhereAsk({
         </Btn>
       )}
       <div className={reading ? "pointer-events-none opacity-40 transition-opacity" : "transition-opacity"}>
-        {ledger && s.aired ? <EpisodeLedger s={s} seen={seen} named={start} episodes={episodes} onChange={setSeen} /> : <WhereRow s={s} seen={seen} onChange={setSeen} episodes={episodes} />}
+        {ledger && s.aired ? (
+          <EpisodeLedger s={s} seen={seen} named={start} episodes={episodes} onChange={setSeen} />
+        ) : (
+          <>
+            {/* The show itself, so there's no doubt which; then how far, in words, as the first evening asks it (welcome/how-far.tsx). */}
+            <div data-where={s.label} className="mb-4 flex items-center gap-3.5">
+              <ShowArt seasonId={`where-${s.seasonId}`} artUrl={s.artUrl} name={s.show[0]} position={s.artPosition} className="h-[96px] w-16 flex-none rounded-[4px] text-num" />
+              <span className="min-w-0 flex-1">
+                <b className="line-clamp-2 text-body font-bold leading-tight">{s.label}</b>
+                <small data-where-line className="mt-1 block text-detail leading-snug text-muted-foreground">
+                  {s.aired === 0 ? whereLabel(s, seen) : "We hide what you haven’t seen yet: results, stats and your couch’s chat"}
+                </small>
+                {seen > 0 && stepLine(episodes?.find((e) => e.number === seen), s) && (
+                  <small data-where-step className="mt-1 block text-detail font-semibold leading-snug">
+                    {stepLine(episodes?.find((e) => e.number === seen), s)}
+                  </small>
+                )}
+              </span>
+            </div>
+            {s.aired !== 0 && <FarChoices key={s.seasonId} label={s.label} aired={s.aired} finished={s.status === "completed"} seen={seen} said word={s.episodeWord} onSay={setSeen} />}
+          </>
+        )}
       </div>
       {pick && pick.seasons.length > 1 && <SeasonPicker pick={pick} />}
-      {!ledger && s.aired !== 0 && s.aired != null && seen < cap && (
-        <Btn wide className="mt-2" data-where-up-to-date onClick={() => setSeen(cap)}>
-          I&rsquo;m up to date
-        </Btn>
-      )}
-      {canLive && (
+      {canLive && ledger && (
         <p data-where-airs={keepUp} className="mt-3 text-detail leading-normal text-muted-foreground">
           {keepUp === "auto"
             ? `Each new ${word} counts as watched as it airs.`
@@ -334,7 +351,7 @@ export function WhereAsk({
             data="where-private"
             on={priv}
             title="Hide it from my couch"
-            line={priv ? "Only you see it. Chat and the games still work" : "Your couch sees you watch it and how far you are"}
+            line={priv ? "Only you see it. Chat and the games still work" : "Off: your friends see you watch it, and how far you are"}
             onChange={setPriv}
           />
         </div>
@@ -345,13 +362,13 @@ export function WhereAsk({
           <SwitchRow
             data="where-look-up"
             on={lookAll}
-            title={s.aired === 1 ? `Look up the ${(s.episodeWord ?? "Episode").toLowerCase()} that's out` : `Look up all ${s.aired} that are out`}
-            line={lookAll ? "What happened in each, there once you've seen it. It takes a few minutes; you can carry on" : "Off: look them up later from its Episodes"}
+            title={s.aired === 1 ? `Get what happened in the ${(s.episodeWord ?? "Episode").toLowerCase()} that’s out` : `Get what happened in all ${s.aired} ${(s.episodeWord ?? "Episode").toLowerCase()}s`}
+            line={lookAll ? "Each one shows once you’ve seen it" : "Off: look them up later from its Episodes"}
             onChange={setLookAll}
           />
         </div>
       )}
-      <p className="mt-2 text-detail leading-normal text-muted-foreground">Nothing past where you are shows: results, stats, the couch&rsquo;s chat. Change it any time.</p>
+      {ledger && <p className="mt-2 text-detail leading-normal text-muted-foreground">Nothing past where you are shows: results, stats, the couch&rsquo;s chat. Change it any time.</p>}
       {/* On a show's page, Save holds the yellow only once it would change something (step 4's check: no "due" colour on a no-op). */}
       <Btn tone={ledger && seen === start ? "optional" : "must"} wide className="mt-4" data-where-save disabled={busy || reading} onClick={() => onSave(seen, !!couch && priv, !!lookUp && lookAll)}>
         {busy ? "Saving…" : ledger ? `${cta} · ${seen > 0 ? `through ${nameOf(s, seen, "short")}` : "not started"}` : cta}

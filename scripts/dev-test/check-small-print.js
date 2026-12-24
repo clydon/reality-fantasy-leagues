@@ -147,11 +147,12 @@ async function signedIn() {
 
       await page.goto(`${BASE}/show/${W.survivorSeasonId}/episodes`, { waitUntil: "load" });
       await page.locator("[data-page]:not([aria-hidden]) [data-person]").first().click();
-      await page.locator("[data-record-night]").waitFor();
+      await page.locator("[data-face-card]").waitFor();
       await settle(page);
-      const line = await page.locator("[data-record-night] h3").first().innerText();
+      const said = page.locator("[data-face-card] p", { hasText: /Not right\? Tap it/ }).first();
+      const line = await said.innerText();
       ok(/looked up by AI\. Not right\? Tap it/i.test(line), `${width}: over somebody's night, who looked it up and what to do`, line);
-      const head = await page.locator("[data-record-night] h3").first().evaluate((e) => e.getClientRects().length && e.offsetHeight < 60 && e.scrollWidth <= e.clientWidth);
+      const head = await said.evaluate((e) => e.getClientRects().length && e.offsetHeight < 60 && e.scrollWidth <= e.clientWidth);
       ok(head, `${width}: and it fits`);
       await shot(page, `night-${width}`);
       ok(!real(errors).length, `${width}: no errors`, real(errors).slice(0, 3));

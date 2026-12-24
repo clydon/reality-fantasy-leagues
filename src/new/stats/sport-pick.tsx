@@ -10,7 +10,7 @@ import { useLeagueWeek } from "../sports/sheets";
 import { useHeldFrom } from "../sports/scores";
 import { castName } from "../show/moves";
 import { PickNumberList, PickStatsSwitch, PlainPickList } from "./pick-list";
-import { PlayerSheet } from "./player-sheet";
+import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
 import { CalmChoices, CalmTop } from "./stat-table";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "./stats-table";
@@ -83,6 +83,27 @@ export function SportPick({
   const why = (r: TableRow) => (r.out ? "Out" : null);
   const likelyRow = (r: TableRow) => !likely.length || likely.includes(r.sub ?? "");
 
+  const open = (r: TableRow) => {
+    setOpened(r);
+    setSheet(true);
+  };
+  const card = opened && (
+    <AthleteFace
+      key={opened.id}
+      league={league}
+      who={playerOf(opened)}
+      open={sheet}
+      onOpenChange={setSheet}
+      plain
+      choose={
+        opened.id.startsWith("league:")
+          ? undefined
+          : why(opened)
+            ? { label: why(opened)!, note: poolName, off: true }
+            : { label: `${mine.has(opened.id) ? "Unpick" : "Pick"} ${opened.short.split(" ").slice(-1)[0]}`, note: poolName, quiet: mine.has(opened.id), onChoose: () => (onToggle(opened.id), setSheet(false)) }
+      }
+    />
+  );
   if (!lead || !placed || !table?.rows.length) {
     // No numbers for this league (a sport not mapped, the provider down): who can be picked, by name.
     if (!lead || q.isError || (table && !table.rows.length) || !held.known) {
@@ -90,7 +111,8 @@ export function SportPick({
       if (held.known && !q.isFetching && !q.isLoading)
         return (
           <div className="mt-1">
-            <PlainPickList rows={rows} first={likelyRow} picked={(r) => mine.has(r.id)} onToggle={(r) => onToggle(r.id)} line={table?.held?.line ?? "Nothing here says who's likelier, so here's everyone by name."} restLabel={(n) => `Everyone else in this game · ${n}`} />
+            <PlainPickList rows={rows} first={likelyRow} picked={(r) => mine.has(r.id)} onToggle={(r) => onToggle(r.id)} onOpen={open} line={table?.held?.line ?? "Nothing here says who's likelier, so here's everyone by name."} restLabel={(n) => `Everyone else in this game · ${n}`} />
+            {card}
           </div>
         );
     }
@@ -111,10 +133,6 @@ export function SportPick({
   const statsRows = scope === "game" ? spanRows : (shown!.rows.map((r) => inGame.get(r.id) ?? { ...r, out: null, id: `league:${r.id}` }) as TableRow[]);
   const heldOf = view === "stats" ? shown!.held : table!.held;
   const leagueWord = league.split("/").pop()!.toUpperCase();
-  const open = (r: TableRow) => {
-    setOpened(r);
-    setSheet(true);
-  };
   return (
     <div data-sport-pick className="mt-3">
       <PickStatsSwitch view={view} onView={setView} picked={pickedName} />
@@ -200,38 +218,7 @@ export function SportPick({
           </p>
         </div>
       )}
-      <PlayerSheet
-        league={league}
-        row={opened ? { ...opened, id: athleteOf(opened) ?? opened.id.replace(/^league:/, "") } : null}
-        chip={chip.cols.some((c) => c.id === lead.id) ? chip : { key: "pick", label: lead.label, cols: [lead] }}
-        col={lead}
-        hide={hide}
-        names={table!.names ?? {}}
-        open={sheet}
-        onOpenChange={setSheet}
-        back={{ label: "Your pick", onClick: () => setSheet(false) }}
-        foot={
-          opened && !opened.id.startsWith("league:") && !why(opened) ? (
-            <div data-person-foot className="flex items-center gap-3">
-              <span className="min-w-0 flex-1">
-                <b className="type-caption block truncate text-[20px]">{mine.has(opened.id) ? "Picked" : `Pick ${opened.short.split(" ").slice(-1)[0]}`}</b>
-                <span className="block truncate text-detail text-muted-foreground">{poolName}</span>
-              </span>
-              <button
-                type="button"
-                data-person-pick
-                onClick={() => {
-                  onToggle(opened.id);
-                  setSheet(false);
-                }}
-                className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground"
-              >
-                {mine.has(opened.id) ? "Unpick" : "Pick"}
-              </button>
-            </div>
-          ) : null
-        }
-      />
+      {card}
     </div>
   );
 }

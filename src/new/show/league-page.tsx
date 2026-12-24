@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { waitingWords } from "./waiting-words";
 import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
@@ -7,6 +8,7 @@ import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
 import { epName } from "@/lib/game/show-words";
+import { missedMove } from "@/lib/game/due-words.js";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
@@ -17,6 +19,7 @@ import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
 import { episodesOf } from "../screens/show-space";
+import { runOn } from "./moves-run-store";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, moves as write, nudges, useAfterSave, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
 import { JoinStart } from "../couch/join-game";
@@ -242,7 +245,7 @@ export function LeaguePage(p: LeagueProps) {
             <DraftRoomLink show={show} d={drafting} />
           </>
         )}
-        {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
+        {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name })} />}
         {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
         {on === "answers" && seasonCallsGame(wg) ? <CallsTab {...p} gl={gl} /> : (on === "scores" || on === "picks" || on === "answers") && (counted && !wg.plays.episodes.length ? <ResultsTab {...p} wg={p.stageDone[p.stageDone.length - 1]} gl={glanceOf(p.stageDone[p.stageDone.length - 1], { next: null })} kind={on} /> : <ResultsTab {...p} gl={gl} kind={on} onMine={() => setTab("mine")} />)}
@@ -751,7 +754,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
     ) : bankRows ? (
       // A bank's bets, one at a time (bet-flow.tsx): the same flow as the moves sheet's.
       <Panel due={n.state === "due"} data="bets">
-        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => {}} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => void runOn(show, wg.leagueId)} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
       </Panel>
     ) : ranking ? (
       // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.
@@ -760,7 +763,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }}
           d={ranking}
           lock={lockWords(p).replace(/^Locks/, "locks")}
-          onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })}
+          onPlayer={(_, name) => drill.open({ kind: "cast", name })}
           last={gl.last.ep >= Math.max(1, wg.from ?? 1) ? <div className="mt-2"><SheetResultRow short target={{ seasonId, leagueId: wg.leagueId, episode: gl.last.ep, game: wg.name }} onOpen={() => ((resultsOpenAt = gl.last.ep), p.onTab(p.second))} /></div> : null}
         />
       </Panel>
@@ -770,7 +773,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
           target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }}
           d={rows}
           lock={lockWords(p).replace(/^Locks/, "locks")}
-          onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })}
+          onPlayer={(_, name) => drill.open({ kind: "cast", name })}
           last={
             gl.last.ep >= Math.max(1, wg.from ?? 1) ? (
               <div className="mt-2">
@@ -795,7 +798,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         )}
         {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-detail text-muted-foreground">{gl.field.length === 1 ? "You have" : "The couch has"} {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
         <div className={parlay ? "relative mt-1 border-l-2 border-foreground/70 pl-3 before:absolute before:-left-0.5 before:top-0 before:w-3 before:border-t-2 before:border-foreground/70 before:content-[''] after:absolute after:-left-0.5 after:bottom-0 after:w-3 after:border-b-2 after:border-foreground/70 after:content-['']" : undefined} data-parlay-bracket={parlay ? "" : undefined}>
-          <InPlaceQuestions inPanel seasonId={seasonId} g={g} titledBy={!parlay && n.title && n.state === "due" ? n.title : null} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+          <InPlaceQuestions inPanel seasonId={seasonId} g={g} titledBy={!parlay && n.title && n.state === "due" ? n.title : null} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       </Panel>
     ) : wg.bingo ? (
@@ -864,18 +867,18 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length > 0 && (
         <div className="mb-3">
           {/* One yellow a screen, on the soonest lock (the plan's batch, rule 2): a sooner move due (waivers) keeps this one quiet. */}
-          <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+          <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} quiet={!!strip.due && p.moveKind !== "answers"} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
       {entry}
       {finale && finalePicks.qs.length > 0 && finalePicks.due.length === 0 && (
         <div className="mt-3">
-          <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+          <FinalePanel show={show} wg={wg} gl={gl} picks={finalePicks} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />
         </div>
       )}
       {/* Everything else of yours today's page draws, under your entry, in today's order. */}
       <div className="mt-3 grid gap-3 empty:hidden">
-        {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
+        {m.inPlace === "questions" && !(n.editor === "answers") && !(finale && finalePicks.qs.length > 0) && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />}
         {/* Lives and a secret role (only yours); a co-op's hearts are in the header already. */}
         {/* (The secret role's note is the role line under the lineup's head now: slice 6.) */}
         {/* Hearts once a page (A8): a pool's plate carries them, so not again here. */}
@@ -939,7 +942,7 @@ function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false
 function lockWords(p: LeagueProps): string {
   const { wg, show } = p;
   const n = glanceOf(wg).now;
-  if (n.state === "locked" || wg.lineup?.locked) return "Locked";
+  if (n.state === "locked" || wg.lineup?.locked || (n.editor === "pick" && wg.pick?.open === false)) return "Locked";
   // Out of the playoffs, a lineup still theirs to look at counts for nothing (lane 7 part 12).
   if (wg.done) return "";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
@@ -1136,8 +1139,8 @@ function LineupEntry(p: LeagueProps) {
           {twistWhy(tw.twist, tw.next!.episode - 1, chooser, tw.next!.tied)}{tw.next!.tied ? "," : ""} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
         </p>
       )}
-      {L.captainless && editable && cap && (
-        <CaptainAsk was={L.captainWas ? `${nameOf(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"}` : null} times={cap.times} busy={busy} also={times > 1 ? `×${num(cap.times * times)} in ${epName(show.words, L.episode, "short")}` : null} of={starters.map((c) => ({ id: c.id, name: firstName(c.name), photo: c.photo, line: plural(c.points ?? 0, "point") }))} onPick={(id) => void pickCaptain(id)} />
+      {L.captainless && editable && cap && show.header?.seasonId && (
+        <CaptainAsk seasonId={show.header.seasonId} game={wg.leagueId} was={L.captainWas ? `${nameOf(L.captainWas.id)}${L.captainWas.out ? " went home" : "'s on your bench"}` : null} times={cap.times} busy={busy} also={times > 1 ? `×${num(cap.times * times)} in ${epName(show.words, L.episode, "short")}` : null} of={starters.map((c) => ({ id: c.id, name: firstName(c.name), full: c.name, photo: c.photo, line: plural(c.points ?? 0, "point") }))} onPick={(id) => void pickCaptain(id)} />
       )}
       <p className="mb-1.5 mt-1.5 flex items-baseline gap-2 type-label text-muted-foreground">
         <span className="min-w-0 flex-1">
@@ -1258,7 +1261,7 @@ function LineupEntry(p: LeagueProps) {
 }
 
 /** Everyone's in and nobody is the captain: who scores double, asked where the lineup is, a tap on one of them (lane 7 part 17). */
-function CaptainAsk({ of, times, also, was, busy, onPick }: { /** Why it's asked again: who was, and what became of them. */ was: string | null; /** An episode that counts more itself: what it comes to ("×4 in Ep 6"). */ also: string | null; of: { id: string; name: string; photo: string | null; line: string }[]; times: number; busy: boolean; onPick: (id: string) => void }) {
+function CaptainAsk({ seasonId, game, of, times, also, was, busy, onPick }: { /** Why it's asked again: who was, and what became of them. */ was: string | null; /** An episode that counts more itself: what it comes to ("×4 in Ep 6"). */ also: string | null; seasonId: string; game: string; of: { id: string; name: string; full: string; photo: string | null; line: string }[]; times: number; busy: boolean; onPick: (id: string) => void }) {
   return (
     <div data-pick-captain className="mb-3 mt-3" role="group" aria-label="Pick a captain">
       <b className="type-head flex items-center gap-2">
@@ -1268,13 +1271,16 @@ function CaptainAsk({ of, times, also, was, busy, onPick }: { /** Why it's asked
       <small className="block text-detail text-muted-foreground">{was ? `${was}. ` : ""}{[times === 2 ? "Yours scores double" : times === 3 ? "Yours scores triple" : `Yours scores ×${num(times)}`, also].filter(Boolean).join(", ")}</small>
       <div className="mt-2.5 grid grid-cols-3 gap-1.5">
         {of.map((c) => (
-          <button key={c.id} type="button" data-captain-pick={c.id} disabled={busy} onClick={() => onPick(c.id)} className="nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] bg-secondary px-1 py-2.5 text-center">
-            <Face src={c.photo} name={c.name} className="size-14 rounded-[3px]" />
-            <b className="type-row block w-full leading-tight">
-              <FitName px={15}>{c.name}</FitName>
-            </b>
-            <small className="block text-detail text-muted-foreground">{c.line}</small>
-          </button>
+          <div key={c.id} className="relative min-w-0">
+            <button type="button" data-captain-pick={c.id} disabled={busy} onClick={() => onPick(c.id)} className="w-full nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] bg-secondary px-1 py-2.5 text-center">
+              <Face src={c.photo} name={c.name} className="size-14 rounded-[3px]" />
+              <b className="type-row block w-full leading-tight">
+                <FitName px={15}>{c.name}</FitName>
+              </b>
+              <small className="block text-detail text-muted-foreground">{c.line}</small>
+            </button>
+            <Peek seasonId={seasonId} who={{ name: c.full, photo: c.photo }} called={c.name} game={game} choose={{ label: `Make ${c.name} captain`, off: busy, onChoose: () => onPick(c.id) }} />
+          </div>
         ))}
       </div>
     </div>
@@ -1411,9 +1417,37 @@ function PickEntry(p: LeagueProps) {
     : pool && mine.length === 1
       ? `${ep} · your pick · ${mine[0]}`
       : `${ep} · your pick${P.each > 1 ? "s" : ""}`;
+  // Closed with nothing in: what happened and what's next, in the strip's words, and nothing else (it said "Change it until you start
+  // watching" over "Picks are closed for Episode 6": BACKLOG 868).
+  if (!P.open && !made && !wg.revealFirst) {
+    const end = show.header?.episodeCount;
+    const said = missedMove({ kind: "pick", ep, by: wg.watching === P.episode ? "watching" : "air", last: !!wg.ahead || (!!end && P.episode >= end) });
+    return (
+      <Panel data="pick">
+        <MineHead title={said.title} lock={null} />
+        {/* (What it cost, in a pool: a night without a pick is one, whatever its lives and streaks make of it.) */}
+        <p data-pick-missed className="type-small mt-1 text-pretty text-muted-foreground">{(pool ? said.line.replace(/^([^·]+?)(?= ·|$)/, "$1, so it counts as a miss") : said.line).replace(/(\S) (\d)/g, "$1 $2")}</p>
+        {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
+      </Panel>
+    );
+  }
   return (
     <Panel due={n.state === "due"} data="pick">
-      <MineHead title={head} lock={lockWords(p)} due={n.state === "due"} dot={ask && n.state === "due"} />
+      <MineHead
+        title={head}
+        lock={
+          // In, and yours to change: "All set", as the lineup's head says it.
+          P.open && n.state === "set" && (!P.second || P.second.id) ? (
+            <>
+              <span data-pick-set className="text-foreground">All set</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
+            </>
+          ) : (
+            lockWords(p)
+          )
+        }
+        due={n.state === "due"}
+        dot={ask && n.state === "due"}
+      />
       {/* A seat behind, playing together: the pick open ahead of its locked week, picked without spoilers (E3's pool, 2026-12-09). */}
       {wg.ahead && show.header?.seasonId && <AheadRow show={show} seasonId={show.header.seasonId} game={wg} />}
       {!P.finale && !pool && <p className="mt-1 text-detail text-muted-foreground">{rule}</p>}
@@ -1650,13 +1684,13 @@ function seasonCallsGame(wg: GameView): boolean {
 }
 
 /** Calls (C14): the season's calls as one board, never under an episode. */
-function CallsTab({ show, wg, gl, over = false }: LeagueProps & { gl: GlanceM; /** On Final: the boot order is Your answers' slots just above, so not again here. */ over?: boolean }) {
+function CallsTab({ show, wg, gl, drill, over = false }: LeagueProps & { gl: GlanceM; /** On Final: the boot order is Your answers' slots just above, so not again here. */ over?: boolean }) {
   const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null);
   if (q.isPending) return <div aria-busy className="h-60 rounded-[4px] bg-card" />;
   if (!q.data) return <Panel><p className="type-row text-muted-foreground">Couldn&apos;t load the calls · Try again</p></Panel>;
   return (
     <section data-results="calls" className="rounded-[4px] bg-card p-3.5">
-      <CallsBoard d={q.data} cast={wg.cast} people={gl.field} order={!over} />
+      <CallsBoard d={q.data} cast={wg.cast} people={gl.field} order={!over} onCast={(id) => drill.open({ kind: "cast", id })} />
     </section>
   );
 }
@@ -2202,7 +2236,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                         const hit = state === "known" && answerIds.includes(id);
                         const name = said1([id]);
                         return (
-                          <button key={id} type="button" aria-label={`${f?.name ?? name}${hit ? ", right" : ""}`} onClick={() => f && drill.open({ kind: "cast", name: f.name, lens: null })} className="grid w-[60px] justify-items-center gap-1">
+                          <button key={id} type="button" aria-label={`${f?.name ?? name}${hit ? ", right" : ""}`} onClick={() => f && drill.open({ kind: "cast", name: f.name })} className="grid w-[60px] justify-items-center gap-1">
                             <Face src={f?.photo ?? null} name={f?.name} className={`size-11 rounded-[8px] text-body ${state === "known" && !hit ? "opacity-50" : ""}`} />
                             <small className={`min-w-0 max-w-full text-center text-detail font-bold ${hit ? "text-good" : state === "known" ? "text-muted-foreground" : ""}`}>
                               <FitName px={13}>{hit ? `${name}\u00a0✓` : name}</FitName>
@@ -2218,7 +2252,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
               return (
                 <div key={grp.key} className={`grid items-center gap-x-2.5 border-t border-border py-2 ${face ? "grid-cols-[44px_minmax(0,1fr)_auto]" : "min-h-11 grid-cols-[minmax(0,1fr)_auto]"}`}>
                   {face && (
-                    <button type="button" aria-label={face.name} onClick={() => drill.open({ kind: "cast", name: face.name, lens: null })}>
+                    <button type="button" aria-label={face.name} onClick={() => drill.open({ kind: "cast", name: face.name })}>
                       <Face src={face.photo} name={face.name} className="size-11 rounded-[8px] text-body" />
                     </button>
                   )}
@@ -3542,7 +3576,7 @@ function CastawaysTab({ show, wg, m, drill }: LeagueProps & { gl: GlanceM }) {
         wide={teams}
         surface="page"
         latest={show.latestAired ?? null}
-        onOpen={(id, name) => (id ? drill.open({ kind: "cast", id }) : drill.open({ kind: "cast", name, lens: null }))}
+        onOpen={(id, name) => (id ? drill.open({ kind: "cast", id }) : drill.open({ kind: "cast", name }))}
       />
       {wg.page.places.includes("move:waivers") && (
         <NavLink href={paths.showPage(show.header?.seasonId ?? "", "waivers")} className="mt-3 flex min-h-11 items-center gap-0.5 text-body-small font-bold">

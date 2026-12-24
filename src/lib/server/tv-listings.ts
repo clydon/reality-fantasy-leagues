@@ -1,6 +1,6 @@
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
-import { easternDay, listingDays, scheduleRows, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
+import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
 import { listedSeason, termsOf } from "./add-show";
 import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
@@ -9,6 +9,7 @@ import { pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
+import { loudest, redditOn } from "./reddit";
 import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, webScheduleDay } from "./listings";
 
 // All of TV and the daily listings job (docs/PLAN-new-design.md step 11 part 2; docs/HOSTING.md). Once a day:
@@ -333,6 +334,11 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     note("shows by name", e);
   }
   try {
+    await lastNightsTalk(now, base);
+  } catch (e) {
+    note("last night's talk", e);
+  }
+  try {
     // Art and cast photos for a few shows and seasons nobody's looked for yet (or due TMDB's six-month re-ask): show-art.ts.
     run.art = await sweepArt(base);
   } catch (e) {
@@ -388,9 +394,24 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   return run;
 }
 
-/** The week on TV as the guide reads it (/api/listings/week): the same for everyone, from yesterday on. */
-export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[] }> {
-  const { rows } = await pool.query(
+const TALK = "tv_talk";
+/**
+ * What everybody talked about last night, for a couch with nothing new to say (Home, "Talked about last night"): last night's shows by how many
+ * comments their episode threads had on Reddit. One ask a day, and only the show and the count are kept: no thread's title, nor a word of it.
+ * `reddit`: a check's stand-in; a run on stand-in listings never asks the real one.
+ */
+export async function lastNightsTalk(now: Date, base: string, reddit?: string): Promise<void> {
+  if ((!isTvmaze(base) && !reddit) || !redditOn(reddit)) return;
+  const night = easternDay(now, -1);
+  const { rows } = await pool.query("SELECT DISTINCT tvmaze_id AS \"tvmazeId\", name FROM tv_listings WHERE day = $1::date AND COALESCE(type, '') <> 'Sports'", [night]);
+  if (!rows.length) return;
+  const said = talkOf(await loudest(reddit), rows);
+  await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [TALK, JSON.stringify({ night, rows: said })]);
+}
+
+/** The week on TV as the guide reads it (/api/listings/week): the same for everyone, from yesterday on; and last night's talk, on the day after it. */
+export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[]; talk?: { tvmazeId: number; comments: number }[] }> {
+  const [{ rows }, talk] = await Promise.all([pool.query(
     // A show set up here is a competition by its own kind (Below Deck is a series however its listing reads); the rest by
     // their listing's (competitionOf).
     `SELECT l.tvmaze_id AS "tvmazeId", l.name, l.network, l.country, l.type, l.art_url AS "artUrl", l.weight, l.air_at AS "airAt",
@@ -398,8 +419,9 @@ export async function listingsWeek(now = new Date()): Promise<{ listings: WeekLi
        FROM tv_listings l LEFT JOIN shows s ON s.tvmaze_id = l.tvmaze_id AND s.set_up_at IS NOT NULL
       WHERE l.day >= $1::date ORDER BY l.air_at, l.episode_id`,
     [easternDay(now, -1)]
-  );
-  return { listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() }))) };
+  ), pool.query("SELECT value FROM app_settings WHERE key = $1", [TALK])]);
+  const said = talk.rows[0]?.value as { night: string; rows: { tvmazeId: number; comments: number }[] } | undefined;
+  return { ...(said?.night === easternDay(now, -1) && said.rows.length ? { talk: said.rows } : {}), listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() }))) };
 }
 
 /** What a check (or someone by hand) sees: the last run and the rows per day. */

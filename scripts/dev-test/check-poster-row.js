@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the row of posters on Channels, the hub, under a real thumb (src/new/hub/channels/row.tsx; docs/PLAN-hub.md, "The row under a thumb").
 // The user, 2026-12-24: "the swiping here should just navigate the shows in the bar". Slide it to look, tap one to go.
-//   BASE=http://127.0.0.1:3147 node scripts/dev-test/check-poster-row.js [--widths=390,360,412,430] [--only=<words of a part>] [--cpu=4] [--shots=<dir>] [--keep]
+//   BASE=http://127.0.0.1:3147 node scripts/dev-test/check-poster-row.js [--widths=390,360,412,430] [--only=<words of a part>] [--cpu=4] [--shots=<dir>]
+//     [--finished=0|1|3] [--keep]
 //
-//   rest       as Home opens, the right edge cuts a poster well inside it, so there's plainly more; at the row's end, Add, the page's margin and nothing
+//   rest       as Home opens, the right edge cuts a poster well inside it, so there's plainly more; at the row's end, nothing under Add.
+//              (Add stands over the row's right end, always: the row's edge here is where Add begins, at 320 as at 430.)
 //   slide      five quick flicks and a long one move the row, further than the thumb went, and nothing else: the show, its words, its light, the lit poster
 //              and the address are as they were, nothing on the page was written and nothing was asked of the server; a trackpad the same; up and down is the page
 //   tap        after a slide, a tap goes to the poster under it; one the edge cuts comes whole; tapped twice, no further; one that stops the row only stops it;
@@ -16,7 +18,7 @@
 //
 // Needs the app at BASE and its local database (AUTH_DATABASE_URL in .env.local); a production build shows more (scripts/server/try-release.sh). Brings
 // up streaming-fixture.js's couch (zt_nd_alex: four shows, then three that only the others watch, set apart, and one finished) with Channels on, and
-// takes it down again (--keep: leaves it). It touches zt_nd_ people and zt- shows only. --cpu: the processor that many times slower. Exit 1 on a failure.
+// takes it down again (--keep: leaves it). --finished: how many it has finished, none or a pile of three. It touches zt_nd_ people and zt- shows only. --cpu: the processor that many times slower. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -65,7 +67,7 @@ async function phone(width, motion = "on") {
       const tiles = [...row.querySelectorAll('[data-tile]:not([data-tile="finished"])')];
       const at = (e) => [e.getBoundingClientRect().left - r.left, e.getBoundingClientRect().right - r.left].map(Math.round);
       const lit = tiles.flatMap((t, k) => (t.hasAttribute("aria-current") ? [k] : []));
-      return { on: lit.length === 1 ? lit[0] : lit, page: tiles.findIndex((t) => t.dataset.tile === document.querySelector("[data-channel]").dataset.channel), x: Math.round(row.scrollLeft), max: row.scrollWidth - row.clientWidth, w: row.clientWidth, n: tiles.length, at: tiles.map(at), all: [...row.children].map(at) };
+      return { on: lit.length === 1 ? lit[0] : lit, page: tiles.findIndex((t) => t.dataset.tile === document.querySelector("[data-channel]").dataset.channel), x: Math.round(row.scrollLeft), max: row.scrollWidth - row.clientWidth, w: at(row.lastElementChild)[0], wide: row.clientWidth, n: tiles.length, at: tiles.map(at), all: [...row.children].map(at) };
     });
   /** Still for half a second: the row, and the picture. */
   const rested = async () => {
@@ -160,7 +162,9 @@ const PARTS = {
     await p.end(1);
     await p.shot("end");
     const e = await p.now();
-    check(e.w - e.all.at(-1)[1] === 16, "at the row's end, Add and the page's own margin, no empty room", [e.w, e.all.at(-1)]);
+    const last = e.all.at(-2)[1];
+    check(e.all.at(-1)[1] === e.wide && s.all.at(-1)[0] === e.w, "Add is at the row's edge, as it opens and at its end", [e.wide, s.all.at(-1), e.all.at(-1)]);
+    check(last <= e.w && e.w - last <= 24, `at the row's end the last is whole beside it, no empty room (${e.w - last} px between)`, [e.w, last]);
   },
 
   slide: async (p) => {
@@ -338,7 +342,7 @@ const PARTS = {
         const [e, row] = [document.activeElement, document.querySelector("[data-row]")];
         if (!row.contains(e)) return null;
         const [a, b] = [e, row].map((x) => x.getBoundingClientRect());
-        return { what: e.innerText.replace(/\s+/g, " ").trim(), whole: a.left >= b.left && a.right <= b.right };
+        return { what: e.innerText.replace(/\s+/g, " ").trim(), whole: a.left >= b.left && a.right <= (e === row.lastElementChild ? b.right : row.lastElementChild.getBoundingClientRect().left) };
       });
       if (!at) break;
       seen.push(at.what);
@@ -365,6 +369,16 @@ const PARTS = {
   const pool = new Pool({ connectionString: url });
   await streaming.up(pool, await couch.up(pool));
   await pool.query(`INSERT INTO user_settings (user_id, hub) SELECT id, 'channels' FROM "user" WHERE username = $1 ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'`, [couch.username("alex")]);
+  const done = arg("finished", "1");
+  if (done === "0") await pool.query(`DELETE FROM show_follows WHERE user_id = (SELECT id FROM "user" WHERE username = $1) AND season_id IN (SELECT s.id FROM show_seasons s JOIN shows h ON h.id = s.show_id WHERE h.name = 'ZT Alone Binge')`, [couch.username("alex")]);
+  if (done === "3")
+    for (const [name, eps] of [["ZT Old Wire", 13], ["ZT Secret Stream", 6]])
+      await pool.query(
+        `INSERT INTO show_follows (user_id, season_id, seen_through, following, created_at, finished_at)
+         SELECT u.id, s.id, $3, true, NOW() - INTERVAL '200 days', NOW() - INTERVAL '100 days' FROM "user" u, show_seasons s JOIN shows h ON h.id = s.show_id WHERE u.username = $1 AND h.name = $2
+         ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3, following = true, finished_at = EXCLUDED.finished_at`,
+        [couch.username("alex"), name, eps],
+      );
   try {
     for (const width of WIDTHS)
       for (const [name, run] of Object.entries(PARTS)) {

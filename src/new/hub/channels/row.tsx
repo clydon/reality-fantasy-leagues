@@ -126,8 +126,9 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
       {...follows.on}
       // Come to by keyboard, a poster (a finished one, Add) is brought whole into the row.
       onFocus={(e) => e.target.matches(":focus-visible") && e.target.scrollIntoView({ inline: "nearest", block: "nearest" })}
-      // The gaps are what's left when four and six tenths of a poster (322 px) fill the row after its margin: on any phone the edge cuts one, so there's plainly more.
-      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom scroll-px-[44px] gap-[max(4px,(100%_+_1rem_-_322px)/4)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]"
+      // The gaps are what's left when three and seven tenths of a poster (259 px) fill the row between its margin and Add (58): on any phone Add's edge cuts one, so
+      // there's plainly more. (Add stands over the row, so the scroll padding on its side is its width and the 44.)
+      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom scroll-pl-[44px] scroll-pr-[102px] gap-[max(4px,(100%_+_1rem_-_317px)/3)] overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]"
     >
       {row.map((c, k) => (
         <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
@@ -153,11 +154,12 @@ export function Row({ row, here, finished, i, heading, go, enter, onShelf }: { r
           <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished shows</span>
         </button>
       )}
-      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press w-[70px] flex-none text-center">
-        <span className="grid h-[98px] place-items-center rounded-[4px] bg-white/[.12]">
-          <Plus className="size-6" aria-hidden />
+      {/* Always in sight at the row's edge, however few the posters are (ml-auto); more of them go by behind it. */}
+      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press sticky -right-4 z-[2] -mr-4 ml-auto flex w-[58px] flex-none flex-col justify-start text-center">
+        <span className="grid h-[122px] content-center justify-items-center gap-1 rounded-l-[4px] bg-[#2a303d] shadow-[-6px_0_16px_4px_rgba(6,8,12,.6)]">
+          <Plus className="size-6" strokeWidth={2.5} aria-hidden />
+          <span className="ch-tag font-bold leading-none">Add</span>
         </span>
-        <span className="ch-tag mt-1.5 block font-semibold text-white/80">Add</span>
       </button>
     </div>
   );

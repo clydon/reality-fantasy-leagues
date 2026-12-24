@@ -107,6 +107,7 @@ const NOT_KEPT = {
     sports_watching: "who has a game on right now: read for a day",
     notifications: "the bell: notices, not the game, thirty days at most (decided: step 15)",
     waiver_runs_seen: "a seen mark (decided: step 15)",
+    put_away: "what somebody tapped away in \"If you like\", a week at a time: a seen mark (0511)",
     quick_waits: "an answer nobody has trusted yet: what was asked, not what was played (decided: step 6c)",
     user_hidden_again: "a count each phone compares: a restored database starts at none and every phone forgets once (0493)",
     reminder_log: "a log of the reminders sent",

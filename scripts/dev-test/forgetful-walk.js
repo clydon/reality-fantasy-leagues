@@ -195,7 +195,8 @@ async function flow(pool, moment, way) {
       if (way === "game" && !saves && (await inline.count())) {
         await tap(inline.first(), "a face");
         const save = page.getByRole("button", { name: /^(Save|Lock|Make)/ }).first();
-        if (await save.count()) { const word = (await save.innerText()).trim(); await save.click(); taps++; steps.push(`"${word}"`); }
+        // (Not the next game's, risen over the page meanwhile.)
+        if ((await save.count()) && !(await page.locator('[role="dialog"]:visible').count())) { const word = (await save.innerText()).trim(); await save.click(); taps++; steps.push(`"${word}"`); }
         saves++;
         await page.waitForTimeout(550);
         steps.push(`says "${(await page.locator("[data-toast]").allInnerTexts().catch(() => [])).join(" / ").replace(/\n/g, " ")}"`);

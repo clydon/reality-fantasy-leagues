@@ -6,6 +6,7 @@ import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Crown, Search, Table2, X } from "lucide-react";
 import { allOf, findPeople, findStats, leadWords, missingOf, numberOf, rankOf, topOf, valueOf, type Person, type Standing, type Stat } from "@/lib/stats/every";
 import { useNav } from "../../nav";
+import { openFace } from "../../face/open";
 import { paths } from "../../routes";
 import { FitLine } from "../../ui/fit-line";
 import { FaceRow, Pic, press, readLately, season, useSeat, type Ctx } from "./pieces";
@@ -28,7 +29,7 @@ export function StatsHome({ ctx }: { ctx: Ctx }) {
     <section data-every-stat="home" className="pb-4">
       {!q && (
         <div data-leaders className="flex flex-col gap-0.5">
-          {ctx.complete && book.winner && <WinnerPlate p={book.winner} ctx={ctx} onOpen={() => nav.open(paths.person(seasonId, book.winner!.name))} />}
+          {ctx.complete && book.winner && <WinnerPlate p={book.winner} ctx={ctx} onOpen={() => openFace(seasonId, book.winner!.name)} />}
           {book.favourites.map((s) => (
             <LeaderPlate key={s.key} s={s} ctx={ctx} rank={ranks.get(s.key)!} onOpen={() => nav.open(paths.stat(seasonId, s.key))} />
           ))}
@@ -43,7 +44,7 @@ export function StatsHome({ ctx }: { ctx: Ctx }) {
           lately={lately.split(" ")}
           skip={book.favourites}
           onStat={(key) => nav.open(paths.stat(seasonId, key))}
-          onPerson={(name) => nav.open(paths.person(seasonId, name))}
+          onPerson={(name) => openFace(seasonId, name)}
           onTable={() => nav.open(paths.castTable(seasonId))}
         />
       </div>

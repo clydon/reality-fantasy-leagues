@@ -30,7 +30,7 @@ import { Segmented } from "../settings/controls";
 import { useCastNames } from "../sports/faces";
 import { CrowdPick, isCrowd } from "./crowd";
 import { Face } from "./parts";
-import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
+import { AthleteFace, ShowFace } from "../face/face";
 import { PlayerRow } from "../stats/pick-list";
 import { headlinePoints, usePlayerNumbers, type PickCandidate } from "../stats/sport-pick";
 import { nameAnswers, playerMatches, sortRows, type TableRow } from "@/lib/stats/table";
@@ -701,31 +701,18 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
   );
 }
 
-/**
- * A castaway's or athlete's sheet in the draft (step 6; the user, 2026-11-15: tapping one "should" open it; "Sports it's important
- * to get historical stats"): who they are and what they've done (step 5's person sheet on a show; on a sport the athlete's sheet,
- * past seasons first before this one has a game), with the draft's own actions in its foot.
- */
+/** Somebody's card in the draft (step 6; the user, 2026-11-15: tapping one "should" open it), with the draft's own actions in its foot. */
 function DraftFaceSheet({ seasonId, show, sport, face, onClose, foot, line = null }: { seasonId: string; show: ShowData; sport: boolean; face: DraftFace | null; onClose: () => void; foot: ReactNode; /** An athlete's one line, first on their sheet ("24.3 points a game": what an auction's price rests on). */ line?: string | null }) {
   const nm = useContext(CastNames);
   const [last, setLast] = useState(face);
   if (face && face !== last) setLast(face);
   const f = face ?? last;
-  // The sheet's own doors (a stat's board, a holder, a compare) open over it, as levels of one path (game-sheets.tsx).
+  // The card's own doors (a holder, a compare) open over it, as levels of one path (game-sheets.tsx).
   const drill = useGameDrill(show);
+  const at = { show, seasonId, go: drill, foot, open: !!face, onOpenChange: (o: boolean) => !o && onClose() };
   return (
     <>
-      <Sheet open={!!face} onOpenChange={(o) => !o && onClose()} title={f?.name ?? ""} subtitle={f ? [nm.role(f.name), f.tribe?.name].filter(Boolean).join(" · ") || undefined : undefined} foot={f ? foot : undefined}>
-        {f && (
-          <div data-draft-sheet-body={f.id}>
-            {sport ? (
-              <AthleteSheetBody seasonId={seasonId} show={show} p={{ name: f.name, role: nm.role(f.name), photoUrl: f.photo, team: f.tribe?.name ?? "", line }} go={drill} />
-            ) : (
-              <CastSheetBody seasonId={seasonId} show={show} name={f.name} go={drill} />
-            )}
-          </div>
-        )}
-      </Sheet>
+      {f && (sport ? <AthleteFace key={f.id} {...at} league={show.header?.sportsLeague ?? ""} who={{ name: f.name, role: nm.role(f.name), photo: f.photo, team: f.tribe?.name ?? null }} line={line} /> : <ShowFace key={f.id} {...at} name={f.name} photo={f.photo} />)}
       {drill.sheets}
     </>
   );
@@ -1936,10 +1923,11 @@ function markRevealSeen(leagueId: string) {
   revealListeners.forEach((l) => l());
 }
 
-/** `onAgain`: an auction's teams (lane 7 part 15), already told one by one, so face up, each with its price: the way back to that, and a face the way to its own bids. */
+/** `onAgain`: an auction's teams (lane 7 part 15), already told one by one, so face up, each with its price: the way back to that, and from somebody's card to their own bids. */
 function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show: ShowData; game: DraftGame; onAgain?: (castawayId?: string) => void }) {
   // An athlete by surname (castName, through the room's names), a show's cast by first name.
   const nm = useContext(CastNames);
+  const [looking, setLooking] = useState<DraftFace | null>(null);
   const seenRaw = useSyncExternalStore(
     (l) => {
       revealListeners.add(l);
@@ -2026,7 +2014,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                           <FitName px={teams.length === 1 ? 18 : 13} least={10}>{nm.name(c?.name)}</FitName>
                         </b>
                         {paid.has(id) && <span className={given.has(id) ? "absolute right-0 top-0 rounded-[2px] bg-background px-1 py-0.5 text-badge font-semibold text-muted-foreground" : "type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground"}>{given.has(id) ? "given" : cash(paid.get(id)!)}</span>}
-                        {onAgain && <button type="button" data-auction-face={nm.name(c?.name)} aria-label={`${c?.name}: every bid`} onClick={() => onAgain(id)} className="absolute inset-0" />}
+                        {c && <button type="button" data-door-cast={c.name} aria-label={`${c.name}: their season`} onClick={() => setLooking(c)} className="absolute inset-0" />}
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />
@@ -2043,7 +2031,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
           <TeamRows
             rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: given.has(id) ? "given" : paid.has(id) ? `${tied.has(id) ? "tie · " : ""}${cash(paid.get(id)!)}` : null })) }] : []))}
             name={nm.name}
-            onFace={onAgain ? (c) => onAgain(c.id) : undefined}
+            onFace={setLooking}
             delay={big.length ? 0.9 : 0}
           />
         </div>
@@ -2076,6 +2064,20 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
           </BtnLink>
         )}
       </div>
+      <DraftFaceSheet
+        seasonId={seasonId}
+        show={show}
+        sport={show.header?.show.kind === "sport"}
+        face={looking}
+        onClose={() => setLooking(null)}
+        foot={
+          looking && onAgain && (game.auction?.lots ?? []).some((l) => l.castawayId === looking.id) ? (
+            <Btn wide tone="optional" data-auction-bids={looking.id} onClick={() => onAgain(looking.id)}>
+              See every bid on {nm.name(looking.name)}
+            </Btn>
+          ) : null
+        }
+      />
     </div>
   );
 }
