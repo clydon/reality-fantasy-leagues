@@ -141,28 +141,50 @@ function shapeOf(s, pages = {}) {
     fire: votes.some((v) => /^fire challenge/i.test(v.vote_event || '')) || castaways.some((c) => /fire/i.test(c.result || '')),
     shotInTheDark: votes.some((v) => /^shot in the dark/i.test(v.vote_event || '')) || (s.season >= 41 && (s.show || {}).version !== 'AU'),
     lostVotes: votes.some((v) => /^lost vote/i.test(v.vote_event_outcome || '')) || journeys.some((j) => j.lost_vote),
-    comesBack: backOf(boot),
+    comesBack: [...stintsOf(s).values()].filter((x) => x.backs.length).length,
     given: moves.some((m) => ['Gave', 'Received'].includes(m.event)),
   };
 }
 
-/** How many came back into the game after they'd left it: out of one count of who's left, and in it again later. Exile was never out. */
-function backOf(boot) {
+const WAITING = /redemption|edge of extinction/i;
+/**
+ * Who left and came back, council by council: Map(name → { outs: [episode], backs: [episode], forGood: episode | null }), only of those who did more
+ * than leave once, or who waited somewhere for a way back. The data has everybody's standing at every council: in the game, or at the place the season
+ * sends them to. An exit is told on the night of the council it came from; a return on the night they're in again; and out for good on the night the
+ * place has them no more, or on the finale's when it never says.
+ */
+function stintsOf(s) {
+  const { castaways, boot_mapping: boot, vote_history: votes } = s.tables;
   const sogs = uniq(boot.map((b) => b.sog_id)).sort((a, b) => a - b);
-  const last = sogs[sogs.length - 1];
-  return uniq(boot.map((b) => b.castaway_id)).filter((id) => {
-    let out = false;
-    // (Somebody the data has as never started, and then in it, has only just arrived.)
-    let been = false;
-    for (const g of sogs) {
-      const b = boot.find((x) => x.castaway_id === id && x.sog_id === g);
-      const inn = b && !/redemption|edge of extinction|never started/i.test(b.game_status || '');
-      if (inn && out) return true;
-      if (inn) been = true;
-      if (!inn && been && g < last) out = true;
-    }
-    return false;
-  }).length;
+  const epOf = new Map(boot.map((b) => [b.sog_id, b.episode]));
+  const last = Math.max(...epOf.values());
+  const out = new Map();
+  for (const c of castaways) {
+    const rows = sogs.map((g) => boot.find((b) => b.castaway_id === c.castaway_id && b.sog_id === g));
+    // (Pearl Islands' Outcasts played as a tribe of their own for a night: they weren't in it again till they'd won.)
+    const said = rows.map((b) => (!b ? null : /outcast/i.test(b.tribe || '') ? 'Edge of Extinction' : String(b.game_status || '')));
+    const standing = said.map((x) => (x === null ? 'gone' : /^returned/i.test(x) ? 'in' : WAITING.test(x) ? 'waiting' : 'in'));
+    // Voted out is the votes' to say; anybody who went another way (a swap with somebody waiting there) went when they weren't in it any more.
+    // (One who's in it at the next council, and never said to have come back, didn't go: a vote that counted for nothing.)
+    const voted = uniq(votes.filter((v) => v.voted_out_id === c.castaway_id).map((v) => v.sog_id)).filter((g) => {
+      const next = sogs.indexOf(g) + 1;
+      return next >= sogs.length || standing[next] !== 'in' || standing[next - 1] !== 'in' || /^returned/i.test(said[next] || '');
+    });
+    const mine = { outs: voted.map((g) => epOf.get(g)), backs: [], forGood: null };
+    standing.forEach((now, i) => {
+      const was = i ? standing[i - 1] : null;
+      if (was === 'in' && now !== 'in' && !voted.some((g) => g === sogs[i] || g === sogs[i - 1] || g === sogs[i - 2])) mine.outs.push(epOf.get(sogs[i - 1]));
+      // Back: from the place they waited, from nowhere, or won straight back in before the next council ("Returned").
+      const left = i > 0 && (was !== 'in' || voted.includes(sogs[i - 1]));
+      if (now === 'in' && left && standing.slice(0, i).includes('in')) mine.backs.push(epOf.get(sogs[i]));
+      if (was === 'waiting' && now === 'gone') mine.forGood = epOf.get(sogs[i - 1]);
+    });
+    mine.outs = uniq(mine.outs).sort((a, b) => a - b);
+    const waited = standing.includes('waiting');
+    if (standing[standing.length - 1] === 'waiting' && mine.forGood === null) mine.forGood = last;
+    if (waited || mine.backs.length) out.set(splitName(c), mine);
+  }
+  return out;
 }
 
 const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
@@ -413,4 +435,4 @@ function topOf(s, n) {
   return top;
 }
 
-module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stillIn, episodeOf, topOf, ADDED };
+module.exports = { TABLES, seasonOf, nightsOf, castOf, shapeOf, rulesFor, startsOf, settle, outOrder, datedBy, stintsOf, stillIn, episodeOf, topOf, ADDED };

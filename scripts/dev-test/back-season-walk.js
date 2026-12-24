@@ -3,7 +3,7 @@
 //
 //   TRY_DB=restore_<name> TRY_HOST=localhost bash scripts/server/try-release.sh up <release.tgz> 3134
 //   node scripts/dev-test/back-season-walk.js --db=restore_<name> --port=3134 --season=survivor:48 --shots=<dir> [--marks=0,1,7,end] [--game=outlast]
-//        [--pages=tonight,episodes,episode,cast,stats,person,games,how] [--add=<words typed in Add a show>]
+//        [--pages=tonight,episodes,episode,cast,stats,person,games,how] [--add=<words typed in Add a show>|<more>]
 //
 // A newcomer of its own (zt_back, with a couch of two) follows the season; at each mark every page is opened, and what's said is searched for what
 // it mustn't say: somebody out after where they are, named as gone. With --game, one is started at Episode 1 and caught up to each mark.
@@ -81,6 +81,26 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
       await page.goto(`${AT}/home`, { waitUntil: "domcontentloaded" });
       await settled();
       await page.screenshot({ path: path.join(SHOTS, "home-new.png") });
+      // Add a show, and what each of these finds: a show with fifty seasons is one show to whoever's looking for it.
+      const catalog = await page.request.get(`${AT}/api/catalog`);
+      say(catalog.ok(), `the list of shows: ${((await catalog.body()).length / 1024).toFixed(0)} KB, ${(await catalog.json()).seasons.length} seasons`);
+      for (const [i, words] of arg("add", "").split("|").entries()) {
+        await page.goto(`${AT}/home`, { waitUntil: "domcontentloaded" });
+        await settled();
+        await page.locator("[data-add-show-poster]").first().click();
+        await page.locator("[data-add-show] input").first().fill(words);
+        await page.waitForTimeout(1500);
+        await settled();
+        await page.screenshot({ path: path.join(SHOTS, `add-${i}.png`) });
+        const rows = await page.locator("[data-hit]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-hit")} (${e.getAttribute("data-hit-kind")})`));
+        console.log(`  "${words}" finds ${rows.length}: ${rows.join(" | ")}`);
+        if (!rows.length) continue;
+        await page.locator("[data-hit]").first().click();
+        await settled();
+        await page.screenshot({ path: path.join(SHOTS, `add-${i}-pick.png`) });
+        const choices = await page.locator("[data-where-season-pick] option").allInnerTexts();
+        console.log(`  its seasons: ${choices.length ? `${choices.length}, ${choices.slice(0, 3).join(" | ")} … ${choices.at(-1)}` : "no choice offered"}`);
+      }
     }
     const r = await page.request.put(`${AT}/api/me/follows/${season.id}`, { data: { following: true } });
     say(r.ok(), `followed (${r.status()})`);

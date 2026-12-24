@@ -68,6 +68,27 @@ test("an exit both wikis have a night later is that night's: a cliffhanger isn't
   assert.equal(S.datedBy(s, { wikipedia: guide({ 1: "Hal" }), "survivor-wiki": guide({ 1: "Hal" }) }).moved, 0);
 });
 
+test("who left and came back, council by council: from a place they wait, straight back in, or out for good", () => {
+  const stand = (sog, i, game_status) => ({ ...VS, episode: epOf[sog], sog_id: sog, castaway_id: id(i), tribe: "None", tribe_status: "Redemption", game_status });
+  const rows = [
+    // Gus waits a council there and is gone from it; Fay waits one, wins her way back for the next and goes again at it.
+    stand(3, 6, "Redemption Island"),
+    stand(4, 5, "Redemption Island"),
+    stand(5, 5, "In the game"),
+    // Eli, voted out at the fourth, is back the very next council.
+    stand(5, 4, "Returned"),
+  ];
+  const back = S.seasonOf({ ...TABLES, boot_mapping: [...TABLES.boot_mapping, ...rows], vote_history: [...vote_history, vote(5, 0, 5, { voted_out_id: id(5) })] }, 60, LISTING);
+  const stints = S.stintsOf(back);
+  assert.deepEqual([...stints.keys()].sort(), ["Eli Hall", "Fay Spire", "Gus Weir"]);
+  assert.deepEqual(stints.get("Gus Weir"), { outs: [2], backs: [], forGood: 3 });
+  assert.deepEqual(stints.get("Fay Spire"), { outs: [3, 6], backs: [6], forGood: null });
+  assert.deepEqual([stints.get("Eli Hall").outs[0], stints.get("Eli Hall").backs], [5, [6]]);
+  // Two of them came back, so a season like it waits for rules that say so; the ordinary one has none.
+  assert.equal(S.shapeOf(back).comesBack, 2);
+  assert.equal(S.stintsOf(s).size, 0);
+});
+
 test("a reunion only the listing has is left out, and the finale stays the finale", () => {
   const data = { ...TABLES, episodes: TABLES.episodes.filter((e) => e.episode_label !== "Reunion") };
   const { nights } = S.seasonOf(data, 60, LISTING.map((e) => (e.number === 7 ? { ...e, name: "Reunion Show" } : e)));
