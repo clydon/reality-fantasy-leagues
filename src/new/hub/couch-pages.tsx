@@ -317,7 +317,7 @@ function RankingsPage({ hub, me, couchId = null, picked, onPick }: { hub: CouchH
               return {
                 id: row.userId,
                 name: row.name,
-                place: row.place,
+                place: alone ? undefined : row.place,
                 you: row.userId === me,
                 n: row.total,
                 sub: winsWords(w),
@@ -575,7 +575,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               const led = new Map<string, number>();
               for (const l of x.all) if (l.who.length === 1) led.set(l.who[0].first, (led.get(l.who[0].first) ?? 0) + 1);
               const best = [...led].sort((a, b) => b[1] - a[1])[0];
-              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} led ${best[1]} of ${x.all.length} stats` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
+              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} led ${best[1]} of ${x.all.length}` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
             })}
           </Rows>
         </section>
@@ -835,7 +835,7 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
     const on = hub.games.filter((g) => !g.ended && !g.archived);
     return (
       <>
-        <Said data="none" line={on.length ? "Whoever wins these is the first on the shelf." : "Win a game and it stays here, every season after."}>
+        <Said data="none" line={hub.rankings?.all.length === 1 ? "Finish a game with a friend, and whoever wins it is first on the shelf." : on.length ? "Whoever wins these is the first on the shelf." : "Win a game and it stays here, every season after."}>
           Nothing’s been won yet
         </Said>
         {on.length > 0 && (

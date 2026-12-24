@@ -158,7 +158,7 @@ async function main() {
       check((await p.locator("[data-waiver-week] [data-claim-for-open]").count()) >= 1, "alex · Pick for them beside someone with no picks in");
       check(!(await wide(p)), "alex · the week fits the screen");
       const value = await p.locator("[data-setting-line=waivers] > button").innerText();
-      check(/Pick a new one|Pick if you need one|At set times|Nobody new/.test(value), "alex · When one goes home says how it's set, in two or three words", value.replace(/\n/g, " | "));
+      check(/Pick a new one|If you need one|At set times|None/.test(value), "alex · When one goes home says how it's set, in two or three words", value.replace(/\n/g, " | "));
       await p.locator("[data-setting-line=waivers] > button").click();
       await p.locator("[data-waiver-rule] [data-bs-feel-sheet]").waitFor({ timeout: 10000 });
       check((await p.locator("[data-waiver-rule] [data-feel]").count()) === 3, "alex · it opens in place to the three feels");

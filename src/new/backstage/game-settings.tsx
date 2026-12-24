@@ -46,8 +46,8 @@ interface DueWindow {
   out: number;
   of: number;
 }
-/** "All 4 still have somebody to replace", "2 of 4 still have somebody to replace", or that everybody has. */
-export const toReplace = (out: number, of: number) => (!out ? "Everybody’s replaced theirs" : `${out === of && of > 1 ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} somebody to replace`);
+/** "All 4 still have somebody to replace", "2 of 4 still have somebody to replace", or that everybody has; alone, you. */
+export const toReplace = (out: number, of: number) => (of === 1 ? (out ? "You’ve somebody to replace" : "You’ve replaced yours") : !out ? "Everybody’s replaced theirs" : `${out === of ? `All ${of}` : `${out} of ${of}`} still ${out === 1 ? "has" : "have"} somebody to replace`);
 
 /** What a game's next waiting on, who still has to, and when: a window for replacements before the episode's own moves, else that it's in, or how far it
  *  runs. */
@@ -322,7 +322,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
           )}
           {/* One control for replacements (C32), opened in place (Round 3a, the user's pick): the week, then how it works. */}
           {g.waivers && (
-            <SettingLine {...row("waivers")} icon={ArrowLeftRight} label={sport ? "When one is out" : "When one goes home"} value={waivers ? waiverRuleShort(waivers) : "…"}>
+            <SettingLine {...row("waivers")} icon={ArrowLeftRight} label="Replacements" value={waivers ? waiverRuleShort(waivers) : "…"}>
               {waivers ? <WaiverRule seasonId={seasonId} couchId={couchId} g={waivers} /> : <div aria-busy className="mb-2 h-24 animate-pulse rounded-[3px] bg-secondary" />}
             </SettingLine>
           )}

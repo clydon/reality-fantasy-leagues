@@ -180,7 +180,7 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
 
 /** The same in two or three words, for the row's right edge; how often is on the row it opens. */
 export function waiverRuleShort(g: WaiverAdminGame): string {
-  return { always: "Pick a new one", whenShort: "Pick if you need one", windows: "At set times", never: "Nobody new" }[g.settings.replaceRule];
+  return { always: "Pick a new one", whenShort: "If you need one", windows: "At set times", never: "None" }[g.settings.replaceRule];
 }
 
 /** An open waiver window as a job on Manage this game (settings Round 3a, the user's pick on the check's second choice: the week on
@@ -207,7 +207,7 @@ export function WaiverJob({ seasonId, couchId, g, must, said }: { seasonId: stri
             <ArrowLeftRight className="size-5" aria-hidden />
           </span>
         }
-        title={alone ? (out ? "You’ve somebody to replace" : "You’ve replaced yours") : said}
+        title={said}
         line={p.due ? `Due ${lockTime(Date.parse(p.due))}${alone ? "" : yours ? ", yours too" : ". Nothing for you to do"}` : undefined}
         end={alone ? undefined : week}
         under={
