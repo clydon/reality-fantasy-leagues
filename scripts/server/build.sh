@@ -44,7 +44,7 @@ MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" 
   # gameyourshow.com/play: its own files, handed out by Caddy (scripts/play/build.js), in the release so a rollback takes them too.
   # And the front page, with its pictures (FRONT_PAGE in there).
   FRONT_PICTURES=/work/front node scripts/play/build.js --out="$s/play"
-  mkdir -p "$s/db" && cp -r db/migrate.js db/migrations "$s/db/"
+  mkdir -p "$s/db" && cp -r db/migrate.js db/talk-back.js db/migrations "$s/db/"
   tar -czf /work/release.tgz -C "$s" .
   du -sh "$s" | cut -f1 > /work/size
 '

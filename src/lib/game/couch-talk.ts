@@ -1,10 +1,10 @@
 // What the couch has said and sent about each show, for Channels' fifth line and On the couch (docs/PLAN-hub.md, slice 2), as one reader may
-// know it: words and GIFs up to where they are, each with its episode; past it, who has something waiting, at which episode and how many
-// things, never what. Pure (tests/couch-talk.test.js): couch-hub.ts reads the rows it's made from.
+// know it: words and GIFs up to where they are, each with its episode; past it, who has something waiting and at which episode, never what,
+// nor how much. Pure (tests/couch-talk.test.js): couch-hub.ts reads the rows it's made from.
 //
-// Whether something's past the reader is the chat's own answer (chat-fold.ts isFolded), never a second one made here. Someone who hides
+// Whether something's past the reader is said.ts's answer (`held`), never a second one made here. Someone who hides
 // where they are is never put at an episode: their words come without one, their episode's GIF and anything waiting not at all.
-import { byAuthorMark, isFolded, type AirTime, type Fold, type FoldableMessage } from "./chat-fold";
+import { byAuthorMark, type AirTime, type FoldableMessage } from "./chat-fold";
 import type { Gif } from "./watch-along";
 
 /** Something said (`text`) or sent (`gif`) that the reader may see. */
@@ -19,12 +19,11 @@ export interface TalkBit {
   /** Their GIF for the episode itself (React with a GIF), not one sent in the chat. */
   react?: true;
 }
-/** What's waiting further on: whose, at which episode it opens, how many things. */
+/** What's waiting further on: whose, and at which episode it opens. One thing or ten, it reads the same. */
 export interface TalkWaiting {
   userId: string;
   seasonId: string;
   episode: number;
-  n: number;
 }
 export interface CouchTalk {
   /** The newest first; each person's newest words and newest GIF on each show. */
@@ -33,6 +32,8 @@ export interface CouchTalk {
 }
 
 export interface SaidRow extends FoldableMessage {
+  /** The reader may not read it yet: it's here without its words. */
+  held: boolean;
   text: string | null;
   gif?: Gif | null;
   seasonId: string;
@@ -50,10 +51,9 @@ export interface GifRow {
 
 export interface TalkReader {
   me: string;
-  /** Who's on the couch: nobody else's words are the couch's. */
+  /** Who's on the couch, in its own order: nobody else's words are the couch's. */
   members: ReadonlySet<string>;
   markOf: (seasonId: string) => number;
-  foldOf: (seasonId: string) => Fold | null;
   airsOf: (seasonId: string) => AirTime[];
 }
 
@@ -70,14 +70,14 @@ export function talkOf(said: SaidRow[], gifs: GifRow[], r: TalkReader): CouchTal
   const waiting = new Map<string, TalkWaiting>();
   const wait = (userId: string, seasonId: string, episode: number) => {
     const k = `${userId}|${seasonId}|${episode}`;
-    waiting.set(k, { userId, seasonId, episode, n: (waiting.get(k)?.n ?? 0) + 1 });
+    waiting.set(k, { userId, seasonId, episode });
   };
   for (const m of said) {
     if (m.type !== "message" || !m.user_id || m.user_id === r.me || !r.members.has(m.user_id)) continue;
     const at = new Date(m.created_at);
     const marked = byAuthorMark(m) ? (m.author_seen as number) : null;
     const out = outAt(r.airsOf(m.seasonId), at.getTime());
-    if (isFolded(m, r.foldOf(m.seasonId), r.me)) {
+    if (m.held) {
       // The episode the fold lifts at: it's what the reader watches to get to it.
       if (m.authorAt != null && (marked ?? out) > r.markOf(m.seasonId)) wait(m.user_id, m.seasonId, marked ?? out);
       continue;
@@ -94,11 +94,13 @@ export function talkOf(said: SaidRow[], gifs: GifRow[], r: TalkReader): CouchTal
   bits.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
   // An episode's GIF and one sent in the chat are both theirs; a GIF is kept for each episode, since two people's stand together by it.
   const have = new Set<string>();
+  const order = [...r.members];
   return {
     bits: bits.filter((b) => {
       const k = `${b.userId}|${b.seasonId}|${b.gif ? `gif ${b.episode}` : "words"}`;
       return !have.has(k) && have.add(k);
     }),
-    waiting: [...waiting.values()],
+    // By the couch's own order, then the episode: the newest first would say who spoke last.
+    waiting: [...waiting.values()].sort((a, b) => order.indexOf(a.userId) - order.indexOf(b.userId) || a.seasonId.localeCompare(b.seasonId) || a.episode - b.episode),
   };
 }

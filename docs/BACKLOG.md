@@ -221,6 +221,13 @@ release, while about 19 cards were made. Two causes:
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
 
+~~**881. A link tapped in the first half second after a page is loaded goes nowhere**~~ **done** (2026-12-23, branch `after-5.5`; found on branch `talk-round`, where the entry is). Not Next's router: the page of a phone that has kept the show guards against an answer
+pushing something under the finger (kept-reads.tsx `onTap`), and it held every tap against the page as it was before the first answer (docs/PLAN-speed.md, "Nothing jumps under a thumb"). A phone that had kept nothing never had it. A tap that was meant for a link opens that link now, even
+if something else has just come in where it was.
+
+**882. The structure audit's small faults** (docs/STRUCTURE-AUDIT.md on branch `rfl-sports-l6`'s; gone through 2026-12-23, `after-5.5`). **Done:** the new Home's big number and "The season in numbers" open the season's own stat pages, under Castaways, not the older "Show stats"; the tour's last words say
+where it is (Help, under your picture). **Already gone from the code:** "Nothing hidden right now", "With the couch" over nothing but Playing alone. **Left:** the poll's push goes with Talk's 853; the rest are on screens the user is being asked about (On TV, Couch points and the shelf, a face's card, Tonight).
+
 ~~**746. ESPN mends a box score minutes after a final, and we read it again a day later**~~ **done** (2026-12-23, branch `after-5.5`; Thunder at Pelicans on a made-up couch: a player's second block came in within 20 minutes of the final, so his
 draft points stood 3 low). A team game somebody plays on is read again by the first hourly job past half an hour and past an hour and a half (finals.ts `SOON_MS`), then a day later as before. A mend reaches people as one always has: the tables follow, and nobody's sent
 anything, so somebody holding the score hears nothing. The job runs GitHub's copy of the code, so it starts with the push to master, not the release. Whoever won is still told at the final, and a close one can still turn over within the two hours after.
@@ -236,6 +243,12 @@ is switched off. [XS, with the new Home] And check-sports-finals.js's "the desk'
 **744. A game's own page takes 0.65 s longer than on 4.4, on a phone that's kept nothing** (2026-12-23, page-speed.js: 5.3 against 4.4, turn about, half this PC's core, 16 ms a trip, medians of six). Game 2.9 to 3.6 s.
 Level: Home 4.2 to 4.5, Tonight 4.5 to 4.6, a show's Games 3.6 to 3.3, the Games page 2.6 to 2.9. The server's big read is the same; the page has 156 KB more script (2,029 KB sent, from 1,873) and starts 0.36 s later, and its last call
 now brings the couch's games and an invite link too. Ask for the link when somebody goes to send it. The old design's code going should take the script down. A matchup and the Schedule weren't measured (they go on asking, so never stood still). [S]
+**Weighed (2026-12-23, `page-scripts.js`):** the old design going does it. The game's page is 1,871 KB on 4.4, 2,029 on 5.5 and 1,906 with the old design out (a matchup 1,864, 1,957 and 1,835). The couch's games and the link are asked for only where Send it to someone is on the page: by whoever
+is alone in a game, the person this was timed as among them. Time it once more once the old design is out.
+
+**883. Every signed-in page brings 1.5 MB of script it mostly isn't using** (2026-12-23, `page-scripts.js`, on the package with the old design out). Of a page's 1.9 MB (zipped), its own part is about 90 KB; 1,477 are the signed-in layout's (`(in)/layout.tsx`): twelve sheets nobody has opened, Start a game,
+a sport's live view and the game engine with them. On a phone that's kept nothing it's most of the wait before anything is drawn. Bring each sheet once the page is quiet, or as it's opened. What opens one (`openCouchSheet` and the like) sits in the sheet's own file, so each wants splitting in two first; do the largest
+first and weigh after each. After the old design is out: the same files. [M · one sheet at a time]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
@@ -3333,7 +3346,22 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 
 - **880** A slide of the thumb along the row makes the page work about twice as long on its styles as it did (0.9 s to 1.7 in the thumb drill, the processor four times slower; 19 in 20 frames in 117 to 131 ms, 82 to 105 before).
   The browser moves the row, so the row itself doesn't wait, but turn.ts's rule is that nothing may cost a frame under a thumb. A leaner version was begun and made the row jump back a show
-  (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
+  (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Looked at again on 2026-12-23 and left: the cost is the hold itself, and every way of holding less changes when the browser may
+  have the row back, which is the feel. Not before it's been felt on a real phone. Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
+
+### Talk as one conversation (2026-12-23, branch `talk-round`; 850 to 859)
+
+The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
+server `scripts/dev-test/talk-lab-static.js`.
+
+- **850** The build, in six slices. 1 and 2 are written on `talk-round` (one reader, `said.ts`; one writer, `said-write.ts`, and 0510: every line knows its place), to be released; 3 too (the episode's page with what was said on it, Tonight's one card), waiting for the user's look; 4 is next: the one Chat, then answering, the notes. [L]
+- **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
+- **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
+- **859** (the watch along's: watch-along.tsx) Two places where what arrives a moment late moves a button from under a thumb: the start (who's here and what locks come in over Streaming and Join live), and "Your clock" (its question about ads comes in, and Set moves up). check-new-watch-along.js misses the start about one time in five and taps again; a person would too. Hold their places from the start. And while an episode is on air, a night planned for an earlier one isn't on Tonight (tonight.tsx NextEpisode). [S]
+- **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
+- **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
+- **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
+- **856** A line typed with no signal: kept on the phone, sent at the minute it was said (the user, 2026-12-23). Drawn in the lab as "Sending" and "Sends when you're back"; it belongs with the watch along's own (723 to 725). [M]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 
@@ -5313,6 +5341,8 @@ One line each: the number, done or dropped, and the commit or the reason.
   (src/new/ui/sheet-history.ts onPop and `shut`; tests/sheet-history.test.js, check-sheet-back.js, whose old parts are today's again).
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
+- **851** done (2026-12-23, branch `talk-round`, Talk's slice 3): what's said in a show's watch along is on the episode's page, at what it was about, and on Tonight's card.
+- **852** done (2026-12-23, branch `talk-round`, Talk's slice 1): "N more messages wait further on" is gone from the watch along, and so is every other number of what waits (Chat's held row, a league's, Home's "sent 2 things", Watch from's lines).
 - **822** done (2026-12-23, branch sports-one-line): the couch's own sheet is folded as a friend's is, by the same functions (couch/where.ts foldSports, and followedBy for whose teams):
   "What you play together", which was "Seasons together", has a line a show, then a line a league with the teams somebody there follows and what they play, by kind, the most played first.
   Home's read says each season's league. "since" under the couch's name is a show or isn't said, and the switcher's line under another couch names the league.

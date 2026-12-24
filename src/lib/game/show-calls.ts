@@ -555,6 +555,11 @@ export function openFor(call: Pick<ShowCall, "madeAtMs" | "spanMs" | "ended">, p
   return p.atMs < call.madeAtMs + call.spanMs ? "open" : "closed";
 }
 
+/** Whether somebody may be told a call's words, as a line's (said.ts): one made from what's offered says nothing of what's happened, so it's there
+ *  before they start; a question its maker typed may say anything, so it's heard at its moment on their own clock, or once they've seen the episode. */
+export const mayHear = (call: Pick<ShowCall, "madeAtMs"> & { ask: Pick<CallAsk, "form"> }, p: { mine: boolean; seen: boolean; atMs: number | null }): boolean =>
+  call.ask.form !== "own" || p.mine || p.seen || (p.atMs !== null && p.atMs >= call.madeAtMs);
+
 /** When it closes on everyone's clock, ms into the episode. */
 export const closesAtMs = (call: Pick<ShowCall, "madeAtMs" | "spanMs">) => call.madeAtMs + call.spanMs;
 

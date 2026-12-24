@@ -22,6 +22,7 @@ import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
 import { begun, isOn, useGameScores, useNow } from "../sports/scores";
 import { openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
+import { leagueMove } from "@/lib/sports/league-move";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
@@ -376,26 +377,21 @@ export function useNextGame(league: string, teams: Team[], meId: string, lnow: L
 export function MoveStrip({ league }: { league: string }) {
   const { moves } = useLeagueGames(league);
   const nav = useNav();
-  const m = moves[0];
-  if (!m) return null;
+  const top = leagueMove(moves);
+  if (!top) return null;
   return (
     <section className="pt-3" data-league-move>
       <button
         type="button"
-        onClick={() => nav.push(m.href)}
+        onClick={() => nav.push(top.m.href)}
         className="nd-press flex min-h-[58px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <span className="type-caption -mr-[13px] flex flex-none items-center whitespace-nowrap bg-chyron py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
           Your move
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
-          {/* The move on its own ("Fill in your sheet"), its count on the small line with the game ("Predictions · Game 12 · 1
-              question"): a count after the move broke the line wherever it wrapped (BACKLOG 254 j). */}
-          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
-          <small className="truncate text-body-small leading-tight text-plate-muted">
-            {/* The count first: a truncation then cuts the game's name, never how much there is to do. */}
-            {[/ \(([^)]+)\)$/.exec(m.text)?.[1], m.leagueName, moves.length > 1 ? `+${moves.length - 1} more` : null].filter(Boolean).join(" · ")}
-          </small>
+          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{top.title}</b>
+          <small className="text-pretty text-body-small leading-tight text-plate-muted">{top.line}</small>
         </span>
         <span className="grid flex-none place-items-center px-2.5">
           <ChevronRight className="size-5" aria-hidden />

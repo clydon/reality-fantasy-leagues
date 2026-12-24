@@ -9,7 +9,6 @@ import { dayOf } from "../../clock";
 import { useHubNumber, type Couch, type CouchHub, type Home } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
-import { useStatsPage } from "../../show/stats";
 import { Loaded } from "../../ui/loaded";
 import { usePushedPage } from "../../ui/page";
 import { openWatching } from "../../watching/sheets";
@@ -138,13 +137,13 @@ function Everyone({ h, onWho }: { h: Hub; onWho: (id: string) => void }) {
 /** One number, larger than anything else down here, with whose it is standing in it: only when one surprises (lib/hub/number.ts). A tap has
  *  everyone's. */
 function BigNumber({ h }: { h: Hub }) {
-  const stats = useStatsPage();
+  const nav = useNav();
   const x = useHubNumber().data?.number;
   const w = x && h.watches.find((y) => y.id === x.seasonId);
   if (!x || !w) return null;
   const photo = x.photo && (/^(https?:|\/)/.test(x.photo) ? sized(x.photo, 500) : `/${x.photo}`);
   return (
-    <button type="button" data-number={x.key} aria-label={`${x.name}, ${w.name}: ${x.goes}, ${x.n}. ${x.why}`} onClick={() => stats.openAt(x.key, x.seasonId)} className="dark nd-press relative isolate mt-14 block h-[330px] w-full overflow-hidden text-left text-foreground">
+    <button type="button" data-number={x.key} aria-label={`${x.name}, ${w.name}: ${x.goes}, ${x.n}. ${x.why}`} onClick={() => nav.push(paths.stat(x.seasonId, x.key))} className="dark nd-press relative isolate mt-14 block h-[330px] w-full overflow-hidden text-left text-foreground">
       <span aria-hidden className="type-score ch-number absolute -left-1 top-3 -z-[2] text-foreground">
         {x.n}
       </span>
