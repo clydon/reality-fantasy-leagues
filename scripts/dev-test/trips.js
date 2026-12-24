@@ -5,6 +5,9 @@
 //
 //   node scripts/dev-test/trips.js --db=restore_<name> [--path=/api/me/home] [--rtt=16] [--runs=3] [--long=60] [--answer=<file>]
 //     --path     a read's address (/api/me/home, /api/me/sports/mine, /api/couches/COUCH/hub: COUCH is their couch)
+//     --port     the database's, where a proxy that waits is in front of it (first-looks.js lag: 16 ms a trip; then --rtt=0), which holds each
+//                connection as long as live's are held: ten at most (pool.ts), so many queries at once wait their turn, as --rtt's don't
+//     --cold     each run after a quiet spell: every connection closed first (pool.ts closes one after four quiet minutes)
 //     --long     each statement's words, cut to this many letters
 //     --answer   writes the last run's answer there, to compare before a change and after (the same copy, a minute apart: clocks in it move)
 //
@@ -20,6 +23,8 @@ const LONG = Number(opt("long", "60"));
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!/^restore_\w+$/.test(opt("db", "")) || !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("--db=restore_<name>, on this machine");
 url.pathname = `/${opt("db")}`;
+if (opt("port")) url.port = opt("port");
+const COLD = process.argv.includes("--cold");
 const { pool, get, cookieOf } = require("./route-here").on(url.toString());
 
 let log = null;
@@ -37,7 +42,7 @@ function patch(owner, own) {
     if (!log || typeof cb === "function" || typeof values === "function" || typeof config?.submit === "function") return query(config, values, cb);
     const rec = { text: (typeof config === "string" ? config : config.text).replace(/\s+/g, " ").trim(), from: callers(new Error().stack), start: performance.now(), end: null, own };
     log.push(rec);
-    return new Promise((r) => setTimeout(r, RTT)).then(() => query(config, values)).finally(() => (rec.end = performance.now()));
+    return (RTT ? new Promise((r) => setTimeout(r, RTT)) : Promise.resolve()).then(() => query(config, values)).finally(() => (rec.end = performance.now()));
   };
 }
 
@@ -62,6 +67,7 @@ async function main() {
     await call();
     await call();
     for (let i = 1, runs = Number(opt("runs", "3")); i <= runs; i++) {
+      if (COLD) while (pool.idleCount) await Promise.all([...Array(pool.idleCount)].map(() => pool.connect())).then((cs) => cs.forEach((c) => c.release(true)));
       log = [];
       const cpu = process.cpuUsage();
       const t0 = performance.now();

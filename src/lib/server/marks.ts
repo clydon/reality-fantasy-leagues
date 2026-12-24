@@ -64,7 +64,8 @@ export async function keptMarks(userId: string, seasonIds: string[], db: Queryab
 export async function seasonMarks(
   userId: string,
   seasonIds: string[],
-  schedules: Map<string, SeasonSchedule | undefined>,
+  /** Only a mark worked out again reads them: a promise is waited for then alone. */
+  schedules: Map<string, SeasonSchedule | undefined> | Promise<Map<string, SeasonSchedule | undefined>>,
   o: { readOnly?: boolean } = {}
 ): Promise<Map<string, number>> {
   const ids = [...new Set(seasonIds)];
@@ -85,10 +86,10 @@ export async function seasonMarks(
     for (const [r, mark] of made) out.set(r.season_id, mark);
     return out;
   }
-  const starts = await nextStarts(missed.map((r) => r.season_id as string));
+  const [starts, airings] = await Promise.all([nextStarts(missed.map((r) => r.season_id as string)), schedules]);
   const keep = made.map(([r, mark]): KeepMark => {
     out.set(r.season_id, mark);
-    const times = (schedules.get(r.season_id)?.episodes ?? []).flatMap((e) => {
+    const times = (airings.get(r.season_id)?.episodes ?? []).flatMap((e) => {
       const at = e.airAt ? Date.parse(e.airAt) : NaN;
       return [at, at + (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000];
     });

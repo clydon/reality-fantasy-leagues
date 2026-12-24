@@ -17,13 +17,14 @@ export function inRequest<T>(fn: () => Promise<T>): Promise<T> {
   return store.getStore() ? fn() : store.run(new Map(), fn);
 }
 
-/** `read()`'s answer, read once for the request: the same promise to everyone in it who asks with `key`. */
-export function once<T>(key: string, read: () => Promise<T>): Promise<T> {
+/** `read()`'s answer, read once for the request: the same promise to everyone in it who asks with `key`. `own`: a store of the reader's
+ *  own, which it writes to (never frozen; what it puts there is its to freeze). */
+export function once<T>(key: string, read: () => Promise<T>, own = false): Promise<T> {
   const kept = store.getStore();
   if (!kept) return read();
   const had = kept.get(key);
   if (had) return had as Promise<T>;
-  const p = read().then((v) => (process.env.ONCE_FREEZE === "1" ? deepFreeze(v) : v));
+  const p = read().then((v) => (process.env.ONCE_FREEZE === "1" && !own ? deepFreeze(v) : v));
   kept.set(key, p);
   // A read that failed is read again by the next to ask (it may have been this one's own refusal).
   p.catch(() => kept.delete(key));
