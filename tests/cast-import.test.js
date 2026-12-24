@@ -175,3 +175,30 @@ test("an imported role is spoiler-gated like a wiki one: hidden from a viewer wh
   const seen = StateLogic.SpoilerLogic.viewThrough(s, 1);
   assert.equal(StateLogic.roleOf(seen, rob.id), "Traitor");
 });
+
+test("a show of teams of two: a row a team, each of them named, and one person alone is refused (docs/PLAN-teams-of-two.md)", () => {
+  const race = { ...generic, pairs: true, terms: { ...generic.terms, castaway: "Team" }, properties: [{ key: "gender", name: "Gender", values: ["Man", "Woman"] }] };
+  const s = C.buildCastPrompt(race, { showName: "The Race" });
+  assert.match(s, /One row per team, never one per person/);
+  assert.match(s, /"two": \[/);
+  assert.doesNotMatch(s, /One row per person\.|goesBy|gender|"age"/);
+  const people = { ...race, pairs: false };
+  assert.equal(C.buildCastPrompt(people, {}), C.buildCastPrompt({ ...people, pairs: undefined }, {}));
+  assert.match(C.buildCastPrompt(people, {}), /One row per person\./);
+
+  const p = C.parseCastImport(
+    {
+      castaways: [
+        { name: "Erin & Javi", two: [{ name: "Erin Moat", photoUrl: "https://x/e.jpg" }, { name: "Javi Tower", photoUrl: "nope" }], photoUrl: "https://x/both.jpg", bio: { occupation: "Friends" } },
+        { name: "Ali Keep and Jo Gate" },
+        { name: "Dalton Hall" },
+      ],
+    },
+    race
+  );
+  assert.deepEqual(p.castaways[0].bio, { occupation: "Friends", two: [{ name: "Erin Moat", photo: "https://x/e.jpg" }, { name: "Javi Tower", photo: null }] });
+  assert.deepEqual(p.castaways[1].bio.two.map((x) => x.name), ["Ali Keep", "Jo Gate"], "named by both and nothing more: that's who they are");
+  assert.deepEqual(p.castaways.map((c) => c.problems.length), [0, 0, 1]);
+  // On any other show a name with an "and" in it is only a name.
+  assert.equal(C.parseCastImport({ castaways: [{ name: "Butter & Grit" }] }, generic).castaways[0].bio, null);
+});

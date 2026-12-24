@@ -37,8 +37,9 @@ export interface SeasonFile {
   /** How it's played and what scores, for a show that isn't a game here yet; null: it plays as the show's other seasons do. */
   rules: { answer: Record<string, unknown>; sources?: string[] } | null;
   scores: { answer: Record<string, unknown> } | null;
-  /** Who's in it (photos by address in the answer, each with the page or the site it's from, `photoFrom`); null: nobody's said yet, and why in `unknown`. `credits`: who the TV listings credit. */
-  cast: { from: "chat" | "listing"; answer: unknown; credits: { names: string[]; photo: string | null }[] } | null;
+  /** Who's in it (photos by address in the answer, each with the page or the site it's from, `photoFrom`); null: nobody's said yet, and why in `unknown`. `credits`: who the TV listings credit.
+   *  `again`: the site has this season's people wrong, and they're to come out for these (26 people for 13 teams of two): only where nobody has used the season. */
+  cast: { from: "chat" | "listing"; answer: unknown; credits: { names: string[]; photo: string | null }[]; again?: boolean } | null;
   episodes: FileEpisode[];
   /** What couldn't be found, said as not known. */
   unknown: string[];
@@ -65,6 +66,7 @@ export function fileProblems(raw: unknown): string[] {
   if (f.scores && !isObj(f.scores.answer)) out.push("scores.answer: what scores");
   if (f.rules && !f.scores) out.push("It says how it's played and not what scores");
   if (f.cast && (f.cast.from === "chat" ? !isObj(f.cast.answer) : !Array.isArray(f.cast.answer))) out.push("cast.answer: who's in it");
+  if (f.cast?.again && f.cast.from !== "chat") out.push("cast.again: only a cast somebody looked up is put in another's place");
   if (f.season.called != null && (typeof f.season.called !== "string" || !f.season.called.trim() || f.season.called.length > 40)) out.push("season.called: what its network calls it, 40 letters or fewer");
   if (!Array.isArray(f.unknown)) out.push("unknown: what couldn't be found (none: [])");
   if (!Array.isArray(f.episodes)) return [...out, "episodes: a list"];
@@ -186,7 +188,7 @@ const photoFrom = (c: { photoUrl?: string; photoFrom?: string }): string => {
   }
 };
 
-type CastRow = { name: string; goesBy?: string; photoUrl?: string; photoFrom?: string; startingGroup?: string; startingRole?: string; properties?: Record<string, unknown>; bio?: Record<string, unknown> };
+type CastRow = { name: string; goesBy?: string; photoUrl?: string; photoFrom?: string; startingGroup?: string; startingRole?: string; properties?: Record<string, unknown>; bio?: Record<string, unknown>; /** A team of two: each of them. */ two?: { name?: string; photoUrl?: string }[] };
 
 /**
  * Two readers' casts as one: the same people, or it can't be (`apart`: who's only in one). Somebody written two ways is one person where nobody
@@ -207,6 +209,12 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
     (p, q) => parts(p).length > 1 && parts(p).at(-1) === parts(q).at(-1) && parts(p)[0].slice(0, 3) === parts(q)[0].slice(0, 3),
   ];
   const pairs = new Map<CastRow, CastRow>();
+  // A team of two is the same team by its two people, however its name puts them ("Erin & Javi", "Javi & Erin").
+  const team = (c: CastRow) => (c.two?.length === 2 ? c.two.map((m) => key(m.name)).sort().join("|") : null);
+  for (const x of xs) {
+    const them = team(x) && ys.filter((y) => team(y) === team(x));
+    if (them && them.length === 1 && xs.filter((z) => team(z) === team(x)).length === 1) pairs.set(x, them[0]);
+  }
   for (const way of ways) {
     const [px, py] = [xs.filter((x) => !pairs.has(x)), ys.filter((y) => ![...pairs.values()].includes(y))];
     for (const x of px) {
@@ -222,7 +230,7 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
     const y = pairs.get(x);
     if (!y) return [];
     const name = parts(y.name).length > parts(x.name).length ? y.name : x.name;
-    if (key(x.name) !== key(y.name)) named.push(`${name} ("${x.name}" and "${y.name}")`);
+    if (key(x.name) !== key(y.name) && !team(x)) named.push(`${name} ("${x.name}" and "${y.name}")`);
     const both = (what: string, p: unknown, q: unknown, none: unknown) => {
       if (key(p) === key(q)) return p ?? none;
       blank.push(`${x.name}: ${what} ("${String(p ?? "")}" and "${String(q ?? "")}")`);
@@ -237,7 +245,8 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
     return [
       {
         ...x,
-        name,
+        name: team(x) ? x.name : name,
+        ...(x.two ? { two: x.two.map((m) => ({ ...m, photoUrl: m.photoUrl || y.two?.find((o) => key(o.name) === key(m.name))?.photoUrl || "" })) } : {}),
         goesBy: String(both("goes by", x.goesBy, y.goesBy, "")),
         photoUrl: x.photoUrl || y.photoUrl || "",
         photoFrom: photoFrom(x.photoUrl ? x : y),

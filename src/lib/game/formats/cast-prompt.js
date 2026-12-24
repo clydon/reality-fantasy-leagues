@@ -27,7 +27,27 @@ function roleChoices(format) {
 
 // The rulebook's cast properties the prompt asks (format.properties), each with a key and a name.
 function propertiesOf(format) {
-  return list(format && format.properties).filter((p) => isObj(p) && text(p.key) && text(p.name));
+  // (A team of two has no one gender.)
+  return list(format && format.properties).filter((p) => isObj(p) && text(p.key) && text(p.name) && !(format.pairs && p.key === 'gender'));
+}
+
+// A show of teams of two (its rulebook's cast.unit "pairs": The Amazing Race) has a row a team: its name as the show bills it, and each of them
+// in `two`. A row that names one person is no team (docs/PLAN-teams-of-two.md: a season came in as 26 people for its 13 teams).
+function twoOf(raw, name, repairs, at) {
+  const asked = list(raw)
+    .filter(isObj)
+    .map((x) => {
+      let photo = text(x.photoUrl) || text(x.photo);
+      if (photo && !/^https?:\/\//i.test(photo)) {
+        repairs.push({ at, message: `Dropped the photo "${photo}" -- it isn't a web address.` });
+        photo = '';
+      }
+      return { name: text(x.name).replace(/\s+/g, ' '), photo: photo || null };
+    })
+    .filter((x) => x.name);
+  if (asked.length === 2 && !sameName(asked[0].name, asked[1].name)) return asked;
+  const halves = name.split(/\s+(?:&|and)\s+/i).filter(Boolean);
+  return halves.length === 2 ? halves.map((n) => ({ name: n, photo: null })) : null;
 }
 
 // A bio's fields, as the show bills them: each field's words for the prompt, and how long it may be.
@@ -122,12 +142,22 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
   const show = text(showName) || text(format && format.name) || 'the show';
   const hasGroups = !!(format && format.hasGroups);
   const roles = roleChoices(format);
+  const pairs = !!(format && format.pairs);
 
-  const row = {
-    name: 'Full name, as the show credits them',
-    goesBy: `What the show itself calls them, ${GOES_BY.ask}. ONLY when it isn't their first name (${GOES_BY.only}). ${GOES_BY.none} ${GOES_BY.strict}`,
-    photoUrl: 'A direct image file URL of their official cast photo for THIS season, from the same page as everyone else\'s. An empty string "" if that page has none -- never a page URL, never a guess.',
-  };
+  const row = pairs
+    ? {
+        name: 'The team by both their names, as the show bills it, with " & " between them, like "Erin & Javi"',
+        two: [
+          { name: 'Full name of one of them, as the show credits them', photoUrl: 'A direct image file URL of that person alone for THIS season, or ""' },
+          { name: 'Full name of the other', photoUrl: 'The same for them, or ""' },
+        ],
+        photoUrl: 'A direct image file URL of the official cast photo of the two together for THIS season, from the same page as every other team\'s. An empty string "" if that page has none -- never a page URL, never a guess.',
+      }
+    : {
+        name: 'Full name, as the show credits them',
+        goesBy: `What the show itself calls them, ${GOES_BY.ask}. ONLY when it isn't their first name (${GOES_BY.only}). ${GOES_BY.none} ${GOES_BY.strict}`,
+        photoUrl: 'A direct image file URL of their official cast photo for THIS season, from the same page as everyone else\'s. An empty string "" if that page has none -- never a page URL, never a guess.',
+      };
   if (hasGroups) row.startingGroup = `Their starting ${group.toLowerCase()} at the very start of the season, exactly as the show names it`;
   if (roles.length) row.startingRole = `Their role at the start of the season: exactly one of ${roles.map((r) => `"${r}"`).join(', ')}`;
   const props = propertiesOf(format);
@@ -144,7 +174,7 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
     );
     if (props.some((p) => p.key === 'gender')) row.properties.genderFrom = '"billed" when the show\'s own billing says their gender, "inferred" when you inferred it';
   }
-  row.bio = Object.fromEntries(BIO.map(([k, words]) => [k, words]));
+  row.bio = Object.fromEntries(BIO.filter(([k]) => !(pairs && k === 'age')).map(([k, words]) => [k, words]));
   const shape = { castaways: [row], sources: ['Every URL you actually read'] };
 
   // Who the TV listings credit in this season (show-art.ts castAnchor): a season named like an older one is still this one.
@@ -162,7 +192,9 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
     '    section), else the show\'s own fan wiki\'s page for the season. Read it, and list exactly the people it credits as',
     '    this season\'s cast: nobody from an earlier season who isn\'t in it, however well known. Check against the official',
     '    cast announcement or the show\'s own site if you like. Name every page you actually read in sources.',
-    '  - One row per person. Use their full name as the show credits them.',
+    pairs
+      ? `  - This show is played by teams of two. One row per ${person.toLowerCase()}, never one per person: both of them in "two", by full name, as the show credits them.`
+      : '  - One row per person. Use their full name as the show credits them.',
     `  - The photos must match: all from ONE page of this season\'s official cast photos (the network\'s or the show\'s`,
     `    "meet the cast" page for ${season}, else the wiki\'s page for it). Never a photo from an earlier season, however`,
     '    familiar the person. photoUrl must be a URL that ends in an image file (.jpg, .png, .webp...) you actually found',
@@ -252,6 +284,11 @@ function parseCastImport(raw, format) {
     if (goesBy) out.goesBy = goesBy;
     out.props = cleanProps(row.properties, props, repairs, at);
     out.bio = cleanBio(row.bio, repairs, at);
+    if (format && format.pairs && name) {
+      const two = twoOf(row.two, name, repairs, at);
+      if (two) out.bio = { ...(out.bio || {}), two };
+      else problems.push('One person, where this show has teams of two');
+    }
 
     out.problems = problems;
     return out;

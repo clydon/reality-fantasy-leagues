@@ -207,7 +207,7 @@ function episodeWordOf(blocks: RulebookBlocks): string | null {
 }
 
 /** The rules a cast is read against: the answer's terms, groups and roles, and the properties its blocks declare. */
-const castFormatOf = (data: FormatData, blocks?: RulebookBlocks | null) => ({ ...formatForRulebook(data, "research"), properties: withGender(castProperties(blocks ?? null)) });
+const castFormatOf = (data: FormatData, blocks?: RulebookBlocks | null) => ({ ...formatForRulebook(data, "research"), properties: withGender(castProperties(blocks ?? null)), pairs: blocks?.cast?.unit === "pairs" });
 
 // ---- the review ----
 

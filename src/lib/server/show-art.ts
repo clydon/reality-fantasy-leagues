@@ -236,7 +236,8 @@ export async function castAnchor(seasonId: string, listingsBase?: string): Promi
  *  credits to tell, six or more). Why, in a sentence, else null. */
 export function notThisSeason(names: string[], credits: Credit[]): string | null {
   if (credits.length < 6 || names.length < 3) return null;
-  const hit = names.filter((n) => matchCredit(n, credits)).length;
+  // A team of two is credited by its people: either of them says it's this season's.
+  const hit = names.filter((n) => [n, ...(n.includes(" & ") ? n.split(" & ") : [])].some((x) => matchCredit(x, credits))).length;
   if (hit * 2 >= names.length) return null;
   const them = credits.slice(0, 3).map((c) => c.names[0]).join(", ");
   return `That isn't this season's cast: only ${hit} of the ${names.length} are in its TV listing (which has ${them} and more).`;
