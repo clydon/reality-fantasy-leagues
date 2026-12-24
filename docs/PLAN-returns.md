@@ -1,7 +1,7 @@
 # Plan: somebody who leaves and comes back
 
 > **Status (2026-12-24):** built on branch `returns`, steps 1 to 4, over looks-live (1fa217899); not released. It waits for the user's look at the story and their yes to the
-> five answers below (built to the picks as written, on the main session's word). What was built, and where it differs from the plan, is under "As built". BACKLOG 778, 912 to 916.
+> five answers below ([the story](https://claude.ai/artifact/GAYJihhVUFRtuJ3iebiH4J), `story-returns.js`; built to the picks as written, on the main session's word). What was built, and where it differs from the plan, is under "As built". BACKLOG 778, 912 to 916.
 
 ## What happens today
 
