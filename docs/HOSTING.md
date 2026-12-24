@@ -54,6 +54,9 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   than making it again. `CARDS_WARM=off` (a setting and a restart) turns the warm-up off; nothing else to set. The warm-up knows it's
   production because the database isn't on the server; if the database ever moves onto the server itself (localhost or a Unix socket),
   set `CARDS_WARM=on`.
+- **Cards between releases** (2026-12-24, not released yet; [PLAN-speed.md](PLAN-speed.md), step 11): what the hourly job, an import, a write or the clock puts out is made again by the server once
+  it's quiet, one card at a time, for people seen in the last 14 days: about 0.5 s of the core a card, never more than a twentieth of it over a night. `CARDS_QUIET=off` (a setting and a restart) turns it off;
+  `CARDS_WARM=off` turns off both. The job's knock is a step of its workflow file, so it starts with the push to master.
 - **Connections kept open** (`src/lib/server/pool.ts`, 2026-12-22, PLAN-speed step 1; not released yet): the server keeps an idle database
   connection 4 minutes instead of 10 seconds (up to 10 of them), with TCP keepalive after 30 quiet seconds. Neon suspends its compute after
   5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
@@ -358,6 +361,7 @@ scales up under load). So what matters is how often something wakes it, not how 
 | Waker | Awake time | CU-hours a month |
 |---|---|---|
 | Hourly GitHub job (when it runs) | ~6 min an hour | ~18 |
+| Stale cards made again in the quiet (2026-12-24, BACKLOG 742; branch `quiet-cards`, not released yet; `src/lib/server/cards-quiet.ts`) | mostly none of its own: its pass comes half a minute after a look, a write or the hourly job's knock, when the database is awake already, and lasts seconds. By itself it wakes it only as a card's own moment comes (a kickoff, an episode's start), twice an hour at most. **The knock is open** (`POST /api/moved`, no key: it says nothing and changes nothing), so it's heeded once in twenty minutes, the first of them counting and the rest not pushing it back: somebody knocking all night keeps the database up about 18 minutes of each hour, 0.8 cents an hour, and stops nothing | ~2 on a sports weekend, ~0 otherwise |
 | Bot research clock, after 2026-10-24 | each episode night's runs, plus a check-in every 6 h | ~3 per show airing |
 | Researched trivia runs (2026-10-26; in the default schedule) | one call a day before each episode (two ChatGPT asks, ~2 min), up to 3 tries | a few minutes per episode, ~0.1 per show airing |
 | Tie-break runs (new design, step 6c; off until switched on in desk › Settings) | one call a day after a dispute, up to 3 tries | a few minutes per disputed episode |

@@ -14,6 +14,9 @@ import { locksByGame, startOptions } from "../start-game";
 import { addGames, addSlate, regularOf, seasonGames, type AddAsk, type SlateAsk } from "./find";
 import { sportsProviders } from "./index";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
+import { ask } from "../ask";
+import { readSeason } from "../new-game";
+import { inRequest, wrote } from "../request-once";
 import { teamOfKey } from "./team-season";
 import { fantasySeasonEnd, regularEnd } from "../air-times";
 import type { SportsEvent } from "./types";
@@ -54,14 +57,14 @@ export function railFor(league: string, count: number, slate: boolean): RailGame
  * Where one of a team's games goes (Round 3, the user's call of 2026-11-18): a season the couch already plays this game on (a team's
  * or a matchup's, whichever side it was started from: the review, B4), else the team's season (made or found, and followed) when it's a
  * regular-season game, that game only. Null: its own matchup's season, as before, with the schedule read here passed on (`games`) so
- * it isn't asked again. Nothing's made or followed for a game the team's season can't hold.
+ * it isn't asked again. Nothing's made or followed for a game the team's season can't hold. `here`: the couch's own, so nothing was written at all.
  */
 async function teamSeasonFor(
   user: SessionUser,
   couchId: string | null,
   ask: AddAsk,
   providers?: SportsProvider[]
-): Promise<{ season: { seasonId: string; name: string; episode: number; game: string | null } | null; games?: SportsEvent[] }> {
+): Promise<{ season: { seasonId: string; name: string; episode: number; game: string | null } | null; games?: SportsEvent[]; here?: true }> {
   if (!ask || typeof ask !== "object" || ask.whole || typeof ask.team !== "string" || typeof ask.league !== "string" || !Array.isArray(ask.games) || ask.games.length !== 1) return { season: null };
   const id = ask.games[0];
   if (couchId) {
@@ -86,7 +89,7 @@ async function teamSeasonFor(
       return team === ask.team ? 0 : team ? 1 : 2;
     };
     const best = rows.sort((a, b) => rank(a) - rank(b) || new Date(b.played).getTime() - new Date(a.played).getTime())[0];
-    if (best) return { season: { seasonId: best.season_id, name: best.season, episode: best.episode, game: best.name ?? null } };
+    if (best) return { season: { seasonId: best.season_id, name: best.season, episode: best.episode, game: best.name ?? null }, here: true };
   }
   const p = (providers ?? sportsProviders())[0];
   if (!p) return { season: null };
@@ -106,12 +109,14 @@ async function teamSeasonFor(
 }
 
 /** Start one of a sport's standard games on some of a team's games, or on a sport's season that's here. */
-export async function startSport(
-  user: SessionUser,
-  couchId: string | null,
-  body: Record<string, unknown>,
-  opts: { providers?: SportsProvider[]; now?: Date; ask?: { spec: Record<string, unknown>; name: string } } = {}
-): Promise<SportStarted> {
+export function startSport(user: SessionUser, couchId: string | null, body: Record<string, unknown>, opts: SportOpts = {}): Promise<SportStarted> {
+  // Its reads of the season shared (request-once.ts `wrote`): the season's found, asked what can start on it, and asked again as the game's made.
+  return inRequest(() => startOne(user, couchId, body, opts));
+}
+
+type SportOpts = { providers?: SportsProvider[]; now?: Date; ask?: { spec: Record<string, unknown>; name: string } };
+
+async function startOne(user: SessionUser, couchId: string | null, body: Record<string, unknown>, opts: SportOpts): Promise<SportStarted> {
   const now = opts.now ?? new Date();
   const game = typeof body.game === "string" ? body.game : "";
   if (!game) throw new HttpError(400, "game: which of the sport's games");
@@ -129,12 +134,14 @@ export async function startSport(
   } else if (isObj(body.slate)) {
     // A league's slate (its season week by week, or day by day): made or found, and followed.
     const added = await addSlate(user.id, { league: body.league, slate: body.slate } as SlateAsk, { providers: opts.providers });
+    wrote("season");
     seasonId = added.seasonId;
     seasonName = added.name;
   } else {
-    const ask = body as unknown as AddAsk;
-    const team = await teamSeasonFor(user, couchId, ask, opts.providers);
-    const added = team.season ?? (await addGames(user.id, ask, { providers: opts.providers, games: team.games }));
+    const asked = body as unknown as AddAsk;
+    const team = await teamSeasonFor(user, couchId, asked, opts.providers);
+    const added = team.season ?? (await addGames(user.id, asked, { providers: opts.providers, games: team.games }));
+    if (!team.here) wrote("season");
     seasonId = added.seasonId;
     seasonName = added.name;
     if (team.season) {
@@ -142,6 +149,10 @@ export async function startSport(
       gameName = team.season.game;
     }
   }
+  // What the game will take from its season, read while what can start on it is worked out (new-game.ts).
+  void readSeason(seasonId);
+  const slate = ask(pool, "SELECT 1 FROM sports_slates WHERE season_id = $1", [seasonId]);
+  slate.catch(() => {}); // awaited below
   const o = await startOptions(user, seasonId, couchId, null, now);
   if (!o.sport) throw new HttpError(409, "That isn't a sport's season");
   // Make a game (docs/PLAN-make-a-game.md step 4): the spec from the maker's choice (make-game.ts makeSpec), never one the sheet
@@ -160,7 +171,7 @@ export async function startSport(
   const listed = o.starts.map((e) => e.number);
   // A part of the game on now (step 1): the game on now, included (startFromSpec's `late`), while its part hasn't begun.
   const onNow = !!make?.part && (teamEpisode !== null ? !listed.includes(teamEpisode) : !listed.length);
-  const { rows: slates } = await pool.query("SELECT 1 FROM sports_slates WHERE season_id = $1", [seasonId]);
+  const { rows: slates } = await slate;
   // BACKLOG 345 (the user, 2026-12-03): a slate's week under way (Thursday's game begun) starts a game whose picks lock game by game
   // (This week's Pick'em) on its games still to come, the ones begun locked and scoring nothing; never the next week instead. Only
   // where no start was asked for.

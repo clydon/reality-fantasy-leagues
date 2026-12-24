@@ -129,7 +129,7 @@ export const CARDS_FORMAT = 38;
  *  A script or test outside a build has none: its cards are "unbuilt". */
 export const ENGINE = process.env.CARDS_ENGINE || "unbuilt";
 
-const SIX_HOURS = 6 * 3600_000;
+export const SIX_HOURS = 6 * 3600_000;
 const DAY = 24 * 3600_000;
 /** How long after its last game a sport's game is at rest (atRest). */
 const REST_AFTER = 2 * DAY;

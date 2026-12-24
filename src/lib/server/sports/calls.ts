@@ -6,10 +6,13 @@ import { scheduleOf } from "@/lib/sports/teams";
 import { startWord } from "@/lib/sports/make-game";
 import type { SessionUser } from "../auth-helpers";
 import { HttpError, pool } from "../db";
+import { eventsOn } from "../start-game";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
+import { statesAt } from "../league-states";
 import { requireCouch } from "../couches";
 import { joinGame } from "../couch-joins";
-import { answerQuestions } from "../answers";
+import { answerOnly } from "../answers";
+import { inRequest } from "../request-once";
 import { takeOut } from "../backstage-members";
 import { deleteLeague } from "../end-game";
 import { partBegunBy } from "../air-times";
@@ -39,7 +42,7 @@ type Opts = { providers?: SportsProvider[]; now?: Date };
 /** The couch's call and rivalry games in a league this season, with every winner pick (public in both). */
 export async function couchPicked(couchId: string, league: string, event: string | null, now: Date): Promise<CallGame[]> {
   const { rows } = await pool.query(
-    `SELECT l.id AS league_id, l.state, ss.id AS season_id, e.event_id, e.episode, e.starts_at
+    `SELECT l.id AS league_id, l.updated_at::text AS hash, ss.id AS season_id, e.event_id, e.episode, e.starts_at
        FROM leagues l ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id
       WHERE l.couch_id = $1 AND l.deleted_at IS NULL AND l.settings->>'archivedAt' IS NULL AND e.league = $2
@@ -48,11 +51,15 @@ export async function couchPicked(couchId: string, league: string, event: string
       ORDER BY l.created_at`,
     [couchId, league, event, now.toISOString()]
   );
+  // Each game's own state once, and only where this server hasn't got it: it came with every one of its season's games in the league (28 games' 564
+  // times over on the user's couch, 14 MB, 2.5 s a look).
+  const states = await statesAt([...new Map(rows.map((r) => [r.league_id as string, { id: r.league_id as string, hash: r.hash as string }])).values()]);
+  const kinds = new Map([...states].map(([id, state]) => [id, pickedKindOfGame(StateLogic.gameOf(state), StateLogic.AnswerLogic.questions(state))] as const));
   const games = new Map<string, CallGame & { episode: number }>();
   for (const r of rows) {
-    const state = r.state as LeagueState;
-    const kind = pickedKindOfGame(StateLogic.gameOf(state), StateLogic.AnswerLogic.questions(state));
-    if (!kind) continue;
+    const state = states.get(r.league_id);
+    const kind = kinds.get(r.league_id);
+    if (!state || !kind) continue;
     const from = StateLogic.startEpisode(state);
     const to = StateLogic.endEpisode(state);
     if ((from != null && r.episode < from) || (to != null && r.episode > to)) continue;
@@ -62,8 +69,14 @@ export async function couchPicked(couchId: string, league: string, event: string
     const at = r.starts_at ? new Date(r.starts_at).toISOString() : null;
     games.set(key, { event: r.event_id, kind, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, at, begun: !!at && Date.parse(at) <= now.getTime(), picks: [], winner: null, teams: null });
   }
-  if (!games.size) return [];
   const list = [...games.values()];
+  await putPicks(list);
+  return list.map((g) => ({ event: g.event, kind: g.kind, leagueId: g.leagueId, seasonId: g.seasonId, at: g.at, begun: g.begun, picks: g.picks, winner: g.winner, teams: g.teams }));
+}
+
+/** Each of these games' winner picks as they stand, put on it in the order they were made. */
+async function putPicks(list: (Pick<CallGame, "leagueId" | "picks"> & { episode: number })[]): Promise<void> {
+  if (!list.length) return;
   const { rows: answers } = await pool.query(
     `SELECT a.league_id, a.answer, m.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
        FROM game_answers a
@@ -75,11 +88,11 @@ export async function couchPicked(couchId: string, league: string, event: string
     [list.map((g) => g.leagueId), list.map((g) => g.episode)]
   );
   const byLeague = new Map(list.map((g) => [g.leagueId, g]));
+  for (const g of list) g.picks = [];
   for (const a of answers) {
     const g = byLeague.get(a.league_id);
     if (g && typeof a.answer === "string" && !g.picks.some((p) => p.userId === a.user_id)) g.picks.push({ userId: a.user_id, name: a.who, side: a.answer });
   }
-  return list.map((g) => ({ event: g.event, kind: g.kind, leagueId: g.leagueId, seasonId: g.seasonId, at: g.at, begun: g.begun, picks: g.picks, winner: g.winner, teams: g.teams }));
 }
 
 /** Each game's two teams (away, home) and its winner once final ("tie" for a tie), from the asked teams' season schedules. */
@@ -131,18 +144,22 @@ export async function couchCalls(viewer: SessionUser, couchId: string, league: s
  * anyone on the couch. The first tap starts the couch's one-game Pick'em on that game, a later one joins it, and anyone changes or
  * takes back theirs until kickoff: no fan's call first, and no call that stands once backed.
  */
-export async function pickCall(user: SessionUser, couchId: string, body: Record<string, unknown>, opts: Opts & { anyone?: boolean } = {}): Promise<CallGame | null> {
+export function pickCall(user: SessionUser, couchId: string, body: Record<string, unknown>, opts: Opts & { anyone?: boolean } = {}): Promise<CallGame | null> {
+  // Its reads shared as a look's are (request-once.ts `wrote`): starting the call's game and answering it ask for the same season.
+  return inRequest(() => call(user, couchId, body, opts));
+}
+
+async function call(user: SessionUser, couchId: string, body: Record<string, unknown>, opts: Opts & { anyone?: boolean }): Promise<CallGame | null> {
   const league = typeof body.league === "string" ? body.league.toLowerCase() : "";
   const event = typeof body.event === "string" ? body.event : "";
   const team = typeof body.team === "string" ? body.team : "";
   if (!LEAGUE.test(league) || !ID.test(event) || !ID.test(team)) throw new HttpError(400, "Say which game: { league, event, team }");
   const side = body.side === null ? null : typeof body.side === "string" && ID.test(body.side) ? body.side : undefined;
   if (side === undefined) throw new HttpError(400, "side: a team's id, or null to take it back");
-  await requireCouch(user, couchId);
   const now = opts.now ?? new Date();
 
   // The game's two teams, and whether you're a fan of either (a follower of it, on this couch).
-  const finals = await finalsOf(league, [team], opts.providers);
+  const [, finals] = await Promise.all([requireCouch(user, couchId), finalsOf(league, [team], opts.providers)]);
   const pair = finals.get(event)?.teams;
   if (!pair) throw new HttpError(404, "That game isn't on their schedule");
   if (side !== null && !pair.includes(side)) throw new HttpError(400, "Pick one of the game's two teams");
@@ -151,6 +168,7 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
 
   const client = await pool.connect();
   let game: CallGame | null = null;
+  let episode: number | undefined;
   try {
     await client.query("SELECT pg_advisory_lock(hashtext($1))", [`call:${couchId}:${event}`]);
     game = (await couchPicked(couchId, league, event, now)).find((g) => g.kind === "call") ?? null;
@@ -159,23 +177,37 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
       if (!fan) throw new HttpError(409, "Nothing to back yet: a fan calls it first");
       const name = anyone ? "Call it" : `${personName(user)}'s call`.slice(0, 60);
       const started = await startSport(user, couchId, { league, team, games: [event], game: "call", name, tell: false, only: true }, opts);
-      const { rows } = await pool.query("SELECT episode, starts_at FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [started.seasonId, event]);
-      const at = rows[0]?.starts_at ? new Date(rows[0].starts_at).toISOString() : null;
+      // (Its season's games are in this request already: the start asked for them.)
+      const { rows } = await eventsOn(started.seasonId);
+      const mine = rows.find((r) => r.event_id === event);
+      episode = mine?.episode as number | undefined;
+      const at = mine?.starts_at ? new Date(mine.starts_at).toISOString() : null;
       game = { event, kind: "call", leagueId: started.leagueId, seasonId: started.seasonId, at, begun: false, picks: [], winner: null, teams: pair };
     }
     if (game.begun) throw new HttpError(409, `It's started: calls closed at ${startWord(league)}`);
     const caller = game.picks[0] ?? null;
     if (!anyone && caller && caller.userId === user.id && game.picks.length > 1 && side !== caller.side) throw new HttpError(409, "It's been backed: your call stands");
     if (!caller && !fan) throw new HttpError(409, "Nothing to back yet: a fan calls it first");
-    const { rows: member } = await pool.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
-    if (!member.length) await joinGame(user, couchId, game.leagueId, {});
+    // (Whoever started it plays in it: `episode` is known only then.)
+    if (episode === undefined) {
+      const { rows: here } = await pool.query(
+        "SELECT (SELECT episode FROM season_events WHERE season_id = $3 AND event_id = $4 LIMIT 1) AS episode, EXISTS (SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2) AS member",
+        [game.leagueId, user.id, game.seasonId, event]
+      );
+      episode = here[0].episode ?? undefined;
+      if (!here[0].member) await joinGame(user, couchId, game.leagueId, {});
+    }
   } finally {
-    await client.query("SELECT pg_advisory_unlock(hashtext($1))", [`call:${couchId}:${event}`]).catch(() => undefined);
-    client.release();
+    // Let go without anybody waiting on it.
+    void client
+      .query("SELECT pg_advisory_unlock(hashtext($1))", [`call:${couchId}:${event}`])
+      .then(() => client.release())
+      .catch((e: Error) => client.release(e));
   }
-  const { rows: ep } = await pool.query("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [game.seasonId, event]);
-  await answerQuestions(user, game.seasonId, game.leagueId, { episode: ep[0]?.episode, answers: { winner: side } }, now);
-  let after = (await couchPicked(couchId, league, event, now)).find((g) => g.kind === "call") ?? null;
+  await answerOnly(user, game.seasonId, game.leagueId, { episode, answers: { winner: side } }, now);
+  // The game with its picks as they are now.
+  let after: CallGame | null = game;
+  if (episode !== undefined) await putPicks([Object.assign(game, { episode })]);
   // A take-back undoes the tap whole (docs/PLAN-sports-polish.md step 0, BACKLOG 279): you're out of the call's game, so it never
   // asks you to fill in its sheet, and a call's game nobody's calling any more is gone (restorable, as any deleted game is).
   if (side === null && after && !after.picks.some((p) => p.userId === user.id)) {
@@ -187,8 +219,8 @@ export async function pickCall(user: SessionUser, couchId: string, body: Record<
     await stepOut(user, game.leagueId, after.picks[0].userId, `${who} took back their call`);
     after = (await couchPicked(couchId, league, event, now)).find((g) => g.kind === "call") ?? null;
   }
-  if (after) after.teams = pair;
-  return after;
+  if (!after) return null;
+  return { event: after.event, kind: after.kind, leagueId: after.leagueId, seasonId: after.seasonId, at: after.at, begun: after.begun, picks: after.picks, winner: after.winner, teams: pair };
 }
 
 /** Out of a call's game, handing it on first when you run it alone (a game always has a Commissioner): the next caller runs it. */

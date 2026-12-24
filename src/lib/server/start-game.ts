@@ -22,7 +22,9 @@ import { couchMembers, requireCouch } from "./couches";
 import { pool, HttpError } from "./db";
 import { followLeagueProgress } from "./follows";
 import { refused } from "./game-writes";
+import { ask } from "./ask";
 import { EVERYTHING, seenThrough } from "./guard";
+import { once } from "./request-once";
 import { queueSeasonBingo } from "./desk-research";
 import { linkProblem } from "./league-groups";
 import { leagueStates } from "./league-states";
@@ -266,7 +268,8 @@ const ON_AIR_MS = 6 * 3600 * 1000;
  * still to start), or null. Games called off don't count (air-times.ts PLAYED).
  */
 async function underwayOf(seasonId: string, number: number, now: Date): Promise<StartOptions["underway"]> {
-  const { rows } = await pool.query(
+  const { rows } = await ask(
+    pool,
     `SELECT count(*)::int AS games, count(*) FILTER (WHERE e.starts_at > $3)::int AS to_come, max(e.starts_at) AS last
        FROM season_events e WHERE e.season_id = $1 AND e.episode = $2 AND e.starts_at IS NOT NULL AND ${PLAYED}`,
     [seasonId, number, now]
@@ -305,8 +308,7 @@ export function startFrom(schedule: SeasonSchedule | undefined, now: Date): numb
  * titledFor and stepEpisodes keep them): a sport's, or a linked game's ("Game 6: Rays at Brewers", the matchup). A reality
  * show's titles are quotes from the episode.
  */
-async function spanEpisodes(seasonId: string, schedule: SeasonSchedule | undefined, sport: boolean): Promise<SpanEpisode[]> {
-  const { rows } = await pool.query("SELECT episode, teams FROM season_events WHERE season_id = $1", [seasonId]);
+function spanEpisodes(rows: { episode: number; teams: unknown }[], schedule: SeasonSchedule | undefined, sport: boolean): SpanEpisode[] {
   // An episode's game's teams; an episode of several games (a league's slate: L8) is no one game's.
   const teams = new Map<number, SpanEpisode["teams"]>();
   for (const r of rows) teams.set(r.episode as number, teams.has(r.episode as number) ? null : ((r.teams as SpanEpisode["teams"]) ?? null));
@@ -315,6 +317,9 @@ async function spanEpisodes(seasonId: string, schedule: SeasonSchedule | undefin
     return { number: e.number, title: sport || linked ? (e.title ?? null) : null, teams: linked };
   });
 }
+
+/** A season's linked games, once a request: each one's episode, its id, its teams and its start. */
+export const eventsOn = (seasonId: string) => ask(pool, "SELECT episode, event_id, teams, starts_at FROM season_events WHERE season_id = $1", [seasonId]);
 
 /** The couch's games on a season (not deleted), in its order. */
 export const couchGamesOn = (user: SessionUser, couchId: string, seasonId: string) => games(user.id, { couchIds: [couchId], seasonId });
@@ -330,6 +335,38 @@ export async function watchersOf(user: SessionUser, people: { userId: string; na
       : []
   );
   return others.filter((p) => players.has(p.userId) || follows.some((f) => f.userId === p.userId && f.seasonId === seasonId && f.following && !f.private));
+}
+
+/**
+ * What startOptions reads of a season and the couch there before it works anything out, asked side by side (2026-12-24: one after another they were
+ * thirteen trips to the database, twice over for a start). Shared by everyone in the request who asks: read only.
+ */
+async function factsOf(user: SessionUser, seasonId: string, couchId: string | null, now: Date) {
+  const headers = seasonHeaders([seasonId]);
+  const sport = pool.query("SELECT s.sports_league FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.kind = 'sport'", [seasonId]);
+  const members = couchMembers(couchId ? [couchId] : []).then((m) => (couchId ? (m.get(couchId) ?? []) : []));
+  const games = couchId ? couchGamesOn(user, couchId, seasonId) : Promise.resolve([] as Game[]);
+  const rest = Promise.all([
+    seasonSchedules([seasonId], now),
+    couchId ? pool.query("SELECT name FROM couches WHERE id = $1", [couchId]) : Promise.resolve({ rows: [] as { name: string }[] }),
+    regularEnd(pool, seasonId),
+    members,
+    games,
+    seasonBlocks(seasonId),
+    games.then((here) => copyOf(here.map((g) => g.leagueId))),
+    Promise.all([members, games]).then(([people, here]) => watchersOf(user, people, seasonId, here)),
+    eventsOn(seasonId),
+    seenThrough(user.id, seasonId),
+  ]);
+  rest.catch(() => {}); // awaited below, once there's a season to say it of
+  const { rows: leagueRows } = await sport;
+  if (!couchId && !leagueRows.length) throw new HttpError(400, "couch required");
+  const h = (await headers).get(seasonId);
+  if (!h) throw new HttpError(404, "Season not found");
+  const [schedules, { rows: couchRows }, reg, people, here, season, copy, watching, { rows: events }, seen] = await rest;
+  // "espn:football/nfl": the provider's league path after its id.
+  const sportLeague = typeof leagueRows[0]?.sports_league === "string" ? (leagueRows[0].sports_league as string).replace(/^[a-z]+:/, "") : null;
+  return { h, schedule: schedules.get(seasonId), couchName: (couchRows[0]?.name as string | undefined) ?? null, sportLeague, reg, people, here, season, copy, watching, events: events as { episode: number; teams: unknown }[], seen };
 }
 
 /**
@@ -354,27 +391,11 @@ export async function startOptions(
     const role = await requireCouch(user, couchId);
     if (role === "viewer") throw new HttpError(403, "Join the couch to start a game on it");
   }
-  const [headers, schedules, members, { rows: couchRows }, { rows: leagueRows }] = await Promise.all([
-    seasonHeaders([seasonId]),
-    seasonSchedules([seasonId], now),
-    couchMembers(couchId ? [couchId] : []),
-    couchId ? pool.query("SELECT name FROM couches WHERE id = $1", [couchId]) : Promise.resolve({ rows: [] as { name: string }[] }),
-    pool.query("SELECT s.sports_league FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1 AND s.kind = 'sport'", [seasonId]),
-  ]);
-  if (!couchId && !leagueRows.length) throw new HttpError(400, "couch required");
-  // "espn:football/nfl": the provider's league path after its id.
-  const sportLeague = typeof leagueRows[0]?.sports_league === "string" ? (leagueRows[0].sports_league as string).replace(/^[a-z]+:/, "") : null;
+  // Once a request: a start asks what can start, then checks the start itself.
+  const { h, schedule, couchName, sportLeague, reg, people, here, season, copy, watching, events, seen } = await once(`start-facts:${user.id}:${seasonId}:${couchId}`, () => factsOf(user, seasonId, couchId, now));
   // Step 2.7: a sport's season that goes on into its playoffs (a full slate, a team's season): where its regular season ends, for the
   // sheet's How long (the regular season, the default, or through the final).
-  const reg = sportLeague ? await regularEnd(pool, seasonId) : null;
   const sportPlayoffs: SportPlayoffs | null = reg && sportLeague ? { ...reg, final: finalName(sportLeague) } : null;
-  const h = headers.get(seasonId);
-  if (!h) throw new HttpError(404, "Season not found");
-  const schedule = schedules.get(seasonId);
-  const people = couchId ? (members.get(couchId) ?? []) : [];
-  const here = couchId ? await couchGamesOn(user, couchId, seasonId) : [];
-
-  const season = await seasonBlocks(seasonId);
   const { blocks: book, compiled } = season;
   // One word for an episode: the show's (episode_term), in every line the rulebook words too.
   const words = showWords(h.show.terms);
@@ -387,7 +408,6 @@ export async function startOptions(
   const choices: StartChoice[] = fits.map((g) => ({ ...g, line: gameLine(g.key, blocks) ?? "", have: have(g.key), bots: BOT_GAMES.has(g.key) }));
   // A Prediction Sheet (step A4 part 2): questions from the show's moments, by the rules its games here play by. Not a sport's
   // (its settles are the sports branch's) nor a talk show's (whose moments are the couch's word).
-  const copy = await copyOf(here.map((g) => g.leagueId));
   const kind = (blocks.kind ?? h.show.kind) as RulebookKind;
   // A sport's season: its rulebook's kind, or its show's sports league (a league's slate's rulebook can carry a show's kind: step 2.6
   // found the sheet recommending own pace for the NFL's season).
@@ -405,7 +425,7 @@ export async function startOptions(
     bots: false,
   });
 
-  const watchers = (await watchersOf(user, people, seasonId, here)).map((p) => p.name);
+  const watchers = watching.map((p) => p.name);
 
   const next = startFrom(schedule, now);
   const eps = schedule?.episodes ?? [];
@@ -415,7 +435,7 @@ export async function startOptions(
   const underway = started && sportLeague ? await underwayOf(seasonId, started.number, now) : null;
   // Include it: the episode on now, or the week under way (the same episode: the latest begun).
   const lateAt = onAir ?? underway;
-  const spanEps = await spanEpisodes(seasonId, schedule, (blocks.kind ?? h.show.kind) === "sport");
+  const spanEps = spanEpisodes(events, schedule, (blocks.kind ?? h.show.kind) === "sport");
   const airAt = new Map(eps.map((e) => [e.number, e.airAt ?? null]));
   const starts = spanEps.filter((e) => e.number >= next).map((e) => ({ number: e.number, title: e.title, airAt: airAt.get(e.number) ?? null }));
   const later = !late && typeof start === "number" && starts.some((e) => e.number === start) ? start : null;
@@ -424,7 +444,6 @@ export async function startOptions(
   // top; the only kind of start on a finished season, and a start on one you're behind on. Everyone in it plays one episode
   // at a time, whenever they watch.
   const aired = Math.max(latestAired(schedule, now), over ? eps.length : 0);
-  const seen = await seenThrough(user.id, seasonId);
   const mark = Math.min(seen === EVERYTHING ? aired : seen, aired);
   // A team sport at its own pace (docs/PLAN-sports-ready.md step 2.6): a seat is never more than one game behind, so its game starts
   // with the game to come or the one just played (the latest begun: where you are, when you're behind it), never as a catch-up
@@ -538,7 +557,7 @@ export async function startOptions(
     runs: ownPace
       ? { choices: ["own"], recommended: "own", exclusive: "own", alone: "own" }
       : { choices: ["own", "live", "strict"], recommended: sporting ? "live" : "own", exclusive: "live", alone: sporting ? "own" : null },
-    couch: { id: couchId, name: couchId ? (couchRows[0]?.name ?? "Your couch") : "Just you", members: people.length },
+    couch: { id: couchId, name: couchId ? (couchName ?? "Your couch") : "Just you", members: people.length },
     again,
   };
 }
@@ -902,7 +921,7 @@ export async function runItBack(
       const schedule = schedules.get(f.seasonId);
       const from = startFrom(schedule, now);
       // nextSpan reads the linked games' teams, never a title.
-      const to = nextSpan(await spanEpisodes(f.seasonId, schedule, false), from, f.span!);
+      const to = nextSpan(spanEpisodes((await eventsOn(f.seasonId)).rows, schedule, false), from, f.span!);
       if (to === null) continue;
       const w = showWords({ episode: season.episode_term });
       out.push({ leagueId: f.leagueId, seasonId: f.seasonId, label: `${plain(season.name)}${seasonTail({ seasonNumber: season.season_number, seasonCalled: season.called })} · ${spanName(from, to, { singular: w.episode.toLowerCase(), plural: w.episodes.toLowerCase() })}` });

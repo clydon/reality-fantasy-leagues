@@ -1,4 +1,4 @@
-import type { PoolClient } from "pg";
+import type { PoolClient, QueryResult } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { syncLeagueFormat } from "@db/show-formats.js";
@@ -7,8 +7,9 @@ import { syncLeagueRulebook } from "@db/rulebooks.js";
 import { syncLeagueGame } from "@db/game-specs.js";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { genJoinCode, slugify } from "./league-codes";
+import { once } from "./request-once";
 import { approvedCastFor, applyCastToState, approveSportCast } from "./season-cast";
-import { syncLeagueDecisions } from "./season-decisions";
+import { seasonCastRefs, syncLeagueDecisions } from "./season-decisions";
 
 // Making a game in the new design (docs/PLAN-new-design.md step 9 part 3's solo games, step 10 part 2b's Start a game): an
 // ordinary league, set up as classic's create wizard sets one up (show, type, season, the season's rule changes, its
@@ -34,9 +35,61 @@ export interface MakeOpts {
   rulebookId?: string | null;
   /** Run on the empty state first: its players, added before the results arrive, so nobody's a late joiner. */
   before?: (s: LeagueState) => void;
+  /** Its season's part, read already (readSeason). */
+  read?: SeasonRead | null;
   /** Run once the cast and results are in, inside the same transaction. */
   after: (s: LeagueState, client: PoolClient, leagueId: string) => void | Promise<void>;
 }
+
+/** What a new game takes from its season (its rules, their changes, its cast), read before the game is made: each statement and what it answered. */
+export interface SeasonRead {
+  row: SeasonRef | null;
+  said: Map<string, QueryResult>;
+}
+
+const asked = (sql: string, params: unknown[] = []) => `${sql}|${JSON.stringify(params)}`;
+/** No game's id: a season's rules read as a game with none of its own would. */
+const NO_GAME = "00000000-0000-0000-0000-000000000000";
+
+/**
+ * A season's part of a new game, read side by side on the pool while whoever's starting it is still being checked, so the game's own lock takes a few trips
+ * and not a dozen more one after another (2026-12-24). The same functions makeLeague calls, on settings nobody keeps, their reads noted; one that has
+ * something to write (a season's first rulebook) stops there, and the game does it as it's made: with nothing noted, everything's asked then. Once a
+ * request: whoever knows the season first sets it going.
+ */
+export function readSeason(seasonId: string): Promise<SeasonRead> {
+  const reading = once(`season-read:${seasonId}`, () => readAhead(seasonId), true);
+  reading.catch(() => {}); // whoever makes the game waits for it, and hears
+  return reading;
+}
+
+async function readAhead(seasonId: string): Promise<SeasonRead> {
+  const said = new Map<string, QueryResult>();
+  const { rows } = await pool.query("SELECT ss.season_number, s.slug FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+  if (!rows[0]) return { row: null, said };
+  const row: SeasonRef = { id: seasonId, number: rows[0].season_number as number, slug: rows[0].slug as string };
+  const db = {
+    query: async (sql: string, params?: unknown[]) => {
+      if (!/^\s*SELECT\b/i.test(sql)) throw new Error("only reads");
+      const r = await pool.query(sql, params);
+      said.set(asked(sql, params), r);
+      return r;
+    },
+  } as unknown as PoolClient;
+  const settings = () => ({ showId: row.slug, wikiSeason: row.number }) as unknown as LeagueState["settings"];
+  await Promise.allSettled([
+    syncLeagueFormat(db, settings(), row.slug),
+    syncLeagueChanges(db, settings(), { adoptAll: true }),
+    syncLeagueRulebook(db, NO_GAME, settings()),
+    approvedCastFor(db, row.slug, row.number),
+    seasonCastRefs(db, seasonId),
+  ]);
+  return { row, said };
+}
+
+/** `client`, but for what `read` has already asked of the season. */
+const withRead = (client: PoolClient, read: SeasonRead | null) =>
+  !read ? client : ({ query: async (sql: string, params?: unknown[]) => read.said.get(asked(sql, params)) ?? client.query(sql, params) } as unknown as PoolClient);
 
 /** The solo game of this kind already made (the season's pool, or your practice couch there), or null. */
 export async function existingSolo(solo: "public" | "practice", seasonId: string, createdBy: string | null): Promise<string | null> {
@@ -69,18 +122,20 @@ export async function makeLeague(row: SeasonRef, opts: MakeOpts): Promise<string
   if (!id) throw new HttpError(500, "Couldn't make the game, try again");
   const leagueId = id;
   await withLeagueLock(leagueId, async (s, client) => {
+    const season = withRead(client, opts.read ?? null);
     StateLogic.updateSettings(s, "showId", row.slug);
-    await syncLeagueFormat(client, s.settings, row.slug);
+    await syncLeagueFormat(season, s.settings, row.slug);
     StateLogic.updateSettings(s, "leagueTypeId", opts.type);
     StateLogic.updateSettings(s, "revealedThroughEpisode", null);
     StateLogic.updateSettings(s, "wikiSeason", row.number);
-    await syncLeagueChanges(client, s.settings, { adoptAll: true });
-    await syncLeagueRulebook(client, leagueId, s.settings);
+    await syncLeagueChanges(season, s.settings, { adoptAll: true });
+    await syncLeagueRulebook(season, leagueId, s.settings);
     // A sport's people, filled before they were approved as they're filled (BACKLOG 220), approved now so the game takes them.
-    await approveSportCast(client, row.id);
-    const approved = await approvedCastFor(client, row.slug, row.number);
+    // (Its cast is read again where that approved it just now.)
+    const approvedNow = await approveSportCast(client, row.id);
+    const approved = await approvedCastFor(approvedNow ? client : season, row.slug, row.number);
     if (approved) applyCastToState(s, approved.cast, approved.tribesFromEpisode);
-    await syncLeagueDecisions(client, leagueId, s);
+    await syncLeagueDecisions(season, leagueId, s);
     await opts.after(s, client, leagueId);
     StateLogic.updateSettings(s, "setupComplete", true);
     // Made while the game-specs flag is on: it carries its spec from the start (db/game-specs.js).

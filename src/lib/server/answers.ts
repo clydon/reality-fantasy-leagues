@@ -62,6 +62,7 @@ import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { fewPicked } from "@/lib/sports/big-days";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
+import { inRequest, wrote } from "./request-once";
 import { someNamed } from "@/lib/game/people-named";
 import { startWord } from "@/lib/sports/make-game";
 
@@ -1095,7 +1096,17 @@ async function episodeWord(seasonId: string): Promise<string> {
 }
 
 /** Answer, change or take back your answers before each question locks. */
-export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+export function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
+  // Its reads shared, up to the answer being written (request-once.ts `wrote`).
+  return inRequest(async () => readQuestions((await answerAt(user, seasonId, leagueId, body, now))!, undefined, sports));
+}
+
+/** The same, for whoever says it their own way (a call: sports/calls.ts): the answers written, and nothing read back. */
+export const answerOnly = (user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date()): Promise<void> =>
+  inRequest(async () => void (await answerAt(user, seasonId, leagueId, body, now, false)));
+
+/** The answers written, and the game's questions read again with them (`back`). */
+async function answerAt(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now: Date, back = true): Promise<Awaited<ReturnType<typeof readOf>> | null> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
   // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
@@ -1298,9 +1309,11 @@ export async function answerQuestions(user: SessionUser, seasonId: string, leagu
       client.release();
     }
   }
+  wrote("game");
   // Read again with what was written: the state's, or the answers (an answer to an open question settles nothing, so the walk the
   // league carries still holds).
-  return readQuestions(stateWrites.length ? await readOf(user, seasonId, leagueId, now) : rows.length ? await readFrom({ ...h, answers: undefined }, seasonId, now, undefined, user.id) : r, undefined, sports);
+  if (!back) return null;
+  return stateWrites.length ? readOf(user, seasonId, leagueId, now) : rows.length ? readFrom({ ...h, answers: undefined }, seasonId, now, undefined, user.id) : r;
 }
 
 /**
