@@ -81,7 +81,7 @@ export function QuietAhead() {
     let coming = false;
     const t = setInterval(() => {
       if (coming) return;
-      const part = sparing() ? undefined : partsFrom(firstOn(pathname)).find((p) => !p.here() && !asked.has(p.name));
+      const part = sparing() ? undefined : partsFrom(firstOn(pathname)).find((p) => !p.here() && !asked.has(p.key));
       const pages = sparing() ? [] : KINDS.filter((k) => !k.known);
       if (!pages.length && !part) return clearInterval(t);
       if (qc.isFetching() || document.visibilityState === "hidden" || document.readyState !== "complete") return void busy();
@@ -91,7 +91,7 @@ export function QuietAhead() {
         fetchPage(router, href);
         soon();
       } else if (part) {
-        asked.add(part.name);
+        asked.add(part.key);
         coming = true;
         void part.bring().then(() => ((coming = false), soon()));
       }

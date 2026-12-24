@@ -21,7 +21,8 @@ interface State<P> {
   failed: boolean;
 }
 export interface Part {
-  name: string;
+  /** (Not `name`: a component is a function, and has one it can't be given.) */
+  key: string;
   /** Fetches it, unless it's here or on its way: when it is (or isn't, once that's known). */
   bring: () => Promise<void>;
   here: () => boolean;
@@ -29,7 +30,7 @@ export interface Part {
 
 const parts = new Map<string, Part>();
 /** The parts this page has the openers of, those named first, then the rest. */
-export const partsFrom = (first: readonly string[]): Part[] => [...parts.values()].sort((a, b) => place(first, a.name) - place(first, b.name));
+export const partsFrom = (first: readonly string[]): Part[] => [...parts.values()].sort((a, b) => place(first, a.key) - place(first, b.key));
 const place = (first: readonly string[], name: string) => (first.includes(name) ? first.indexOf(name) : first.length);
 
 /** A part of the app as a component: itself once it's here, `Waiting` till then. Drawn only when it's open: drawing it asks for it. */
@@ -63,7 +64,7 @@ export function later<P extends object>(name: string, load: () => Promise<Compon
     useEffect(() => void bring(), []);
     return C ? <C {...p} /> : <Waiting {...p} wait={{ failed, again: () => void bring() }} />;
   }
-  const part: Part = { name, bring, here: () => !!state.C };
+  const part: Part = { key: name, bring, here: () => !!state.C };
   parts.set(name, part);
   return Object.assign(Later, part, { displayName: `Later(${name})` });
 }
