@@ -179,7 +179,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
         <Rows flat data="show">
           <ValueRow data="notify" mark={<BellMark off={silent} />} title="Notifications" value={bellValue} onClick={() => (close(), setBell(true))} />
           {watched && (
-            <ValueRow data="watched" icon={ListChecks} title="Watched" value={watched} onClick={() => (close(), openWhere(show, undefined, true))} />
+            <ValueRow data="watched" icon={ListChecks} title="Watched" value={watched} onClick={() => (close(), openWhere(show))} />
           )}
           <ValueRow
             data="results"

@@ -66,6 +66,18 @@ test("the bell: the finale names its winner, a boot goes home, a finalist never 
   assert.equal(exitLine(t, episode(t, EPISODES)), "Castaway 16 and Castaway 17 made the final");
 });
 
+test("the bell: two who share it are both named", () => {
+  const s = season(["Voted Out", "Lost Final Tribal (Jury Vote)", "Sole Survivor", "Sole Survivor"]);
+  assert.equal(exitLine(s, episode(s, EPISODES)), "Castaway 16 and Castaway 17 won");
+  const out = outsOf(s, episode(s, EPISODES));
+  assert.deepEqual(out.filter((c) => exitTag(c).word === "Won").map((c) => c.name), ["Castaway 16", "Castaway 17"]);
+  assert.deepEqual(exitTag(out.find((c) => c.name === "Castaway 15")), { word: "3rd", tone: "final" });
+});
+
+test("nobody wins a season that just ends: its people finished it, never knocked out or placed", () => {
+  assert.deepEqual(exitTag({ knocked: false, place: null, finish: "end" }), { word: "Finished", tone: "final" });
+});
+
 test("nobody left: Nobody went home", () => {
   const s = season();
   assert.equal(exitLine(s, { ...episode(s, 3), events: [] }), "Nobody went home");

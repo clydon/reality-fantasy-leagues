@@ -137,11 +137,6 @@
       "count": 1
     }
   },
-  "src/new/couch/where-sheet.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
   "src/new/desk/act.tsx": {
     "design-system/waited-write": {
       "count": 2
@@ -543,7 +538,7 @@
   },
   "src/new/show/cast.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 5
+      "count": 4
     }
   },
   "src/new/show/chapters.tsx": {
@@ -646,9 +641,6 @@
     }
   },
   "src/new/show/getting-ready.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 5
-    },
     "design-system/waited-write": {
       "count": 2
     }
@@ -769,9 +761,6 @@
     }
   },
   "src/new/show/recaps.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
     "design-system/waited-write": {
       "count": 2
     }
@@ -896,14 +885,9 @@
       "count": 1
     }
   },
-  "src/new/show/strip.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    }
-  },
   "src/new/show/tonight.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 9
+      "count": 8
     }
   },
   "src/new/show/trivia.tsx": {
@@ -937,7 +921,7 @@
   },
   "src/new/show/whats-on.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 2
+      "count": 1
     },
     "design-system/waited-write": {
       "count": 1
@@ -1278,12 +1262,12 @@
   },
   "src/new/watching/sheets.tsx": {
     "design-system/waited-write": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/watching/where.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 3
     }
   },
   "src/new/welcome/account.tsx": {

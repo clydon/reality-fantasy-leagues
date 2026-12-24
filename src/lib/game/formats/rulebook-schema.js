@@ -5,14 +5,14 @@
 // compiler turns those into the engine's FormatData.
 //
 //   { schema: 1, kind, start?, show?, tagline?, premise?, parts?, derivedFrom?,
-//     cast:     { unit, singular, plural, usualSize?, groups: null | { type, singular, change },
+//     cast:     { unit, singular, plural, usualSize?, groups: null | { type, singular, change }, partner?: { singular },
 //                 properties?: [{ key, name, plural?, values: [..] | null, changes, main?, of? }] },
 //               (properties: what else the show itself sorts its people by, in its own words: Below Deck's department
 //               and job, The Challenge's veterans and rookies. docs/PLAN-cast-properties.md; the season's cast records
 //               each person's values, season_cast.props)
-//     season:   { phases: [{ id, name, starts: { type, n? }, changes: [], summary? }], finale?: { decidedBy, finalists?, summary? } },
-//     segments: [{ id, name, summary?, decidedBy, voters?, pickers?, takesPart?, decides?, onTheLine?, often, phase?, momentsOff?,
-//                  groupWin?, places?, skippedBy?, picks?, picked?, replaced?, oneMember?, pickedBy? }],
+//     season:   { phases: [{ id, name, starts: { type, n? }, changes: [], groups?, summary? }], finale?: { decidedBy, finalists?, summary? } },
+//     segments: [{ id, name, summary?, decidedBy, voters?, pickers?, takesPart?, decides?, onTheLine?, often, phase?, from?, until?, momentsOff?,
+//                  groupWin?, places?, skippedBy?, picks?, picked?, replaced?, oneMember?, pickedBy?, cuts? }],
 //     waysOut:  [{ id, name, means, cause?: { segment } | ownChoice | medical | removed | story, winnerToo? }],
 //     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?) }],
 //     customMoments: [{ id, label, short?, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
@@ -44,6 +44,17 @@
 // replaced (replaced: the Veto meeting), one member of each team doing a segment (oneMember: the Roadblock), whom an
 // advantage was played on (onWhom: a U-Turn), which of a talk show's cast a moment was about (who: 'optional'), and whose
 // winner picks (pickedBy: the Head of Household nominates; the Veto's winner holds the Veto meeting).
+//
+// And a season that changes shape as it goes (docs/design-round/every-show.md; The Challenge's: teams, then pairs, then each on their own,
+// then a final over days), each optional too:
+//   season.phases[].groups   what they're in from that phase on, asked as cast.groups is: null for nobody in one (each on their own), another
+//                            kind of group ({ type: 'couples', singular: 'pair', change }), or left out: as they were
+//   segments[].takesPart     'drawn': teams made for that one alone and gone after it, so whoever was in the winning one won it
+//   segments[].from, .until  the phase a part begins with, and the one it's over by, where it runs through several (one phase is `often`)
+//   segments[].cuts          how many it sends home at once (the last two in on the final's first day)
+//   segments[].places        with the full order: 'place' asks everybody's, which is recorded and scores nothing of its own
+//   cast.partner             the one who's with each of them and isn't playing for themselves (a dancer's pro), by what the show calls them;
+//                            who it is, is that person's own (season_cast.bio.partner)
 //
 // Every answer with fixed choices is an OPT list here, each option [value, label, help]: the editor shows
 // the label and help, the research prompt lists the values with the same help, and blocksProblems accepts
@@ -152,6 +163,7 @@ const OPT = {
     ['groups', 'Groups', ''],
     ['groupsThenEach', 'Groups, then each person', 'In groups at first, on their own after a phase like the merge.'],
     ['atRisk', 'Only those at risk', ''],
+    ['drawn', 'Teams drawn for it', 'Made for this one alone and gone after it. Everyone in the winning team won it.'],
   ],
   decides: [
     ['winner', 'Who wins', ''],
@@ -179,7 +191,7 @@ const OPT = {
     ['own', 'A moment of its own', "Winning as a group scores apart from winning alone."],
     ['won', 'Counts as winning it', 'Everyone in the winning group won it: one moment, alone or as a group.'],
   ],
-  // How 2nd and 3rd are known, for a segment that decides the top three.
+  // How 2nd and 3rd are known, for a segment that decides the top three; with the full order, whether everybody's place is asked.
   places: [
     ['each', 'One question each', 'Came 2nd? Came 3rd? Each asked yes or no.'],
     ['place', 'Their finishing place', 'One number for each person, 2 for the runner-up and 3 for third, only when a source gives the order.'],
@@ -358,8 +370,12 @@ const QUESTIONS = {
     properties: 'What else does the show sort them by?', propertyName: "What's it called?", propertyValues: 'What can it be?',
     propertyFree: "Anything, in the show's words (a job title)", propertyChanges: 'Does it change during the season?',
     propertyMain: 'Shown under their name', propertyOf: 'It sits inside',
+    partner: "Is someone with each of them who isn't playing for themselves?", partnerSingular: 'What are they called?',
   },
-  phase: { name: "What's it called?", starts: 'When does it start?', episode: 'Which episode?', remaining: 'How many are left?', changes: 'What changes?', summary: 'In a sentence' },
+  phase: {
+    name: "What's it called?", starts: 'When does it start?', episode: 'Which episode?', remaining: 'How many are left?', changes: 'What changes?', summary: 'In a sentence',
+    groups: 'What are they in from then?', groupSingular: 'One is called',
+  },
   finale: { decidedBy: 'How is it decided?', finalists: 'How many reach it?', summary: 'In a sentence' },
   segment: {
     name: "What's it called?", summary: 'In a sentence', decidedBy: 'Who decides it?', voters: 'Who votes?', pickers: 'Who picks?',
@@ -367,7 +383,7 @@ const QUESTIONS = {
     moments: 'What it scores', addMoment: 'Add a moment to it',
     groupWin: 'When a group wins it', places: 'How are 2nd and 3rd known?', skippedBy: 'Does a winning group skip it?',
     picks: 'How many does it pick?', picked: 'Being picked means', replaced: "Is whoever's saved replaced?", oneMember: 'Does one member of each team do it?',
-    pickedBy: 'Whose winner picks?',
+    pickedBy: 'Whose winner picks?', from: 'Which phase does it start with?', until: 'Which phase is it over by?', cuts: 'How many does it send home?',
   },
   wayOut: { name: "What's it called?", means: 'What does it mean?', cause: 'What causes it?', points: 'Suggested points', winnerToo: 'Does the winner get it too?' },
   twist: {
@@ -401,9 +417,14 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '');
 const list = (v) => (Array.isArray(v) ? v : []);
 const kindOf = (blocks) => (KINDS[blocks && blocks.kind] ? blocks.kind : 'competition');
 
+/** The kinds of groups a season has, in the order it has them: what they start in, then each phase's of its own ({ type, singular, change }). */
+function groupKinds(blocks) {
+  const b = blocks || {};
+  return [b.cast && b.cast.groups, ...list(b.season && b.season.phases).map((p) => p && p.groups)].filter(isObj);
+}
 /** Whether groups take part in segment `s` and it's decided by a result: it builds a group's win ("Tribe won the Immunity challenge"). */
 function hasGroupWin(s, blocks) {
-  return !!(blocks && blocks.cast && blocks.cast.groups) && !!s && ['result', 'judges', 'headToHead'].includes(s.decidedBy) && ['groups', 'groupsThenEach'].includes(s.takesPart);
+  return groupKinds(blocks).length > 0 && !!s && ['result', 'judges', 'headToHead'].includes(s.decidedBy) && ['groups', 'groupsThenEach'].includes(s.takesPart);
 }
 /** Whether segment `s` has a winner: it builds "Won the <segment>". */
 function winsOf(s) {
@@ -418,9 +439,12 @@ function pluralOf(word) {
   return `${w}s`;
 }
 
-/** What one part of the season is called: { singular, plural } ("episode", or a sport's "race"). */
+/**
+ * What one part of the season is called: { singular, plural } ("episode", or a sport's "race"). Only a sport is watched by something else: any other
+ * show is watched an episode at a time, whatever goes on in one (The Amazing Race's leg, which its rundown's heading still says: "Each leg").
+ */
 function partWord(blocks) {
-  const p = blocks && blocks.parts;
+  const p = blocks && kindOf(blocks) === 'sport' ? blocks.parts : null;
   const [s, pl] = KINDS[kindOf(blocks)].part;
   return { singular: (p && isText(p.singular) && p.singular.trim().toLowerCase()) || s, plural: (p && isText(p.plural) && p.plural.trim().toLowerCase()) || pl };
 }
@@ -438,11 +462,13 @@ function blockLabel(blocks, block) {
 function optionsFor(key, blocks) {
   const segs = list(blocks && blocks.segments);
   const phases = list(blocks && blocks.season && blocks.season.phases);
+  // Where a part that runs through several phases begins, and the one it's over by: never the season's first, which everything begins with.
+  if (key === 'from' || key === 'until') return phases.slice(1).map((p) => [p.id, p.name, '']);
   if (key === 'phase') return [...phases.map((p) => [p.id, p.name, '']), ['finale', 'The finale', '']];
   if (key === 'cause') return [...segs.filter((s) => s.decidedBy !== 'nobody').map((s) => [s.id, s.name, '']), ...OPT.cause];
   if (key === 'wonAt') return segs.filter((s) => s.decidedBy !== 'nobody').map((s) => [s.id, s.name, '']);
   if (key === 'skippedBy') {
-    const group = (blocks && blocks.cast && blocks.cast.groups && blocks.cast.groups.singular) || 'group';
+    const group = (groupKinds(blocks)[0] || {}).singular || 'group';
     return segs.filter((s) => hasGroupWin(s, blocks)).map((s) => [s.id, `The ${group} that wins ${s.name}`, '']);
   }
   // Whoever picks: the winner of one of the segments (the Head of Household nominates).
@@ -620,6 +646,15 @@ function blocksProblems(blocks) {
     else ids.set(id, at);
   };
 
+  // What they're split into: the season's, or a phase's of its own.
+  const groupsOk = (at, name, g) => {
+    if (g === null || g === undefined) return;
+    if (!isObj(g)) return add(at, `${name}: the groups aren't filled in`);
+    if (g.type === 'none' || !valuesOf('groupType').includes(g.type)) add(`${at}.type`, `${name}: what they're split into isn't one of the choices`);
+    if (!isText(g.singular)) add(`${at}.singular`, `${name}: what one group is called is missing`);
+    oneOf(`${at}.change`, name, 'groupChange', g.change, 'whether the groups change');
+  };
+
   // 1. Who's playing.
   const cast = blocks.cast;
   if (!isObj(cast)) add('cast', "Who's playing isn't filled in");
@@ -628,14 +663,10 @@ function blocksProblems(blocks) {
     if (!isText(cast.singular)) add('cast.singular', "Who's playing: what one of them is called is missing");
     if (!isText(cast.plural)) add('cast.plural', "Who's playing: what more than one are called is missing");
     if (cast.usualSize !== undefined && !(Number.isInteger(cast.usualSize) && cast.usualSize >= 0)) add('cast.usualSize', "Who's playing: how many should be a whole number");
-    if (cast.groups !== null && cast.groups !== undefined) {
-      const g = cast.groups;
-      if (!isObj(g)) add('cast.groups', "Who's playing: the groups aren't filled in");
-      else {
-        if (g.type === 'none' || !valuesOf('groupType').includes(g.type)) add('cast.groups.type', "Who's playing: what they're split into isn't one of the choices");
-        if (!isText(g.singular)) add('cast.groups.singular', "Who's playing: what one group is called is missing");
-        oneOf('cast.groups.change', "Who's playing", 'groupChange', g.change, 'whether the groups change');
-      }
+    groupsOk('cast.groups', "Who's playing", cast.groups);
+    if (cast.partner !== undefined) {
+      if (!isObj(cast.partner) || !isText(cast.partner.singular)) add('cast.partner', "Who's playing: what the one who's with each of them is called is missing");
+      else if (cast.unit === 'pairs') add('cast.partner', "Who's playing: a partner who isn't playing for themselves doesn't go with two people who play as one");
     }
     propertiesProblems(cast, blocks, add);
   }
@@ -661,6 +692,10 @@ function blocksProblems(blocks) {
       if (!needsN && ph.starts.n !== undefined) add(`${at}.starts.n`, `${name}: a number only goes with "at an episode" or "when this many are left"`);
     }
     if (ph.changes !== undefined) someOf(`${at}.changes`, name, 'changes', ph.changes, 'what changes');
+    if (ph.groups !== undefined) {
+      groupsOk(`${at}.groups`, name, ph.groups);
+      if (isObj(ph.groups) && list(ph.changes).includes('groupsEnd')) add(`${at}.groups`, `${name}: the groups can't both end and be a new kind`);
+    }
     if (ph.summary !== undefined && typeof ph.summary !== 'string') add(`${at}.summary`, `${name}: the sentence should be text`);
   }
   const finale = season && season.finale;
@@ -699,13 +734,24 @@ function blocksProblems(blocks) {
     if (s.often === 'onePhase') {
       if (s.phase !== 'finale' && !phaseIds.has(s.phase)) add(`${at}.phase`, `${name}: which phase isn't one of the season's`);
     } else if (s.phase !== undefined) add(`${at}.phase`, `${name}: a phase only goes with "only in one phase"`);
+    // A part that runs through some of the phases: the one it begins with, and the one it's over by.
+    const order = phases.map((ph) => (isObj(ph) ? ph.id : null));
+    for (const [f, what] of [['from', 'the phase it starts with'], ['until', "the phase it's over by"]]) {
+      if (s[f] === undefined) continue;
+      if (s.often === 'onePhase') add(`${at}.${f}`, `${name}: ${what} doesn't go with "only in one phase"`);
+      else if (order.indexOf(s[f]) < 1) add(`${at}.${f}`, `${name}: ${what} should be one of the season's, after its first`);
+    }
+    if (order.indexOf(s.from) > 0 && order.indexOf(s.until) > 0 && order.indexOf(s.until) <= order.indexOf(s.from)) add(`${at}.until`, `${name}: it's over before it starts`);
+    if (s.takesPart === 'drawn' && !['result', 'judges', 'headToHead'].includes(s.decidedBy)) add(`${at}.takesPart`, `${name}: teams drawn for it only go with a contest`);
     if (s.momentsOff !== undefined && !Array.isArray(s.momentsOff)) add(`${at}.momentsOff`, `${name}: the moments turned off should be a list`);
     if (s.groupWin !== undefined) {
       if (!hasGroupWin(s, blocks) || !winsOf(s)) add(`${at}.groupWin`, `${name}: what a group's win counts as only goes with groups taking part in a contest someone wins`);
       else oneOf(`${at}.groupWin`, name, 'groupWin', s.groupWin, "what a group's win counts as");
     }
     if (s.places !== undefined) {
-      if (s.decides !== 'topThree') add(`${at}.places`, `${name}: how 2nd and 3rd are known only goes with the top three`);
+      if (s.decides === 'fullOrder') {
+        if (s.places !== 'place') add(`${at}.places`, `${name}: with the full order, everybody's place is asked or it isn't`);
+      } else if (s.decides !== 'topThree') add(`${at}.places`, `${name}: how 2nd and 3rd are known only goes with the top three`);
       else oneOf(`${at}.places`, name, 'places', s.places, 'how 2nd and 3rd are known');
     }
     // What Score it needs (the header): how many a pick picks, a saved one replaced, one member of each team.
@@ -724,6 +770,11 @@ function blocksProblems(blocks) {
     if (s.oneMember !== undefined) {
       if (typeof s.oneMember !== 'boolean') add(`${at}.oneMember`, `${name}: whether one member of each team does it should be yes or no`);
       else if (s.oneMember && !(isObj(cast) && cast.unit === 'pairs')) add(`${at}.oneMember`, `${name}: one member of each team only goes with a cast of pairs`);
+    }
+    if (s.cuts !== undefined) {
+      const sends = s.onTheLine === 'goingHome' || list(blocks.waysOut).some((w) => isObj(w) && isObj(w.cause) && w.cause.segment === s.id);
+      if (!sends) add(`${at}.cuts`, `${name}: how many it sends home only goes with something that sends someone home`);
+      else if (!(Number.isInteger(s.cuts) && s.cuts >= 1 && s.cuts <= 50)) add(`${at}.cuts`, `${name}: how many it sends home should be a whole number from 1 to 50`);
     }
   }
   // A group that wins one segment skips a vote: a segment groups win, and not the vote itself.
@@ -946,7 +997,7 @@ function blocksProblems(blocks) {
 }
 
 // The optional refinements an item can carry (the header), and where blocksProblems locates each one.
-const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'picked', 'replaced', 'oneMember', 'onWhom', 'who', 'pickedBy'];
+const REFINEMENTS = ['groupWin', 'places', 'skippedBy', 'winnerToo', 'cancelled', 'away', 'exceptWinners', 'picks', 'picked', 'replaced', 'oneMember', 'onWhom', 'who', 'pickedBy', 'from', 'until', 'cuts'];
 const REFINED_AT = new RegExp(`^(segments|waysOut|twists|customMoments)\\[([^\\]]+)\\]\\.(${REFINEMENTS.join('|')})$`);
 
 /**
@@ -975,7 +1026,7 @@ function dropMisfitRefinements(blocks) {
 
 module.exports = {
   SCHEMA_VERSION, OPT, KINDS, BLOCKS, GAME_LABELS, DECIDED_TAG, QUESTIONS, TWIST_FIELDS,
-  labelOf, helpOf, valuesOf, optionsFor, partWord, blockLabel, blocksProblems, kindOf, camelId, cap, pluralOf, hasGroupWin, winsOf,
+  labelOf, helpOf, valuesOf, optionsFor, partWord, blockLabel, blocksProblems, kindOf, camelId, cap, pluralOf, groupKinds, hasGroupWin, winsOf,
   REFINEMENTS, dropMisfitRefinements,
   castProperties, mainProperty, propertyPlural, forbiddenPropertyKind, RESERVED_PROPERTY_KEYS, NOT_STATED, GENDER_PROPERTY, withGender, propertyMatches,
 };

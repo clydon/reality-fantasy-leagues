@@ -77,7 +77,7 @@ type Terms = ReturnType<typeof termsOf>;
 
 /** The rules a cast is read against (the season's format, in the show's own words): whether it has groups, and its roles. */
 async function castFormat(s: SeasonRow): Promise<CastFormat> {
-  const [f, { properties, pairs }] = await Promise.all([seasonFormat(pool, s.id), seasonCastAsked(s.id)]);
+  const [f, { properties, pairs, partner }] = await Promise.all([seasonFormat(pool, s.id), seasonCastAsked(s.id)]);
   return {
     name: s.show_name,
     hasGroups: !!f?.hasGroups,
@@ -85,6 +85,7 @@ async function castFormat(s: SeasonRow): Promise<CastFormat> {
     // What else the show sorts its people by (the season's rulebook): asked of each person, and diffed (docs/PLAN-cast-properties.md).
     properties,
     pairs,
+    partner,
     terms: { ...(f?.terms ?? {}), castaway: s.castaway_term || f?.terms?.castaway || "Castaway", tribe: s.tribe_term || f?.terms?.tribe || "Tribe" },
   } as CastFormat;
 }

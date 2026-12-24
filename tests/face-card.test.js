@@ -79,6 +79,9 @@ test("what somebody holds for the week, from the rulebook, until somebody leaves
 test("a team of two is one card, both faces, called by both", () => {
   const c = card({ more: { "Ann Moss": { bio: { two: [{ name: "Ann", photo: "a.jpg" }, { name: "Al", photo: "b.jpg" }] } } } }, "Ann Moss");
   assert.deepEqual(c.photos, ["a.jpg", "b.jpg"]);
+  // Most come with the one picture of them both (The Amazing Race): that one, never an empty half.
+  const one = card({ more: { "Ann Moss": { photo: "both.jpg", bio: { two: [{ name: "Ann", photo: null }, { name: "Al", photo: "b.jpg" }] } } } }, "Ann Moss");
+  assert.deepEqual(one.photos, ["both.jpg"]);
   assert.equal(called("Erin & Javi"), "Erin & Javi");
   assert.equal(called("Erin Moss"), "Erin");
 });

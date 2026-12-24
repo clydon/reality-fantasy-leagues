@@ -46,11 +46,13 @@ function stakeOf(segment) {
 }
 
 const phaseName = (blocks, id) => (id === 'finale' ? 'Finale' : (list(blocks.season && blocks.season.phases).find((p) => p.id === id) || {}).name || 'One phase');
-/** How often, when it isn't every episode: "Some episodes", "Merged only", "Finale only". */
+/** How often, when it isn't every episode: "Some episodes", "Merged only", "Finale only"; "From Pairs", "Until The Final", "Some episodes until The Final". */
 function oftenLine(segment, blocks) {
-  if (!segment || segment.often === 'everyEpisode') return null;
+  if (!segment) return null;
   if (segment.often === 'onePhase') return `${phaseName(blocks, segment.phase)} only`;
-  return labelOf('often', segment.often);
+  const some = segment.often === 'everyEpisode' ? null : labelOf('often', segment.often);
+  const span = [segment.from ? `from ${phaseName(blocks, segment.from)}` : null, segment.until ? `until ${phaseName(blocks, segment.until)}` : null].filter(Boolean).join(' ');
+  return span ? cap([some, span].filter(Boolean).join(' ')) : some;
 }
 
 const STAKE_PHRASE = { nothing: 'nothing on the line', reward: 'for a reward', advantage: 'for an advantage', safety: 'for safety', atRisk: 'puts someone at risk', goingHome: 'sends someone home', points: 'for points' };
@@ -59,7 +61,9 @@ function segmentLine(segment, blocks) {
   const s = segment || {};
   const many = s.decidedBy === 'pick' && Number.isInteger(s.picks) ? ` ${s.picks}` : '';
   const who = s.decidedBy === 'vote' ? `${lowerFirst(labelOf('voters', s.voters))} votes` : s.decidedBy === 'pick' ? `${lowerFirst(labelOf('pickers', s.pickers))} picks${many}` : lowerFirst(decidedLine(s, blocks) || 'nothing decided');
-  return [oftenLine(s, blocks) || 'Every episode', who, STAKE_PHRASE[s.onTheLine || 'nothing']].join(' · ');
+  const drawn = s.takesPart === 'drawn' ? 'in teams drawn for it' : null;
+  const stake = Number.isInteger(s.cuts) ? `sends ${s.cuts} home` : STAKE_PHRASE[s.onTheLine || 'nothing'];
+  return [oftenLine(s, blocks) || 'Every episode', who, drawn, stake].filter(Boolean).join(' · ');
 }
 function lowerFirst(s) {
   return s ? s.charAt(0).toLowerCase() + s.slice(1) : '';
@@ -95,15 +99,24 @@ function whoLine(blocks, count) {
   const cast = (blocks && blocks.cast) || {};
   const n = Number.isInteger(count) ? count : Number.isInteger(cast.usualSize) && cast.usualSize > 0 ? cast.usualSize : null;
   const g = groupsWord(blocks);
-  return `${n !== null ? `${n} ` : ''}${n === null ? cap(cast.plural || '') : cast.plural || ''}${g ? `, in ${g}` : ''}.`;
+  const partner = cast.partner && cast.partner.singular ? `, each with a ${cast.partner.singular}` : '';
+  return `${n !== null ? `${n} ` : ''}${n === null ? cap(cast.plural || '') : cast.plural || ''}${partner}${g ? `, in ${g}` : ''}.`;
 }
 
-/** How the groups change: "Tribes change at set points. Tribes end when Merged begins." Null without groups. */
+/** How the groups change: "Tribes change at set points. Tribes end when Merged begins."; a season whose phases have groups of their own, in the
+ *  order they come: "In teams, then in pairs, then each on their own." (their names and when they begin are listed right by it). Null without groups. */
 function groupsLine(blocks) {
   const g = blocks && blocks.cast && blocks.cast.groups;
+  const phases = list(blocks && blocks.season && blocks.season.phases);
+  const own = phases.filter((p) => p && p.groups !== undefined);
+  if (own.length) {
+    const said = (x) => (x ? `in ${pluralOf(x.singular)}` : 'each on their own');
+    const all = [said(g), ...own.map((p) => said(p.groups))];
+    return `${cap(all.filter((x, i) => x !== all[i - 1]).join(', then '))}.`;
+  }
   if (!g) return null;
   const word = cap(pluralOf(g.singular));
-  const ends = list(blocks.season && blocks.season.phases).find((p) => list(p.changes).includes('groupsEnd'));
+  const ends = phases.find((p) => list(p.changes).includes('groupsEnd'));
   const change = { atPhases: `${word} change at set points.`, often: `${word} change all the time.` }[g.change] || '';
   return [change, ends ? `${word} end when ${ends.name} begins.` : ''].filter(Boolean).join(' ') || null;
 }
@@ -185,13 +198,17 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
   const value = (id, def) => (points && Number.isFinite(points[id]) ? points[id] : pointsOf(def, ownership));
   if (compiled && Array.isArray(compiled.events)) {
     const byId = new Map(compiled.events.map((e) => [e.id, e]));
+    // (Where somebody came is recorded, and never worth points: momentsFor leaves it out, and the rules a game plays by hold it.)
+    const places = new Set(momentsFor(blocks, { places: true }).filter((m) => m.place).map(legacy));
     // The moment each event is (its first, as the compiler has it), through the rulebook's aliases.
     const momentOf = new Map();
     const nameOf = new Map();
+    // (A season's one ending is said as somebody's own: "Finished the season", not "Season Ends", as part-rules.ts wayRules has it.)
+    const endings = list(blocks.waysOut).filter((w) => w.means === 'ending');
     for (const m of moments) {
       if (momentOf.has(legacy(m))) continue;
       momentOf.set(legacy(m), m.id);
-      nameOf.set(legacy(m), m.label);
+      nameOf.set(legacy(m), endings.length === 1 && m.from.wayOut === endings[0].id ? 'Finished the season' : m.label);
     }
     return list(compiled.eventCategories)
       .map((c) => ({
@@ -199,7 +216,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names
         label: c.label,
         items: list(c.events)
           .map((id) => byId.get(id))
-          .filter((e) => e && !(Number.isInteger(e.retiredFrom) && e.retiredFrom <= Math.max(1, s)))
+          .filter((e) => e && !places.has(e.id) && !(Number.isInteger(e.retiredFrom) && e.retiredFrom <= Math.max(1, s)))
           .filter((e) => {
             const from = startsFrom(e.id, compiled);
             return from === null || from <= s;
@@ -334,7 +351,8 @@ function howItWorks(blocks, opts = {}) {
     who: {
       label: blockLabel(b, 'cast'),
       count: Number.isInteger(opts.castCount) ? opts.castCount : (b.cast && b.cast.usualSize) || null,
-      line: whoLine(b, opts.castCount),
+      // (What they're in, once: "24 challengers." then "In teams, then in pairs, then each on their own.")
+      line: whoLine(list(b.season && b.season.phases).some((p) => p && p.groups !== undefined) ? { ...b, cast: { ...b.cast, groups: null } } : b, opts.castCount),
       groups: groupsLine(b),
     },
     waysOut: waysLabel && (ways.length || finaleLine(b))

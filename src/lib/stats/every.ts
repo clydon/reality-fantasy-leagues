@@ -1,5 +1,7 @@
 import { fold } from "@/lib/game/formats/cast-listed.js";
+import type { Finish } from "@/lib/game/finished";
 import { listed, partName, sum, voteWords } from "@/new/show/record/moments";
+import { plainStat, saysLess } from "./plain";
 
 // Every stat of a season (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md), worked out of one read of it
 // (server/every-stat.ts): what someone has on a night (a cell), what that adds up to, who leads it and where anyone stands. The list is what
@@ -27,7 +29,10 @@ export interface PartRead {
   full: string;
   stats: StatRead[];
   /** The show's vote: its four counts by what they are (got none, got some and stayed, with and against the majority), where it has them. */
-  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null };
+  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null; /** It only puts people up for going home, so nobody survives it. */ up?: true; /** Some of
+   *  them are secretly on another side, so voting the way most did isn't voting right. */ sides?: true };
+  /** The part puts everybody in it in order: by a score (`key`, the result whose number it is), or by where they came. */
+  board?: { kind: "score" | "order"; key: string };
 }
 /** One night's votes: how many against each person, and who wrote down whom where the pages say. */
 export interface VoteNight {
@@ -42,7 +47,7 @@ export interface VoteNight {
 export interface EveryStat {
   /** The last episode you've seen. */
   mark: number;
-  people: { name: string; first: string; photo: string | null; out: number | null; finish: "won" | "final" | null }[];
+  people: { name: string; first: string; photo: string | null; out: number | null; finish: Finish | null }[];
   parts: PartRead[];
   /** Who did what on which night, and how many: people by their place in `people`. */
   did: [ep: number, who: number, key: string, n: number][];
@@ -66,8 +71,9 @@ export type Holds = { title: Record<string, string>; risk: Record<string, string
 /** What a night says: a number, a yes, a miss (a wrong vote), none, not there at all (a vote they weren't at), or "not in yet" (never a zero
  *  for what nobody knows). */
 export type Cell = { k: "num" | "yes" | "miss"; v: number } | { k: "none" } | { k: "away" } | { k: "unknown" };
-/** How its nights read: a count a night, yes or no, right out of tries, or who was written down. */
-export type Unit = "count" | "once" | "share" | "faces";
+/** How its nights read: a count a night, yes or no, right out of tries, who was written down, or a number a night that's averaged (a judge's score,
+ *  where they came). */
+export type Unit = "count" | "once" | "share" | "faces" | "average";
 
 export interface Stat {
   key: string;
@@ -87,6 +93,10 @@ export interface Stat {
   cell: (name: string, ep: number) => Cell;
   /** Whose number doesn't add up (the most in one night). */
   most?: boolean;
+  /** The lower the better: where they came. */
+  low?: boolean;
+  /** How a share's nights are said where it isn't about being right: the ones that count toward it, the ones that don't, and having none of those. */
+  nights?: { hit: string; miss: string; never: string };
   bad?: boolean;
   /** Told only of people who've left, so whoever has the most isn't known: it never says who leads. */
   secret?: boolean;
@@ -128,7 +138,8 @@ export interface Book {
   cancelled: Map<number, string[]>;
   /** Nights whose pages count votes against someone without saying whose (two votes in one night, usually). */
   unnamed: number[];
-  winner: Person | null;
+  /** Everybody who won it, once it's over: two can share it, and nobody wins some. */
+  winners: Person[];
   turns: EveryStat["turns"];
 }
 
@@ -142,6 +153,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The rulebook's sentence as a person says it over a season, its part by the name people use ("Tribe won the Immunity challenge": "Tribe won
  *  Immunity"). `part`: the part's own whole name. */
 export function sayStat(label: string, part = ""): string {
+  return plainStat(sayPartIn(label, part));
+}
+function sayPartIn(label: string, part: string): string {
   const said = label
     .replace(/^received votes at .+ and survived$/i, "Got votes and stayed")
     .replace(/^zero votes at .+$/i, "Nights with no votes")
@@ -209,14 +223,14 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       return {
         key: s.key,
         label: s.label,
-        ...(s.secret ? { def: "Told once someone has left", secret: true } : four && p.vote ? sayVote(four, s.key) : {}),
+        ...(s.secret ? { def: "Told once someone has left", secret: true } : four && p.vote ? sayVote(four, s.key) : saysLess(s.label, s.full) && !s.full.toLowerCase().includes(p.full.toLowerCase()) ? { def: s.full } : {}),
         short: s.short,
         part: p.label,
         unit: many ? "count" : "once",
         words: `${s.full} ${s.label} ${s.short} ${p.full} ${p.label} ${s.key.replace(/([A-Z])/g, " $1")}`,
         types: [s.key],
         ...(s.bad ? { bad: true } : {}),
-        ...(voteWords({ label: s.full }) !== s.full ? { night: voteWords({ label: s.full }) } : {}),
+        ...(voteWords({ label: s.full }) !== s.full ? { night: voteWords({ label: s.full }) } : four?.up && s.key === four.stayed ? { night: s.label } : {}),
         cell: (n, ep) => {
           const v = had(s.key, n, ep);
           if (v) return { k: many ? "num" : "yes", v };
@@ -225,6 +239,27 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
         },
       };
     });
+    if (p.board) {
+      const { kind, key } = p.board;
+      const the = /^the /i.test(p.full) ? p.full : `the ${p.full}`;
+      const order = kind === "order";
+      const average: Stat = {
+        key: `average:${key}`,
+        label: `Average ${order ? "place" : "score"}`,
+        def: order ? `Where they came in ${the}, over the nights it’s known` : `Over every night they were scored at ${the}`,
+        short: order ? "Average place" : "Average score",
+        part: p.label,
+        unit: "average",
+        ...(order ? { low: true } : {}),
+        words: `average mean ${order ? "place position finish order came" : "score points marks judges"} ${p.full} ${p.label}`,
+        types: [key],
+        cell: (n, ep) => {
+          const v = had(key, n, ep);
+          return v ? { k: "num", v } : missing.has(ep) || early.has(ep) ? UNKNOWN : has(key, ep) ? AWAY : NONE;
+        },
+      };
+      return { id: p.id, label: p.label, stats: [average, ...own] };
+    }
     if (!p.vote || !four || (!counted && !named)) return { id: p.id, label: p.label, stats: own };
     const say = (words: string) => `${words} vote votes voted ${p.full}`;
     const out = (ep: number) => missing.has(ep) || votes.get(ep)?.known === false;
@@ -257,23 +292,32 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
       types: [],
       cell: (n, ep) => (unwritten(ep) ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : there(n, ep) ? NONE : AWAY),
     };
-    // From the names themselves, so this and the voting table can never disagree.
+    // A vote that sends nobody home itself (it puts people up for what does) is nobody's to survive, and no way to vote is the right one.
+    if (four.up) {
+      const [all, most] = [worked.find((s) => s.key === VOTES.against), worked.find((s) => s.key === VOTES.most)];
+      const put: Stat[] = all && most ? [{ ...all, def: `Every vote against them at ${/^the /i.test(p.full) ? p.full : `the ${p.full}`}`, types: four.stayed ? [four.stayed] : [] }, { ...most, label: "Most votes in a night", def: "Their biggest night", short: "Most in a night", cell: against(() => true) }] : [];
+      return { id: p.id, label: p.label, stats: [...put, ...(named ? [chart] : []), ...own.filter((s) => !(counted && s.key === four.stayed))] };
+    }
+    // From the names themselves, so this and the voting table can never disagree. Nobody "voted right" by sending home one of their own: where the
+    // show has secret sides it's what the rulebook's moment says it is, voting with the majority, and stands in for that moment's own count.
+    const sides = named && !!four.sides && p.stats.some((s) => s.key === four.right);
     const right: Stat = {
       key: VOTES.right,
-      label: "Voted right",
-      def: "Voted for whoever went home",
-      short: "Voted right",
+      label: four.sides ? "Voted with the majority" : "Voted right",
+      def: `Voted for whoever ${four.sides ? "left" : "went home"}`,
+      short: four.sides ? "With the majority" : "Voted right",
       part: p.label,
       unit: "share",
+      ...(four.sides ? { nights: { hit: "Did", miss: "Didn’t", never: "Every time" } } : {}),
       words: say("voted right correct correctly majority accuracy share percent"),
-      types: [],
+      types: sides ? [four.right!] : [],
       cell: (n, ep) => {
         if (unwritten(ep)) return UNKNOWN;
         const to = wrote.get(ep)?.find(([by]) => by === n)?.[1];
         return to ? (votedOut.get(ep)?.includes(to) ? { k: "yes", v: 1 } : { k: "miss", v: 0 }) : there(n, ep) ? NONE : AWAY;
       },
     };
-    return { id: p.id, label: p.label, stats: [...worked, ...(named ? [chart, right] : []), ...own.filter((s) => !(counted && s.key === four.stayed))] };
+    return { id: p.id, label: p.label, stats: [...worked, ...(named ? [chart, right] : []), ...own.filter((s) => !(counted && s.key === four.stayed) && !(sides && s.key === four.right))] };
   });
   if (read.games.length)
     parts.push({
@@ -312,7 +356,10 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
   const size = (p: StatPart) => sum(p.stats.filter((s) => s.key !== VOTES.against && s.key !== VOTES.most).map((s) => tallies.get(s)!));
   const lead = (p: StatPart) =>
     p.stats.find((s) => s.key === VOTES.stayed) ??
+    p.stats.find((s) => s.key === VOTES.against) ??
     p.stats.find((s) => /^won /i.test(s.label) && tallies.get(s)) ??
+    // (Scored every week, or put in order: who's best at it over the season, never whose numbers come to the most.)
+    p.stats.find((s) => s.unit === "average" && tallies.get(s)) ??
     (p.id.startsWith("twist:") ? (p.stats[0] ?? null) : (p.stats.filter((s) => !s.bad).sort((a, b) => tallies.get(b)! - tallies.get(a)!)[0] ?? null));
   // Someone has to lead it: a thing six people did once each says nothing about anyone.
   const led = (s: Stat) => {
@@ -330,7 +377,6 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     .map((x) => x.s);
   const by = new Map(all.map((s) => [s.key, s]));
   const cancels = new Set(read.parts.flatMap((p) => p.stats).filter((s) => /cancell?ed votes/i.test(s.full)).map((s) => s.key));
-  const won = read.people.findIndex((p) => p.finish === "won");
   return {
     parts: kept,
     all,
@@ -344,7 +390,7 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
     votedOut,
     cancelled: group(read.did.filter(([, , key]) => cancels.has(key)).map(([ep, who]) => [ep, at(who)])),
     unnamed: read.votes.filter((v) => v.known && v.against.some(([w]) => !v.wrote.some(([, to]) => to === w))).map((v) => v.ep),
-    winner: won >= 0 ? people[won] : null,
+    winners: people.filter((_, i) => read.people[i].finish === "won"),
     turns: read.turns,
     statOf: (type) => all.find((s) => s.types.includes(type)) ?? by.get(type),
   };
@@ -355,28 +401,58 @@ export function bookOf(read: EveryStat, complete: boolean): Book {
 export const allOf = (mark: number) => Array.from({ length: mark }, (_, i) => i + 1);
 export const valueOf = (c: Cell) => (c.k === "num" || c.k === "yes" || c.k === "miss" ? c.v : 0);
 
-/** What someone's nights add up to: a sum, the most in one night, or (a share) how many were right. */
+/** What someone's nights add up to: a sum, the most in one night, (a share) how many were right, or their average, to a tenth. */
 export function totalOf(s: Stat, p: Person, eps: number[]): number {
   const vs = eps.filter((e) => e <= p.last).map((e) => valueOf(s.cell(p.name, e)));
+  if (s.unit === "average") return ((xs) => (xs.length ? Math.round((sum(xs) / xs.length) * 10) / 10 : 0))(vs.filter(Boolean));
   return s.most ? Math.max(0, ...vs) : sum(vs);
 }
-const triesOf = (s: Stat, p: Person, eps: number[]) => eps.filter((e) => e <= p.last && ["yes", "miss"].includes(s.cell(p.name, e).k)).length;
+const triesOf = (s: Stat, p: Person, eps: number[]) => eps.filter((e) => e <= p.last && ["yes", "miss", ...(s.unit === "average" ? ["num"] : [])].includes(s.cell(p.name, e).k)).length;
 /** Fewer tries than this is luck: they're listed after everyone with more. */
 export const FEW = 3;
 
 export interface Standing extends Person {
   v: number;
-  /** A share's tries. */
+  /** A share's tries; for an average, its nights as far as it takes to count (FEW). */
   tries: number;
 }
-/** Everyone with any of it, most first; a share by its rate, whoever had more tries first at a tie. */
+/** Everyone with any of it, most first; a share by its rate, whoever had more tries first at a tie, and nobody on none ahead of somebody with any
+ *  (0 of 3 led 2 of 2). A share nobody has any of is nobody's yet, like any other stat. */
 export function rankOf(s: Stat, people: Person[], eps: number[]): Standing[] {
   const share = s.unit === "share";
   const rows = people.map((p) => ({ ...p, v: totalOf(s, p, eps), tries: share ? triesOf(s, p, eps) : 0 })).filter((r) => (share ? r.tries > 0 : r.v !== 0));
-  if (share) return rows.sort((a, b) => Number(b.tries >= FEW) - Number(a.tries >= FEW) || b.v / b.tries - a.v / a.tries || b.tries - a.tries || a.name.localeCompare(b.name));
+  if (s.unit === "average") {
+    // Fewer nights than it takes is luck, as a share's few votes are: they're listed after everyone with more.
+    const told = rows.map((r) => ({ ...r, tries: Math.min(FEW, triesOf(s, r, eps)) }));
+    return told.sort((a, b) => b.tries - a.tries || (s.low ? a.v - b.v : b.v - a.v) || b.last - a.last || a.name.localeCompare(b.name));
+  }
+  if (share) {
+    if (!rows.some((r) => r.v)) return [];
+    const solid = (r: Standing) => Number(r.v > 0 && r.tries >= FEW);
+    return rows.sort((a, b) => solid(b) - solid(a) || b.v / b.tries - a.v / a.tries || (a.v ? b.tries - a.tries : a.tries - b.tries) || a.name.localeCompare(b.name));
+  }
   return rows.sort((a, b) => b.v - a.v || b.last - a.last || a.name.localeCompare(b.name));
 }
 const same = (a: Standing, b: Standing) => a.v === b.v && a.tries === b.tries;
+/** Where somebody came each night, on a show that puts everybody in order (or what they were scored), and how many there were: their card's own count of
+ *  it (new/face/model.ts Places). Null on any other show. */
+export function placesOf(read: EveryStat, name: string): { kind: "score" | "order"; part: string; of: (number | null)[]; field: number[]; best: number } | null {
+  const p = read.parts.find((x) => x.board);
+  const who = read.people.findIndex((x) => x.name === name);
+  if (!p?.board || who < 0) return null;
+  const rows = read.did.filter(([, , key]) => key === p.board!.key);
+  const nights = allOf(read.mark);
+  // (A part of a night or two, the final's first day, is no count of a season.)
+  if (rows.length < 3 || new Set(rows.map(([ep]) => ep)).size * 2 < nights.length) return null;
+  return {
+    kind: p.board.kind,
+    part: p.label,
+    of: nights.map((n) => rows.find(([ep, i]) => ep === n && i === who)?.[3] ?? null),
+    field: nights.map((n) => rows.filter(([ep]) => ep === n).length),
+    best: Math.max(...rows.map((r) => r[3])),
+  };
+}
+
 /** Whoever's on top, all of them at a tie. */
 export const topOf = (_: Stat, rank: Standing[]) => rank.filter((r) => same(r, rank[0]));
 export const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
@@ -387,16 +463,17 @@ export function placeWords(s: Stat, rank: Standing[], name: string): string {
   const me = rank[i];
   if (rank.length === 1) return "The only one";
   if (s.unit === "share" && me.tries < FEW) return `Only ${me.tries} ${me.tries === 1 ? "vote" : "votes"}`;
+  if (s.unit === "average" && me.tries < FEW && rank[0].tries > me.tries) return `Only ${me.tries} ${me.tries === 1 ? "night" : "nights"}`;
   const above = rank.slice(0, i).filter((r) => !same(r, me)).length;
   const tied = rank.some((r) => r !== me && same(r, me));
-  const top = s.unit === "share" ? "best" : "most";
+  const top = s.unit === "share" || s.unit === "average" ? "best" : "most";
   if (!above) return tied ? `Tied for the ${top}` : `${cap(top)} of anyone`;
   return `${tied ? "Tied " : ""}${nth(above + 1)}`;
 }
 /** First, alone or tied, of enough people for that to mean something. */
 export const leads = (s: Stat, rank: Standing[], name: string) => {
   const top = topOf(s, rank);
-  return rank.length > top.length && top.some((r) => r.name === name) && (s.unit !== "share" || rank[0].tries >= FEW);
+  return rank.length > top.length && top.some((r) => r.name === name) && (!["share", "average"].includes(s.unit) || rank[0].tries >= FEW);
 };
 const plain = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 /** A number as it's written: "10", "8 of 9", "−1.5", "12,500". */
@@ -410,10 +487,14 @@ export function nightsOf(s: Stat, p: Person, over: number[], ep = "Ep"): string 
   const at = over.filter((e) => e <= p.last).map((e) => ({ e, c: s.cell(p.name, e) }));
   if (s.unit === "share") {
     const wrong = at.filter((x) => x.c.k === "miss").map((x) => x.e);
-    return wrong.length ? `Wrong in ${epsWords(wrong, ep)}` : "Never wrong";
+    return wrong.length ? `${s.nights?.miss ?? "Wrong"} in ${epsWords(wrong, ep)}` : (s.nights?.never ?? "Never wrong");
   }
   const hits = at.filter((x) => valueOf(x.c)).map((x) => ({ e: x.e, v: valueOf(x.c) }));
   if (!hits.length) return "";
+  if (s.unit === "average") {
+    const best = (s.low ? Math.min : Math.max)(...hits.map((h) => h.v));
+    return `Best ${s.low ? nth(best) : plain(best)} in ${epsWords(hits.filter((x) => x.v === best).map((x) => x.e), ep)}`;
+  }
   const most = Math.max(...hits.map((h) => h.v));
   if (s.most) return epsWords(hits.filter((x) => x.v === most).map((x) => x.e), ep);
   if (s.unit === "once" || hits.every((x) => x.v === 1)) return hits.length > 6 ? `${hits.length} episodes` : epsWords(hits.map((x) => x.e), ep);
@@ -439,7 +520,7 @@ export const tellingOf = (book: Pick<Book, "parts">): Stat[] =>
 export function newsOf(book: Pick<Book, "parts" | "people" | "mark" | "favourites">): { s: Stat; rank: Standing[]; clear: boolean }[] {
   const over = allOf(book.mark);
   return tellingOf(book)
-    .filter((s) => s.unit !== "share")
+    .filter((s) => s.unit !== "share" && s.unit !== "average")
     .map((s, i) => {
       const rank = rankOf(s, book.people, over);
       const clear = rank.length > 0 && rank[0].v >= 2 && topOf(s, rank).length === 1;

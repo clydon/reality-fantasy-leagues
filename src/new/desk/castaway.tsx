@@ -382,6 +382,7 @@ function BioSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () => 
     occupation: c.bio?.occupation ?? "",
     line: c.bio?.line ?? "",
     source: c.bio?.source ?? "",
+    partner: c.bio?.partner?.name ?? "",
   });
   const s = useSave(onClose);
   const field = (k: keyof typeof b, label: string, placeholder: string) => (
@@ -393,6 +394,7 @@ function BioSheet({ open, onClose, c, onSave }: { open: boolean; onClose: () => 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Override · bio" subtitle={c.reach}>
       <div data-bio-edit className="flex flex-col gap-3">
+        {(c.partner || c.bio?.partner) && field("partner", cap(c.partner ?? "With them"), "Full name")}
         {field("hometown", "Hometown", "Ocean City, NJ")}
         {field("residence", "Lives in, if billed apart", "")}
         {field("age", "Age at the premiere", "25")}

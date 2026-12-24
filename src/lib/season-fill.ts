@@ -110,9 +110,9 @@ export function fillLine(
 ): string {
   if (o.status === "stuck") return "Stopped partway. Try again.";
   if (o.status !== "going") return o.full < o.tiles.length ? restToCome(o.full, o.tiles.length, w) : "All set";
-  if (o.away) return "Waiting for our bot to come back";
+  if (o.away) return "On hold for now. It carries on by itself.";
   if (o.step === "rules") return "Reading how it's played";
-  if (o.step === "scores") return "Scoring every moment on the ladder";
+  if (o.step === "scores") return "Working out what scores points";
   if (o.step === "cast") return `Finding the ${w.people.toLowerCase()}`;
   if (o.tiles.length) {
     const n = o.tiles.length;
@@ -121,7 +121,7 @@ export function fillLine(
     // One ask covers every recap still missing; results come one episode at a time.
     if (asking > 1) return `Looking up what happened in ${asking} ${w.episodes.toLowerCase()}`;
     if (asking === 1) return `Catching up on ${w.episode} ${o.tiles.indexOf("asking") + 1} of ${n}`;
-    if (o.tiles.includes("half")) return `Results: ${full} of ${n} ${w.episodes.toLowerCase()} in`;
+    if (o.tiles.includes("half")) return `${full} of ${n} ${w.episodes.toLowerCase()} in, the rest on the way`;
     return `${full} of ${n} ${w.episodes.toLowerCase()} in`;
   }
   return "Almost there";

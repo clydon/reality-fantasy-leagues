@@ -49,6 +49,7 @@ import { MovesRun } from "../show/moves-run";
 import { CastPage, HeldTab } from "../show/every/page";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
 import { EpisodesHeader } from "../show/record/header";
+import { CastHeader } from "../show/cast-header";
 import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
@@ -161,7 +162,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const minute = useNow(false);
   const coming = a2 && !sitAny && comingNow(show, minute);
   const eps = tab === "episodes" && !!show.header && show.header.show.kind !== "sport";
-  const lab = useTonightLab(show, a2 || eps);
+  const lab = useTonightLab(show, a2 || eps || (cast && !inner));
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
   // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
   const me = useMe();
@@ -195,6 +196,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : eps ? (
         <EpisodesHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
+      ) : cast && !inner ? (
+        <CastHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : inner ? null : show.header ? (
         <ShowBar
           show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}

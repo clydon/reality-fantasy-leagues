@@ -922,14 +922,14 @@ html[data-nav-me] [data-edit-profile] {
 .nd-tally {
   animation: nd-tally 1.1s ease-in-out infinite;
 }
-@keyframes nd-stamp {
+@keyframes nd-slate-stamp {
   from { transform: scale(1.9) rotate(-14deg); opacity: 0; }
   55% { transform: scale(0.92) rotate(-4deg); opacity: 1; }
   to { transform: scale(1) rotate(-6deg); opacity: 1; }
 }
-.nd-stamp {
+.nd-slate-stamp {
   transform: rotate(-6deg);
-  animation: nd-stamp 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation: nd-slate-stamp 0.42s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 @keyframes nd-sweep {
   from { transform: translateX(-120%); }
@@ -1069,6 +1069,7 @@ body:has([data-taps-through]) [data-toast] {
 @media (prefers-reduced-motion: reduce) {
   .nd-slate-in,
   .nd-stamp,
+  .nd-slate-stamp,
   .nd-face-in,
   .nd-tile-on,
   .nd-tally,

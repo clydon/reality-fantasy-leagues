@@ -6,6 +6,7 @@
 import { useMemo, type ReactNode } from "react";
 import { sportOf } from "@/lib/sports";
 import { hurtWord } from "@/lib/sports/lineup-words";
+import { placesOf, type EveryStat } from "@/lib/stats/every";
 import type { TableRow } from "@/lib/stats/table";
 import { lockTime } from "../clock";
 import { useEveryStat, useLeaguePlayers, useLeagueRosters, usePlayerGames, usePlayerLog, useSeasonStats, type GameView } from "../data";
@@ -21,7 +22,7 @@ import { useHeldFrom } from "../sports/held";
 import { useLeagueWeek } from "../sports/sheets";
 import { athleteCard, type Played } from "./athlete";
 import { FaceCardSheet, type Acts, type Choose } from "./card";
-import { castCard, hasPeople, type From } from "./model";
+import { castCard, hasPeople, type From, type Places } from "./model";
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -46,6 +47,12 @@ const active = (games: GameView[] | null, from?: From) => {
   return on.some((g) => !g.over) ? on : yours;
 };
 
+/** Where they came, or were scored, each episode, on a show that does (lib/stats/every.ts placesOf). */
+const placesIn = (every: EveryStat, name: string): Places | null => {
+  const p = placesOf(every, name);
+  return p && { say: p.part, of: p.of, field: p.field, ...(p.kind === "score" ? { score: p.best } : {}) };
+};
+
 /** Somebody on a show. */
 export function ShowFace({ show, seasonId, name, photo = null, fixing, ...x }: Shown & { show: ShowData; seasonId: string; name: string; /** The face that was tapped, until the rest is in. */ photo?: string | null; fixing?: Acts["fixing"] }) {
   const nav = useNav();
@@ -59,7 +66,7 @@ export function ShowFace({ show, seasonId, name, photo = null, fixing, ...x }: S
   const who = cast.find((c) => same(c.name, name)) ?? (called.length === 1 ? called[0] : null);
   const { from } = x;
   const card = useMemo(
-    () => (stats.data && every.data && who ? castCard({ stats: stats.data, every: every.data, games: active(show.play, from), name: who.name, from, words: show.words, noExits: series }) : null),
+    () => (stats.data && every.data && who ? castCard({ stats: stats.data, every: every.data, games: active(show.play, from), name: who.name, from, words: show.words, noExits: series, places: placesIn(every.data, who.name) }) : null),
     [stats.data, every.data, who, show.play, show.words, from, series]
   );
   const ro = !!show.readOnly;

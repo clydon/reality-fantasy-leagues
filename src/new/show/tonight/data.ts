@@ -7,8 +7,9 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { boxMoment, boxWords, castGame, finalWords, saysWhat, shortMoment, usuallyLeave, type BoxWords } from "./words";
+import { boxMoment, boxWords, castGame, finalWords, saysWhat, usuallyLeave, type BoxWords } from "./words";
 import { leans } from "@/lib/game/moment-mark";
+import { partName, resultIn, scoredAt } from "@/lib/game/part-words";
 import { namesIn, writtenAbout, type Named } from "@/lib/game/recap-text";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceHow } from "@/lib/game/modules";
@@ -21,6 +22,13 @@ export type LabCast = CastFace;
 
 export interface Lab {
   stage: Stage;
+  /** Where the season itself is at your mark, on one that has more than one stage ("Pairs", "The Final"), and what everyone's in; null till it's read. */
+  phase: SeasonStats["stage"];
+  /** What each of them who's left was, on a show with secret roles, by name; and whoever's with somebody and isn't playing (a dancer's pro). */
+  was: Record<string, string>;
+  mate: Record<string, string>;
+  /** The episode each stage of it began with, as far as you've seen ("Pairs" from 6), and a line on what's different from it on. */
+  began: Record<number, { name: string; about: string }>;
   show: { name: string; season: number | null; tail: string; art: string | null; backdrop: string | null; total: number };
   /** The next episode to air, while there is one. */
   next: { n: number; at: number | null; live: boolean } | null;
@@ -31,8 +39,8 @@ export interface Lab {
   /** The cast at your mark, in the order they'd finish (still in first, by tribe; then who left, latest first). */
   cast: LabCast[];
   stillIn: LabCast[];
-  /** The season's winner, once you've seen the finale. */
-  winner: LabCast | null;
+  /** Everybody who won the season (two can share it), once you've seen the finale; nobody on a show nobody wins. */
+  winners: LabCast[];
   /** Your games here (Tonight's game cards' data, which move to Games). */
   games: GameView[];
   /** Your place in each game, for the one slim line at the season's end. */
@@ -62,18 +70,19 @@ const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<s
   const g = castGame(play);
   if (g?.cast?.length) return g.cast.slice();
   // Someone who only watches: the season's cast at their mark, from the stats read (the Cast tab's), its places the season's.
-  const all = stats ?? [];
-  const gone = all.filter((c) => c.out != null).sort((a, b) => (a.out ?? 0) - (b.out ?? 0) || Number(a.finish === "won") - Number(b.finish === "won"));
-  return all.map((c) => ({
+  return (stats ?? []).map((c) => ({
     id: c.name,
     name: c.name,
     photo: c.photo,
     tribe: c.group ? { name: c.group, colour: tribes.get(c.group) ?? "#6b778f" } : null,
     left: c.out != null,
     won: c.finish === "won",
+    ...(c.finish ? { finish: c.finish } : {}),
+    ...(c.finish === "end" ? { method: c.how } : {}),
     knocked: c.out != null && !c.finish,
     out: c.out,
-    place: c.out != null ? (c.place ?? all.length - gone.indexOf(c)) : null,
+    // (No place where nobody wins: the stats say one wherever there is one.)
+    place: c.place ?? null,
     points: null,
   }));
 };
@@ -111,7 +120,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const gone = cast.filter((c) => c.left).sort((a, b) => (a.place ?? 99) - (b.place ?? 99));
   // (The winner and the finalists are `left` once the finale's seen: they lead the order by place.)
   const stage = forced ?? stageOf(show, now);
-  const winner = stage === "complete" ? (cast.find((c) => c.won || c.place === 1) ?? null) : null;
+  const winners = stage === "complete" ? cast.filter((c) => c.won) : [];
   const games = (show.play ?? []).filter((g) => g.yourRole !== null || g.you);
   // (A stage of a game is its game's; one stopped before the end has no finish.)
   const finals = games.filter((g) => !g.stageOf && (g.over || !g.archived)).map((g) => {
@@ -122,20 +131,24 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const up = show.upNext;
   return {
     stage,
+    phase: extra.book?.stage ?? null,
+    was: Object.fromEntries((extra.book?.cast ?? []).flatMap((c) => (c.role ? [[c.name, c.role]] : []))),
+    mate: Object.fromEntries((extra.book?.cast ?? []).flatMap((c) => (c.bio?.partner ? [[c.name, c.bio.partner.name]] : []))),
+    began: Object.fromEntries((extra.book?.turns ?? []).filter((t) => t.stage && t.from <= (n ?? 0)).map((t) => [t.from, { name: t.label, about: t.about ?? "" }])),
     show: { name: h?.show.name.replace(/^ZT\s+/, "") ?? "", season: h?.seasonNumber ?? null, tail: seasonTail(h), art: h?.show.artUrl ?? null, backdrop: h?.show.backdropUrl ?? null, total },
     next: up ? { n: up.number, at: up.airAt ? Date.parse(up.airAt) : null, live: !!up.live } : null,
     last,
     seen,
     cast: [...stillIn, ...gone],
     stillIn,
-    winner,
+    winners,
     games,
     finals,
     watcher: games.length === 0,
     mark: n ?? 0,
     // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.
     titles: Object.fromEntries([...seen.flatMap((e) => (e.title && !NO_TITLE.test(e.title) ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
-    moments: momentsOf(extra.book ?? null, n ?? 0),
+    moments: momentsOf(extra.book ?? null, n ?? 0, seen),
     short: calledBy(extra.book?.cast ?? extra.stats ?? []),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
     about: aboutsOf(seen, extra.book?.cast ?? extra.stats ?? cast),
@@ -156,15 +169,33 @@ function aboutsOf(seen: EpisodeRow[], people: (Named & { photo: string | null })
   );
 }
 
-/** The night's moments by episode: each stat anyone had in it, who had it, the rarest first (immunity and reward are the episode's
- *  own winners already, so they're left to them), the three rarest an episode. */
-function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
+/** "28.5": a score, never a long tail of decimals. */
+const score = (n: number) => String(Math.round(n * 10) / 10);
+
+/** The night's moments by episode: each stat anyone had in it, who had it, the rarest first, the three rarest an episode. A win the episode
+ *  already names its winner for (`seen`'s own: Immunity, a Daily Challenge) is left to it. What everybody's given is no moment: a part's scores
+ *  are its best three, with what they scored. */
+function momentsOf(book: SeasonStats | null, mark: number, seen: EpisodeRow[]): Lab["moments"] {
   if (!book) return {};
+  const amounts = new Set(book.stats.filter((s) => s.amount).map((s) => s.key));
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
+  const told = new Map(seen.map((e) => [e.number, (e.happened ?? []).map((h) => h.label.toLowerCase())]));
+  const isTold = (ep: number, label: string) => {
+    const won = / ?won (?:the )?(.+)$/i.exec(label)?.[1].toLowerCase();
+    return /immunity|reward/i.test(label) || (!!won && !!told.get(ep)?.some((l) => won === l || partName(won).toLowerCase() === l));
+  };
   const by = new Map<number, Map<string, string[]>>();
+  const best = new Map<number, { label: string; who: string[] }[]>();
+  for (const s of book.stats) {
+    const part = s.amount ? scoredAt(s.name) : null;
+    if (!part) continue;
+    const at = new Map<number, { n: number; first: string }[]>();
+    for (const c of book.cast) for (const [ep, key, , n] of c.events ?? []) if (key === s.key && ep <= mark) at.set(ep, [...(at.get(ep) ?? []), { n, first: c.first }]);
+    for (const [ep, all] of at) best.set(ep, [...(best.get(ep) ?? []), { label: `Best at the ${part.replace(/^the /i, "")}`, who: all.sort((a, b) => b.n - a.n).slice(0, 3).map((x) => `${x.first} ${score(x.n)}`) }]);
+  }
   for (const c of book.cast)
     for (const [ep, key] of c.events ?? []) {
-      if (ep > mark || key === "points" || !name.has(key) || /immunity|reward/i.test(name.get(key)!)) continue;
+      if (ep > mark || key === "points" || amounts.has(key) || !name.has(key) || isTold(ep, name.get(key)!)) continue;
       const m = by.get(ep) ?? new Map<string, string[]>();
       const who = m.get(key) ?? [];
       if (!who.includes(c.first)) who.push(c.first);
@@ -172,7 +203,10 @@ function momentsOf(book: SeasonStats | null, mark: number): Lab["moments"] {
       by.set(ep, m);
     }
   return Object.fromEntries(
-    [...by].map(([ep, m]) => [ep, [...m].sort((a, b) => a[1].length - b[1].length).slice(0, 3).map(([key, who]) => ({ label: name.get(key)!, who }))])
+    [...new Set([...best.keys(), ...by.keys()])].map((ep) => [
+      ep,
+      [...(best.get(ep) ?? []), ...[...(by.get(ep) ?? [])].sort((a, b) => a[1].length - b[1].length).map(([key, who]) => ({ label: name.get(key)!, who }))].slice(0, 3),
+    ])
   );
 }
 
@@ -186,7 +220,15 @@ const calledBy = (cast: CastStat[]): Record<string, string> => Object.fromEntrie
 function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
-  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short && leans(s.short) ? saysWhat(s.name) : s.short)]));
+  // What a part of the show builds is said with the part ("Won HOH", never "Won"); a short name that's only the start of the whole one ("Helped another",
+  // of "Helped another department") gives way to it, for the box to stop where a phrase does.
+  const own = (s: { name: string; short?: string }) => (!s.short || s.name.toLowerCase().startsWith(s.short.toLowerCase()) ? s.name : leans(s.short) ? saysWhat(s.name) : s.short);
+  const short = new Map(book.stats.map((s) => [s.key, resultIn(s.name, book.castOne) ?? own(s)]));
+  // (A part's score is what they scored: "Scored 36". Any other amount is no moment a box could say.)
+  const amounts = new Set(book.stats.filter((s) => s.amount).map((s) => s.key));
+  const scoreAt = (key: string) => (amounts.has(key) ? scoredAt(name.get(key)!) : null);
+  const says = (e: [number, string, number, number]) => (amounts.has(e[1]) ? (scoreAt(e[1]) ? `Scored ${score(e[3])}` : "") : short.get(e[1])!);
+  const saysLong = (e: [number, string, number, number]) => (scoreAt(e[1]) ? `scored ${score(e[3])} at the ${scoreAt(e[1])}` : name.get(e[1])!);
   // How many had each stat each episode: the rarer, the more it says about the night.
   const seen = new Map<string, number>();
   for (const c of book.cast) for (const [ep, key] of c.events ?? []) if (ep <= mark) seen.set(`${ep}:${key}`, (seen.get(`${ep}:${key}`) ?? 0) + 1);
@@ -199,8 +241,8 @@ function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
       const points = mine.reduce((t, e) => t + (e[2] ?? 0), 0);
       // Their rarest moment that a box can say whole; none does: the rarest, for the label.
       const all = mine.filter((e) => e[1] !== "points" && name.has(e[1])).sort((a, b) => (seen.get(`${ep}:${a[1]}`) ?? 0) - (seen.get(`${ep}:${b[1]}`) ?? 0));
-      const rare = all.find((e) => boxMoment(short.get(e[1])!)) ?? all[0];
-      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? short.get(rare[1])! : null, momentLong: rare ? name.get(rare[1])! : null, points };
+      const rare = all.find((e) => boxMoment(says(e))) ?? all[0];
+      if (!best || points > best.points) best = { name: c.name, photo: c.photo, moment: rare ? says(rare) || null : null, momentLong: rare ? saysLong(rare) : null, points };
     }
     if (best) out[ep] = best;
   }

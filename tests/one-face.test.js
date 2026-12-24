@@ -60,6 +60,7 @@ const NOT_OURS = {
   "src/new/hub/couch-pages.tsx#ShowRecap": ROW,
   "src/new/show/episodes.tsx#SeenRow": ROW,
   "src/new/show/every/home.tsx#LeaderPlate": ROW,
+  "src/new/show/every/home.tsx#StatRow": ROW,
   "src/new/show/games.tsx#YourMoveCard": ROW,
   "src/new/show/league-page.tsx#YourSeason": ROW,
   "src/new/show/live-view.tsx#Line": ROW,

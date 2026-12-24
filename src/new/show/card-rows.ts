@@ -198,7 +198,7 @@ export function cardList({ whole, wholeGl, played, playedGl, n, ep, over, watche
   // A streak, a record and lives are said whole by the last column and the row's own words: no number beside them.
   const noNight = over || v === "streak" || v === "record" || !!lives || !!whole.coop;
   const cast = (id: string) => played.cast.find((c) => c.id === id);
-  const goneBy = (c: Cast | undefined) => !!c?.left && !c.won && (c.out ?? 99) <= n;
+  const goneBy = (c: Cast | undefined) => !!c?.left && !c.won && c.finish !== "end" && (c.out ?? 99) <= n;
   const play = (id: string, more: Partial<CardPlay> = {}): CardPlay => {
     const c = cast(id);
     return { id, name: c ? name(c) : "", photo: c?.photo ?? null, amount: null, up: false, gone: goneBy(c), word: null, tag: played.season?.places?.[id] ?? null, why: null, ...more };

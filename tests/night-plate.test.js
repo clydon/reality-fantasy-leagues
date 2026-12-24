@@ -15,10 +15,14 @@ const riley = { id: "r", name: "Riley", photo: null };
 test("the plate's line: what's left, else what's true, never All set over a pick that never went in", () => {
   assert.equal(say(row({ open: 1 }), row({ kind: "ask", due: true })), "2 to set");
   assert.equal(say(row({ faces: [riley] })), "All set");
-  assert.equal(say(row({ faces: [riley], locked: true }), row({ kind: "none" })), "Locked");
-  assert.equal(say(row({ locked: true }), row({ kind: "none" })), "Locked · nothing in for Pool Party");
-  assert.equal(say(row({ locked: true }), row({ kind: "lineup", locked: true, name: "Rivals" })), "Locked · nothing in for 2 games");
-  assert.equal(say(row({ kind: "none" })), "Nothing to set");
+  assert.equal(say(row({ faces: [riley], locked: true }), row({ kind: "none" })), "Nothing to do");
+  assert.equal(say(row({ locked: true }), row({ kind: "none" })), "Nothing went in for Pool Party");
+  assert.equal(say(row({ locked: true }), row({ kind: "lineup", locked: true, name: "Rivals" })), "Nothing went in for 2 games");
+  assert.equal(say(row({ kind: "none" })), "Nothing to do");
+  // Behind, this week shut and a later one still open: all set once it's in (it can still be changed), one to set until it is.
+  const later = (must) => row({ kind: "lineup", faces: [riley], locked: true, ahead: { words: "Ep 5’s lineup", must, verb: "Set", at: null } });
+  assert.equal(say(later(false)), "All set");
+  assert.equal(say(later(true)), "1 to set");
 });
 
 test("questions, bets, calls and a twist are on the list for their episode", () => {

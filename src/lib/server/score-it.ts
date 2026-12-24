@@ -2,12 +2,13 @@ import { markOf } from "@/lib/game/moment-mark";
 import { entryShapes, type EntryShapes } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
+import { partRules, wayRules, type PartRule, type WayRule } from "@/lib/game/part-rules";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
 import { colourInName } from "@/lib/game/group-colour.js";
-import { phaseRanges } from "@/lib/game/formats/rulebook-compile.js";
+import { groupsAt as groupsIn, phaseRanges, segmentRange } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsAt, scoreBook, waysOf, type ScoreBook } from "./live-results";
 import { scheduleOf, seasonBlocks } from "./phase-starts";
 import { watchAccess } from "./watch-along";
@@ -34,8 +35,13 @@ export interface ScoreIt {
   groups: { name: string; color: string | null }[];
   /** The season's phases on at this episode (Score it by stage shows a phase's stage only in it). */
   phases: string[];
+  /** The parts that run through some of the phases, and aren't on at this episode. */
+  off?: string[];
   /** The rulebook's ways out by id (a quit, a medical exit): Other moments lists them last. */
   waysOut: string[];
+  /** What each part settles and what each way out means, by the show's rules (lib/game/part-rules.ts): how a page tells a win, a vote and an end. */
+  parts?: Record<string, PartRule>;
+  ways?: Record<string, WayRule>;
   /**
    * The entries this episode likely has two of (BACKLOG 569): on its season's finale, a one-person moment research gave two people
    * on an earlier season's finale of this show (Survivor's two immunity challenges). Score it then leads with Another and the stages
@@ -88,14 +94,14 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
   const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
   const labels: Record<string, string> = {};
   const marks: Record<string, string> = {};
-  for (const m of momentsFor(blocks)) {
+  for (const m of momentsFor(blocks, { places: true })) {
     labels[m.id] = m.label;
     marks[m.id] = markOf(m as Parameters<typeof markOf>[0], (blocks.twists ?? []) as Parameters<typeof markOf>[1]);
     if (events[m.id]) marks[events[m.id]] = marks[m.id];
     if (events[m.id]) labels[events[m.id]] = m.label;
   }
   const shapes = entryShapes(blocks);
-  const [at, colors, photos, left, twice] = await Promise.all([
+  const [at, colors, photos, left, twice, season] = await Promise.all([
     groupsAt(seasonId, n, n - 1),
     groupColors(seasonId),
     pool.query<{ name: string; goes_by: string | null; photo_url: string | null }>("SELECT name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
@@ -109,6 +115,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
       [seasonId, n]
     ),
     twiceOn(seasonId, n, shapes, events),
+    pool.query<{ last: number | null }>("SELECT episode_count AS last FROM show_seasons WHERE id = $1", [seasonId]),
   ]);
   // A secret role's show (the Traitors) can carry the faction as a cast member's group: never a group here, as the stats' guard
   // (cast-stats.ts rolesNamed): a group named for a role, or any group on a show whose rulebook has no real groups.
@@ -124,7 +131,11 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     .map((r) => ({ name: r.name, photo: photoOf.get(r.name) ?? null, group: groupOk(r.grp), color: groupOk(r.grp) ? (colors.get(r.grp!.toLowerCase()) ?? colourInName(r.grp)) : null, episode: r.episode, method: r.method }));
   const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? colourInName(name) }));
   const c = blocks.cast;
-  const word = c?.groups?.singular ?? null;
+  const ranges = phaseRanges(blocks as never, book.phaseStarts);
+  const isOn = (r: { from: number; until: number | null } | null) => !!r && r.from <= n && (r.until == null || n <= r.until);
+  const off = (blocks.segments ?? []).filter((s) => s.often !== "onePhase" && (s.from || s.until) && !isOn(segmentRange(s, ranges))).map((s) => s.id);
+  // Their groups by the word for what they're in that night ("team", then "pair").
+  const word = groupsIn(blocks, book.phaseStarts, n)?.singular ?? c?.groups?.singular ?? null;
   return {
     shapes,
     labels: { ...labels, ...Object.fromEntries(waysOf(book).map((w) => [w.id, w.name])) },
@@ -134,10 +145,12 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     cast,
     gone,
     groups,
-    phases: Object.entries(phaseRanges(blocks as never, book.phaseStarts) as Record<string, { from: number; until: number | null } | null>)
-      .filter(([, r]) => !!r && r.from <= n && (r.until == null || n <= r.until))
-      .map(([id]) => id),
+    // (A part held in the finale, a race's last leg, is the last night's.)
+    phases: [...Object.entries(ranges).filter(([, r]) => isOn(r)).map(([id]) => id), ...(season.rows[0]?.last === n ? ["finale"] : [])],
+    ...(off.length ? { off } : {}),
     waysOut: waysOf(book).map((w) => w.id),
+    parts: partRules(blocks, book.aliases as Parameters<typeof partRules>[1]),
+    ways: wayRules(blocks, book.aliases as Parameters<typeof wayRules>[1]),
     twice,
   };
 }

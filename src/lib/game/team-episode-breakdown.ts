@@ -2,7 +2,7 @@ import type { Castaway, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 import { rosterAtEpisode } from "./active-roster-rows";
 import { playerBetRows, type PlayerBetRow } from "./bet-rows";
-import { momentNamer } from "./moment-names";
+import { momentNamer, nightSays } from "./moment-names";
 
 /** Episodes that have scored for this league, newest first. */
 export function scoredEpisodes(state: LeagueState) {
@@ -52,19 +52,31 @@ export interface TeamEpisodeBreakdown {
  *  their first names and no points, and the show's "All 3 still in" behind it). */
 export const wholeTeamScores = (p: { hasRoster?: boolean; counts?: unknown; scores?: unknown }) => !!p.hasRoster && p.counts === "all" && p.scores === "stats";
 
+/** Somebody's results of a night as a lineup's lines, each in its night's own words; what another line says already isn't one, unless it scored. */
+export function nightItems<E extends { type: string; units?: number | null }, I extends { label: string; points: number }>(evs: readonly E[], says: ReturnType<typeof nightSays>, item: (e: E) => I): I[] {
+  const words = says(evs);
+  return evs.flatMap((e, i) => {
+    const x = item(e);
+    return words[i] === null ? (x.points ? [x] : []) : [{ ...x, label: words[i] }];
+  });
+}
+
 export function teamEpisodeBreakdown(state: LeagueState, epId: string, playerId: string): TeamEpisodeBreakdown {
   const ep = state.episodes.find((e) => e.id === epId);
   const empty: TeamEpisodeBreakdown = { started: [], benched: [], slots: [], bets: [], captain: null, captainTimes: 1, times: 1, lineup: 0, predictions: 0, total: 0 };
   if (!ep || !StateLogic.inPlay(state, ep.number)) return empty;
   // Each moment in the show's words (BACKLOG 251: one name everywhere), as the castaway's sheet names it.
   const nameOf = momentNamer(state);
+  const says = nightSays(state);
   const evs = StateLogic.ActiveRosterLogic.episodeEvents(state, ep);
   const startedIds = StateLogic.activeRosterLineupFor(state, ep.id, playerId);
   const everyone = wholeTeamScores(StateLogic.piecesOf(state));
   const line = (c: Castaway): TeamEpisodeLine => {
-    const items = evs
-      .filter((e) => e.castawayId === c.id)
-      .map((e) => ({ id: e.id, type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(state, e, ep.number) }));
+    const items = nightItems(
+      evs.filter((e) => e.castawayId === c.id),
+      says,
+      (e) => ({ id: e.id, type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(state, e, ep.number) as number })
+    );
     return { c, items, points: StateLogic.roundPoints(items.reduce((t, i) => t + i.points, 0)) };
   };
   const roster = rosterAtEpisode(state, playerId, ep.id);

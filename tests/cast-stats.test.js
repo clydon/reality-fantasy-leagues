@@ -226,3 +226,58 @@ test("a game's views name no moment that tells a still-in castaway's secret role
   assert.equal(still.points, gone.points, "the points are the game's either way");
   assert.equal(still.line.points, gone.line.points);
 });
+
+test("what somebody was is told from the night they left, as it was known that night, and never before", () => {
+  const { outsOf } = jiti("../src/lib/game/episode-view.ts");
+  const { wasA } = jiti("../src/lib/game/finished.ts");
+  const book = rulebookFor("traitors", formatFor("traitors").data);
+  const names = ["Ann", "Bo", "Cy", "Di", "Ed"];
+  const cast = names.map((name, i) => ({ id: `c${i}`, name, tribeName: null, photoUrl: null }));
+  const decisions = [
+    row(1, "role", "Bo", "Traitor"),
+    row(2, "elimination", "Ann", "Murdered"),
+    row(4, "elimination", "Bo", "Banished at the Round Table"),
+    // Recruited on the night somebody else went, and out two weeks on.
+    row(4, "role", "Cy", "Recruited Traitor"),
+    row(6, "elimination", "Cy", "Banished at the Round Table"),
+    // Said of somebody long gone, afterwards.
+    row(7, "role", "Ann", "Traitor"),
+    row(7, "elimination", "Di", "Murdered"),
+  ];
+  const at = (seen) => {
+    const state = seasonFacts({ settings: { showFormat: "traitors" }, cast, withTribes: false, decisions, seen });
+    const stats = castStats(state, { seen, book });
+    const page = (n) => { const ep = state.episodes.find((e) => e.number === n); return ep ? outsOf(state, ep).map((c) => [c.name, c.role]) : []; };
+    return { was: Object.fromEntries(stats.cast.map((c) => [c.name, c.role])), page };
+  };
+  // Seen as far as 3: Ann has left, and what she was is told; Bo, a Traitor since the first night, is still in it and nothing's said.
+  assert.deepEqual(at(3).was, { Ann: "Faithful", Bo: null, Cy: null, Di: null, Ed: null });
+  // As far as 4: Bo's is told. Cy was made one that night, and isn't given away.
+  assert.deepEqual(at(4).was, { Ann: "Faithful", Bo: "Traitor", Cy: null, Di: null, Ed: null });
+  // As far as 7: each as they left. What was said of Ann three weeks later doesn't change the night she went.
+  assert.deepEqual(at(7).was, { Ann: "Faithful", Bo: "Traitor", Cy: "Traitor", Di: "Faithful", Ed: null });
+  assert.deepEqual([at(7).page(2), at(7).page(4)], [[["Ann", "Faithful"]], [["Bo", "Traitor"]]]);
+  assert.deepEqual(at(2).page(2), [["Ann", "Faithful"]], "an episode reads the same however far you've watched");
+  // Beside how they left, once: "Banished as a Faithful" has said it.
+  assert.deepEqual([wasA("Traitor", "Banished at the Round Table"), wasA("Faithful", "Banished as a Faithful"), wasA("Innocent", "Murdered"), wasA(null, "Murdered")], ["a Traitor", null, "an Innocent", null]);
+  // No role recorded by then: nothing's known, so nobody's called a Faithful.
+  const blank = seasonFacts({ settings: { showFormat: "traitors" }, cast, withTribes: false, decisions: decisions.filter((d) => d.kind !== "role"), seen: 4 });
+  assert.deepEqual(castStats(blank, { seen: 4, book }).cast.map((c) => c.role), [null, null, null, null, null]);
+});
+
+test("a show that tells nobody's role till its finale keeps it till somebody's won", () => {
+  const blocks = {
+    schema: 1, kind: "competition", cast: { unit: "people", singular: "player", plural: "players", groups: null },
+    season: { phases: [{ id: "all", name: "The game", starts: { type: "episode", n: 1 } }], finale: { decidedBy: "lastStanding" } },
+    segments: [{ id: "quiz", name: "The Quiz", decidedBy: "result", decides: "winner", takesPart: "everyone", onTheLine: "goingHome", often: "everyEpisode" }],
+    waysOut: [{ id: "executed", name: "Executed", means: "out", cause: { segment: "quiz" } }, { id: "runnerUp", name: "Runner-up", means: "finalist" }, { id: "won", name: "Won the pot", means: "winner" }],
+    twists: [{ id: "mole", type: "secretRole", name: "The Mole", roles: ["Mole", "Innocent"], revealed: "atFinale", canSwitch: "never" }],
+  };
+  const { data: mole, problems } = compileRulebook(blocks, { id: "the-mole" });
+  assert.deepEqual(problems, []);
+  const cast = ["Ann", "Bo", "Cy"].map((name, i) => ({ id: `m${i}`, name, tribeName: null, photoUrl: null }));
+  const decisions = [row(1, "role", "Bo", "Mole"), row(3, "elimination", "Ann", "Executed"), row(8, "elimination", "Bo", "Runner-up"), row(8, "elimination", "Cy", "Won the pot")];
+  const was = (seen) => castStats(seasonFacts({ settings: { showFormat: "the-mole", leagueRulesetData: mole }, cast, withTribes: false, decisions, seen }), { seen, book: { blocks, aliases: null } }).cast.map((c) => c.role);
+  assert.deepEqual(was(3), [null, null, null]);
+  assert.deepEqual(was(8), ["Innocent", "Mole", "Innocent"]);
+});
