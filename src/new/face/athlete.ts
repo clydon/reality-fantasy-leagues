@@ -48,8 +48,8 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export function athleteCard({ name, called, photo, colour, sub, standing, table, row, played, held, games, from = {} }: AthleteIn): FaceCard {
   const weekly = played.length > 0 && played.every((g) => g.week !== null);
   const word = weekly ? "Week" : "Game";
-  const chips = table?.chips ?? [];
   const names = table?.names ?? {};
+  const chips = totals(table?.chips ?? [], names);
   const keys = [...new Set(chips.flatMap((c) => c.cols.filter((x) => !x.per).flatMap((x) => Object.keys(x.of))))].filter((k) => k !== "GP");
   // A log says who they played by its letters ("MIN"); the league's own rows say its name.
   const teams = new Map((table?.rows ?? []).flatMap((r) => (r.tag?.name ? [[r.tag.label, r.tag.name] as const] : [])));
@@ -146,6 +146,7 @@ export function athleteCard({ name, called, photo, colour, sub, standing, table,
     standing,
     about: [all ? `${all} ${all === 1 ? "game" : "games"} this season.` : "", place && place <= 50 ? `${nth(place)} in the league in ${lead!.label.toLowerCase()}.` : ""].filter(Boolean),
     games: mine.length ? mine.map((g) => gameRow(g, name, (n) => `Wk ${n}`)) : null,
+    ...(all ? {} : { none: "Nothing of theirs in a box score this season." }),
     nightsTitle: weekly ? "Week by week" : "Game by game",
     counts,
     jumps: { nights: weekly ? "Weeks" : "Recent", stats: "Numbers", story: "Log" },
@@ -153,13 +154,27 @@ export function athleteCard({ name, called, photo, colour, sub, standing, table,
     stats: { title: "Every number", said: many ? `${many} ${many === 1 ? "number" : "numbers"}` : "None yet", groups },
     story: {
       title: "Every game",
-      said: all ? `${all} ${all === 1 ? "game" : "games"}` : "Not started",
+      said: all ? `${all} ${all === 1 ? "game" : "games"}` : "None yet",
       about: [],
       nights: played.map((g, i) => ({ n: i + 1, title: title(g), words: momentsIn(g, null).map((m) => m.label).join(", ") || "Played, nothing in the box score" })).reverse(),
     },
   };
 }
 
+/** A list ranks some things by the game alone ("Rushing yards a game"). Here they're counted, a week at a time and all season, and the average is said
+ *  beside the total: a back's yards were nowhere on his card. */
+function totals(chips: TableChip[], names: StatsTable["names"]): TableChip[] {
+  const what = (c: TableCol) => Object.keys(c.of).sort().join("+");
+  return chips.map((chip) => ({
+    ...chip,
+    cols: chip.cols.flatMap((c) => {
+      if (c.per !== "game") return [c];
+      if (chip.cols.some((x) => !x.per && what(x) === what(c))) return [];
+      const keys = Object.keys(c.of);
+      return [{ id: keys.join("+"), short: c.short, label: (keys.length === 1 && names?.[keys[0]]?.label) || c.label.replace(/ (?:a|per) game$/i, ""), of: c.of, better: c.better, digits: 0 }];
+    }),
+  }));
+}
 /** What the sport's own tables rank them highest in: a back's rushing, a quarterback's passing. */
 function bestChip(chips: TableChip[], rows: TableRow[], row: TableRow | null): TableChip | null {
   if (!row) return null;

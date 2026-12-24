@@ -97,6 +97,8 @@ export interface FaceCard {
   /** Your games on it, in the order they always have; null for somebody in none. */
   games: GameRow[] | null;
   nightsTitle: string;
+  /** Said where there's nothing of theirs yet and it isn't waiting on you to watch (a lineman, whom no box score lists). */
+  none?: string;
   /** Their nights, counted in each of your games that scores by what happens (the first is the one it opens on); once, by how much they did,
    *  for somebody who only watches (no name). */
   counts: Count[];

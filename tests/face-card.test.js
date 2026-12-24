@@ -126,3 +126,12 @@ test("a player's card: weeks for episodes, a bye said, a held score never", () =
   assert.equal(held.state, "held");
   assert.deepEqual([held.top, held.total, held.moments], [null, null, []]);
 });
+
+test("a number the list only ranks by the game is counted on the card, its average beside it", () => {
+  const only = { ...COLS[1], id: "YDS/G", short: "YDS/G", label: "Rushing yards a game", per: "game", digits: 1 };
+  const c = nfl({ table: { ...TABLE, chips: [{ key: "rush", label: "Rushing", cols: [only] }] } });
+  const yards = c.stats.groups[0].rows[0];
+  assert.deepEqual([yards.label, yards.number, yards.place], ["Yards", "300", "1st · 100 a game"]);
+  assert.equal(c.counts[0].nights[0].moments[0].label, "100 rushing yards");
+  assert.equal(nfl({ row: null, played: [] }).none, "Nothing of theirs in a box score this season.");
+});

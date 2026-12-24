@@ -186,7 +186,7 @@ function Body({ card, from, lead, acts, more, box, jump, onAt }: { card: FaceCar
     ),
     stats: (
       <Fold key="stats" id="stats" title={card.stats.title} said={card.stats.said} shut={!!shut.stats} onFlip={() => flip("stats")}>
-        {card.stats.groups.length ? <Stats groups={card.stats.groups} from={from.stat ?? null} night={from.night ?? null} onEverybody={acts.onStat} /> : <Quiet>They fill in as you watch.</Quiet>}
+        {card.stats.groups.length ? <Stats groups={card.stats.groups} from={from.stat ?? null} night={from.night ?? null} onEverybody={acts.onStat} /> : <Quiet>{card.none ?? "They fill in as you watch."}</Quiet>}
       </Fold>
     ),
     story: (
@@ -322,7 +322,7 @@ function Nights({ card, at, onAt, acts }: { card: FaceCard; at: number | null; o
     return (
       <section data-part="nights" className="scroll-mt-1 border-t border-border">
         <Head title={card.nightsTitle} />
-        <Quiet>Nothing yet. It fills in as you watch.</Quiet>
+        <Quiet>{card.none ?? "Nothing yet. It fills in as you watch."}</Quiet>
       </section>
     );
   const many = nights.length > 16;

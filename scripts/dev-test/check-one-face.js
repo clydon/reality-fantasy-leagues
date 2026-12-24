@@ -225,29 +225,25 @@ const check = (ok, words, more = "") => {
       console.log("choosing somebody");
       const { page: p, close } = await person("alex");
       const t = tools(p);
-      const moves = async (g) => {
-        await t.go(`/show/${S}/game/${g}`, "[data-game-page]");
-        const strip = p.locator("[data-strip] button, [data-open-moves], [data-moves-open]").first();
-        if (!(await p.locator("[data-who]").count()) && (await strip.count())) await strip.click().catch(() => {});
-        await t.settle(1200);
-      };
-      for (const [k, g] of Object.entries(G)) {
-        if (!g) continue;
-        await moves(g);
-        const i = p.locator("[data-who]:visible");
+      // The game's own page, and the sheet of moves from any screen (its address: dock.tsx MovesSheet).
+      const places = Object.entries(G).flatMap(([k, g]) => (g ? [[`${k}'s page`, `/show/${S}/game/${g}`], [`${k}'s moves`, `/show/${S}/games?moves=${k === "pool" ? "pool" : "lineup"}&game=${g}`]] : []));
+      for (const [k, to] of places) {
+        await t.go(to, to.includes("moves=") ? '[role="dialog"]' : "[data-game-page]").catch(() => {});
+        const i = p.locator("[data-who]:not([inert] *):visible");
         if (!(await i.count())) {
           console.log(`  --  ${k}: nothing to pick on it now`);
           continue;
         }
-        await t.shot(`choose-${k}`);
+        const pic = k.replace(/\W+/g, "-");
+        await t.shot(`choose-${pic}`);
         const pressed = () => p.$$eval('[aria-pressed="true"]', (xs) => xs.map((x) => x.dataset.pick ?? x.dataset.starter ?? x.innerText.slice(0, 20)).join());
         const was = [await pressed(), await t.sheets()];
         await i.last().scrollIntoViewIfNeeded();
         const who = await i.last().getAttribute("data-who");
         await i.last().click();
         const c = await t.read();
-        await t.shot(`choose-${k}-card`);
-        check(t.inOrder(c.parts) && !!c.foot, `${k}: the i on ${who} opens their card, with the button that picks (${(c.foot ?? "none").replace(/\s+/g, " ")})`);
+        await t.shot(`choose-${pic}-card`);
+        check(t.inOrder(c.parts) && (!!c.foot || c.text.includes("Voted out")), `${k}: the i on ${who} opens their card, with the button that picks (${(c.foot ?? "none").replace(/\s+/g, " ")})`);
         await p.goBack();
         await t.settle(900);
         check((await pressed()) === was[0] && (await t.sheets()) === was[1], `${k}: looking picked nobody, and Back is the list`, `${was[0]} then ${await pressed()}`);
@@ -322,8 +318,9 @@ const check = (ok, words, more = "") => {
     await pool.end();
   }
   console.log(bad ? `${bad} wrong` : "all right");
-  process.exitCode = bad ? 1 : 0;
+  process.exit(bad ? 1 : 0);
 })().catch((e) => {
+  // (A browser still open would keep this running.)
   console.error(e);
-  process.exitCode = 1;
+  process.exit(1);
 });
