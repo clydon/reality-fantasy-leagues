@@ -70,7 +70,7 @@ On the code as it will go up: this branch with release 5 as it's live (152fdc7d1
 - **What a page weighs and how long it takes:** `page-weight.js`, against what's live. The times move from run to run (Tonight was 1 s sooner in one, 3.5 in another); the weights don't.
 - **The golden replays** against what's live: Survivor 49, The Traitors 4 and The Challenge 41, 74 games, 9,548 reads, every one the same.
 - **Joined with 5.1 to 5.4 (7 PM):** the unit set (4,430) and the types. Lint isn't clean, on live or here: some 7,300 of one rule about `require` in plain Node scripts and tests,
-  and in the app's own code one error, which live has too, and sixteen warnings. On the join with 5.3, every address under `/api` that a screen, a check or a tool names, against the routes that are
+  and in the app's own code one error, which live has too, and twenty warnings. On the join with 5.3, every address under `/api` that a screen, a check or a tool names, against the routes that are
   there (none is missing); and `dead-code.js` before the join and after. It found the second way into the leak above: fourteen moves answered with the whole game
   (`saved` in `api-route.ts` now, and a test that no route does it again).
 
