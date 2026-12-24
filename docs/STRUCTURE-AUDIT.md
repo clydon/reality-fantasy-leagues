@@ -84,7 +84,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 4. A face opens the same card everywhere
 
-**Yes** (the user: "Especially 4 for consistency and predictability"). Drawn on `one-face`: [design-round/one-face-intent.md](design-round/one-face-intent.md).
+**Yes** (the user: "Especially 4 for consistency and predictability"). Drawn on `one-face`: [design-round/one-face.md](design-round/one-face.md).
 
 - **Here for:** who's that, how are they doing, are they any good to me.
 - **Today, on the same face:** Tonight opens a tall sheet (their story, their numbers, who has them). Castaways opens a page (their votes, every stat). Episodes opens a sheet of that night. A stat opens a fourth. Two of them can compare two people, each its own way. A
