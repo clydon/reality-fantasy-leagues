@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The first Home an hour after something moved while nobody was on (BACKLOG 742): a release used, left alone, its seasons moved as the hourly job and the
-# show library's import move them, left alone again, and then somebody's Home. The release before and the one with cards-quiet.ts in it, one after the other,
+# show library's import move them, left alone again, and then somebody's Home; then a sport's Games tab, before a game and while one's on. The release before and the one with cards-quiet.ts in it, one after the other,
 # each on a copy of its own (restored and migrated by its own checkout), held to 400 MB and a third of a core (the server's is 3.2 times slower than this
 # PC's), its database 16 ms off, nothing outside reached.
 #
@@ -43,6 +43,7 @@ side() {
     node:24-bookworm bash -c 'mkdir -p /app && tar -xzf /release.tgz -C /app && cd /app && exec node server.js' >/dev/null
   for _ in $(seq 400); do said | grep -q "first looks made ahead" && break; sleep 2; done
   said | grep -E "warmed after|first looks made ahead" | sed 's/^/     /'
+  sleep 6 # what the start leaves is read once it's done
   for thing in hourly import; do
     if [ $thing = hourly ]; then sql "$db" "$hourly"; else sql "$db" "$named" "$added"; fi
     curl -s -o /dev/null -X POST "http://127.0.0.1:$port/api/moved" || true
@@ -50,7 +51,12 @@ side() {
     echo "   after the $thing, a first Home:"
     node scripts/dev-test/first-looks.js look --db="$db" --base="http://127.0.0.1:$port" --days=14 | tail -4 | sed 's/^/     /'
   done
-  said | grep -E "\[cards\] (home|hub|in the quiet|the first)|rror" | cut -c1-260 | sed 's/^/     /'
+  echo "   a sport's Games tab, before a game and with one on:"
+  node scripts/dev-test/first-looks.js tab --db="$db" --base="http://127.0.0.1:$port" | sed 's/^/     /'
+  node scripts/dev-test/first-looks.js on --db="$db" >/dev/null
+  sleep 120
+  node scripts/dev-test/first-looks.js tab --db="$db" --base="http://127.0.0.1:$port" | sed 's/^/     /'
+  said | grep -E "\[cards\] (home|hub|sports|in the quiet|the first)|rror" | cut -c1-260 | sed 's/^/     /'
   MSYS_NO_PATHCONV=1 docker exec gys-quiet-home sh -c 'cat /sys/fs/cgroup/memory.peak' | awk '{printf "     %d MB at most\n", $1/1048576}'
 }
 [ "$1" = - ] || side before "$1" "$2"
