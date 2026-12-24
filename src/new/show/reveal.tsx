@@ -1316,11 +1316,11 @@ function Challenges({ r }: { r: SeasonReveal }) {
 }
 
 /** One face the night turned on, a slide's own size (two or more: half each), with how it went for them on it and what's to say under their name. */
-function NightPlate({ c, two, tall = "max-h-[48dvh]", tag, data, children }: { c: { name: string; photo: string | null; tribe: { colour?: string | null } | null }; two: boolean; tall?: string; tag: ReactNode; data: Record<string, string>; children?: ReactNode }) {
+function NightPlate({ c, two, tag, data, children }: { c: { name: string; photo: string | null; tribe?: { colour?: string | null } | null }; two: boolean; tag: ReactNode; data: Record<string, string>; children?: ReactNode }) {
   return (
     <div {...data} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
       <div className="relative">
-        <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : `aspect-square ${tall} text-[80px]`}`} />
+        <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[48dvh] text-[80px]"}`} />
         {tag}
       </div>
       <div className="relative px-3 pb-3 pr-9 pt-2">
@@ -1337,16 +1337,13 @@ function BackCards({ r }: { r: SeasonReveal }) {
   const back = r.back!;
   const two = back.length > 1;
   return (
-    <div>
-      <h2 className="type-caption mb-3 text-headline italic leading-[.95]">Back in the game</h2>
-      <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
-        {back.map((c) => (
-          <NightPlate key={c.id} c={c} two={two} tall="max-h-[44dvh]" data={{ "data-back": c.name }} tag={<FateTag tone="good" big>Back</FateTag>}>
-            <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
-            {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
-          </NightPlate>
-        ))}
-      </div>
+    <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
+      {back.map((c) => (
+        <NightPlate key={c.id} c={c} two={two} data={{ "data-back": c.name }} tag={<FateTag tone="good" big>Back in the game</FateTag>}>
+          <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
+          {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
+        </NightPlate>
+      ))}
     </div>
   );
 }

@@ -57,14 +57,16 @@ const TOLD = { 1: "A quick alliance and a quicker exit.", 2: "The house turns on
 
 const PAGES = {
   tonight: { at: (s) => `/show/${s}/tonight`, ready: "[data-a2-roster], [data-night-plate], [data-a2-couch]" },
+  lasttime: { at: (s) => `/show/${s}/tonight`, ready: "[data-recap-pager]", to: "[data-recap-pager]" },
+  whosleft: { at: (s) => `/show/${s}/tonight`, ready: "[data-a2-roster]", to: "[data-a2-roster]" },
   cast: { at: (s) => `/show/${s}/cast?view=faces`, ready: "[data-face-wall]" },
-  face: { at: (s) => `/show/${s}/cast?who=${encodeURIComponent(CAST[2])}`, ready: "[role=dialog]", of: "[role=dialog]" },
-  facegone: { at: (s) => `/show/${s}/cast?who=${encodeURIComponent(CAST[7])}`, ready: "[role=dialog]", of: "[role=dialog]" },
+  face: { at: (s) => `/show/${s}/cast?who=${encodeURIComponent(CAST[2])}`, ready: "[role=dialog]:visible", of: "[role=dialog]" },
+  facegone: { at: (s) => `/show/${s}/cast?who=${encodeURIComponent(CAST[7])}`, ready: "[role=dialog]:visible", of: "[role=dialog]" },
   episodes: { at: (s) => `/show/${s}/episodes`, ready: "main" },
   episode: { at: (s, m) => `/show/${s}/episodes?page=ep${m}`, ready: "[data-record]" },
   games: { at: (s) => `/show/${s}/games`, ready: "main" },
-  outlast: { at: (s, m, g) => `/show/${s}/game/${g.outlast}`, ready: "main" },
-  lineup: { at: (s, m, g) => `/show/${s}/game/${g.weeklyLineup}`, ready: "main" },
+  outlast: { at: (s, m, g) => `/show/${s}/game/${g.outlast}`, ready: "[data-league-page]" },
+  lineup: { at: (s, m, g) => `/show/${s}/game/${g.weeklyLineup}`, ready: "[data-league-page]" },
   reveal: { at: (s, m) => `/show/${s}/tonight?page=reveal&ep=${m}&watched=1`, ready: "[data-stage]", reveal: true },
 };
 
@@ -187,7 +189,13 @@ async function main() {
             console.log(`${key} ${who} ${name}: ${said.length} slides${errors.length ? ` ERRORS ${errors[0].slice(0, 200)}` : ""}`);
             continue;
           }
+          // (What's further down comes in as it's scrolled to.)
+          if (p.to) await page.locator(p.to).last().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 160)).then(() => page.waitForTimeout(1500));
           await page.screenshot({ path: `${file}-1.png` });
+          if (p.to) {
+            console.log(`${key} ${who} ${name}${errors.length ? ` ERRORS ${errors[0].slice(0, 200)}` : ""}`);
+            continue;
+          }
           fs.writeFileSync(`${file}.txt`, (await page.locator(p.of ?? "body").last().innerText()).replace(/\n{2,}/g, "\n"));
           const over = await overlapsIn(page, H);
           await page.addStyleTag({ content: ".nd-tabbar{display:none!important}" });

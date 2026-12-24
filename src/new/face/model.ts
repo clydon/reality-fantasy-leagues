@@ -241,7 +241,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
         : c.out !== null
           ? { word: `${told(`${HOW_SHORT(c.how)}, ${words.episode} ${c.out}`)}${c.waits ? `. On ${c.waits}` : ""}`, tone: "out" }
           : back
-            ? { word: `Back in since ${words.episode} ${back.back}`, tone: "in" }
+            ? { word: `Out in ${words.episode} ${back.out}, back since ${words.episode} ${back.back}`, tone: "in" }
             : { word: noExits ? (job ?? "") : d.through ? `Still in${now ? `, ${now}` : ""}` : `Starts ${words.episode} 1`, tone: "in" };
 
   // The thing they've done most of anyone, where there is one.

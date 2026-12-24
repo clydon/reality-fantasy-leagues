@@ -181,7 +181,7 @@ async function main() {
     for (const d of turned) {
       const k = key(d).join("|");
       await decide(d, inNow.has(k) ? "rejected" : "accepted");
-      inNow.has(k) ? inNow.delete(k) : inNow.add(k);
+      if (!inNow.delete(k)) inNow.add(k);
     }
     await syncSeasonLeagues(sid, null);
     off = await apart();

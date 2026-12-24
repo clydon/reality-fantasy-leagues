@@ -182,7 +182,7 @@ test("any one result taken back and put in again leaves the season as it was; ta
       const theirs = [...got.keys()].filter((d) => d !== gone && d.castaway_name === gone.castaway_name);
       const out = new Map(lift(s, theirs.map((d) => ({ ...got.get(d), d }))).map((x) => [x.detail.d, x]));
       for (const d of inTurn(rows)) {
-        if (out.has(d)) putBack(s, out.get(d)) || got.delete(d);
+        if (out.has(d) && !putBack(s, out.get(d))) got.delete(d);
         else if (!got.has(d)) { const { detail } = applyDecision(s, d, CAST); if (detail) got.set(d, detail); }
       }
       orderPlacementsByEpisode(s);
