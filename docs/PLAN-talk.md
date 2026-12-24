@@ -164,7 +164,7 @@ With no server: `check-said-doors.js`, `check-line-places.js`, `check-backup-res
 On the built package (37b6402a6) with no dev server, `scripts/dev-test/serve-routes.js --pages=`: the routes from this checkout with their stand-ins, the pages as they're shipped. **All pass:** `check-late-line.js`, `check-here.js`, `check-talk.js`; the API
 halves of `check-new-watch-along.js` and `check-new-sharing.js`, and the league room in `check-sports-couch.js`. Looked at, at 390: Chat for somebody caught up and somebody behind, a league's held row, Home's "said something" (Channels), Watch from.
 
-**Run again on a package with slice 3 in it (65b45406e, 2026-12-23, from 9:20 PM):** `check-new-chat.js` and `check-night-asks.js` pass whole. `check-new-streaming.js` has one fail, the "Drops in 3 days" below, which isn't the talk's. `check-new-watch-along.js` passes as far as its last part (216 checks: the talk, a line taken back, a GIF, together with a friend, live TV); that part looks for a planned night on Tonight while a later episode is on air, when Tonight doesn't draw one. Home's On now, which it also looked for, went with Channels.
+**Run again on a package with slice 3 in it (65b45406e, 2026-12-23, from 9:20 PM):** `check-new-chat.js` and `check-night-asks.js` pass whole. `check-new-streaming.js` has one fail, the "Drops in 3 days" below, which isn't the talk's. `check-new-watch-along.js` passes whole on 1ae6528d2 (the app as it is at `talk-1`): 216 checks to the live airing, and 39 of watching together (`--together`), run at 10:45 PM on an evening with nothing on air, since Tonight draws no planned night while something is. Three people by one clock, a pause for everyone, a line heard at once and kept at the minute they were all at, somebody late.
 
 - **A tap on Set just after starting a watch along can be lost for a person, in the first two or three seconds.** Not to the page's hold: no write holds it there. The sheet "Your clock" gets its question about ads once the episode's length has been read, and grows upward as it does, so Set moves from under the thumb. BACKLOG 859,
   the lost signal's file (watch-along.tsx).
@@ -224,7 +224,7 @@ It must fail when `mayRead` is made to say yes, or it isn't looking: it asks eve
 - **Home still says how many notes wait** ("left you 2 notes"): they're between two people, and go with slice 6.
 
 - **A link tapped within about half a second of a page loaded whole can go nowhere.** Seen on Tonight, two times in three: the next page is asked for (`_rsc`), comes back, and the app stays where it was; a second later the same tap works. The new card and the recap's own "Ep 11 in full" alike, so
-  it's the app's, not the talk's, and only after a full load (a link from outside, the app opened cold), never moving about in it. Not in BACKLOG yet: it needs a number from the main session.
+  it's the app's, not the talk's, and only after a full load (a link from outside, the app opened cold), never moving about in it. BACKLOG 881.
 - **The story counted 17 watch along lines; 13 were typed.** The other four are quick reactions. Told to the main session.
 - `next` can't be exact and also say nothing. Seventy-five seconds is what's left of it: somebody reading their own phone's traffic can learn that a friend spoke in the next minute.
 - Whoever has an episode as their next may open its watch along at any minute they like and read what's there. That's saying "I'm there", as "I've seen it" is, and it's theirs to say.
