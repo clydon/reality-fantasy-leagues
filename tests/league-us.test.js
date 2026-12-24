@@ -16,9 +16,9 @@ const move = (o = {}) => ({ leagueId: "l", text: "Set your lineup (2 empty slots
 test("the week's picks: how many, when the first one starts, and what the button says as they're made", () => {
   assert.deepEqual(due({ picks: picks() }), { kind: "picks", tag: "Week 16", head: "16 winners to pick", line: "The first game starts at 8:15 PM tonight", go: "Make your picks", done: false, then: null });
   const some = due({ picks: picks({ left: 6 }) });
-  assert.deepEqual([some.head, some.line, some.go], ["6 winners left to pick", "The first game starts at 8:15 PM tonight", "Finish your picks"]);
+  assert.deepEqual([some.head, some.line, some.go], ["6 winners left to pick", "The first of them starts at 8:15 PM tonight", "Finish your picks"]);
   const sunday = due({ picks: picks({ left: 1, begun: true, next: "2026-12-28T18:00:00Z" }) });
-  assert.deepEqual([sunday.head, sunday.line, sunday.go], ["1 winner left to pick", "The next game starts Mon 1 PM", "Pick who wins"]);
+  assert.deepEqual([sunday.head, sunday.line, sunday.go], ["1 winner left to pick", "That game starts Mon 1 PM", "Pick who wins"]);
   const begun = due({ picks: picks({ games: 14, left: 14, begun: true }) });
   assert.deepEqual([begun.head, begun.go], ["14 winners to pick", "Make your picks"], "none of those left picked: nothing to finish");
 });

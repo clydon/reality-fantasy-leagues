@@ -70,7 +70,7 @@ export interface CouchTable {
   rounds: (Round & { open?: true })[];
   /** Everybody with a pick here this season, by the first column, then the next. */
   people: TablePerson[];
-  /** The round with games still to start: how many it has to pick, how many of those the reader hasn't, and when the next one starts. `sheet`: the game
+  /** The round with games still to start: how many it has to pick, how many of those the reader hasn't, and when the first of those starts (all picked, the next of any). `sheet`: the game
    *  that asks for them, the reader's own or one of the couch's they aren't in yet; null while nobody's started one. */
   due: { round: Round; games: number; left: number; begun: boolean; next: string; sheet: { leagueId: string; seasonId: string; mine: boolean } | null } | null;
   /** The couch's games over one turn, a week or a game, that are who wins, counted, and nothing more: what they ask is in the numbers above, so they're not
@@ -368,7 +368,7 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
     })
     .filter((p) => p.you || theirs.has(p.id))
     .sort((a, b) => cols.map((_, i) => better(a.cols[i], b.cols[i])).find((by) => by) ?? (a.name.localeCompare(b.name) || a.id.localeCompare(b.id)));
-  return { unit: k.unit, cols, rounds, people, due: due && { round: due.round, games: due.open.length, left: due.open.filter((g) => !mine.has(g.id)).length, begun: due.all.some((g) => g.begun), next: due.next, sheet: sheetOf(raw, due.open) }, justPicks: (raw.plain ?? []).filter((x) => x.once).map((x) => x.id) };
+  return { unit: k.unit, cols, rounds, people, due: due && { round: due.round, games: due.open.length, left: due.open.filter((g) => !mine.has(g.id)).length, begun: due.all.some((g) => g.begun), next: (due.open.find((g) => !mine.has(g.id)) ?? due.open[0]).at!, sheet: sheetOf(raw, due.open) }, justPicks: (raw.plain ?? []).filter((x) => x.once).map((x) => x.id) };
 }
 
 /** The game that asks for these picks: the one with the most of them in it, one the reader's in before one they aren't. A game on one of them alone isn't a
@@ -386,7 +386,7 @@ function dueOf(raw: RawPicks, told: Map<string, Told>, c: Ctx, k: ReturnType<typ
   const round = k.unit === "week" ? k.now : (slate.find((g) => !g.begun)?.round ?? null);
   const all = slate.filter((g) => g.round!.key === round?.key);
   const open = all.filter((g) => !g.begun);
-  return round && open.length ? { round, all, open, next: open[0].at! } : null;
+  return round && open.length ? { round, all, open } : null;
 }
 
 // ---------- the season, opened ----------

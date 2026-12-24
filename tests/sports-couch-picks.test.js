@@ -95,6 +95,7 @@ test("what's due: how many the week has left, how many are yours to pick, and ho
   assert.equal(of(t, "riley").left, null, "not begun on it: nothing's said of her");
   const begun = tableOf(couch({ games, slate, picks: [pick("me", "d", "A"), pick("riley", "e", null)] }), c);
   assert.deepEqual([begun.due.left, of(begun, "me").left, of(begun, "riley").left], [2, 2, 2], "two different picks on one are a pick made");
+  assert.equal(begun.due.next, "2026-12-27T18:00:00Z", "tonight's is picked: the next of mine to go is Sunday's");
   // Everything of the week begun: nothing's due till the league's week turns.
   assert.equal(tableOf(couch({ games, slate, picks: [pick("me", "d", "A")] }), ctx("2026-12-28T05:00:00Z", 2)).due, null);
   // Nobody's ever made the league's slate: nothing here knows what a week has in it.
