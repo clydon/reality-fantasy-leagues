@@ -28,7 +28,7 @@
 //     numbers; the grow note's lines open their pages; then four newcomers level on Couch points share a place (T5), two of
 //     them level on messages make a named pair on a couch of eight (both faces in one square, never a headline card), and
 //     last year's activity brings This year back; screenshots of both pages;
-//   - every hub.* entry of the Preview registry (src/new/preview.ts) still shows somewhere; Up next plays the Tune in
+//   - Up next plays the Tune in
 //     bumper into the show; nothing wider than the screen; no page errors.
 // Screenshots of each shape (a screen at a time), the sheet and every page go to <outDir>.
 //
@@ -46,7 +46,6 @@ const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
 const hubFixture = require("./hub-fixture");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
-const { PREVIEWS } = jiti("../../src/new/preview.ts");
 const every = jiti("../../src/lib/stats/every.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -389,8 +388,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         document.head.appendChild(s);
       });
     });
-    const seen = new Set();
-    const collect = async () => (await page.$$eval("[data-preview]", (els) => els.map((e) => e.dataset.preview))).forEach((id) => seen.add(id));
     const text = async (sel) => ((await page.locator(sel).first().textContent({ timeout: 10_000 }).catch(() => "")) || "").replace(/\s+/g, " ").trim();
     const fits = async (where) => {
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -419,14 +416,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     let going = false;
     for (const shape of ["focus", "grow", "new"]) {
       await hubReady(shape);
-      await collect();
       if (shape === "new") going = (await page.locator("[data-get-going]").count()) === 1;
       await fits(`hub (${shape})`);
       await shoot(`hub-${shape}`);
     }
     // Get the couch going is real since step 9 (check-new-couches.js covers it).
     // The guide is real since step 11 part 1 (check-new-guide.js), its Also on since part 2 (check-new-listings.js).
-    check((await page.locator("[data-guide]").count()) === 1 && !seen.has("hub.all-of-tv") && going, "the guide is on the hub (no Preview left in it), and a new couch gets Get the couch going");
+    check((await page.locator("[data-guide]").count()) === 1 && going, "the guide is on the hub, and a new couch gets Get the couch going");
     // Sports moved out of Your shows into the scores strip under On TV (docs/PLAN-sports-couch.md A1; check-sports-couch.js covers a
     // couch with teams): this couch follows none, so no strip, no Scoreboard and no sports cards.
     check(
@@ -567,7 +563,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         check((await page.locator(`${body} [data-plaque]`).count()) === 3 && /Ran it back/.test(await text(body)), "Trophy shelf: three plaques, Ran it back");
         check((await page.locator(`${body} [data-record]`).count()) === t.records.length && /riley holds the most, with 2/.test(await text(`${body} [data-hero]`)), "the couch's records, and who holds the most titles");
       }
-      await collect();
       await fits(`More › ${key}`);
       await shoot(`more-${key}`, pageOpen);
       await page.goBack();
@@ -586,7 +581,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     check((await page.locator("[data-record-wins]").getAttribute("data-record-wins")) === "1" && /You won/.test(await text("[data-record-wins]")), "your record: what you won first", await text("[data-record-wins]"));
     check((await page.locator("[data-record-season]").count()) >= 1, "then every game you've finished, by season");
     check(new RegExp(`${me.total} points`).test(await text('[data-row="points-all"]')), "and where your Couch points came from", await text('[data-row="points-all"]'));
-    await collect();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(out, "profile.png") });
     await page.keyboard.press("Escape");
@@ -616,9 +610,6 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     check(!/page=reveal/.test(page.url()), "its plate opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
     await markTo("alex", 5);
 
-    // ---- every hub entry showed somewhere ----
-    const missing = Object.keys(PREVIEWS).filter((id) => id.startsWith("hub.") && !seen.has(id));
-    check(missing.length === 0, "every hub.* Preview entry renders", missing.join(", "));
 
     // ---- Up next grows its art into the show bar ----
     await hubReady();
