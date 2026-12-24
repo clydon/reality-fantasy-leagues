@@ -6,8 +6,7 @@ import { Search, X } from "lucide-react";
 import { playerMatches, type TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
 import { paths } from "../routes";
-import { useLeagueWeek } from "../sports/sheets";
-import { useHeldFrom } from "../sports/scores";
+import { useHeldFrom } from "../sports/held";
 import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
 import { CalmChoices, CalmTop } from "./stat-table";
@@ -24,8 +23,7 @@ import { RowTag, StatsTableView, TableChips, TwoWay, firstSort, type TableSort }
 // the league's kept finals while they're read. Finding a player finds a team's too ("patriots"), and a jersey number ("bills 17").
 
 export function LeaguePlayers({ league }: { league: string }) {
-  const { games } = useLeagueWeek(league);
-  const held = useHeldFrom(games);
+  const held = useHeldFrom(league);
   const [reveal, setReveal] = useState(false);
   const hide = reveal ? null : held.from;
   const [span, setSpan] = useState<string | null>(null);

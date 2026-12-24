@@ -229,6 +229,8 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   `scoresFor` for a list, `scoresWait` in SQL, and never `hide_sports_scores`. A switch of somebody's own on a league, a team's season or one game
   (`show_follows.results`) goes before the account's, the smallest first. tests/score-switch.test.js names everybody who asks and fails on a new one;
   check-score-switch.js walks one person through all four settings.
+- **Numbers worked out from a league's games** (a season's yards, who leads) stop at the first one held: held.tsx `useHeldFrom(league)`, over the whole hold window. Asked of the games from today on, Thursday's was in them on
+  the Sunday. tests/sports-held-from.test.js draws the screens and reads what they ask for (tests/helpers/draw.js: any screen, from the answers you give it).
 - **A read a phone keeps** (kept-pages.ts) whose answer changes shape moves its number up: tests/kept-shapes.test.js fails till it does. What was kept
   goes on every phone when something is hidden again: 0493 for marks and shown scores, 0496 for a game taken to your own clock behind live.
 - **People are named, counted and listed by people-named.ts** at any size: `someNamed` in a sentence, `rowsShown` for a folded list, `SkipDots` where it

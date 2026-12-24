@@ -17,7 +17,7 @@ import { castName, first } from "../show/moves";
 import { PastSeasons } from "../show/past-seasons";
 import { slotWord } from "../show/slot-words";
 import { useNow } from "../ui/bars";
-import { useHeldFrom } from "../sports/scores";
+import { useHeldFrom } from "../sports/held";
 import { useLeagueWeek } from "../sports/sheets";
 import { athleteCard, type Played } from "./athlete";
 import { FaceCardSheet, type Acts, type Choose } from "./card";
@@ -96,7 +96,7 @@ export function AthleteFace({ league, who, show, seasonId = null, line = null, .
   const nav = useNav();
   const on = x.open;
   const { games: week } = useLeagueWeek(league, null, null, on);
-  const held = useHeldFrom(week);
+  const held = useHeldFrom(league, on);
   const table = useLeaguePlayers(league, held.from, on && held.known);
   const row = useMemo(() => {
     const rows = table.data?.rows ?? [];
