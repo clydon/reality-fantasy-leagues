@@ -98,6 +98,7 @@ function everyDoor(w) {
     "/api/seasons/[seasonId]/ask": ["episode=5"],
     "/api/seasons/[seasonId]/make": ["poll=1", "prompt=1"],
     "/api/couches/[couchId]/games/[leagueId]": ["start=6"],
+    "/api/games/join": (w.codes ?? []).flatMap((c) => [`code=${c}`, `code=${c}&start=6`]),
     "/api/leagues/[leagueId]/keepers": (w.games[0].seats ?? []).slice(0, 2).map((p) => `playerId=${p}`),
     "/api/night/[seasonId]/[n]": ["t=0", "beat=1", "on=1"],
     "/api/me/home": ["tz=America%2FNew_York", "first=1"],
