@@ -588,11 +588,12 @@ export function accoladesOf(opts: {
   const caller = leader(called, 1);
   if (caller) out.push({ key: "called", stat: "Called it most", ...caller.by, line: `${caller.n} ${caller.n === 1 ? "prediction" : "predictions"} right` });
 
+  // (Never how many: a number that grows says more has been said, and some of it may be past the reader.)
   const talker = leader(messages, 3);
-  if (talker) out.push({ key: "chat", stat: "Says the most", ...talker.by, line: `${talker.n} messages this month` });
+  if (talker) out.push({ key: "chat", stat: "Says the most", ...talker.by, line: "On the couch, this month" });
 
   const reactor = leader(opts.reactions ?? new Map(), 5);
-  if (reactor) out.push({ key: "reactions", stat: "Most reactions this month", ...reactor.by, line: `${reactor.n} reactions` });
+  if (reactor) out.push({ key: "reactions", stat: "Most reactions this month", ...reactor.by, line: "In its watch alongs" });
   const along = leader(opts.watchAlongs ?? new Map(), 2);
   if (along) out.push({ key: "watch-alongs", stat: "Most watch alongs", ...along.by, line: `${along.n} this month` });
 

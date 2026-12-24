@@ -7,15 +7,10 @@ import { someNamed } from "./people-named";
 
 /** Others' reactions arrive this long after their moment, never before it (the mock's SAFETY). */
 export const LATE_MS = 30_000;
-/** The four quick reactions, in the bar's order (the mock's REACT_KINDS). */
-export const REACT_KINDS = ["fire", "laugh", "eye", "crown"] as const;
-export type ReactKind = (typeof REACT_KINDS)[number];
-export type ReactionKind = "text" | "note" | "gif" | ReactKind;
+export type ReactionKind = "text" | "note" | "gif";
 export const TEXT_MAX = 200;
 /** No episode runs longer than six hours (the column's check). */
 export const MAX_RUNTIME_MS = 6 * 3600_000;
-
-export const isReactKind = (k: unknown): k is ReactKind => typeof k === "string" && (REACT_KINDS as readonly string[]).includes(k);
 
 export interface Gif {
   id: string;
@@ -260,12 +255,6 @@ export function liveClock(airedForMs: number | null, watchers: Watcher[]): { at:
 
 /** "riley and sam", "riley, sam and 2 more". */
 export const namesLine = (names: string[]): string => someNamed(names);
-
-/** Tonight's card, and the start screen: who on the couch left reactions on the episode (a count, never what they said). */
-export function leftLine(people: string[], count: number): string {
-  if (!count || !people.length) return "Be the first. What you say waits for whoever watches next.";
-  return `${namesLine(people)} left ${count} ${count === 1 ? "message" : "messages"} · they show up as you reach them`;
-}
 
 /** "riley is watching now", "riley and sam are watching now" (who on the couch has this episode's watch along open). */
 export function nowLine(names: string[]): string {

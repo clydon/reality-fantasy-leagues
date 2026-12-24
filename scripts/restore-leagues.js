@@ -16,6 +16,8 @@
 // A backup taken before step 0b's migrations has no couches or follows (backup-common.js LATER_TABLES): they're
 // filled in from the restored leagues by the same files the migrations ran (0101, 0103), and listed as such.
 //
+// After the check, what later migrations fill in of the rows it does hold is filled in too (backup-common.js REFILLS), and said.
+//
 // A backup from before 2026-12-22 lacks 60 tables its database may have had (backup-common.js MISSED), and says so: its secret roles
 // are dealt again and its sports games have no results. What a backup never holds (NOT_KEPT: sign-ins, cards, clocks) starts empty.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -312,6 +314,21 @@ async function main() {
       const ok = h === l.stateHash;
       if (!ok) failures++;
       console.log(`  ${l.slug.padEnd(width)}  ${l.stateHash.slice(0, 8)}  ${(h || "missing").slice(0, 8)}  ${ok ? "same" : "DIFFERENT"}`);
+    }
+    // Every row is as the backup had it. Then what a later migration filled in of them, which it found nothing to fill as it ran above.
+    for (const file of Object.keys(C.REFILLS).filter((f) => !manifest.migrations.includes(f))) {
+      const one = await pool.connect();
+      try {
+        await one.query("BEGIN");
+        await one.query(fs.readFileSync(path.join(__dirname, "..", "db", "migrations", file), "utf8"));
+        await one.query("COMMIT");
+        console.log(`\n  filled in again, as ${file} does: ${C.REFILLS[file].join(", ")}`);
+      } catch (e) {
+        await one.query("ROLLBACK").catch(() => {});
+        throw e;
+      } finally {
+        one.release();
+      }
     }
     for (const day of [...new Set(missed.map((t) => C.LATER_TABLES[t].taken))].sort()) {
       const list = missed.filter((t) => C.LATER_TABLES[t].taken === day);

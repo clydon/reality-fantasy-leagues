@@ -4,24 +4,25 @@
 // -shape.md): the couch's room about the league, a message about one real game carrying that game (its thread). The message, its
 // sheet, the GIF sheet and the composer are the show Chat's (show/chat.tsx), so a message here is a message everywhere.
 //
-// Spoilers by the game, on the phone, as every sports score is (sports/scores.tsx): for anyone hiding sports scores (or watching that
-// game as if live), the others' messages in a game's thread written after its kickoff fold into one dashed line for the game until
-// its score is shown (Show the score: showScore, the same reveal everywhere). Talk before kickoff and the room's own aren't folded.
+// Spoilers by the game, on the server (league-chat.ts, said.ts): for anyone holding a game's score, watching it as if live or behind on it on
+// their own clock, what the others said since it started isn't sent; whose it is shows as one line where the game began, until its score is
+// shown (Show the score: showScore, the same reveal everywhere). Talk before kickoff and the room's own don't wait.
 // Where a message goes is shown before Send: in a thread, that game; in All while a couch game is on, its About chip (on by default,
 // × for the room); otherwise the room.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Eye, MessageCircle, Plus, X } from "lucide-react";
-import { roomEarlier, useCurrentCouch, useHome, useLeagueRoom, useRoomActions, useSportsRecordings, type RoomLine, type RoomThread, type WeekGame } from "../data";
+import { roomEarlier, useCurrentCouch, useHome, useLeagueRoom, useRoomActions, useSportsRecordings, type HeldGame, type RoomLine, type RoomThread, type WeekGame } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
-import { Composer, dayKey, dayLabel, Line, MessageSheet, names } from "../show/chat";
+import { Composer, dayKey, dayLabel, Line, MessageSheet } from "../show/chat";
 import { GifSheet } from "../ui/gif-sheet";
 import { Btn, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { begun, isOn, showScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { useLeagueWeek } from "../sports/sheets";
+import { heldNames } from "@/lib/game/said";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { useTableTeams } from "./league-page";
 import { LapResultLine, LapTag } from "../sports/lap";
@@ -37,35 +38,45 @@ const gameName = (g: WeekGame) => `${g.sides.find((s) => !s.home)?.short ?? ""} 
 type Item =
   | { kind: "day"; key: string; label: string }
   | { kind: "line"; m: RoomLine; starts: boolean; ends: boolean }
-  | { kind: "fold"; key: string; event: string; lines: RoomLine[] };
+  | { kind: "fold"; key: string; held: HeldGame };
 
-/** The stream: days, runs of one person about one thing, and each held game's folded messages as one line where its first was. */
-function itemsOf(messages: RoomLine[], held: (m: RoomLine) => boolean): Item[] {
+/** The stream: days, runs of one person about one thing, and each game whose talk waits as one line where it began. */
+function itemsOf(messages: RoomLine[], held: HeldGame[]): Item[] {
   const out: Item[] = [];
-  const folds = new Map<string, RoomLine[]>();
-  for (const m of messages) if (held(m)) folds.set(m.event!, [...(folds.get(m.event!) ?? []), m]);
   let day: string | null = null;
-  const sameRun = (a?: RoomLine, b?: RoomLine) =>
-    !!a && !!b && !held(a) && !held(b) && a.userId === b.userId && a.event === b.event && dayKey(a.at) === dayKey(b.at) && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < RUN_MS;
-  messages.forEach((m, i) => {
-    const h = held(m);
-    if (h && folds.get(m.event!)![0] !== m) return;
-    if (dayKey(m.at) !== day) {
-      day = dayKey(m.at);
-      out.push({ kind: "day", key: `d-${m.id}`, label: dayLabel(m.at) });
+  const dayOf = (at: string, key: string) => {
+    if (dayKey(at) === day) return;
+    day = dayKey(at);
+    out.push({ kind: "day", key: `d-${key}`, label: dayLabel(at) });
+  };
+  const waits = [...held].sort((a, b) => Date.parse(a.at ?? "") - Date.parse(b.at ?? ""));
+  const fold = (before: number) => {
+    while (waits[0] && !(Date.parse(waits[0].at ?? "") > before)) {
+      const h = waits.shift()!;
+      if (h.at) dayOf(h.at, h.event);
+      out.push({ kind: "fold", key: `f-${h.event}`, held: h });
     }
-    if (h) out.push({ kind: "fold", key: `f-${m.event}`, event: m.event!, lines: folds.get(m.event!)! });
-    else out.push({ kind: "line", m, starts: !sameRun(messages[i - 1], m), ends: !sameRun(m, messages[i + 1]) });
+  };
+  const sameRun = (a?: RoomLine, b?: RoomLine) => !!a && !!b && a.userId === b.userId && a.event === b.event && dayKey(a.at) === dayKey(b.at) && Math.abs(Date.parse(b.at) - Date.parse(a.at)) < RUN_MS;
+  messages.forEach((m, i) => {
+    const was = out.length;
+    fold(Date.parse(m.at));
+    const cut = out.length > was;
+    dayOf(m.at, m.id);
+    const next = messages[i + 1];
+    const cutNext = !!waits[0] && !!next && !(Date.parse(waits[0].at ?? "") > Date.parse(next.at));
+    out.push({ kind: "line", m, starts: cut || !sameRun(messages[i - 1], m), ends: cutNext || !sameRun(m, next) });
   });
+  fold(Infinity);
   return out;
 }
 
-/** The message line before item `i` (a day or a fold between doesn't count: the talk is what changes game). */
-function prevLine(items: Item[], i: number): RoomLine | undefined {
+/** What the message before item `i` was about (a day between doesn't count: the talk is what changes game). */
+function prevAbout(items: Item[], i: number): { event: string | null } | undefined {
   for (let j = i - 1; j >= 0; j--) {
     const it = items[j];
     if (it.kind === "line") return it.m;
-    if (it.kind === "fold") return it.lines[it.lines.length - 1];
+    if (it.kind === "fold") return it.held;
   }
   return undefined;
 }
@@ -106,7 +117,8 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   const recorded = useMemo(() => new Set((recordings ?? []).map((r) => r.game)), [recordings]);
   const hiddenGame = (event: string) => !known || (hide && !shown.has(event)) || recorded.has(event);
   const me = data?.you.userId ?? home?.user.id ?? "";
-  const held = (m: RoomLine) => !!m.event && m.userId !== me && !!m.eventAt && Date.parse(m.at) >= Date.parse(m.eventAt) && hiddenGame(m.event);
+  // The games whose talk waits for you, the server's word.
+  const held = useMemo(() => data?.held ?? [], [data]);
 
   // The couch's teams' games this week, and every game with talk lately: the threads.
   const couchTeams = useMemo(() => new Set(teams.map((t) => t.id)), [teams]);
@@ -133,15 +145,23 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
         byId.set(m.event, { event: m.event, name: g ? gameName(g) : (m.eventName ?? "A game"), at: g?.at ?? m.eventAt, live: !!g && onNow(g), started: !!m.eventAt && Date.parse(m.eventAt) <= now, last: Date.parse(m.at) });
       }
     }
+    // A game whose talk waits has its thread too, by when it began: never by when anything was said.
+    for (const h of held) {
+      const at = h.at ? Date.parse(h.at) : 0;
+      if (byId.has(h.event) || now - at > RECENT_MS) continue;
+      const g = week.games.find((x) => x.id === h.event);
+      byId.set(h.event, { event: h.event, name: g ? gameName(g) : (h.name ?? "A game"), at: g?.at ?? h.at, live: !!g && onNow(g), started: true, last: at });
+    }
     return [...byId.values()].sort((a, b) => Number(b.live) - Number(a.live) || b.last - a.last || Date.parse(a.at ?? "") - Date.parse(b.at ?? ""));
-  }, [week.games, couchTeams, all, now, hiddenSet]);
+  }, [week.games, couchTeams, all, held, now, hiddenSet]);
   const threadOf = (event: string | null) => (event ? threads.find((t) => t.event === event) : undefined);
-  const picked = threadOf(thread) ?? (thread ? { event: thread, name: all.find((m) => m.event === thread)?.eventName ?? "This game", at: null, live: false, started: false, last: 0 } : undefined);
+  const picked = threadOf(thread) ?? (thread ? { event: thread, name: all.find((m) => m.event === thread)?.eventName ?? held.find((h) => h.event === thread)?.name ?? "This game", at: null, live: false, started: false, last: 0 } : undefined);
   const liveCouch = threads.find((t) => t.live && week.games.some((g) => g.id === t.event));
   // Where a message goes (R4): the thread you're in, else the live couch game unless ×'d, else the room.
   const about: Thread | undefined = picked ?? (liveCouch && dropped !== liveCouch.event ? liveCouch : undefined);
   const toThread = (t: Thread | undefined): RoomThread | null => (t ? { event: t.event, eventAt: t.at, eventName: t.name } : null);
   const messages = thread ? all.filter((m) => m.event === thread) : all;
+  const waits = thread ? held.filter((h) => h.event === thread) : held;
 
   // Opens at the newest message and keeps up with new ones, unless you've scrolled up to read back.
   const atBottom = useRef(true);
@@ -227,7 +247,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
   const rest = threads.filter((t) => !shownChips.includes(t));
   // A run's game, where the talk turns to it (the message before was about something else): words on its name line, not a control
   // (a button inside the message's would be two at once); the chips above are the way into a thread.
-  const tagOf = (m: RoomLine, prev: RoomLine | undefined) => {
+  const tagOf = (m: RoomLine, prev: { event: string | null } | undefined) => {
     if (!m.event || thread || prev?.event === m.event) return null;
     const label = threadOf(m.event)?.name ?? m.eventName ?? "a game";
     return (
@@ -278,13 +298,13 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
       )}
       {/* Pushes a short stream down to the composer. */}
       <div className="flex-1" aria-hidden />
-      {messages.length === 0 && (
+      {messages.length === 0 && !waits.length && (
         <div data-league-chat-empty className="py-14 text-center">
           <p className="type-caption text-[22px]">No messages yet</p>
           <p className="mt-1.5 text-row text-muted-foreground">{picked ? `Say something about ${picked.name}.` : `Say something to the couch about ${name}.`}</p>
         </div>
       )}
-      {itemsOf(messages, held).map((item, i, items) => {
+      {itemsOf(messages, waits).map((item, i, items) => {
         if (item.kind === "day") {
           return (
             <div key={item.key} data-day role="separator" className="mb-1.5 mt-4 flex items-center gap-2.5 text-detail text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
@@ -293,19 +313,17 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
           );
         }
         if (item.kind === "fold") {
-          const t = threadOf(item.event);
-          const label = t?.name ?? item.lines[0].eventName ?? "a game";
-          const n = item.lines.length;
+          const { event } = item.held;
           return (
-            <div key={item.key} data-room-fold={item.event} className="mt-2 flex items-center gap-2 rounded-[4px] border border-dashed border-input py-1.5 pl-3 pr-1.5 text-detail text-muted-foreground">
+            <div key={item.key} data-room-fold={event} className="mt-2 flex items-center gap-2 rounded-[4px] border border-dashed border-input py-1.5 pl-3 pr-1.5 text-detail text-muted-foreground">
               <Eye className="size-4 flex-none" aria-hidden />
               <span className="min-w-0 flex-1">
                 <b className="block text-body-small font-semibold leading-tight text-foreground">
-                  {n} {n === 1 ? "message" : "messages"} in {label} since it started
+                  {heldNames(item.held)} talked about {threadOf(event)?.name ?? item.held.name ?? "a game"}
                 </b>
-                <span className="mt-0.5 block truncate">From {names([...new Set(item.lines.map((l) => l.name))])}</span>
+                <span className="mt-0.5 block truncate">Since it started</span>
               </span>
-              <button type="button" data-room-fold-show onClick={() => showScore(item.event, league)} className="nd-press flex h-11 flex-none items-center rounded-[4px] px-3 text-body-small font-semibold text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
+              <button type="button" data-room-fold-show onClick={() => showScore(event, league)} className="nd-press flex h-11 flex-none items-center rounded-[4px] px-3 text-body-small font-semibold text-foreground outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground">
                 Show the score
               </button>
             </div>
@@ -317,7 +335,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
             item={{ m: { ...item.m, type: "message" }, starts: item.starts, ends: item.ends }}
             me={me}
             couchId={couchId}
-            tag={item.starts ? tagOf(item.m, prevLine(items, i)) : null}
+            tag={item.starts ? tagOf(item.m, prevAbout(items, i)) : null}
             onOpen={() => setOpen(item.m)}
             onReact={(e) => actions.react(item.m.id, e).catch((err) => toast.quiet(`Not sent: ${err.message}`))}
             lap={
@@ -333,6 +351,8 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
       })}
       {data.you.canPost && (
         <Composer
+          key={`${couchId}:${league}`}
+          keep={`room:${couchId}:${league}`}
           placeholder={about ? "Message about this game" : "Message the couch"}
           onGif={data.gifs ? () => setGifOpen(true) : undefined}
           above={

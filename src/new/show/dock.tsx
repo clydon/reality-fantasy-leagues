@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { ArrowLeftRight, Check, ChevronDown, ChevronRight, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { lockTime } from "../clock";
 import { moves as write, setGroupSlot, useAfterSave, useSeasonGameAhead, useSeasonStats, type GameView, type Move } from "../data";
-import { NavLink } from "../nav";
+import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
@@ -19,6 +19,7 @@ import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesShee
 import { catchingUpIn, movedIn } from "./pace-plate";
 import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
+import { dueTitle } from "@/lib/game/due-words.js";
 import { Face, IconBox } from "./parts";
 import { PersonSheet, ShowPick } from "../stats/show-pick";
 import { headlinePoints, SportPick } from "../stats/sport-pick";
@@ -27,6 +28,7 @@ import { TwoWay } from "../stats/stats-table";
 import { StatTable } from "../stats/stat-table";
 import { Spark } from "./people-look";
 import { askAfterSave } from "./remind";
+import { openAsk } from "./strip";
 import { useRevealAsk } from "./reveal";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
 import { gameMark } from "../ui/game-mark";
@@ -35,7 +37,7 @@ import { hurtWord } from "@/lib/sports/lineup-words";
 import { slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
 import { phaseWord } from "@/lib/game/waiver-sentences";
-import { RunBar, runSaved, runStop } from "./moves-run-store";
+import { RunBar, runNotYet, runSaved, runSteps, runStop, startRun } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which
 // saves through the league routes the classic app uses (lineups, picks). The games swipe by as a Weekly Lineup
@@ -47,6 +49,7 @@ import { RunBar, runSaved, runStop } from "./moves-run-store";
 
 export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: string }) {
   const { open, tab, leagueId, only } = useMovesSheet();
+  const nav = useNav();
   // One game's move (openMove): its own sheet, titled by the move.
   const one = only ? ((show.play ?? []).find((g) => g.leagueId === leagueId) ?? null) : null;
   // A sport's week as the sheet's only move: titled by it ("Week 2 lineup": round e3n).
@@ -68,8 +71,13 @@ export function MovesSheet({ show, seasonId }: { show: ShowData; seasonId: strin
     url.searchParams.delete("moves");
     url.searchParams.delete("game");
     window.history.replaceState(window.history.state, "", url);
+    // From a push or Home, a due move starts the run as the strip's does: its own sheet, then the next due one's, and "All set" where you
+    // landed (the walk, 2026-12-23: it saved, said "Something's still open" and left you to find it).
+    if (show.header?.show.kind !== "sport" && startRun(show, game)) return;
+    // Something to answer that isn't a run's (the week's calls): its own sheet.
+    if (want === "ask") return void (game && openAsk(show, game, nav.push));
     openMoves(want as MovesTab, game);
-  }, [show.play]);
+  }, [show, nav]);
   const up = show.upNext;
   // One lock time in one form on every surface (round e3r §8: clock.ts lockTime, as the strip and the game page say it).
   const until = up?.airAt ? lockTime(Date.parse(up.airAt)) : null;
@@ -147,6 +155,9 @@ function moveTitle(show: ShowData, g: GameView): string {
   const at = ep != null ? ` for ${epName(show.words, ep, "short")}` : "";
   // A sport's week: "Week 2 lineup" (round e3n).
   if (g.lineup?.games && ep != null) return `${epName(show.words, ep, "long")} lineup`;
+  // Not made yet: the move, in the words that led here, and its episode; made, it's yours to look over or change.
+  if (g.lineup && !g.lineup.locked && !g.lineup.set) return `Set your lineup${at}`;
+  if (g.pick?.open && !g.pick.pick) return `${dueTitle(show.moves.find((m) => m.kind === "pick" && m.leagueId === g.leagueId)?.text ?? "Pick who stays")}${at.replace(" for ", " in ")}`;
   if (g.lineup) return `Your lineup${at}`;
   if (g.pick) return g.pick.each > 1 ? `Your ${g.pick.each} picks${at}` : `Your pick${at}`;
   return g.name;
@@ -156,7 +167,7 @@ function moveTitle(show: ShowData, g: GameView): string {
 function moveLine(g: GameView, inWindow: boolean, lockedIn: boolean): string {
   const locks = g.lineup ? (g.lineup.locksAt ?? g.lineup.airsAt) : (g.pick?.airsAt ?? null);
   const shut = g.lineup ? g.lineup.locked : g.pick ? !g.pick.open : false;
-  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you start watching" : g.ownPace ? "until you start watching" : locks ? `locks ${lockTime(Date.parse(locks))}` : null;
+  const when = shut || lockedIn ? "locked" : inWindow ? "until you start watching" : catchingUpIn(g) ? "until you start watching" : g.ownPace ? "until you start watching" : locks ? `by ${lockTime(Date.parse(locks))}` : null;
   return [g.name, when].filter(Boolean).join(" · ");
 }
 
@@ -303,7 +314,12 @@ function MovesBody({
   const [saving, setSaving] = useState(false);
   // Episode night: in the window the sheet first asks whether you've started watching (the user, 2026-11-18: nobody watching live
   // may read the window as theirs). Not yet opens the moves; Yes locks them in every game (the server's lock: strip-night.ts).
-  const [notYet, setNotYet] = useState(false);
+  // (Said once a run: the next move's sheet doesn't ask it again.)
+  const [notYet, setNotYetHere] = useState(runNotYet);
+  const setNotYet = (yes: boolean) => {
+    if (yes) runNotYet(true);
+    setNotYetHere(yes);
+  };
   // On a game's own page with your move in, nothing's asked until you go to change it: it's read as it stands.
   const [changing, setChanging] = useState(false);
   const lateEp = play.find((g) => g.late && (g.lineup?.episode === g.late.episode || g.pick?.episode === g.late.episode))?.late?.episode ?? null;
@@ -340,7 +356,8 @@ function MovesBody({
         label: was ? `Back to ${name(was)}` : "Take it back",
         undo: () => void (was ? write.pick(g.leagueId, p.epId, g.playerId, was) : write.unpick(g.leagueId, p.epId, g.playerId)).then(after, (e) => toast.quiet(`Not undone: ${(e as Error).message}`)),
       });
-      askAfterSave(["pick"]);
+      // "Want a nudge?" waits till nothing's left to do: never between one move and the next.
+      if (!runSteps(show).some((s) => s.leagueId !== g.leagueId)) askAfterSave(["pick"]);
     } catch (e) {
       setPicks((x) => ({ ...x, [g.leagueId]: was ? [was] : [] }));
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -410,13 +427,13 @@ function MovesBody({
       }
     }
     // Nothing changed: Save is still a yes in a run (the move as it stands), and the next one opens; a close ends the run before this.
-    if (!jobs.length) return place === "sheet" ? (runSaved(), (onDone ?? closeMoves)()) : undefined;
+    if (!jobs.length) return place === "sheet" ? (runSaved(tabs.some(open)), (onDone ?? closeMoves)()) : undefined;
     setSaving(true);
     try {
       for (const job of jobs) await job();
       await after();
       // In a run (moves-run.tsx) the run says "Saved" and what's next, and opens it.
-      const ran = place === "sheet" && runSaved();
+      const ran = place === "sheet" && runSaved(tabs.some(open));
       if (place === "sheet") (onDone ?? closeMoves)();
       if (ran) return;
       const still = tabs.some((t) => t.kind !== "outlast" && open(t));
@@ -432,7 +449,7 @@ function MovesBody({
       const sportOwn = !byKickoff && ownAll && play.some((g) => g.lineup?.sportLock === "results");
       toast(byKickoff ? (still ? "Saved. Something's still open." : "Lineup saved · each player locks when their game starts") : sportOwn ? (still ? "Saved. Something's still open." : "Lineup saved · change it until you show its results") : still ? ((inWindow || ownAll) && leftWords ? `Saved. ${leftWords} before you start watching.` : "Saved. Something's still open.") : inWindow || ownAll ? "All set. It locks when you start watching." : until ? `All set. Change anything until ${until}.` : "All set.");
       // The first save is when a reminder makes sense: ask about notifications, once (remind.tsx says when it doesn't).
-      askAfterSave([...kinds]);
+      if (!still) askAfterSave([...kinds]);
     } catch (e) {
       await after();
       toast.quiet(`Not saved: ${(e as Error).message}`);
@@ -655,7 +672,8 @@ function MovesBody({
           {(() => {
             // A running count when a spot someone could fill is empty (E3: solo saved 2 of 3 with nothing saying a slot was empty).
             const lg = play.filter((x) => x.lineup && !x.lineup.locked);
-            const g1 = lg.length === 1 ? lg[0] : null;
+            // On the lineup's own tab alone: beside a pick it was another game's news (the walk, 2026-12-23).
+            const g1 = lg.length === 1 && tabs[index]?.leagueId === lg[0].leagueId ? lg[0] : null;
             if (!g1) return "Save";
             const l1 = g1.lineup!;
             const n = (lineups[g1.leagueId] ?? []).length;
@@ -1671,7 +1689,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
           </span>
         ) : (
           <>
-            {g.page.facts.waysOut ? `Who won't be ${g.page.facts.waysOut} in Episode ${p.episode}?` : `Who survives Episode ${p.episode}?`} {p.streak ? `Streak ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
+            {g.page.facts.waysOut ? `Who won't be ${g.page.facts.waysOut} in Episode ${p.episode}?` : league ? `Who survives Episode ${p.episode}?` : ""} {p.streak ? `Your streak is ${p.streak}. ` : ""}Not someone you&rsquo;ve used.
           </>
         )}
       </p>}
@@ -1701,6 +1719,9 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         onTap={tap}
         game={g}
         onlyPickable={where === "page"}
+        // Who stays is a feeling before it's a number (the main session on Josie, 2026-12-23: "nine zeros say nothing"): faces and names, and
+        // the counts on the Stats side. A pick scored in points keeps them, since they're what it's for.
+        plain={!!g.lead && !/^pts/i.test(g.lead.short)}
         pickName={`${g.name} · Ep ${p.episode}`}
         choices={choices.map((c) => {
           const no = blocked.get(c.id);
@@ -1708,7 +1729,7 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
         })}
         plates={
       <div className="grid grid-cols-4 gap-2 pb-1">
-        {choices.map((c) => {
+        {[...choices].sort((a, b) => Number(blocked.has(a.id)) - Number(blocked.has(b.id))).map((c) => {
           const no = blocked.get(c.id);
           const isSecond = two && pieces!.second === c.id;
           const on = chosen.includes(c.id) || isSecond;

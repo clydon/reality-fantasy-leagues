@@ -11,6 +11,7 @@
 // sees his games and says so once (the spec's flaw, raised for the user).
 
 import { useMemo, useState } from "react";
+import { plural } from "@/lib/game/glance";
 import { GameTile, GameTiles } from "../sports/game-tile";
 import { JoinByMatchup, MatchupList, useCouchToJoin } from "../sports/your-games";
 import { SeasonCallSheet } from "../sports/season-call";
@@ -114,6 +115,8 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
   const [alone, setAlone] = useState(false);
   const { shared, alone: solo, all: toJoin } = useCouchToJoin(league);
   if (!toJoin.length) return null;
+  // With nothing to join above it, the line says whose they are (it stood alone under "With the couch": "Playing alone · 1").
+  const loners = [...new Set(solo.flatMap((g) => g.faces.slice(0, 1).map((f) => f.name)))];
   const shown = all || shared.length <= JOIN_SHOWN + 1 ? shared : shared.slice(0, JOIN_SHOWN);
   // By matchup (round 22c): under each game's head, its games by their kind; a game over several matchups by its whole name.
   const row = (g: JoinGame, name = sportsGameName({ name: g.name, on: g.on, event: g.event ?? null }), kind = false) => (
@@ -133,7 +136,7 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
   );
   return (
     <section data-games-couch>
-      <SportsLabel aside={shared.length > 0 ? <span className="text-detail text-muted-foreground">{`${shared.length} to join`}</span> : null}>With the couch</SportsLabel>
+      {shared.length > 0 && <SportsLabel aside={<span className="text-detail text-muted-foreground">{`${shared.length} to join`}</span>}>With the couch</SportsLabel>}
       <div data-games-join className="flex flex-col">
         <JoinByMatchup league={league} lnow={lnow} games={shown} row={row} />
         {shown.length < shared.length && (
@@ -150,7 +153,7 @@ function WithTheCouch({ league, lnow, couchId, onJoin }: { league: string; lnow:
               onClick={() => setAlone((a) => !a)}
               className={`nd-press flex min-h-12 items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground focus-visible:outline-2 focus-visible:outline-foreground ${shown.length ? "border-t border-border" : ""}`}
             >
-              {`Playing alone · ${solo.length}`}
+              {shared.length > 0 ? `Playing alone · ${solo.length}` : `${loners.length === 1 ? loners[0] : `${loners.length} people`} playing alone · ${plural(solo.length, "game")}`}
               <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${alone ? "rotate-180" : ""}`} aria-hidden />
             </button>
             {alone && <JoinByMatchup league={league} lnow={lnow} games={solo} row={row} />}

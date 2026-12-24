@@ -145,7 +145,7 @@ export async function addLiveResult(user: SessionUser, seasonId: string, couchId
     const id = typeof body.call === "string" && isUuid(body.call) ? body.call : null;
     const { rows } = id
       ? await pool.query<{ entry: string | null }>(
-          "SELECT ask->>'entry' AS entry FROM show_calls WHERE id = $1 AND season_id = $2 AND episode = $3 AND couch_id IS NOT DISTINCT FROM $4::uuid AND (couch_id IS NOT NULL OR made_by = $5)",
+          "SELECT ask->>'entry' AS entry FROM show_calls WHERE id = $1 AND season_id = $2 AND episode = $3 AND ((couch_id IS NOT NULL AND couch_id = $4::uuid) OR (couch_id IS NULL AND made_by = $5))",
           [id, seasonId, n, couch, user.id]
         )
       : { rows: [] };

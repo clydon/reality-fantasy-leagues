@@ -49,7 +49,7 @@ const HOMES = [
   ["the episode's page", "[data-last-recap]", "tonight", "after:alex after:casey complete:alex traitors:alex"],
   ["the couch's talk", "[data-a2-on-couch]", "tonight", "after:alex after:casey complete:alex"],
   ["Add your GIF", "[data-gif-strip], [data-gif-add], [data-gifs-add]", "tonight", "after:alex after:casey"],
-  ["Talk about the episode", "[data-last-discuss]", "tonight", "after:alex after:casey"],
+  ["What was said on the episode, or the way to say something", "[data-night-talk]", "tonight", "after:alex after:casey"],
   ["trivia", "[data-a2-trivia]", "tonight", "after:alex after:casey"],
   // (Nobody has played a round in the lab's world, so there are no answers or scores to show.)
   ["trivia's answers", "[data-trivia-answers]", "tonight", ""],

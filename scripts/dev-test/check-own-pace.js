@@ -474,7 +474,11 @@ async function main() {
         try {
           await t.page.goto(`${t.BASE}/show/${season}/tonight`);
           // The strip says it, and lands on the game's card on the Games tab (Tonight A 2.0's part 3).
-          await t.page.locator('[data-strip="due"]').filter({ hasText: /choose who comes in/ }).locator("button").first().click();
+          const strip = t.page.locator('[data-strip="due"]').filter({ hasText: /choose who comes in/ });
+          if (!(await strip.first().waitFor({ timeout: 15000 }).then(() => true, () => false))) {
+            check(false, "the strip says everyone's here, and to choose who comes in", await t.page.evaluate(() => document.querySelector("[data-strip]")?.textContent ?? "no strip"));
+            await t.page.goto(`${t.BASE}/show/${season}/games`);
+          } else await strip.locator("button").first().click();
           await t.page.locator(`[data-pace-waivers='${outlastId}']`).waitFor();
           await shotAs(t.page, "outlast-waivers-on");
         } finally {

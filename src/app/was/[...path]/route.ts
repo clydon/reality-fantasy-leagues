@@ -11,7 +11,7 @@ import { paths } from "@/new/routes";
 // each old address here with its path and query. Never kept by a browser: the same address goes elsewhere once you're signed in, or play
 // on another show.
 export const GET = counted(async (req: Request, ctx: RouteContext<"/was/[...path]">) => {
-  const path = (await ctx.params).path.map((p) => decodeURIComponent(p));
+  const path = (await ctx.params).path.map(plain);
   if (path[0] !== OLD_OVERVIEW && !(OLD_PAGES as readonly string[]).includes(path[0])) return to("/");
   const league = new URL(req.url).searchParams.get("league");
   const session = await auth.api.getSession({ headers: req.headers });
@@ -20,6 +20,15 @@ export const GET = counted(async (req: Request, ctx: RouteContext<"/was/[...path
   if (path[0] === "reports" && !isSuperAdminUser(session.user)) return to(paths.home);
   return to(forwardOld(path, league, await gamesOf(session.user.id)));
 });
+
+/** A piece of the address as it reads; one that isn't well formed ("100%") as it came: only a scanner sends those, and it was an error a time. */
+const plain = (p: string) => {
+  try {
+    return decodeURIComponent(p);
+  } catch {
+    return p;
+  }
+};
 
 const to = (location: string) => new Response(null, { status: 307, headers: { location, "cache-control": "no-store" } });
 
