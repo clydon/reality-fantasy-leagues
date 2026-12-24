@@ -444,3 +444,38 @@ How to get into a show from Home wasn't clear: a line of words with a small arro
   that leaves them no size (a short phone, or a name on two lines under a notch) they're small, on the button's own line. A league's games start under it: three of 59 px where they were 84, two of 44 on a short phone.
 - **Text at twice its size** is the one case the stage is taller than the first view for: the words take what they need, and the row is under them.
 - **Checks:** `check-hub-channels.js --only=door` (nine phones, the text at twice its size among them), `check-hub-sport.js --only=doors`.
+
+## Everybody's Home (2026-12-24, branch `home-for-all`)
+
+The user, asked whether everybody on the couch should have it: "The pages look much better, I approve".
+
+- **Whose Home is which** is one function, `src/lib/hub/whose.ts` `onNewHome`: the new one, whatever somebody's row says and whether or not there is one, but for whoever has put the older one back, which is kept as 'today'
+  (migration 0512; null and 'channels' are both the new one). `tests/whose-home.test.js` fails on any read of `user_settings.hub` that doesn't go through it, however it's written.
+- **From the first paint, and never the other one for a moment.** On a screen it's `useNewHome()` (`data.ts`): what a home read has said since the page opened, and till then the page's own word, which knows better than a Home this phone kept.
+- **The switch** is on for everybody and says "Turn it off to get the old one back". An app left open since before the release says off as null: that's kept as off.
+- **The release before runs on 0512 unharmed:** it takes any word but 'channels' for the older Home, so after a rollback everybody has the one they had.
+- **Friends can ask each other what they watch** (0512, unless the desk has turned it off): [design-round/home-below.md](design-round/home-below.md), "Ask them", with who it isn't put to and what counts as once.
+- **Two things had waited for the tour,** which nobody new is shown by itself any more: that question, and the next show leaning in to say there's one that way. Neither does now.
+- **Home stays when only its refresh fails.** On a bad signal it was replaced after a few tries by "Couldn't load your couch", on the older Home's page; it stays, as a show's pages do, and says when it's from.
+- **The one thing to do is said whole on any phone.** The bar's words were sized for a phone 390 across, and cut on every narrower one (at 375 and at 360 too: "Watch the fina…"). They're sized by the phone's own width now, nothing measured,
+  and never smaller than the line under them; under 360 the face beside them gives them its room. `check-hub-channels.js --only=door` reads it on seven phones.
+- **The checks' people are on the older Home** for as long as it's there, set in one place: `scripts/dev-test/older-home.js` (`new-fixture.js` and `solo-fixture.js` use it).
+
+What somebody had on the older Home, and where it is:
+
+| On the older Home | On the new one |
+|---|---|
+| The next thing, on its art, with its one move | The show it opens on, and its bar. A sport's move or a team's game leads too: before, a sport was only up where no show had anything |
+| A season's champions, with a × | That show's own page of Home for two weeks: who won, See how it ended. No × |
+| On TV, and the guide | The week, the first thing under the posters |
+| Scores, and the sheet of all of them | A league I follow is one of the posters, with its next games, and Show the scores while they're on; so is my team |
+| **How each of my sports games stood, while they were on and the morning after** | **Not on Home,** but for one of them on the league's fifth line: Go to NFL, then Games. (Above: "not drawn past a match-up") |
+| Your shows, everybody's face at their episode | The posters; the faces under what a show says, and a tap on them has everyone |
+| A show's games, turned over | "2nd in Pool Party, your best of 3" under what it says, and Your games below, by show |
+| The finished ones, folded | The pile at the row's end |
+| Edit · Add | My picture, Your shows · the + at the row's end, always in sight |
+| Who started a show or a game, who joined | Gone, on purpose. What's said and sent is the fifth line, and On the couch |
+| Open chat | The show's chat, at the end of On the couch's heading, once something's been said; else Go to show, Chat |
+| Couch points, Trophies | The couch's name |
+| Previously on, By the numbers | A tap on a show's faces: The story so far, The season in numbers |
+| Games, the bell, my picture | The same corner |

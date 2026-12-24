@@ -91,7 +91,8 @@ const tapTile = async (page, id) => {
 };
 const PARTS = {
   kept: async () => {
-    const { page, close } = await phone("alex");
+    // (A release's service worker asks in the page's place, where a read can't be held back: browser.js.)
+    const { page, close } = await phone("alex", { worker: false });
     try {
       await home(page);
       await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
@@ -179,9 +180,11 @@ const PARTS = {
         if (r.height > 2) words.push(r.top - top);
       }
       const hit = (dy) => document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy)?.closest("[data-go]") === d;
+      const bar = p.querySelector("[data-act] .type-caption");
       const [name, up] = [s.querySelector(`[data-part="name"][data-of="${CSS.escape(p.dataset.channel)}"]`).firstElementChild, Array.from({ length: 41 }, (_, k) => k - 20).filter(hit).length === 41];
       const reach = [1, -1].reduce((t, way) => { let n = 0; while (n < 40 && hit(way * n)) n++; return t + n - 0.5; }, 0);
-      return { says: [...d.firstElementChild.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(""), tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg") };
+      return { says: [...d.firstElementChild.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join(""), tall: Math.round(r.height), reach: up ? Math.round(reach) : 0, left: Math.round(r.left - s.getBoundingClientRect().left), right: r.right <= s.getBoundingClientRect().right - 15, name: at(name), door: at(d), words: Math.round(Math.min(...words)), over: s.getBoundingClientRect().height, link: !!p.querySelector("[data-says]").closest("a, button") || !!p.querySelector("[data-says]").parentElement.querySelector("svg"),
+        bar: bar && { says: bar.innerText, px: parseFloat(getComputedStyle(bar).fontSize), cut: bar.scrollWidth - bar.clientWidth } };
     });
     for (const [width, height, text] of [[390, 844], [412, 830], [390, 664], [360, 740], [360, 640], [375, 553], [320, 568], [390, 844, 2], [360, 640, 2]]) {
       if (text) process.env.TEXT = text;
@@ -204,6 +207,9 @@ const PARTS = {
         check(!wrong.length, `${width} by ${height}${text ? ", text at twice its size" : ""}: on all ${all.length}, ${[...new Set(all.map((s) => s.says))].join(", ")} under the name and clear of the words (${Math.min(...all.map((s) => Math.round(s.words - s.door[1])))} px at the least)`, wrong);
         // (At 320 a fifth line beside Ask is four lines, and the stage makes room for the one more.)
         if (!text) check(all.every((s) => Math.abs(s.over - Math.max(600, height - 46)) <= (width < 360 ? 24 : 1)), "and the stage is as tall as it was", all.map((s) => s.over));
+        // (Only words too long even at the smallest they go are cut.)
+        const bars = all.flatMap((s) => (s.bar ? [s.bar] : []));
+        if (!text) check(bars.length > 0 && bars.every((b) => b.cut <= 0 || b.px <= 14), `and the one thing to do is said whole (${bars.map((b) => `${b.says} at ${Math.round(b.px)}`).join(", ")})`, bars.filter((b) => b.cut > 0));
       } finally {
         await close();
       }
