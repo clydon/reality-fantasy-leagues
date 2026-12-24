@@ -32,6 +32,22 @@ const say = (ok, what) => (ok || bad++, log(`${ok ? "PASS" : "FAIL"}  ${what}`))
  * answers { status, json }; `g` is the game's page as they have it. { mine, goes } or { error }.
  */
 async function makeMove(ask, g, { league, went, n }) {
+  if (g.lineup) {
+    // A team picked once at the start, then who starts each episode: whoever's still in, a different few each time.
+    const names = new Map(g.cast.map((x) => [x.id, x.name]));
+    let team = g.lineup.roster;
+    if (g.pace?.team?.need) {
+      team = g.pace.team.pool.filter((_, i) => i % 3 === 0).slice(0, g.pace.team.need);
+      const made = await ask("POST", `/api/leagues/${league}/team`, { castawayIds: team });
+      if (made.status !== 200) return { error: `the team wasn't taken (${made.status} ${made.json.error ?? ""})` };
+    }
+    const ids = team.map((x) => (typeof x === "string" ? x : x.id));
+    const inn = ids.filter((x) => (went.get(names.get(x)) ?? 99) >= n);
+    const mine = [...inn.slice(n % Math.max(1, inn.length)), ...inn].filter((x, i, a) => a.indexOf(x) === i).slice(0, g.lineup.slots);
+    if (!mine.length) return { mine: [], goes: [], names, none: true };
+    const put = await ask("PUT", `/api/leagues/${league}/episodes/${g.lineup.epId}/lineups/${encodeURIComponent(g.playerId)}`, { castawayIds: mine });
+    return put.status === 200 ? { mine, goes: [], names } : { error: `the lineup wasn't taken (${put.status} ${put.json.error ?? ""})` };
+  }
   if (!g.pick || !g.pick.open || g.pick.episode !== n) return { error: `no pick to make (${JSON.stringify(g.pick)?.slice(0, 160)})` };
   const names = new Map(g.cast.map((x) => [x.id, x.name]));
   const goes = g.pick.available.filter((x) => went.get(names.get(x)) === n);
@@ -100,7 +116,7 @@ if (require.main === module) (async () => {
     }
     // Played by one of them, as the maker is: the other's never asked anything here.
     const id = "zt_bplay1";
-    let [run, best] = [0, 0];
+    let [run, best, points] = [0, 0, 0];
     for (let n = 1; n <= season.eps; n++) {
       const before = await pageOf(id);
       held(before, n, "before");
@@ -118,10 +134,20 @@ if (require.main === module) (async () => {
       if (process.argv.includes("--say")) log(`  the reveal: ${JSON.stringify(seen.json).slice(0, Number(arg("wide", 500)))}`);
       const after = await pageOf(id);
       held(after, n + 1, "after");
-      const right = n === season.eps ? null : !goes.includes(mine);
+      if (after.lineup !== undefined && move.names) {
+        // The week's points by another count: each starter's results that night at the game's own prices, and nothing for anybody else.
+        const rows = await q("SELECT castaway_name AS name, kind, event_type AS type, units, method FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND castaway_name = ANY($3)", [season.id, n, mine.map((x) => move.names.get(x))]);
+        const prices = (await q("SELECT state->'settings'->'eventPoints' AS p FROM leagues WHERE id = $1", [league]))[0]?.p ?? {};
+        const worth = (x) => { const v = prices[x.kind === "elimination" ? null : x.type]; const one = v && typeof v === "object" ? (v.shared ?? v.exclusive) : v; return (Number(one) || 0) * (Number(x.units) || 1); };
+        const sum = Math.round(rows.reduce((m, x) => m + worth(x), 0) * 100) / 100;
+        points += after.you.week;
+        say(after.you.total === Math.round(points * 100) / 100, `Episode ${n}: its total is its weeks' (${after.you.total}, ${points})`);
+        if (process.argv.includes("--say")) log(`  ${mine.length} started; the page says ${after.you.week}, their moments come to ${sum} before what their going costs; ${rows.filter((x) => x.kind === "elimination").length} of them went`);
+      }
+      const right = n === season.eps || move.names ? null : !goes.includes(mine);
       if (right !== null) [run, best] = right ? [run + 1, Math.max(best, run + 1)] : [0, best];
       say(after.through === n, `Episode ${n}: the page is through it (${after.through})`);
-      if (process.argv.includes("--say")) log(`  mine ${right === null ? "the winner?" : right ? "stayed" : "went"}; streak ${run}, best ${best}; its table: ${JSON.stringify({ ...after.you, team: undefined, userId: undefined }).slice(0, 420)}`);
+      if (process.argv.includes("--say")) log(`  mine ${right === null ? (n === season.eps ? "at the end" : "a lineup") : right ? "stayed" : "went"}; streak ${run}, best ${best}; its table: ${JSON.stringify({ ...after.you, team: undefined, userId: undefined }).slice(0, 420)}`);
       if (n === season.eps) say(after.over === true, `it's over at the end (${after.over})`);
     }
   } finally {
