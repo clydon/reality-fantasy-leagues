@@ -2,7 +2,7 @@
 // swipe; the first of them and the last are then played another way, on a swipe of its own, and what that takes is as big as the game's name (the user,
 // 2026-12-24: "The transition to modifications is too fast, and it doesn't read explicitly like a different way to play"). Then the number, with the rest of what
 // can be changed going by behind it.
-import { $, $$, between, both, clamp, fade, mix, out, put, reduce } from "../kit/kit.js";
+import { $, $$, between, both, clamp, fade, mix, out, put, reduce, shortScreen } from "../kit/kit.js";
 import { face } from "../kit/shows.js";
 import { timed } from "./timed.js";
 
@@ -13,7 +13,8 @@ const NAMES = { you: "You", maya: "Maya", dev: "Dev", riley: "Riley" };
 const who = (k, n = "", size = 44) => `<span class="v-who${k === "you" ? " you" : ""}">${face(k, size)}<small>${NAMES[k]}</small>${n === "" ? "" : `<b class="num">${n}</b>`}</span>`;
 
 /** A phone with little height has less for the picture: everybody in it a bit smaller, so nothing's on anything. */
-const teamSize = (w, h) => S(Math.min(w * 0.31, h * (h < 380 ? 0.247 : 0.29)));
+/** Your team is two rows, its label over the foot of the second, and everybody's scores under that. */
+const teamSize = (w, h) => S(Math.min(w * 0.31, (h - (shortScreen() ? 78 : 97) - 58) / 2.36));
 const duelSize = (w, h) => S(Math.min(w * 0.46, h * 0.5));
 const betSize = (w, h) => S(Math.min(w * 0.31, h * 0.3));
 const pickSize = (w, h) => S(Math.min(w * 0.5, h * (h < 380 ? 0.43 : 0.47)));
