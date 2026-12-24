@@ -118,7 +118,7 @@ No negative points. **Assumed, told to the user and not objected to:** a saved s
 
 **The long list** (the readers' one complaint left: 14 bars that pay, 7 that cost, on Survivor). It stays bars, never grouped into By worth again:
 - **The top is worth the most and is all most people read.** Everything worth 1 or more shows, the smallest fold together: never some of what's worth the same.
-- **A fold says what's in it:** "4 more, worth +½" over the first names in it ("Voted with the majority, Went on a journey…"), so nobody opens it to find out. The same for what costs: the big ones, then "5 more, −½ each".
+- **A fold says what's in it:** "4 more, +½ each" over the first names in it ("Voted with the majority, Went on a journey…"), so nobody opens it to find out. The same for what costs: the big ones, then "5 more, −½ each".
 - **The eye gets steps.** Bars of one worth sit 3 px apart, and 10 px where the number changes. Same bars, no headings.
 - **Within one worth, what happens most comes first** (how often it's happened this season as far as the reader's watched; before one starts, the show's own order), so the line somebody came for is the higher one.
 - **Yours are findable:** where one of yours did it in the last episode you've watched, their small face sits at the bar's right end, ringed in white. At most two, and "+1".

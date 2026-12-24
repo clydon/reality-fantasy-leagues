@@ -202,9 +202,9 @@ test("the words: halves as a person writes them, and why a line's there", () => 
   assert.equal(whyWords({ k: "night", times: 2, name: "Idol frenzy" }, "Episode"), "Idol frenzy, ×2");
   assert.equal(whyWords({ k: "joined", times: 0.5, how: "replacement" }, "Episode"), "Picked up later, ×½");
   assert.equal(noteWords({ k: "counted", by: "c1" }, () => "Danny"), "Already counted for Danny");
-  assert.equal(moreWords([0.5, 0.5, 0.5, 0.5], false), "4 more, worth +½");
-  assert.equal(moreWords([-0.5, -0.5], true), "2 more, −½ each");
-  assert.equal(moreWords([0.5, 0.25], false), "2 more, worth less than 1");
+  assert.equal(moreWords([0.5, 0.5, 0.5, 0.5]), "4 more, +½ each");
+  assert.equal(moreWords([-0.5, -0.5]), "2 more, −½ each");
+  assert.equal(moreWords([0.5, 0.25]), "2 more, less than 1 each");
 });
 
 test("the folds: everything worth 1 or more shows, the smallest wait together, a short list whole", () => {

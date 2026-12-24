@@ -27,11 +27,9 @@ export function noteWords(n: LineNote, nameOf: (id: string) => string): string {
   if (n.k === "counted") return `Already counted for ${nameOf(n.by)}`;
   return `${n.name}, ${by(n.times)}`;
 }
-/** What a run of the smallest says on its fold: "4 more, worth +½", "5 more, −½ each". */
-export function moreWords(worths: number[], costs: boolean): string {
-  const one = worths.every((w) => w === worths[0]);
-  if (costs) return `${worths.length} more${one ? `, ${pts(worths[0])}${worths.length > 1 ? " each" : ""}` : ", less than 1 each"}`;
-  return `${worths.length} more, worth ${one ? pts(worths[0]) : "less than 1"}`;
+/** What a run of the smallest says on its fold, what pays and what costs alike: "4 more, +½ each". */
+export function moreWords(worths: number[]): string {
+  return `${worths.length} more, ${worths.every((w) => w === worths[0]) ? pts(worths[0]) : "less than 1"} each`;
 }
 /** Which moments show, and which small ones wait behind a fold: everything worth 1 or more shows, and the rest fold together, never some
  *  of what's worth the same; a list of `few` or less folds nothing. */

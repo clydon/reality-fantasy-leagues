@@ -398,7 +398,7 @@ export function MomentBars<T extends Barred>({ moments, open = null, onOpen, you
         {bars(has(key) ? [...x.shown, ...x.small] : x.shown)}
         {x.small.length > 0 && (
           <div className={inset ? "px-4" : ""}>
-            <Fold data={key} title={has(key) ? "Show fewer" : moreWords(x.small.map((m) => m.points), key === "costs")} line={has(key) ? null : inFold(x.small, x.small.map((m) => m.label).join(", "))} faces={has(key) ? null : facesOf([...new Set(x.small.flatMap((m) => yours?.of(m) ?? []))])} open={has(key)} onOpen={() => toggle(key, x.small)} plain />
+            <Fold data={key} title={has(key) ? "Show fewer" : moreWords(x.small.map((m) => m.points))} line={has(key) ? null : inFold(x.small, x.small.map((m) => m.label).join(", "))} faces={has(key) ? null : facesOf([...new Set(x.small.flatMap((m) => yours?.of(m) ?? []))])} open={has(key)} onOpen={() => toggle(key, x.small)} plain />
           </div>
         )}
       </section>
