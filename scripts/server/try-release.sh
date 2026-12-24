@@ -25,6 +25,9 @@ fi
 at="http://${TRY_HOST:-127.0.0.1}:$port"
 host_tgz="$tgz"; command -v cygpath >/dev/null && host_tgz="$(cygpath -w "$tgz")"
 host_mock="$PWD/public/mock"; command -v cygpath >/dev/null && host_mock="$(cygpath -w "$host_mock")"
+# Another folder's try on this port is theirs to take down (December 23: one session's took another's in the middle of a check).
+whose="$(docker inspect -f '{{range .Mounts}}{{println .Source}}{{end}}' "gys-try-$port" 2>/dev/null | grep mock || true)"
+if [ -n "$whose" ] && [ "$whose" != "$host_mock" ]; then echo "port $port is in use from $whose: name another port"; exit 1; fi
 docker rm -f "gys-try-$port" >/dev/null 2>&1 || true
 MSYS_NO_PATHCONV=1 docker run -d --name "gys-try-$port" -p "127.0.0.1:$port:3000" -v "$host_tgz:/release.tgz:ro" -v "$host_mock:/mock:ro" \
   -e NODE_ENV=production -e PORT=3000 -e HOSTNAME=0.0.0.0 -e "BETTER_AUTH_URL=$at" \
