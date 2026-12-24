@@ -1,20 +1,20 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
-// Dev-only: "what do I do, what's due, where do I go", walked on a phone (docs/PLAN-games-due.md part 2). For each moment of joanna-world.js, by each
+// Dev-only: "what do I do, what's due, where do I go", walked on a phone (docs/PLAN-games-due.md part 2). For each moment of forgetful-world.js, by each
 // way in (the reminder's own words and where it lands, Home, the show's Tonight, its Games tab, a game's page): the first screen as it is, what it
 // says in words with nothing scrolled, and what's to tap.
 //
-//   BASE=http://127.0.0.1:3046 node scripts/dev-test/joanna-walk.js --tag=before [--moments=one,two] [--games=3|10] [--width=390] [--full] [--ways=home,tonight]
+//   BASE=http://127.0.0.1:3046 node scripts/dev-test/forgetful-walk.js --tag=before [--moments=one,two] [--games=3|10] [--width=390] [--full] [--ways=home,tonight]
 //
 // `--flow`: does everything due from each way in instead (a tap, a face, a save, until nothing's left), counting taps and saying what each save said
 // and where she ended up: flows.json, flow-<moment>-<way>-*.png.
 //
 // Needs the app at BASE on the world's clock (TRY_CLOCK, try-release.sh; or a dev server with GYS_CLOCK_FILE). Brings each moment's world up itself
-// and leaves the last one. Writes .ui-atlas/joanna/<tag>[-10]/<moment>-<way>.png and words.json. `--full` adds the whole page. --reminders=<file>: the
+// and leaves the last one. Writes .ui-atlas/josie/<tag>[-10]/<moment>-<way>.png and words.json. `--full` adds the whole page. --reminders=<file>: the
 // hourly job's file to take the words from (another commit's, put beside db/reminders.js), instead of this checkout's.
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const World = require("./joanna-world");
+const World = require("./forgetful-world");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -219,7 +219,7 @@ module.exports = { flow, phone, settled, seen, pushes, about, WAYS };
 
 if (require.main === module)
   (async () => {
-    if (!/localhost|127\.0\.0\.1/.test(BASE)) throw new Error("joanna-walk runs against a local app only");
+    if (!/localhost|127\.0\.0\.1/.test(BASE)) throw new Error("forgetful-walk runs against a local app only");
     fs.mkdirSync(OUT, { recursive: true });
     const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
     const file = path.join(OUT, "words.json");

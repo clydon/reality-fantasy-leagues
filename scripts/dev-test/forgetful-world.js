@@ -13,17 +13,17 @@
 //   swaps     Sunday 7:10 PM: everything's in for Ep 6, and she could swap somebody in Couch Cup if she liked
 //   owed      Sunday 7:10 PM: the same window, with a place of hers empty (Ana went home)
 //
-//   node scripts/dev-test/joanna-world.js up --moment=one [--games=3|10]      writes .ui-atlas/joanna/world.json and clock.json
-//   node scripts/dev-test/joanna-world.js moment --moment=two                 another moment, the couch made again
-//   node scripts/dev-test/joanna-world.js down
-//   TRY_CLOCK=.ui-atlas/joanna/clock.json bash scripts/server/try-release.sh up <package> 3046      the app on that clock
+//   node scripts/dev-test/forgetful-world.js up --moment=one [--games=3|10]      writes .ui-atlas/josie/world.json and clock.json
+//   node scripts/dev-test/forgetful-world.js moment --moment=two                 another moment, the couch made again
+//   node scripts/dev-test/forgetful-world.js down
+//   TRY_CLOCK=.ui-atlas/josie/clock.json bash scripts/server/try-release.sh up <package> 3046      the app on that clock
 //
 // Everybody's by first name with an animal for a face; the show is "Survivor" with its slug zt-. Local database and zt rows only: `down` takes
-// it all. One world at a time on the zt_nd couch. Used by joanna-walk.js.
+// it all. One world at a time on the zt_nd couch. Used by forgetful-walk.js.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const DIR = path.join(".ui-atlas", "joanna");
+const DIR = path.join(".ui-atlas", "josie");
 const CLOCK = path.join(DIR, "clock.json");
 const AIRS = "2026-12-23T20:00:00-05:00";
 const WED = "2026-12-23T19:10:00-05:00", SUN = "2026-12-20T19:10:00-05:00";
@@ -164,11 +164,11 @@ async function down(pool) {
 module.exports = { up, down, MOMENTS, CLOCK, DIR };
 
 if (require.main === module) {
-  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("joanna-world runs against a local database only");
+  if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("forgetful-world runs against a local database only");
   const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
   const cmd = process.argv[2];
-  (cmd === "down" ? down(pool).then(() => console.log("[joanna] down")) : up(pool, arg("moment", "one"), { games: Number(arg("games", "3")) }).then((w) => console.log(`[joanna] ${w.moment} up: ${w.at}, ${Object.keys(w.leagues).length} games; sign in as ${w.jo.user}`)))
+  (cmd === "down" ? down(pool).then(() => console.log("[josie] down")) : up(pool, arg("moment", "one"), { games: Number(arg("games", "3")) }).then((w) => console.log(`[josie] ${w.moment} up: ${w.at}, ${Object.keys(w.leagues).length} games; sign in as ${w.jo.user}`)))
     .catch((e) => {
       console.error(e);
       process.exitCode = 1;

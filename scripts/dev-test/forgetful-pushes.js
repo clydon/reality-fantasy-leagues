@@ -1,9 +1,9 @@
-// Dev-only: what the hourly reminder job would push to Jo at each of joanna-world.js's moments, with three games and with ten: the words and where a tap
-// lands (docs/PLAN-games-due.md). No server and nothing sent: the job runs in this process with its last step caught (joanna-walk.js pushes).
-//   node scripts/dev-test/joanna-pushes.js [--reminders=<another commit's db/reminders.js, put in db/>]
+// Dev-only: what the hourly reminder job would push to Jo at each of forgetful-world.js's moments, with three games and with ten: the words and where a tap
+// lands (docs/PLAN-games-due.md). No server and nothing sent: the job runs in this process with its last step caught (forgetful-walk.js pushes).
+//   node scripts/dev-test/forgetful-pushes.js [--reminders=<another commit's db/reminders.js, put in db/>]
 const { Pool } = require("pg");
-const World = require("./joanna-world");
-const { pushes } = require("./joanna-walk");
+const World = require("./forgetful-world");
+const { pushes } = require("./forgetful-walk");
 
 (async () => {
   const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });

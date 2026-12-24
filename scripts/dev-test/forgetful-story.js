@@ -1,12 +1,12 @@
 // Dev-only: the story of "what do I do, when is it due, where do I go" for the user's phone (docs/PLAN-games-due.md part 3), from the frames
-// joanna-walk.js, joanna-extra.js and joanna-lock.js left in .ui-atlas/joanna: one evening of Joanna's, today beside after, the other moments, the
+// forgetful-walk.js, forgetful-extra.js and forgetful-lock.js left in .ui-atlas/josie: one evening of Josie's, today beside after, the other moments, the
 // same tab with ten games, and the before and after of every moment by every way in as one table. Needs those frames; nothing running.
-//   node scripts/dev-test/joanna-story.js        -> .ui-atlas/joanna/story/whats-due.html, its pictures in img/ and files.json for the publish
+//   node scripts/dev-test/forgetful-story.js        -> .ui-atlas/josie/story/whats-due.html, its pictures in img/ and files.json for the publish
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const sharp = require("sharp");
-const ROOT = path.join(".ui-atlas", "joanna");
+const ROOT = path.join(".ui-atlas", "josie");
 const SMALL = path.join(ROOT, "small");
 
 /** A frame made light for a phone, whole (or its first `h` css pixels). */
@@ -49,10 +49,10 @@ ${TABLE.map(([name, b, a]) => `<div class="wr" role="row"><b role="rowheader">${
   const tall = async (f) => Math.round((await sharp(path.join(ROOT, f)).metadata()).height / 2 / 844 * 10) / 10;
   const [was, is] = [await tall("before-10/two-games-full.png"), await tall("after-10/two-games-full.png")];
   const spec = {
-    title: "Joanna’s Wednesday",
+    title: "Josie’s Wednesday",
     name: "whats-due",
     root: ROOT,
-    intro: `<style>.lens{color:var(--fg);font-weight:700;font-size:15px;margin:0}figcaption{font-size:15px}.pair{margin-top:30px}.pair .frame:nth-child(2) figcaption{width:calc(200% + 14px);margin-left:calc(-100% - 14px)}@media (max-width:520px){.pair .frame:nth-child(2) figcaption{width:calc(200% + 10px);margin-left:calc(-100% - 10px)}figcaption{font-size:15px}}#ten .pair + .pair .frame:nth-child(2) figcaption{width:auto;margin-left:0}</style><h1>Joanna’s Wednesday</h1><p class="lede">“I don’t know what to do, what’s due, or where to go.” It’s ten past seven, Survivor is on at eight, and two of her games are waiting. Today is on the left, the new way on the right. Tap a picture to see it full size.</p><p class="lede">These are the real app, with made-up people. Nothing here is live. On the phone she’s called Jo.</p>`,
+    intro: `<style>.lens{color:var(--fg);font-weight:700;font-size:15px;margin:0}figcaption{font-size:15px}.pair{margin-top:30px}.pair .frame:nth-child(2) figcaption{width:calc(200% + 14px);margin-left:calc(-100% - 14px)}@media (max-width:520px){.pair .frame:nth-child(2) figcaption{width:calc(200% + 10px);margin-left:calc(-100% - 10px)}figcaption{font-size:15px}}#ten .pair + .pair .frame:nth-child(2) figcaption{width:auto;margin-left:0}</style><h1>Josie’s Wednesday</h1><p class="lede">“I don’t know what to do, what’s due, or where to go.” It’s ten past seven, Survivor is on at eight, and two of her games are waiting. Today is on the left, the new way on the right. Tap a picture to see it full size.</p><p class="lede">These are the real app, with made-up people. Nothing here is live. On the phone she’s called Jo.</p>`,
     sections: [
       {
         id: "evening",

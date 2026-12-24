@@ -1,11 +1,11 @@
 # What do I do, when's it due, where do I go: the spec (Intent, 2026-12-23)
 
-> For docs/PLAN-games-due.md part 3. The before is measured: seven moments by five ways in on what's live (scripts/dev-test/joanna-walk.js). Structure only here;
+> For docs/PLAN-games-due.md part 3. The before is measured: seven moments by five ways in on what's live (scripts/dev-test/forgetful-walk.js). Structure only here;
 > what the eye meets first is the next section's (PFD), the look the one after (Impeccable). Nothing goes live before the user has seen it.
 
 **The job of every screen, once:** the thing to do, its time, and the one tap that opens it. Then the numbers.
 
-**Who:** Joanna, the Fan Who Forgets. She arrives from a push, from Home, or because she's watching. She reads the biggest thing and taps it. The Tinkerer opens the same screens and must find every number he has now.
+**Who:** Josie, the Fan Who Forgets. She arrives from a push, from Home, or because she's watching. She reads the biggest thing and taps it. The Tinkerer opens the same screens and must find every number he has now.
 
 ## What the walk found (the before)
 
