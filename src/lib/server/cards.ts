@@ -371,6 +371,8 @@ function whyMade(missed: Want[], rows: Kept[], now: number): string {
 }
 /** As many made in one read as is worth a line. */
 const SAY_FROM = 5;
+/** Whether the first Home since the start has been said. */
+let firstSaid = false;
 
 /** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too.
  *  A final card outlives the engine that made it for Home alone, whose list is small and read on every visit; every other screen's part
@@ -487,6 +489,11 @@ async function fromKept(pairs: Want[], screen: Screen): Promise<{ out: Map<strin
       continue;
     }
     out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, ...(viewed ? { view: had.view ?? null } : {}), made: false });
+  }
+  // What a release cost whoever came first (BACKLOG 890): once a start, a person's own look, whether or not there was anything to make.
+  if (screen === "home" && pairs.length && !firstSaid && !backgroundNow()) {
+    firstSaid = true;
+    console.log(`[cards] the first Home after the start, ${Math.round(process.uptime())} s on: ${missed.length} of ${pairs.length} cards to make`);
   }
   if (missed.length >= SAY_FROM) console.log(`[cards] ${screen}: ${missed.length} of ${pairs.length} to make: ${whyMade(missed, rows, now)}`);
   return { out, missed };

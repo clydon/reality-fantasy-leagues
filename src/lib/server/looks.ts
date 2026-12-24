@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { AHEAD } from "./ahead";
 
 // The requests this server is answering now (apiRoute counts every one, `counted` the routes outside it: the sign-in's and the session's,
 // the briefs', /r's; the signed-in pages' layout its session read), so work done in the background between them never slows a look
@@ -86,7 +87,8 @@ export function promote(b: Background | undefined) {
 
 /** Until no request is in flight and none ended within QUIET_MS (or `b` is promoted). Resolves at once when nothing's in flight. */
 export async function untilQuiet(b?: Background): Promise<void> {
-  if (!looking() || b?.promoted) return;
+  // (A new release beside the live one has nobody looking: the calls it answers are its own, ahead.ts.)
+  if (AHEAD || !looking() || b?.promoted) return;
   const from = Date.now();
   while (looking() && !b?.promoted) {
     await new Promise<void>((r) => {
