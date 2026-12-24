@@ -1,0 +1,51 @@
+# The looks pass: one show's screens (Dec 24, 2026)
+
+Eight screens with no design pass since Prime Time, done as one group on branch `look-show`: the same pages, behind the same doors, brought up to the
+pages already redone. Bingo was the seventh and was left out on the night (the user: "Skip bingo for tonight"). Nothing moved to another page and
+nothing anybody uses went. Intent gave each page its order, Perception-First what's seen first, Impeccable the finish.
+
+## What every one of them keeps to
+
+| | Rule |
+|---|---|
+| R1 | **One fact, one form, one place.** A place is a chip, points are a number with its word, a wait is a slate, a face is on its team's colour, on every screen. |
+| R2 | **The answer is the biggest thing in the first view**, and no control is bigger than it. |
+| R3 | **What belongs together touches:** whoever voted sits on whoever they voted for, a face on the episode they're up to, the leader beside the number. |
+| R4 | **A row is one name, one number and one line.** The rest is folded, and a fold says how much is in it. |
+| R5 | **A change says what it does before it's made,** and a wait says what's next and asks for nothing. |
+
+## The screens
+
+**1. Tonight, partway, with a few games** (`show/strip.tsx` NightRow, `show/tonight/standing.ts`). A game's row is its name with your place at the end,
+your picks' faces, then the move if one is due, else your points and the gap ("16.5 points · 3 behind Jordan"), with ▲ or ▼ and how many places your last
+episode moved you. Who's still in is said only where it's what the game counts. "Locked" is said once, over the rows.
+
+**2. An episode's page** (`show/record/`). The title, then what happened in words (three lines, the rest where it stands), who left, then the vote: each
+person who got votes with how many and the faces who cast them, whoever it sent home first (`votes.ts`, `who-voted.tsx`). What each vote was worth is folded
+under it. The row for it at the foot is gone.
+
+**3. The cast, and every stat** (`cast-header.tsx`, `cast.tsx`, `every/home.tsx`, `lib/stats/plain.ts`). Tonight's own top with how many are left. Faces
+and Stats, and one word for the filter ("Everyone"), whose chips open under it. A stat's row is the leader's face, the stat in plain words, their name lit,
+the number big, whoever's next beside it. A rulebook's sentence becomes what a person says by rules about English, never about a show; the whole sentence is
+on the stat's own page. What nobody has done yet is one line at the end that says how many.
+
+**4. Where everybody is** (`watching/ladder.tsx`, `where-you-are.tsx`, `where-save.ts`, `where-words.ts`). One sheet for "Episodes you've watched", "Where
+everyone is" and "Seen up to which?": the season strip stood up, an episode a row, everybody's face on the one they're up to. A tap moves your face there and
+the foot says what that shows or hides before the button that saves it. On a season you play, going on is its reveal, and there's no going back.
+
+**5. A draft in turns** (`draft-turn.tsx`, `draft.tsx`). Whose turn is the page's biggest thing; under it how many picks until yours, as a number and as the
+faces before you. One number on each photo: their points so far; before a season starts, their age under the name. "Queue" is "Starred".
+
+**6. Getting ready, and what isn't in** (`coming.tsx`, `slate.tsx`, `getting-ready.tsx`, `recaps.tsx`). One look, the call sheet's slates (the user's own
+pick), one name, "Getting Episode 15 ready", and one action, "Get it now": a season just added, an episode's results or the rest of them, a write-up. What's in
+is stamped, what's being got has its light, what's to come says when, and that nobody has to wait.
+
+**8. Finished games** (`finished.tsx`, `finished-words.ts`). How many you won leads, then who on the couch won the rest. A game that ran longer than an episode
+is a card in its winner's colour: their face, "Riley won", by how much, your place and points, and Run it back where there's a next season or episodes left.
+An episode's own game is a line. You against each of them, and the kinds, are folded.
+
+## Checks
+
+`tests/episode-votes.test.js`, `where-words.test.js`, `finished-words.test.js`, `plain-stats.test.js`, `every-stat.test.js`, `season-fill.test.js`.
+In a browser: `scripts/dev-test/looks-show-world.js up` makes the shows (Survivor through Ep 8, Below Deck, a race of pairs, a house of 36 episodes, one being
+got ready), and `episodes-lab-shots.js --set=looks-partway|looks-seen|looks-watch` takes the pictures (`looks-show-sets.js`).
