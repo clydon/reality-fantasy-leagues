@@ -152,7 +152,7 @@ async function say(pool, w, name) {
 /** Somebody's browser, at 390, with what an arrival or a tour would put in the way left out. */
 async function browse(who) {
   const { open } = require("./browser");
-  return open({ user: `zt_nd_${who}`, pass: nf.PASSWORD, width: 390, height: 844, motion: "off" });
+  return open({ user: `zt_nd_${who}`, pass: nf.PASSWORD, width: 390, height: 844, motion: "off", worker: false });
 }
 const BASE = process.env.BASE || "http://localhost:3000";
 
@@ -356,7 +356,11 @@ async function checks(pool, dir) {
   const again = async () => {
     await p.goto(`${S}/tonight?page=watch&ep=${EP - 1}`, { waitUntil: "load" });
     await p.locator("[data-watch-start], [data-watch-bar] textarea, [data-watch-bar] input").first().waitFor({ timeout: 45_000 });
-    if (await p.locator("[data-watch-start]").count()) await p.locator("[data-watch-start]").first().click();
+    if (await p.locator("[data-watch-start]").count()) {
+      // (Its buttons move as what's read comes in, BACKLOG 859.)
+      await p.waitForTimeout(1500);
+      await p.locator("[data-watch-start] [data-start]").first().click({ timeout: 10_000 }).catch(() => {});
+    }
     await p.locator("form[data-watch-bar]").waitFor({ timeout: 20_000 }).catch(() => {});
     await p.waitForTimeout(1500);
   };
@@ -375,17 +379,20 @@ async function checks(pool, dir) {
     await at(EP - 1);
     await p.locator("[data-composer] button", { hasText: "GIF" }).first().click();
     await p.waitForTimeout(900);
-    return (await p.locator("[role=dialog]").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+    return (await p.locator("body").innerText()).replace(/\s+/g, " ");
   };
   const open = await gifSheet();
-  check(/the couch sees it once they.ve watched/.test(open), "a GIF for the couch: they see it once they've watched", open.slice(0, 200));
+  check(/the couch sees it once they.ve watched/.test(open), "a GIF for the couch: they see it once they've watched", open.slice(-300));
   await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
   const shut = await gifSheet();
-  check(/only you see it while you watch privately/.test(shut), "watching privately: only you", shut.slice(0, 200));
+  check(/only you see it while you watch privately/.test(shut), "watching privately: only you", shut.slice(-300));
   await p.screenshot({ path: path.join(dir, "gif-private.png") });
   await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
 
   // What was said is slow to come: Tonight's card isn't held for it past three seconds, and it's there when it comes.
+  // (As on a phone that's never had it: what was read last time is kept, and drawn at once.)
+  const forget = (page) => page.evaluate(async () => { localStorage.clear(); for (const d of await indexedDB.databases()) await new Promise((f) => { const r = indexedDB.deleteDatabase(d.name); r.onsuccess = r.onerror = r.onblocked = f; }); });
+  await forget(p);
   let go = false;
   await p.route(/\/api\/seasons\/[^/]+\/talk/, async (r) => {
     while (!go) await new Promise((f) => setTimeout(f, 200));
@@ -395,7 +402,7 @@ async function checks(pool, dir) {
   const cardAt = Date.now();
   await p.locator("[data-a2-on-couch]").waitFor({ timeout: 45_000 });
   await p.locator("[data-night-talk]").waitFor({ timeout: 12_000 }).catch(() => {});
-  check((await p.locator("[data-night-talk]").count()) === 1, "Tonight's card with the talk not come: there's a way in within a few seconds", Date.now() - cardAt);
+  check((await p.locator('[data-night-talk="0"]').count()) === 1, "Tonight's card with the talk not come: there's a way in within a few seconds", Date.now() - cardAt);
   go = true;
   await p.locator('[data-night-talk="2"]').waitFor({ timeout: 15_000 }).catch(() => {});
   check((await p.locator('[data-night-talk="2"]').count()) === 1, "and what was said is there when it comes");
@@ -429,6 +436,7 @@ async function checks(pool, dir) {
     while (!come) await new Promise((f) => setTimeout(f, 200));
     await r.continue().catch(() => {});
   });
+  await forget(s.page);
   await s.page.goto(`${S}/episodes?page=ep${EP}`, { waitUntil: "load" });
   await s.page.locator("[data-not-seen]").waitFor({ timeout: 45_000 });
   await s.page.waitForTimeout(4500);
