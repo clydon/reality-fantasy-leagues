@@ -375,7 +375,7 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                     <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
                       <FitName px={14}>{c.first}</FitName>
                     </b>
-                    {(out || what || c.finish) && <small className="block truncate text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
+                    {(out || what || c.finish) && <small className="block text-pretty text-[12px] leading-tight text-muted-foreground" data-cast-line>{[what, out ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ")}</small>}
                   </>
                 );
                 return bare ? (
@@ -389,7 +389,7 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                     data-cast={c.first}
                     aria-label={`${c.name}${out ? `, out in episode ${c.out}` : ""}`}
                     onClick={() => onTap(c)}
-                    className={`nd-press min-w-0 text-left ${picking === c.name ? "rounded-[3px] outline-2 outline-offset-2 outline-foreground" : ""}`}
+                    className={`nd-press min-w-0 self-start text-left ${picking === c.name ? "rounded-[3px] outline-2 outline-offset-2 outline-foreground" : ""}`}
                   >
                     {body}
                   </button>
