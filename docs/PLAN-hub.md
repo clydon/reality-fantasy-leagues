@@ -397,3 +397,23 @@ The user, on their phone with it on: "The hub should have some swiping between s
 - **The cut-outs never run the model on production.** One picture peaks at 6.7 GB (measured), a minute and a half, whatever its size. So `show-cuts.js` keeps only what's made on this machine already; `--make`, on a copy,
   makes them one picture a process, held to 7.5 GB in all and 2 of real memory, and doesn't start without twice both free.
 - **Checks:** `tests/hub-turn.test.js`; `check-hub-channels.js --only=swipe`, real touches.
+
+## The row under a thumb (2026-12-23, branch `poster-row`)
+
+The user, on their phone, the row of posters circled: "it's too easy to swipe way too fast in this area."
+
+- **What it was:** the row's whole travel was shared out evenly among the shows, 50 to 60 px each, and a flick ran on by itself: on seven shows 90 px of thumb was four of them, a hard flick all of them, and it came to rest
+  anywhere.
+- **What it is:** one flick, one show, however hard, as on the picture. A slow thumb has the row with it and tunes to each show whose place it comes to (78 px, 92 over the gap). It always comes to rest with the show it's on
+  first from the left, 16 px in, the last one too: there's room after the row's end for that, and no more. A quick thumb that stays down takes it along a show at a time, none sooner than the picture has turned (240 ms). A
+  tap goes straight there, right after a flick as well.
+- **How** (`channels/slide.ts`): the scrolling is the browser's own, with a stop on each poster (`snap-mandatory`, `snap-always`), so a slow thumb never waits for the page. **That isn't enough for a flick.** Chrome lets a fling run on
+  for about four frames before it looks for a stop, and counts "always" from there: on a copy of the row with six shows, at a phone's 60 frames a second, 80 px at 0.8 px a ms went two shows, 120 at 2.5 four, 220 at 4 to the end. With only the
+  shows beside it open to stop on, a flick is one show, but the row shoots three or four posters past and is two thirds of a second coming back. So the moment a thumb is quick (half a px a ms) the row is held: `overflow-x: hidden`,
+  snapping off, and a glide to the next one on the browser's own thread, about 150 ms, whatever the page is drawing. React hears a frame later, since what it draws would hold the glide up.
+- **Between the two,** a slow slide: only one stop is open at a time, the show it would come to rest on were the thumb to let go then. The browser has the row from the lift till the page has heard of it, which on a busy page is a while, and with
+  them all open it went on to whichever was next.
+- **What not to do to it:** `scrollTo` while the browser's own fling or snap is running (it wins, or they pull it back and forth: that's what the hold is for); hold it before it has moved under the thumb (a touch laptop then takes the
+  swipe for Back); measure a show as 78 px (what only the others watch is set further apart).
+- **What it costs:** a hold restyles the row's hundred elements once, 8 to 19 ms with the processor slowed four times, as a flick is caught and again once it's at rest. A change of show is 40 to 80.
+- **Checks:** `tests/hub-slide.test.js`; `check-poster-row.js`, real touches as quick as a thumb's (`browser.js` `finger().swipe`; a `drag` waits for the page at each move, so it's never a flick). Not tried on a real phone.
