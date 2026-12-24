@@ -120,7 +120,7 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
   const trying = !!c?.dirty && c.draft.set !== null;
   // A set's is at the top for as long as it's being tried. After Clear all it's along the bottom instead, or each thing counted would move
   // the list under a thumb; a number here and there says it on its own bar.
-  const boxed = trying && c!.draft.set !== "clear" && open === null;
+  const boxed = trying && c!.draft.set !== "clear";
   const nameOf = (id: string) => castName(faceIn(g, id), g);
   // A line of the receipt opens its moment, wherever it's folded away.
   const toMoment = (id: string) => {
@@ -173,7 +173,7 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
       </p>
       {c && (
         <>
-          <SaveBar show={show} g={g} d={d} c={c} answer={answer} said={boxed || (open !== null && c.draft.set !== "clear")} onName={() => setSheet("name")} />
+          <SaveBar show={show} g={g} d={d} c={c} answer={answer} said={c.draft.set !== "clear" && (boxed || open !== null)} onName={() => setSheet("name")} />
           <SetsSheet g={g} d={d} c={c} open={sheet === "sets"} onClose={() => setSheet(null)} onName={() => setSheet("name")} />
           <NameSheet key={sheet === "sets" ? "sets" : "name"} show={show} g={g} d={d} c={c} open={sheet === "name"} onClose={() => setSheet(null)} />
         </>
