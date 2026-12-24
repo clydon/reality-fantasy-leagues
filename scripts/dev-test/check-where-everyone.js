@@ -356,18 +356,19 @@ function check(ok, what, detail = "") {
       const ws = alex.page.locator("[data-where-sheet='true']");
       check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "the couch's line opens where everyone is");
       const groups = await ws.locator("[data-where-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-where-group")));
-      check(JSON.stringify(groups) === JSON.stringify(["5", "3", "quiet"]), "grouped: caught up at 5, up to 3, then whose place isn't shown", groups.join(", "));
+      check(JSON.stringify(groups) === JSON.stringify(["3", "5", "quiet"]), "everybody's face on the episode they're up to, 3 and 5, then whose place isn't shown", groups.join(", "));
       const wsText = ((await ws.textContent()) ?? "").replace(/\s+/g, " ");
-      check(
-        /Caught up · Episode 5/.test(wsText) && /Up to Episode 3 of 5/.test(wsText) && /Place not shown/.test(wsText) && /Plays here; their place isn't shown/.test(wsText),
-        "said as Caught up · Episode 5, Up to Episode 3 of 5, Place not shown",
-        wsText.slice(0, 240)
-      );
-      check(/Plays /.test(wsText), "each row says what they play here");
+      check(/plays? here too, without saying where they are/.test(wsText), "and who plays here without saying where they are", wsText.slice(-160));
+      const rileyAt = await ws.evaluate((el, who) => {
+        for (const b of el.querySelectorAll("button[data-where-group]")) if (b.getAttribute("aria-label").includes(who)) return b.dataset.whereGroup;
+        return null;
+      }, name("riley"));
+      await tap(alex, `[data-where-sheet='true'] [data-where-group="${rileyAt}"]`);
+      check(/Plays /.test((await ws.textContent()) ?? ""), "a tap on the faces says who they are, and what they play here");
       await alex.fits("where everyone is");
       await alex.shot("where-sheet");
       await tap(alex, `[data-where-person="${name("riley")}"]`);
-      check(await sheet("riley").waitFor({ timeout: 15_000 }).then(() => true, () => false), "a row opens that person's own sheet");
+      check(await sheet("riley").waitFor({ timeout: 15_000 }).then(() => true, () => false), "their row opens that person's own sheet");
       await tap(alex, "[data-sheet-back]");
       check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "and its back arrow returns to where everyone is");
     }

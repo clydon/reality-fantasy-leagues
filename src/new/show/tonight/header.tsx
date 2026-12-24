@@ -14,6 +14,7 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { knownMark, marksOf } from "../../couch/where";
 import { labOf, type Lab } from "./data";
 import { ArtField, GlassBar, MarkDoor, RollWords } from "./parts";
+import { useOpenReveal } from "../reveal";
 import { WaitBar } from "../wait-bar";
 import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
@@ -132,6 +133,7 @@ function HeldStrip() {
 function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   const me = useMe();
   const watching = useWatchingNow(show);
+  const openReveal = useOpenReveal();
   if (show.readOnly)
     return (
       <p className="mt-2.5 px-4 type-small text-white/85" data-a2-couch>
@@ -183,7 +185,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   return (
     <Enter delay={0.7} y={4} className="mt-1.5 px-2">
       {couchId ? (
-        <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
+        <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId, openReveal })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
           {body}
           <span className="sr-only">: where everyone is</span>
         </button>
