@@ -134,6 +134,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         await q.locator("[data-start=seen]").click();
         await q.getByRole("button", { name: /^Yes/ }).first().click();
         await until(async () => (await written(T, riley)).mark === 9);
+        // (Its first half second takes no tap: toast.tsx UNDO_GUARD_MS.)
+        await q.locator("[data-toast] button", { hasText: "Undo" }).first().waitFor({ timeout: 8000 });
+        await wait(700);
         await q.locator("[data-toast] button", { hasText: "Undo" }).first().click({ timeout: 8000 });
         await wait(1500);
         await shot(q, "watcher-undo");

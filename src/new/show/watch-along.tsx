@@ -1523,9 +1523,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   }, [histReady, redditLive]);
   // On a channel with ads, for an episode that aired in a slot. Thread or not: one can be pasted once you're in (hidden until then,
   // the user couldn't find it: 2026-12-16). Once its slot's length has read: the guess comes from it.
+  // Until it has, the question stands without its numbers, so nothing on the clock's sheet moves up as they come (BACKLOG 859).
+  const slotUnread = runMin == null && !info && card.isPending;
   const adsChoice =
-    runMin && withAds !== false && header.release !== "binge" ? (
+    (runMin || slotUnread) && withAds !== false && header.release !== "binge" ? (
       <AdsChoice
+        waiting={slotUnread}
         ads={ads}
         typed={ads.lengths[n] ?? null}
         guess={copyGuess}
@@ -2253,15 +2256,18 @@ const hourOf = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "nume
 /**
  * Every start's frame (Prime Time; docs/design-round/watch-show-shape.md): the show's key art in full colour over the top, washed to
  * the ground (the game page's Backdrop), a glass Close, and the title card the game page uses: the show and season, EPISODE N, and the
- * state as one tag cut on the slant (PFD R3: the same place in every start). The ways in sit under it on the ground.
+ * state as one tag cut on the slant (PFD R3: the same place in every start). The ways in stand at the phone's foot (`foot`), in their
+ * place from the first paint: what arrives a moment late (what locks, the ads question) goes in over them, in `children`, and never moves a
+ * button from under a thumb (BACKLOG 859). What can change late in the foot itself goes at its top. With nothing over them, the art fills.
  */
-function StartFrame({ show, n, tag, live = false, onClose, children, ...rest }: { show: ShowData; n: number; tag: string | null; live?: boolean; onClose: () => void; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
+function StartFrame({ show, n, tag, live = false, onClose, foot, children, ...rest }: { show: ShowData; n: number; tag: string | null; live?: boolean; onClose: () => void; foot: React.ReactNode; children?: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
   const header = show.header!;
   const art = header.show.backdropUrl || header.show.artUrl;
   const colour = useShowColour(header.seasonId, art);
   return (
     <div {...rest} className="dark absolute inset-0 z-[2] flex flex-col overflow-y-auto overscroll-contain bg-background text-foreground">
-      <div className="relative flex min-h-[290px] flex-[0_0_44%] flex-col justify-end">
+      <div data-start-over className="flex min-h-[220px] flex-1 flex-col overflow-y-auto overscroll-contain">
+      <div className={`relative flex min-h-[220px] flex-col justify-end ${children ? "flex-[0_0_36dvh]" : "flex-1"}`}>
         <Backdrop art={art} colour={colour} />
         <button type="button" aria-label="Close" onClick={onClose} className="absolute right-3 z-[1] grid size-11 place-items-center rounded-[3px] bg-background/70" style={{ top: "calc(12px + env(safe-area-inset-top, 0px))" }}>
           <X className="size-5" aria-hidden />
@@ -2282,8 +2288,10 @@ function StartFrame({ show, n, tag, live = false, onClose, children, ...rest }: 
           </p>
         </hgroup>
       </div>
-      <div className="relative flex flex-1 flex-col px-4 pt-4" style={{ paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))" }}>
-        {children}
+      {children && <div className="relative flex flex-col gap-5 px-4 pb-5 pt-4">{children}</div>}
+      </div>
+      <div data-start-foot className="relative flex flex-none flex-col bg-background px-4 pt-3" style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))" }}>
+        {foot}
       </div>
     </div>
   );
@@ -2336,7 +2344,6 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
     };
   }, [locking, header.seasonId, show.couch?.id, n]);
   const shownLocks = locking ? (locks ?? []) : [];
-  const unsetLock = shownLocks.some((l) => !l.set.length);
   // At your own pace a move not made for it (bets, answers, a pick), said here too: this is the last screen before the episode, and the way
   // in on Tonight is right beside it.
   const paceOn = resume ? null : paceReveal(show);
@@ -2347,7 +2354,9 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
   const go = () => (soon && airAt != null ? onStart("live", 0, false, airAt) : live ? onStart("live", live.at, live.ad) : onStart("stream", 0));
   // Until the episode's own read is in, which way in fits isn't known (still to air, on now, aired): a wordless place, never a guess
   // that changes when it comes (the slow filmstrip's finding: "Start from 0:00" then "Start at 8:00 PM").
-  const known = card.data !== undefined || card.isError;
+  // The same for an answer kept from before it went on air: it says "aired" for the moment until it's read again.
+  const turned = airAt != null && !soon && c?.status !== "live" && now - airAt < 6 * 3600_000 && !card.isFetchedAfterMount && card.fetchStatus === "fetching";
+  const known = (card.data !== undefined && !turned) || card.isError;
   // The state, said once as the tag (PFD R3): when it airs, that it's on now, or where you left it.
   const tag = resume
     ? `You left ${minIn(resume.at)}${resume.savedAt ? ` · ${awayText(now - resume.savedAt)} ago` : ""}`
@@ -2360,8 +2369,8 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
             ? `Aired ${now - airAt < 3600_000 ? awayText(now - airAt) : `${Math.floor((now - airAt) / 3600_000)} h`} ago`
             : `Aired ${new Date(airAt).toLocaleDateString([], { month: "short", day: "numeric" })}`
           : null;
-  const locksPanel = (above: boolean) => (
-        <section data-start-locks={above ? "above" : "below"} className={above ? "mb-4" : "mt-5"}>
+  const locksPanel = (
+        <section data-start-locks>
           <p className="flex items-center gap-1.5 type-label text-muted-foreground">
             <Lock className="size-3.5" aria-hidden />
             Locks when you start
@@ -2399,14 +2408,62 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
           </ul>
         </section>
   );
+  // Over the ways in: what locks, then the question about ads (your own clock only: the live airing has its ads), each once what goes above
+  // it is in, so neither moves the other's buttons. Room's kept for them till they're in; with nothing to say after all, the art takes it.
+  const asked = !soon && (resume ? resume.mode !== "live" : !live) && ads;
+  const over = (locking && (!locks || locks.length > 0)) || unmade.length > 0 || !!asked;
   return (
-    <StartFrame data-watch-start={resume ? "back" : "start"} show={show} n={n} tag={tag} live={!!live && !resume} onClose={onClose}>
-      <OnItLine people={onIt} live={!!live} />
-      {/* What locks: above the start when a pick isn't set (PFD's fix: the commitment where the action is), else after it, so a
-          long list never pushes the start out of the first view. */}
-      {!!shownLocks.length && unsetLock && locksPanel(true)}
+    <StartFrame
+      data-watch-start={resume ? "back" : "start"}
+      show={show}
+      n={n}
+      tag={tag}
+      live={!!live && !resume}
+      onClose={onClose}
+      foot={
+        <>
+          {/* Who's on it and joining them come and go as it's read again: at the top, where they move nothing. */}
+          <OnItLine people={onIt} live={!!live} />
+          {!known && !resume ? (
+            <div aria-busy data-start-wait className="mb-[110px] h-[52px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
+          ) : resume ? (
+            <>
+              <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} known={known} onCarry={onCarry} onStart={onStart} />
+              {/* Left part way, and finished on the TV. (Its place is kept while it's on air: that's known a moment late.) */}
+              {!known || live ? seen.one && <div aria-hidden className="h-[62px]" /> : <SeenAlready show={show} n={n} seen={seen} />}
+            </>
+          ) : (
+            <>
+              {ahead && !soon && (
+                <Btn tone="optional" wide data-start="join" onClick={() => onStart("stream", ahead.at)} className="mb-2.5 gap-2.5">
+                  <Avatar id={ahead.userId} name={ahead.name} size={24} />
+                  Join {ahead.name} · {minIn(ahead.at)}
+                </Btn>
+              )}
+              {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
+              <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
+                {soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
+              </Btn>
+              {!soon && !live && <SeenAlready show={show} n={n} seen={seen} />}
+              {/* The same row before airtime and after it: at 8:00 the button above stays where it was. */}
+              {soon ? (
+                <p className="mt-1 flex h-11 items-center justify-center text-body-small text-muted-foreground">It starts by itself then</p>
+              ) : (
+                <button type="button" data-start="set" onClick={onSetWhere} className="mt-1 h-11 w-full text-row font-bold text-muted-foreground">
+                  I&rsquo;m part way through
+                </button>
+              )}
+            </>
+          )}
+          {seen.node}
+        </>
+      }
+    >
+      {over && (
+        <>
+          {!!shownLocks.length && locksPanel}
       {unmade.length > 0 && (
-        <section data-start-unmade={unmade.length} className="mb-4">
+        <section data-start-unmade={unmade.length}>
           <p className="type-label text-muted-foreground">Before you start</p>
           <ul className="mt-2 divide-y divide-border rounded-[4px] bg-card">
             {unmade.slice(0, 3).map((g) => (
@@ -2424,42 +2481,9 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
           {unmade.length > 3 && <p className="mt-1.5 text-body-small text-muted-foreground">And {unmade.length - 3} more</p>}
         </section>
       )}
-      {!known && !resume ? (
-        <div aria-busy data-start-wait className="h-[52px] animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
-      ) : resume ? (
-        <>
-          <BackChoices n={n} saved={resume} now={now} runtimeMs={runtimeMs} live={live} onCarry={onCarry} onStart={onStart} />
-          {/* Left part way, and finished on the TV. */}
-          {!live && <SeenAlready show={show} n={n} seen={seen} />}
-        </>
-      ) : (
-        <>
-          {/* The two answers, Start and having seen it, are in the first view whatever's above them: with a long list of what locks they stay
-              at the phone's foot, the list going under. */}
-          <div data-start-ways className="sticky bottom-0 z-[1] -mx-4 bg-background px-4 pb-3 before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent">
-          {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
-          <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
-            {soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
-          </Btn>
-          {!soon && !live && <SeenAlready show={show} n={n} seen={seen} />}
-          </div>
-          {ahead && !soon && (
-            <Btn tone="optional" wide data-start="join" onClick={() => onStart("stream", ahead.at)} className="gap-2.5">
-              <Avatar id={ahead.userId} name={ahead.name} size={24} />
-              Join {ahead.name} · {minIn(ahead.at)}
-            </Btn>
-          )}
+          {known && asked && (!locking || locks) && <div>{ads}</div>}
         </>
       )}
-      {!!shownLocks.length && !unsetLock && locksPanel(false)}
-      {/* Your own clock only: the live airing has its ads. */}
-      {known && !soon && (resume ? resume.mode !== "live" : !live) && ads && <div className="mt-5">{ads}</div>}
-      {known && !soon && !resume && (
-        <button type="button" data-start="set" onClick={onSetWhere} className="mt-3 h-11 w-full text-row font-bold text-muted-foreground">
-          I&rsquo;m part way through
-        </button>
-      )}
-      {seen.node}
     </StartFrame>
   );
 }
@@ -2483,14 +2507,14 @@ const timeDigits = (v: string) => {
  * button; Pick up at, where it thinks you left off, the time yours to change; and the live airing while it's on (else From the
  * start). Carry on isn't offered once its clock would be past the episode's end, or for a spot kept before it knew when you left.
  */
-function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: number; saved: Saved; now: number; runtimeMs: number; live: { at: number; ad: boolean; with?: string | null } | null; onCarry: (c: Clock, m: Mode) => void; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void }) {
+function BackChoices({ n, saved, now, runtimeMs, live, known, onCarry, onStart }: { n: number; saved: Saved; now: number; runtimeMs: number; live: { at: number; ad: boolean; with?: string | null } | null; known: boolean; onCarry: (c: Clock, m: Mode) => void; onStart: (m: Mode, at: number, ad?: boolean, since?: number | null, lagMs?: number) => void }) {
   const carry = carryClock(saved);
   const carryAt = carry ? clockAt(carry, now) : null;
   const canCarry = carry != null && carryAt != null && carryAt < runtimeMs;
   const [text, setText] = useState(() => runtimeText(saved.at));
   const ms = parseRuntime(text);
   return (
-    <div className="mt-4 flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2.5">
       {canCarry && (
         <button type="button" data-start="carry" onClick={() => onCarry(carry, saved.mode)} className="nd-press flex h-[68px] w-full items-center gap-3 rounded-[3px] bg-chyron pl-4 pr-4 text-left text-chyron-foreground">
           <Play className="size-5 flex-none fill-current" aria-hidden />
@@ -2531,6 +2555,10 @@ function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: 
           Go
         </button>
       </form>
+      {/* Which it is isn't known until the episode's read: never the one and then the other under the same thumb. */}
+      {!known ? (
+        <div aria-busy data-start-wait className="h-14 animate-pulse rounded-[3px] bg-card motion-reduce:animate-none" />
+      ) : (
       <button
         type="button"
         data-start={live ? "join-live" : "from-start"}
@@ -2544,6 +2572,7 @@ function BackChoices({ n, saved, now, runtimeMs, live, onCarry, onStart }: { n: 
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
+      )}
     </div>
   );
 }
@@ -2588,7 +2617,8 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
   const faces = here.length ? here : ins;
   const tag = night ? `Together · ${going ? "on now" : live ? `the live airing ${airTime(at!)}` : `starts ${airTime(at!)}`}` : null;
   return (
-    <StartFrame data-watch-start="together" data-together-start={night ? (due ? (going ? "going" : "ready") : "early") : "loading"} show={show} n={n} tag={tag} onClose={onClose}>
+    <StartFrame data-watch-start="together" data-together-start={night ? (due ? (going ? "going" : "ready") : "early") : "loading"} show={show} n={n} tag={tag} onClose={onClose} foot={
+      <>
       {night && (
         <div data-watch-here className="mb-3 flex min-h-7 items-center gap-2.5 text-body-small">
           {!!faces.length && (
@@ -2646,7 +2676,8 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
         )}
       </div>
       {night && <p className="mt-3 text-detail text-muted-foreground">Anyone can pause for everyone</p>}
-    </StartFrame>
+      </>
+    } />
   );
 }
 
@@ -2805,18 +2836,20 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
  * player's time counts them, so their clock set from it is already the airing's (stretched too, comments would come early). So does
  * someone whose stream plays ads: the clock here runs on through them. Only a copy with none at all says No, and its length comes.
  */
-function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: number | null; guess: number | null; slotMs: number; onChange: (a: { none?: boolean; length?: number | null }) => void }) {
+function AdsChoice({ ads, typed, guess: guessed, slotMs, waiting = false, onChange }: { ads: Ads; typed: number | null; guess: number | null; slotMs: number; waiting?: boolean; onChange: (a: { none?: boolean; length?: number | null }) => void }) {
+  // `waiting`: how long it was on TV isn't read yet, so nothing's guessed or held against it.
+  const guess = waiting ? null : guessed;
   const shown = typed ?? guess;
   // What's being typed; null, the length as it stands.
   const [draft, setDraft] = useState<string | null>(null);
   const ms = draft?.trim() ? parseRuntime(draft) : shown;
-  const short = ms != null && copyTooShort(ms, slotMs);
-  const full = ms != null && ms >= slotMs * 0.95;
+  const short = !waiting && ms != null && copyTooShort(ms, slotMs);
+  const full = !waiting && ms != null && ms >= slotMs * 0.95;
   const tvMin = Math.round(slotMs / 60_000);
   const keep = () => {
     if (draft === null) return;
     const v = draft.trim() ? parseRuntime(draft) : null;
-    if (v !== null && copyTooShort(v, slotMs)) return;
+    if (v !== null && !waiting && copyTooShort(v, slotMs)) return;
     if (v !== shown) onChange({ length: v });
     setDraft(null);
   };
@@ -2844,7 +2877,7 @@ function AdsChoice({ ads, typed, guess, slotMs, onChange }: { ads: Ads; typed: n
           <label htmlFor="watch-copy-length" className="min-w-0 flex-1">
             <b className="block text-body leading-tight">How long is it?</b>
             <small data-ads-line role={short ? "alert" : undefined} className={`block text-detail leading-snug ${short ? "text-foreground" : "text-muted-foreground"}`}>
-              {short ? `Too short: it was ${tvMin} min on TV` : full ? `As long as on TV (${tvMin} min): it has the ads` : typed != null ? `${tvMin} min on TV with ads` : guess != null ? "Our guess. Check your player" : "Your player shows it"}
+              {short ? `Too short: it was ${tvMin} min on TV` : full ? `As long as on TV (${tvMin} min): it has the ads` : typed != null && !waiting ? `${tvMin} min on TV with ads` : guess != null ? "Our guess. Check your player" : "Your player shows it"}
             </small>
           </label>
           <input
