@@ -6,12 +6,12 @@ field second, code for one show last). No results in here: seasons by name and n
 
 | # | What the show does | What the app can't say | Seasons it touches | Where it stands |
 | --- | --- | --- | --- | --- |
-| 1 | Somebody who's out comes back into the game | One exit a person: they read as gone for good, and could win with nobody crowned | Survivor 7, 22, 23, 27, 38, 40; Love Island USA 8; The Circle 8; Drag Race All Stars 11 | Being built ([PLAN-returns.md](PLAN-returns.md), branch `returns`) |
+| 1 | Somebody who's out comes back into the game | One exit a person: they read as gone for good, and could win with nobody crowned | Survivor 7, 22, 23, 27, 38, 40; Love Island USA 8; The Circle 8; Drag Race All Stars 11; The Challenge 26, 28, 30, 32, 36, 37, 38 (in 30 and 32 it's the point of the season: a house of those who lost, who win their way back) | Being built ([PLAN-returns.md](PLAN-returns.md), branch `returns`) |
 | 2 | It changes shape in the season: teams, then pairs, then each on their own, and a final with stages of its own | One way of competing a season, "teams that change often", "a days-long final" | The Challenge, most seasons | Being walked and mended (branch `every-show`) |
 | 3 | A crowd goes in one night and no page names them all | Too few shown as gone, too many as left; people who've gone are offered in a pick | Beast Games 3 (held) | Drawn in PLAN-returns.md, "Beside it"; next after 1 |
 | 4 | Somebody has left, and nobody says in which episode | "Left, not known which night" isn't an answer, so they read as still in to the end | Alone 13 (held) | Not begun; with 3 |
 | 5 | Two votes in one episode, somebody voting in both (a double eviction, two Tribal Councils) | One vote a person an episode: the second is lost | Big Brother 28; Survivor: 60 episodes in 38 seasons, 28 of them not finales | Not begun |
-| 6 | Somebody arrives partway and does something that same episode | They can't score until the next one | The Circle 8 | Not begun |
+| 6 | Somebody arrives partway and does something that same episode | They can't score until the next one | The Circle 8; The Challenge's replacements (spoken of on about 25 seasons' pages, to be counted) | Not begun |
 | 7 | Several people each pick a few (coaches who each choose three) | One panel picking twelve | The Voice 30, 31 | Not begun |
 | 8 | A story, not a game: who's in this season, who's written out | The cast is everybody the show ever had; the episode's question speaks of people "still in the game" | The Pitt 3, Yellowjackets 4, Only Murders 6, House of the Dragon 3 | They're on the site ready to play, with no results. Not begun |
 | 9 | People who play as teams of two all season | It could, once told: a cast of pairs ([PLAN-teams-of-two.md](PLAN-teams-of-two.md)) | The Amazing Race 39 | Built (release 5.12); the season goes in with the second batch |
@@ -21,3 +21,4 @@ field second, code for one show last). No results in here: seasons by name and n
 | 13 | An episode that isn't the game: a clip show, a reunion | It reads as a night when nothing happened to anybody | Survivor 1 to 39 | The reunion is left out, so the last episode is the one it's won in; clip shows stay in, empty |
 | 14 | Two hours in one night that the listings have as two episodes, and the reverse | One night, two boxes on the strip (or one box for two) | Survivor 35, 36, 49; 29 | Not begun |
 | 15 | Somebody goes before there are teams at all | They're in the cast and out in Episode 1, never told apart from a vote | Survivor 10 | Small; goes with 12 |
+| 16 | A pair changes: one of the two goes or is swapped, and the other plays on with somebody new | A cast of pairs is the same two to the end | The Challenge 36, 37, 38, 41 (to be checked as each is read) | With 2 |
