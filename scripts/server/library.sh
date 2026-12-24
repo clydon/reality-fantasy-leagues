@@ -27,7 +27,7 @@ done
 
 up="/tmp/gys-library-$$"
 gys_ssh "mkdir -m 700 $up"
-trap 'gys_ssh "rm -rf $up" || true' EXIT
+trap 'gys_ssh "sudo rm -rf $up" || true' EXIT
 scp -q -i "$GYS_KEY" scripts/server/library-post.js "$GYS_SERVER:$up/post.js"
 for n in "${names[@]}"; do scp -q -i "$GYS_KEY" "$from/$n/season.json" "$GYS_SERVER:$up/$n.json"; done
 
