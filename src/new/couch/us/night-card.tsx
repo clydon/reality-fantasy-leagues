@@ -1,0 +1,55 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Check } from "lucide-react";
+import { NavLink } from "../../nav";
+import { Btn } from "../../ui/parts";
+import { Seat } from "./seat";
+
+// A night we watch together, at the head of What's on (docs/design-round/league-games-spec.md, 8): its picture with the hour on it, who's in, and I'm in;
+// while it's on, who's watching and the way to it. It's handed its picture whole: a league's is two teams' colours meeting, a show's is its own.
+
+export interface NightPerson {
+  id: string;
+  name: string;
+  you?: boolean;
+}
+/** `label`, `href`: the picture opens it. `says`: who's in, or watching, in words. `onIn`: in, or not after all; `watch`: while it's on, instead. */
+export function NightCard({ id, art, label, href, people, says, mine, onIn, watch }: { id: string; art: ReactNode; label: string; href: string; people: NightPerson[]; says: string; mine: boolean; onIn: () => void; watch?: () => void }) {
+  const who = (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      {people.slice(0, people.length > 4 ? 3 : 4).map((p) => (
+        <Seat key={p.id} id={p.id} name={p.name} you={p.you} size={24} />
+      ))}
+      <span data-night-says className="min-w-0 text-pretty text-body-small leading-tight text-muted-foreground">
+        {says}
+      </span>
+    </span>
+  );
+  return (
+    <article data-night={id} data-state={watch ? "on" : "before"} className="overflow-hidden rounded-[4px] bg-card">
+      <NavLink href={href} aria-label={label} className="nd-press block w-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+        {art}
+      </NavLink>
+      {watch ? (
+        <div className="px-3.5 pb-3.5 pt-3">
+          <span className="flex min-h-8 items-center">{who}</span>
+          <Btn tone="optional" wide className="mt-3" data-night-watch onClick={watch}>
+            Watch along
+          </Btn>
+        </div>
+      ) : (
+        <div className="px-3.5 pb-2.5 pt-2.5">
+          <div className="flex items-center gap-2">
+            <b className="type-head min-w-0 flex-1">Who’s watching?</b>
+            <button type="button" data-night-in aria-pressed={mine} onClick={onIn} className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-4 text-row font-bold focus-visible:outline-2 focus-visible:outline-foreground ${mine ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
+              {mine && <Check className="size-4" aria-hidden />}
+              {mine ? "You’re in" : "I’m in"}
+            </button>
+          </div>
+          <span className="mt-1 flex min-h-9 items-center">{who}</span>
+        </div>
+      )}
+    </article>
+  );
+}

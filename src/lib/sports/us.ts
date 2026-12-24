@@ -5,6 +5,7 @@
 import { dueTitle, sayTime } from "../game/due-words";
 import { someNamed } from "../game/people-named";
 import { isNamedDay } from "./big-days";
+import { eastDay } from "./hold";
 import type { CouchRound, CouchTable, RoundGame, TablePerson, Tally } from "./couch-picks";
 
 // ---------- what's due ----------
@@ -126,6 +127,9 @@ export interface SaidTable {
   /** Something of the weeks here is held. */
   held: boolean;
 }
+/** How the list goes, said where it could go by more than one of its columns: whoever has the most right in the first of them is on top, however they stand
+ *  in the others (somebody's 122 for the season under your 109 read as a mistake). */
+export const orderSaid = (cols: { label: string }[]): string | null => (cols.length > 1 ? `Best ${cols[0].label.charAt(0).toLowerCase()}${cols[0].label.slice(1)} first` : null);
 export function saidTable(t: CouchTable): SaidTable {
   const best = t.cols.map((c, i) => (c.rounds ? Math.max(0, ...t.people.map((p) => p.cols[i].right)) : null));
   const open = t.cols.map((c) => !!t.due && !!c.rounds?.includes(t.due.round.key));
@@ -276,6 +280,48 @@ export function onNow<G extends OurGame>(games: G[], o: { week: string | null; n
   for (const g of weeks.sort(byStart)) put(`week:${g.week}`, !o.week || g.week === o.week ? "This week" : g.week!, g);
   for (const g of on.filter((x) => x.long === "season").sort(byStart)) put("season", "All season", g);
   return out.map((x) => ({ ...x, games: [...x.games.filter((g) => g.mine), ...x.games.filter((g) => !g.mine)] }));
+}
+
+// ---------- a game we watch together ----------
+
+/** A game of today's some of us are in for or watching, or one to start with (docs/design-round/league-games-spec.md, 8). */
+export interface NightGame<G> {
+  game: G;
+  on: boolean;
+  /** Who's watching it now, and who said before it started that they would, by account. */
+  here: string[];
+  said: string[];
+}
+/** The most of them at once: a Sunday has a dozen on. */
+const NIGHTS = 2;
+/** `over`: done, as far as I may be told (held, by the clock alone). `open`: how it stands may be told: who's watching goes as a game ends, and would say
+ *  so. `here`, `said`: the couch's (sports/watching.ts). `mine`: a team I follow is in it. While nobody's in any, that's the one to start with, or
+ *  the night's own game, the only one left today. */
+export function nightsOf<G extends { id: string; at: string | null; called?: string | null }>(
+  games: G[],
+  o: { now: number; begun: (g: G) => boolean; over: (g: G) => boolean; open: (g: G) => boolean; here: { game: string; userId: string }[]; said: { game: string; userId: string }[]; mine: (g: G) => boolean }
+): NightGame<G>[] {
+  const who = (xs: { game: string; userId: string }[], g: G) => [...new Set(xs.filter((x) => x.game === g.id).map((x) => x.userId))];
+  const today = eastDay(o.now);
+  const all = games
+    .filter((g) => g.at && g.called !== "postponed" && g.called !== "canceled" && !o.over(g) && (o.begun(g) || eastDay(Date.parse(g.at)) === today))
+    .sort((a, b) => a.at!.localeCompare(b.at!) || a.id.localeCompare(b.id))
+    .map((g): NightGame<G> => {
+      const on = o.begun(g);
+      // (There before it starts, they're in for it.)
+      return { game: g, on, here: on && o.open(g) ? who(o.here, g) : [], said: on ? who(o.said, g) : who([...o.said, ...o.here], g) };
+    });
+  const ours = all.filter((x) => x.here.length || x.said.length).sort((a, b) => Number(b.on) - Number(a.on));
+  if (ours.length) return ours.slice(0, NIGHTS);
+  const left = all.filter((x) => !x.on);
+  const next = left.find((x) => o.mine(x.game)) ?? (left.length === 1 ? left[0] : null);
+  return next ? [next] : [];
+}
+/** Who's in, or watching, in words; yours first. */
+export function nightSays(x: { on: boolean; here: string[]; said: string[] }): string {
+  const [one, more] = x.on ? x.here : [];
+  if (one) return more ? `${someNamed(x.here)} are watching` : one === "You" ? "You’re watching" : `${one}’s watching`;
+  return x.said.length === 1 && x.said[0] === "You" ? (x.on ? "You’re in" : "Just you so far") : whosIn(x.said);
 }
 
 // ---------- one round, opened ----------
