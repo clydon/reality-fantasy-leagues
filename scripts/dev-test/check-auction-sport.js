@@ -106,6 +106,8 @@ async function stamped(pool, id) {
     await p.locator("[data-lock]").click();
     await p.locator("[data-unbid]").waitFor({ timeout: 30000 });
     ok((await p.locator("[data-team-sheet] [data-place]").count()) === size, "in: the team, read only");
+    // (Change comes up where Lock in was: a second tap in the same place within half a second is a double one, and does nothing.)
+    await p.waitForTimeout(700);
     await tap("[data-unbid]", 700);
     ok((await kept()).length === rows.length, "Change brings them back as they were");
     await p.locator("[data-lock]").click();
