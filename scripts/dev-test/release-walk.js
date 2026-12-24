@@ -54,12 +54,17 @@ const known = (e) => /blocked by CORS policy|net::ERR_FAILED https:\/\/image\.tm
       const look = async (what) => {
         await b.quiet(700, 20000);
         await page.waitForTimeout(600);
+        // A block that stands for what's coming, on the page or over it: ten seconds and it's a finding.
+        const waits = () => page.evaluate(() => [...document.querySelectorAll(".animate-pulse")].filter((x) => { const r = x.getBoundingClientRect(); return r.height > 60 && r.width > 120 && r.top < innerHeight && r.bottom > 0 && document.elementsFromPoint(r.left + r.width / 2, Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2)))[0]?.closest(".animate-pulse"); }).length);
+        const t0 = Date.now();
+        while ((await waits()) && Date.now() - t0 < 10000) await page.waitForTimeout(250);
+        const stuck = await waits(), took = Date.now() - t0;
         const text = await page.evaluate(() => document.body.innerText);
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         const errors = b.errors.splice(0).filter((e) => !known(e));
         const no = refused.splice(0);
-        const wrong = [text.trim().length < 60 && "nothing to read", wide > 1 && `${wide} px wider`, errors[0] && `error: ${short(errors[0])}`, no[0] && `refused: ${no.slice(0, 3).join(", ")}`, /page (isn’t|isn't|could not be|not) (here|found)/i.test(text) && "not found"].filter(Boolean);
-        say(!wrong.length, `person ${n}: ${what}${wrong.length ? `: ${wrong.join("; ")}` : ""}`);
+        const wrong = [stuck && "still loading after ten seconds", text.trim().length < 60 && "nothing to read", wide > 1 && `${wide} px wider`, errors[0] && `error: ${short(errors[0])}`, no[0] && `refused: ${no.slice(0, 3).join(", ")}`, /page (isn’t|isn't|could not be|not) (here|found)/i.test(text) && "not found"].filter(Boolean);
+        say(!wrong.length, `person ${n}: ${what}${wrong.length ? `: ${wrong.join("; ")}` : took > 1500 ? `, loading ${(took / 1000).toFixed(1)} s more` : ""}`);
         await page.screenshot({ path: path.join(SHOTS, `p${n}-${String(++shot).padStart(2, "0")}-${what.replace(/\W+/g, "-")}.png`) });
       };
       const to = async (u, what) => { await page.goto(AT + u, { waitUntil: "load" }); await look(what); };
@@ -69,8 +74,9 @@ const known = (e) => /blocked by CORS policy|net::ERR_FAILED https:\/\/image\.tm
       await to("/about", "About");
 
       for (const tab of ["schedule", "games", "players", "chat"]) await to(`/league/football/nfl/${tab}`, `the NFL, ${tab}`);
-      const game = (await page.goto(`${AT}/league/football/nfl/schedule`, { waitUntil: "load" }).then(() => b.quiet(700, 20000)).then(() => page.evaluate(() => [...document.querySelectorAll("a[href*='/game/']")].map((a) => a.getAttribute("href"))[0] ?? [...document.querySelectorAll("[data-event]")].map((x) => x.getAttribute("data-event"))[0]))) ?? arg("event", "");
-      const event = game && String(game).split("/").pop().split("?")[0];
+      await page.goto(`${AT}/league/football/nfl/schedule`, { waitUntil: "load" });
+      const event = arg("event", "") || (await page.locator("[data-game-card]").first().getAttribute("data-game-card", { timeout: 20000 }).catch(() => null));
+      refused.splice(0);
       if (event) {
         await to(`/league/football/nfl/game/${event}`, "an NFL matchup");
         await to(`/league/football/nfl/schedule?page=live&league=football%2Fnfl&event=${event}`, "its live view");
