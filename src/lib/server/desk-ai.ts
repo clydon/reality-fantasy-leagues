@@ -1,3 +1,4 @@
+import { seasonTail } from "@/lib/game/season-name.js";
 import { PASS, PRICES_AS_OF } from "@/lib/ai-prices";
 import { pool } from "./db";
 
@@ -113,7 +114,7 @@ export async function deskAiUsage(o: { period?: unknown } = {}, now = new Date()
     totals(season),
     // Every season asked about this season, with all its cost so far (a season's projection needs its whole run).
     pool.query(
-      `SELECT ss.id, s.name AS show, ss.season_number,
+      `SELECT ss.id, s.name AS show, ss.season_number, ss.called,
               (SELECT count(DISTINCT l.couch_id) FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug
                   AND l.settings->>'wikiSeason' = ss.season_number::text) AS couches,
               coalesce(ss.episode_count, (SELECT max(number) FROM season_episodes e WHERE e.season_id = ss.id)) AS total,
@@ -123,7 +124,7 @@ export async function deskAiUsage(o: { period?: unknown } = {}, now = new Date()
               count(DISTINCT u.episode_number) FILTER (WHERE u.episode_number >= 1) AS episodes, max(u.episode_number) AS latest
          FROM ai_usage u JOIN show_seasons ss ON ss.id = u.season_id JOIN shows s ON s.id = ss.show_id
         WHERE u.${OURS} AND u.season_id IN (SELECT season_id FROM ai_usage WHERE at >= $1 AND season_id IS NOT NULL)
-        GROUP BY ss.id, s.name, s.slug, ss.season_number
+        GROUP BY ss.id, s.name, s.slug, ss.season_number, ss.called
         ORDER BY usd DESC LIMIT 30`,
       [season]
     ),
@@ -156,7 +157,7 @@ export async function deskAiUsage(o: { period?: unknown } = {}, now = new Date()
     const projectedPass = episodes && left != null ? pass + ((pass - num(r.pass_wide)) / episodes) * left : null;
     return {
       id: r.id,
-      name: `${r.show} season ${r.season_number}`,
+      name: `${r.show}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}`,
       couches: num(r.couches),
       usd: round(usd),
       passUsd: round(pass),

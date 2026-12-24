@@ -27,7 +27,7 @@ import { seasonStats } from "./season-stats";
 import { LADDER } from "@/lib/game/formats/rulebook-scores";
 import { deskNotices } from "./show-changes";
 import { latestAired, seasonSchedules } from "./schedule";
-import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A rulebook on the desk (docs/PLAN-new-design.md step 6b part 2; rulebooks phases 4-6; the mock's rulebook.js
 // adminRulebook): the rulebook's page is its editor. Each part (who's playing, the season, each episode, ways out,
@@ -157,7 +157,7 @@ async function seasonOf(r: Rulebook) {
   const seasonId = r.seasonId ?? (r.leagueId ? (await leagueSeason(r.leagueId)).seasonId : null);
   if (!seasonId) return null;
   const { rows } = await pool.query(
-    `SELECT ss.id, ${SEASON_NAME_SQL} AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number, ss.called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
@@ -177,6 +177,7 @@ async function seasonOf(r: Rulebook) {
     everywhere: flag[0]?.value === true,
     airing: s.status === "airing",
     number: s.season_number as number,
+    asked: askedSeason({ season_number: s.season_number as number, called: s.called as string | null }),
   };
 }
 
@@ -584,7 +585,7 @@ export async function saveAsTemplate(user: SessionUser, id: string): Promise<{ i
 /** What a season's rulebook research knows of the season: the show, the season, whether it's airing and how far it's got. */
 async function askContext(r: Rulebook) {
   const season = await seasonOf(r);
-  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.number}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
+  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.asked}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
 }
 
 /**

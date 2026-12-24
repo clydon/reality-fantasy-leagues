@@ -36,7 +36,7 @@ import { followSeason } from "./sports/season";
 import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { libraryTemplates, otherSeasonRulebook } from "./templates";
-import { seasonTail } from "@/lib/game/season-name.js";
+import { askedSeason, seasonTail } from "@/lib/game/season-name.js";
 
 // Make it a game (docs/PLAN-new-design.md step 10 part 2a; the mock's rulebook.js makeGame; GET/POST
 // /api/seasons/[id]/make). A show someone added to follow ("Not a game yet", shows.set_up_at NULL) becomes a game for
@@ -173,10 +173,10 @@ const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/\s*\([^)]*\)\s*$/, 
  *  and by the number its network gives where that isn't the listings'. */
 const seasonWords = (h: SeasonHeader) => {
   const [name, called] = [h.seasonName?.trim(), h.seasonCalled?.trim()];
-  if (called && /^\d+$/.test(called)) return `season ${called}`;
+  if (called && h.seasonNumber != null) return `season ${askedSeason({ season_number: h.seasonNumber, called })}`;
   if (h.seasonNumber == null) return name || "this season";
   if (name && new RegExp(`(^|\\D)${h.seasonNumber}(\\D|$)`).test(name)) return name;
-  return `season ${h.seasonNumber}${called || name ? `, "${called || name}"` : ""}`;
+  return `season ${h.seasonNumber}${name ? `, "${name}"` : ""}`;
 };
 
 // ---- the questions ----

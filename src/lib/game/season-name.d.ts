@@ -11,5 +11,7 @@ export function seasonWord(s: SeasonNamed | null | undefined): string;
 export function seasonShort(s: SeasonNamed | null | undefined): string | null;
 /** 5, or null where it goes by a name (or has no number): what a season is numbered outside the app. */
 export function seasonSaid(s: SeasonNamed | null | undefined): number | null;
+/** What goes after the word "season" in a question to an AI: 5, or "New Blood" in its quotes. */
+export function askedSeason(row: { season_number: number; called: string | null | undefined }): number | string;
 export const SEASON_TAIL_SQL: string;
 export const SEASON_NAME_SQL: string;

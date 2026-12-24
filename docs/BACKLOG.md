@@ -3410,11 +3410,10 @@ The engine plays each and nobody could press its next move, so no new game is of
   Beast Games 3 and All Stars 11; no season on the site has such a rulebook today.
 - **779. A cast in the order they went out** says who went when. The library's are in order of name now where a season's begun (`library.js take cast`); the live site's own seasons,
   whose casts our bot found, haven't been looked at.
-- **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** The question for a cast says "one row per person" on a show of pairs too. Nobody followed or played it on December 22, and it has
-  no results, so its cast can be made again: [PLAN-teams-of-two.md](PLAN-teams-of-two.md). [S to M · cast]
-- **904. Our bot asks about a season by its listing's number.** January's Traitors would be looked up as "season 6", which no page calls it, and the fall's as "season 5", which is January's. Every question that says `season ${n}`:
-  the episode's results, moments and facts, the schedule, calls, cards, bingo, trivia, the write-ups (episode-recaps.ts, rosters.ts), the cast (show-art.ts castAnchor), goes-by, the desk's rulebook question and season-rule-changes.js.
-  Say it as people do (season-name.js; make-game.ts already does), with the year it started for one that goes by a name; the number stays what the answers are filed by. **Before January 14, 2027,** when it starts. [S to M · research]
+- **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** What it needs is built (branch `library-next`, 2026-12-24): a cast asked for a team a row, and a file that can have a season's
+  cast made again. Left: its file by two readers, and putting it in, in the steps of [PLAN-teams-of-two.md](PLAN-teams-of-two.md), with the library's second batch. [S · cast]
+- **904** done (2026-12-24, branch `library-next`): every question our bot asks says a season as people do ("season 5" for January's Traitors, 6 in the listings), and what it's filed by stays the listing's number.
+  `scripts/dev-test/season-asked.js` builds all twelve on a copy. Has to be live before January 14, 2027.
 
 ### Sports
 

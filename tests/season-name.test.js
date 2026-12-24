@@ -11,6 +11,8 @@ test("a season's name: its number, its network's number, or a name of its own", 
   assert.deepEqual(all({ seasonNumber: 5, seasonCalled: "New Blood" }), ["The Traitors: New Blood", "New Blood", "New Blood"]);
   assert.deepEqual(all({ seasonNumber: null, seasonCalled: null }), ["The Traitors", "", null], "a sport's league season goes by its show alone");
   assert.deepEqual([{ seasonNumber: 6, seasonCalled: "5" }, { seasonNumber: 5, seasonCalled: "New Blood" }, { seasonNumber: 5, seasonCalled: null }, null].map(N.seasonSaid), [5, null, 5, null]);
+  // How a question to an AI says it, after "season"; one with no name of its own is asked about as it always was.
+  assert.deepEqual([[6, "5"], [5, "New Blood"], [51, null], [2026, null]].map(([season_number, called]) => `season ${N.askedSeason({ season_number, called })}`), ["season 5", 'season "New Blood"', "season 51", "season 2026"]);
   assert.deepEqual([N.seasonTail(null), N.seasonWord(undefined)], ["", ""]);
 });
 

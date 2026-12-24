@@ -13,7 +13,7 @@ import { pushRulebook } from "./desk-rulebooks";
 import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
 import { reachCopies } from "./ours";
-import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Something the rulebook doesn't have (docs/PLAN-new-design.md step 6c part 2; rulebooks phase 5, community-confirmed;
 // the mock's rulebook.js rbNewCard). When an answer for an episode says the show changed how it's played (research's
@@ -250,8 +250,8 @@ async function checkAndAdd(noticeId: string, runId: string, seasonId: string, ep
     if (!book) throw new Error("The season has no rulebook");
     const r = book.row;
     const now = blocksAt(r.blocks, await inForceEdits(pool, r.id), Infinity);
-    const { rows: s } = await pool.query("SELECT s.name, s.listing, ss.season_number, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
-    const prompt = buildRulebookPrompt({ show: s[0] ? askedAs({ name: s[0].name, listing: s[0].listing }) : r.name, season: s[0] ? `season ${s[0].season_number}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
+    const { rows: s } = await pool.query("SELECT s.name, s.listing, ss.season_number, ss.called, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+    const prompt = buildRulebookPrompt({ show: s[0] ? askedAs({ name: s[0].name, listing: s[0].listing }) : r.name, season: s[0] ? `season ${askedSeason({ season_number: s[0].season_number, called: s[0].called })}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
     const { answer } = await askBot(prompt, { bot, use: { feature: "show-change", trigger: "person", seasonId, episode, userId, ref: `run:${runId}` } });
     const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]);
     const review = reviewRulebook(parseRulebookAnswer(answer), { castNames: cast.map((c) => c.name), keep: (now.customMoments ?? []).map((m) => m.label) });

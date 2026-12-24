@@ -3,6 +3,7 @@ import { buildCastPrompt } from "@/lib/game/formats/cast-prompt.js";
 import { episodesOf, pickSeason, seasonSpan, seasonStatus, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
 import { FILE_VERSION, fileLabel, heldTogether, openAnswer, READERS, saidKey, type Compact, type Full, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
 import { askedAs } from "@/lib/game/show-asked.js";
+import { askedSeason } from "@/lib/game/season-name.js";
 import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
 import { buildPasteImportPrompt, pasteSkeleton, researchFromPaste, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { listedSeason, makeShow, showForListing } from "../add-show";
@@ -97,7 +98,7 @@ export async function questions(file: SeasonFile, want: string[] = []): Promise<
         const a = await castAnchor(at.seasonId);
         const { rows: s } = await db.query("SELECT name, listing FROM shows WHERE id = $1", [at.showId]);
         const format = { terms: { castaway: "Contestant" } } as Parameters<typeof buildCastPrompt>[0];
-        ask.push({ name: "cast", text: buildCastPrompt(format, { seasonName: a.season ?? `season ${file.season.tv.number}`, showName: askedAs(s[0]), year: a.year, known: a.credits.map((c) => c.names[0]) }) });
+        ask.push({ name: "cast", text: buildCastPrompt(format, { seasonName: a.season ?? `season ${askedSeason({ season_number: file.season.tv.number, called: file.season.called })}`, showName: askedAs(s[0]), year: a.year, known: a.credits.map((c) => c.names[0]) }) });
       }
       return out;
     }
@@ -140,7 +141,7 @@ async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promis
   const comesBack = comebackFromLeft(rows[0]?.blocks);
   const means = ((rows[0]?.blocks?.segments ?? []) as { name?: string; summary?: string }[]).filter((s) => s.name && s.summary).map((s) => `  ${s.name}: ${s.summary}`);
   return [
-    `This is one season's worth of the question below: ${plural(eps.length, "episode")} of ${file.show.tv.name}, season ${file.season.tv.number}. The question is written for Episode ${eps[0]}; ask yourself the same of each of these:`,
+    `This is one season's worth of the question below: ${plural(eps.length, "episode")} of ${file.show.tv.name}, season ${askedSeason({ season_number: file.season.tv.number, called: file.season.called })}. The question is written for Episode ${eps[0]}; ask yourself the same of each of these:`,
     ...listed.map((e) => `  Episode ${e.number}${e.name ? ` "${e.name}"` : ""}, aired ${e.airdate}`),
     "",
     "HOW TO ANSWER (this replaces what the question says about its answer's form)",
