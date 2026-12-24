@@ -6,7 +6,7 @@ Not picked, so not here: one page for who's the best of us, one page for running
 
 ## As they were (release 5.5's package, a made-up couch of five)
 
-Scores are out of 10, Grandma then the data lover; PERSONA-PASS's where it had read the screen, mine where it hadn't.
+Scores are out of 10, Grandma then the data lover; PERSONA-PASS's where it had read the screen, mine where it hadn't. (Two cold readers' own are at the end.)
 
 | Screen | | Came for | Sees first | Missing | Said twice, or only our word |
 |---|---|---|---|---|---|
@@ -116,3 +116,35 @@ Home already says Couch points.
 **Tested.** The pages as they were: R1 and R3 fail on ten of thirteen. Folding the couch's four into one: passes, and isn't picked. The bell with a button and still marked by
 opening it: fails R4. Settings as switches in one long list: fails R1. **The gap:** a sentence that's true of both who joins in and who wins needs two facts on one page; the
 second is small, under it, and a tap from its own page.
+
+## As built, and what cold readers made of it
+
+Four AI readers with only the pictures, two at a time: somebody of 74 who watches Survivor with her family, and somebody who keeps his own spreadsheet of his fantasy league. (The
+project's notes come with every session here; they were told to set them aside, and said so.) The first two read the first build cold, and their one batch is commit 37ee8d8b9. Two fresh ones read the next build cold, then the pages live now, then said which sentences
+the first screen didn't show; theirs is 134c45658 and 5983ba22a, and they scored the build after it. Both columns are that second pair's, Grandma then the data lover.
+
+| Screen | Live now | Built |
+|---|---|---|
+| The bell | 5, 6 | 7.5, 7 |
+| Who joins in | 6, 8 | 8, 7.5 |
+| Head to head | 3, 6.5 | 8, 7.5 |
+| Trophy shelf | 5.5, 5 | 9, 7.5 |
+| By the numbers | 5, 7 | 6.5, 6.5 |
+| Your record | 6, 6 | 8.5, 8 |
+| Plan a watch along | 7, 6.5 | 8.5, 8 |
+| Manage this game | 3.5, 7 | 6.5, 7.5 |
+| Games you run | 5.5, 5.5 | 7, 7.5 |
+| Results | 1.5, 4 | 9, 7 |
+| Recent changes | 5.5, 6.5 | 7.5, 7.5 |
+| Start a game's settings | 4.5, 5.5 | 7.5, 7.5 |
+| The public pool | 6.5, 4 | 8, 8.5 |
+
+On average she goes from 5 to 8 and he goes from 6 to 7½. Eight for both was the bar: Your record, Plan a watch along and the pool reach it. **By the numbers** is the one he
+still likes less than the page it replaces, by half a point: he'd have every stat in the open with who's second and how far it's counted; she said that page goes on for ever. **Manage this
+game** is hers to grow into: it's the words of a game she's never played.
+
+What they found that the design hadn't: a bare number on a face reads as a place; "4 of 4 still to choose" was counting people with nothing to choose; a stat whose last nights
+aren't in had stopped saying so; a yellow button called "Make your pick" that also starts a game and tells four people. The last is still on Start a game's front, which is the user's
+approved design: only the settings page's button says it now.
+
+**Two said twice, by her:** the Trophy shelf and Your record, "the same games in the same order".
