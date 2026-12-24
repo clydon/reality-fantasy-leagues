@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Lock, RotateCcw, Shield, Star, User } from "lucide-react";
+import { Check, ChevronRight, Lock, RotateCcw, Shield as SafeIcon, Star, User } from "lucide-react";
 import { colourOf } from "@/lib/people";
 import { Face } from "../../show/parts";
 
@@ -698,7 +698,7 @@ export function PicPicks({ each, means, ways = null }: { each: number; means: st
             <User className="size-6" />
             <span className={`absolute -bottom-0.5 -right-1 grid size-6 place-items-center rounded-full shadow-[0_0_0_3px_var(--color-secondary)] bg-foreground text-background`}>
               {/* Safe, never a tick: a tick is something done. */}
-              {means === "staysIn" ? <Shield className="size-3.5" strokeWidth={2.5} fill="currentColor" /> : <Star className="size-3.5" strokeWidth={2.5} fill="currentColor" />}
+              {means === "staysIn" ? <SafeIcon className="size-3.5" strokeWidth={2.5} fill="currentColor" /> : <Star className="size-3.5" strokeWidth={2.5} fill="currentColor" />}
             </span>
           </span>
         ))}
