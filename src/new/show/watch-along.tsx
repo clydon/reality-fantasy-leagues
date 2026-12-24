@@ -180,6 +180,8 @@ type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 const POLL_MS = 5000;
+/** Your clock said to the couch again, when it didn't get through. */
+const AGAIN_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
 
 // ---------- the layer ----------
@@ -412,6 +414,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const held = useWakeLock(phase !== "start", WATCHING);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
+  /** The server's time as of the last read (its `asOf`). */
+  const heard = useRef<number | null>(null);
   const loads = useRef(0);
   const opening = useRef(0);
   // The buzz (buzz.ts): what's reached you already, so only what's new buzzes; a jump of the clock (or opening it) reads a stretch
@@ -483,6 +487,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const nightSoonRef = useRef(nightSoon);
   /** The own watch along's loop, rescheduled when a read outside it brings a sooner next moment (a jump, a write, the open). */
   const nightRearm = useRef<() => void>(() => {});
+  const loadCallsRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     nightSoonRef.current = nightSoon;
   });
@@ -544,8 +549,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         // The running poll is also the watch along's heartbeat for the couch (who's on now); watching together, it asks whether the
         // session moved too, and what its people said comes without the wait.
         const s = tgRef.current?.you ? tgRef.current : null;
-        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current);
+        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
         if (id !== loads.current) return;
+        heard.current = r.asOf ?? null;
         if (open) quietUntil.current = Date.now() + 4000;
         // The night's ask (step 4a): a fresh ticket each read, the version the first read saw, when this one next changes.
         if (r.night) {
@@ -565,6 +571,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         if (r.together?.state) adopt(r.together.state, false);
         setInfo((was) => (open || !was ? r : { ...was, through: r.through, at: r.at }));
         if (open) {
+          // A jump: your calls as they are there too (the first read of them is their own).
+          if (callsNext.current) void loadCallsRef.current();
           seen.current = new Set(r.reactions.map((x) => x.id));
           setLines(r.reactions.filter(isLine));
           setPins(r.pins ?? []);
@@ -572,9 +580,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           // Text and GIFs only: a quick reaction from before they went (W1) stays in its row, unshown.
           const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
           for (const x of r.reactions) seen.current.add(x.id);
-          if (added.some((x) => !x.mine) && Date.now() > quietUntil.current) buzz("chat");
+          // One from a moment you'd passed (a slow signal, a friend behind you) goes in at it, quietly: there's nothing new at the foot.
+          const news = (x: Reaction) => x.runtimeMs > from;
+          if (added.some((x) => !x.mine && news(x)) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
-            setLines((l) => [...l, ...added.map((x) => ({ ...x, fresh: true }))]);
+            setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
             setPins((p) => [...p, ...added.map((x) => x.runtimeMs)]);
           }
         }
@@ -643,14 +653,20 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     if (!couchId || phase !== "on" || together) return;
     // Counting down to airtime: nothing to keep until it starts.
     if (clock.since !== null && clock.since > Date.now()) return;
-    const t = setTimeout(() => {
+    // One that didn't get through is said again till it has, as the clock is by then: a pause lost on the way had the couch see them running on,
+    // minutes ahead of where they'd stopped.
+    let gone = false;
+    let t = setTimeout(function put() {
       const c = clockRef.current;
-      watchApi
-        .session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad })
-        .then(seeWatchers)
-        .catch(() => {});
+      watchApi.session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad }).then(seeWatchers, (e) => {
+        const status = (e as { status?: number }).status ?? 0;
+        if (!gone && (!status || status === 429 || status >= 500)) t = setTimeout(put, AGAIN_MS);
+      });
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
   }, [couchId, phase, clock, ad, mode, seasonId, n, seeWatchers, together]);
 
   // Paused (or in an ad break), it says it's still open every 20 s for ten minutes, then drops out of who's on now until it runs.
@@ -991,7 +1007,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const { reaction } = await watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif });
       seen.current.add(reaction.id);
       if (isLine(reaction)) {
-        setLines((l) => [...l, { ...reaction, fresh: true }].sort((a, b) => a.runtimeMs - b.runtimeMs));
+        setLines((l) => [...l.filter((x) => x.id !== reaction.id), { ...reaction, fresh: true }].sort((a, b) => a.runtimeMs - b.runtimeMs));
         setPins((p) => [...p, reaction.runtimeMs]);
       }
       // A note (Score it, typed) is a one-tap save: its Undo takes it back whole.
@@ -1117,6 +1133,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     }
     lastCalls.current = Date.now();
   }, [seasonId, couchId, n]);
+  useEffect(() => {
+    loadCallsRef.current = loadCalls;
+  });
   useEffect(() => {
     if (!makeAsked || makeDone.current || phase !== "on" || !sc) return;
     makeDone.current = true;
@@ -1502,8 +1521,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     const t = window.setInterval(tick, 1000);
     return () => window.clearInterval(t);
   }, [histReady, redditLive]);
-  // The couch's lines still past your clock (they come as you reach them).
-  const waitingPast = couchId ? Math.max(0, (info?.count ?? 0) - lines.filter((r) => !r.mine).length) : 0;
   // On a channel with ads, for an episode that aired in a slot. Thread or not: one can be pasted once you're in (hidden until then,
   // the user couldn't find it: 2026-12-16). Once its slot's length has read: the guess comes from it.
   const adsChoice =
@@ -1980,14 +1997,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               !histFilling && (
                 <li data-watch-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
                   {couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
-                </li>
-              )
-            }
-            after={
-              // Live, whatever's ahead of you is seconds away: saying so would only push the last message up and down.
-              waitingPast > 0 && !redditLive && (
-                <li data-watch-waiting className="text-center text-detail text-muted-foreground">
-                  {waitingPast} more {waitingPast === 1 ? "message waits" : "messages wait"} further on in the episode
                 </li>
               )
             }

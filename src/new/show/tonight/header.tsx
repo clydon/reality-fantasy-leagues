@@ -43,7 +43,7 @@ export function useTonightLab(show: ShowData, on = true, titles: Record<number, 
  *  the first one you haven't seen aired (the episodes read has every one that's out, with its day). */
 export function answerFor(show: ShowData, lab: Lab, now: number) {
   const outAt = show.episodes?.episodes.find((e) => e.number === lab.mark + 1)?.airAt;
-  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null }, now);
+  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null, word: show.words.episode }, now);
 }
 
 export function TonightHeader({

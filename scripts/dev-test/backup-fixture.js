@@ -23,6 +23,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
 const linked = require("./linked-fixture");
+const { sayOnNight } = require("./said-lines");
 
 const SHOW = "zt-show";
 const FORMAT = "zt-format";
@@ -194,6 +195,12 @@ async function up(pool) {
   ]);
   await pool.query(`INSERT INTO admin_changes (entity, entity_id, action, text, undo, user_id) VALUES ('rulebook', $1, 'showChanged', 'zt: the show changed from Episode 3', '{"type": "rulebookEdit"}', $2)`, [book, me]);
   await pool.query(`INSERT INTO couch_answers (couch_id, season_id, episode_number, moment_id, user_id, picks) VALUES ($1, $2, 1, 'criedAtTribal', $3, '[{"name": "Castaway 0"}]')`, [couch, season, ann]);
+  // A note left for a friend at an episode (0501), and a show's cut-out pictures (0499).
+  await pool.query("INSERT INTO episode_notes (couch_id, season_id, from_user, to_user, episode, text) VALUES ($1, $2, $3, $4, 1, 'zt: wait for it')", [couch, season, ann, me]);
+  await pool.query("INSERT INTO show_cuts (show_id, v, near, far) VALUES ($1, 'zt', '\x0102'::bytea, '\x0304'::bytea)", [show]);
+  // And our AI's look at the same moment (0506), with its check of it.
+  await pool.query("INSERT INTO couch_moment_checks (couch_id, season_id, moment_id, label, reliable, about, checked_at) VALUES ($1, $2, 'criedAtTribal', 'zt cried', 'high', 'person', now())", [couch, season]);
+  await pool.query("INSERT INTO couch_moment_looks (couch_id, season_id, episode_number, moment_id, happened, answered_at) VALUES ($1, $2, 1, 'criedAtTribal', 'unknown', now())", [couch, season]);
   await pool.query(`INSERT INTO results_plans (couch_id, season_id, plan, unlocked_by) VALUES ($1, $2, 'tap', $3)`, [couch, season, ann]);
   // Looks right to us (0124): the couch checked the season's rulebook.
   await pool.query(`INSERT INTO rulebook_checks (rulebook_id, couch_id, user_id) VALUES ($1, $2, $3)`, [book, couch, ann]);
@@ -237,6 +244,12 @@ async function up(pool) {
        ($1, 1, 120500, $4, NULL, 'fire', NULL, NULL)`,
     [season, ann, couch, me]
   );
+  // As they're kept since 0510: ann's line at a moment of Episode 1, the tester's answer to it, a note to herself watching alone, and a line to the
+  // couch on no show.
+  const along = await sayOnNight(pool, { seasonId: season, episode: 1, ms: 61000, userId: ann, couchId: couch, text: "zt: that opening again" });
+  await pool.query("UPDATE chat_messages SET answers = $2 WHERE id = $1", [await sayOnNight(pool, { seasonId: season, episode: 1, ms: 61000, userId: me, couchId: couch, text: "zt: right?" }), along]);
+  await sayOnNight(pool, { seasonId: season, episode: 1, ms: 90000, userId: ann, couchId: null, kind: "note", text: "zt: alone" });
+  await pool.query("INSERT INTO chat_messages (couch_id, user_id, author_name, type, text, episode, said_in) VALUES ($1, $2, $3, 'message', 'zt: dinner?', 0, 'couch')", [couch, ann, ANN]);
   // Community scoring (0457): ann's draft of Episode 1's Immunity winner, scored to the couch, the tester agreeing with it
   // live, and the tester having opened it.
   const live = (await one(

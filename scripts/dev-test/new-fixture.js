@@ -185,7 +185,7 @@ async function insertResults(pool, seasonId, rows) {
   for (const [n, kind, who, method, eventType, postMerge = false] of rows) {
     await pool.query(
       `INSERT INTO season_decisions (season_id, episode_number, kind, castaway_name, method, event_type, post_merge, status, from_research, decided_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'accepted', true, now())`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'accepted', true, now()) ON CONFLICT DO NOTHING`, // (a real season's can say one thing of somebody twice)
       [seasonId, n, kind, who, method, eventType, postMerge]
     );
   }

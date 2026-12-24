@@ -170,7 +170,7 @@ async function showWorld(pool, fx) {
   await fixture.oftenIdols(pool, sid);
   const clean = async () => {
     await pool.query("DELETE FROM live_results WHERE season_id = $1", [sid]);
-    await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND user_id = $2", [sid, alexId]).catch(() => {});
+    await pool.query("DELETE FROM chat_messages WHERE season_id = $1 AND user_id = $2 AND said_in IN ('watch', 'note')", [sid, alexId]).catch(() => {});
     // The couch's watch sessions and plans on the season (the couch is the fixture's: only zt rows).
     await pool.query("DELETE FROM watch_sessions WHERE season_id = $1 AND couch_id = $2", [sid, couch]).catch(() => {});
     await pool.query("DELETE FROM watch_plans WHERE season_id = $1 AND couch_id = $2", [sid, couch]).catch(() => {});

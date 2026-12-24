@@ -17,6 +17,8 @@ export interface PlateRow {
   /** Danger's word, in Live Red before the muted glance ("At risk", "Last life"): the colour never says it alone (the check). */
   word?: string;
   to: string;
+  /** The next thing to do, under the first: the needs-you dot. */
+  due?: boolean;
   /** A place held for a row while the couch's read is on its way (part 15). */
   wait?: boolean;
 }

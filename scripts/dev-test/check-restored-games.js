@@ -92,7 +92,7 @@ async function readAll(out) {
     const couches = {};
     for (const { id } of (await pool.query("SELECT id FROM couches WHERE deleted_at IS NULL ORDER BY id")).rows) {
       const { rows: people } = await pool.query("SELECT user_id FROM couch_members WHERE couch_id = $1 ORDER BY user_id", [id]);
-      const { counts } = await couchPointCounts(id, people.map((p) => p.user_id));
+      const { counts } = await couchPointCounts(id, people.map((p) => p.user_id), people[0].user_id);
       couches[id] = counts.map((c) => [c.userId, c.kind, c.all, c.year]).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
     }
     return { games, couches };

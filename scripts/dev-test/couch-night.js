@@ -18,6 +18,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const { sayOnNight } = require("./said-lines");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const TILES = [["OMG", "#e56b9f", "#8f3a6a"], ["Slow clap", "#ffc531", "#b07d10"], ["I knew it", "#35b5a5", "#16665c"], ["Nope", "#f2545b", "#7a1d22"], ["Popcorn", "#f2804b", "#8a3f17"], ["Crying", "#5089c9", "#22466e"], ["Plot twist", "#a76bb0", "#4d2a57"], ["Iconic", "#9a94a8", "#4d4858"]];
@@ -84,12 +85,11 @@ async function up(pool, w, o = {}) {
   }
   // Their GIFs for the last episode: everyone who has seen it but one more, and alex with `--mine`.
   for (const [i, p] of level.slice(o.mine ? 0 : 1, Math.max(3, level.length - 1)).entries()) await pool.query("INSERT INTO episode_gifs (user_id, season_id, episode, gif, created_at) VALUES ($1, $2, $3, $4, now() - make_interval(mins => $5)) ON CONFLICT DO NOTHING", [p.id, sid, T, JSON.stringify(tile(TILES[i % TILES.length])), i * 7]);
-  // Along the next one.
-  await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = $2", [sid, next]);
+  // Along the next one (what was said on it went with the chat, above).
   for (let i = 0; i < ALONG.length; i++) {
     const p = all[(i * 5 + 1) % all.length];
     if (p === all[0] && i % 2) continue;
-    await pool.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, created_at) VALUES ($1, $2, $3, $4, $5, 'text', $6, now() - interval '2 hours')", [sid, next, 40_000 + i * 57_000, p.id, w.couchId, ALONG[i]]);
+    await sayOnNight(pool, { seasonId: sid, episode: next, ms: 40_000 + i * 57_000, userId: p.id, couchId: w.couchId, text: ALONG[i], ago: "2 hours" });
   }
   await now(pool, w, o);
   if (o.plan) {

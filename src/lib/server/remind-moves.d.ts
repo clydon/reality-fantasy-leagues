@@ -11,6 +11,10 @@ export interface OpenMove {
   kind?: string;
   /** It locks only as they watch (their own pace), so the airing isn't its lock. */
   ownPace?: boolean;
+  /** Behind: the episode to watch before it's theirs to make. */
+  after?: number;
+  /** Behind, their own week locked, and this one still open from there: the game's page has it. */
+  page?: boolean;
 }
 
 /** The Your moves sheet's tab per move kind. */
@@ -22,10 +26,12 @@ export function whenText(airAt: Date, now: Date): string;
 /** One person's push, or null when they have nothing open. */
 export function remindMessage(
   moves: OpenMove[],
-  season: { id: string; label: string; ep?: string },
+  season: { id: string; label: string; ep?: string; tz?: string | null },
   next: { number: number; airAt: string | null } | null,
   byName: string | null,
   now?: Date,
   /** What they did: "sent a reminder" unless said (a friend's Nudge: "nudged you"). */
-  verb?: string
+  verb?: string,
+  /** The reader's own time zone (else the season's): "by 8 PM tonight" is theirs. */
+  tz?: string | null
 ): PushMessage | null;

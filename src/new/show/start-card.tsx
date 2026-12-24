@@ -20,8 +20,8 @@ import { paceReveal } from "./pace-plate";
 import { useOpenReveal } from "./reveal";
 import { showLabel } from "./react";
 import { StepGuard } from "./step-through";
-import { NightPlate, type StripState } from "./strip";
-import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
+import { NightPlate, openAsk, type StripState } from "./strip";
+import { askGroups, nightGroups, verbed, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
 import { resultsAsk, SeenItCard } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
@@ -130,6 +130,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   const nav = useNav();
   const plate = plateOf(show, sit, {
     game: (leagueId) => nav.push(paths.game(header.seasonId, leagueId)),
+    ask: (leagueId) => openAsk(show, leagueId, nav.push),
     bingo: (n) => openBingo({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo }),
   });
   // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is white.
@@ -141,7 +142,8 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   // Seen on the TV, last night: it, or up to a later one (with more than one out; one on now isn't out to have seen).
   const saysSeen = !!action && behind && !asked && (sit.kind === "several" || sit.kind === "one");
   const more = sit.latest - (up?.live ? 1 : 0) > sit.n;
-  const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
+  const before = plate && <NightPlate show={show} s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
+  const first = bare && sit.kind !== "live" && plate?.tone === "due";
   return (
     <>
       <section data-start-card={sit.kind} data-start-bare={bare || undefined} className={bare ? "px-4 pt-3" : "mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5"}>
@@ -163,6 +165,9 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
         </div>
         )}
         {sit.kind === "several" && !bare && <EpisodeDots from={sit.n} to={sit.latest} />}
+        {/* What's due "before you watch" comes before the way to watch (games-due-spec.md): the hour before it airs, when that can't be opened yet,
+            and on an episode that's out, where the pick was under the fold and starting would have closed it. While it's on, the way in leads. */}
+        {first && <div className="-mx-4 -mt-3 pb-3">{before}</div>}
         <WatchButton
           show={show}
           n={sit.n}
@@ -187,7 +192,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
         )}
         {/* On Tonight the way in leads and Before you watch follows it (the check: "ON NOW" over a first view of homework, the button off
             the phone's end; what's still to set keeps the yellow, right under it, and the start screen shows it too). */}
-        {bare && <div className="-mx-4">{before}</div>}
+        {bare && !first && <div className="-mx-4">{before}</div>}
         {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
         {behindCalls && calls.waiting.length > 0 && (
           <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className={`nd-press mt-2 flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
@@ -320,13 +325,14 @@ function EpisodeDots({ from, to }: { from: number; to: number }) {
  * added, and the games with nothing to set as rows too): its moves (nightGroups: a lineup, a pick, a replacement owed) and, for a
  * game without one, its line ("Jenna and Lewis still in", your card). Tone: due while anything's unset, locked when every move is.
  */
-function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string) => void; bingo: (n: number) => void }): StripState | null {
+export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string) => void; bingo: (n: number) => void; ask: (leagueId: string) => void }): StripState | null {
   const play = (show.play ?? []).filter((g) => !g.stageOf && !g.archived && !g.over);
   if (!play.length) return null;
   const moves = show.moves.filter(isRequired);
   const due = new Set(moves.filter((m) => m.kind !== "pickup" && m.episode === sit.n).map((m) => m.leagueId));
   const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
-  const night = nightGroups(show, sit.n, due, replace);
+  // (An answer isn't in a game's lineup or pick: asked beside them, so the plate's count is the strip's.)
+  const night = [...verbed(show, nightGroups(show, sit.n, due, replace), moves), ...askGroups(show, sit.n, moves).map((g) => ({ ...g, go: () => open.ask(g.leagueId) }))];
   const bingo = bingoEpisode(show);
   const groups: NightGroup[] = [];
   for (const g of play) {
@@ -377,9 +383,12 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   }
   const movesOnly = groups.filter((g) => g.kind !== "none");
   const unset = groups.some((g) => g.kind !== "none" && !g.locked && (g.due || g.open > 0));
-  const tone = unset ? "due" : movesOnly.length && movesOnly.every((g) => g.locked) ? "locked" : "set";
+  // Nothing asked of you isn't something done: no tick (strip.tsx "clear").
+  const tone = unset ? "due" : !movesOnly.length ? "clear" : movesOnly.every((g) => g.locked) ? "locked" : "set";
   const up = show.upNext;
-  return { tone, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
+  // By when, while it's still to air; after that it waits for you to start, which is what the plate's name says.
+  const by = sit.kind === "early" && up?.airAt && !(show.play ?? []).every((g) => g.ownPace) ? `by ${lockTime(Date.parse(up.airAt))}` : undefined;
+  return { tone, by, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
 }
 
 const listOf = (xs: string[]) => {

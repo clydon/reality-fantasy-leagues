@@ -27,3 +27,11 @@ test("a sport whose points the box score counts reads as it did", () => {
   assert.equal(fullLines("basketball/nba", { 1: { PTS: 11, REB: 3 } })[1].PTS, 11);
   assert.deepEqual(fullLines("golf/pga", { 1: { STR: 70 } }), { 1: { STR: 70 } });
 });
+
+test("what comes in only at the final isn't what a player did tonight: 27 points, never 29 minutes", () => {
+  const { leadLine } = jiti("../src/lib/sports/box-words.ts");
+  const said = (league, line) => leadLine(Object.entries(countedOnly(league, line)).map(([key, value]) => ({ key, value })), league, 3);
+  assert.match(said("basketball/nba", { MIN: 29, PTS: 27, REB: 4, PM: 11 }), /^27 PTS/);
+  assert.equal(said("basketball/nba", { MIN: 4 }), null, "on the floor and nothing else: nothing to say");
+  assert.deepEqual(countedOnly("hockey/nhl", { TOI: 1120, A: 1, PM: 2 }), { A: 1 });
+});

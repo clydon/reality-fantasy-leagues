@@ -10,6 +10,7 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { ScoringLink } from "./scoring";
+import { MomentBars } from "./scoring-page";
 import { Face, IconBox } from "./parts";
 import { seasonTail } from "@/lib/game/season-name.js";
 
@@ -37,6 +38,7 @@ export function HowItWorksPage({
   seasonNumber,
   seasonCalled,
   artUrl,
+  back,
 }: {
   seasonId: string;
   couchId: string | null;
@@ -45,11 +47,13 @@ export function HowItWorksPage({
   /** What its network calls it, where that isn't its number (season-name.js). */
   seasonCalled: string | null;
   artUrl: string | null;
+  /** What Back says, opened from somewhere other than the show's own tabs. */
+  back?: string;
 }) {
   const how = usePushedPage("how-it-works");
   const page = useHowItWorks(seasonId, couchId, how.open);
   return (
-    <PushedPage open={how.open} onClose={how.close} title="How it works" back={name.replace(/^The /, "")}>
+    <PushedPage open={how.open} onClose={how.close} title="How it works" back={back ?? name.replace(/^The /, "")}>
       <div data-how className="mx-2 mb-10 mt-3 pb-6">
         {page.data ? (
           <HowItWorksBody page={page.data} seasonId={seasonId} name={name} seasonNumber={seasonNumber} seasonCalled={seasonCalled} artUrl={artUrl} suggest={{ couchId }} />
@@ -161,7 +165,7 @@ export function HowItWorksBody({
             onClick={() => jump(j.key)}
             className="h-10 flex-none rounded-[3px] px-3 text-row font-semibold text-muted-foreground outline-1 -outline-offset-1 outline-input"
           >
-            {j.label}
+            {j.key === "points" && !how.points.noPoints ? "Scoring" : j.label}
           </button>
         ))}
       </nav>
@@ -292,25 +296,22 @@ export function HowItWorksBody({
         </>
       )}
 
-      {/* What scores */}
-      <Head jump="points" title={how.points.label} aside={how.points.aside} />
-      <div className="px-2">
-        {how.points.groups.map((g) => (
-          <div key={g.id} className="mb-2">
-            <p className="type-caption border-b border-border pb-2 pt-3 text-detail tracking-[0.04em] text-muted-foreground">{g.label}</p>
-            {g.items.map((it) => (
-              <div key={it.id} className="flex min-h-11 items-center justify-between gap-3 border-b border-border py-1.5">
-                <span className="text-row">{it.label}</span>
-                {it.points != null && (
-                  <b className={`type-num flex-none text-num ${it.points > 0 ? "text-good" : it.points < 0 ? "text-live" : "text-muted-foreground"}`}>
-                    {it.points > 0 ? `+${it.points}` : it.points < 0 ? `−${Math.abs(it.points)}` : "0"}
-                  </b>
-                )}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+      {/* What everything's worth, as a game's Scoring page draws it (scoring-page.tsx): each a bar, best first; a talk show's moments have
+          no points, so they're a list. */}
+      <Head jump="points" title={how.points.noPoints ? how.points.label : "Scoring"} aside={how.points.aside} />
+      {how.points.noPoints ? (
+        <ul className="px-2">
+          {how.points.groups.flatMap((g) => g.items).map((it) => (
+            <li key={it.id} className="type-row flex min-h-11 items-center border-b border-border py-1.5">
+              {it.label}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="px-2" data-how-scoring>
+          <MomentBars moments={how.points.groups.flatMap((g) => g.items).map((it) => ({ id: it.id, label: it.label, points: it.points ?? 0, did: [], ...(it.end ? { end: true as const } : {}) }))} inset={false} />
+        </div>
+      )}
 
       {/* Its maker, until a game's played on it: change the scoring (show/scoring.tsx). */}
       <div className="px-2">

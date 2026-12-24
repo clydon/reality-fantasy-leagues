@@ -207,7 +207,7 @@ async function newcomer(pool, who) {
     // ---- the couch chat ----
     const chat = (await as.kat.call("GET", `/api/seasons/${sid}/chat?couch=${couch}`)).body;
     check(!chat.out && Array.isArray(chat.messages), "kat's in the couch chat (the games can see her)", JSON.stringify(chat).slice(0, 120));
-    check(chat.messages.some((m) => m.folded) && chat.fold?.count > 0, "folded past where she is", JSON.stringify(chat.fold));
+    check(chat.fold?.who.length > 0 || chat.fold?.couch, "folded past where she is", JSON.stringify(chat.fold));
 
     // ---- starting and leaving couches ----
     check((await as.riley.call("POST", "/api/couches", { name: "  " })).status === 400, "a couch needs a name");
@@ -326,7 +326,7 @@ async function newcomer(pool, who) {
       const members = await page.locator("[data-couch-details] [data-member]").evaluateAll((els) => els.map((e) => e.getAttribute("data-member")));
       check(members.length === 5 && members.includes("zt_nd_kat") && members.includes("zt_nd_jordan"), "the couch's sheet: everyone on it (kat joined, jordan stayed)", members.join());
       check((await page.locator('[data-couch-details] [data-row="code"] [data-row-value]').innerText()).trim() === code, "alex's code on its row");
-      check(/ZT Survivor 51/i.test(await page.locator("[data-couch-details] ol").innerText()), "seasons together");
+      check(/ZT Survivor 51/i.test(await page.locator("[data-couch-plays]").innerText()), "what they play together");
       check((await page.locator('[data-couch-details] [data-row="owner"]').count()) === 1 && (await page.locator('[data-couch-details] [data-tile="rename"]').count()) === 1, "it's his to run: Rename, and Who runs it");
       await fits("a couch's sheet", page);
       await shot("details", page);

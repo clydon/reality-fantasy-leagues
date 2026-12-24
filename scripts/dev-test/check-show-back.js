@@ -174,17 +174,17 @@ function check(ok, what, detail = "") {
     const kept = await page.locator('[data-record="4"]').waitFor({ timeout: 15_000 }).then(() => true, () => false);
     check(kept && (await at()).index === list.index, "an episode's game line, then back: that episode, where you left it", JSON.stringify(await at()));
 
-    // ---- Tonight › Talk about Episode 5, then back ----
+    // ---- Tonight › what was said on Episode 5, then back ----
     await tab("Tonight").click();
     await settle(tonight);
     const before = await at();
-    const talk = page.locator("[data-last-discuss]").first();
+    const talk = page.locator("[data-night-talk]").first();
     await talk.waitFor({ timeout: 30_000 });
     await talk.click();
-    await settle(`/show/${sid}/chat`);
+    await settle(`/show/${sid}/episodes`);
     await page.goBack();
     await settle(tonight);
-    check((await at()).index === before.index, "Tonight's Talk about Episode 5, then back: Tonight", JSON.stringify({ now: await at(), before }));
+    check((await at()).index === before.index, "Tonight's card of what was said on Episode 5, then back: Tonight", JSON.stringify({ now: await at(), before }));
 
     // ---- opened straight from a link (a fresh tab: the page is the history's first entry): back takes its place ----
     const fresh = async (url) => {

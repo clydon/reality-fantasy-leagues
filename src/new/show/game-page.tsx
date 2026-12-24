@@ -30,7 +30,7 @@ import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChartColumn, ChevronRight, KeyRound, LogOut } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, KeyRound, ListOrdered, LogOut } from "lucide-react";
 import { lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
@@ -64,6 +64,8 @@ import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
 import { LeaguePage } from "./league-page";
+import { HowItWorksPage } from "./how-it-works";
+import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { Backdrop, Logos, StagesDone, Notes, Strip, OptionalLine, Stages, InPlaceQuestions, TwistChooser, SlotPicker, Label, SeasonGrid, AgainstTheBot, YouSection, TopBar } from "./game-page-parts";
 
@@ -157,6 +159,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   const couchId = show.couch?.id ?? null;
   const nav = useNav();
   const settingsPage = useGameSettingsPage();
+  const scoring = useScoringPage();
   // Your move in this game, as the Games tab's card says it (the draft and the mid-season draft included).
   const draftsIn = (x: GameView) => (x.gameType === "classic-draft" || x.gameType === "active-roster") && !!x.you && (x.you.team.length === 0 || x.from === null || x.through < x.from);
   // A game in stages drafts in its stages: the page leads with the stage being played now, so its draft is read too (a draft that
@@ -503,7 +506,10 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // Chiefs' held page had "Reveal Bills at Chiefs" and Watch along yellow at once, over Show the score); held otherwise (your own pace),
   // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
   // The held week's one Show (lane 6 part 48): this reveal, and the card's own Show only where there's none.
-  const weekRevealHere = !!week && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
+  // And only a game's own: "Show Pistons at Thunder's results" led tonight's Pistons at Hawks, last night's game on the same team's season
+  // (the live night of 2026-12-23). A sport asks nothing of what came before (rule 2).
+  const itsOwn = !sportLeague || wg.from == null || revealEp === null || revealEp >= wg.from;
+  const weekRevealHere = !!week && itsOwn && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
   // Never the yellow (partway-spec.md: somebody who hasn't seen the week isn't offered its results as the thing to do).
   const revealTone = moveDue || (sportOne && begunOne) ? "optional" : "ink";
   const reveal =
@@ -615,6 +621,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             draft={drafts?.find((d) => d.leagueId === wg.leagueId) ?? null}
             roles={roles}
           />
+          {/* How it works, from How to play: a show's tabs have their own (screens/show-space.tsx), and a game's page had none to open. */}
+          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} back="Back" />}
+          <ScoringPage show={show} games={wg === g ? [g] : [wg, g]} art={art} />
         </>
       ) : oneMatchup && sportLeague ? (
       <>
@@ -857,7 +866,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         <div data-game-menu>
           <Rows flat data="game">
             {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
-            <ValueRow data="rules" icon={BookOpen} title="How it plays" value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
+            {/* A show's game: the one How to play its page's button opens, and Scoring beside it. A sport's keeps its rules. */}
+            <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, false) } : { kind: "rules" }))} />
+            {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
             {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>
           {show.couch && !g.solo && !g.archived && !g.over && (

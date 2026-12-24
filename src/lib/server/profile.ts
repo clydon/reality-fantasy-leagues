@@ -11,6 +11,7 @@ import { pool, HttpError, withLeagueLock } from "./db";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { leagueStates } from "./league-states";
 import { sharingOf } from "./guard";
+import { inNight, quickOf } from "./said";
 import { googleOn } from "./way-in";
 import { facesNear } from "./own-face";
 import { readNotify, saveNotify, type NotifySettings } from "./notify-prefs";
@@ -138,8 +139,10 @@ async function sharingLines(userId: string, name: string): Promise<Record<ShareS
             (SELECT label FROM open ORDER BY updated_at DESC LIMIT 1) AS now,
             (SELECT row_to_json(x) FROM (SELECT o.label, g.episode FROM episode_gifs g JOIN open o ON o.season_id = g.season_id
                WHERE g.user_id = $1 ORDER BY g.updated_at DESC LIMIT 1) x) AS gif,
-            (SELECT row_to_json(x) FROM (SELECT o.label, count(*)::int AS n FROM watch_reactions w JOIN open o ON o.season_id = w.season_id
-               WHERE w.user_id = $1 GROUP BY o.label ORDER BY n DESC, o.label LIMIT 1) x) AS reacted`,
+            (SELECT row_to_json(x) FROM (SELECT o.label, count(*)::int AS n
+               FROM (SELECT c.season_id FROM chat_messages c WHERE c.user_id = $1 AND ${inNight("c")}
+                     UNION ALL SELECT q.season_id FROM watch_reactions q WHERE q.user_id = $1 AND ${quickOf("q")}) w
+               JOIN open o ON o.season_id = w.season_id GROUP BY o.label ORDER BY n DESC, o.label LIMIT 1) x) AS reacted`,
     [userId]
   );
   const x = rows[0] ?? {};

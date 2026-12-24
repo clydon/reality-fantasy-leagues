@@ -806,6 +806,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
   // A missed week (round e3m): said once you've seen its episode, what ran and that nothing came in; the open move follows it. A
   // swap window you let pass is said the same way until the next one opens (the user, 2026-12-10: a full team, alerted it could swap).
   const swapWord = (n: number) => (n === 1 ? "add/drop" : `${n} add/drops`);
+  const upTo = (n: number) => (n === 1 ? "one add/drop" : `up to ${n} add/drops`);
   const nextWin = wk.nextWindow ? `next window after ${ep(wk.nextWindow)}` : "no more windows on the schedule";
   const missedWin = wk.missedWindow && !wk.window ? `${ep(wk.missedWindow.episode)}'s add/drop window closed: you didn't use your ${swapWord(wk.missedWindow.swaps)} · ${nextWin}` : null;
   const missedLines = (
@@ -829,7 +830,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
             </b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
               {behind
-                ? `Optional: up to ${swapWord(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
+                ? `Optional: ${upTo(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
                 : `You may swap ${wk.window.left ?? wk.window.swaps} ${(wk.window.left ?? wk.window.swaps) === 1 ? "player" : "players"} for anyone free · optional`}
             </small>
             {behind ? (
@@ -861,7 +862,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who went home decides who&apos;s free
-          {wk.window ? ` · an add/drop window too: up to ${swapWord(wk.window.swaps)}` : ""}
+          {wk.window ? ` · an add/drop window too: ${upTo(wk.window.swaps)}` : ""}
         </small>
         <button type="button" data-waiver-reveal={next} onClick={() => reveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-body font-extrabold">
           Seen {ep(next)}

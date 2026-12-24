@@ -41,7 +41,7 @@ export function progressFrom(mark: number | null | undefined, immediate: boolean
  * its own line, Sports scores too (hide_sports_scores: on by default since 2026-12-07, the spoiler shield, BACKLOG 427; held games
  * outside the hold window count as seen, src/lib/server/sports/held.ts ageMarks).
  */
-const IMMEDIATE_SQL = (user: string, season: string) =>
+export const resultsNow = (user: string, season: string) =>
   // The season's own choice first (settings Round 2, A7: show_follows.results, set on the show's settings page), then the account's.
   `CASE WHEN (SELECT results FROM show_follows WHERE user_id = ${user} AND season_id = ${season}) IS NOT NULL
         THEN (SELECT results = 'now' FROM show_follows WHERE user_id = ${user} AND season_id = ${season})
@@ -51,7 +51,7 @@ const IMMEDIATE_SQL = (user: string, season: string) =>
 
 /** Whether results on this season show straight away for this person (the season's own choice, else the account's). */
 export async function immediateOn(userId: string, seasonId: string, db: Queryable = pool): Promise<boolean> {
-  const { rows } = await db.query(`SELECT ${IMMEDIATE_SQL("$1", "$2")} AS immediate`, [userId, seasonId]);
+  const { rows } = await db.query(`SELECT ${resultsNow("$1", "$2")} AS immediate`, [userId, seasonId]);
   return !!rows[0]?.immediate;
 }
 
@@ -115,7 +115,7 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
     `SELECT (SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2) AS mark,
             (SELECT keep_up FROM show_follows WHERE user_id = $1 AND season_id = $2) AS keep_up,
             (SELECT sh.kind = 'sport' FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = $2) AS sport,
-            ${IMMEDIATE_SQL("$1", "$2")} AS immediate`,
+            ${resultsNow("$1", "$2")} AS immediate`,
     [userId, seasonId]
   );
   let mark = rows[0]?.mark as number | null;
@@ -157,7 +157,7 @@ async function readSeenThrough(userId: string, seasonId: string, db: Queryable):
  */
 export async function seenThroughAll(userId: string, db: Queryable = pool, showId: string | null = null): Promise<Map<string, number>> {
   const { rows } = await db.query(
-    `SELECT f.season_id, f.seen_through, f.keep_up, ${IMMEDIATE_SQL("$1", "f.season_id")} AS immediate,
+    `SELECT f.season_id, f.seen_through, f.keep_up, ${resultsNow("$1", "f.season_id")} AS immediate,
             (SELECT sh.kind = 'sport' FROM show_seasons x JOIN shows sh ON sh.id = x.show_id WHERE x.id = f.season_id) AS sport
        FROM show_follows f WHERE f.user_id = $1${showId ? " AND f.season_id IN (SELECT id FROM show_seasons WHERE show_id = $2)" : ""}`,
     showId ? [userId, showId] : [userId]
@@ -228,6 +228,19 @@ export const switchOn = (s: ShareSwitch, who: string) =>
 /** SQL: `who` follows `season` openly (never a show watched privately). */
 export const followsOpenly = (who: string, season: string) =>
   `EXISTS (SELECT 1 FROM show_follows sf_ WHERE sf_.user_id = ${who} AND sf_.season_id = ${season} AND sf_.following AND NOT sf_.private)`;
+
+/** Why what somebody says on a season stays theirs, as its watch along tells them: they watch it privately, or it isn't on their shows. Null: their
+ *  couch hears. A line that stays theirs is written on no couch, so letting the couch see the show later tells it nothing they said before. */
+export async function keepsTo(userId: string, seasonId: string): Promise<"private" | "off" | null> {
+  const { rows } = await pool.query("SELECT following, private FROM show_follows WHERE user_id = $1 AND season_id = $2", [userId, seasonId]);
+  return !rows[0]?.following ? "off" : rows[0].private ? "private" : null;
+}
+
+/** SQL: `who` lets their couch see that they follow `league` ("football/nfl"), or a team in it: Where I am is on, and they aren't on its seasons
+ *  only privately (settings' Show by show has one switch a league, over all of them). Its page, Home and their own sheet say it from this. */
+export const followsLeagueOpenly = (who: string, league: string) =>
+  `(${switchOn("where", who)} AND NOT EXISTS (SELECT 1 FROM show_follows sf_ JOIN show_seasons ss_ ON ss_.id = sf_.season_id JOIN shows s_ ON s_.id = ss_.show_id
+     WHERE sf_.user_id = ${who} AND sf_.following AND s_.sports_league LIKE '%:' || ${league} HAVING bool_and(sf_.private)))`;
 
 /** SQL: `who` shares `kind` on `season`, as shares() decides it, for a query's WHERE (`who` and `season` are its expressions). */
 export function sharesSql(kind: ShareKind, who: string, season: string): string {

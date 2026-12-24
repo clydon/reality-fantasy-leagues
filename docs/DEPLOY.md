@@ -19,7 +19,10 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
   up is in its header; 2 to 4 minutes). It plays every kind of game on a season and opens each one's card, and fails if one that should play is
   blank, has lost its picture or has no line. **Don't release on a failure.** `release.sh` doesn't run it: it needs a local world, not the server.
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
-  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
+  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself. One named
+  `*.after.sql` waits till the new release answers (deploy.sh): for rows the release before would show wrongly.
+- **Checks on a package, with no dev server:** `try-release.sh up <tgz> <your port>`, then `node scripts/dev-test/serve-routes.js --port=<yours> --pages=http://127.0.0.1:<that port>`
+  and `BASE=http://localhost:<yours>`: the routes from the checkout with their stand-ins (GIFs, Reddit, a sport), the pages from the package. A few hundred MB.
 
 ## A release tried here
 
@@ -59,7 +62,9 @@ how to turn it off alone.
 |---|---|
 | `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, which ESPN address answers the server, the certificate |
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
+| `bash scripts/server/watch-night.sh [minutes]` | A watch along's night: how often each of its reads goes, how slow and how big, from how many people, Reddit's reads, errors, memory. It writes nothing there |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
+| `bash scripts/server/talk-back.sh` | The same, from Talk's first part to a release before it ([RELEASE-TALK-1.md](RELEASE-TALK-1.md)): rollback.sh says when it's this one |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
 | `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
 | `ARRIVALS=off` (copy `off`, then `set-setting.ps1 ARRIVALS`) | No alert when somebody's here, and no list of the pages they open ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)) |

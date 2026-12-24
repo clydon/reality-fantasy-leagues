@@ -132,7 +132,7 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
           ? "Want a nudge before your picks lock?"
           : reminders === "install"
             ? "Add Game Your Show to your Home Screen, and we'll remind you before your picks lock."
-            : "That's the tour. Take it again from your picture, up top.",
+            : "That's the tour. It's in Help, under your picture, when you want it again.",
       targets: [],
     },
   ];

@@ -20,7 +20,7 @@ const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { seasonTail } = require("../game/season-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { seatDone } = require("../game/seat-done.js");
+const { askedToReplace, seatDone } = require("../game/seat-done.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { sendPush } = require("./push-core.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -225,9 +225,8 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
 /**
  * The reminders before a week processes (once each, reminder_log): anyone owed a pickup with no claim
  * in hears they have one to claim; anyone who hasn't revealed the episode hears to reveal it first,
- * owed or not. A swap window's optional swaps get one too, worded as optional, for anyone with every swap unused and someone to
- * swap (round e3m; the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they could swap
- * players?"). A held week (after an Undo) has no time to remind about. Returns how many were sent.
+ * owed or not. An optional swap is never a push (the user, 2026-12-23: optional things mustn't become noise): the show's screens
+ * say one's open. A held week (after an Undo) has no time to remind about. Returns how many were sent.
  */
 async function remindWaivers(db, league, now, opts = {}) {
   const state = league.state;
@@ -247,7 +246,7 @@ async function remindWaivers(db, league, now, opts = {}) {
     let body;
     const due = clock(p.processAt, m.tz || season.tz, false);
     const at = where(season.label, league.name);
-    const owed = m.seen < n ? null : W.replacementsOwed(state, m.playerId, p);
+    const owed = m.seen < n ? null : askedToReplace(state, m.playerId, p, Number.isFinite(m.seen) ? m.seen : null);
     if (m.seen < n) {
       // Never who to replace before they've revealed: that would give away who went home.
       kind = "waiverReveal";
@@ -258,11 +257,6 @@ async function remindWaivers(db, league, now, opts = {}) {
       // The strip's own words for the move (step 8: the same move, the same words everywhere).
       title = W.fillsSpots(state, p) ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`} by ${due}` : `Replace ${andList(owed.lossIds.map((id) => firstName(state, id)))} by ${due}`;
       body = `${at} · ${W.autoFillOn(state) ? "Or the best one free joins your team" : "Or the spot stays empty"}`;
-    } else if (!p.claimsIn.includes(m.playerId) && W.isWindow(p) && W.swapsMade(state, p, m.playerId) === 0 && W.couldSwap(state, p, m.playerId)) {
-      kind = "waiverSwap";
-      const k = W.swapsLeft(state, p, m.playerId);
-      title = `Add/drops close at ${due}`;
-      body = `${at} · ${k === 1 ? "1 add/drop" : `${k} add/drops`} you haven't used · optional`;
     } else continue;
     if (!opts.dry) {
       const { rowCount } = await db.query(

@@ -94,14 +94,15 @@ export function headerWords(h: HeaderIn): { where: string; state: string } {
           h.asked
           ? "Not started"
           : ""
-        : h.clock.mode === "live"
-          ? h.atEnd
-            ? "Over"
-            : "Live"
-          : h.clock.mode === "synced" && !h.clock.running
-            ? "Paused"
-            : behind < 60_000 || behind >= 24 * 3_600_000
-              ? "Your clock"
-              : behindFor(behind);
+        : // Seen to its end, nobody's behind on it, whatever clock got them there.
+          h.atEnd
+          ? "Over"
+          : h.clock.mode === "live"
+            ? "Live"
+            : h.clock.mode === "synced" && !h.clock.running
+              ? "Paused"
+              : behind < 60_000 || behind >= 24 * 3_600_000
+                ? "Your clock"
+                : behindFor(behind);
   return { where, state };
 }

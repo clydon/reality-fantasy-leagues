@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRight, Play, type LucideIcon } from "lucide-react";
-import { useSetRecording } from "../../data";
+import { useHome, useSetRecording } from "../../data";
 import { Faces } from "../../ui/bars";
 import { Btn } from "../../ui/parts";
 import { showScore } from "../scores";
@@ -12,7 +12,10 @@ import { showScore } from "../scores";
 
 /** The one yellow while it's on (or, held, its way in at your own moment): Watch along, with who on the couch is watching. */
 export function WatchPlate({ watching, onWatch, held, behind }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean; behind: string | null }) {
-  const who = watching.map((w) => w.name);
+  // Never you by name ("Sam and Alex are in" on Alex's own page, back from it: 2026-12-23).
+  const me = useHome().data?.user.id;
+  const others = watching.filter((w) => w.userId !== me);
+  const who = others.map((w) => w.name);
   // What it is before who's in it (the cold read: the play triangle said video; it's the plays as they happen and the couch's chat).
   const line = held ? (behind ?? "At your own pace, score hidden") : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
   // One line high (the check: live, the yellow outweighed the score), who's watching beside the words; cut on the seam's slant.
@@ -23,7 +26,7 @@ export function WatchPlate({ watching, onWatch, held, behind }: { watching: { us
         <span className="type-bar-title block leading-tight">Watch along</span>
         <span className="block truncate text-detail font-semibold opacity-80">{line}</span>
       </span>
-      {watching.length > 0 && <Faces marks={watching.map((w) => ({ userId: w.userId, name: w.name }))} ground="var(--chyron)" size={24} max={3} />}
+      {others.length > 0 && <Faces marks={others.map((w) => ({ userId: w.userId, name: w.name }))} ground="var(--chyron)" size={24} max={3} />}
     </button>
   );
 }

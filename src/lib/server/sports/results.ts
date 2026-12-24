@@ -577,7 +577,7 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
     ids.length
       ? pool.query("SELECT league_id, player_id, results_seen_through FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
       : { rows: [] },
-    seasonSchedules(seasons).then((schedules) => seasonMarks(user.id, seasons, schedules, { readOnly: via.readOnly })),
+    seasonMarks(user.id, seasons, seasonSchedules(seasons), { readOnly: via.readOnly }),
   ]);
   // Your seat in each (seatsIn's: the last of yours), with its mark of its own.
   const seat = new Map<string, Seat>();

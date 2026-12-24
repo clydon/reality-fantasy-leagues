@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { HttpError, pool, tx } from "../db";
+import { followsLeagueOpenly } from "../guard";
 import { LEAGUE_SEASON_JOIN } from "../league-season";
 import { listedLeague, listedTeam } from "./find";
 import type { SportsProvider } from "./types";
@@ -136,7 +137,8 @@ export async function setLeagueFollow(userId: string, ask: { league?: unknown; f
 /**
  * A couch's teams (you must be on it): every team someone on it follows, with who, and every team in a game its leagues play
  * (a sports season's linked events), best known first: yours (your team in its league first), then the most followed, then those
- * it plays. And its leagues: each league someone on it follows, with who.
+ * it plays. And its leagues: each league someone on it follows, with who. Somebody who shows nobody what they watch, or keeps that league
+ * to themselves, is on neither for anyone else (guard.ts followsLeagueOpenly); you always see your own.
  */
 export async function couchFollows(userId: string, couchId: string): Promise<{ teams: CouchTeam[]; leagues: CouchLeague[] }> {
   const on = await pool.query("SELECT 1 FROM couch_members WHERE couch_id = $1 AND user_id = $2", [couchId, userId]);
@@ -145,6 +147,7 @@ export async function couchFollows(userId: string, couchId: string): Promise<{ t
     pool.query(
       `SELECT f.*, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, f.user_id = $2 AS mine
          FROM team_follows f JOIN couch_members m ON m.user_id = f.user_id AND m.couch_id = $1 JOIN "user" u ON u.id = f.user_id
+        WHERE f.user_id = $2 OR ${followsLeagueOpenly("f.user_id", "f.league")}
         ORDER BY f.created_at`,
       [couchId, userId]
     ),
@@ -158,8 +161,9 @@ export async function couchFollows(userId: string, couchId: string): Promise<{ t
     pool.query(
       `SELECT f.league, f.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
          FROM league_follows f JOIN couch_members m ON m.user_id = f.user_id AND m.couch_id = $1 JOIN "user" u ON u.id = f.user_id
+        WHERE f.user_id = $2 OR ${followsLeagueOpenly("f.user_id", "f.league")}
         ORDER BY f.created_at`,
-      [couchId]
+      [couchId, userId]
     ),
   ]);
   const byKey = new Map<string, CouchTeam>();

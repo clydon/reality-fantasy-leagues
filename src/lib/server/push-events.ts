@@ -1,7 +1,8 @@
 import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
-import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
+import { byAuthorMark } from "@/lib/game/chat-fold";
+import { mayRead } from "@/lib/game/said";
 import { restToCome } from "@/lib/season-fill";
 import { surname } from "@/lib/sports/matchup-game";
 import { stampCastProps } from "./cast-props";
@@ -12,7 +13,7 @@ import { sendPush, type PushMessage, type PushReader } from "./push-core";
 import { groupLeagueIds } from "./league-groups";
 import { hiddenFromGroup } from "./late-join";
 import { EVERYTHING, seenThrough, shares } from "./guard";
-import { AUTHOR_SEEN } from "./chat";
+import { gameReaders, lineToTell, seasonReader } from "./said";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { finalWhen } from "@/lib/game/final-results.js";
@@ -756,8 +757,8 @@ interface ChatPosted {
  * linked-group chat), and since this step also a show the couch only watches and the people on the couch who follow the show
  * without playing (on the new design: classic's chat can't show them that conversation).
  *
- * Folded for someone (chat-fold.ts: past where they are) it says who wrote, never what; with Couch chat on Skip possible
- * spoilers (the recommended one) a folded message isn't pushed at all, and Never sends nothing; each couch can have its own. One notification per
+ * Waiting for someone (said.ts: past where they are) it says who wrote, never what; with Couch chat on Skip possible
+ * spoilers (the recommended one) one that waits isn't pushed at all, and Never sends nothing; each couch can have its own. One notification per
  * conversation on a device, kept up to date. Never in the bell (the Chat tab has its own count).
  */
 export function notifyCouchChat(posted: ChatPosted) {
@@ -788,7 +789,7 @@ export function notifyCouchChat(posted: ChatPosted) {
     }
     if (!couchId && !leagueIds.length) return null;
 
-    const [{ rows: players }, { rows: followers }, { rows: msg }, couch] = await Promise.all([
+    const [{ rows: players }, { rows: followers }, message, couch] = await Promise.all([
       pool.query("SELECT DISTINCT user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagueIds]),
       couchId && seasonId
         ? pool.query(
@@ -797,21 +798,18 @@ export function notifyCouchChat(posted: ChatPosted) {
             [couchId, seasonId]
           )
         : Promise.resolve({ rows: [] as { user_id: string }[] }),
-      // Its author's mark only while they share Where I am (chat.ts AUTHOR_SEEN): the words never say they were further along otherwise.
-      pool.query(`SELECT user_id, type, created_at, ${AUTHOR_SEEN} FROM chat_messages WHERE id = $1`, [posted.messageId]),
+      lineToTell(posted.messageId, couchId ?? posted.leagueId!),
       couchId ? pool.query("SELECT name FROM couches WHERE id = $1", [couchId]) : Promise.resolve({ rows: [] as { name: string }[] }),
     ]);
-    const message = msg[0];
     if (!message) return null;
     // Out of the conversation: a ghost the games can't see.
     const ghosts = leagueIds.length ? await hiddenFromGroup(leagueIds) : new Set<string>();
     const userIds = [...new Set([...players.map((p) => p.user_id as string), ...followers.map((f) => f.user_id as string)])].filter((id) => id !== posted.authorId && !ghosts.has(id));
     if (!userIds.length) return null;
-    const episodes = seasonId ? ((await seasonSchedules([seasonId])).get(seasonId)?.episodes ?? []).map((e) => ({ number: e.number, airAt: e.airAt })) : [];
     // "Survivor 51 · Couch Council" (a couch named for the show says it once).
     const title = [...new Set([label, couch.rows[0]?.name].filter(Boolean))].join(" · ") || (posted.leagueId ? await leagueName(posted.leagueId) : "Couch chat");
     const tag = `chat-${couchId ?? posted.leagueId}-${seasonId ?? ""}`;
-    // A team's games' names, read once and only when a folded message needs one.
+    // A team's games' names, read once and only when one that waits needs one.
     let names: Promise<Record<number, GameLabel> | null> | null = null;
     const namesNow = () => (names ??= gameNames(seasonId, sport));
     return {
@@ -821,15 +819,15 @@ export function notifyCouchChat(posted: ChatPosted) {
       couchId,
       bell: false,
       message: async (reader: PushReader): Promise<PushMessage | null> => {
-        const fold = seasonId ? foldFor(episodes, await seenThrough(reader.userId, seasonId), null) : null;
-        const folded = isFolded(message, fold, reader.userId);
-        if (folded && reader.chat === "quiet") return null;
+        const as = await seasonReader(reader.userId, seasonId);
+        const waits = !mayRead(message, as);
+        if (waits && reader.chat === "quiet") return null;
         return {
           title,
-          body: folded
+          body: waits
             ? byAuthorMark(message)
               ? `${posted.authorName} sent a message from further along. Catch up to read it.`
-              : `${posted.authorName} sent a message. It may be about ${pushEp(await namesNow(), fold!.episode)}: catch up when you reveal.`
+              : `${posted.authorName} sent a message. It may be about ${pushEp(await namesNow(), as.fold?.episode ?? as.mark + 1)}: catch up when you reveal.`
             : truncate(`${posted.authorName}: ${posted.text}`),
           next: seasonId ? `/show/${seasonId}/chat` : "/home",
           tag,
@@ -861,30 +859,22 @@ interface LeagueChatPosted {
 
 /**
  * A message in a league's room (docs/PLAN-sports-couch.md B1 session 5): the couch's members who follow the league (league_follows:
- * a team followed follows its league too), not its author. A thread's message holds its words back from anyone hiding sports
- * scores, watching that game as if live or behind on it on their own clock (what's said there is live's: "TOUCHDOWN" reached somebody a
+ * a team followed follows its league too), not its author. A thread's message holds its words back from anyone they wait for in its Chat
+ * (said.ts: hiding the game's score, watching it as if live, or behind on it on their own clock: "TOUCHDOWN" reached somebody a
  * quarter behind): "Riley wrote in Eagles at Jets"; with Couch chat on Skip possible spoilers it
  * isn't pushed to them at all. One notification per room on a device; never in the bell (the tab has its count).
  */
 export function notifyLeagueChat(posted: LeagueChatPosted) {
   notifyAfter("chat", async () => {
-    const [{ rows: members }, { rows: couch }] = await Promise.all([
-      pool.query(
-        `SELECT cm.user_id, COALESCE(us.hide_sports_scores, true) AS hides,
-                EXISTS (SELECT 1 FROM sports_recordings r WHERE r.user_id = cm.user_id AND r.game_id = $3) AS recording,
-                EXISTS (SELECT 1 FROM sports_places p WHERE p.user_id = cm.user_id AND p.game_id = $3 AND p.place->>'mode' = 'synced') AS own_clock
-           FROM couch_members cm
-           JOIN league_follows lf ON lf.user_id = cm.user_id AND lf.league = $2
-           LEFT JOIN user_settings us ON us.user_id = cm.user_id
-          WHERE cm.couch_id = $1`,
-        [posted.couchId, posted.league, posted.event ?? ""]
-      ),
+    const [{ rows: members }, { rows: couch }, line] = await Promise.all([
+      pool.query("SELECT cm.user_id FROM couch_members cm JOIN league_follows lf ON lf.user_id = cm.user_id AND lf.league = $2 WHERE cm.couch_id = $1", [posted.couchId, posted.league]),
       pool.query("SELECT name FROM couches WHERE id = $1", [posted.couchId]),
+      lineToTell(posted.messageId, posted.couchId),
     ]);
-    const behind = await waitingOn(members.filter((m) => m.own_clock && !m.hides && !m.recording).map((m) => m.user_id as string), posted.event ?? "");
-    const held = new Set(members.filter((m) => posted.event && (m.hides || m.recording || behind.has(m.user_id))).map((m) => m.user_id as string));
     const userIds = members.map((m) => m.user_id as string).filter((id) => id !== posted.authorId);
-    if (!userIds.length) return null;
+    if (!line || !userIds.length) return null;
+    // Each as they are on the game: holding its score, watching it as if live, or on a clock of their own.
+    const readers = await gameReaders(userIds, posted.league, posted.event ? { event: posted.event, at: line.sports_event_at ?? null } : null);
     const leagueWord = posted.league.split("/").pop()!.toUpperCase();
     const title = [leagueWord, couch[0]?.name].filter(Boolean).join(" · ");
     const next = `/league/${posted.league}/chat${posted.event ? `?thread=${encodeURIComponent(posted.event)}` : ""}`;
@@ -893,7 +883,8 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
       couchId: posted.couchId,
       bell: false,
       message: async (reader: PushReader): Promise<PushMessage | null> => {
-        const hold = held.has(reader.userId);
+        const as = readers.get(reader.userId);
+        const hold = !as || !mayRead(line, as);
         if (hold && reader.chat === "quiet") return null;
         return {
           title,
@@ -1663,10 +1654,11 @@ export async function pushLiveCall(o: { couchId: string; league: string; event: 
 /**
  * A show call made on an episode (docs/PLAN-show-calls.md step 5): once its 10-second Undo has passed and it's still there, the
  * couch's people who follow the show, aren't its maker, aren't in the episode's watch along right now (they see it on its feed),
- * and are no more than this episode behind (the question names nothing after the episode before). It says only the question and
- * how long it's open, and opens the watch along, where the call meets them at its moment.
+ * and are no more than this episode behind. A question made from what's offered names nothing after the episode before, so it's said, with how
+ * long it's open. One its maker typed (`question` null) may say anything: only who asked, and on which episode. Either opens the watch along,
+ * where the call meets them at its moment.
  */
-export function notifyShowCall(o: { callId: string; couchId: string; seasonId: string; episode: number; question: string; spanMin: number; byUserId: string; byName: string; holdMs: number }) {
+export function notifyShowCall(o: { callId: string; couchId: string; seasonId: string; episode: number; question: string | null; spanMin: number; byUserId: string; byName: string; holdMs: number }) {
   notifyAfter("liveCall", async () => {
     await new Promise((r) => setTimeout(r, o.holdMs));
     const { rows: still } = await pool.query("SELECT 1 FROM show_calls WHERE id = $1 AND ended_at IS NULL", [o.callId]);
@@ -1689,8 +1681,8 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
       message: async (reader: PushReader) =>
         (await seenThrough(reader.userId, o.seasonId)) >= o.episode - 1
           ? {
-              title: `${o.byName}'s call`,
-              body: truncate(`${info.label} · ${ep}: ${o.question} Closes ${o.spanMin} min after it's asked, at your own point.`),
+              title: o.question ? `${o.byName}'s call` : `${o.byName} asked something`,
+              body: truncate(`${info.label} · ${ep}: ${o.question ? `${o.question} Closes ${o.spanMin} min after it's asked, at your own point.` : "you'll hear it as you get there."}`),
               next: `/show/${o.seasonId}/tonight?page=watch&ep=${o.episode}`,
               tag: `show-call-${o.callId}`,
               key: `show-call:${o.callId}`,

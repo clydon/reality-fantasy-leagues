@@ -200,7 +200,7 @@ export function GifTile({ gif, name, you, wide }: { gif: Gif; name?: string; you
  * watch, cleanly: your place among the couch's, one tap, nothing to skip). `cols`: 3 on Tonight (two of theirs), 4 at a recap's end
  * (three, smaller, under the beat). Every tile opens React with a GIF for the episode.
  */
-export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; ep: string; cols?: 3 | 4 }) {
+export function EpisodeGifStrip({ target, ep, cols = 3, onCard }: { target: GifTarget; ep: string; cols?: 3 | 4; /** On a card (Tonight's): its place to add yours is a fill, as the episode's page has it. */ onCard?: boolean }) {
   const gifs = useEpisodeGifs(target.seasonId, target.couchId, target.episode);
   const d = gifs.data;
   const others = d?.people ?? [];
@@ -218,7 +218,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
         data-last-gifs={0}
         data-gif-strip={target.episode}
         onClick={() => openGif(target)}
-        className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] border-2 border-dashed border-edge px-3.5 py-2 text-left"
+        className={`nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] px-3.5 py-2 text-left ${onCard ? "bg-secondary" : "border-2 border-dashed border-edge"}`}
       >
         <Plus className="size-5 flex-none" aria-hidden />
         <span className="min-w-0 flex-1">
@@ -241,7 +241,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
             type="button"
             data-gif-add
             onClick={() => openGif(target)}
-            className="nd-press flex h-full min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-[4px] border-2 border-dashed border-edge text-center"
+            className={`nd-press flex h-full min-h-[72px] flex-col items-center justify-center gap-0.5 rounded-[4px] text-center ${onCard ? "bg-secondary" : "border-2 border-dashed border-edge"}`}
           >
             <Plus className="size-5" aria-hidden />
             <b className="text-body-small leading-tight">Your GIF</b>
@@ -258,7 +258,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3 }: { target: GifTarget; e
           ? d.mine
             ? "Your reaction, just for you"
             : "How was it? Any GIF you like"
-          : `${count} of ${d.of} on the couch reacted${d.mine ? "" : " · no GIF from you yet"}${others.length > shown.length ? ` · ${others.length - shown.length} more` : ""}`}
+          : `${count} of ${d.of} on the couch sent a GIF${d.mine ? "" : " · none from you yet"}${others.length > shown.length ? ` · ${others.length - shown.length} more` : ""}`}
       </p>
     </div>
   );

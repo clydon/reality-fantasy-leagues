@@ -251,7 +251,8 @@ async function sessionOf(user, pass) {
 }
 
 /** A real finger on the page (the browser's own touch events, so it scrolls, is held or let go as one does): `down`, `move`, `up`, and `drag` from one
- *  place to another in `ms`, held there for `hold` before it's let go (none: a flick), or not let go at all (`keep`). */
+ *  place to another in `ms`, held there for `hold` before it's let go (none: a flick), or not let go at all (`keep`). A drag's moves each wait for the
+ *  page, so it's never quick, however few its `ms`: `swipe` is a thumb at a steady `speed`, px a ms, let go at it, each move stamped with its own time. */
 async function finger(page) {
   const cdp = await page.context().newCDPSession(page);
   const send = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
@@ -265,6 +266,22 @@ async function finger(page) {
     }
     if (hold) await rest(hold);
     if (!keep) await f.up();
+  };
+  f.swipe = async ([x0, y0], [x1, y1], speed) => {
+    const ms = Math.hypot(x1 - x0, y1 - y0) / speed;
+    const steps = Math.max(2, Math.round(ms / 8));
+    const [from, wall] = [performance.now() + 5, Date.now() / 1000 + 0.005];
+    const sent = [];
+    const at = async (t, type, points) => {
+      const wait = from + t - performance.now();
+      if (wait > 6) await rest(wait - 4);
+      while (performance.now() < from + t);
+      sent.push(cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points, timestamp: wall + t / 1000 }));
+    };
+    await at(0, "touchStart", [{ x: x0, y: y0 }]);
+    for (let i = 1; i <= steps; i++) await at((ms * i) / steps, "touchMove", [{ x: x0 + ((x1 - x0) * i) / steps, y: y0 + ((y1 - y0) * i) / steps }]);
+    await at(ms + 2, "touchEnd", []);
+    await Promise.all(sent);
   };
   return f;
 }

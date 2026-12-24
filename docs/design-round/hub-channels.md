@@ -45,6 +45,8 @@ says "then 1 more" and Games wears a 2; the second move has no line of its own.
   a note. Someone who hides where they are is on none of it.
 - **I've seen it** is on the bar beside Watch: the hub lives on people moving their mark, and most episodes are watched on a TV.
 - **Said once.** News that only repeats the bar ("Riley has seen it") gives its line to the note, or the last word about the show.
+- **Episodes are said as episodes:** "8 of 13 episodes out", "all 13 episodes are out", never "13 of 13 out", which on Survivor is everybody gone
+  home (2026-12-23; lib/hub/channels.ts outWords).
 - **The fifth line, in order:** (a due move, when something live took the page); who's in it now; a note I've just reached; who just
   finished one; a note waiting further on; the last word or GIF, with its episode; the night it aired, for someone alone. News of another
   show wears that show's poster, and a tap goes to its channel. Play's what-if (being designed beside this) goes here when all of those
@@ -75,6 +77,7 @@ longest two teams there are.
 
 Everything moves by transform and opacity, under half a second a move; only what's on now, or in its last hour, loops.
 - **A thumb along the row** tunes through the channels as it goes, the lit edge travelling with it, one tick a channel where the phone can.
+  One flick is one show, however hard, and the row rests with the show it's on first from the left (2026-12-23, `channels/slide.ts`).
   The next picture comes in over the last, never through black; the person moves further than what's behind them.
 - **Opening with news:** the friend's face lands on their show's poster; a new episode's poster flashes on.
 - **A move done:** Home says "Your lineup is set", it leaves, and the next takes its place.

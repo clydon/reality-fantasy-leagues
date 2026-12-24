@@ -55,20 +55,20 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   // source every screen's week comes from, so a season here that starts mid-way never counts its own: "Week 3" beside the Call it's
   // "Week 12", lane 6 part 39); a league by days, or no calendar to read, by its date.
   const weeksOf = new Map<string, { label: string; from: string; to: string }[]>();
-  for (const key of new Set(rows.map((r) => `${r.provider}|${r.league}`))) {
-    const [pid, league] = key.split("|");
-    const p = providers.find((x) => x.id === pid);
-    try {
-      for (const t of (await p?.teams(league))?.teams ?? []) if (t.also[0]) nicks.set(`${league}|${t.id}`, t.also[0]);
-    } catch (e) {
-      if (!(e instanceof SportsUnavailable)) console.error("[sports] game names:", e);
-    }
-    try {
-      weeksOf.set(key, p ? ((await leagueNow(league, { providers: [p] }))?.weeks ?? []) : []);
-    } catch (e) {
-      if (!(e instanceof SportsUnavailable)) console.error("[sports] game names' calendar:", e);
-    }
-  }
+  // Every league's two at once (2026-12-23: one after another, they were four trips in a row for somebody on two leagues).
+  await Promise.all(
+    [...new Set(rows.map((r) => `${r.provider}|${r.league}`))].map(async (key) => {
+      const [pid, league] = key.split("|");
+      const p = providers.find((x) => x.id === pid);
+      const missing = (what: string) => (e: unknown) => {
+        if (!(e instanceof SportsUnavailable)) console.error(`[sports] ${what}:`, e);
+        return null;
+      };
+      const [teams, now] = await Promise.all([p ? p.teams(league).catch(missing("game names")) : null, p ? leagueNow(league, { providers: [p] }).catch(missing("game names' calendar")) : null]);
+      for (const t of teams?.teams ?? []) if (t.also[0]) nicks.set(`${league}|${t.id}`, t.also[0]);
+      weeksOf.set(key, now?.weeks ?? []);
+    })
+  );
   const bySeason = new Map<string, typeof rows>();
   for (const r of rows) bySeason.set(r.season_id, [...(bySeason.get(r.season_id) ?? []), r]);
   for (const [seasonId, eps] of bySeason) {

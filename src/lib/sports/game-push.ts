@@ -190,6 +190,12 @@ export function pickLeftPush(x: { week: string; left: number; lock: Date; soones
   return { title: `${x.left} ${x.left === 1 ? "pick" : "picks"} left · ${x.left > x.soonest.length ? "first locks" : "locks"} ${when}`, body: `${x.week}: ${named}` };
 }
 
+/** Picks waiting in several of your games at once, one push for them all: "17 picks left in 3 games · first locks 8:15 PM" over their names. */
+export function picksWaitPush(x: { left: number; games: string[]; lock: Date; now: Date; tz?: string }): PushLine {
+  const named = x.games.length <= 3 ? andList(x.games) : `${x.games.slice(0, 2).join(", ")} and ${x.games.length - 2} more`;
+  return { title: `${x.left} picks left in ${x.games.length} games · first locks ${lockWords(x.lock, x.now, x.tz)}`, body: named };
+}
+
 /** A Call it with your pick still to make: "Who wins Eagles at Jets?" over "Riley and Sam picked · locks 8:20 PM". */
 export function callDuePush(x: { ask: string; game: string; picked: string[]; lock: Date; now: Date; tz?: string }): PushLine {
   const ask = x.ask.replace(/\?\s*$/, "");

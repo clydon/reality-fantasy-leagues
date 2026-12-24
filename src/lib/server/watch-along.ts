@@ -1,6 +1,4 @@
-import { personName } from "./person-name";
 import {
-  isReactKind,
   LATE_MS,
   liveClock,
   MAX_RUNTIME_MS,
@@ -22,10 +20,13 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
-import { EVERYTHING, seenThrough, sharesSql } from "./guard";
+import { EVERYTHING, keepsTo, seenThrough } from "./guard";
 import { liveGames, type LiveGames } from "./live-games";
 import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } from "./live-results";
+import { lookAgain, type HeldBy } from "@/lib/game/said";
 import { firstAfter, roomVersion, signTicket, type NightNext, type NightStart } from "./night";
+import { inNight, nightHeld, nightLines, type NightRow } from "./said";
+import { writeLine } from "./said-write";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -46,19 +47,19 @@ import {
   type TogetherRow,
 } from "./watch-sessions";
 
-// Watch along (docs/PLAN-new-design.md step 13 part 1; migration 0131 watch_reactions; the pure rules are watch-along.ts):
+// Watch along (docs/PLAN-new-design.md step 13 part 1; what's said is a line with a minute, said-write.ts; the pure rules are watch-along.ts):
 //   GET    /api/seasons/[id]/watch?couch=                 Tonight's card: which episode you'd watch along, and who on the couch
-//          left reactions on it (how many, never what)
+//          left something on it (never how much, nor what)
 //   GET    /api/seasons/[id]/watch/[n]?couch=&at=&since=&open=1
 //          what's been said on episode n between two moments: the couch's reactions from just after `since` through 30 s
 //          before `at` (where your clock is, in ms), and your own through `at`; with `open`, also the pins (the moments of the
-//          comments and GIFs you've passed) and the couch's count
+//          comments and GIFs you've passed)
 //   POST   /api/seasons/[id]/watch/[n]?couch=             { at, kind, text?, gif? } say something at a moment
 //   DELETE /api/seasons/[id]/watch/[n]/[reactionId]       take back something you said
 //   POST   /api/seasons/[id]/watch/[n]/session?couch=     { at, mode, running, ad } your watch along's clock, when it starts, pauses
 //          or moves; { beat: true } it's still open (paused); { at, leave: true } closed (step 13 part 2, watch-sessions.ts)
 //
-// Spoiler-safe on the server: you watch along an episode you've seen or your next one (guard.ts seenThrough), once it's aired
+// Spoiler-safe on the server (said.ts reads what's been said, and hands on only what may reach you): you watch along an episode you've seen or your next one (guard.ts seenThrough), once it's aired
 // (the next to air opens as "soon", with nothing in it); the couch's reactions reach you only once your clock is 30 s past their
 // moment (never early, and never past what has aired since its airtime), from people on the couch who follow the show openly
 // and share My watch along reactions (guard.ts sharesSql, step 15 part 3: a private watcher's stay theirs), said to this couch.
@@ -109,9 +110,8 @@ export interface WatchCard {
   status: WatchStatus | null;
   airAt: string | null;
   runtimeMin: number;
-  /** The couch's reactions on it (not yours): how many, and who, most first. */
-  count: number;
-  people: WatchFace[];
+  /** Who on the couch has said something on it: names, as it may be told (lib/game/said.ts), and never how much. */
+  left: HeldBy;
   /** Who else on the couch has a watch along of this season open right now (any episode), and where their clock is. */
   now: Watcher[];
 }
@@ -125,12 +125,11 @@ export interface WatchRead {
   /** Where your clock was read at (ms), and how far into the episode the couch's reactions were sent (-1: none yet). */
   at: number;
   through: number;
+  /** The server's time as it read them (ms), to send back as `heard`. */
+  asOf: number;
   reactions: Reaction[];
   /** With `open`: the moments of the comments and GIFs you've passed (the couch's through `through`, yours through `at`). */
   pins: number[] | null;
-  /** With `open`: the couch's reactions on the episode, how many and who (never what, nor when). */
-  count: number | null;
-  people: WatchFace[] | null;
   /** couch: the couch's people's reactions come too; solo: on no couch or a couch of one, just yours. */
   scope: "couch" | "solo";
   you: { following: boolean; private: boolean; seen: boolean };
@@ -151,7 +150,8 @@ export interface WatchRead {
   games?: LiveGames | null;
   /** The night's ask (night.ts, PLAN-settle-once step 4a): a ticket and the room's version as this read saw it; none while it's off. */
   night?: NightStart;
-  /** When this read's answer next changes with nothing written (night.ts): what's already said reaching you, scoring's moments. */
+  /** When this read's answer next changes with nothing written (night.ts): what's already said reaching you, scoring's moments. Only once
+   *  that's near (said.ts lookAgain): further off, it would say when something's said. */
   next?: NightNext;
 }
 
@@ -209,6 +209,7 @@ export interface TogetherAnswer {
 
 /** At most this many a read, and on an episode from one person. */
 const READ_MAX = 300;
+const HEARD_OVER_MS = 5000;
 const PINS_MAX = 600;
 const PER_EPISODE_MAX = 1500;
 /** Quick taps are fine, a flood isn't: this many in ten seconds. */
@@ -315,29 +316,7 @@ function airedFor(schedule: SeasonSchedule, n: number, now: Date): number | null
   return ms >= 0 ? ms : null;
 }
 
-/** Said to this couch by someone else on it, as a condition on `r` with $couch and $me. */
-const COUCH_MATE = (couch: string, me: string) => `r.couch_id = ${couch} AND r.user_id <> ${me}
-  AND r.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = ${couch})`;
-
-/** The couch's people (not you) who share their reactions on the season (guard.ts sharesSql), as a condition on `r`. */
-const FROM_COUCH = (couch: string, me: string) => `${COUCH_MATE(couch, me)} AND ${sharesSql("reactions", "r.user_id", "r.season_id")}`;
-
-/** Said in together session $s by someone in it now, since it began (a condition on `r`). */
-const SAID_TOGETHER = (s: string) => `${s} IS NOT NULL AND r.created_at >= (SELECT created_at FROM watch_sessions WHERE id = ${s})
-  AND EXISTS (SELECT 1 FROM watch_session_people p WHERE p.session_id = ${s} AND p.user_id = r.user_id AND p.left_at IS NULL)`;
-
-/** The couch's reactions on an episode: how many, and who (most first). */
-async function couchCount(seasonId: string, n: number, ctx: Context, me: string): Promise<{ count: number; people: WatchFace[] }> {
-  if (!ctx.couch || !ctx.others) return { count: 0, people: [] };
-  const { rows } = await pool.query(
-    `SELECT r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, count(*)::int AS n
-       FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note') AND ${FROM_COUCH("$3", "$4")}
-      GROUP BY r.user_id, u.username, u.name ORDER BY n DESC, name`,
-    [seasonId, n, ctx.couch, me]
-  );
-  return { count: rows.reduce((t, r) => t + (r.n as number), 0), people: rows.map((r) => ({ userId: r.user_id as string, name: r.name as string })) };
-}
+const NOBODY: HeldBy = { who: [], others: false, couch: false };
 
 /** Tonight's card: the episode you'd watch along, and what the couch left on it. */
 export async function watchCard(user: SessionUser, seasonId: string, couchId: string | null, now = new Date()): Promise<WatchCard> {
@@ -345,22 +324,21 @@ export async function watchCard(user: SessionUser, seasonId: string, couchId: st
   const pick = watchEpisode({ mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
   const [watching, left] = await Promise.all([
     nowOn(user, seasonId, ctx),
-    !pick || pick.status === "soon" ? { count: 0, people: [] } : couchCount(seasonId, pick.episode, ctx, user.id),
+    !pick || pick.status === "soon" || !ctx.couch || !ctx.others ? NOBODY : nightHeld(user.id, seasonId, pick.episode, ctx.couch),
   ]);
-  if (!pick) return { seasonId, episode: null, status: null, airAt: null, runtimeMin: DEFAULT_RUNTIME_MIN, count: 0, people: [], now: watching };
+  if (!pick) return { seasonId, episode: null, status: null, airAt: null, runtimeMin: DEFAULT_RUNTIME_MIN, left, now: watching };
   return {
     seasonId,
     episode: pick.episode,
     status: pick.status,
     airAt: airAtOf(ctx.schedule, pick.episode),
     runtimeMin: runtimeOf(ctx.schedule, pick.episode),
-    ...left,
+    left,
     now: watching,
   };
 }
 
-type Row = { id: string; runtime_ms: number; user_id: string; name: string; kind: ReactionKind; text: string | null; gif: Gif | null };
-const asReaction = (r: Row, me: string): Reaction => ({
+const asReaction = (r: NightRow, me: string): Reaction => ({
   id: r.id,
   runtimeMs: r.runtime_ms,
   userId: r.user_id,
@@ -377,7 +355,7 @@ export async function watchRead(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  q: { at?: unknown; since?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
+  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -385,6 +363,9 @@ export async function watchRead(
   const at = q.at === undefined || q.at === null || q.at === "" ? 0 : msParam(q.at, "at");
   // Exclusive: what's after `since` (-1, or nothing: from the start).
   const since = q.since === undefined || q.since === null || q.since === "" ? -1 : Number(q.since) === -1 ? -1 : msParam(q.since, "since");
+  // Said at a moment you'd already passed when it was sent (a slow signal, a friend behind you), it isn't after `since`: it's what's come since
+  // you last asked. A few seconds over, for one being written as you did; the phone knows what it has.
+  const heard = since >= 0 && Number(q.heard) > 0 && Number.isFinite(Number(q.heard)) ? Number(q.heard) - HEARD_OVER_MS : null;
   // The night's version, read before anything it covers (night.ts): whatever's written after it moves it past what the phone has.
   const version = isUuid(seasonId) ? roomVersion(seasonId, couchId && isUuid(couchId) ? couchId : null) : null;
   const ctx = await context(user, seasonId, couchId, now, !!q.open);
@@ -411,6 +392,7 @@ export async function watchRead(
     airAt: airAtOf(ctx.schedule, n),
     runtimeMin: runtimeOf(ctx.schedule, n),
     at,
+    asOf: now.getTime(),
     scope: (ctx.others ? "couch" : "solo") as "couch" | "solo",
     you,
     gifs,
@@ -419,77 +401,27 @@ export async function watchRead(
     ...(night ? { night } : {}),
   };
   const scoring = typeof q.rv === "string";
-  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, count: q.open ? 0 : null, people: q.open ? [] : null, ...(scoring ? { results: [], rv: "", games: null } : {}), ...(night ? { next: { ms: null, wall: null } } : {}) };
+  if (mineThrough < 0) return { ...base, through: -1, reactions: [], pins: q.open ? [] : null, ...(scoring ? { results: [], rv: "", games: null } : {}), ...(night ? { next: { ms: null, wall: null } } : {}) };
 
   // Yours on this couch (or on none, alone), and the couch's people's; each through its own moment. Watching together, what the
   // session's people said in it (since it began, while they're in it) comes through your clock, as yours does: the same clock.
-  const params: unknown[] = [seasonId, n, user.id, ctx.couch, since, mineThrough, through, mate?.id ?? null];
-  // Text, notes and GIFs: the quick reactions went with the split (docs/PLAN-watch-along-split.md W1); their rows stay, unread.
-  const scope = `r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note') AND (
-      (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
-      OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
-        OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
-  const [{ rows }, pins, left, results, saidAhead, scoredAhead] = await Promise.all([
-    pool.query(
-      `SELECT * FROM (
-         SELECT r.id, r.runtime_ms, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, r.kind, r.text, r.gif, r.created_at
-           FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-          WHERE ${scope}
-          ORDER BY r.runtime_ms DESC, r.created_at DESC LIMIT ${READ_MAX}
-       ) x ORDER BY x.runtime_ms, x.created_at`,
-      params
-    ),
-    q.open
-      ? pool
-          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
-            seasonId,
-            n,
-            user.id,
-            ctx.couch,
-            -1,
-            mineThrough,
-            through,
-            mate?.id ?? null,
-          ])
-          .then((r) => r.rows.map((x) => x.runtime_ms as number).reverse())
-      : Promise.resolve(null),
-    q.open ? couchCount(seasonId, n, ctx, user.id) : Promise.resolve(null),
+  const [said, results, scoredAhead] = await Promise.all([
+    nightLines({ me: user.id, seasonId, episode: n, couch: ctx.couch, others: ctx.others, mark: ctx.mark, ms: mineThrough, session: mate?.id ?? null, since, heard }),
     // Community scoring, when the poll asks: what's been scored through your clock (the couch's 30 s behind it; your together
     // session's at once), or nothing new while the version it has holds.
     scoring ? scoredFor(user.id, seasonId, n, ctx.couch, { at: mineThrough, session: mate?.id ?? null, end: runtimeOf(ctx.schedule, n) * 60_000 }, q.rv as string) : Promise.resolve(null),
     // The night's next moments (night.ts): only for a phone that asks the night, so only with a ticket.
-    night ? saidNext(seasonId, n, user.id, ctx.couch, mineThrough, through, mate?.id ?? null) : Promise.resolve([]),
     night && scoring ? scoredNext(seasonId, n) : Promise.resolve([]),
   ]);
   const end = runtimeOf(ctx.schedule, n) * 60_000;
   return {
     ...base,
     through,
-    reactions: rows.map((r) => asReaction(r as Row, user.id)),
-    pins,
-    count: left?.count ?? null,
-    people: left?.people ?? null,
+    reactions: said.lines.slice(-READ_MAX).map((r) => asReaction(r, user.id)),
+    pins: q.open ? said.minutes.slice(-PINS_MAX) : null,
     ...(results ?? {}),
-    ...(night ? { next: { ms: firstAfter([...saidAhead, ...scoredAhead, ...(scoring ? [end] : [])], mineThrough), wall: null } } : {}),
+    ...(night ? { next: { ms: lookAgain(firstAfter([said.next, ...scoredAhead, ...(scoring ? [end] : [])], mineThrough), mineThrough), wall: null } } : {}),
   };
-}
-
-/**
- * The moments on your clock (ms into the episode) at which something already said on the episode reaches you, the nearest of each
- * kind: the couch's LATE_MS after its moment, yours and your together session's at theirs (watchRead's scope). Only times, so the
- * phone knows when to read and nothing is spoiled.
- */
-async function saidNext(seasonId: string, n: number, me: string, couch: string | null, mineThrough: number, through: number, session: string | null): Promise<number[]> {
-  const { rows } = await pool.query<{ couch: number | null; near: number | null }>(
-    `SELECT min(r.runtime_ms) FILTER (WHERE ${COUCH_MATE("$4::uuid", "$3")} AND ${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms > $6) AS couch,
-            min(r.runtime_ms) FILTER (WHERE r.runtime_ms > $5 AND ((r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid)
-              OR (${COUCH_MATE("$4::uuid", "$3")} AND ${sharesSql("play", "r.user_id", "r.season_id")} AND ${SAID_TOGETHER("$7::uuid")}))) AS near
-       FROM watch_reactions r
-      WHERE r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note')`,
-    [seasonId, n, me, couch, mineThrough, through, session]
-  );
-  const r = rows[0];
-  return [r?.couch != null ? Number(r.couch) + LATE_MS : null, r?.near != null ? Number(r.near) : null].filter((x): x is number => x !== null);
 }
 
 /**
@@ -514,7 +446,7 @@ async function scoredFor(userId: string, seasonId: string, n: number, couch: str
   return { rv, results, games: await liveGames(userId, seasonId, n, couch, results) };
 }
 
-/** Say something at a moment of an episode you're watching along: a comment, a quick reaction or a GIF. */
+/** Say something at a moment of an episode you're watching along: a comment, a note or a GIF. */
 export async function sayAt(
   user: SessionUser,
   seasonId: string,
@@ -538,8 +470,8 @@ export async function sayAt(
     if (!src) throw new HttpError(409, "GIFs aren't on here");
     gif = gifFrom(src, body.gif);
     if (!gif) throw new HttpError(400, "That GIF isn't one of KLIPY's");
-  } else if (!isReactKind(kind)) {
-    throw new HttpError(400, "kind must be text, note, gif, fire, laugh, eye or crown");
+  } else {
+    throw new HttpError(400, "kind must be text, note or gif");
   }
   const ctx = await context(user, seasonId, couchId, now, true);
   const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
@@ -549,19 +481,24 @@ export async function sayAt(
   if (at > aired + AHEAD_SLACK_MS) throw new HttpError(409, "That moment hasn't aired yet");
   const { rows: counts } = await pool.query(
     `SELECT count(*) FILTER (WHERE created_at > now() - interval '10 seconds')::int AS burst, count(*)::int AS total
-       FROM watch_reactions WHERE user_id = $1 AND season_id = $2 AND episode = $3`,
+       FROM chat_messages WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND ${inNight("chat_messages")}`,
     [user.id, seasonId, n]
   );
   if (counts[0].burst >= BURST_MAX) throw new HttpError(429, "Slow down a little");
   if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(429, "That's a lot for one episode");
-  const { rows } = await pool.query(
-    `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, gif)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, runtime_ms, user_id, kind, text, gif`,
-    [seasonId, n, Math.min(at, aired), user.id, ctx.couch, kind, text, gif ? JSON.stringify(gif) : null]
-  );
-  const name = personName(user as SessionUser & { username?: string | null });
-  return asReaction({ ...(rows[0] as Row), name }, user.id);
+  const line = await writeLine(pool, {
+    user: user as SessionUser & { username?: string | null },
+    // "What you say stays yours": on no couch at all.
+    couchId: ctx.couch && !(await keepsTo(user.id, seasonId)) ? ctx.couch : null,
+    seasonId,
+    saidIn: kind === "note" ? "note" : "watch",
+    episode: n,
+    atMs: Math.min(at, aired),
+    // A GIF's words are "GIF", as in Chat, for whatever reads only words.
+    text: text ?? "GIF",
+    gif,
+  });
+  return asReaction({ id: line.id, runtime_ms: line.at_ms!, user_id: line.user_id, name: line.author_name, kind, text, gif: line.gif }, user.id);
 }
 
 /**
@@ -757,7 +694,12 @@ export async function couchOnNow(user: SessionUser, couchId: string, now = new D
 export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string): Promise<{ ok: true }> {
   const n = episodeNumber(nIn);
   if (!isUuid(seasonId) || !isUuid(reactionId)) throw new HttpError(404, "Not found");
-  const { rowCount } = await pool.query("DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4", [reactionId, user.id, seasonId, n]);
+  // Where it was kept before 0510 too: that's copied over once the new code is live, and would bring back one taken back in between.
+  const { rowCount } = await pool.query(
+    `WITH was AS (DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2)
+     DELETE FROM chat_messages WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4 AND (${inNight("chat_messages")} OR said_in = 'episode')`,
+    [reactionId, user.id, seasonId, n]
+  );
   if (!rowCount) throw new HttpError(404, "Not found");
   return { ok: true };
 }
