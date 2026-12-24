@@ -6,6 +6,8 @@
 //   one      one game, the two of us: what the last episode gave each, then the place; and the page of two is that game's own numbers
 //   bots     one game with a friend and nine against bots: both lists
 //   over     the season's finished: who won each
+//   went     how an episode went: a line a game and a column a person, a friend who hasn't seen it said so, the arrows, and Back from what opens over it
+//   season   all season: a game at a time, everybody's line to their number, who won each episode, the way on; from the door and from your own line
 //   wide, wideone   the two of those at 320, 360 and 412
 //   alone    ten games of hers against bots, three episodes in of eight: How you're doing, the plate and what follows it, every line's page and Back
 //   friend   the same couch, as a friend who plays none: one line for all ten, and their names
@@ -320,6 +322,117 @@ async function over() {
   await whole(p, "over-1");
   await p.close();
 }
+const wentOf = (p) =>
+  p.page.evaluate(() => {
+    const w = document.querySelector("[data-episode-went]");
+    return {
+      n: w.dataset.episodeWent,
+      at: w.querySelector("[data-step-at]").textContent,
+      heads: [...w.querySelectorAll("[data-sheet-head]")].map((h) => h.innerText.replace(/\s+/g, " ").trim()),
+      lines: [...w.querySelectorAll("[data-sheet-line]")].map((l) => `${l.querySelector("a").textContent}: ${[...l.querySelectorAll(".z-0")].map((c) => c.querySelector("[aria-label]")?.getAttribute("aria-label") ?? c.innerText.trim()).join(" | ")}`),
+    };
+  });
+async function went() {
+  const p = await as("friends", "jordan");
+  await p.tab();
+  const door = p.page.locator('[data-doing-door="went"]');
+  ok((await door.innerText()).replace(/\s+/g, " ").trim() === "How Ep 5 went", "the door under the table says which episode", await door.innerText().catch(() => "none"));
+  await door.click();
+  await p.page.waitForSelector("[data-episode-went] [data-sheet-line]");
+  await p.page.waitForTimeout(700);
+  let w = await wentOf(p);
+  say([w.at, w.heads.join(" · "), ...w.lines]);
+  ok(w.n === "5" && /last one/i.test(w.at) && w.heads.length === 3 && /^You/.test(w.heads[0]), "a column a person, you first", w);
+  ok(w.heads.some((h) => /^Sam.*Hasn.t seen it$/.test(h)) && !/Hasn/.test(w.heads.find((h) => /^Riley/.test(h)) ?? ""), "a friend who hasn't seen it says so", w.heads);
+  ok(w.lines.length === 3 && w.lines.every((l) => l.split(" | ").length === 3), "a line a game, and what that night gave each", w.lines);
+  await shot(p, "went-1");
+  ok(!(await cut(p)).length, "nothing cut on it", (await cut(p)).join("; "));
+  ok(await p.page.locator('[data-episode-went] [data-step="after"]').isDisabled(), "never past where you are");
+  await p.page.locator('[data-episode-went] [data-step="before"]').click();
+  await p.page.waitForTimeout(400);
+  w = await wentOf(p);
+  ok(w.n === "4" && !w.heads.some((h) => /Hasn/.test(h)), "one back: Episode 4, which they've all seen", w);
+  await shot(p, "went-2-before");
+  // What opens over it, and Back.
+  await p.page.locator("[data-sheet-head]").filter({ hasText: "Riley" }).click();
+  await p.page.waitForSelector("[data-pair]");
+  await p.page.waitForTimeout(700);
+  await p.page.goBack();
+  await p.page.waitForTimeout(900);
+  ok((await p.page.locator("[data-episode-went]").getAttribute("data-episode-went").catch(() => null)) === "4", "a face is the two of you, and Back is the episode you were on");
+  await p.page.locator("[data-sheet-line] a").first().click();
+  await p.page.waitForSelector("[data-game-page], [data-league-page]", { timeout: 30000 }).catch(() => {});
+  await p.page.waitForTimeout(700);
+  ok(/\/game\//.test(p.page.url()), "a game's name is its page", p.page.url());
+  await p.page.goBack();
+  await p.page.waitForTimeout(1200);
+  ok((await p.page.locator("[data-episode-went]").getAttribute("data-episode-went").catch(() => null)) === "4", "and Back from there too");
+  await p.page.goBack();
+  await p.page.waitForTimeout(900);
+  await door.click();
+  await p.page.waitForTimeout(700);
+  ok((await p.page.locator("[data-episode-went]").getAttribute("data-episode-went").catch(() => null)) === "5", "opened again it's the last one you've seen");
+  await p.close();
+}
+const seasonIn = (p) =>
+  p.page.evaluate(() => {
+    const s = document.querySelector("[data-our-season]");
+    return {
+      game: s.querySelector('[data-season-game][aria-pressed="true"]')?.textContent ?? null,
+      games: s.querySelectorAll("[data-season-game]").length,
+      what: s.querySelector("[data-added-up] h2")?.textContent ?? null,
+      said: s.querySelector("[data-added-up] svg")?.getAttribute("aria-label") ?? null,
+      ends: [...s.querySelectorAll("[data-added-up] .type-num")].map((b) => b.textContent),
+      won: [...s.querySelectorAll("[data-won]")].map((b) => b.getAttribute("aria-label")),
+      ways: [...s.querySelectorAll("[data-season-door], [data-season-open]")].map((b) => b.textContent),
+    };
+  });
+async function season() {
+  const p = await as("friends", "jordan");
+  await p.tab();
+  await seasonWalk(p, "season", true);
+  await p.close();
+}
+async function seasonover() {
+  const p = await as("over", "jordan");
+  await p.tab();
+  await seasonWalk(p, "season-over", false);
+  await p.close();
+}
+async function seasonWalk(p, name, on) {
+  // The table's own numbers, by game: each line has to end on them.
+  const table = await p.page.evaluate(() => [...document.querySelectorAll("[data-doing-row]")].map((r) => [...r.querySelectorAll("[data-doing-cell]")].map((c) => c.getAttribute("aria-label"))).flat());
+  await p.page.locator('[data-doing-door="season"]').click();
+  await p.page.waitForSelector("[data-our-season] [data-added-up]");
+  await p.page.waitForTimeout(700);
+  const n = (await seasonIn(p)).games;
+  for (let i = 0; i < n; i++) {
+    await p.page.locator("[data-season-game]").nth(i).click();
+    await p.page.waitForTimeout(300);
+    const s = await seasonIn(p);
+    say([`${s.game}: ${s.what} · ${s.ends.join(" / ")} · ${s.won.join("; ")}`]);
+    const cells = table.filter((c) => c.includes(`, ${s.game}: `)).map((c) => /([\d.]+)(?: (?:points|right|won|wins?))?$/.exec(c)?.[1]);
+    ok(s.what && s.ends.length === cells.length && [...s.ends].sort().join() === [...cells].sort().join(), `${s.game}: every line ends on the table's own number`, { ends: s.ends, cells });
+    await shot(p, `${name}-${i + 1}`);
+    ok(!(await cut(p)).length, `${s.game}: nothing cut`, (await cut(p)).join("; "));
+  }
+  const s = await seasonIn(p);
+  ok(s.ways.some((w) => /^Open /.test(w)) && s.ways.filter((w) => /, game by game$/.test(w)).length === 2, "its ways on: the game's page, and each friend", s.ways);
+  if (!on) return;
+  // An episode of it is How that episode went, and Back is the season.
+  await p.page.locator("[data-won]").nth(1).click();
+  await p.page.waitForSelector("[data-episode-went]");
+  await p.page.waitForTimeout(700);
+  ok((await p.page.locator("[data-episode-went]").getAttribute("data-episode-went")) === "2", "a tap on an episode is how it went");
+  await p.page.goBack();
+  await p.page.waitForTimeout(900);
+  ok(await p.page.locator("[data-our-season]").isVisible(), "and Back is the season");
+  await p.page.goBack();
+  await p.page.waitForTimeout(900);
+  await p.page.locator("[data-doing-row][data-you] [data-doing-open]").click();
+  await p.page.waitForTimeout(900);
+  ok(await p.page.locator("[data-our-season]").isVisible(), "your own line opens it too");
+}
 async function wide(couch) {
   for (const width of [320, 360, 412]) {
     const p = await as(couch, "jordan", width);
@@ -381,7 +494,7 @@ async function narrow() {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
+  const all = { alone: ["alone", alone], friend: ["alone", friend], narrow: ["alone", narrow], alone1: ["alone1", alone1], start: ["alone1", start], none: ["none", none], bots: ["bots", bots], friends: ["friends", friends], went: ["friends", went], season: ["friends", season], seasonover: ["over", seasonover], behind: ["friends", behind], watcher: ["friends", watcher], wide: ["friends", () => wide("friends")], one: ["one", one], wideone: ["one", () => wide("one")], over: ["over", over] };
   const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all);
   let kid = null, on = null;
   setTimeout(() => (console.log("out of time"), kid?.kill(), process.exit(1)), Number(arg("max-minutes", "12")) * 60000).unref();

@@ -17,7 +17,7 @@ import { lockTime } from "../../clock";
 import { joinable, JoinButton, JoinGameSheet } from "../../couch/join-game";
 import { WhatsOn, type OnLine } from "../../couch/us/whats-on";
 import { knownMark } from "../../couch/where";
-import { useCouchGames, useSeasonArchive, type DraftGame, type GameView, type JoinGame } from "../../data";
+import { useCouchGames, useSeasonArchive, type ArchivedGame, type DraftGame, type GameView, type JoinGame } from "../../data";
 import { later, type Wait } from "../../later";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -34,8 +34,10 @@ import { episodesOf, seasonOver, type ShowData } from "../use-show";
 import { ArchivePage } from "../finished";
 import { byWords, wonLine } from "../finished-words";
 import { askOf, resultOf, resultWords, startWords } from "../whats-on";
+import { EpisodePage } from "./episode";
 import { OurGame } from "./our-game";
 import { PairPage } from "./pair";
+import { SeasonPage } from "./season";
 import { FriendsAlone, Solo } from "./solo";
 import { OurTable } from "./table";
 
@@ -70,6 +72,8 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const done = usePushedPage("archive");
   const theirs = usePushedPage("theirs", ["who"]);
   const pair = usePushedPage("you-and", ["who"]);
+  const went = usePushedPage("went", ["n"]);
+  const season = usePushedPage("our-season");
   const more = usePushedPage("extras");
   const couchGames = useCouchGames(couchId, onCouch);
   const archive = useSeasonArchive(seasonId, couchId, null, !!seasonId);
@@ -122,7 +126,11 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
   const page0 = archive.data?.pages[0];
   // (One that ran longer is still up where it was, saying how it ended; an episode's own is here.)
   const up = new Set([...own, ...together].map((g) => g.leagueId));
-  const ended = seen === null ? [] : (page0?.games ?? []).filter((a) => a.ended === seen && !!a.you && !up.has(a.leagueId));
+  const endedWith = (n: number) => (archive.data?.pages.flatMap((p) => p.games) ?? []).filter((a) => a.ended === n && !!a.you && !up.has(a.leagueId));
+  const ended = seen === null ? [] : endedWith(seen);
+  /** The finished games come a page at a time, newest first: the next one, where an episode is further back than what's here. */
+  const older = archive.hasNextPage && !archive.isFetchingNextPage ? (archive.data?.pages.at(-1)?.next ?? null) : null;
+  const endedLine = (a: ArchivedGame): OnLine => ({ id: a.leagueId, name: quickName(a.name), says: a.wonTogether ?? wonLine(resultWords(a), byWords(a.wonBy)), href: paths.gamePage(seasonId, a.leagueId) });
   const counts = new Set(table.filter((g) => !g.over && g.through === seen).map((g) => g.leagueId));
   // (What the numbers down its right side are: the last episode's, or what everybody finished on.)
   const finals = new Set(together.filter((g) => g.over && counting(g)).map((g) => g.leagueId));
@@ -131,7 +139,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       .map((long) => ({ long, xs: lines.filter((l) => l.long === long) }))
       .filter((g) => g.xs.length)
       .map((g) => ({ key: g.long, label: label(g.long, g.xs), aside: seen !== null && g.xs.some((l) => counts.has(l.x.id)) ? epName(show.words, seen, "short") : g.xs.some((l) => finals.has(l.x.id)) ? "Final" : undefined, lines: g.xs.map((l) => l.x) })),
-    ...(ended.length ? [{ key: "ended", label: `Ended with ${epName(show.words, seen!, "short")}`, lines: ended.map((a): OnLine => ({ id: a.leagueId, name: quickName(a.name), says: a.wonTogether ?? wonLine(resultWords(a), byWords(a.wonBy)), href: paths.gamePage(seasonId, a.leagueId) })) }] : []),
+    ...(ended.length ? [{ key: "ended", label: `Ended with ${epName(show.words, seen!, "short")}`, lines: ended.map(endedLine) }] : []),
   ];
   const finished = (page0?.record?.games ?? []).filter((r) => !up.has(r.leagueId) && !ended.some((a) => a.leagueId === r.leagueId)).length;
 
@@ -156,6 +164,12 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       )}
     </p>
   );
+  // Everything two of us are in, finished ones too: an episode back, a game that's over since was still on.
+  const everyOne = [...mine, ...others.filter((g) => !g.stageOf && !g.archived && !mine.some((m) => m.leagueId === g.leagueId))];
+  const doors = [
+    ...(seen !== null && table.some((g) => g.plays.episodes.includes(seen)) ? [{ key: "went", label: `How ${epName(show.words, seen, "short")} went`, onOpen: () => went.showWith({ n: String(seen) }) }] : []),
+    { key: "season", label: "All season", onOpen: () => season.show() },
+  ];
   const alone = (own.length > 0 || friends.length > 0) && (
     <div className={`flex flex-col gap-3 ${table.length ? "mt-3" : "mt-4"}`}>
       {own.length > 0 && <Solo show={show} games={own.map((g) => ({ g, name: nameOf(g) }))} ep={seen} under={table.length > 0} />}
@@ -167,7 +181,7 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       <div className="-mx-4">{show.games.some((g) => g.yourRole) && <IfYouLike show={show} />}</div>
       {table.length ? (
         <>
-          <OurTable show={show} games={together} me={me} nameOf={nameOf} nameFor={nameFor} seenOf={seenOf} ep={seen} over={over} aside={aside} under={why} doors={[]} onPerson={(id) => pair.showWith({ who: id })} onGame={(g) => nav.push(hrefOf(g))} />
+          <OurTable show={show} games={together} me={me} nameOf={nameOf} nameFor={nameFor} seenOf={seenOf} ep={seen} over={over} aside={aside} under={why} doors={doors} onMe={() => season.show()} onPerson={(id) => pair.showWith({ who: id })} onGame={(g) => nav.push(hrefOf(g))} />
           {alone}
         </>
       ) : alone ? (
@@ -210,6 +224,8 @@ export function UsTab({ show, others, drafts, extras }: { show: ShowData; /** Th
       <PushedPage open={more.open} onClose={more.close} title={`With each ${show.words.episode.toLowerCase()}`} back="Games">
         <div className="px-4 pb-12 pt-2">{extras}</div>
       </PushedPage>
+      <SeasonPage open={season.open} onClose={season.close} show={show} games={everyOne} me={me} nameOf={nameOf} nameFor={nameFor} onPerson={(id) => pair.showWith({ who: id })} onEpisode={(n) => went.showWith({ n: String(n) })} />
+      <EpisodePage open={went.open} onClose={went.close} show={show} games={everyOne} alone={(n) => endedWith(n).map(endedLine)} older={older} onOlder={() => void archive.fetchNextPage()} me={me} ep={seen ?? 0} nameOf={nameOf} nameFor={nameFor} behind={behindOf} onPerson={(id) => pair.showWith({ who: id })} />
       <PairPage open={pair.open} onClose={pair.close} show={show} games={[...mine, ...others.filter((g) => !g.stageOf && !g.archived)]} me={me} ep={seen ?? 0} over={over} nameOf={nameOf} nameFor={nameFor} behind={behindOf} />
       <PushedPage open={theirs.open} onClose={theirs.close} title={friend ? `${nameFor(friend.userId, friend.name)}’s games` : "Games"} back="Games">
         {/* No places: a game at your friend's own pace, seen from further on, has them last in what they haven't watched. */}

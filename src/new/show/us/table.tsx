@@ -42,7 +42,7 @@ export const nightNum = (x: Night | null): number | null => {
 export const bestNight = (xs: (Night | null)[]): number | null => ((ns) => (new Set(ns).size > 1 ? Math.max(...ns) : null))(xs.map(nightNum).filter((n): n is number => n !== null));
 
 /** `games`: every one of the couch's here, yours and the ones you aren't in. `seenOf`: how far a friend who's behind you has got. */
-export function OurTable({ show, games, me, nameOf, nameFor, seenOf, ep, over, aside, under, doors, onPerson, onGame }: {
+export function OurTable({ show, games, me, nameOf, nameFor, seenOf, ep, over, aside, under, doors, onMe, onPerson, onGame }: {
   show: ShowData;
   games: GameView[];
   me: string;
@@ -55,6 +55,8 @@ export function OurTable({ show, games, me, nameOf, nameFor, seenOf, ep, over, a
   /** Said under the heading (why no move's asked for yet). */
   under?: ReactNode;
   doors: DoingDoor[];
+  /** Your own line: how your season's gone. */
+  onMe: () => void;
   onPerson: (id: string) => void;
   onGame: (g: GameView) => void;
 }) {
@@ -95,7 +97,7 @@ export function OurTable({ show, games, me, nameOf, nameFor, seenOf, ep, over, a
         you: p.you,
         line: p.you ? null : seenOf(p.id),
         cells: [...(one ? [nightCell(p, one)] : []), ...cols.map((g) => placeCell(p, g))],
-        onOpen: p.you ? undefined : () => onPerson(p.id),
+        onOpen: p.you ? onMe : () => onPerson(p.id),
       }))}
       foot={bots.length ? bots.join(" ") : undefined}
       doors={doors}
