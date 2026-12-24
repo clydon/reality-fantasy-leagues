@@ -16,8 +16,8 @@ import { useSlide } from "./slide";
 import { plainField } from "./stage";
 import { SportPoster } from "./team-picture";
 
-/** How wide the row is from its last show to its end, by how many are finished: that poster, the finished (one, or a pile of them) and Add. */
-const END = ["140px + 0.5rem", "210px + 1.75rem", "252px + 1.75rem"];
+/** How wide the row is from its last show to Add, by how many are finished: that poster and the finished (one, or a pile of them). */
+const BEFORE = ["70px + 0.5rem", "140px + 1.75rem", "182px + 1.75rem"];
 
 export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { row: Chan[]; /** Who's in one of them now, by show. */ here: Map<string, Person[]>; finished: Watch[]; i: number; go: (id: string, by: "tap" | "thumb") => void; /** The poster that's lit already: a second tap goes in. */ enter: () => void; onShelf: () => void; onThumb: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -48,10 +48,8 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
       onTouchEnd={slide.up}
       onTouchCancel={slide.up}
       onWheel={(e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && slide.wheel()}
-      // Room after its end for the last show to come to the left like any other, and no more.
-      style={{ paddingRight: `max(1rem, 100% - 1rem - (${END[Math.min(2, finished.length)]}))` }}
       // (The margin: one come to by keyboard is whole wherever the row then comes to rest.)
-      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain pb-3 pl-4 pt-3 [scrollbar-width:none] [&>*]:scroll-mr-12"
+      className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none] [&>*]:scroll-mr-12"
     >
       {row.map((c, k) => (
         <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
@@ -78,7 +76,8 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
         </button>
       )}
       {/* Always in sight, the posters going by behind it. */}
-      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press sticky -right-4 z-[2] -mr-4 ml-1 flex w-[58px] flex-none flex-col justify-start text-center">
+      {/* Room before it for the last show to come to the left like any other, and no more. */}
+      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} style={{ marginLeft: `max(0.25rem, 100% + 1rem - (${BEFORE[Math.min(2, finished.length)]}) - 58px)` }} className="nd-press sticky -right-4 z-[2] -mr-4 flex w-[58px] flex-none flex-col justify-start text-center">
         <span className="grid h-[98px] content-center justify-items-center gap-1 rounded-l-[4px] bg-[#2a303d] shadow-[-6px_0_16px_4px_rgba(6,8,12,.6)]">
           <Plus className="size-6" strokeWidth={2.5} aria-hidden />
           <span className="ch-tag font-bold leading-none">Add</span>
