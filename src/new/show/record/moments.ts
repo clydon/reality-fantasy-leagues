@@ -3,6 +3,7 @@
 // show's own parts in the order its rulebook runs them; and what each was worth in your game, from the lines the game itself scored.
 // Pure (tests/episode-moments.test.js).
 import { stagesOf } from "@/lib/game/score-stages";
+import { isReturn } from "@/lib/game/stints.js";
 import { TOLD_LATER_KEY } from "@/lib/game/told-later";
 import { plainStat } from "@/lib/stats/plain";
 import { shortFlags } from "@/lib/stats/words";
@@ -131,6 +132,8 @@ export const ended = (m: Pick<Moment, "kind" | "label">) => m.kind === "eliminat
 /** They reached the end without winning it: not someone sent home. */
 export const finalist = (m: Pick<Moment, "kind" | "label">) => m.kind === "elimination" && /final tribal|jury|runner|finalist/i.test(m.label);
 export const leaving = (m: Moment) => m.kind === "elimination" && !ended(m) && !finalist(m);
+/** Somebody back in the game that night (docs/PLAN-returns.md): news of the size of somebody leaving. */
+export const cameBack = (m: Pick<Moment, "kind" | "type">) => m.kind === "event" && isReturn(m.type);
 export const isVote = (sc: ScoreIt, m: Moment) => m.kind === "event" && eventOf(sc, m.type).entry?.type === "votes";
 export const isOutcome = (sc: ScoreIt, m: Moment) => m.kind === "event" && eventOf(sc, m.type).outcome;
 

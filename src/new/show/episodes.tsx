@@ -39,7 +39,7 @@ import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
 import { NoRecap } from "./coming";
-import { ExitTag } from "./exit-tag";
+import { BackTag, ExitTag } from "./exit-tag";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
@@ -442,19 +442,20 @@ type ReadOnlyLine = { name: string; from: number | null; to: number | null };
 function SeenRow({ e, who, ro, word, names }: { e: EpisodeRow; who?: Mark[]; ro: ReadOnlyLine | null; word?: string | null; names?: Record<number, GameLabel> | null }) {
   const page = usePushedPage(`ep${e.number}`);
   const out = e.out ?? [];
+  const back = e.back ?? [];
   const mine = mineIn(who);
   return (
     <button type="button" data-ep={e.number} onClick={page.show} className={`nd-press flex min-h-[68px] items-center gap-3 border-t border-border py-2 text-left ${mine ? LIFT : "w-full"}`}>
       <EpNum n={e.number} names={names} className={mine ? "" : "text-muted-foreground"} />
-      {out.length > 0 && (
+      {out.length + back.length > 0 && (
         <span className="flex flex-none">
-          {out.slice(0, 3).map((c, i) => (
-            <Face key={c.id} src={c.photo} name={c.name} out className={`size-10 rounded-[3px] ${mine ? "shadow-[0_0_0_2px_var(--secondary)]" : "shadow-[0_0_0_2px_var(--background)]"} ${i ? "-ml-3" : ""}`} />
+          {[...back.map((c) => ({ c, gone: false })), ...out.map((c) => ({ c, gone: true }))].slice(0, 3).map(({ c, gone }, i) => (
+            <Face key={`${c.id}-${gone}`} src={c.photo} name={c.name} out={gone} className={`size-10 rounded-[3px] ${mine ? "shadow-[0_0_0_2px_var(--secondary)]" : "shadow-[0_0_0_2px_var(--background)]"} ${i ? "-ml-3" : ""}`} />
           ))}
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <b className="block text-base font-semibold leading-snug">{out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
+        <b className="block text-base font-semibold leading-snug">{out.length || back.length ? [back.length ? `${back.map((c) => first(c.name)).join(" and ")} back` : null, out.length ? `${out.map((c) => first(c.name)).join(" and ")} out` : null].filter(Boolean).join(" · ") : word ? (e.title ?? epName({ episode: word, names }, e.number, "long")) : "No one out"}</b>
         <small className="mt-0.5 block truncate text-detail text-muted-foreground">
           {rowLine(e, ro)}
           {e.stage === "early" ? " · full scores to come" : ""}
@@ -586,6 +587,17 @@ function EpisodeBody({
         <p className="mb-3 rounded-[3px] bg-card px-3 py-2.5 text-sm text-muted-foreground">Early results: who went home is in. {finalWords ? `${finalWords}.` : "Weekly Lineup’s full scores come later."}</p>
       )}
       <div className="flex flex-col gap-2.5">
+        {(e.back ?? []).map((c) => (
+          <button key={`back-${c.id}`} type="button" data-ep-back={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
+            <Face src={c.photo} name={c.name} className="w-16 flex-none text-2xl" />
+            <BackTag />
+            <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
+              <b className="type-caption text-[19px]">{c.name}</b>
+              <small className="block text-detail text-plate-muted">{c.left === e.number ? "Left and came back the same night" : `Back in the game, out since Ep ${c.left}`}</small>
+            </span>
+            <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
+          </button>
+        ))}
         {out.map((c) => (
           <button key={c.id} type="button" data-door-cast={c.name} onClick={() => open({ kind: "cast", name: c.name })} className="nd-press flex min-h-[64px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate">
             <Face src={c.photo} name={c.name} out={c.knocked} className="w-16 flex-none text-2xl" />

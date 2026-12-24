@@ -40,7 +40,7 @@ import { stripState } from "../strip";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
 import { useArrival, useHeldOrder, useLanding } from "./landing";
-import { ended, eventOf, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment, type ResultsRecord } from "./moments";
+import { cameBack, ended, eventOf, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment, type ResultsRecord } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
 import { useFirstReads } from "./ahead";
@@ -280,7 +280,9 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
     // (With no game to weigh them, whoever did best before whoever came last: a race led with "Last in the Pit Stop" over its first.)
     const low = (m: Moment) => Number(/^(last|lost|late|failed|missed)\b/i.test(m.label));
     const rest = moments.filter((x) => !x.minor && x.kind === "event" && !won.includes(x)).sort((a, b) => size(b) - size(a) || low(a) - low(b) || a.units.length - b.units.length);
-    const lead = ends.length ? ends : won.length ? [] : rest.slice(0, 1);
+    // Somebody back in the game leads, but for the night somebody wins it all.
+    const back = moments.filter(cameBack);
+    const lead = ends.length || back.length ? (ends.some(ended) ? [...ends, ...back] : [...back, ...ends]) : won.length ? [] : rest.slice(0, 1);
     // What has no row of its own here: it's on somebody's face, or in the vote.
     const elsewhere = moments.filter((x) => x.kind === "event" && !won.includes(x) && !lead.includes(x));
     return { ends, won, moved, lead, elsewhere, all: [...elsewhere, ...moved, ...won, ...lead] };
@@ -337,7 +339,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
       <div className="flex flex-col gap-0.5">
         {lead.map((x, i) => (
           <WithTalk key={x.key} said={told.at.get(x.key)} unsay={unsay}>
-            <Plate mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : x.kind === "event" ? 128 : 196} big={!i && x.kind !== "event"} onOpen={() => open(x)} />
+            <Plate mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : x.kind === "event" && !cameBack(x) ? 128 : 196} big={!i && (x.kind !== "event" || cameBack(x))} onOpen={() => open(x)} />
           </WithTalk>
         ))}
         {nobody && <p data-nobody-left className="type-row flex min-h-[52px] items-center bg-card px-4 text-muted-foreground">Nobody left this episode</p>}

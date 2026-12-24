@@ -85,7 +85,7 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
   const [votes, turns] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f)]);
   return {
     mark,
-    people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, finish: c.finish ?? null })),
+    people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, ...(c.away ? { away: c.away.map((a): [number, number] => [a.out, a.back]) } : {}), finish: c.finish ?? null })),
     parts,
     did,
     left,

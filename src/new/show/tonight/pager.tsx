@@ -40,6 +40,12 @@ export function capsHeadline(e: EpisodeRow, lab: Lab): string {
   const won = outs.filter((c) => kind(c) === "won");
   if (won.length) return won.length === 1 ? `${short(won[0])} wins` : won.length === 2 ? `${short(won[0])} and ${short(won[1])} win` : `${won.length} winners`;
   const gone = mentionOrder(outs.filter((c) => kind(c) === "out"), e);
+  // Somebody back in the game is the rarer news, so it leads: "Ada back, Cal out" (docs/PLAN-returns.md).
+  const back = e.back ?? [];
+  if (back.length) {
+    const said = (list: { name: string }[], word: string) => (list.length > 2 ? `${list.length} ${word}` : `${list.map(short).join(" and ")} ${word}`);
+    return [said(back, "back"), gone.length ? said(gone, "out") : null].filter(Boolean).join(", ");
+  }
   if (gone.length === 1) return `${short(gone[0])} out`;
   if (gone.length === 2) return `${short(gone[0])} and ${short(gone[1])} out`;
   if (gone.length > 2) return `${gone.length} out`;
@@ -201,7 +207,23 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
         !e.summary && ask && <div className="mt-2.5">{ask(e.number)}</div>
       )}
       {/* Who left; nobody, only where the results say so (an episode with none yet says nothing) and people usually do (never Below Deck). */}
-      {(outs.length > 0 || (e.out && lab.leaves)) && (
+      {(e.back?.length ?? 0) > 0 && (
+        <ul data-card-back className={`mt-3 flex flex-col gap-2 border-t border-border pt-3 ${outs.length ? "-mb-1" : ""}`}>
+          {e.back!.map((c) => (
+            <li key={c.id}>
+              <button type="button" onClick={() => open(c.name)} className="nd-press flex min-h-11 w-full items-center gap-2.5 text-left">
+                <Photo c={c} size={40} />
+                <span className="min-w-0 flex-1">
+                  <b className="block type-row">{c.name}</b>
+                  <small className="block type-small text-muted-foreground">{c.left === e.number ? "Left and came back the same night" : `Out since Ep ${c.left}`}</small>
+                </span>
+                <Tag tone="good">Back</Tag>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(outs.length > 0 || (e.out && lab.leaves && !e.back?.length)) && (
       <div className="mt-3 border-t border-border pt-3">
         {outs.length > 8 ? (
           <>

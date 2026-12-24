@@ -43,7 +43,7 @@ export interface VoteNight {
 export interface EveryStat {
   /** The last episode you've seen. */
   mark: number;
-  people: { name: string; first: string; photo: string | null; out: number | null; finish: "won" | "final" | null }[];
+  people: { name: string; first: string; photo: string | null; out: number | null; /** Each time they were gone and back: the episode they left in, and the one they came back in. */ away?: [number, number][]; finish: "won" | "final" | null }[];
   parts: PartRead[];
   /** Who did what on which night, and how many: people by their place in `people`. */
   did: [ep: number, who: number, key: string, n: number][];
@@ -106,6 +106,8 @@ export interface Person {
   photo: string | null;
   /** The last episode they were in. */
   last: number;
+  /** Gone and back since: the nights between weren't theirs. */
+  away?: [number, number][];
   home: boolean;
   /** Drawn in grey: they've gone home and others are still in. Once the season's over everyone's in colour again. */
   grey: boolean;
@@ -170,10 +172,13 @@ function countOf(v: VoteNight, at: (i: number) => string): Map<string, number> {
   return out;
 }
 
+/** They were in the game for that night. */
+export const inFor = (p: Pick<Person, "last" | "away">, e: number) => e <= p.last && !(p.away ?? []).some(([out, back]) => e > out && e < back);
+
 /** `complete`: you've seen the season's last episode. */
 export function bookOf(read: EveryStat, complete: boolean): Book {
   const { mark } = read;
-  const people = read.people.map((c): Person => ({ name: c.name, first: c.first, photo: c.photo, last: c.out ?? mark, home: c.out !== null && !c.finish, grey: !complete && c.out !== null && !c.finish }));
+  const people = read.people.map((c): Person => ({ name: c.name, first: c.first, photo: c.photo, last: c.out ?? mark, ...(c.away ? { away: c.away } : {}), home: c.out !== null && !c.finish, grey: !complete && c.out !== null && !c.finish }));
   const at = (i: number) => people[i].name;
   const count = new Map<string, number>();
   const busiest = new Map<string, number>();
@@ -361,10 +366,10 @@ export const valueOf = (c: Cell) => (c.k === "num" || c.k === "yes" || c.k === "
 
 /** What someone's nights add up to: a sum, the most in one night, or (a share) how many were right. */
 export function totalOf(s: Stat, p: Person, eps: number[]): number {
-  const vs = eps.filter((e) => e <= p.last).map((e) => valueOf(s.cell(p.name, e)));
+  const vs = eps.filter((e) => inFor(p, e)).map((e) => valueOf(s.cell(p.name, e)));
   return s.most ? Math.max(0, ...vs) : sum(vs);
 }
-const triesOf = (s: Stat, p: Person, eps: number[]) => eps.filter((e) => e <= p.last && ["yes", "miss"].includes(s.cell(p.name, e).k)).length;
+const triesOf = (s: Stat, p: Person, eps: number[]) => eps.filter((e) => inFor(p, e) && ["yes", "miss"].includes(s.cell(p.name, e).k)).length;
 /** Fewer tries than this is luck: they're listed after everyone with more. */
 export const FEW = 3;
 
@@ -411,7 +416,7 @@ export const nightNumber = (v: number) => (Math.abs(v) < 1000 ? plain(v) : `${v 
 const epsWords = (xs: number[], ep: string) => (xs.length ? `${ep} ${listed(xs.map(String), 9)}` : "");
 /** Where a total came from, in words: "1 in Ep 5, 8 in Ep 8"; a yes or no by its nights, "Ep 2, 7 and 10". `ep`: the show's word. */
 export function nightsOf(s: Stat, p: Person, over: number[], ep = "Ep"): string {
-  const at = over.filter((e) => e <= p.last).map((e) => ({ e, c: s.cell(p.name, e) }));
+  const at = over.filter((e) => inFor(p, e)).map((e) => ({ e, c: s.cell(p.name, e) }));
   if (s.unit === "share") {
     const wrong = at.filter((x) => x.c.k === "miss").map((x) => x.e);
     return wrong.length ? `Wrong in ${epsWords(wrong, ep)}` : "Never wrong";
@@ -463,7 +468,7 @@ export function newsOf(book: Pick<Book, "parts" | "people" | "mark" | "favourite
 /** What a number of it is, in words: "votes", "vote", "times", "time". */
 export const unitOf = (s: Stat, v: number) => (s.noun ? s.noun[Math.abs(v) === 1 ? 0 : 1] : v === 1 ? "time" : "times");
 /** The nights this stat isn't in for. */
-export const missingOf = (s: Stat, people: Person[], over: number[]) => over.filter((e) => people.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown"));
+export const missingOf = (s: Stat, people: Person[], over: number[]) => over.filter((e) => people.some((p) => inFor(p, e) && s.cell(p.name, e).k === "unknown"));
 /** What else someone did on a night, by the stats' own names: never this one, how the vote's counts put it again, or how they left. */
 export function alsoOn(book: Book, s: Stat, name: string, ep: number): string[] {
   return book.parts

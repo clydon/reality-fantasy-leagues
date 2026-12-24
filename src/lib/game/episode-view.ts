@@ -449,7 +449,7 @@ export interface RevealGame {
   call?: string | null;
   /** `won`: the show's winner at the finale; `place`: where someone who went at the finale finished (BACKLOG 464). */
   /** `final`: reached the end without winning (a finalist, lib/game/exits.ts): their place, never Out. */
-  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won" | "final"; outEp?: number | null; place?: number | null; /** One from each: the group they fill. */ slot?: { word: string; colour: string | null } | null })[];
+  faces?: (RevealFace & { fate: "in" | "out" | "gone" | "won" | "final"; /** In, and back in the game this episode. */ back?: true; outEp?: number | null; place?: number | null; /** One from each: the group they fill. */ slot?: { word: string; colour: string | null } | null })[];
   /** Outlast: everyone else who lost someone in this episode, and who. */
   others?: { name: string; lost: RevealFace[] }[];
   /** A game of questions (lane 5, C39): your answers that episode, each with its mark (the sheet's, at your mark). */
@@ -878,17 +878,19 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
       .map((p) => ({ p, gone: after.castaways.filter((c) => c.ownerIds.includes(p.id) && exitNumber(after, c) === n && isKnockedOut(after, c)) }))
       .filter((x) => x.gone.length);
     const still = team.filter((c) => c.status !== "eliminated").length;
+    const backNow = (c: Castaway) => c.status !== "eliminated" && StateLogic.StintLogic.at(after).backIn(c, n);
+    const back = team.filter(backNow);
     if (!crowned) part = {
       ...base,
       // One of yours going home in the pools' and the bell's words (lane 7 part 2), never "You lost Ori" beside head to head's "lost to".
-      title: lost.length ? `${names(lost.map((c) => calledOf(c)))} went home` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
+      title: lost.length ? `${names(lost.map((c) => calledOf(c)))} went home` : back.length ? `${names(back.map((c) => calledOf(c)))} came back` : still === team.length ? `All ${team.length} still in` : `${still} of ${team.length} still in`,
       line: others.length ? others.map((x) => `${first(x.p.name)}'s ${names(x.gone.map((c) => calledOf(c)))} went home`).join(" · ") : "Nobody else lost anyone",
       // Who went tonight first (the news), then who's still in, then who went before, the latest first.
       faces: team
         .map((c) => {
           const at = exitNumber(after, c);
           const fate = c.status !== "eliminated" || at === null || at > n ? ("in" as const) : at === n ? ("out" as const) : ("gone" as const);
-          return { ...faceIn(after, c, n), fate, outEp: fate === "in" ? null : at, ...slotOf(c) };
+          return { ...faceIn(after, c, n), fate, ...(backNow(c) ? { back: true as const } : {}), outEp: fate === "in" ? null : at, ...slotOf(c) };
         })
         .sort((a, b) => ["out", "in", "gone"].indexOf(a.fate) - ["out", "in", "gone"].indexOf(b.fate) || (b.outEp ?? 0) - (a.outEp ?? 0)),
       others: others.map((x) => ({ name: x.p.name, lost: x.gone.map((c) => faceIn(after, c, n)) })),

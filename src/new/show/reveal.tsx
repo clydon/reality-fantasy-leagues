@@ -661,12 +661,14 @@ function Beats({
         { key: "open", node: opener },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
-        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
+        ...(r.summary && !r.out.length && !r.back?.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
         ...(r.happened.length ? [{ key: "happened", node: <Challenges r={r} /> }] : []),
+        // Somebody back in the game (docs/PLAN-returns.md): the night's own news, before who went home.
+        ...(r.back?.length ? [{ key: "back", node: <BackCards r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
         // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
-        ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
-        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
+        ...(r.out.length || (!league && !r.back?.length && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
+        ...(r.summary && (r.out.length || r.back?.length) ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
       ]
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
@@ -1313,6 +1315,33 @@ function Challenges({ r }: { r: SeasonReveal }) {
   );
 }
 
+/** Whoever came back into the game that night: their plate in colour, as who went home has theirs, and how long they were gone. */
+function BackCards({ r }: { r: SeasonReveal }) {
+  const back = r.back!;
+  const two = back.length > 1;
+  return (
+    <div>
+      <h2 className="type-caption mb-3 text-headline italic leading-[.95]">Back in the game</h2>
+      <div className={two ? "grid grid-cols-2 gap-2.5" : ""}>
+        {back.map((c) => (
+          <div key={c.id} data-back={c.name} className="nd-vote overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
+            <div className="relative">
+              <Face src={c.photo} name={c.name} className={`w-full ${two ? "aspect-[3/4] text-[48px]" : "aspect-square max-h-[44dvh] text-[80px]"}`} />
+              <FateTag tone="good" big>Back</FateTag>
+            </div>
+            <div className="relative px-3 pb-3 pr-9 pt-2">
+              <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
+              <small className="mt-1 block text-sm text-plate-muted">{c.left === r.episode ? "Left and came back tonight" : `Out since Episode ${c.left}`}</small>
+              {c.mine && <small data-back-mine className="mt-1 block text-sm font-semibold">Still on your team</small>}
+              <Wedge colour={c.tribe?.colour} wide />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function VoteCards({ r }: { r: SeasonReveal }) {
   if (!r.out.length) {
     return (
@@ -1679,7 +1708,7 @@ function TeamBeat({ g }: { g: FacedGame }) {
             i={i}
             dense={faces.length > 8}
             fate={f.fate === "final" ? "in" : f.fate}
-            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : undefined}
+            tag={f.fate === "won" ? "Won" : f.place != null ? ordinal(f.place) : f.fate === "out" ? "Out" : f.fate === "gone" && f.outEp ? `Ep ${f.outEp}` : f.back ? "Back" : undefined}
           />
         ))}
       </div>

@@ -74,6 +74,8 @@ const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<s
     knocked: c.out != null && !c.finish,
     out: c.out,
     place: c.out != null ? (c.place ?? all.length - gone.indexOf(c)) : null,
+    ...(c.away ? { away: c.away } : {}),
+    ...(c.waits ? { waits: c.waits } : {}),
     points: null,
   }));
 };

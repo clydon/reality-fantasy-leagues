@@ -24,6 +24,8 @@ import { RecapsCard } from "./recaps";
 import { teamOf } from "./record/still-in";
 import { ScoringLink } from "./scoring";
 import { finishWord, goneHome } from "./finish";
+import { backIn } from "@/lib/game/away";
+import { FateTag } from "../ui/plate-parts";
 import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
 import { keepView, useCastView, type CastView } from "./every/pieces";
@@ -363,7 +365,10 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
       : [["Still in", inNow, null]];
   // Who reached the end keeps their colour in a group of their own, the winner first (BACKLOG 96); then everyone who went home.
   groups.push(["Finalists", people.filter((c) => c.out !== null && c.finish).sort((p, q) => Number(q.finish === "won") - Number(p.finish === "won") || p.first.localeCompare(q.first)), null]);
-  groups.push(["Out", people.filter(goneHome).sort((p, q) => q.out! - p.out!), null]);
+  // Where the show keeps whoever's left until they're back or out for good (docs/PLAN-returns.md), under its own name for it; then the rest.
+  const wait = people.find((c) => c.waits)?.waits;
+  if (wait) groups.push([wait, people.filter((c) => c.waits).sort((p, q) => q.out! - p.out!), null]);
+  groups.push(["Out", people.filter((c) => goneHome(c) && !c.waits).sort((p, q) => q.out! - p.out!), null]);
   return (
     <div data-face-wall>
       {(worth || had > 0) && (
@@ -397,11 +402,13 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                 const out = goneHome(c);
                 const n = worth ? (worth.by.get(c.name) ?? 0) : null;
                 const what = mainValue(c.props, d.properties) ?? c.position ?? null;
+                const back = !out && backIn(c, d.through);
                 const body = (
                   <>
                     <span className="relative mb-1 block overflow-hidden rounded-[3px]">
                       <Face src={c.photo} name={c.first} out={out} className={`aspect-[4/5] w-full ${out ? "opacity-60" : ""}`} />
                       {mine(c) && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" />}
+                      {back && <FateTag tone="good">Back</FateTag>}
                     </span>
                     <b className={`type-caption block text-body-small leading-tight ${out ? "text-muted-foreground" : ""}`}>
                       <FitName px={14}>{c.first}</FitName>
@@ -424,7 +431,7 @@ export function FaceWall({ d, people, onTap, picking, bare, worth, team }: { d: 
                     key={c.name}
                     type="button"
                     data-cast={c.first}
-                    aria-label={`${c.name}${mine(c) ? ", yours" : ""}${out ? `, out in episode ${c.out}` : ""}${n != null ? `, ${plain(n)} ${Math.abs(n) === 1 ? "point" : "points"}` : ""}`}
+                    aria-label={`${c.name}${mine(c) ? ", yours" : ""}${out ? `, out in episode ${c.out}` : back ? ", back in the game" : ""}${n != null ? `, ${plain(n)} ${Math.abs(n) === 1 ? "point" : "points"}` : ""}`}
                     onClick={() => onTap(c)}
                     className={`nd-press min-w-0 self-start text-left ${picking === c.name ? "rounded-[3px] outline-2 outline-offset-2 outline-foreground" : ""}`}
                   >

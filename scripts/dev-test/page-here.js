@@ -1,0 +1,209 @@
+// Dev-only: the app's own pages from this checkout's source, with no build and no `next dev`: a page drawn in seconds, in a folder whose node_modules is a
+// link to another's (where Next mustn't run), on a machine too short of memory for either. The browser's side is bundled once by esbuild, on the React the
+// app runs on; every /api it asks is this checkout's own route, run in this process (in-process.js), on a local database.
+//
+//   node scripts/dev-test/page-here.js --db=rfl_score_walk --port=3158 [--clock=<fake-clock's file>] [--espn=<espn-kept's folder>]
+//        [--root=<another checkout, for what it was before>]
+//   then http://127.0.0.1:3158/league/football/nfl/games, signed in as anywhere (browser.js, BASE=http://127.0.0.1:3158)
+//
+// Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
+// with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
+//
+// Which pages: ROUTES below, a line each: the league's tabs, a matchup, a game's own page, and a show's (its tabs, a stat, a draft, Scoring). Any other address says which it was, so a tap that leaves can be
+// checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
+// reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+
+const args = process.argv.slice(2);
+const arg = (k, d = "") => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
+/** Whose source: this checkout's, or another one's on this machine (`--root=`), for a before beside an after. What it's built with is always from here. */
+const HERE = path.join(__dirname, "..", "..");
+const ROOT = arg("root") ? path.resolve(arg("root")) : HERE;
+if (ROOT !== HERE) process.env.IN_PROCESS_ROOT = ROOT;
+
+/** Next's own modules, as a page in the browser meets them: the address is the browser's, and pushState with nothing of Next's in it is heard, as Next hears
+ *  it (the router takes a state with __NA for its own, so a replaceState(window.history.state) changes the address and tells nobody). */
+const NEXT = {
+  "next/navigation": `
+    import { useSyncExternalStore, useMemo } from "react";
+    const heard = new Set();
+    let at = location.pathname + location.search;
+    const tell = () => { const now = location.pathname + location.search; if (now !== at) { at = now; heard.forEach((f) => f()); } };
+    const [push, replace] = [history.pushState.bind(history), history.replaceState.bind(history)];
+    if (!history.state?.__NA) replace({ ...history.state, __NA: true }, "", location.href);
+    history.pushState = (s, t, u) => { if (s?.__NA) return push(s, t, u); push({ ...s, __NA: true }, t, u); tell(); };
+    history.replaceState = (s, t, u) => { if (s?.__NA) return replace(s, t, u); replace({ ...s, __NA: true }, t, u); tell(); };
+    addEventListener("popstate", tell);
+    const go = (how) => (href, o) => { const u = new URL(href, location.href); if (u.origin !== location.origin) return location.assign(u); how({ __NA: true }, "", u); const was = at.split("?")[0]; tell(); if (o?.scroll !== false && was !== u.pathname) requestAnimationFrame(() => scrollTo(0, 0)); };
+    const router = { push: go(push), replace: go(replace), back: () => history.back(), forward: () => history.forward(), refresh: () => {}, prefetch: () => {} };
+    const use = (pick) => useSyncExternalStore((f) => (heard.add(f), () => heard.delete(f)), pick, pick);
+    export const useRouter = () => router;
+    export const usePathname = () => use(() => at.split("?")[0]);
+    export const useSearchParams = () => { const q = use(() => at.split("?")[1] ?? ""); return useMemo(() => new URLSearchParams(q), [q]); };
+    export const useParams = () => ({});
+    export const useSelectedLayoutSegment = () => null;
+    export const redirect = (href) => router.replace(href);
+    export const notFound = () => { throw new Error("not found"); };`,
+  "next/link": `
+    import { useRouter } from "next/navigation";
+    export default function Link({ href, replace, prefetch, scroll, onClick, ...p }) {
+      const r = useRouter();
+      return <a href={href} {...p} onClick={(e) => { onClick?.(e); if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || p.target) return; e.preventDefault(); r[replace ? "replace" : "push"](href, { scroll }); }} />;
+    }`,
+  "next/dynamic": `
+    import { lazy, Suspense } from "react";
+    export default function dynamic(load, o) { const C = lazy(async () => { const m = await load(); return { default: m.default ?? m }; }); const L = o?.loading; return (p) => <Suspense fallback={L ? <L /> : null}><C {...p} /></Suspense>; }`,
+  "next/image": `export default ({ src, fill, priority, unoptimized, quality, ...p }) => <img src={typeof src === "string" ? src : src?.src} {...p} />;`,
+};
+
+const ENTRY = `
+  import { createRoot } from "react-dom/client";
+  import { Suspense } from "react";
+  import { usePathname } from "next/navigation";
+  import { QueryProvider } from "@/new/app/query-provider";
+  import { MotionProvider } from "@/new/ui/motion";
+  import { NewShell } from "@/new/shell";
+  import { SessionProvider } from "@/new/session";
+  import { CouchSheets } from "@/new/couch/couch-sheets";
+  import { StartGameSheets } from "@/new/couch/start-game";
+  import { SportsSheets } from "@/new/sports/sheets";
+  import { SportLivePage } from "@/new/sports/live-view";
+  import { WatchingSheets } from "@/new/watching/sheets";
+  import { ShowOptionsHost } from "@/new/settings/show-options";
+  import { QuestionSheets } from "@/new/show/questions";
+  import { LeagueFrame, LeagueTabScreen } from "@/new/screens/league-page";
+  import { MatchupScreen } from "@/new/sports/matchup/screen";
+  import { GamePageScreen } from "@/new/show/game-page";
+  import { SpaceFrame, TabScreen } from "@/new/screens/show-space";
+  import { DraftScreen } from "@/new/show/draft";
+  import { ScoringScreen } from "@/new/show/scoring";
+  import { PlanSheets } from "@/new/couch/watch-plans";
+  import { BingoSheets } from "@/new/show/bingo";
+  import { CallSheets } from "@/new/show/calls";
+  import { PollSheets } from "@/new/show/polls";
+  import { EpisodeGifSheets } from "@/new/show/react";
+  import { TriviaSheets } from "@/new/show/trivia";
+  const league = (m) => decodeURIComponent(m[1] + "/" + m[2]);
+  const ROUTES = [
+    [/^\\/league\\/([^/]+)\\/([^/]+)\\/(schedule|games|players|chat)$/, (m) => <LeagueFrame key={league(m)} league={league(m)}><LeagueTabScreen league={league(m)} tab={m[3]} /></LeagueFrame>],
+    [/^\\/league\\/([^/]+)\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <MatchupScreen key={m[0]} league={league(m)} event={decodeURIComponent(m[3])} />],
+    [/^\\/show\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <GamePageScreen key={m[0]} seasonId={m[1]} leagueId={m[2]} />],
+    [/^\\/show\\/([^/]+)\\/draft$/, (m) => <DraftScreen key={m[0]} seasonId={m[1]} kind="snake" />],
+    [/^\\/show\\/([^/]+)\\/scoring$/, (m) => <ScoringScreen key={m[0]} seasonId={m[1]} />],
+    [/^\\/show\\/([^/]+)\\/(tonight|episodes|games|cast|chat)(\\/.+)?$/, (m) => <SpaceFrame key={m[1]} seasonId={m[1]}>{m[3] ? null : <TabScreen key={m[2]} seasonId={m[1]} tab={m[2]} />}</SpaceFrame>],
+  ];
+  function Page() {
+    const at = usePathname();
+    const hit = ROUTES.map(([re, draw]) => [re.exec(at), draw]).find(([m]) => m);
+    return hit ? hit[1](hit[0]) : <p data-elsewhere={at} style={{ padding: 24 }}>{at}</p>;
+  }
+  createRoot(document.getElementById("root")).render(
+    <QueryProvider><MotionProvider><NewShell>
+      <SessionProvider me={globalThis.__ME}>
+        <Suspense fallback={null}><Page /></Suspense>
+        <CouchSheets /><WatchingSheets /><ShowOptionsHost /><SportsSheets />
+        <Suspense fallback={null}><SportLivePage /></Suspense>
+        <StartGameSheets /><QuestionSheets /><PlanSheets /><EpisodeGifSheets /><CallSheets /><PollSheets /><BingoSheets /><TriviaSheets />
+      </SessionProvider>
+    </NewShell></MotionProvider></QueryProvider>
+  );`;
+
+/** The page's script and styles, from the source as it stands. */
+async function build() {
+  const esbuild = require("esbuild");
+  const next = {
+    name: "next",
+    setup(b) {
+      b.onResolve({ filter: /^next\/(navigation|link|dynamic|image)$/ }, (a) => ({ path: a.path, namespace: "next" }));
+      b.onLoad({ filter: /.*/, namespace: "next" }, (a) => ({ contents: NEXT[a.path], loader: "jsx", resolveDir: ROOT }));
+      // The React the app runs on is Next's own (view transitions are in it).
+      const own = { react: "react", "react/jsx-runtime": "react/jsx-runtime", "react/jsx-dev-runtime": "react/jsx-dev-runtime", "react-dom": "react-dom", "react-dom/client": "react-dom/client", scheduler: "scheduler" };
+      b.onResolve({ filter: /^(react|react-dom|scheduler)(\/.*)?$/ }, (a) => (own[a.path] ? { path: require.resolve(`next/dist/compiled/${own[a.path]}`, { paths: [HERE] }) } : null));
+      b.onResolve({ filter: /\.css$/ }, (a) => ({ path: a.path, namespace: "nocss" }));
+      b.onLoad({ filter: /.*/, namespace: "nocss" }, () => ({ contents: "" }));
+    },
+  };
+  const js = esbuild.build({
+    stdin: { contents: ENTRY, loader: "tsx", resolveDir: ROOT }, bundle: true, write: false, format: "iife", jsx: "automatic", platform: "browser", logLevel: "error",
+    alias: { "@": path.join(ROOT, "src"), "@db": path.join(ROOT, "db") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}", global: "globalThis" }, loader: { ".js": "jsx" }, plugins: [next],
+  });
+  // The app's styles in one go, each sheet a page brings with it included.
+  const read = (f) => fs.readFileSync(f, "utf8").replace(/^@import "(\..*\.css)";\s*$/gm, (_, f2) => read(path.join(path.dirname(f), f2)));
+  const from = path.join(ROOT, "src", "app", "globals.css");
+  const css = require("postcss")([require("@tailwindcss/postcss")()]).process(`${read(from)}\n${read(path.join(ROOT, "src", "app", "(new)", "new.css"))}\n${read(path.join(ROOT, "src", "new", "hub", "channels", "channels.css"))}`, { from, to: path.join(ROOT, "page-here.css") });
+  return { js: (await js).outputFiles[0].text, css: (await css).css };
+}
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2" };
+/** The app's font, as next/font has it: from Google the first time, kept beside the build after. */
+const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=block">`;
+
+/** Up, on a port of this machine: { url, app, asked, close }. `asked`: every /api answered since, as [method, address, status, ms]. */
+async function serve({ port = 3158, db } = {}) {
+  const url = process.env.AUTH_DATABASE_URL || (() => (require("dotenv").config({ path: path.join(HERE, ".env.local"), quiet: true }), process.env.AUTH_DATABASE_URL))();
+  if (db) process.env.AUTH_DATABASE_URL = url.replace(/\/[^/?]+(\?|$)/, `/${db}$1`);
+  process.env.BETTER_AUTH_URL = `http://127.0.0.1:${port}`;
+  process.chdir(HERE);
+  const [made, app] = [await build(), require("./in-process").app({ whole: true })];
+  const asked = [];
+  const { auth } = app.load("src/lib/auth.ts");
+  const { readOwnFace } = app.load("src/lib/server/own-face.ts");
+  /** Who's asking, as the signed-in layout tells the page ((new)/(in)/layout.tsx). */
+  const meOf = async (headers) => {
+    const s = await auth.api.getSession({ headers: new Headers({ cookie: headers.cookie ?? "" }) });
+    if (!s) return null;
+    const face = await readOwnFace(s.user.id);
+    return { id: s.user.id, name: s.user.name || s.user.username || "", isSuperAdmin: s.user.role === "admin", viewingAs: null, impersonating: false, impersonatingUntil: null, face, hub: face?.hub ?? null };
+  };
+  const server = http.createServer(async (q, r) => {
+    const at = new URL(q.url, `http://127.0.0.1:${port}`);
+    try {
+      if (at.pathname.startsWith("/api/")) {
+        const from = performance.now();
+        const body = await new Promise((ok) => ((parts) => (q.on("data", (d) => parts.push(d)), q.on("end", () => ok(Buffer.concat(parts)))))([]));
+        const res = await app.answer(q.method, at, { headers: q.headers, body: body.length ? body : undefined });
+        const bytes = Buffer.from(await res.arrayBuffer());
+        asked.push([q.method, at.pathname + at.search, res.status, Math.round(performance.now() - from)]);
+        const headers = Object.fromEntries(res.headers);
+        const cookies = res.headers.getSetCookie();
+        r.writeHead(res.status, { ...headers, ...(cookies.length ? { "set-cookie": cookies } : {}) });
+        return r.end(bytes);
+      }
+      if (at.pathname === "/page.js" || at.pathname === "/page.css") return r.writeHead(200, { "content-type": TYPES[path.extname(at.pathname)] }).end(at.pathname === "/page.js" ? made.js : made.css);
+      const pub = path.join(ROOT, "public", decodeURIComponent(at.pathname));
+      if (path.extname(pub) && pub.startsWith(path.join(ROOT, "public"))) {
+        if (!fs.existsSync(pub)) return r.writeHead(404).end();
+        r.writeHead(200, { "content-type": TYPES[path.extname(pub)] ?? "application/octet-stream" });
+        return void fs.createReadStream(pub).pipe(r);
+      }
+      const me = await meOf(q.headers);
+      r.writeHead(200, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+      r.end(`<!doctype html><html lang="en" class="dark h-full antialiased"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Here</title>${FONTS}<link rel="stylesheet" href="/page.css"><style>:root{--font-archivo:"Archivo"}</style></head><body class="min-h-full flex flex-col bg-background"><div id="root">${me ? "" : "<p data-signed-out>Signed out</p>"}</div><script>globalThis.__ME=${JSON.stringify(me).replace(/</g, "\\u003c")}</script>${me ? '<script src="/page.js"></script>' : ""}</body></html>`);
+    } catch (e) {
+      console.error(`${q.method} ${at.pathname}: ${e.stack ?? e}`);
+      if (!r.headersSent) r.writeHead(500, { "content-type": "application/json" });
+      r.end(JSON.stringify({ error: String(e.message ?? e) }));
+    }
+  });
+  await new Promise((ok, no) => server.once("error", no).listen(port, "127.0.0.1", ok));
+  return { url: `http://127.0.0.1:${port}`, app, asked, close: async () => (server.closeAllConnections(), await new Promise((ok) => server.close(ok)), await app.close()) };
+}
+module.exports = { serve, build };
+
+if (require.main === module) {
+  // The clock and ESPN's kept answers have to be there before anything else is: started again with them, once.
+  const early = [arg("clock") && "fake-clock.cjs", arg("espn") && "espn-kept.cjs"].filter(Boolean);
+  if (early.length && !process.env.PAGE_HERE) {
+    const env = { ...process.env, PAGE_HERE: "1", ...(arg("clock") ? { GYS_CLOCK_FILE: path.resolve(arg("clock")) } : {}), ...(arg("espn") ? { GYS_ESPN_KEPT: path.resolve(arg("espn")), GYS_ESPN_ONLY: process.env.GYS_ESPN_ONLY ?? "1" } : {}) };
+    const kid = require("child_process").spawn(process.execPath, [...early.flatMap((f) => ["--require", arg(f === "espn-kept.cjs" ? "espn-kept" : "fake-clock", path.join(__dirname, f))]), __filename, ...args], { stdio: "inherit", env });
+    kid.on("exit", (code) => process.exit(code ?? 1));
+    for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => kid.kill(s));
+  } else
+    serve({ port: Number(arg("port", "3158")), db: arg("db") || undefined }).then(
+      (s) => console.log(`up: ${s.url}`),
+      (e) => (console.error(e), process.exit(1))
+    );
+}
