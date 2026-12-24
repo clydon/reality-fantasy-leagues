@@ -222,7 +222,7 @@ const commands = {
     const told = fs.existsSync(gapsAt) ? json(gapsAt) : null;
     for (const w of told?.episodes ?? []) {
       const e = f.episodes.find((x) => x.n === w.number);
-      if (e && w.summary) e.recap = { headline: w.headline || null, summary: w.summary };
+      if (e && w.summary) e.recap = { headline: w.headline && w.headline.length <= 45 ? w.headline : null, summary: w.summary };
     }
     save(key, f);
     if (!told) {

@@ -1,0 +1,115 @@
+// A back season of Survivor put together by program (src/lib/game/sources/survivor-season.js; docs/PLAN-back-seasons.md), on a season that never
+// happened: eight people, two tribes, a two-hour night the listing has as two episodes, a clip show, a merge, a final two and a reunion.
+/* eslint-disable @typescript-eslint/no-require-imports */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const S = require("../src/lib/game/sources/survivor-season.js");
+const { blocks, aliases } = require("../src/lib/game/formats/blocks/survivor.blocks.js");
+const { compileRulebook } = require("../src/lib/game/formats/rulebook-compile.js");
+const { blocksProblems } = require("../src/lib/game/formats/rulebook-schema.js");
+const Formats = require("../src/lib/game/formats/index.js");
+
+const VS = { version: "US", version_season: "US60", season: 60 };
+const NAMES = ["Ann Moat", "Ben Tower", "Cal Keep", "Dee Gate", "Eli Hall", "Fay Spire", "Gus Weir", "Hal Ford"];
+const id = (i) => `US9${i}`;
+// Who left at which of the dataset's episodes: Hal then Gus in one night (1), Fay (2), a clip show (3), Eli (4, merged), then the finale (5).
+const OUT = { 7: [1, "1st voted out"], 6: [1, "2nd voted out"], 5: [2, "3rd voted out"], 4: [4, "4th voted out"], 3: [5, "5th voted out"], 2: [5, "6th voted out"], 1: [5, "Runner-up"], 0: [5, "Sole Survivor"] };
+const castaways = NAMES.map((full_name, i) => ({ ...VS, full_name, castaway_id: id(i), castaway: i === 1 ? "Tower" : full_name.split(" ")[0], age: 30 + i, city: "Moatville", state: "Ohio", episode: OUT[i][0], result: OUT[i][1], original_tribe: i % 2 ? "Red" : "Blue", jury: i === 2 || i === 3 || i === 4, finalist: i < 2, winner: i === 0 }));
+const inAt = (sog) => NAMES.map((_, i) => i).filter((i) => i < 8 - (sog - 1));
+const epOf = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 5, 6: 5 };
+const boot_mapping = Object.entries(epOf).flatMap(([sog, episode]) => inAt(Number(sog)).map((i) => ({ ...VS, episode, sog_id: Number(sog), castaway_id: id(i), tribe: Number(sog) >= 4 ? "Gold" : i % 2 ? "Red" : "Blue", tribe_status: Number(sog) >= 4 ? "Merged" : "Original", game_status: "In the game" })));
+const vote = (sog, by, on, more = {}) => ({ ...VS, episode: epOf[sog], sog_id: sog, vote_order: 1, castaway_id: id(by), castaway: NAMES[by].split(" ")[0], ...(on == null ? {} : { vote_id: id(on), vote: NAMES[on].split(" ")[0] }), voted_out_id: id(8 - sog), ...more });
+const vote_history = [vote(1, 1, 7), vote(1, 3, 7), vote(1, 5, 7), vote(1, 7, 1), vote(2, 0, 6), vote(2, 2, 6), vote(2, 4, 6), vote(2, 6, 0), vote(3, 1, 5), vote(3, 3, 5), vote(3, 5, 1), vote(4, 0, 4), vote(4, 1, 4), vote(4, 2, 4), vote(4, 3, 4), vote(4, 4, 0)];
+const won = (episode, i, more) => ({ ...VS, episode, sog_id: 1, challenge_id: episode, castaway_id: id(i), challenge_type: "Immunity", outcome_type: "Individual", result: "Lost", ...more });
+const TABLES = {
+  castaways,
+  castaway_details: NAMES.map((n, i) => ({ castaway_id: id(i), full_name: n, gender: i % 2 ? "Male" : "Female", occupation: "Baker" })),
+  boot_mapping,
+  vote_history,
+  challenge_results: [0, 1, 2, 3, 4].map((i) => won(4, i, i === 2 ? { result: "Won", won_individual_immunity: 1, order_of_finish: 1 } : { order_of_finish: 2 })),
+  advantage_movement: [
+    { ...VS, episode: 2, advantage_id: 1, sequence_id: 1, castaway_id: id(3), event: "Found" },
+    { ...VS, episode: 4, advantage_id: 1, sequence_id: 2, castaway_id: id(2), event: "Received" },
+    { ...VS, episode: 4, advantage_id: 1, sequence_id: 3, castaway_id: id(2), event: "Played", success: "Not needed" },
+  ],
+  advantage_details: [{ ...VS, advantage_id: 1, advantage_type: "Hidden Immunity Idol" }],
+  journeys: [],
+  jury_votes: [2, 3, 4].flatMap((j) => [0, 1].map((f) => ({ ...VS, castaway_id: id(j), finalist_id: id(f), vote: f === 0 ? 1 : 0 }))),
+  episodes: [["2001-01-01", "Ep 1"], ["2001-01-08", "Ep 2"], ["2001-01-15", "Recap"], ["2001-01-22", "Ep 4"], ["2001-01-29", "Finale"], ["2001-01-29", "Reunion"]].map(([episode_date, episode_label], i) => ({ ...VS, episode: i + 1, episode_date, episode_label })),
+};
+const LISTING = [["2001-01-01", "One"], ["2001-01-01", "Two"], ["2001-01-08", "Three"], ["2001-01-15", "So Far"], ["2001-01-22", "Four"], ["2001-01-29", "The End"], ["2001-01-29", "The Talk"]].map(([airdate, name], i) => ({ number: i + 1, type: "regular", airdate, name, runtime: 60 }));
+const s = S.seasonOf(TABLES, 60, LISTING);
+const format = Formats.formatFor("survivor");
+const ctx = { checklist: format.data.research.checklist, episodeFields: format.data.research.episodeFields, exitMethods: format.data.exitMethods };
+
+test("the listing's episodes beside the dataset's: a night split in two, a clip show, a reunion", () => {
+  assert.deepEqual(s.nights.map((x) => [x.n, x.kind, x.was]), [[1, "played", [1]], [2, "played", [1]], [3, "played", [2]], [4, "recap", [3]], [5, "played", [4]], [6, "played", [5]], [7, "reunion", [6]]]);
+  // Two went home on the first night, one in each hour.
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => s.tables.castaways.filter((c) => c.episode === n).length), [1, 1, 1, 0, 1, 4]);
+  assert.deepEqual([1, 2, 3, 5, 6].map((n) => S.stillIn(s, n).length), [8, 7, 6, 5, 4]);
+});
+
+test("who was in it: in order of name, by what the show calls them where it isn't their first name", () => {
+  const cast = S.castOf(s);
+  assert.deepEqual(cast.map((c) => c.name), NAMES);
+  assert.deepEqual(cast.filter((c) => c.goesBy).map((c) => [c.name, c.goesBy]), [["Ben Tower", "Tower"]]);
+  assert.deepEqual([cast[0].startingGroup, cast[0].properties.gender, cast[0].bio.occupation, cast[0].bio.hometown], ["Blue", "Woman", "Baker", "Moatville, Ohio"]);
+});
+
+test("a season's own rules: what it had, and nothing it didn't", () => {
+  const h = S.shapeOf(s);
+  assert.deepEqual([h.cast, h.tribes, h.merge, h.jury, h.finalists, h.idols, h.advantages, h.journeys, h.exile, h.fire, h.comesBack], [8, 2, { episode: 5, left: 5 }, { episode: 5, size: 3 }, 2, true, false, false, false, false, 0]);
+  const own = S.rulesFor({ ...h, shotInTheDark: false }, blocks);
+  assert.deepEqual(blocksProblems(own), []);
+  const text = JSON.stringify([own.premise, own.season, own.segments, own.twists, own.waysOut, own.customMoments.map((m) => m.label)]);
+  assert.match(text, /Eight castaways start in two tribes/);
+  assert.match(text, /from the final two/);
+  assert.doesNotMatch(text, /[Jj]ourney|Exile|[Ff]ire-making|Shot in the Dark|three tribes/);
+  const { data, problems } = compileRulebook(own, { aliases, reader: "research", phaseStarts: {} });
+  assert.deepEqual(problems, []);
+  // The same moments keep the ids every season scores by, at the same worth.
+  const was = compileRulebook(blocks, { aliases, reader: "research", phaseStarts: {} }).data.events;
+  for (const e of data.events) {
+    const old = was.find((x) => x.id === e.id);
+    if (old) assert.deepEqual(e.defaultPoints, old.defaultPoints, e.id);
+  }
+  assert.ok(!data.events.some((e) => ["wentOnJourney", "wentToExile", "wonFireMaking", "playedShotInTheDark"].includes(e.id)));
+  // Before there were idols, and with a jury that begins later than the merge.
+  const early = S.rulesFor({ ...h, idols: false, jury: { episode: 6, size: 3 }, shotInTheDark: false }, blocks);
+  assert.deepEqual(blocksProblems(early), []);
+  assert.deepEqual(early.season.phases.map((p) => [p.id, p.starts.n, p.changes]), [["tribes", 1, []], ["merged", 5, ["groupsEnd"]], ["jury", 6, ["juryStarts"]]]);
+  const without = compileRulebook(early, { aliases, reader: "research", phaseStarts: {} });
+  assert.deepEqual(without.problems, []);
+  assert.ok(!without.data.events.some((e) => /idol|advantage|votesNegated/i.test(e.id)), "nothing about idols");
+});
+
+test("three sources: two are enough, one alone stands, and two that differ are not known", () => {
+  const say = (...xs) => S.settle(xs.map(([id_, value, alt]) => ({ id: id_, value, alt })));
+  assert.deepEqual(say(["a", "yes"], ["b", "yes"], ["c", "yes"]).how, "agreed");
+  assert.deepEqual([say(["a", "no"], ["b", "yes"], ["c", "yes"]).how, say(["a", "no"], ["b", "yes"], ["c", "yes"]).value], ["outvoted", "yes"]);
+  assert.equal(say(["a", 3]).how, "lone");
+  assert.deepEqual(say(["a", "Ann"], ["b", "Ben"]), { value: undefined, by: [], how: "split", said: { a: "Ann", b: "Ben" } });
+  assert.equal(say(["a", "Ann", ["Ben"]], ["b", "Ben"]).how, "agreed", "a second vote the same night");
+});
+
+test("an episode's answers: what's known, and what nobody could say", () => {
+  const e = S.episodeOf(s, 5, {}, ctx);
+  assert.deepEqual(Object.entries(e.people).filter(([, p]) => p.leftTheGame === "yes").map(([n, p]) => [n, p.exitMethod]), [["Eli Hall", "Voted Out"]]);
+  assert.equal(e.people["Cal Keep"].wonIndividualImmunity, "yes");
+  assert.deepEqual([e.people["Cal Keep"].playedAdvantage, e.people["Cal Keep"].foundAdvantage], ["yes", "no"], "given to them, not found");
+  assert.ok(Object.values(e.unsure).every((x) => x.includes("learnedOfAdvantage")), "nobody's table has it: not known, never a no");
+  // A clip show: nothing happened to anybody, and that's known.
+  const clip = S.episodeOf(s, 4, {}, ctx);
+  assert.ok(Object.values(clip.people).every((p) => p.leftTheGame === "no" && p.attendedTribal === "no"));
+});
+
+test("the tribes, the merge and who holds the idol, at an episode's end", () => {
+  const one = S.topOf(s, 1);
+  assert.deepEqual(one.formatState.groups.map((g) => [g.name, g.members.length]).sort(), [["Blue", 4], ["Red", 3]], "whoever left isn't in one");
+  assert.deepEqual([one.merged, one.formatState.changes[0].kind], ["no", "teams-formed"]);
+  const merge = S.topOf(s, 5);
+  assert.deepEqual([merge.merged, merge.formatState.groups, merge.formatState.changes.map((c) => c.kind)], ["yes", [], ["merge"]]);
+  assert.deepEqual(S.topOf(s, 3).holdings, { changes: [{ who: "Dee Gate", name: "Hidden Immunity Idol", how: "found", other: null }], atEnd: [{ holder: "Dee Gate", name: "Hidden Immunity Idol" }] });
+  assert.deepEqual(merge.holdings.changes.map((c) => [c.who, c.how, c.other]), [["Dee Gate", "gave", "Cal Keep"], ["Cal Keep", "given", "Dee Gate"], ["Cal Keep", "played", null]]);
+  assert.deepEqual(merge.holdings.atEnd, []);
+});

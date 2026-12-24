@@ -142,9 +142,10 @@ async function build(file, n, { make, photo, gaps = null }) {
         const unsure = new Set(got.unsure[name] || []);
         for (const h of got.how.filter((x) => x.name === name)) {
           const { hit, no } = ["none", "split"].includes(h.how) ? gapsFor(gaps, h.key, ep, name) : {};
-          if (hit || no) {
-            const counted = ["integer", "number"].includes(types.get(h.key));
-            mine[h.key] = no ? (counted ? 0 : "no") : hit.value !== undefined ? hit.value : counted ? hit.count || 1 : "yes";
+          const counted = ["integer", "number"].includes(types.get(h.key));
+          const value = no ? (counted ? 0 : "no") : !hit ? undefined : hit.value === undefined ? (counted ? hit.count || 1 : "yes") : counted ? Number(hit.value) : hit.value;
+          if (value !== undefined && !(counted && !Number.isInteger(value))) {
+            mine[h.key] = value;
             unsure.delete(h.key);
             how.push({ n: ep, name, key: h.key, how: "reader", by: ["reader"], yes: !!hit });
           } else how.push({ n: ep, ...h, yes: ![undefined, null, "no", 0].includes(mine[h.key]) });
