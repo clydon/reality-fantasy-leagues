@@ -16,11 +16,10 @@ import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { kindOf, spanName } from "@/lib/game/spans";
-import { byMatchup, sportsTitle } from "@/lib/sports/game-title";
+import { spanName } from "@/lib/game/spans";
+import { byMatchup } from "@/lib/sports/game-title";
 import { startWord } from "@/lib/sports/make-game";
 import { AwayRows, HowLong, JoinControl, LineupControl, LockRow, SheetQuestions, useAfter, useServerUndo, useSettingsWrite } from "./settings";
-import { seasonTail } from "@/lib/game/season-name.js";
 
 // **Manage this game** (docs/design-round/look-couch-spec.md; settings Round 3a and Round 4 before it): the one page a game's runner reaches from
 // the game itself, in your page's own rows: what needs you, this episode's lock, how it plays, who's playing, the rules it shares with the couch's
