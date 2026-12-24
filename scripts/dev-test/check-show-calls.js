@@ -164,6 +164,10 @@ const MIN = 60_000;
     check(r.status === 200, "riley scores who went home from her call at 30:00", JSON.stringify(r.body));
     r = await act("jordan", late, { answer: (await read("jordan", 31 * MIN)).body.people[1], at: 31 * MIN });
     check(r.status === 409, "jordan at 31:00, still inside its 5 minutes: decided at his point, so closed (409)", JSON.stringify(r.body));
+    // (With the watch along open, as every phone says it is: from a page that was never here, a decided call is closed, wherever it says it is.)
+    r = await act("jordan", late, { answer: (await read("jordan", 29 * MIN + 30_000)).body.people[1], at: 29 * MIN + 30_000 });
+    check(r.status === 409, "at 29:30, with no watch along of his ever open: no", JSON.stringify(r.body));
+    await as.jordan.call("POST", `/api/seasons/${sid}/watch/6/session?couch=${couch}`, { at: 29 * MIN + 30_000, mode: "stream", running: true, ad: false });
     r = await act("jordan", late, { answer: (await read("jordan", 29 * MIN + 30_000)).body.people[1], at: 29 * MIN + 30_000 });
     check(r.status === 200, "at 29:30, before it was scored, he can still call it", JSON.stringify(r.body));
     d = (await read("jordan", 31 * MIN)).body.calls.find((c) => c.id === late);
@@ -278,10 +282,10 @@ const MIN = 60_000;
     check(wb?.count === 3, "two computer players call it at once (3 in with alex)", JSON.stringify(wb));
     r = await read("alex", 43 * MIN + 30_000);
     wb = r.body.calls.find((c) => c.id === withBots);
-    check(wb?.called?.filter((c) => /^Bot \d$/.test(c.name)).length === 2 && wb.called.every((c) => ["Yes", "No"].includes(c.answer)), "closed: they're named Computer 1 and 2, each on one of its answers", JSON.stringify(wb?.called));
+    check(wb?.called?.filter((c) => /^Bot \d$/.test(c.name)).length === 2 && wb.called.every((c) => ["Yes", "No"].includes(c.answer)), "closed: they're named Bot 1 and 2, each on one of its answers", JSON.stringify(wb?.called));
     await act("alex", withBots, { said: "Yes", at: 43 * MIN + 30_000 });
     r = await read("alex", 44 * MIN);
-    const botRows = r.body.tally.filter((t) => /^Computer/.test(t.name));
+    const botRows = r.body.tally.filter((t) => /^Bot d$/.test(t.name));
     check(botRows.length === 2, "they're in the tally", JSON.stringify(r.body.tally));
 
     // ---------- BACKLOG 335: more calls, every one from the rulebook ----------
