@@ -461,7 +461,7 @@ const PARTS = {
       await page.waitForURL(/\/home$/, { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(500);
       const week = page.locator('[data-below="week"]');
-      check(/\/home$/.test(page.url()) && Math.abs((await week.boundingBox())?.y ?? 999) < 60 && /^Tomorrow/i.test(await week.locator("h2").innerText()), "the TV guide's old address is the week on Home, at the day it asked for", [page.url(), await week.locator("h2").innerText()]);
+      check(/\/home$/.test(page.url()) && Math.abs((await week.boundingBox())?.y ?? 999) < 60 && /^Tomorrow/i.test(await week.locator("h2").innerText()), "the TV guide's old address is the week on Home, at the day it asked for", [page.url(), (await week.boundingBox())?.y, await week.locator("h2").innerText()]);
       await page.evaluate(() => scrollTo(0, 0));
       for (const [what, sel] of [["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();

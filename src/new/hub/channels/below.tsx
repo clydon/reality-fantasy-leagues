@@ -118,12 +118,16 @@ const dayName = (d: OnDay) => (d.offset < 2 ? d.title.toLowerCase() : d.title);
 
 /** The week in one row of posters: slid, its title is the day they're on; a day tapped goes there; and a day's row ends in the rest of it. */
 export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | null }) {
-  const listings = useListingsWeek().data?.listings;
+  const week = useListingsWeek();
+  const listings = week.data?.listings;
   const teams = useTeamsHere(h, home, couch);
   const days = useMemo(() => weekOn(h, home, couch, listings ?? [], teams), [h, home, couch, listings, teams]);
   const top = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState(0);
+  // The day it's on, by how far off it is: which days there are changes as the listings land.
+  const [day, setDay] = useState(0);
+  const at = Math.max(0, days.findIndex((x) => x.offset === day));
+  const setAt = (k: number) => days[k] && setDay(days[k].offset);
   const [open, setOpen] = useState<number | null>(null);
   const firsts = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-guide-day]") ?? [])];
   // A day tapped is the day it says, wherever its row could stop (the last few stand side by side at its end), till a finger moves it on.
@@ -137,41 +141,46 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     const k = end ? days.length - 1 : firsts().reduce((n, e, i) => (e.offsetLeft - 16 <= el.scrollLeft + 80 ? i : n), 0);
     if (k !== at) setAt(k);
   };
-  const go = useCallback((k: number, still = false) => {
-    const el = box.current?.querySelectorAll<HTMLElement>("[data-guide-day]")[k];
+  const go = useCallback((offset: number, still = false) => {
+    const el = box.current?.querySelector<HTMLElement>(`[data-guide-day="${offset}"]`);
+    if (!el) return;
     tapped.current = true;
-    setAt(k);
-    if (el) box.current?.scrollTo({ left: k ? el.offsetLeft + 4 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    setDay(offset);
+    box.current?.scrollTo({ left: el.previousElementSibling ? el.offsetLeft + 4 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, []);
   // The TV guide's old address (?page=guide&day=2) is here, at that day.
   const params = useSearchParams();
   const router = useRouter();
   const asked = params.get("page") === "guide" ? Number(params.get("day") ?? 0) || 0 : null;
-  const ready = days.length > 0;
+  const ready = days.length > 0 && !week.isPending;
   useEffect(() => {
     if (asked == null || !ready) return;
-    const f = requestAnimationFrame(() => {
-      top.current?.scrollIntoView({ block: "start" });
-      go(Math.max(0, days.findIndex((d) => d.offset === asked)), true);
+    // (Made out of sight till everything under the first screen is in, ui/loaded.tsx: there's nowhere to go to before that.)
+    let f = 0;
+    const there = () => {
+      if (!top.current?.getClientRects().length) return void (f = requestAnimationFrame(there));
+      top.current.scrollIntoView({ block: "start" });
+      go(asked, true);
       router.replace(paths.home, { scroll: false });
-    });
+    };
+    f = requestAnimationFrame(there);
     return () => cancelAnimationFrame(f);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
   }, [asked, ready]);
-  const d = days[Math.min(at, days.length - 1)];
+  const d = days[at];
   if (!d) return null;
   return (
     <section ref={top} data-below="week" data-guide aria-label="What’s on this week" className="scroll-mt-2 pt-12">
       <div className="flex items-baseline justify-between gap-3 px-4">
         <h2 className="type-section ch-head">{d.title}</h2>
-        <button type="button" data-week-all aria-label={`See all ${d.list.length} on ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
+        {d.list.length > d.cards.length && <button type="button" data-week-all aria-label={`See all ${d.list.length} on ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
           See all {d.list.length}
           <ChevronRight className="size-4" aria-hidden />
-        </button>
+        </button>}
       </div>
       <div role="group" aria-label="This week" className="mt-3 flex gap-1 px-4">
         {days.map((x, k) => (
-          <button key={x.offset} type="button" aria-pressed={k === at} aria-label={`${x.title}, ${x.full}`} data-below-day={x.offset} onClick={() => go(k)} className={`nd-press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[3px] ${k === at ? "bg-foreground/[.14] text-foreground" : "text-muted-foreground"}`}>
+          <button key={x.offset} type="button" aria-pressed={k === at} aria-label={`${x.title}, ${x.full}`} data-below-day={x.offset} onClick={() => go(x.offset)} className={`nd-press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[3px] ${k === at ? "bg-foreground/[.14] text-foreground" : "text-muted-foreground"}`}>
             <span className="text-detail font-semibold leading-none">{x.offset ? x.short : "Today"}</span>
             <span className="type-num ch-ep leading-none">{x.date}</span>
           </button>
@@ -257,7 +266,7 @@ function DaySheet({ days, at, home, couch, onStep, onClose }: { days: OnDay[]; a
 /** `time`: null where it's the row's above; undefined where there's none to say. */
 function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: string | null | undefined; home: Home; couch: Couch | null; names: Record<string, string | null> }) {
   const hour = time !== undefined && (
-    <span className={`w-[62px] flex-none pt-[18px] text-body-small font-semibold ${!isLeague(x) && x.live ? "text-live" : "text-muted-foreground"}`}>
+    <span className={`w-[70px] flex-none pt-[18px] text-body-small font-semibold ${!isLeague(x) && x.live ? "text-live" : "text-muted-foreground"}`}>
       {!isLeague(x) && x.live ? "On now" : time ?? <span className="sr-only">{hourOf(x.at)}</span>}
     </span>
   );

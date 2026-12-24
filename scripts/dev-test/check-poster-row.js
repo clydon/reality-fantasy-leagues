@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the row of posters on Channels, the hub, under a real thumb (src/new/hub/channels/slide.ts; docs/PLAN-hub.md, "The row under a thumb").
 // The user, 2026-12-23: "it's too easy to swipe way too fast in this area".
-//   BASE=http://127.0.0.1:3148 node scripts/dev-test/check-poster-row.js [--widths=412,390,320] [--only=<words of a part>] [--cpu=4] [--shots=<dir>] [--keep]
+//   BASE=http://127.0.0.1:3148 node scripts/dev-test/check-poster-row.js [--widths=412,390,320] [--only=<words of a part>] [--cpu=4] [--finished=0|1|3] [--shots=<dir>] [--keep]
 //
 //   flick      a soft one, a hard one and a very hard one are one show each, on and back, and come to rest with its poster first from the left;
 //              two quick ones are two shows; one at the end of a slow slide is one more; at the first and the last, nowhere
@@ -29,6 +29,7 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const url = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local database only");
+const FINISHED = Number(arg("finished", 1));
 const [WIDTHS, ONLY, CPU, SHOTS] = [arg("widths", "412").split(",").map(Number), arg("only", ""), Number(arg("cpu", 1)), arg("shots", "")];
 
 let failed = 0;
@@ -93,8 +94,16 @@ async function phone(width, motion = "on") {
     await page.waitForTimeout(40);
     await f.up();
   };
+  /** The furthest up to the `k`th whose middle isn't under Add. */
+  const clear = (k) =>
+    page.evaluate((k) => {
+      const add = document.querySelector("[data-add]").getBoundingClientRect().left;
+      const at = [...document.querySelectorAll('[data-tile]:not([data-tile="finished"])')].map((e) => e.getBoundingClientRect().left + 35);
+      while (k > 0 && at[k] >= add - 4) k--;
+      return k;
+    }, k);
   const shot = async (name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: true }), await page.screenshot({ path: path.join(SHOTS, `${name}-${width}.png`) }));
-  return { ...b, page, f, box, y, now, rested, from, thumb, tap, shot };
+  return { ...b, page, f, box, y, now, rested, from, thumb, tap, clear, shot };
 }
 /** On that show, its poster first from the left, and the page on it too. */
 const lined = (s, k) => s.on === k && s.page === k && Math.abs(s.left - 16) <= 1;
@@ -195,9 +204,9 @@ const PARTS = {
       const row = document.querySelector("[data-row]");
       const r = row.getBoundingClientRect();
       const [last, pile, add] = ["[aria-current]", '[data-tile="finished"]', "[data-add]"].map((q) => row.querySelector(q)?.getBoundingClientRect());
-      return { whole: [pile, add].every((e) => e && e.left >= r.left && e.right <= r.right), beside: pile.left > last.right && add.left > pile.right, further: row.scrollWidth - row.clientWidth - Math.round(row.scrollLeft) };
+      return { finished: row.querySelector("[data-finished]")?.dataset.finished ?? "none", whole: [pile ?? add, add].every((e) => e && e.left >= r.left && e.right <= r.right), beside: (pile ?? add).left > last.right && (!pile || add.left > pile.right), further: row.scrollWidth - row.clientWidth - Math.round(row.scrollLeft) };
     });
-    check(end.whole && end.beside, "the finished ones and Add whole beside it", end);
+    check(end.whole && end.beside, `the finished ones (${end.finished}) and Add whole beside it`, end);
     check(end.further <= 1, "and nothing past that but the room it needs", end.further);
     await p.shot("last");
     for (const [name, k] of SHOTS ? [["third", 2], ["first", 0]] : []) {
@@ -209,8 +218,10 @@ const PARTS = {
 
   tap: async (p) => {
     await p.from(0);
-    await p.tap(3);
-    check(lined(await p.rested(), 3), "a tap on the fourth poster goes there", await p.now());
+    // (The furthest that's clear of Add, which stands over the row's edge: the fourth, on a narrow phone the third.)
+    const far = await p.clear(3);
+    await p.tap(far);
+    check(lined(await p.rested(), far), `a tap on the ${far === 3 ? "fourth" : "third"} poster goes there`, await p.now());
     await p.from(0);
     const x = p.box.x + 16 + 156 + 35;
     for (let k = 0; k < 2; k++) {
@@ -304,6 +315,11 @@ const PARTS = {
   await streaming.up(pool, await couch.up(pool));
   await pool.query(`INSERT INTO user_settings (user_id, hub) SELECT id, 'channels' FROM "user" WHERE username = $1 ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'`, [couch.username("alex")]);
   try {
+    // One is finished as the couch comes; none, or a pile of three.
+    const alex = `(SELECT id FROM "user" WHERE username = '${couch.username("alex")}')`;
+    const season = "(SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.name = $1)";
+    if (FINISHED === 0) await pool.query(`DELETE FROM show_follows WHERE user_id = ${alex} AND season_id = ${season}`, ["ZT Alone Binge"]);
+    if (FINISHED === 3) for (const [name, n] of [["ZT Old Wire", 13], ["ZT Secret Stream", 6]]) await pool.query(`INSERT INTO show_follows (user_id, season_id, following, seen_through, created_at, finished_at) VALUES (${alex}, ${season}, true, $2, now() - interval '200 days', now() - interval '100 days')`, [name, n]);
     for (const width of WIDTHS) {
       for (const [name, run] of Object.entries(PARTS)) {
         if (ONLY && !name.includes(ONLY)) continue;
@@ -327,8 +343,9 @@ const PARTS = {
         await p.thumb(-120, 2.5);
         check(lined(await p.rested(), 1), "asked for less motion, a hard flick is one show too", await p.now());
         await p.from(0);
-        await p.tap(3);
-        check(lined(await p.rested(), 3), "and a tap goes there", await p.now());
+        const far = await p.clear(3);
+        await p.tap(far);
+        check(lined(await p.rested(), far), "and a tap goes there", await p.now());
       } catch (e) {
         check(false, "less ran to its end", String(e).slice(0, 300));
       } finally {

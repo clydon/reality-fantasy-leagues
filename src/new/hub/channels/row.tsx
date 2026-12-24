@@ -75,10 +75,10 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
           <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished shows</span>
         </button>
       )}
-      {/* Always in sight, the posters going by behind it. */}
+      {/* Always in sight, the posters and their words going by behind it. */}
       {/* Room before it for the last show to come to the left like any other, and no more. */}
       <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} style={{ marginLeft: `max(0.25rem, 100% + 1rem - (${BEFORE[Math.min(2, finished.length)]}) - 58px)` }} className="nd-press sticky -right-4 z-[2] -mr-4 flex w-[58px] flex-none flex-col justify-start text-center">
-        <span className="grid h-[98px] content-center justify-items-center gap-1 rounded-l-[4px] bg-[#2a303d] shadow-[-6px_0_16px_4px_rgba(6,8,12,.6)]">
+        <span className="grid h-[122px] content-center justify-items-center gap-1 rounded-l-[4px] bg-[#2a303d] shadow-[-6px_0_16px_4px_rgba(6,8,12,.6)]">
           <Plus className="size-6" strokeWidth={2.5} aria-hidden />
           <span className="ch-tag font-bold leading-none">Add</span>
         </span>

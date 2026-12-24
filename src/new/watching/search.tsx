@@ -175,7 +175,7 @@ export function ListingsCredit() {
  *  (hub/channels/below.tsx). Its name was written over the picture's own before. */
 export function SuggestionCard({ title, sub, art, position, who = [], on, onClick }: { title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; on: boolean; onClick: () => void }) {
   return (
-    <button type="button" data-suggest={title} aria-pressed={on} onClick={onClick} className="nd-press block min-w-0 text-left">
+    <button type="button" data-suggest={title} aria-pressed={on} onClick={onClick} className="nd-press flex min-w-0 flex-col text-left">
       <span className="relative block">
         <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="aspect-[2/3] w-full rounded-[4px] text-row" />
         {who.length > 0 && (

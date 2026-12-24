@@ -128,7 +128,7 @@ test("each of us by what's most worth knowing: a show I haven't got before one I
     ],
   });
   assert.deepEqual(people.map((x) => [x.p.name, x.lately.w.id, x.lately.what]), [["Riley", "New", "started"], ["Sam", "Old", "finished"], ["Casey", "Mine", "watched"]]);
-  assert.deepEqual(saysOf(people[0].lately, h.now), { does: "started New", under: "Last night, on Episode 2" });
+  assert.deepEqual(saysOf(people[0].lately, h.now), { does: "started New", under: "Last night, Episode 2" });
   assert.deepEqual(saysOf(people[1].lately, h.now), { does: "finished Old", under: "Sunday, all 13 episodes" });
   assert.deepEqual([farOf(people[0].lately), farOf(people[1].lately), people[0].all.length], ["Episode 2 of 13", "Finished", 2]);
   assert.equal(hasNew(people), true);

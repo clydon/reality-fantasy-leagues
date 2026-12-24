@@ -218,11 +218,11 @@ export function peopleOn(h: Hub, couch: Couch | null): PersonOn[] {
 export const hasNew = (people: PersonOn[]) => people.some((x) => x.all.some((y) => !y.w.yours));
 
 const seenAll = ({ w, n }: Lately) => w.over && n >= w.total;
-/** "started The Traitors Australia", and under it "Last night, on Episode 2". */
+/** "started The Traitors Australia", and under it "Last night, Episode 2". */
 export function saysOf(x: Lately, now: number): { does: string; under: string } {
   const { w, n, what, at } = x;
   const ago = at == null ? "" : cap(agoOf(at, now));
-  if (what === "started") return { does: `started ${w.name}`, under: `${ago}, on ${w.word} ${n}` };
+  if (what === "started") return { does: `started ${w.name}`, under: `${ago}, ${w.word} ${n}` };
   if (what === "finished") return { does: `finished ${w.name}`, under: `${ago}, all ${w.total} ${w.word.toLowerCase()}s` };
   if (what === "watched") return { does: `watched ${w.name}, ${w.word} ${n}`, under: ago };
   if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} ${w.word.toLowerCase()}s` };
