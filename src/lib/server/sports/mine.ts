@@ -37,7 +37,8 @@ export async function myGames(userId: string): Promise<MyGame[]> {
        JOIN leagues l ON l.id = m.league_id AND l.deleted_at IS NULL
        ${LEAGUE_SEASON_JOIN}
        JOIN season_events e ON e.season_id = ss.id
-      WHERE m.user_id = $1 AND e.starts_at > now() - interval '2 days' AND e.starts_at < now() + interval '15 days' AND ${NOT_A_CALL}`,
+      WHERE m.user_id = $1 AND e.starts_at > now() - interval '2 days' AND e.starts_at < now() + interval '15 days' AND ${NOT_A_CALL}
+      ORDER BY e.starts_at, e.event_id, l.created_at, l.id`,
     [userId]
   );
   // Each league's state once (hashed, kept in the function: league-states.ts), never a copy on every event row: a season of games is
@@ -81,10 +82,11 @@ export async function myGames(userId: string): Promise<MyGame[]> {
     const named = pickOn(picks.get(`${r.league_id}|${r.episode}`) ?? [], r.event_id, teams);
     const had = out.get(r.event_id);
     const n = games.get(`${r.league_id}|${r.episode}`) ?? 1;
-    // One row a game: the first game of yours on it, with a pick if any of them has one; with none, the week's sheet that asks about it before a season
-    // league or a team's own Pick'em that has it too (taken for the sheet, the couch's picks were missing from its card).
-    if (!had) out.set(r.event_id, { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, name: r.name, pick: named, games: n });
-    else if (!had.pick && (named || (n > 1 && isSheet(r.league_id) && !(had.games > 1 && isSheet(had.leagueId))))) Object.assign(had, { pick: named, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, name: r.name, games: n });
+    const is: MyGame = { league: r.league, event: r.event_id, seasonId: r.season_id, episode: r.episode, leagueId: r.league_id, name: r.name, pick: named, games: n };
+    // One row a game: one of yours with a pick on it before one without, and the week's sheet before a game on this one alone, a season league or a
+    // team's own Pick'em (BACKLOG 925: whichever the database happened to say first); then the one that was there first.
+    const rank = (g: MyGame) => (g.pick ? 2 : 0) + (g.games > 1 && isSheet(g.leagueId) ? 1 : 0);
+    if (!had || rank(is) > rank(had)) out.set(r.event_id, is);
   }
   return [...out.values()];
 }

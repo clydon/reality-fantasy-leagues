@@ -204,6 +204,8 @@ export interface CouchSeason {
   next: number | null;
   aired: number;
   games: JoinGame[];
+  /** A sport's season: its league ("football/nfl"). Nobody's asked how far they are in one: a sport is live. Absent for a show. */
+  sportsLeague?: string;
 }
 
 /** What an invite opens on (GET /api/couches/invite/[code]): the couch, then its games. Open signed out (the code is the key). */
@@ -222,7 +224,9 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
     from: found.from,
     signedIn: !!viewer,
     onIt: !!viewer && members.some((m) => m.userId === viewer.id),
-    seasons: await bySeason(list.filter((g) => !g.ended)),
+    // What there is to join: a sport's game that's been played out keeps its row on the couch, and is nothing to a stranger (a couch's own invitation listed
+    // 28 of them, a season each, on 2026-12-24).
+    seasons: await bySeason(list.filter((g) => !g.ended && !g.played)),
   };
 }
 
@@ -351,6 +355,8 @@ export interface JoinGame {
   /** A game of one sports game: that game's provider id, so a league's pages put it on its matchup (docs/design-round/
    *  couch-quiet-journey.md, round 22c: games organized by the game they're on). */
   event?: string | null;
+  /** One over several of a league's games in one turn (a week's picks, a day's): how many, and which league. */
+  many?: { league: string; games: number };
   /** A game of one week or one game whose games are all final: played out, whatever you've seen (a final is the schedule's news,
    *  never its score), so a finished game keeps its row with its result until it's archived (the main session, 2026-12-20). */
   played?: boolean;
@@ -476,7 +482,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
   if (one.length) {
     const { rows } = await pool.query(
       // An episode's game may be linked once a part (a half, a quarter: Make a game's parts), so it's the distinct games that count.
-      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, count(DISTINCT e.event_id)::int AS n, bool_and(COALESCE(f.final, false)) AS played,
+      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, min(e.league) AS league, count(DISTINCT e.event_id)::int AS n, bool_and(COALESCE(f.final, false)) AS played,
               bool_and(e.teams IS NULL) AS days
          FROM season_events e
          JOIN unnest($1::uuid[], $2::int[]) AS w(season_id, episode) ON e.season_id = w.season_id AND e.episode = w.episode
@@ -487,10 +493,13 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
     const eventOf = new Map(rows.filter((r) => r.n === 1).map((r) => [`${r.season_id}|${r.episode}`, r.event_id as string]));
     const playedOf = new Set(rows.filter((r) => r.played).map((r) => `${r.season_id}|${r.episode}`));
     const daysOf = new Set(rows.filter((r) => r.days && r.n === 1).map((r) => `${r.season_id}|${r.episode}`));
+    const manyOf = new Map(rows.filter((r) => r.n > 1).map((r) => [`${r.season_id}|${r.episode}`, { league: r.league as string, games: r.n as number }]));
     for (const { g, n } of one) {
       g.event = eventOf.get(`${g.seasonId}|${n}`) ?? null;
       if (playedOf.has(`${g.seasonId}|${n}`)) g.played = true;
       if (daysOf.has(`${g.seasonId}|${n}`)) g.days = true;
+      const many = manyOf.get(`${g.seasonId}|${n}`);
+      if (many) g.many = many;
     }
   }
   return out;
@@ -515,6 +524,7 @@ async function bySeason(list: JoinGame[]): Promise<CouchSeason[]> {
       next: next?.number ?? null,
       aired: latestAired(sched),
       games: list.filter((g) => g.seasonId === id),
+      ...(h.sportsLeague ? { sportsLeague: h.sportsLeague } : {}),
     });
   }
   return out.sort((a, b) => (a.next ?? 999) - (b.next ?? 999));
@@ -745,7 +755,7 @@ const JOIN_UNDO_HOLD_MS = 12_000;
 
 /** Join a game on the couch: open, or let in. Underway: `start` (live or catch up) and `team` (the castaways picked; a game whose
  *  teams came out of a hat deals them instead, and `team` isn't read: GhostLogic.begin). */
-export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }) {
+export async function joinGame(user: SessionUser, couchId: string, leagueId: string, body: { start?: unknown; team?: unknown }, o: { /** Nobody in it hears: a winner tapped, on the week's sheet by it (sports/week-picks.ts). */ quiet?: boolean } = {}) {
   const { game, state, join } = await gameOnCouch(user, couchId, leagueId);
   if (join.you?.playing) throw new HttpError(409, "You're already in it");
   if (join.ended) throw new HttpError(409, "That game's over");
@@ -778,7 +788,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
     await joinLeague(leagueId, user, async (c) => {
       await used(c);
       await recordChange(c, leagueId, null, plainChange(user.id, "member", ownSeat ? `${name} came back to ${joinedName(game)}` : `${name} joined ${joinedName(game)}`));
-    });
+    }, null, !o.quiet);
     const waits = back && own ? await startInStages(user, back.late, wants, team, own.id) : [];
     return { leagueId, seasonId: game.seasonId, start: null as number | null, catchingUp: false, ...(waits.length ? { waits } : {}) };
   }
@@ -835,7 +845,7 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   );
   await joinedLeague(leagueId, user.id);
   await followLeagueProgress(user.id, leagueId);
-  notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
+  if (!o.quiet) notifyMemberJoined(leagueId, user.id, name, false, { ms: JOIN_UNDO_HOLD_MS });
   return { leagueId, seasonId: game.seasonId, start, catchingUp };
 }
 

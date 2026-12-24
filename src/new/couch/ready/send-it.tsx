@@ -1,7 +1,7 @@
 "use client";
 
 import { Send } from "lucide-react";
-import { useCouchGames, useInviteCode } from "../../data";
+import { useCouchGames, useHome, useInviteCode } from "../../data";
 import { ownName } from "../../games";
 import { paths } from "../../routes";
 import { Btn } from "../../ui/parts";
@@ -38,6 +38,9 @@ export function SendGame({ couchId, leagueId, show, tone }: { couchId: string | 
 
 export function SendIt({ what, tone = "must", label = "Send it to someone", onSent }: { what: SendWhat; tone?: "must" | "optional"; label?: string; onSent?: () => void }) {
   const code = useInviteCode(what.couchId).data?.code ?? null;
+  // Said before it's sent: the link is the couch's own, so whoever joins the game is on the couch as well (the user, 2026-12-24: "did I accidentally
+  // invite this user to our couch or just the game?").
+  const couch = useHome().data?.couches.find((c) => c.id === what.couchId)?.name;
   const share = async () => {
     if (!code) return;
     const url = gameLink(code, what.leagueId);
@@ -65,8 +68,11 @@ export function SendIt({ what, tone = "must", label = "Send it to someone", onSe
         <Send className="size-[18px]" aria-hidden />
         {label}
       </Btn>
+      <p data-send-couch className="mt-2 min-h-6 text-center text-body-small text-foreground/85">
+        {couch && `Whoever joins is on your couch too, ${couch}.`}
+      </p>
       {/* Its place is held, empty, until the code's in: a sentence never shows without its end. */}
-      <p className="mt-2 flex min-h-6 items-center justify-center gap-1.5 text-body-small text-muted-foreground">
+      <p className="mt-0.5 flex min-h-6 items-center justify-center gap-1.5 text-body-small text-muted-foreground">
         {code && (
           <>
             <span>

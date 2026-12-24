@@ -92,6 +92,36 @@ module.exports = (t) => {
     }
   }
 
+  /** The couch's own logos, slow to come: what stands in their place on a week's games, and beside a friend (BACKLOG 926). */
+  async function logos() {
+    ok((await rows("SELECT count(*)::int AS n FROM couch_pictures WHERE couch_id = $1 AND key LIKE $2", [W.couch, `team:${NFL}:%`]))[0].n >= 32, "the couch has its teams' logos (scripts/couch-team-pictures.js, on this made-up couch)");
+    const [{ page, close }, riley] = [await as("alex"), await id("riley")];
+    let come;
+    const held = new Promise((r) => (come = r));
+    await page.route(/\/api\/couches\/[^/]+\/pictures\?/, async (route) => (await held, await route.continue().catch(() => {})));
+    /** Every pick on a page: how it came, and what its team's mark is drawn with. */
+    const marks = (on) => page.evaluate((s) => [...document.querySelectorAll(`${s} [data-said]`)].map((x) => ((m) => ({ came: x.dataset.said, is: m?.dataset.teamMark ?? "none", says: m?.innerText.trim() ?? "" }))(x.querySelector("[data-team-mark]"))), on);
+    const all = (xs, is) => xs.length > 10 && xs.every((m) => m.is === is && (is === "letters" ? /^[A-Z]{2,4}$/.test(m.says) : !m.says));
+    await tab(page);
+    await openWeek(page);
+    await page.waitForSelector("[data-week] [data-team-mark]");
+    const before = await marks("[data-week]");
+    ok(all(before, "letters") && ["right", "wrong"].every((c) => before.some((m) => m.came === c)), "a logo on its way: the team's letters in its place, right or wrong", JSON.stringify(before.slice(0, 6)));
+    await shot(page, "logos-1-coming");
+    await back(page);
+    await openFriend(page, riley);
+    ok(all(await marks("[data-pair]"), "letters"), "and beside a friend", JSON.stringify((await marks("[data-pair]")).slice(0, 6)));
+    come();
+    await page.waitForFunction(() => !document.querySelector('[data-pair] [data-team-mark="letters"]'), null, { timeout: 60000 });
+    ok(all(await marks("[data-pair]"), "picture"), "the logo once it's in, and no letters under it", JSON.stringify((await marks("[data-pair]")).slice(0, 6)));
+    await shot(page, "logos-2-pair");
+    await back(page);
+    await openWeek(page);
+    ok(all(await marks("[data-week]"), "picture"), "and from then on it's there at once", JSON.stringify((await marks("[data-week]")).slice(0, 6)));
+    await shot(page, "logos-3-come");
+    await close();
+  }
+
   async function asks() {
     const { page, close } = await as(arg("who", "alex"));
     const seen = [];
@@ -198,6 +228,7 @@ module.exports = (t) => {
     alone: { at: NIGHT, what: "somebody new, on no couch", go: alone },
     nobody: { at: NIGHT, what: "somebody new, a couch of one that's never picked", go: nobody },
     big: { at: NIGHT, what: "eleven who pick", go: big },
+    logos: { at: NIGHT, what: "the couch's logos, slow to come", go: logos },
     beside: { at: W ? NIGHT : null, what: "the league's other pages beside it", go: beside },
     asks: { at: W ? NIGHT : null, what: "what the tab asks the server for as it opens", go: asks },
     leagues: { at: null, what: "each of somebody's leagues", go: leagues },

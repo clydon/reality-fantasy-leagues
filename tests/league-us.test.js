@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { duePlate, nothingDue, countOf, saidTable, onNow, dayWords, gamesWords, lengthOf, lineName, iconOf, whosIn, moveLine, leftList, ownDue, cameOf, pairOf, pairAside, rightIn, sheetUnder, seasonOrder, raceOf, wonEach } = jiti("../src/lib/sports/us.ts");
+const { bigSays, duePlate, nothingDue, countOf, saidTable, onNow, dayWords, gamesWords, lengthOf, lineName, iconOf, whosIn, moveLine, leftList, ownDue, cameOf, pairOf, pairAside, rightIn, sheetUnder, seasonOrder, raceOf, wonEach } = jiti("../src/lib/sports/us.ts");
 
 const TZ = "America/New_York";
 const THURSDAY = Date.parse("2026-12-24T17:00:00Z"); // noon
@@ -54,6 +54,17 @@ test("a league with a game most nights owes nobody a night; nothing due says wha
   assert.equal(due({ picks: picks(), unit: "night" }), null);
   assert.equal(nothingDue({ next: { label: "Week 17", at: "2027-01-01T01:15:00Z" }, now: THURSDAY, tz: TZ }), "Nothing to do. Week 17 starts Thu, Dec 31, 8:15 PM.");
   assert.equal(nothingDue({ next: null, now: THURSDAY, tz: TZ }), null);
+});
+
+test("a day everybody knows: what a pick is, who else has picked, then how many you have", () => {
+  const says = (o) => bigSays({ games: 5, open: 5, mine: 0, others: [], ...o });
+  assert.equal(says({}), "Tap who you think wins.");
+  assert.equal(says({ others: ["Riley"] }), "Tap who you think wins. Riley has picked.");
+  assert.equal(says({ others: ["Riley", "Sam"] }), "Tap who you think wins. Riley and Sam have picked.");
+  assert.equal(says({ others: ["Riley", "Sam", "Mo", "Jo"] }), "Tap who you think wins. Riley, Sam and 2 more have picked.");
+  assert.equal(says({ mine: 2, others: ["Riley"] }), "You’ve picked 2 of 5. Riley has picked.");
+  assert.equal(says({ mine: 5, others: ["Riley"] }), "All 5 picked. Change one until it starts.");
+  assert.equal(says({ open: 0, mine: 5 }), null, "all of them begun: the rows say the rest");
 });
 
 test("a league nobody's ever made the list of: what's due by the phone's own", () => {
@@ -186,7 +197,7 @@ test("one that's done says how it went until the morning, its week turns, or a w
 test("how long a game lasts, from what it's on; its name on its line, its picture, and who's in it", () => {
   const weeks = ["Week 16", "Wild Card"];
   const long = (event, what) => ((x) => [x.long, x.week])(lengthOf({ event, what, weeks }));
-  assert.deepEqual([long("1", "Bills at Packers"), long(null, "Week 16"), long(null, "Wild Card"), long(null, "Wed, Dec 23"), long(null, "Every Patriots game"), long(null, "3 Patriots games"), long(null, null)], [["day", null], ["week", "Week 16"], ["week", "Wild Card"], ["day", null], ["season", null], ["season", null], ["season", null]]);
+  assert.deepEqual([long(null, "Christmas"), long("1", "Bills at Packers"), long(null, "Week 16"), long(null, "Wild Card"), long(null, "Wed, Dec 23"), long(null, "Every Patriots game"), long(null, "3 Patriots games"), long(null, null)], [["day", null], ["day", null], ["week", "Week 16"], ["week", "Wild Card"], ["day", null], ["season", null], ["season", null], ["season", null]]);
   assert.deepEqual([lineName("Squares · Bills at Packers"), lineName("More than 48 points? · Lions at Vikings"), lineName("Season league · NFL 2026", "season"), lineName("Prop sheet · Every Patriots game", "season"), lineName("Pick'em · Wild Card", "week"), lineName("Every Patriots game", "season")], ["Squares, Bills at Packers", "Lions at Vikings: More than 48 points?", "Season league", "Prop sheet, Every Patriots game", "Pick'em", "Every Patriots game"]);
   const named = { "Squares · Bills at Packers": "s-squares", "Who wins · Bills at Packers": "picks", "Week 16 picks": "picks", "Every Patriots game": "picks", "Head-to-head pick'em": "h2hpicks", "Confidence pool": "confidence", "More than 37 points?": "overunder", "Over/under": "overunder", "Pick a few": "most", "Most passing yards": "most", "Betting pool": "bank", "A draft · Bills at Packers": "fantasy", "Season league": "fantasy", "Guillotine league": "guillotine", "Best ball": "bestball", "Mo's thing": "sheet" };
   assert.deepEqual(Object.fromEntries(Object.keys(named).map((n) => [n, iconOf(n)])), named);

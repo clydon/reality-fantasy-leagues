@@ -5,6 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { shortFact, dueWords } from "@/lib/game/your-words";
 import { yourRow, type RowGame, type YourItem } from "@/lib/game/your-row";
 import { matchupWords } from "@/lib/sports/game-glance";
+import { leagueName } from "@/lib/sports/matchup";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { openStartGame } from "../couch/start-game";
 import { useMySportsGames, type Couch, type Home, type useCouchHub } from "../data";
@@ -54,18 +55,21 @@ const quiet = (x: ReactNode) => <span className="min-w-0 truncate text-detail te
 
 export function YourRow({ home, hub, couch }: { home: Home | undefined; hub: Hub | undefined; couch: Couch | null }) {
   const now = useNow();
-  const sporty = !!home && home.sports !== false;
+  // (Somebody who follows no sport and tapped a winner or two has nothing of it on Home, api/me/home: here is their way back to it.)
+  const sporty = !!home && (home.sports !== false || !!hub?.games.some((g) => g.picks && !g.archived));
   const mine = useMySportsGames(sporty);
   const glance = useMemo(() => new Map((hub?.games ?? []).map((g) => [g.leagueId, g])), [hub]);
   const items = useMemo(() => {
     const shows = home?.shows ?? [];
     const sport = new Set(shows.filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
     // On a couch, that couch's (another's are one tap away, on it); on none, your own.
-    const sports = shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && (!couch || g.couchId === couch.id)).map((g): RowGame => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: g.on?.what ?? null, name: sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null }).split(" · ")[0], season: s.show.name })));
-    const going = (hub?.games ?? []).filter((g) => g.life !== "archived" && g.life !== "end" && !g.archived && !sport.has(g.seasonId) && !g.when);
+    const sports = shows.filter((s) => s.show.kind === "sport").flatMap((s) => s.games.filter((g) => !g.archived && (!couch || g.couchId === couch.id)).map((g): RowGame => ({ leagueId: g.leagueId, seasonId: s.seasonId, what: g.on?.what ?? null, name: sportsGameName({ name: g.name, gameName: g.gameName, on: g.on ?? null }).split(" · ")[0], season: s.sportsSlate && s.sportsLeague ? leagueName(s.sportsLeague) : s.show.name })));
+    const all = (hub?.games ?? []).filter((g) => !g.archived && !sport.has(g.seasonId) && !g.when);
+    const tapped = all.flatMap((g): RowGame[] => (g.picks ? [{ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label, name: sportsGameName({ name: g.name, gameName: g.gameName, on: { what: g.label } }).split(" · ")[0], season: leagueName(g.picks) }] : []));
+    const going = all.filter((g) => g.life !== "archived" && g.life !== "end" && !g.picks);
     // (Filling in a result is whoever runs it's, and Home's alone.)
     const due = (home?.moves ?? []).filter((m) => m.kind !== "results").map((m) => ({ leagueId: m.leagueId, text: dueWords(m.text), deadline: m.deadline ?? null }));
-    return yourRow({ shows: going.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label })), sports, times: mine.data?.times ?? [], due, now });
+    return yourRow({ shows: going.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, what: g.label })), sports: [...sports, ...tapped], times: mine.data?.times ?? [], due, now });
   }, [home, hub, couch, mine.data, now]);
   // Nothing's guessed and then moved: the row waits for your sports games too, where you have any.
   if (!home || (couch && !hub) || (sporty && mine.isLoading)) return <div aria-busy className="ml-4 mt-2 flex h-[84px] gap-2 overflow-hidden">{[0, 1].map((i) => <span key={i} className="h-full w-[210px] flex-none animate-pulse rounded-[4px] bg-card" />)}</div>;

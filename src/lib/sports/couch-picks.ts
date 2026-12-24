@@ -11,6 +11,7 @@
 //   database's side settles those: the week's own sheet wins over a single).
 //
 // Pure: no clock of its own, no database. Tests: tests/sports-couch-picks.test.js.
+import { fewPicked, namedDay } from "./big-days";
 import { eastDay } from "./hold";
 import { begun as hasBegun, gameScoreFor, isOver, scoreWaits, type ScoreSwitch } from "./hide";
 import { weekAt, type LeagueNow } from "./league-now";
@@ -266,7 +267,10 @@ function clock(c: Ctx) {
   const [today, yesterday] = [eastDay(c.now), eastDay(c.now, -1)];
   const at = c.lnow?.from ? weeks.findIndex((w) => w.from === c.lnow!.from) : -1;
   const weekly = (n: number): Round => ({ key: weeks[n].from, label: weeks[n].label, said: at >= 0 && n === at ? "This week" : at > 0 && n === at - 1 ? "Last week" : weeks[n].label, short: shortOf(weeks[n].label) });
-  const night = (day: string): Round => ({ key: day, label: words(day, "full"), said: day === today ? "Today" : day === yesterday ? "Last night" : words(day, "full"), short: words(day, "short") });
+  const night = (day: string): Round => {
+    const label = namedDay(c.league, day) ?? words(day, "full");
+    return { key: day, label, said: day === today ? "Today" : day === yesterday ? "Last night" : label, short: words(day, "short") };
+  };
   /** A daily league's Monday to Sunday. */
   const stretch = (day: string): Round => {
     const key = monday(day);
@@ -356,7 +360,9 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
         const i = nth.get(g.week?.key ?? "");
         if (i !== undefined) add(line.rounds[i], pick, g);
       }
-      if (due && due.all.some((g) => has.has(g.id))) line.left = due.open.filter((g) => !has.has(g.id)).length;
+      // (One of a week's alone, or only Christmas's, isn't a week begun on; and nobody owes the rest of a night.)
+      const its = due?.all.filter((g) => has.has(g.id)) ?? [];
+      if (due && its.length && k.unit === "week" && !fewPicked(c.league, due.all.length, its.map((g) => g.at))) line.left = due.open.filter((g) => !has.has(g.id)).length;
       return line;
     })
     .filter((p) => p.you || theirs.has(p.id))

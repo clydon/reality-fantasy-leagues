@@ -18,9 +18,10 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { gameName, showGames, useHeldGames } from "../sports/held";
 import { PICKS_KEYS, PicksLine, YourPicksPage } from "../sports/results";
-import { useNow } from "../sports/scores";
+import { isOver, useGameScores, useNow } from "../sports/scores";
 import { useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import { ShowAllSheet } from "../sports/shield";
+import { BigDaySection } from "../sports/us/big-day";
 import { useOurGames, type OurLine } from "../sports/us/our-games";
 import { PAIR_KEYS, PairPage } from "../sports/us/pair";
 import { usePicksDoor } from "../sports/us/picks-door";
@@ -31,6 +32,7 @@ import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
 import { CouchLine } from "./team-page";
 import { useUpcomingGames } from "./league-page";
+import { bigDayOf } from "@/lib/sports/big-days";
 import type { CouchTable } from "@/lib/sports/couch-picks";
 import { eastDay } from "@/lib/sports/hold";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
@@ -63,7 +65,9 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const follows = !!useYourTeams().data?.leagues.includes(league);
   const picked = useMySportsGames(true).data?.games;
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null).games;
-  const next = useUpcomingGames(league, lnow)[0] ?? null;
+  const upcoming = useUpcomingGames(league, lnow);
+  const next = upcoming[0] ?? null;
+  const scores = useGameScores();
   const [toJoin, setToJoin] = useState<JoinGame | null>(null);
   const [startOpen, setStartOpen] = useState(false);
   const [at, setAt] = useState<StartAt>({ long: "night", game: null });
@@ -82,6 +86,12 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   // (Where nobody's ever made the league's own list of games, the read can't say what a week has in it: the phone's list can.)
   const due = !t || !plays ? null : (t.due ?? (t.unit === "week" && lnow?.week && lnow.from ? ownDue(week, (id) => !!picked?.some((p) => p.event === id && p.pick), { key: lnow.from, label: lnow.week }, now) : null));
   const toPicks = usePicksDoor(league, couch?.id ?? null, due, next?.id ?? null, (round) => sheet.showWith({ round }));
+  // A day everybody knows (Christmas), its games to pick right here, whoever's looking.
+  const listed = [...new Map([...week, ...upcoming].filter((g) => g.sides.length === 2).map((g) => [g.id, g])).values()];
+  const big = off || lnow?.pre ? null : bigDayOf(league, listed, { now, over: (g) => isOver(g, ((x) => x.started && !x.open)(scores(g)), now) });
+  const bigDay = big && <BigDaySection key={big.day} league={league} big={big} couchId={couch?.id ?? null} round={!t?.cols.length ? null : t.unit === "week" ? (lnow?.from ?? null) : big.day} />;
+  // On its day it comes right after what's due; the day before, in a league by the week, after how we're doing.
+  const bigFirst = !lnow?.weeks.length || big?.day === eastDay(now);
   const said = new Set([...(t?.justPicks ?? []), ...(due?.sheet?.mine ? [due.sheet.leagueId] : [])]);
   const nameOf = (id: string) => games.find((g) => g.id === id)?.name;
   const plate = duePlate({ picks: due, unit: t?.unit ?? "week", sheets: said, moves: moves.map((m) => ({ leagueId: m.leagueId, kind: m.kind, text: m.text, leagueName: nameOf(m.leagueId) ?? m.leagueName, deadline: m.deadline })), next: null, now });
@@ -117,12 +127,13 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
           </p>
         )
       )}
+      {bigFirst && bigDay}
       {!couch ? (
         <PicksLine league={league} lnow={lnow} onOpen={() => past.show()} />
       ) : q.isLoading ? (
         <TableWaits />
       ) : t ? (
-        <Doing t={t} league={league} couch={couch} meId={me?.id ?? ""} plays={plays} off={off} before={before} onPerson={toPair} onWeek={(round) => sheet.showWith({ round })} onSeason={season.show} />
+        <Doing t={t} league={league} couch={couch} meId={me?.id ?? ""} plays={plays} off={off} before={before} big={!!big} onPerson={toPair} onWeek={(round) => sheet.showWith({ round })} onSeason={season.show} />
       ) : (
         <section className="pt-8" data-doing-failed>
           <h2 className="type-section">How we’re doing</h2>
@@ -134,6 +145,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
           </div>
         </section>
       )}
+      {!bigFirst && bigDay}
       <WhatsOn groups={onNow(games, { week: lnow?.week ?? null, now }).map((x) => ({ key: x.key, label: x.label, lines: x.games.map(line) }))} empty={off ? undefined : "Nothing yet."} onStart={off ? undefined : () => setStartOpen(true)} />
       {!couch && <CouchLine />}
       <YourPicksPage league={league} lnow={lnow} open={past.open} onClose={past.close} />
@@ -148,7 +160,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
 
 /** A line a person, and how many winners each of us picked right. A tap on a friend, or on a number of theirs, is the two of you in that week; on yours,
  *  that week's games. `before`: the last week one of our other games ended in, where nobody's picked a winner yet. */
-function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, onSeason }: { t: CouchTable; league: string; couch: Couch; meId: string; plays: boolean; off: boolean; before: string | null; onPerson: (id: string, round: string | null) => void; onWeek: (round: string) => void; onSeason: () => void }) {
+function Doing({ t, league, couch, meId, plays, off, before, big, onPerson, onWeek, onSeason }: { t: CouchTable; league: string; couch: Couch; meId: string; plays: boolean; off: boolean; before: string | null; /** There are games to pick right over it. */ big: boolean; onPerson: (id: string, round: string | null) => void; onWeek: (round: string) => void; onSeason: () => void }) {
   const s = saidTable(t);
   const nav = useNav();
   const held = useHeldGames(league);
@@ -168,7 +180,7 @@ function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, o
             )}
           </div>
           {/* A league with a game most nights asks nobody for a night of it: where a pick is a tap, said once. */}
-          {t.unit === "night" && <Door id="schedule" words="Pick winners on Schedule" onOpen={() => nav.push(paths.league(league))} />}
+          {t.unit === "night" && !big && <Door id="schedule" words="Pick winners on Schedule" onOpen={() => nav.push(paths.league(league))} />}
           {before && <Door id="before" words="What we’ve played" onOpen={() => onWeek(before)} />}
         </div>
       </section>

@@ -47,7 +47,9 @@ export async function joinLeague(
   leagueId: string,
   user: SessionUser,
   afterJoin?: (client: PoolClient) => Promise<void>,
-  seatPlayerId?: string | null
+  seatPlayerId?: string | null,
+  /** False: nobody in it hears (joined by picking, as `picked` below is). */
+  tell = true
 ): Promise<JoinLeagueResult> {
   const client = await pool.connect();
   try {
@@ -134,7 +136,7 @@ export async function joinLeague(
     // A game of public picks (a rivalry's sides, a fan's call: docs/PLAN-sports-couch.md C1, C2) is joined by picking: each side or
     // back is news on the card, never a push ("no push but the challenge").
     const picked = pickedKindOfGame(StateLogic.gameOf(state), StateLogic.AnswerLogic.questions(state)) !== null || askIdOf(StateLogic.gameOf(state)) !== null;
-    if (!picked && !StateLogic.GhostLogic.isGhost(state.players.find((p) => p.id === playerId))) {
+    if (tell && !picked && !StateLogic.GhostLogic.isGhost(state.players.find((p) => p.id === playerId))) {
       notifyMemberJoined(league.id, user.id, joinedAs, !!disabledOwn);
     }
     return { league: { id: league.id, name: league.name }, reclaimed: !!disabledOwn };

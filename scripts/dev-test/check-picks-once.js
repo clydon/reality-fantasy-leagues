@@ -3,8 +3,10 @@
 //
 //   nobody's made one   a first pick makes the week's sheet and puts you in it; two first picks at the same instant make one; the friend's joins it
 //   one's been made     a week's Pick'em somebody started is that week's sheet, and nothing beside it is made
+//   no fuss             nobody's phone hears that somebody's on the sheet, and the Schedule's card goes by it
 //   the others          every other game of yours that asks the same has it, whichever page you picked on; one ranked by how sure, and a friend's, don't
 //   all at once         more picks in one second than the pool has connections: none waits for another's
+//   a night             a league with a game most nights: Christmas Day's five, never that week's forty-five
 //   closed              a game that's begun takes nothing, and says why; the rest of what was sent is kept
 //
 //   GYS_CLOCK_FILE=.ui-atlas/league-games/picks-clock.json GYS_ESPN_KEPT=.ui-atlas/league/espn \
@@ -95,6 +97,11 @@ const ok = (yes, what, more) => {
   await pick(alex, { [week[7].id]: away(week[7]) });
   ok((await said(one.body.game.leagueId, "alex"))[0] === away(week[7]), "a game on that one alone follows a change of mind", await said(one.body.game.leagueId, "alex"));
 
+  // On both, a game's card on the Schedule is the week's sheet's, whichever of the two was there first.
+  const card = async (as, g) => (await as("GET", "/api/sports/mine")).body.games.find((x) => x.event === g.id);
+  const [older, newer] = [await card(riley, week[11]), await card(alex, week[7])];
+  ok([older, newer].every((c) => c?.leagueId === sheet && c.pick), "the Schedule goes by the week's sheet, with a game on that one alone started before it or after", { sheet, older, newer });
+
   // A game started or joined after comes with what's been picked: nothing asked again.
   const later = await start(alex, "Another head-to-head", { rank: "matchups", span: { from: ep, to: ep } });
   const has = (await said(later, "alex"))[0] ?? {};
@@ -102,6 +109,11 @@ const ok = (yes, what, more) => {
   ok(JSON.stringify(Object.entries(has).sort()) === JSON.stringify(Object.entries(onSheet).sort()) && Object.keys(has).length > 5, "a game started after has every pick already made", { has, onSheet });
   await riley("POST", `/api/couches/${W.couch}/games/${later}`, { action: "join" });
   ok((await said(later, "riley"))[0]?.[week[0].id] === away(week[0]), "and so has whoever joins it, their own", await said(later, "riley"));
+
+  // On the sheet by picking, nobody's phone is told of it; one joined by its button tells whoever's in it, as ever.
+  const told = async (g) => (await rows("SELECT 1 FROM notifications WHERE key LIKE $1", [`joined:${g}:%`])).length;
+  for (let i = 0; i < 20 && !(await told(later)); i++) await new Promise((r) => setTimeout(r, 500));
+  ok((await told(later)) > 0 && !(await told(sheet)), "somebody else picking is no news to anybody's phone", { later: await told(later), sheet: await told(sheet) });
 
   // Fourteen turns at once: more of them than the pool has connections, so none may hold one and wait for another's.
   const from = Date.now();
@@ -132,6 +144,23 @@ const ok = (yes, what, more) => {
   await pick(casey, { [week[10].id]: null });
   ok(still === 1 && (await member("casey")) === 0 && (await member("riley")) === 1, "the last of theirs taken back, they're off it again, and nobody else is", { still });
   ok((await alex("POST", at.replace(W.couch, "00000000-0000-4000-8000-000000000000"), { league: NFL, picks: { [week[9].id]: home(week[9]) } })).status >= 400, "nor on a couch I'm not on");
+  // ---- a league with a game most nights: Christmas Day's own, never the forty-five of that week ----
+  const NBA = "basketball/nba";
+  const five = (await alex("GET", `/api/sports/week?from=2026-12-25&also=${NBA}&only=1&to=2026-12-25`)).body.days.flatMap((d) => d.games).filter((g) => g.league === NBA);
+  // (With that whole week's there already, somebody's, and one of the five picked on it: Christmas is a sheet of its own all the same, and that pick's on both.)
+  const byWeek = await app.load("src/lib/server/sports/find.ts").addSlate(id.alex, { league: NBA, slate: {} }, {});
+  const wk = (await rows("SELECT episode FROM season_events WHERE season_id = $1 AND event_id = $2", [byWeek.seasonId, five[2].id]))[0].episode;
+  const long = await start(alex, "Pick'em", { span: { from: wk, to: wk } }, byWeek.seasonId);
+  const early = await alex("POST", `/api/seasons/${byWeek.seasonId}/answers?league=${long}`, { episode: wk, answers: { winner: { [five[2].id]: five[2].sides[1].id } } });
+  const first = await alex("POST", at, { league: NBA, picks: { [five[0].id]: five[0].sides[0].id } });
+  const his = [(await said(first.body.sheet.leagueId, "alex"))[0], (await said(long, "alex"))[0]];
+  ok(early.status === 200 && first.body.sheet.leagueId !== long && his.every((x) => x?.[five[0].id] === five[0].sides[0].id && x[five[2].id] === five[2].sides[1].id), "Christmas has its own sheet where there's one for its whole week, and what's picked on either is on both", { early: early.body, his });
+  const second = await riley("POST", at, { league: NBA, picks: { [five[1].id]: five[1].sides[1].id } });
+  const night = (await alex("GET", `${at}&league=${NBA}`)).body;
+  const its = await rows("SELECT count(DISTINCT e.event_id)::int AS n FROM leagues l JOIN season_events e ON e.season_id = $2 AND e.episode = (l.settings->>'startEpisode')::int WHERE l.id = $1", [first.body.sheet.leagueId, first.body.sheet.seasonId]);
+  ok(five.length === 5 && first.body.sheet.leagueId === second.body.sheet.leagueId && its[0].n === 5, "a night's picks are one sheet of that night's games", { five: five.length, first: first.body, second: second.body, its });
+  ok(night.unit === "night" && night.due?.round.key === "2026-12-25" && night.due.games === 5 && night.due.left === 3, "and the table counts them by the night", night.due);
+
   console.log(bad ? `\n${bad} wrong` : "\nall right");
   await app.close();
   process.exit(bad ? 1 : 0);

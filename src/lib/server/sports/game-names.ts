@@ -1,5 +1,6 @@
 import { easternDay } from "@/lib/game/tv-listings";
 import { eventLabel, type GameLabel } from "@/lib/game/show-words";
+import { namedDay } from "@/lib/sports/big-days";
 import { weekAt } from "@/lib/sports/league-now";
 import { pool } from "../db";
 import { sportsProviders } from "./index";
@@ -29,12 +30,16 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   if (!seasonIds.length) return out;
   // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
   // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
+  // And a league's season cut by the day, a day at a time: "Christmas", "Sat, Dec 26" (it was "Day 63").
   const eventsRead = ask(
     pool,
-    `SELECT season_id, episode, name FROM season_events
+    `SELECT season_id, episode, name, NULL::timestamptz AS at, NULL AS league FROM season_events
       WHERE season_id = ANY($1::uuid[]) AND part IS NULL AND name IS NOT NULL AND btrim(name) <> ''
         AND (teams IS NULL OR jsonb_typeof(teams) <> 'array' OR jsonb_array_length(teams) = 0)
-      ORDER BY season_id, episode`,
+     UNION ALL
+     SELECT x.season_id, e.episode, NULL, min(e.starts_at), x.league FROM sports_slates x JOIN season_events e ON e.season_id = x.season_id
+      WHERE x.season_id = ANY($1::uuid[]) AND x.cadence = 'day' AND e.starts_at IS NOT NULL GROUP BY x.season_id, x.league, e.episode
+      ORDER BY 1, 2`,
     [seasonIds]
   );
   const matchupsRead = ask(
@@ -47,7 +52,12 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     [seasonIds]
   );
   const [{ rows: events }, { rows }] = await Promise.all([eventsRead, matchupsRead]);
-  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: eventLabel(e.name as string) });
+  const dayLabel = (league: string, at: Date): GameLabel => {
+    const [day, date] = [namedDay(league, easternDay(at)), at.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" })];
+    const said = day ?? date;
+    return { long: said, short: said, tag: day ?? date.replace(/^\w+, /, ""), col: at.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }) };
+  };
+  for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: e.at ? dayLabel(e.league as string, new Date(e.at)) : eventLabel(e.name as string) });
   if (!rows.length) return out;
   // The providers' short names ("Bengals", "Red Sox"), from the league's team list (cached; an outage falls back to the last word).
   const nicks = new Map<string, string>();

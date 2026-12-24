@@ -7,6 +7,8 @@
 //   GYS_ESPN_ONLY=1: never asks ESPN: an address not kept answers 404 (a round that must be the same twice)
 //   GYS_ESPN_ON=3.2: a game that started less than so many hours before the clock is on, though what's kept of it is its final: so many of its periods
 //   played, the score they came to, and nobody's won it. A Sunday afternoon looked at on a Thursday.
+//   GYS_ESPN_DONE=401909097:101-99,...: games nobody's played yet that ended that way, away then home, once the clock is past them: tomorrow night looked
+//   at today.
 //   A game that starts after the clock's moment (fake-clock.cjs's, or the real one) is given back as one still to come: set the clock to the afternoon
 //   and the night's games haven't begun, so a couch can make its games and picks on them through the real routes (league-looks-world.js).
 //
@@ -31,6 +33,8 @@ if (dir && !globalThis.__gysEspnKept) {
     const of = Math.max(0, ...(c?.competitors ?? []).map((x) => x.linescores?.length ?? 0));
     return ON && gone > 0 && gone < ON && of ? { played: Math.min(of - 1, Math.floor((gone / ON) * of)), of } : null;
   };
+  const DONE = new Map((process.env.GYS_ESPN_DONE || "").split(",").filter(Boolean).map((x) => [x.split(":")[0], x.split(":")[1].split("-").map(Number)]));
+  const FINAL = { clock: 0, displayClock: "0:00", period: 4, type: { id: "3", name: "STATUS_FINAL", state: "post", completed: true, description: "Final", detail: "Final", shortDetail: "Final" } };
   const nth = (n) => ["1st", "2nd", "3rd", "4th"][n - 1] ?? `${n}th`;
   /** An answer as it would have read now: a game that starts later than this process's clock, with nothing of how it went. */
   const asOf = (k) => {
@@ -56,6 +60,13 @@ if (dir && !globalThis.__gysEspnKept) {
       for (const f of ["situation", "leaders", "headlines", "highlights"]) delete c[f];
       return (c.status = { clock: 450, displayClock: "7:30", period: s.played + 1, type: { id: "2", name: "STATUS_IN_PROGRESS", state: "in", completed: false, description: "In Progress", detail: said, shortDetail: said } });
     };
+    const finish = (c, id, date) => {
+      const s = DONE.get(String(id));
+      if (!c || !s || now < Date.parse(c.date ?? date) + 2.6 * 3600_000) return null;
+      changed = true;
+      for (const x of c.competitors ?? []) ((n) => Object.assign(x, { score: String(n), winner: n === Math.max(...s) }))(s[x.homeAway === "home" ? 1 : 0]);
+      return (c.status = FINAL);
+    };
     const unplay = (c, date) => {
       if (!c || Date.parse(c.date ?? date) <= now || (c.status?.type?.state ?? "pre") === "pre") return;
       changed = true;
@@ -66,8 +77,8 @@ if (dir && !globalThis.__gysEspnKept) {
     for (const e of j.events ?? []) {
       for (const c of e.competitions ?? []) {
         unplay(c, e.date);
-        const on = inPlay(c, e.date);
-        if (on) e.status = on;
+        const said = finish(c, e.id, e.date) ?? inPlay(c, e.date);
+        if (said) e.status = said;
       }
       if (e.status && Date.parse(e.date) > now) e.status = TO_COME;
     }

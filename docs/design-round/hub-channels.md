@@ -17,7 +17,7 @@ on the channel; one critique (two separate reviewers), one batch.
 
 1. **The name,** at the top, in the same place on every channel, and under it **the way in: "Go to show"** ("Go to Patriots", "Go to NFL"; the user,
    2026-12-24). The picture and a second tap on the lit poster go in too. The picture is set to the name, never it to the picture.
-2. **What the show says** ("Episode 8, tomorrow at 8 PM", "Out since Thursday", "You're up to date"), and under it how I'm doing ("You're
+2. **What the show says** ("Episode 8, tomorrow at 8 PM", "1 episode to watch", "You're up to date"), and under it how I'm doing ("You're
    2nd, 7 points behind Riley"). Words, not a link.
 3. **Where everyone is,** with no tap.
 4. **One thing to do.**
