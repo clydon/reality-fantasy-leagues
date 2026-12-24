@@ -107,7 +107,8 @@ async function show(quiet) {
     await card(p, c).first().waitFor({ timeout: 15_000 });
     await wait(800);
   };
-  const yes = (p, c) => card(p, c).first().getByRole("button", { name: "Yes", exact: true }).first();
+  const yes = (p, c) => card(p, c).first().locator('[data-call-answer="Yes"]');
+  const mine = (p, c) => yes(p, c).getAttribute("aria-checked", { timeout: 3000 }).then((x) => x === "true", () => false);
   const answers = async (c) => (await pool.query("SELECT answer, at_ms, late_at IS NOT NULL AS late FROM show_call_answers WHERE call_id = $1 AND user_id = $2 AND taken_back_at IS NULL", [c.id, alexId])).rows;
   const foot = (p, c) => card(p, c).first().locator("[data-call-foot]").textContent({ timeout: 2000 }).then((x) => x.trim(), () => "");
   const lines = async (like) => (await pool.query("SELECT text, at_ms, created_at FROM chat_messages WHERE user_id = $1 AND season_id = $2 AND text LIKE $3 ORDER BY created_at, at_ms", [alexId, w.seasonId, like])).rows;
@@ -152,7 +153,7 @@ async function show(quiet) {
       const at = await clock();
       await yes(p, c).click();
       await wait(1200);
-      check((await yes(p, c).getAttribute("aria-pressed")) === "true" || /chosen/.test((await yes(p, c).getAttribute("class")) ?? ""), "1: the answer's yours as you tap", await yes(p, c).getAttribute("class"));
+      check(await mine(p, c), "1: the answer's yours as you tap");
       check((await foot(p, c)) === "Waiting to send" && (await edge(p)) === "No signal. 1 waiting to send", "1: ...and says it's waiting to be sent", `${await foot(p, c)} · ${await edge(p)}`);
       await p.screenshot({ path: path.join(OUT, "1-waiting.png") });
       await p.locator(EDGE).click();
@@ -250,7 +251,7 @@ async function show(quiet) {
       const t = Date.now();
       await yes(p, c).click();
       await wait(3000);
-      check(!(await edge(p)) && /chosen/.test((await yes(p, c).getAttribute("class")) ?? "") , "8: three seconds with no answer: the tap's there, and nothing's said yet", await edge(p));
+      check(!(await edge(p)) && (await mine(p, c)), "8: three seconds with no answer: the tap's there, and nothing's said yet", await edge(p));
       const said = await until(async () => /No signal/.test((await edge(p)) ?? ""), 12_000, 100);
       const took = Date.now() - t;
       check(said && took > 5000 && took < 10_500, `8: the edge says it at about 8 s (${(took / 1000).toFixed(1)})`, await edge(p));
