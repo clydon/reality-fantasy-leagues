@@ -3446,8 +3446,8 @@ The engine plays each and nobody could press its next move, so no new game is of
   Beast Games 3 and All Stars 11; no season on the site has such a rulebook today.
 - **779. A cast in the order they went out** says who went when. The library's are in order of name now where a season's begun (`library.js take cast`); the live site's own seasons,
   whose casts our bot found, haven't been looked at.
-- **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** What it needs is built (branch `library-next`, 2026-12-24): a cast asked for a team a row, and a file that can have a season's
-  cast made again. Left: its file by two readers, and putting it in, in the steps of [PLAN-teams-of-two.md](PLAN-teams-of-two.md), with the library's second batch. [S · cast]
+- **903. The Amazing Race 39 is 26 people where its rulebook has 13 teams of two.** What it needs is built and its file is made (2026-12-24). Left: putting it on the site, steps 5 to 7 of
+  [PLAN-teams-of-two.md](PLAN-teams-of-two.md), on the user's word, with the library's second batch. [XS · cast]
 - **904** done (2026-12-24, branch `library-next`): every question our bot asks says a season as people do ("season 5" for January's Traitors, 6 in the listings), and what it's filed by stays the listing's number.
   `scripts/dev-test/season-asked.js` builds all twelve on a copy. Has to be live before January 14, 2027.
 
