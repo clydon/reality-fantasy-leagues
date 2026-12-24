@@ -1,4 +1,4 @@
-import { answerQuestions } from "../answers";
+import { answerOnly } from "../answers";
 import type { SessionUser } from "../auth-helpers";
 import { requireCouch } from "../couches";
 import { joinGame } from "../couch-joins";
@@ -125,14 +125,14 @@ async function kept(x: Asking): Promise<Record<string, unknown>> {
 /** These sides on one game's question: the whole week's again, since a sheet is one answer. */
 async function write(user: SessionUser, xs: Asking[], picks: Record<string, string | null>, now: Date): Promise<void> {
   const [x] = xs;
-  if (!x.each) return void (await answerQuestions(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: picks[x.event] } }, now));
+  if (!x.each) return void (await answerOnly(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: picks[x.event] } }, now));
   const all = await kept(x);
   const was = JSON.stringify(all);
   for (const { event } of xs) {
     if (picks[event] === null) delete all[event];
     else all[event] = picks[event];
   }
-  if (JSON.stringify(all) !== was) await answerQuestions(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: Object.keys(all).length ? all : null } }, now);
+  if (JSON.stringify(all) !== was) await answerOnly(user, x.seasonId, x.leagueId, { episode: x.episode, answers: { [x.question]: Object.keys(all).length ? all : null } }, now);
 }
 /** The only pick somebody had on a sheet, taken back on the game's own page: they're off it again, as before the tap, so it never asks them for the rest
  *  of the week; and a sheet with nobody on it goes. */

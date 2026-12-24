@@ -149,6 +149,13 @@ export function atRest(clock: SeasonClock | undefined, end: number | null): numb
   const mine = (clock?.episodes ?? []).filter((e) => end === null || e.n <= end);
   return mine.length && mine.every((e) => !e.open) && (end === null || mine.some((e) => e.n === end)) ? Math.max(...mine.map((e) => e.last)) : null;
 }
+/**
+ * Whether a game of its own is being played, where one of its season's is (cardContexts' `live`): not once every game up to its end is over, so its card's
+ * kept while a later one's on. A week's picks from last week read nothing of tonight's game, and every look made them again all evening: 19 of the 20 on
+ * the user's couch, 4 to 6 s for whoever opened the NFL's Games tab. cards-ended-live.js proves they say the same with the feed and without it. A game
+ * scored by its players' stats stays as its season is: what it shows of a player isn't only its own weeks'.
+ */
+export const liveFor = (live: boolean, clock: SeasonClock | undefined, state: LeagueState) => live && (StateLogic.StatsLogic.on(state) || atRest(clock, StateLogic.endEpisode(state)) === null);
 /** How soon a card one of whose parts threw is made again (homeList): a database blip heals, and a part that throws every time costs a
  *  making every ten minutes, not one a look. */
 const PART_RETRY_MS = 10 * 60_000;
@@ -806,13 +813,14 @@ async function makeCards(wants: Want[], o: Reading, parts: ReadonlySet<Screen>, 
     [...vs.values()].map(async (v) => {
       const state = states.get(v.id);
       if (!state) return;
+      const live = liveFor(v.live, v.of.clock, state);
       for (const w of byLeague.get(v.id) ?? []) {
         const now = Date.now();
         let made: Awaited<ReturnType<typeof homeList>>;
         try {
           await yieldToLooks();
           const sheet = o.readOnly ? false : sheetFor === "home" ? "home" : unsettled.has(v.id) ? false : "kept";
-          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now, parts, sheet, live: v.live, leaveLive, seasonMark, was: before.get(v.id) });
+          made = await homeList(v.id, state, w.seat, w.markOf, { ...v.of, now, parts, sheet, live, leaveLive, seasonMark, was: before.get(v.id) });
         } catch (e) {
           // A card that can't be made is left out (logged), as dueMoves leaves out a game it can't read: the others are made and kept.
           // Home then shows nothing of that game's moves, progress or results, where today's read catches what it catches (homeList
@@ -829,8 +837,8 @@ async function makeCards(wants: Want[], o: Reading, parts: ReadonlySet<Screen>, 
         });
         // Each card made, by id, seat, mark and parts alone, for a check that counts makings (CARDS_LOG_MAKINGS=1; never on production).
         if (process.env.CARDS_LOG_MAKINGS === "1") console.log(`[cards] made game=${v.id} seat=${w.seat || "-"} mark=${made.mark === ALL ? "all" : made.mark} parts=${[...parts].sort().join("+") || "home"}${backgroundNow() ? " background" : ""}`);
-        // While a sports game on its season is being played, only a card that reads nothing of it live is kept (BACKLOG 515: Home's).
-        if ((v.live && made.readsLive) || !made.kept || unsettled.has(v.id)) continue;
+        // While a game of its own is being played, only a card that reads nothing of it live is kept (BACKLOG 515: Home's).
+        if ((live && made.readsLive) || !made.kept || unsettled.has(v.id)) continue;
         keep.push({ league_id: v.id, seat: w.seat, mark: made.mark, season_id: v.season_id, league_v: v.league_v, season_v: v.season_v, next_at: made.nextAt === null ? null : new Date(made.nextAt).toISOString(), final: made.final, list: JSON.stringify(made.list), view: made.view });
       }
     })

@@ -1,6 +1,7 @@
-import { CARDS_FORMAT, ENGINE, cardContexts, cardsFlag, warmCard, type Screen } from "./cards";
+import { CARDS_FORMAT, ENGINE, cardContexts, cardsFlag, liveFor, warmCard, type Screen } from "./cards";
 import { versionsOn } from "./card-switch";
 import { pool } from "./db";
+import { readStates } from "./league-states";
 import { inBackground, untilQuiet, type Background } from "./looks";
 import { seasonMarks } from "./marks";
 import { inRequest } from "./request-once";
@@ -154,12 +155,15 @@ export async function warmCards(o: { db?: Queryable; days?: number; leagues?: st
 
 /** These kept cards made again, one at a time, each at the mark and with the parts it has; none begun after `until`. */
 export async function remake(cards: Stale[], did: Warmed, db: Queryable = pool, until = Infinity): Promise<void> {
-  // Whether a sports game on each one's season is being played now, as a making reads it.
-  const live = new Map([...(await cardContexts([...new Set(cards.map((c) => c.league_id))])).values()].map((v) => [v.id, v.live]));
+  // Whether a sports game of each one's own is being played now, as a making reads it.
+  const live = new Set<string>();
+  const on = [...(await cardContexts([...new Set(cards.map((c) => c.league_id))])).values()].filter((v) => v.live);
+  const states = await readStates(on.map((v) => v.id));
+  for (const v of on) if (!states.has(v.id) || liveFor(true, v.of.clock, states.get(v.id)!)) live.add(v.id);
   for (const c of cards) {
     if (Date.now() > until) break;
     const parts = new Set<Screen>(PARTS.filter(([k]) => c[k as "hub" | "sport" | "games" | "episodes"]).map(([, s]) => s));
-    if (live.get(c.league_id)) for (const s of LIVE) parts.delete(s);
+    if (live.has(c.league_id)) for (const s of LIVE) parts.delete(s);
     // Home's part alone of a finished game: served whatever engine made it, if it's of this format.
     if (c.home_holds && !parts.size) continue;
     try {
