@@ -264,7 +264,9 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
     const moved = moments.filter((x) => x.kind === "group");
     // Nobody left and nothing was won (Below Deck): the night's biggest moment leads instead.
     const size = (m: Moment) => Math.abs(worthOf(m, night, facts) ?? 0);
-    const rest = moments.filter((x) => !x.minor && x.kind === "event" && !won.includes(x)).sort((a, b) => size(b) - size(a) || a.units.length - b.units.length);
+    // (With no game to weigh them, whoever did best before whoever came last: a race led with "Last in the Pit Stop" over its first.)
+    const low = (m: Moment) => Number(/^(last|lost|late|failed|missed)\b/i.test(m.label));
+    const rest = moments.filter((x) => !x.minor && x.kind === "event" && !won.includes(x)).sort((a, b) => size(b) - size(a) || low(a) - low(b) || a.units.length - b.units.length);
     const lead = ends.length ? ends : won.length ? [] : rest.slice(0, 1);
     // What has no row of its own here: it's on somebody's face, or in the vote.
     const elsewhere = moments.filter((x) => x.kind === "event" && !won.includes(x) && !lead.includes(x));
