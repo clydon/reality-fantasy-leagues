@@ -65,6 +65,10 @@ const MISSING = {
     ask: "Who, if anybody, found out in private that ANOTHER player has a hidden immunity idol or an advantage: told by them or by somebody else, saw it, or worked it out on screen? Only the first time they learn of that one. Not what the whole tribe or everybody at Tribal Council learned at once.",
   },
   mutinied: { ask: "Who, if anybody, left their tribe for another one by their own choice (a mutiny)? Not a swap drawn by lot, and not a merge.", plain: true },
+  exiled: {
+    ask: "Who, if anybody, was sent away to Exile Island or a place like it (Ghost Island, the Island of the Idols, an exile with no other name) while still in the game, in that episode? Not a journey they came back from the same day, and not somebody voted out.",
+    plain: true,
+  },
   searchedAnotherPlayersBag: { ask: "Who, if anybody, went through another player's bag or belongings? How many times." },
 };
 

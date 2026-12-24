@@ -49,6 +49,19 @@ test("the listing's episodes beside the dataset's: a night split in two, a clip 
   assert.deepEqual([1, 2, 3, 5, 6].map((n) => S.stillIn(s, n).length), [8, 7, 6, 5, 4]);
 });
 
+test("a reunion only the listing has is left out, and the finale stays the finale", () => {
+  const data = { ...TABLES, episodes: TABLES.episodes.filter((e) => e.episode_label !== "Reunion") };
+  const { nights } = S.seasonOf(data, 60, LISTING.map((e) => (e.number === 7 ? { ...e, name: "Reunion Show" } : e)));
+  assert.deepEqual(nights.slice(-2).map((x) => [x.n, x.kind, x.was]), [[6, "played", [5]], [7, "reunion", []]]);
+});
+
+test("another country's season is the same step, by the listings' own number", () => {
+  const theirs = Object.fromEntries(Object.entries(TABLES).map(([k, rows]) => [k, rows.map((r) => (r.version_season ? { ...r, version: "AU", version_season: "AU60" } : r))]));
+  const au = S.seasonOf(theirs, 62, LISTING, { version: "AU", before: 2 });
+  assert.equal(S.castOf(au).length, 8);
+  assert.equal(S.shapeOf(au).shotInTheDark, false);
+});
+
 test("who was in it: in order of name, by what the show calls them where it isn't their first name", () => {
   const cast = S.castOf(s);
   assert.deepEqual(cast.map((c) => c.name), NAMES);

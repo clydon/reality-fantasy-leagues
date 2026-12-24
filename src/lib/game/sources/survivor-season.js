@@ -45,6 +45,8 @@ function nightsOf(t, listing) {
   for (const date of uniq(eps.map((e) => e.airdate))) {
     const here = out.filter((x) => x.date === date);
     const theirs = byDate(date);
+    // The listing's own reunion on the finale's night, which the data doesn't have.
+    while (here.length > theirs.length && here.length > 1 && /reunion/i.test(here[here.length - 1].name || '')) here.pop().kind = 'reunion';
     theirs.forEach((x) => used.add(x.episode));
     if (here.length <= theirs.length) theirs.forEach((x, i) => here[Math.min(i, here.length - 1)].was.push(x.episode));
     else if (theirs.length === 1) {
@@ -57,7 +59,7 @@ function nightsOf(t, listing) {
   }
   // A date one of them has a little off: whatever is left over, in order.
   const spare = t.episodes.filter((x) => !used.has(x.episode)).sort((a, b) => a.episode - b.episode);
-  for (const x of out.filter((y) => !y.was.length)) if (spare.length && !out.some((y) => y !== x && y.date === x.date)) x.was.push(spare.shift().episode);
+  for (const x of out.filter((y) => !y.was.length && y.kind !== 'reunion')) if (spare.length && !out.some((y) => y !== x && y.date === x.date)) x.was.push(spare.shift().episode);
   for (const x of out) {
     const labels = x.was.map((w) => (t.episodes.find((e) => e.episode === w) || {}).episode_label || '');
     if (labels.length && labels.every((l) => /reunion/i.test(l))) x.kind = 'reunion';
@@ -291,6 +293,12 @@ function episodeOf(s, n, pages, ctx, people = stillIn(s, n)) {
     }
     // How somebody left goes with whether they did.
     if (mine.leftTheGame !== 'yes') delete mine.exitMethod;
+    // Gone by both wikis an episode from where the data has it: how is still the data's to say, once a season.
+    else if (!mine.exitMethod) {
+      const row = s.tables.castaways.find((c) => splitName(c) === name && c.result);
+      const by = row && SurvivoR.exitFrom(row.result, ask.exitMethods);
+      if (by) mine.exitMethod = by;
+    }
     out.people[name] = mine;
     if (not.length) out.unsure[name] = not;
   }
