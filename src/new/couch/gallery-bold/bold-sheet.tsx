@@ -1235,7 +1235,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           stats={stats}
           said={said}
           top={top}
-          summary={settings ? summaryOf(game) : null}
+          // (How long it runs is under the sheet's title already.)
+          summary={settings ? ((runs) => summaryOf(game).replace(`, ${runs}`, "").replace(` ${runs}.`, ""))(sportSay(input, stretchLine(game.span, input))) : null}
           marks={marks}
           ways={top || sport ? null : waysOf(game)}
         />

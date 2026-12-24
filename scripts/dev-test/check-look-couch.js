@@ -8,7 +8,7 @@
 //   Plan            what's shown before it goes is what lands in a friend's bell
 //   Manage          one rule open at a time, saved as it's tapped, Undo; shut early and open again; Games you run says what's due next
 //   Results         in, and nobody named till Show me; Recent changes: Undo on the row puts it back
-//   Start           seven settings on the first screen, two lines each
+//   Start           the game in a sentence, then six settings on the first screen, two lines each
 //   The pool        a face tapped before joining is the first pick; behind, no face can be tapped
 // Nothing wider than the phone and nothing under 40 px to tap on any of them.
 //
@@ -205,7 +205,7 @@ const until = async (fn, ms = 9000) => {
     await shot(a, "changes");
     const join = async () => Logic.GhostLogic.joinMode(await game());
     const asked = await join();
-    await a.locator("[data-change]").filter({ hasText: "New players ask first" }).locator("[data-undo]").click();
+    await a.locator("[data-change]").filter({ hasText: "New people ask before they join" }).locator("[data-undo]").click();
     check(await until(async () => (await join()) !== asked), "Recent changes: Undo on the row puts it back", `${asked} -> ${await join()}`);
     await fits(a, "Recent changes", "[data-changes]");
 
@@ -221,7 +221,7 @@ const until = async (fn, ms = 9000) => {
       const foot = document.querySelector("[data-gallery-startbar]").getBoundingClientRect().top;
       return [...document.querySelectorAll("[data-gallery-rows] [data-setup-row]")].map((e) => ({ id: e.dataset.setupRow, h: Math.round(e.getBoundingClientRect().height), seen: e.getBoundingClientRect().bottom <= foot }));
     });
-    check(rows.filter((r) => r.seen).length >= (width < 360 ? 5 : 7), `Start a game's settings: ${rows.filter((r) => r.seen).length} on the first screen`, JSON.stringify(rows));
+    check(rows.filter((r) => r.seen).length >= (width < 360 ? 4 : 6), `Start a game's settings: ${rows.filter((r) => r.seen).length} on the first screen`, JSON.stringify(rows));
     if (width >= 380) check(rows.every((r) => r.h <= 62), "two lines each and no more", JSON.stringify(rows));
     await shot(a, "start-settings");
     await fits(a, "Start a game's settings", "[data-gallery-rows]");

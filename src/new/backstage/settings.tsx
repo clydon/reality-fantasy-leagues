@@ -202,9 +202,9 @@ export function JoinControl({ g, can, write }: { g: GameSettings; can: boolean; 
         <Choices label="Who can join">
           {(
             [
-              ["open", "Anyone here", "They join by themselves, and can catch up on what they missed", "Anyone on the couch can join"],
-              ["ask", "They ask first", g.shared || g.questions || g.gameType === "pickem" ? "You say yes or no" : "Everyone’s teams are taken, so a new one needs your yes", "New players ask first"],
-              ["locked", "Nobody new", "It’s full for the season", "Closed to new players"],
+              ["open", "Anyone here", "They join by themselves, and can catch up on what they missed", "Anyone here can join"],
+              ["ask", "They ask first", g.shared || g.questions || g.gameType === "pickem" ? "You say yes or no" : "Everyone’s teams are taken, so a new one needs your yes", "New people ask before they join"],
+              ["locked", "Nobody new", "It’s full for the season", "Nobody new can join"],
             ] as const
           )
             .filter(([mode]) => mode !== "open" || g.joining.rec === "open")

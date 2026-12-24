@@ -184,8 +184,8 @@ function NoteRow({ note, now, quiet, must, onGo }: { note: Note; now: number; qu
   ) : (
     (button ?? (both ? null : <span className="type-small self-start tabular-nums text-muted-foreground">{ago}</span>))
   );
-  // When there's something at the row's end already, how long ago closes its line.
-  const line = end && !button && !done ? note.body : [note.body.replace(/\.$/, ""), ago].filter(Boolean).join(" · ");
+  // When there's something at the row's end already, how long ago closes its line (just now goes without saying).
+  const line = (end && !button && !done) || ago === "now" ? note.body : [note.body.replace(/\.$/, ""), ago].filter(Boolean).join(" · ");
   return (
     <div
       data-note={note.id}

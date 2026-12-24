@@ -165,7 +165,7 @@ async function bell(pool) {
   await pool.query("INSERT INTO user_settings (user_id, notes_read_at) VALUES ($1, now() - interval '2 days') ON CONFLICT (user_id) DO UPDATE SET notes_read_at = now() - interval '2 days'", [w.users.alex]);
   // Casey asks to join Lineup League, which asks first.
   if (w.users.casey) {
-    ok(await alex.call("PATCH", `/api/seasons/${w.seasonId}/backstage/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { joinMode: "ask" }, text: "New players ask first" }), "ask first");
+    ok(await alex.call("PATCH", `/api/seasons/${w.seasonId}/backstage/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { joinMode: "ask" }, text: "New people ask before they join" }), "ask first");
     ok(await (await as("casey")).call("POST", `/api/couches/${w.couchId}/games/${w.leagues.W1}`, { action: "ask" }), "casey asks");
   }
   if (w.users.riley) {
@@ -206,7 +206,7 @@ async function changes(pool) {
   const at = `/api/seasons/${w.seasonId}/backstage`;
   await pool.query("DELETE FROM league_changes WHERE league_id = ANY($1::uuid[]) AND kind <> 'settings'", [Object.values(w.leagues)]);
   if (w.users.riley) ok(await alex.call("PUT", `${at}/members/${encodeURIComponent(w.users.riley)}?couch=${w.couchId}`, { role: "admin", leagueIds: [w.leagues.W3] }), "riley helps");
-  ok(await alex.call("PATCH", `${at}/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { hideStartersUntilLock: true }, text: "Lineups hidden until it starts" }), "lineups hidden");
+  ok(await alex.call("PATCH", `${at}/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { hideStartersUntilLock: true }, text: "Lineups hidden until each episode starts" }), "lineups hidden");
   await pool.query("UPDATE league_changes SET created_at = created_at - interval '3 days' WHERE league_id = $1 AND kind = 'role'", [w.leagues.W3]);
   // As recordChange keeps them (change-log.ts): Ep 5's answer, pasted by Riley, over every game here, too late to undo.
   for (const [kind, text, ago] of [["results.full", "Episode 5: the points are in", 27 * 60], ["results.quick", "Episode 5: who went home is in", 28 * 60]]) {

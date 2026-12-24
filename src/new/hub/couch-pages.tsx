@@ -95,11 +95,11 @@ function joinsIn(rows: RankRow[], me: string): { head: string; line: string | nu
 /** Everybody by finished games won, from what the hub read of them. */
 const wonBy = (hub: CouchHub | undefined): WinRow[] => winsOf(hub?.played ?? [], (hub?.rankings?.all ?? []).map((r) => ({ userId: r.userId, name: r.name })));
 /** "Riley has won the most", and of how many; null until somebody has. */
-function wonMost(wins: WinRow[], me: string): { head: string; won: number } | null {
+function wonMost(wins: WinRow[], me: string): { head: string; who: string; won: number } | null {
   const top = wins.filter((w) => w.place === 1 && w.won > 0);
   if (!top.length) return null;
   const { who, many } = whoLeads(top, me);
-  return { head: `${who} ${many ? "have" : "has"} won the most`, won: top[0].won };
+  return { head: `${who} ${many ? "have" : "has"} won the most`, who, won: top[0].won };
 }
 const finishedGames = (hub: CouchHub | undefined) => (hub?.played ?? []).filter((g) => g.ended).length;
 
@@ -257,7 +257,7 @@ function WonDoor({ wins, me, total }: { wins: WinRow[]; me: string; total: numbe
   return (
     <div className="px-4 pt-3.5">
       <Rows data="won-door">
-        <ValueRow data="won" icon={Trophy} title={`${won.head.replace(/ the most$/, "")} the most games`} value={`${won.won} of ${total}`} onClick={() => page.show()} />
+        <ValueRow data="won" icon={Trophy} title="Most games won" line={won.who} value={`${won.won} of ${total}`} onClick={() => page.show()} />
       </Rows>
     </div>
   );

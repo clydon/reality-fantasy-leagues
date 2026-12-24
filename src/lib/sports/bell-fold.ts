@@ -1,7 +1,7 @@
 import { callSaid } from "./game-push";
 
 // The bell's lines about one matchup's end, one row (lane 6 part 61: a couch with five questions on Bills at Chiefs had six rows for
-// one final). Held, every game of yours on it: "Bills at Chiefs is over" over "Your 6 results stay hidden till you look". Seen, your picks: "Bills at Chiefs:
+// one final). Held, every game of yours on it: "Bills at Chiefs is over" over "Your 6 results are hidden". Seen, your picks: "Bills at Chiefs:
 // 1 of 5 right" over which ("Right on Mahomes #15"); a draft's or Squares' own end keeps its row, since how it ended is the news. The
 // row opens the matchup, where each question says how it came out and a held score has its Show. A matchup is known by a notice's `on`
 // (notify-prefs.ts readNotes, off the held words every sports final keeps). Pure: tests/sports-bell-fold.test.js.
@@ -57,7 +57,7 @@ export function foldNotes<N extends FoldNote>(notes: N[]): N[] {
     // (Two games that asked the same, a Call it and a Prop sheet: "Right on Bills to win", said once.)
     const how = !counted ? null : right.length ? `Right on ${list([...new Set(right)])}` : "None of your picks came in";
     const words = n.held
-      ? { title: `${on.name} is over`, body: !g.every((x) => x.waited) ? `Your ${g.length} results stay hidden till you look` : g.every((x) => /pick is in$/i.test(x.body)) ? "Your picks are in" : `${g.length} results are in` }
+      ? { title: `${on.name} is over`, body: !g.every((x) => x.waited) ? `Your ${g.length} results are hidden` : g.every((x) => /pick is in$/i.test(x.body)) ? "Your picks are in" : `${g.length} results are in` }
       : { title: counted ? `${on.name}: ${right.length} of ${counted} right` : `${on.name}: called off`, body: [how, off.length ? `${counted ? `${said.length - counted} called off: ` : ""}${list(off)}` : null].filter(Boolean).join(" · ") };
     const ids = g.flatMap((x) => (x as { id?: string }).id ?? []);
     out.push({ ...n, ...words, link: on.link, unread: g.some((x) => x.unread), folded: g.length, ...(ids.length ? { ids } : {}) });
