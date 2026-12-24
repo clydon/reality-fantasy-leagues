@@ -331,7 +331,8 @@ async function show(quiet) {
       await reach(p, c);
       await closesIn(c, 20_000);
       await cut(p);
-      await p.locator("[data-watch-head] [data-watch-pause], [data-watch-pause]").first().click();
+      // (Live, the clock's stopped by an ad break.)
+      await p.locator("[data-watch-ad]").first().click();
       const paused = Number(await p.locator("[data-watch-clock]").first().getAttribute("data-watch-clock").catch(() => 0));
       await wait(65_000);
       await yes(p, c).click();
@@ -342,7 +343,7 @@ async function show(quiet) {
       const a = await answers(c);
       check(a.length === 1 && a[0].late, "11: paused before it closed, with no signal, and answered a minute on: it counts", { a, paused, said: await saidOn() });
       await wait(9000);
-      check((await pool.query("SELECT running_since IS NULL AS still FROM watch_sessions WHERE season_id = $1 AND episode = $2 AND started_by = $3", [w.seasonId, w.episode, alexId])).rows[0].still, "11: ...and the couch has them paused");
+      check((await pool.query("SELECT running_since IS NULL AS still FROM watch_sessions WHERE season_id = $1 AND episode = $2 AND started_by = $3", [w.seasonId, w.episode, alexId])).rows[0].still, "11: ...and the couch has their clock stopped");
       await p.locator("[data-watch-pause]").first().click();
       await wait(1500);
     }
@@ -519,6 +520,10 @@ async function game() {
 
     // 1 and 4: cut before the tap, back after the window's opened and been out a while.
     x = calls[1];
+    // (The jump there is a quarter of an hour away, by the phone's own clock: its Welcome back comes first, not over the plate.)
+    await moment(x.at - 30_000);
+    await on.click({ timeout: 20_000 }).catch(() => {});
+    await wait(1500);
     check(await asked(x), "game: the next one comes up");
     await p.screenshot({ path: path.join(OUT, "game-ask.png") });
     await cut(p);
@@ -546,6 +551,16 @@ async function game() {
     check((await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE user_id = $1 AND text = 'ZT what a throw'", [me])).rows[0].n === 1, "game: the line's in, once");
     await wait(800);
     await p.screenshot({ path: path.join(OUT, "game-back.png") });
+    // A friend's that came late, in the night's table: what everybody sees, having answered it or not.
+    await pool.query("INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment, bet, late_at) SELECT c.id, u.id, u.id, a.answer, a.moment, 20, now() FROM midgame_calls c JOIN midgame_call_answers a ON a.call_id = c.id AND a.user_id = $2 JOIN \"user\" u ON u.username = $3 WHERE c.couch_id = $1 ON CONFLICT DO NOTHING", [w.couchId, me, fixture.username("riley")]);
+    await p.locator('[data-wa-chip="calls"]').first().click();
+    await wait(800);
+    await p.locator('[data-wa-door="calls"]').first().click().catch(() => {});
+    const row = p.locator("[data-mid-row-of]", { hasText: /late/ }).first();
+    check(await row.waitFor({ timeout: 45_000 }).then(() => true, () => false), "game: the night's table says how many of whose came late", await p.locator("[data-mid-table]").first().innerText({ timeout: 1000 }).catch(() => "no table"));
+    await row.scrollIntoViewIfNeeded().catch(() => {});
+    await wait(500);
+    await p.screenshot({ path: path.join(OUT, "game-table.png") });
     const errors = b.errors.filter((e) => !/ERR_FAILED|ERR_INTERNET|Failed to (fetch|load)|headshot|404|409|net::/.test(e));
     check(!errors.length, "game: no page errors", errors.slice(0, 3).join(" | "));
   } finally {
