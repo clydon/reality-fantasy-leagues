@@ -67,4 +67,5 @@ An episode's own game is a line. You against each of them, and the kinds, are fo
 
 `tests/episode-votes.test.js`, `where-words.test.js`, `finished-words.test.js`, `plain-stats.test.js`, `every-stat.test.js`, `season-fill.test.js`.
 In a browser: `scripts/dev-test/looks-show-world.js up` makes the shows (Survivor through Ep 8, Below Deck, a race of pairs, a house of 36 episodes, one being
-got ready), and `episodes-lab-shots.js --set=looks-partway|looks-seen|looks-watch` takes the pictures (`looks-show-sets.js`).
+got ready), `check-looks-show.js --width=390|320|412` holds each page to its sentence and its fit, and
+`episodes-lab-shots.js --set=looks-partway|looks-seen|looks-watch` takes the pictures (`looks-show-sets.js`).
