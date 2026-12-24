@@ -54,8 +54,9 @@ const BOXES = () => {
     const hides = cs.overflowX !== "visible";
     const slides = /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1;
     // (Nothing to see of it, or the last little bit of something: a hairline, a spacer.)
-    // (As wide as what it says: a word, or a thing in a line of them that isn't told to grow.)
-    const own = cs.display.startsWith("inline") || (/flex/.test(us.display) && !us.flexDirection.startsWith("column") && cs.flexGrow === "0" && !/%/.test(el.style?.width ?? ""));
+    // (As wide as what it says: a word, or a thing in a line of them that isn't told to grow, or one under another that isn't told to stretch.)
+    const [flex, column, side] = [/flex/.test(us.display), us.flexDirection.startsWith("column"), cs.alignSelf === "auto" ? us.alignItems : cs.alignSelf];
+    const own = cs.display.startsWith("inline") || (flex && !/%/.test(el.style?.width ?? "") && (column ? !/normal|stretch/.test(side) : cs.flexGrow === "0"));
     if (r.width > 0.5 && r.height > 0.5) out.push({ own, at, tag: el.tagName, what: what(el), l: r.left, r: r.right, w: r.width, h: r.height, room, row, cut, quiet: !!el.closest("[aria-hidden=true]"), set: /(^|\s)(max-)?(w|size|basis)-\[?[1-9]/.test(el.getAttribute("class") || "") || !!el.style?.width || /^(svg|img|canvas|video)$/i.test(el.tagName) });
     if (el.tagName.toLowerCase() === "svg") return;
     [...el.children].forEach((c, k) => walk(c, `${at}/${c.tagName}${k}`, row || slides, hides ? [Math.max(cut[0], r.left), Math.min(cut[1], r.right)] : cut));
@@ -140,6 +141,7 @@ async function couchWorld(pool) {
       ["home", "alex", "/home"],
       ["home, Add a show", "alex", "/home", async (pg) => { await pg.evaluate(() => document.querySelector("[data-add-show-poster]").click()); await pg.waitForTimeout(1200); }],
       ["home, the bell", "alex", "/home", tap("[data-bell]")],
+      ...["rankings", "numbers", "trophies", "previously", "guide"].map((p) => [`home, ${p}`, "alex", `/home?page=${p}`]),
       ["games", "alex", "/games"],
       ["show, Tonight", "alex", `${show}/tonight`],
       ["show, Games", "alex", `${show}/games`],
@@ -152,7 +154,9 @@ async function couchWorld(pool) {
       ["show, a move's sheet", "alex", `${show}/games`, tap('[data-your-move="lineup"], [data-card-move="due"]')],
       ["show, watch along", "alex", `${show}/tonight?page=watch&ep=6`],
       ["a watched show, Tonight", "riley", `${other}/tonight`],
-      ["a reveal", "sam", `${show}/tonight`, async (pg) => { await pg.locator("button", { hasText: /^Reveal|See (the|your) results|Watch Episode/ }).first().click({ timeout: 8000 }); await pg.waitForTimeout(1500); }],
+      ["a watch along, on", "jordan", `${show}/tonight?page=watch&ep=5`, async (pg) => { await pg.locator("button", { hasText: /^Start with your TV|^Watch it again|^Start/ }).first().click({ timeout: 8000 }); await pg.waitForTimeout(2500); }],
+      ["a reveal", "sam", `${show}/tonight?page=reveal&ep=4&watched=1`, (pg) => pg.waitForTimeout(3000)],
+      ["a reveal, further on", "sam", `${show}/tonight?page=reveal&ep=4&watched=1`, async (pg) => { for (let k = 0; k < 3; k++) { await pg.waitForTimeout(1500); await pg.touchscreen.tap(300, 500); } await pg.waitForTimeout(2500); }],
       ["game, a lineup", "alex", game("lineup")],
       ["game, a pool", "alex", game("pool")],
       ["game, Outlast", "alex", game("outlast")],
@@ -162,10 +166,13 @@ async function couchWorld(pool) {
       ["a game you run", "alex", `${show}/backstage?page=game-settings&game=${fx.leagues.lineup}`],
       ["results", "alex", `${show}/backstage/results`],
       ["recent changes", "alex", `${show}/backstage/history`],
+      ["making a game", "alex", `${show}/games?page=make`],
       ["start a game", "alex", `${show}/games`, tap("[data-start-game], button:has-text('Start a game')")],
       ["draft room", "dr-alex", `/show/${dfx.seasonId}/draft`],
       ["blind draft", "dr-alex", `/show/${dfx.seasonId}/blind`],
+      ["a toast", "dr-alex", `/show/${dfx.seasonId}/draft`, async (pg) => { await pg.locator("[data-tile]:not([disabled])").first().click(); await pg.locator("[role=status] [data-toast=quiet]").waitFor({ timeout: 8000 }); await pg.waitForTimeout(600); }],
       ["settings", "alex", "/settings"],
+      ...["notifications", "privacy", "yours", "account", "help", "record"].map((p) => [`settings, ${p}`, "alex", `/settings?page=${p}`]),
       ["desk", "desk", "/desk"],
       ["desk, Find", "desk", "/desk/find"],
       ["desk, Settings", "desk", "/desk/settings"],
