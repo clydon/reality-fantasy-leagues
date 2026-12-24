@@ -93,8 +93,23 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
     }
     const pages = arg("pages", "tonight,episodes,episode,cast,stats,person,games,how").split(",");
     const who = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order LIMIT 1", [season.id]))[0].name;
+    let played = 0;
     for (const m of marks) {
-      await q("UPDATE show_follows SET seen_through = $2, updated_at = now() WHERE user_id = 'zt_back' AND season_id = $1", [season.id, m]);
+      // With a game on, where you are moves by its reveals: each episode's pick made and revealed on the way there, as they'd be on the page.
+      const ask = async (method, to, data) => {
+        const res = await page.request.fetch(`${AT}${to}`, { method, data });
+        return { status: res.status(), json: await res.json().catch(() => ({})) };
+      };
+      for (; game && arg("game", "") === "survivalPool" && played < m; played++) {
+        const g = (await ask("GET", `/api/seasons/${season.id}/games?only=${game}&couch=${couch}`)).json.games?.[0];
+        const move = await require("./back-season-play.js").makeMove(ask, g, { league: game, went: new Map(out.map((o) => [o.name, o.n])), n: played + 1 });
+        const seen = move.error ? null : await ask("POST", `/api/seasons/${season.id}/reveal`, { episode: played + 1, couch });
+        if (move.error || seen.status !== 200) {
+          say(false, `Episode ${played + 1}: ${move.error ?? `its reveal ${seen.status} ${seen.json.error ?? ""}`}`);
+          break;
+        }
+      }
+      if (!game) await q("UPDATE show_follows SET seen_through = $2, updated_at = now() WHERE user_id = 'zt_back' AND season_id = $1", [season.id, m]);
       // The mark's moved under the phone here, so what it kept of the last one goes (a person moving it asks again by itself).
       await page.evaluate(async () => {
         localStorage.clear();
@@ -116,7 +131,7 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
       if (game) await look(`${at}-game`, `/show/${season.id}/game/${game}`, m);
     }
   } finally {
-    if (b) await b.browser.close().catch(() => undefined);
+    if (b) await (b.browser ?? b).close().catch(() => undefined);
     await down();
     await c.end();
   }
