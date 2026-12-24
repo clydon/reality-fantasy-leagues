@@ -9,7 +9,7 @@ import type { SportChannel } from "@/lib/hub/sports";
 import { colourField } from "../../sports/team-field";
 import { GoTo } from "./enter";
 import { Fit, measureAhead, phoneSize, sized } from "./parts";
-import { DOOR, named, nameLines, nameOf, shares, shortOf, sportNameOf, tallOf, type Named } from "./shares";
+import { DOOR, named, nameLines, nameOf, shares, shortOf, sportNameOf, stopsShort, tallOf, type Named } from "./shares";
 import { Bands, Fields, SportLight } from "./team-picture";
 
 /** The picture's height, under the phone's own bar. */
@@ -131,7 +131,7 @@ export const Picture = memo(function Picture({ w, most, on }: { w: Pictured; /**
   const cut = useCut(wide ? w.cut : null);
   // One person, a name on one line, most of it still in sight: their head comes up over the lower part of its letters. Anyone else's faces start
   // under it. The place is the same before their pictures are here: nothing moves when they come.
-  const front = wide && !behindIt(w.cut, w.name);
+  const front = wide && !behindIt(w.cut, w.name) && !stopsShort(set, phone);
   // (A crowd's start under the button too, so it's on nobody's face, where that leaves them clear of the words.)
   const y = (front ? top + HEAD * tall : crowd ? Math.max(top + tall + 4, Math.min(door + 4, words - 90)) : Math.min(170 + (w.cut?.top ?? FACES) * H * zoom, top + tall - 8)) - (w.cut?.top ?? FACES) * H * zoom;
   const name = <Name {...set} />;
