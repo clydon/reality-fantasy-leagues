@@ -167,7 +167,7 @@ const wrongs = () => {
         const stood = await places();
         const s = seasons.find((x) => x.kind !== "sport" && x.follows);
         await go(`/show/${s.id}/games`, "start: its show's Games");
-        await p.locator("[data-start-row]").first().click({ timeout: 10_000 });
+        await require("./show-tab").start(p, { timeout: 10_000 });
         await look("start: the front");
         const face = p.locator("[data-ready-face]:visible, [data-ready-answer]:visible, [data-ready-start]:visible, [data-gallery-start]:visible").first();
         if (!(await face.count())) found(`person ${n}, start`, "nothing on the front to begin a game with");

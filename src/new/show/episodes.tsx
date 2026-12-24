@@ -653,7 +653,7 @@ function EpisodeBody({
           <h2 className="type-caption mb-3 text-[24px]">Your games</h2>
           {e.lines!.map((l, i) => (
             <div key={`${l.leagueId}-${l.gameType}`} className="contents">
-              <GameLine l={l} href={paths.game(seasonId, l.leagueId, e.number)} />
+              <GameLine l={l} href={paths.gamePage(seasonId, l.leagueId)} />
               {/* The episode's best scorers are a game's points: under the first game that scores moments, named as its. */}
               {i === e.lines!.findIndex((x) => x.gameType === "active-roster") && (e.scorers?.length ?? 0) > 0 && (
                 <div data-ep-scorers className="mb-2 ml-[128px] flex flex-col">

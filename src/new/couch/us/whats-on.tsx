@@ -11,8 +11,8 @@ import { NavLink } from "../../nav";
 /** One of our games. */
 export interface OnLine {
   id: string;
-  /** Its picture (couch/gallery-bold/icons.tsx). */
-  icon: string;
+  /** Its picture (couch/gallery-bold/icons.tsx); none on a show's, where the castaways are the picture and a long name has the room. */
+  icon?: string;
   name: ReactNode;
   /** How it stands, in words ("You're ahead of Riley, 31 to 22"), never two bare numbers; or who's in it. */
   says?: ReactNode;
@@ -38,10 +38,12 @@ const LINE = "nd-press flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2 
 export function GameLine({ x }: { x: OnLine }) {
   const body = (
     <>
-      <span className="relative grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
-        <Pictogram id={x.icon} className="size-6" />
-        {x.due && <i aria-hidden className="absolute -right-[3px] -top-[3px] size-[9px] rounded-full bg-chyron-line ring-2 ring-card" />}
-      </span>
+      {x.icon && (
+        <span className="relative grid size-10 flex-none place-items-center rounded-[3px] bg-secondary">
+          <Pictogram id={x.icon} className="size-6" />
+          {x.due && <i aria-hidden className="absolute -right-[3px] -top-[3px] size-[9px] rounded-full bg-chyron-line ring-2 ring-card" />}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
         <b className="type-row block text-pretty" data-on-name>
           {x.name}
@@ -96,7 +98,7 @@ export const StartAGame = ({ onStart }: { onStart: () => void }) => (
 /** `lead`: what stands over the list (a night we watch together). `empty`: said where there's nothing on. `onStart` none: nothing can be started now. */
 export function WhatsOn({ title = "What’s on", groups, lead, empty, onStart, foot }: { title?: string; groups: OnGroup[]; lead?: ReactNode; empty?: ReactNode; onStart?: () => void; foot?: ReactNode }) {
   const some = groups.filter((g) => g.lines.length);
-  if (!some.length && !lead && !empty && !onStart) return null;
+  if (!some.length && !lead && !empty && !onStart && !foot) return null;
   return (
     <section className="pt-8" data-whats-on={some.reduce((n, g) => n + g.lines.length, 0)}>
       <div className="flex items-end justify-between gap-3">
@@ -105,8 +107,8 @@ export function WhatsOn({ title = "What’s on", groups, lead, empty, onStart, f
       </div>
       <div className="mt-4 flex flex-col gap-3">
         {lead}
-        {some.length > 0 ? (
-          <div className="overflow-hidden rounded-[4px] bg-card">
+        {some.length > 0 || foot ? (
+          <div className="overflow-hidden rounded-[4px] bg-card [&>*:first-child]:border-t-0">
             {some.map((g, i) => (
               <div key={g.key} data-on-group={g.key}>
                 <h3 className={`type-label bg-foreground/[0.04] px-3.5 py-2 text-muted-foreground ${i ? "border-t border-border" : ""}`}>{g.label}</h3>

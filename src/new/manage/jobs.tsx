@@ -172,7 +172,7 @@ export function RunnerLine({ show }: { show: ShowData }) {
       <NavLink href={jobHref(seasonId, job)} className="nd-press flex min-h-12 items-center gap-2.5 rounded-[3px] bg-card px-3 py-1.5 outline-1 -outline-offset-1 outline-border">
         <span className="min-w-0 flex-1">
           <span className="type-caption block truncate text-[12px] tracking-[0.05em] text-muted-foreground">You run {game?.name ?? "this game"}{more > 0 ? (plain ? ` · ${more} more ${more === 1 ? "job" : "jobs"}` : ` · +${more} more`) : ""}</span>
-          <b className="block text-pretty text-row font-semibold leading-snug">{words.title}</b>
+          <b className="block text-pretty text-row font-semibold leading-snug">{game ? words.title.replace(` in ${game.name}`, "") : words.title}</b>
         </span>
         <span className="flex flex-none items-center gap-0.5 text-body-small font-bold">
           {job.id === "request" ? "Let in" : job.id === "neverLeft" ? "Add" : job.waivers?.kind === "closing" ? (plain ? "See who" : "See picks") : "Open"}
