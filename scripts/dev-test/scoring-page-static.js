@@ -48,6 +48,8 @@ async function league(pool, { show, n, through = THROUGH, each = 5, start = 3, f
   const s = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(data, "active-roster", through))));
   s.settings.rulebook = { id: book.id, version: book.version, data: book.compiled, reader: book.reader };
   s.settings.eventPoints = {};
+  // One team each while there are enough to go round (what a person is worth can differ where teams share them).
+  s.settings.ownershipMode = 4 * each <= cast.length ? "exclusive" : "shared";
   s.settings.activeSlots = start;
   s.settings.benchSlots = each - start;
   delete s.settings.game;

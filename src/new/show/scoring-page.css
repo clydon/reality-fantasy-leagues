@@ -39,7 +39,6 @@
 .scp-bar[data-band="nil"] { --scp-fill: var(--secondary); }
 div.scp-bar { padding-right: 12px; }
 .scp-yours { display: flex; flex: none; align-self: center; align-items: center; gap: 8px; margin-right: 8px; }
-.scp-yours em { margin-left: 1px; }
 .scp-opened { padding: 14px 14px 6px; border-radius: 0 0 4px 4px; background: var(--card); }
 .scp-fold .scp-yours { margin-right: 0; }
 .scp-fold { display: flex; width: 100%; min-height: 62px; align-items: center; gap: 12px; border-top: 1px solid var(--border); padding: 10px 0; }

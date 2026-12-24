@@ -441,14 +441,14 @@ function Bar<T extends Barred>({ m, open, onOpen, faces }: { m: T; open: boolean
   );
 }
 
-/** Yours who did it in the episode the page is on, ringed: two faces at most, then how many more. */
+/** Yours who did it in the episode the page is on, ringed: three faces, or two and how many more, in words (a "+1" here would read as points). */
 function Yours({ ids, when, faceOf }: { ids: string[]; when: string; faceOf: (id: string) => ReactNode }) {
   return (
     <span className="scp-yours" data-yours={ids.length} role="img" aria-label={`${ids.length === 1 ? "One of yours" : `${ids.length} of yours`}, ${when}`}>
-      {ids.slice(0, 2).map((id) => (
+      {ids.slice(0, ids.length > 3 ? 2 : 3).map((id) => (
         <i key={id}>{faceOf(id)}</i>
       ))}
-      {ids.length > 2 && <em className="type-num text-num-row">+{ids.length - 2}</em>}
+      {ids.length > 3 && <span className="type-small whitespace-nowrap text-muted-foreground">{ids.length - 2} more</span>}
     </span>
   );
 }
