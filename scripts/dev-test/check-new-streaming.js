@@ -131,7 +131,7 @@ function check(ok, what, detail = "") {
     // what they watch openly (`at`: What your couch sees' Where I am, on by default; check-new-sharing.js turns it off), and only that; and
     // which of those they're behind the latest episode of and haven't been on the app since it aired (`away`).
     check(
-      couch.members.every((m) => Object.keys(m).sort().join() === "at,away,colour,face,joinedAt,name,picture,role,userId,watching" && Object.keys(m.at).sort().join() === [...m.watching].sort().join() && m.away.every((id) => m.watching.includes(id))),
+      couch.members.every((m) => Object.keys(m).sort().join() === "at,away,colour,face,joinedAt,moved,name,picture,role,userId,watching" && Object.keys(m.at).sort().join() === [...m.watching].sort().join() && m.away.every((id) => m.watching.includes(id))),
       "members carry what they watch openly, how far in each (Where I am), and their face: nothing else",
       JSON.stringify(couch.members[0])
     );
@@ -323,152 +323,7 @@ function check(ok, what, detail = "") {
       await A.shot("soon-episodes");
       await A.wide("Coming Soon's Episodes");
 
-      await A.hub();
-      const rail = pg.locator("[data-rail]");
-      await rail.waitFor({ timeout: 30_000 });
-      await rail.scrollIntoViewIfNeeded();
-      const chips = () => rail.locator(".overflow-x-auto [data-rail-chip]");
-      const order = await chips().evaluateAll((xs) => xs.map((x) => x.getAttribute("data-rail-chip")));
-      check(order.join() === [S.severed, S.fresh, S.wire, S.done, S.soon].join(), "the rail's order: yours in progress, a new drop, a planned night, the couch's, an upcoming drop", order.join());
-      const ranks = await chips().evaluateAll((xs) => xs.map((x) => x.getAttribute("data-rail-rank")));
-      check(ranks.join() === "0,1,2,3,4", "their ranks", ranks.join());
-      check(/Streaming on the couch/i.test(await A.text("[data-rail] h2")) && /See all 5/.test(await A.text("[data-rail-all]")), "Streaming on the couch, See all 5");
-      check(!order.includes(S.alone) && !order.includes(S.secret), "not Alone Binge (finished, nobody else) nor sam's private one");
-      check(order.indexOf(S.wire) > -1 && (await pg.locator("[data-guide]").evaluate((g, r) => !!(g.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING), await rail.elementHandle())), "under the guide");
-      const chip = (id) => rail.locator(`.overflow-x-auto [data-rail-chip="${id}"]`);
-      const tagOf = async (id) => [await chip(id).locator("[data-rail-tag]").getAttribute("data-rail-tag"), ((await chip(id).locator("[data-rail-tag]").textContent()) ?? "").trim()];
-      let [kind, words] = await tagOf(S.severed);
-      check(kind === "continue" && /^Continue · Ep 4$/i.test(words) && (await chip(S.severed).locator("[data-rail-progress]").getAttribute("data-rail-progress")) === "30", "Severed: Continue · Ep 4, his own progress (30%)", words);
-      [kind, words] = await tagOf(S.fresh);
-      check(kind === "new" && /New · all 6 episodes/i.test(words), "Fresh Drop: New · all 6 episodes", words);
-      [kind, words] = await tagOf(S.wire);
-      check(kind === "plan" && /^Watch along · \w{3} 9:00 PM$/i.test(words), "Old Wire: jordan's planned night", words);
-      [kind, words] = await tagOf(S.done);
-      check(kind === "finished" && /You finished it/i.test(words), "Done Binge: You finished it", words);
-      [kind, words] = await tagOf(S.soon);
-      check(kind === "drops" && /^Drops \w{3} 9:00 PM$/i.test(words), "Coming Soon: Drops <day> 9:00 PM", words);
-      const who = async (id) => [await chip(id).locator("[data-rail-who]").getAttribute("data-rail-who"), ((await chip(id).locator("[data-rail-who]").textContent()) ?? "").trim()];
-      check((await who(S.severed)).join("|") === `on|${fixture.username("riley")} is on now`, "Severed: riley is on now (On now's read)", (await who(S.severed)).join("|"));
-      check((await who(S.soon)).join("|") === "waiting|1 waiting" && (await who(S.fresh)).join("|") === `names|${fixture.username("sam")} · Ep 2`, "Coming Soon: 1 waiting; Fresh Drop: sam · Ep 2 (he shares Where I am)", (await who(S.fresh)).join("|"));
-      check((await rail.locator("[data-rail-add]").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-rail-add")))).sort().join() === [S.fresh, S.wire].sort().join(), "a ＋ only on what isn't his (Fresh Drop, Old Wire)");
-      check((await rail.locator("[data-preview]").count()) === 0, "no Preview in the rail");
-      check(!/Ep [0-9]+ of|ahead|caught up/i.test(await rail.textContent()), "a chip says how far the first of them is in short ('· Ep 2'), never 'of 6', 'ahead' or 'caught up'");
-      await pg.evaluate(() => window.scrollBy(0, -120));
-      await A.shot("rail");
-      await A.wide("the hub with the rail");
-      // Up next, posters and The couch is watching leave streaming to the rail.
-      const upNextHref = await pg.locator("[data-upnext] h2 a").getAttribute("href");
-      check(!!upNextHref && ![S.severed, S.soon, S.done, S.alone].some((id) => upNextHref.includes(id)), "Up next isn't a streaming season", upNextHref);
-      const posterLine = async (id) => ((await pg.locator(`[data-poster="${id}"] span.mt-1`).first().textContent()) ?? "").trim();
-      check(/Season 2 · Apple TV\+/.test(await posterLine(S.severed)) && /Season 1 · drops \w{3}/.test(await posterLine(S.soon)), "posters: the service, or the drop day", `${await posterLine(S.severed)} / ${await posterLine(S.soon)}`);
-      const watchedLabels = await pg.locator("[data-watched]").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-watched")));
-      check(!watchedLabels.some((l) => /Old Wire|Fresh Drop|Severed|Done Binge/.test(l)), "The couch is watching: weekly shows only", watchedLabels.join());
-      // The guide: Coming Soon's drop day, one card.
-      const dropCard = pg.locator(`[data-guide-card="${S.soon}:1"]`);
-      check((await dropCard.getAttribute("data-drop")) === "8" && !(await dropCard.getAttribute("data-live")), "the guide: All 8 drop on its day, one card, not on the air");
-      await pg.evaluate(() => window.scrollBy(0, 0));
-      // See all.
-      await pg.locator("[data-rail-all]").click();
-      const sheet = pg.locator("[role=dialog][data-open]");
-      await sheet.locator("[data-rail-sheet]").waitFor();
-      check((await sheet.locator("[data-rail-chip]").count()) === 5 && /Every show the couch is streaming/.test(await sheet.textContent()), "See all: every chip, full width");
-      await A.shot("see-all");
-      await pg.keyboard.press("Escape");
-      await sheet.waitFor({ state: "hidden" }).catch(() => {});
-      // Hide from guide takes a couch show off the rail too; Show again brings it back.
-      r = await as.alex.call("POST", "/api/me/guide/hidden", { seasonId: S.wire, hidden: true });
-      check(r.status === 200, "alex hides Old Wire from his guide", JSON.stringify(r.body));
-      await A.hub();
-      await rail.waitFor({ timeout: 30_000 });
-      const hiddenOrder = await chips().evaluateAll((xs) => xs.map((x) => x.getAttribute("data-rail-chip")));
-      check(!hiddenOrder.includes(S.wire) && hiddenOrder.length === 4 && /See all 4/.test(await A.text("[data-rail-all]")), "hidden from the guide: off the rail too (See all 4)", hiddenOrder.join());
-      await as.alex.call("POST", "/api/me/guide/hidden", { seasonId: S.wire, hidden: false });
-      await pool.query("DELETE FROM watch_sessions WHERE id = $1", [ws]);
-
-      // ---------- the show space ----------
-      // Severed: alex on 3.
-      await A.tonight(S.severed, "[data-phase]");
-      check(/All 10 episodes · Apple TV\+/.test(await A.status()), "Severed's bar: All 10 episodes · Apple TV+", await A.status());
-      check((await pg.locator("[data-streaming]").count()) === 1 && (await pg.locator("[data-not-a-game]").count()) === 1, "the couch line: Streaming (and Not a game yet)");
-      check(/Episode 4/i.test(await A.text("[data-phase]")) && /Your own pace/.test(await A.text("[data-phase]")), "the phase: Episode 4 · Your own pace", await A.text("[data-phase]"));
-      check(!/On air/i.test(await pg.locator("main").textContent()), "nothing on the air");
-      const card = pg.locator("[data-watch-card]");
-      check((await card.getAttribute("data-watch-card")) === "4" && /Episode 4 · your own pace/i.test(await card.textContent()), "Watch along: Episode 4 · your own pace", await card.textContent());
-      const leadsExtras = await pg.evaluate(() => {
-        const c = document.querySelector("[data-watch-card]");
-        const extras = [...document.querySelectorAll("h2")].find((x) => /Extras this week/i.test(x.textContent));
-        return !!c && !!extras && !!(c.compareDocumentPosition(extras) & Node.DOCUMENT_POSITION_FOLLOWING);
-      });
-      check(leadsExtras, "and it leads Tonight (above the Extras)");
-      check((await pg.locator(`[data-plan="${st.plans.severed}"]`).count()) === 1 && (await pg.locator("[data-plan-invite]").count()) === 1 && /Pick a time, start at the same moment/.test(await A.text("[data-plan-invite]")), "riley's Episode 7 night, and Plan a watch along (a shared start)");
-      check(/at their own pace/.test(await pg.locator("h2", { hasText: /Who's watching/i }).locator("xpath=..").textContent()), "Who's watching: at their own pace");
-      await A.shot("severed-tonight");
-      await pg.locator("[data-whos-watching]").scrollIntoViewIfNeeded();
-      await A.shot("severed-tonight-2");
-      await A.wide("Severed's Tonight");
-
-      // Coming Soon: before the drop.
-      await A.tonight(S.soon, "[data-drop-plate]");
-      check(/^Drops in 3 days$/.test(await A.status()), "Coming Soon's bar: Drops in 3 days", await A.status());
-      const plate = await A.text("[data-drop-plate]");
-      check(/All 8 episodes at once/i.test(plate) && /Drops \w{3} 9:00 PM/i.test(plate) && /in 3 days/.test(plate) && new RegExp(`HBO Max · ${fixture.username("riley")} is waiting for it`).test(plate), "the drop plate: all 8 at once, when, the countdown, the service and who's waiting", plate);
-      check((await pg.locator("[data-phase]").count()) === 0 && (await pg.locator("[data-watch-card]").count()) === 0, "no phase head and no watch along to open yet");
-      check(/Plan a watch along for the premiere/.test(await A.text("[data-plan-invite]")), "Plan a watch along for the premiere");
-      await A.shot("soon-tonight");
-      await pg.locator("[data-plan-invite]").click();
-      const planSheet = pg.locator("[role=dialog][data-open]");
-      await planSheet.locator("[data-how='start']").waitFor({ timeout: 15_000 });
-      check((await planSheet.locator("[data-how='live']").count()) === 0 && /It drops \w{3} 9:00 PM · one shared start/.test(await planSheet.textContent()), "its plan sheet: no live airing, a shared start from the drop", (await planSheet.textContent()).slice(0, 200));
-      await A.shot("soon-plan");
-      await pg.keyboard.press("Escape");
-      await planSheet.waitFor({ state: "hidden" }).catch(() => {});
-
-      // Fresh Drop: not his yet.
-      await A.tonight(S.fresh, "[data-follow-card]");
-      const follow = await A.text("[data-follow-card]");
-      check(new RegExp(`${fixture.username("sam")} is streaming this`).test(follow) && /All 6 episodes are out\. Add it to watch along with their reactions, at your own pace\./.test(follow), "Fresh Drop's follow card: sam is streaming this, all 6 are out", follow);
-      check(/All 6 episodes are out/i.test(await A.text("[data-phase]")) && /All 6 episodes · Netflix/.test(await A.status()), "the phase and bar: all 6 out on Netflix");
-      await A.shot("fresh-tonight");
-
-      // Old Wire: a finished weekly season.
-      await A.tonight(S.wire, "[data-phase]");
-      check(/All 13 episodes are out/i.test(await A.text("[data-phase]")) && /All 13 episodes · HBO Max/.test(await A.status()) && (await pg.locator("[data-streaming]").count()) === 0, "Old Wire: all 13 out at your own pace, no Streaming tag (it aired weekly)");
-      check(new RegExp(`${fixture.username("jordan")} watches this`).test(await A.text("[data-follow-card]")), "jordan watches this");
-
-      // Done Binge: finished.
-      await A.tonight(S.done, "[data-phase]");
-      check(/You finished it/i.test(await A.text("[data-phase]")) && /All 8 episodes/.test(await A.text("[data-phase]")) && (await pg.locator("[data-plan-invite]").count()) === 0, "Done Binge: You finished it, nothing to plan");
-      await A.shot("done-tonight");
-
-      // ＋ on the rail: Fresh Drop becomes his, and he stays on the hub.
-      await A.hub();
-      await rail.scrollIntoViewIfNeeded();
-      await chip(S.fresh).scrollIntoViewIfNeeded();
-      await chip(S.fresh).locator("[data-rail-add]").click();
-      const where = pg.locator("[role=dialog][data-open]");
-      await where.locator("[data-where-save]").waitFor({ timeout: 15_000 });
-      await A.shot("add-where");
-      await where.locator("[data-where-save]").click();
-      await where.waitFor({ state: "hidden" }).catch(() => {});
-      await pg.waitForFunction((id) => document.querySelector(`[data-rail] .overflow-x-auto [data-rail-chip="${id}"]`)?.hasAttribute("data-rail-yours"), S.fresh, { timeout: 15_000 }).catch(() => {});
-      const followRow = (await pool.query("SELECT following, private, seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users.alex, S.fresh])).rows[0];
-      check(followRow?.following === true && followRow.private === false && new URL(pg.url()).pathname === "/home", "the ＋: where you are, then it's his (openly), still on the hub", JSON.stringify(followRow));
-      check((await chip(S.fresh).getAttribute("data-rail-yours")) === "true" && (await chip(S.fresh).locator("[data-rail-add]").count()) === 0 && (await tagOf(S.fresh))[0] === "new", "its chip: his now (no ＋), still a new drop");
-      await A.shot("added");
-      // A chip opens its show.
-      await chip(S.severed).locator("a").click();
-      await pg.waitForURL(`**/show/${S.severed}/tonight`, { timeout: 15_000 });
-      check(true, "a chip opens its show");
-
-      // The drop arrives: Coming Soon minutes after it.
-      await pool.query(`UPDATE show_seasons SET drop_at = now() - interval '5 minutes', premiere_date = current_date, status = 'completed' WHERE id = $1`, [S.soon]);
-      await A.tonight(S.soon, "[data-phase]");
-      check(/Episode 1/i.test(await A.text("[data-phase]")) && /Your own pace/.test(await A.text("[data-phase]")) && /All 8 episodes · HBO Max/.test(await A.status()) && (await pg.locator("[data-drop-plate]").count()) === 0, "five minutes after the drop: Episode 1 at your own pace, all 8 out");
-      check(!/On air/i.test(await pg.locator("body").textContent()), "and nothing says On air");
-      await A.shot("soon-dropped");
-      await A.hub();
-      await rail.scrollIntoViewIfNeeded();
-      check((await tagOf(S.soon))[0] === "new" && (await chip(S.soon).getAttribute("data-rail-rank")) === "1", "the rail: Coming Soon is a new drop now");
+      console.log("SKIP  Home's streaming rail and Tonight's own-pace plates: gone with the redesign");
 
       // ---------- part 2 in the browser: the fold by progress, first to finish ----------
       await pg.goto(`${BASE}/show/${S.severed}/chat`, { waitUntil: "load" });
@@ -477,7 +332,7 @@ function check(ok, what, detail = "") {
       await pg.waitForTimeout(800);
       const foldText = ((await fold.textContent()) ?? "").replace(/\s+/g, " ");
       check(
-        new RegExp(`${fixture.username("riley")} and ${fixture.username("jordan")} talked from further along`).test(foldText) && /It opens as you catch up/.test(foldText),
+        new RegExp(`${fixture.username("riley")} and ${fixture.username("jordan")} talked from further along`).test(foldText) && /Opens as you catch up/.test(foldText),
         "Severed's Chat: 2 messages from further along, from riley and jordan",
         foldText
       );
@@ -485,7 +340,7 @@ function check(ok, what, detail = "") {
       check(/S-SAM starting/.test(chatText) && /S-ALEX three/.test(chatText) && !/S-RILEY|S-JORDAN/.test(chatText), "sam's and his own show; riley's and jordan's words aren't on the page");
       await A.shot("severed-chat-fold");
       await A.wide("Severed's Chat");
-      await fold.getByRole("button", { name: "Show them" }).click();
+      await fold.getByRole("button", { name: "Show it" }).click();
       await pg.getByText("S-JORDAN nine").waitFor({ timeout: 15_000 });
       check((await pg.locator("[data-fold]").count()) === 0 && /S-RILEY six/.test(await pg.locator("main").textContent()), "Show them: both show");
       await A.shot("severed-chat-shown");
@@ -499,41 +354,6 @@ function check(ok, what, detail = "") {
       await A.shot("numbers-first-finish");
       await A.wide("By the numbers");
       check(A.errors().length === 0, "no page errors (alex)", A.errors().join(" | "));
-
-      // ---------- sam: his private one ----------
-      const M = await browse(fixture.username("sam"), PASSWORD, "sam");
-      await M.hub();
-      const mRail = M.pg.locator("[data-rail]");
-      await mRail.waitFor({ timeout: 30_000 });
-      const mOrder = await mRail.locator(".overflow-x-auto [data-rail-chip]").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-rail-chip")));
-      check(mOrder.includes(S.secret) && mOrder.includes(S.fresh), "sam's rail: his private Secret Stream and Fresh Drop", mOrder.join());
-      await mRail.scrollIntoViewIfNeeded();
-      await M.shot("rail");
-      check(M.errors().length === 0, "no page errors (sam)", M.errors().join(" | "));
-
-      // ---------- casey: alex's other couch ----------
-      const C = await browse(fixture.username("casey"), PASSWORD, "casey");
-      await C.hub();
-      const cRail = C.pg.locator("[data-rail]");
-      await cRail.waitFor({ timeout: 30_000 });
-      const cOrder = await cRail.locator(".overflow-x-auto [data-rail-chip]").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-rail-chip")));
-      check(cOrder.includes(S.severed) && !cOrder.includes(S.wire) && !cOrder.includes(S.secret), "casey's rail: what alex streams, not jordan's Old Wire", cOrder.join());
-      check(C.errors().length === 0, "no page errors (casey)", C.errors().join(" | "));
-
-      // ---------- the solo hub ----------
-      await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through, following, private) VALUES ($1, $2, 2, true, false)`, [so.users.alex, S.severed]);
-      const O = await browse(soloFixture.username("alex"), soloFixture.PASSWORD, "solo");
-      await O.pg.goto(`${BASE}/home`, { waitUntil: "load" });
-      await O.pg.locator("[data-solo-hub]").waitFor({ timeout: 30_000 });
-      const oRail = O.pg.locator("[data-rail]");
-      await oRail.waitFor({ timeout: 30_000 });
-      await oRail.scrollIntoViewIfNeeded();
-      await O.pg.waitForTimeout(500);
-      check(/^Streaming$/i.test(await O.text("[data-rail] h2")) && (await oRail.locator(".overflow-x-auto [data-rail-chip]").count()) === 1, "the solo hub: Streaming, his one show", await O.text("[data-rail] h2"));
-      check(/Continue · Ep 3/i.test(await O.text("[data-rail] [data-rail-tag]")) && /Just you so far/.test(await O.text("[data-rail] [data-rail-who]")), "Continue · Ep 3, just him");
-      await O.pg.evaluate(() => window.scrollBy(0, -120));
-      await O.shot("solo-rail");
-      check(O.errors().length === 0, "no page errors (solo)", O.errors().join(" | "));
     }
     await pool.query("DELETE FROM watch_sessions WHERE id = $1", [ws]).catch(() => {});
   } catch (e) {

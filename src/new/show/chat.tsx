@@ -454,8 +454,8 @@ function Fold({
   const sub = fold.revealed.length
     ? `${names(fold.revealed)} ${fold.revealed.length === 1 ? "has" : "have"} revealed it`
     : fold.byMark
-      ? "It opens as you catch up"
-      : "It opens when you’ve seen it";
+      ? "Opens as you catch up"
+      : `Opens once you’ve seen ${epName(W, fold.episode, "short")}`;
   return (
     <div data-fold={fold.episode} className="mt-2 rounded-[4px] border border-dashed border-input px-3 py-2.5 text-detail text-muted-foreground">
       <div className="flex items-start gap-2">
@@ -472,7 +472,7 @@ function Fold({
         </Btn>
       )}
       <button type="button" data-fold-show onClick={onShow} className="mt-2 w-full py-1.5 text-center text-detail font-semibold text-muted-foreground underline underline-offset-4">
-        Show them anyway{!fold.byMark ? ` (may spoil ${epName(W, fold.episode, "short")})` : ""}
+        Show it anyway{!fold.byMark ? ` (may spoil ${epName(W, fold.episode, "short")})` : ""}
       </button>
     </div>
   );

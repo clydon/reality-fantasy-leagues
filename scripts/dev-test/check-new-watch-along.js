@@ -719,7 +719,7 @@ const MIN = 60_000;
       check((await pg.locator("[data-watch-bar] [data-gif-button]").count()) === 0 && (await pg.locator("[data-watch-send]").isEnabled()), "typing: the GIF chip becomes send");
       await pg.locator("[data-watch-say]").press("Enter");
       await pg.locator('[data-watch-chat] [data-chat-mine]:has-text("zt: watching along")').waitFor({ timeout: 10_000 });
-      check((await said("sam")).some((x) => x.kind === "text" && x.text === "zt: watching along" && x.couch_id === A), "saying something: in the stream as you, kept on the couch");
+      check((await said("sam")).some((x) => x.said_in === "watch" && x.at_ms > 0 && x.text === "zt: watching along" && x.couch_id === A), "saying something: in the stream as you, kept on the couch");
       // A GIF from the stand-in.
       await pg.locator("[data-gif-button]").click();
       await S.sheet().locator("[data-gif-grid] [data-gif]").first().waitFor({ timeout: 10_000 });
@@ -729,7 +729,7 @@ const MIN = 60_000;
       await S.shot("gif-sheet");
       await S.sheet().locator("[data-gif]").first().click();
       await pg.locator("[data-watch-chat] [data-chat-mine] img").waitFor({ timeout: 10_000 });
-      check((await said("sam")).some((x) => x.kind === "gif" && x.gif?.id === fakeGifs.idOf("Plot twist")), "a GIF: Plot twist, kept with its picture");
+      check((await said("sam")).some((x) => x.text === "GIF" && x.gif?.id === fakeGifs.idOf("Plot twist")), "a GIF: Plot twist, kept with its picture");
       await pg.waitForTimeout(600);
       await S.shot("gif-sent");
       await S.wide("the watch along");

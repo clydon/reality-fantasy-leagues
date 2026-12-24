@@ -56,8 +56,9 @@ function routes() {
   return out.sort((a, b) => a.loose - b.loose);
 }
 
-function app({ standIns = {} } = {}) {
-  const jiti = require("jiti")(__filename, { interopDefault: true, fsCache: true, moduleCache: false, alias: { ...standIns, "@db": path.join(ROOT, "db"), "@": path.join(ROOT, "src") } });
+/** `whole`: one copy of every module for all its routes, as a server has it: much quicker, and only for a process with this one app in it. */
+function app({ standIns = {}, whole = false } = {}) {
+  const jiti = require("jiti")(__filename, { interopDefault: true, fsCache: true, moduleCache: whole, alias: { "next/server": path.join(__dirname, "stand-ins", "next-server.js"), ...standIns, "@db": path.join(ROOT, "db"), "@": path.join(ROOT, "src") } });
   const list = routes();
   const kept = new Map();
   const load = (file) => (kept.has(file) ? kept.get(file) : (kept.set(file, jiti(file)), kept.get(file)));

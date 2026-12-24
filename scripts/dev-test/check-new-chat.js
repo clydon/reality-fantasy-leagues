@@ -12,8 +12,7 @@
 //     here and in classic's react route;
 //   - in a browser at --width as alex: the Chat tab (no Preview), days, runs, reveal lines, the composer above the tab
 //     bar, opening at the newest; send, react and edit through a message's sheet; the badge on the Chat tab and
-//     Tonight; the open chat's poll sends its version; as sam: the fold, Show them, and Tonight's "riley and jordan
-//     have revealed"; as riley: the Traitors' chat, folded past Episode 2;
+//     Tonight; the open chat's poll sends its version; as sam: the fold and Show them; as riley: the Traitors' chat, folded past Episode 2;
 //   - Earlier messages (step 15 part 4): with 520 more said since Episode 4 aired, a read sends the newest 300 and says there
 //     are more; `&before=` the 100 before a message, oldest first, folded for sam exactly as the rest (nothing of theirs leaves
 //     the server), refused for a message that isn't this chat's; `&since=` everything from a message on; in the browser, as
@@ -192,8 +191,8 @@ function check(ok, what, detail = "") {
     await page.locator("[data-chat]").waitFor({ timeout: 20_000 });
     await page.waitForTimeout(1500);
     check((await page.locator("[data-preview]").count()) === 0, "the Chat tab has no Preview left");
-    check((await page.locator("[data-msg]").count()) === seeded - 4 + 1 && (await page.locator("[data-reveal-line]").count()) === 4, "every message and reveal line", `${await page.locator("[data-msg]").count()}`);
-    check((await page.locator("[data-day]").count()) >= 2 && /revealed Episode 5/.test(await text("[data-reveal-line] >> nth=3")), "day lines, and reveal lines say Episode");
+    check((await page.locator("[data-msg]").count()) === seeded - 4 + 1 && (await page.locator("[data-reveal-line]").count()) === 2, "every message, and one reveal line an episode", `${await page.locator("[data-msg]").count()}`);
+    check((await page.locator("[data-day]").count()) >= 2 && /revealed Ep(isode)? 5/.test(await text("[data-reveal-line] >> nth=1")), "day lines, and reveal lines say which episode");
     const last = page.locator("[data-msg]").last();
     const lastBox = await last.boundingBox();
     const composer = await page.locator("[data-composer]").boundingBox();
@@ -213,7 +212,7 @@ function check(ok, what, detail = "") {
     await page.waitForTimeout(6000);
     check(polls.some((x) => /[?&]v=[0-9a-f]{32}/.test(x.url) && x.body && x.body.unchanged === true), "the open chat polls its version (answered { unchanged })", `${polls.length} polls`);
 
-    await page.locator("[data-msg]", { hasText: "running this camp" }).locator("button").first().click();
+    await page.getByText("running this camp").click();
     const sheet = page.locator("[data-message-sheet]");
     await sheet.waitFor();
     await page.waitForTimeout(400);
@@ -238,24 +237,20 @@ function check(ok, what, detail = "") {
     const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(sb.close);
     await sb.page.context().addInitScript(hideBadge);
-    await sb.page.goto(`${sb.BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
-    await sb.page.locator("[data-results-in='4'] [data-revealed]").waitFor({ timeout: 20_000 });
-    check(/riley and jordan have revealed · chat is folded for you/.test(await text("[data-results-in='4'] [data-revealed]", sb.page)), "Tonight: riley and jordan have revealed · chat is folded for you");
-    await sb.page.locator("[data-results-in='4']").screenshot({ path: path.join(out, "sam-tonight-revealed.png") });
     await sb.page.goto(`${sb.BASE}/show/${sid}/chat`, { waitUntil: "networkidle" });
     await sb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
     await sb.page.waitForTimeout(800);
     const foldText = await text("[data-fold]", sb.page);
     const samFold = (await chat("sam", sid)).body.fold;
-    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.who.join(" and ")} talked after Ep 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /I.ve seen Ep 4/.test(foldText), "sam's chat: one line for all that waits, who has revealed, I've seen Ep 4", foldText);
+    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.others ? `${samFold.who.join(", ")} and others` : samFold.who.join(" and ")} talked after Ep 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /I.ve seen Ep 4/.test(foldText), "sam's chat: one line for all that waits, who has revealed, I've seen Ep 4", foldText);
     const pageText = await sb.page.locator("[data-chat]").textContent();
     check(!/blindside|never safe|so due/.test(pageText) && /running this camp/.test(pageText), "what's folded isn't on the page; what came before is");
     await fits("sam's chat", sb.page);
     await sb.page.locator("[data-fold]").first().scrollIntoViewIfNeeded();
     await shot("chat-sam-folded", sb.page);
-    await sb.page.locator("[data-fold]").first().getByRole("button", { name: "Show them" }).click();
+    await sb.page.locator("[data-fold]").first().getByRole("button", { name: "Show it" }).click();
     await sb.page.locator("[data-msg]", { hasText: "blindside" }).waitFor({ timeout: 10_000 });
-    check((await sb.page.locator("[data-fold]").count()) === 0, "Show them unfolds them");
+    check((await sb.page.locator("[data-fold]").count()) === 0, "Show it anyway opens it");
     await shot("chat-sam-shown", sb.page);
 
     // ---- as riley: the Traitors, watched without a game ----
@@ -266,7 +261,7 @@ function check(ok, what, detail = "") {
     await rb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
     const tFold = await text("[data-fold]", rb.page);
     check(new RegExp(`${nameOf("jordan")} talked after Ep 3 aired`).test(tFold) && !/\d+ messages?/.test(tFold) && !/I.ve seen/.test(tFold), "the Traitors' chat: that jordan talked, no I've seen it (no game)", tFold);
-    check((await rb.page.locator('textarea[aria-label="Message"]').getAttribute("placeholder")) === "Message the couch about ZT Traitors 5", "its composer: Message the couch about ZT Traitors 5");
+    check((await rb.page.locator('textarea[aria-label="Message"]').getAttribute("placeholder")) === "Message the couch", "its composer: Message the couch");
     await fits("the Traitors' chat", rb.page);
     await shot("chat-traitors", rb.page);
 

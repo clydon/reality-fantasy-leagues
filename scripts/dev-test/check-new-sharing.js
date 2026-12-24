@@ -235,10 +235,10 @@ function check(ok, what, detail = "") {
     check(r.status === 200, "riley says something a minute into Episode 4", JSON.stringify(r.body).slice(0, 200));
     const stream = async () => (await as.alex.call("GET", `/api/seasons/${sid}/watch/4${q}&at=600000&since=-1&open=1`)).body;
     let w = await stream();
-    check(w.reactions.some((x) => x.text === "SH riley at a minute") && w.count === 1 && w.people.some((x) => x.userId === U.riley), "alex's watch along of Episode 4: riley's reaction, counted", JSON.stringify({ count: w.count, people: w.people }));
+    check(w.reactions.some((x) => x.text === "SH riley at a minute") && !("count" in w), "alex's watch along of Episode 4: riley's line, and no count of what there is", JSON.stringify(w.reactions));
     await share("riley", { reactions: false });
     w = await stream();
-    check(w.reactions.some((x) => x.text === "SH riley at a minute") && w.count === 1, "a reaction shows once posted, whatever an old switch says (C6)", JSON.stringify({ count: w.count }));
+    check(w.reactions.some((x) => x.text === "SH riley at a minute"), "a line shows once posted, whatever an old switch says (C6)", JSON.stringify(w.reactions));
     check((await profile("riley")).sharing.lines.reactions === "zt_nd_riley left 1 reaction on ZT Survivor 51", "riley's own line for reactions");
     await share("riley", { reactions: true });
 
