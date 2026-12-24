@@ -7,7 +7,8 @@ import { useMySportsGames, type JoinGame } from "../../data";
 import { paths } from "../../routes";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { ON_FOR } from "@/lib/game/your-row";
-import type { LeagueNow } from "@/lib/sports/league-now";
+import { eastDay } from "@/lib/sports/hold";
+import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
 import { iconOf, leftList, lengthOf, lineName, moveLine, whosIn, type OurGame } from "@/lib/sports/us";
 import { useGlances, useResults } from "../results";
 import { isOver, useGameScores, useNow } from "../scores";
@@ -24,8 +25,9 @@ export interface OurLine extends OurGame {
   join: JoinGame | null;
 }
 
-/** `picks`: games that are the week's picks and nothing more (the read's `justPicks`): never one to join, since you pick on the sheet. */
-export function useOurGames(league: string, lnow: LeagueNow | null, picks: ReadonlySet<string>): { games: OurLine[]; ready: boolean } {
+/** `picks`: games that are the week's picks and nothing more (the read's `justPicks`): not here, since they're on the week's sheet, and never one to join.
+ *  `past`: the round (couch-picks.ts Round.key) the latest of the rest of yours ended in, once it's off this list. */
+export function useOurGames(league: string, lnow: LeagueNow | null, picks: ReadonlySet<string>): { games: OurLine[]; past: string | null; ready: boolean } {
   const now = useNow();
   const { rows, ready } = useYourRows(league);
   const { shared, alone } = useCouchToJoin(league);
@@ -37,7 +39,7 @@ export function useOurGames(league: string, lnow: LeagueNow | null, picks: Reado
   const weeks = (lnow?.weeks ?? []).map((w) => w.label);
   const seen = new Map(res.seen.map((s) => [s.r.leagueId, s]));
 
-  const yours = rows.map((r): OurLine => {
+  const yours = rows.filter((r) => !picks.has(r.leagueId)).map((r): OurLine => {
     const t = r.t;
     const long = lengthOf({ event: t?.event ?? null, what: r.on, weeks });
     // The real game it's on, as the week's list has it, else the results read's, else by when it starts; held, by the clock alone.
@@ -72,5 +74,7 @@ export function useOurGames(league: string, lnow: LeagueNow | null, picks: Reado
       const long = lengthOf({ event: g.event ?? null, what: g.on?.what ?? null, weeks });
       return { ...long, id: g.leagueId, name: lineName(name), mine: false, at: g.kickoff ?? null, live: false, over: false, icon: iconOf(name.split(" · ")[0]), href: paths.gamePage(g.seasonId!, g.leagueId), says: `${whosIn(g.faces.map((f) => f.name))}${g.underway && long.long !== "day" ? ". It’s under way" : ""}`, due: false, join: g };
     });
-  return { games: [...yours, ...theirs], ready: ready && !!mine };
+  const last = yours.filter((g) => g.over && g.at).map((g) => g.at!).sort().pop();
+  const day = last ? eastDay(Date.parse(last)) : null;
+  return { games: [...yours, ...theirs], past: day && (lnow?.weeks.length ? (weekAt(lnow.weeks, day)?.from ?? null) : day), ready: ready && !!mine };
 }

@@ -6,6 +6,7 @@
 // what's a league's own is in src/new/sports/us/. On no couch it's your own games, your record and the same Start a game.
 
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useCouchPicks, useCurrentCouch, useHome, useMySportsGames, useYourTeams, type Couch, type JoinGame } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { JoinButton, JoinGameSheet } from "../couch/join-game";
@@ -22,6 +23,7 @@ import { useOurGames, type OurLine } from "../sports/us/our-games";
 import { PAIR_KEYS, PairPage } from "../sports/us/pair";
 import { usePicksDoor } from "../sports/us/picks-door";
 import { StartHere, type StartAt } from "../sports/us/start-here";
+import { WEEK_KEYS, WeekPage } from "../sports/us/week";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
@@ -30,7 +32,7 @@ import { useUpcomingGames } from "./league-page";
 import type { CouchTable } from "@/lib/sports/couch-picks";
 import { eastDay } from "@/lib/sports/hold";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
-import { duePlate, nothingDue, onNow, ownDue, saidTable } from "@/lib/sports/us";
+import { duePlate, gamesWords, nothingDue, onNow, ownDue, saidTable } from "@/lib/sports/us";
 import { monthDay } from "@/lib/sports/us-start";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -55,7 +57,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const q = useCouchPicks(couch?.id ?? null, league);
   const t = q.data ?? null;
   const { moves } = useLeagueGames(league);
-  const { games } = useOurGames(league, lnow, t ? new Set(t.justPicks) : NONE);
+  const { games, past: before } = useOurGames(league, lnow, t ? new Set(t.justPicks) : NONE);
   const follows = !!useYourTeams().data?.leagues.includes(league);
   const picked = useMySportsGames(true).data?.games;
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null).games;
@@ -65,6 +67,9 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const [at, setAt] = useState<StartAt>({ long: "night", game: null });
   const past = usePushedPage("picks", PICKS_KEYS);
   const pair = usePushedPage("pair", PAIR_KEYS);
+  const sheet = usePushedPage("week", WEEK_KEYS);
+  /** You and somebody, in a round of theirs; `from`: the page it's opened from, for its way back. */
+  const toPair = (who: string, round: string | null, from?: string) => pair.showWith({ who, ...(round ? { round } : {}), ...(from ? { from } : {}) });
 
   // Its season hasn't begun (its own games can be drafted for by then: BACKLOG 469 f), or is over.
   const off = !!lnow && !lnow.on && !lnow.pre;
@@ -73,7 +78,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const plays = follows || !!me?.cols.at(-1)?.picked || games.some((g) => g.mine);
   // (Where nobody's ever made the league's own list of games, the read can't say what a week has in it: the phone's list can.)
   const due = !t || !plays ? null : (t.due ?? (t.unit === "week" && lnow?.week && lnow.from ? ownDue(week, (id) => !!picked?.some((p) => p.event === id && p.pick), { key: lnow.from, label: lnow.week }, now) : null));
-  const toPicks = usePicksDoor(league, couch?.id ?? null, due);
+  const toPicks = usePicksDoor(league, couch?.id ?? null, due, (round) => sheet.showWith({ round }));
   const said = new Set([...(t?.justPicks ?? []), ...(due?.sheet?.mine ? [due.sheet.leagueId] : [])]);
   const nameOf = (id: string) => games.find((g) => g.id === id)?.name;
   const plate = duePlate({ picks: due, unit: t?.unit ?? "week", sheets: said, moves: moves.map((m) => ({ leagueId: m.leagueId, kind: m.kind, text: m.text, leagueName: nameOf(m.leagueId) ?? m.leagueName, deadline: m.deadline })), next: null, now });
@@ -114,7 +119,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
       ) : q.isLoading ? (
         <TableWaits />
       ) : t ? (
-        <Doing t={t} league={league} couch={couch} meId={me?.id ?? ""} plays={plays} off={off} onPerson={(who, round) => pair.showWith({ who, ...(round ? { round } : {}) })} onPast={() => past.show()} />
+        <Doing t={t} league={league} couch={couch} meId={me?.id ?? ""} plays={plays} off={off} before={before} onPerson={toPair} onWeek={(round) => sheet.showWith({ round })} onSeason={() => past.show()} />
       ) : (
         <section className="pt-8" data-doing-failed>
           <h2 className="type-section">How we’re doing</h2>
@@ -129,6 +134,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
       <WhatsOn groups={onNow(games, { week: lnow?.week ?? null, now }).map((x) => ({ key: x.key, label: x.label, lines: x.games.map(line) }))} empty={off ? undefined : "Nothing yet."} onStart={off ? undefined : () => setStartOpen(true)} />
       {!couch && <CouchLine />}
       <YourPicksPage league={league} lnow={lnow} open={past.open} onClose={past.close} />
+      {couch && <WeekPage league={league} couchId={couch.id} lnow={lnow} open={sheet.open} onClose={sheet.close} onPerson={toPair} />}
       {couch && <PairPage league={league} couchId={couch.id} t={t} open={pair.open} onClose={pair.close} />}
       {!off && <StartHere league={league} name={name} lnow={lnow} at={at} onAt={setAt} open={startOpen} onOpenChange={setStartOpen} onPicks={couch && t?.unit === "week" ? () => void toPicks() : null} />}
       {couch && <JoinGameSheet couchId={couch.id} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}
@@ -136,8 +142,9 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   );
 }
 
-/** A line a person, and how many winners each of us picked right. A tap on a friend, or on a number of theirs, is the two of you in that week. */
-function Doing({ t, league, couch, meId, plays, off, onPerson, onPast }: { t: CouchTable; league: string; couch: Couch; meId: string; plays: boolean; off: boolean; onPerson: (id: string, round: string | null) => void; onPast: () => void }) {
+/** A line a person, and how many winners each of us picked right. A tap on a friend, or on a number of theirs, is the two of you in that week; on yours,
+ *  that week's games. `before`: the last week one of our other games ended in, where nobody's picked a winner yet. */
+function Doing({ t, league, couch, meId, plays, off, before, onPerson, onWeek, onSeason }: { t: CouchTable; league: string; couch: Couch; meId: string; plays: boolean; off: boolean; before: string | null; onPerson: (id: string, round: string | null) => void; onWeek: (round: string) => void; onSeason: () => void }) {
   const s = saidTable(t);
   const held = useHeldGames(league);
   const [asking, setAsking] = useState(false);
@@ -145,13 +152,21 @@ function Doing({ t, league, couch, meId, plays, off, onPerson, onPast }: { t: Co
     return off ? null : (
       <section className="pt-8" data-nobody-yet>
         <h2 className="type-section">How we’re doing</h2>
-        <div className="mt-4 flex min-h-[66px] items-center gap-3 rounded-[4px] bg-card py-2.5 pl-3.5 pr-2.5">
-          <Avatar id={meId} name="You" size={38} />
-          <span className="min-w-0 flex-1 text-body font-semibold">Nobody’s picked yet</span>
-          {couch.members.length < 2 && (
-            <Btn className="h-11 flex-none px-3.5" data-ask-a-friend onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })}>
-              Ask a friend
-            </Btn>
+        <div className="mt-4 rounded-[4px] bg-card">
+          <div className="flex min-h-[66px] items-center gap-3 py-2.5 pl-3.5 pr-2.5">
+            <Avatar id={meId} name="You" size={38} />
+            <span className="min-w-0 flex-1 text-body font-semibold">Nobody’s picked yet</span>
+            {couch.members.length < 2 && (
+              <Btn className="h-11 flex-none px-3.5" data-ask-a-friend onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })}>
+                Ask a friend
+              </Btn>
+            )}
+          </div>
+          {before && (
+            <button type="button" data-doing-door="before" onClick={() => onWeek(before)} className="nd-press flex min-h-12 w-full items-center justify-between gap-2 border-t border-border px-3.5 text-left text-row font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+              What we’ve played
+              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+            </button>
           )}
         </div>
       </section>
@@ -168,11 +183,11 @@ function Doing({ t, league, couch, meId, plays, off, onPerson, onPast }: { t: Co
           name: p.name,
           you: p.you,
           line: p.line,
-          cells: p.counts.map((c, i) => ({ ...c, onOpen: p.you ? undefined : () => onPerson(p.id, s.cols[i].round) })),
-          onOpen: p.you ? undefined : () => onPerson(p.id, s.latest?.round ?? null),
+          cells: p.counts.map((c, i) => ({ ...c, onOpen: () => (p.you ? (s.cols[i].round ? onWeek(s.cols[i].round!) : onSeason()) : onPerson(p.id, s.cols[i].round)) })),
+          onOpen: () => (p.you ? (s.latest ? onWeek(s.latest.round) : onSeason()) : onPerson(p.id, s.latest?.round ?? null)),
         }))}
         show={s.held && held.games.length > 0 ? { label: t.unit === "week" ? "Show this week’s scores" : "Show the scores", onShow: () => setAsking(true) } : null}
-        doors={[{ key: "past", label: "Your picks, week by week", onOpen: onPast }]}
+        doors={[...(s.latest ? [{ key: "week", label: gamesWords(s.latest.label), onOpen: () => onWeek(s.latest!.round) }] : []), { key: "season", label: "All season", onOpen: onSeason }]}
       />
       <ShowAllSheet open={asking} onOpenChange={setAsking} names={held.games.map(gameName)} onShow={() => showGames(held.games, league)} />
     </>

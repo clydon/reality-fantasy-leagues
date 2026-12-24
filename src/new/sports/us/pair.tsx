@@ -15,8 +15,8 @@ import type { CouchTable, RoundGame, TablePerson, Tally } from "@/lib/sports/cou
 import { countOf, pairAside, pairOf, pickOf, type PairOf } from "@/lib/sports/us";
 import { GameWords, Said, useTeamsSaid } from "./round-parts";
 
-/** The page's own keys in the address (usePushedPage `owns` them): who, which round, and the game you left from. */
-export const PAIR_KEYS = ["who", "round", "at"];
+/** The page's own keys in the address (usePushedPage `owns` them): who, which round, the game you left from, and the page it was opened from. */
+export const PAIR_KEYS = ["who", "round", "at", "from"];
 /** Kept in this entry of the history before you leave it, so Back finds the week and the game you were on. */
 export const leaveFrom = (keys: Record<string, string>) => {
   const url = new URL(window.location.href);
@@ -32,7 +32,7 @@ export function PairPage({ league, couchId, t, open, onClose }: { league: string
   const [name, setName] = useState("");
   if (them && them.name !== name) setName(them.name);
   return (
-    <PushedPage open={open} onClose={onClose} title={name ? `You and ${name}` : ""} back="Games">
+    <PushedPage open={open} onClose={onClose} title={name ? `You and ${name}` : ""} back={(open && params.get("from")) || "Games"}>
       {t && them ? (
         <Body key={them.id} league={league} couchId={couchId} t={t} them={them} round={params.get("round")} at={params.get("at")} />
       ) : t ? (
