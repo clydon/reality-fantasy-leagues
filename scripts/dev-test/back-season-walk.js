@@ -106,10 +106,13 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
         const choices = await page.locator("[data-where-season-pick] option").allInnerTexts();
         console.log(`  its seasons: ${choices.length ? `${choices.length}, ${choices.slice(0, 3).join(" | ")} … ${choices.at(-1)}` : "no choice offered"}`);
         if (!arg("draw", "")) continue;
-        await typed(words);
-        console.log(`  drawn: ${await page.evaluate(`(${fs.readFileSync(arg("draw", ""), "utf8")})(${JSON.stringify(words)})`)}`);
-        await settled();
-        await page.screenshot({ path: path.join(SHOTS, `add-${i}-drawn.png`) });
+        // The idea on both: what a tap opens, then the list itself.
+        for (const on of ["pick-drawn", "drawn"]) {
+          if (on === "drawn") await typed(words);
+          console.log(`  drawn: ${await page.evaluate(`(${fs.readFileSync(arg("draw", ""), "utf8")})(${JSON.stringify(words)})`)}`);
+          await settled();
+          await page.screenshot({ path: path.join(SHOTS, `add-${i}-${on}.png`) });
+        }
       }
     }
     const r = await page.request.put(`${AT}/api/me/follows/${season.id}`, { data: { following: true } });
