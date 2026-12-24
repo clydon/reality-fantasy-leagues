@@ -10,7 +10,7 @@ import { openStartGame } from "../couch/start-game";
 import { byEpisode, LONG_KINDS, whyWords } from "../couch/ready/ready";
 import { useCouchHub, useCurrentCouch, useHome, useWhatIf, useWhatIfs, type Home, type HomeShow } from "../data";
 import { paths } from "../routes";
-import { useShow } from "../screens/show-space";
+import { useShow } from "../show/use-show";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { PageHeader } from "../ui/bars";
 import { Btn } from "../ui/parts";

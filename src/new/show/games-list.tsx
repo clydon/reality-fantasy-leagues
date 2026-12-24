@@ -11,7 +11,7 @@ import { airTime, lockTime } from "../clock";
 import { useCouchGames, useCouchOthers, useSeasonArchive, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type JoinGame } from "../data";
 import { ownName } from "../games";
 import { paths } from "../routes";
-import { episodesOf, seasonOver, type ShowData } from "../screens/show-space";
+import { episodesOf, seasonOver, type ShowData } from "./use-show";
 import { usePushedPage } from "../ui/page";
 import { GameCard, JoinChip } from "./board";
 import { dueTitle } from "@/lib/game/due-words.js";

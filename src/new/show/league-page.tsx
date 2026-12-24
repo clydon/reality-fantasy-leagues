@@ -16,7 +16,7 @@ import { lockTime } from "../clock";
 import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
 import { Tally, type TallyItem } from "../ui/tally";
-import { episodesOf } from "../screens/show-space";
+import { episodesOf } from "./use-show";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, moves as write, nudges, useAfterSave, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
 import { JoinStart } from "../couch/join-game";

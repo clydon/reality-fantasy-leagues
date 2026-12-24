@@ -7,7 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { airTime, calmWhen, dayDiff, justAired, lockTime, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { knownMark, marksOf, type Where } from "../couch/where";
-import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "../screens/show-space";
+import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { Avatar, useNow } from "../ui/bars";
 import { isRequired } from "./moves";

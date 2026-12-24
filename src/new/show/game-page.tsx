@@ -36,7 +36,7 @@ import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { HoldSheet } from "../ui/guards";
 import { colourOf } from "../tune-in";
 import { ActionRow, Rows, ValueRow } from "../settings/rows";

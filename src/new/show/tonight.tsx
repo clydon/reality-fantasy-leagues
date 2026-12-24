@@ -11,7 +11,7 @@ import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteRe
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, openWhere, type ShowData } from "../screens/show-space";
+import { episodesOf, openWhere, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { namesOf } from "../hub/sections";
 import { PlayIt } from "./games";

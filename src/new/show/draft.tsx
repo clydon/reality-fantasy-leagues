@@ -13,7 +13,7 @@ import { gameMark } from "../ui/game-mark";
 import { POSITION_ORDER, slotWord } from "./game-week";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { Avatar, useNow } from "../ui/bars";
 import { FitLine, FitName } from "../ui/fit-line";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";

@@ -12,7 +12,7 @@ import { useShowColour } from "../../tune-in";
 import { colourField } from "../../sports/team-field";
 import { useOpenWatch } from "../../show/watch-open";
 import { useOpenReveal } from "../../show/reveal";
-import { openWhere, type ShowData } from "../../screens/show-space";
+import { openWhere, type ShowData } from "../use-show";
 import type { Lab } from "./data";
 import { Roll, Settle, useLook } from "./motion";
 

@@ -7,7 +7,7 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { openPlan, PlanIcon } from "../couch/watch-plans";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { draftNeedsYou, openWhere, useBackstageNeeds, useShow, type ShowData } from "../screens/show-space";
+import { draftNeedsYou, openWhere, useBackstageNeeds, useShow, type ShowData } from "../show/use-show";
 import { useMe } from "../session";
 import { useReach } from "../show/remind";
 import { ShowNotifySheet } from "../show/notify-sheet";

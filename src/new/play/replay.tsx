@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { useCurrentCouch, useHome, useWhatIf, useWhatIfs } from "../data";
-import { useShow } from "../screens/show-space";
+import { useShow } from "../show/use-show";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { RunCard, useRun, type Run } from "./run-card";
 import { names } from "./what-if";

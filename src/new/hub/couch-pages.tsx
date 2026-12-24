@@ -34,7 +34,7 @@ import { Row, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { goneHome } from "../show/finish";
-import { useShow } from "../screens/show-space";
+import { useShow } from "../show/use-show";
 import { useGameDrill } from "../show/game-sheets";
 
 // More on the couch (the mock's refine.js and couchpages.js): rows on the hub, each opening a page pushed over it

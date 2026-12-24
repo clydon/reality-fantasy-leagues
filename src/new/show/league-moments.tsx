@@ -20,7 +20,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { StatTable } from "../stats/stat-table";
 import type { ShowData } from "../screens/show-space";
-import { episodesOf } from "../screens/show-space";
+import { episodesOf } from "./use-show";
 import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";

@@ -10,7 +10,7 @@ import { epName } from "@/lib/game/show-words";
 import { useEpisodeCalls, useGameQuestions, type DraftGame } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { Hearts } from "../ui/hearts";
 import { callAsk, callLine, callRight } from "./calls";
 import { cardList, happened, momentCount, nextWords, overUnderOf, shownRows, wentHome, type CardList, type CardPlay, type CardRow } from "./card-rows";

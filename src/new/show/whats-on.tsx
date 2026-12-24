@@ -14,7 +14,7 @@ import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { gameColour, ordinal } from "../games";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { Btn, Chip } from "../ui/parts";

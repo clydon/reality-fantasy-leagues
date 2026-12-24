@@ -9,7 +9,7 @@ import { bookOf } from "@/lib/stats/every";
 import { useEveryStat } from "../../data";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
-import { useShow, type ShowData } from "../../screens/show-space";
+import { useShow, type ShowData } from "../use-show";
 import { stageOf } from "../tonight/data";
 import { PersonPage, TwoPage } from "./people";
 import { SubBar, type Ctx } from "./pieces";

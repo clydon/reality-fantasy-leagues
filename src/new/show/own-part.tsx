@@ -15,7 +15,7 @@ import { firstName, num, ord, plural, signed, type GlanceM, type GPerson } from 
 import { cutSteps, episodesWon, headLine, reachedAt } from "@/lib/game/page-parts";
 import type { GoalRow, StageStep } from "@/lib/game/slide-rows";
 import type { Race } from "@/lib/sports/race";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { RaceChart } from "../sports/race-chart";
 import { Hearts } from "../ui/hearts";
 import type { Door } from "./game-sheets";

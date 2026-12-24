@@ -15,7 +15,7 @@ import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { paths, type BackstagePage } from "../routes";
 import { EmptyState } from "../ui/parts";
 import { ShowBar } from "../ui/show-bar";
-import { isTabOf, useShow, type ShowData } from "./show-space";
+import { isTabOf, useShow, type ShowData } from "../show/use-show";
 
 // What was Backstage (settings Round 3a retired it: docs/design-round/settings-r3-spec.md, "Retiring Backstage"). Its address
 // stays, so old links, pushes and the tour land somewhere true:

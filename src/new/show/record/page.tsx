@@ -18,7 +18,7 @@ import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
-import { openWhere, type ShowData } from "../../screens/show-space";
+import { openWhere, type ShowData } from "../use-show";
 import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
 import { useShown } from "../../ui/loaded";
