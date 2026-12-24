@@ -56,18 +56,21 @@ function Art({ src, name, id }: { src: string | null; name: string; id: string }
   );
 }
 
-/** A poster with what's said of it under it. Add is always its bottom right corner. */
-function Card({ id, name, art, href, tag, live, faces, said, add, children }: { /** For whoever hears it: its state and who's on it. */ said?: string; id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
+/** What's done with one, under its picture and never on it: a quiet bar the picture stands on, the same place on every card. */
+const BAR = "flex h-11 w-full items-center justify-center rounded-b-[4px] text-body-small font-bold";
+
+/** A poster on its bar, with what's said of it under them. `bar`: Add's, where there's something to add; else what stands in its place. */
+function Card({ id, name, art, href, tag, live, faces, said, add, bar, children }: { bar: ReactNode; /** For whoever hears it: its state and who's on it. */ said?: string; id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
   const poster = (
     <>
-      <span className="block h-[189px] overflow-hidden rounded-[4px] bg-card">
+      <span className="block h-[189px] overflow-hidden rounded-t-[4px] bg-card">
         <Art src={art} name={name} id={id} />
       </span>
       {(live || tag) && (
         <span className={`type-caption absolute left-0 top-2 py-1 pl-2 pr-3.5 text-detail [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)] ${live ? "bg-live text-live-foreground" : "bg-[rgba(8,10,16,.86)] text-white"}`}>{live ? "On now" : tag}</span>
       )}
       {!!faces?.length && (
-        <span className="absolute -bottom-2 left-1.5">
+        <span className="absolute bottom-1.5 left-1.5">
           <Faces who={faces} size={30} max={2} count={false} />
         </span>
       )}
@@ -75,7 +78,7 @@ function Card({ id, name, art, href, tag, live, faces, said, add, children }: { 
   );
   return (
     <div data-below-card={name} className="w-[126px] flex-none snap-start">
-      <span className="relative block">
+      <span className="block">
         {href ? (
           <NavLink href={href} channel aria-label={[name, live ? "on now" : tag && "a season starts", said].filter(Boolean).join(", ")} className="nd-press relative block">
             {poster}
@@ -87,18 +90,22 @@ function Card({ id, name, art, href, tag, live, faces, said, add, children }: { 
           </button>
         )}
         {add && (
-          <button type="button" data-below-add={name} aria-label={`Add ${name}`} onClick={add} className="nd-press absolute bottom-0 right-0 z-[1] grid h-12 w-[62px] place-items-center">
-            <span className="grid h-8 w-[50px] place-items-center rounded-full bg-white text-body-small font-bold text-[#0b0e15] shadow-[0_2px_10px_rgba(0,0,0,.55)]">Add</span>
+          <button type="button" data-below-add={name} aria-label={`Add ${name}`} onClick={add} className={`nd-press bg-foreground/[.13] ${BAR}`}>
+            Add
           </button>
         )}
+        {!add && bar}
       </span>
-      <span className="mt-3.5 block pr-1">
+      <span className="mt-2.5 block pr-1">
         <b className="line-clamp-3 text-row font-bold leading-tight">{name}</b>
         {children}
       </span>
     </div>
   );
 }
+
+/** Nothing to do with it here: said, not a button. */
+const BarNote = ({ children }: { children: ReactNode }) => <span className={`${BAR} bg-foreground/[.05] font-semibold text-muted-foreground`}>{children}</span>;
 
 const Sub = ({ children }: { children: ReactNode }) => <span className="mt-1 block text-detail leading-snug text-muted-foreground">{children}</span>;
 
@@ -218,10 +225,9 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
 function OnTv({ c, home, together }: { c: OnCard; home: Home; /** The couch a night of it can be planned with. */ together: string | null }) {
   return (
     <span data-guide-card={c.key} className="contents">
-      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} said={c.who.length ? whoSays(c.who, "watches", "watch") : undefined} add={adding(c, home)}>
+      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} said={c.who.length ? whoSays(c.who, "watches", "watch") : undefined} add={adding(c, home)} bar={together && (c.plan || canPlan(c)) ? <PlanIt x={c} couchId={together} small /> : <BarNote>On your list</BarNote>}>
         <Sub>{c.line}</Sub>
         {c.who.length > 0 && <Sub>{whoSays(c.who, "watches", "watch")}{c.yours ? " too" : ""}</Sub>}
-        {together && (c.plan || canPlan(c)) && <PlanIt x={c} couchId={together} small />}
       </Card>
     </span>
   );
@@ -231,7 +237,7 @@ function OnTv({ c, home, together }: { c: OnCard; home: Home; /** The couch a ni
 function Rest({ d, onOpen }: { d: OnDay; onOpen: () => void }) {
   const more = d.list.length - d.cards.length;
   return (
-    <button type="button" data-week-rest={d.offset} onClick={onOpen} className="nd-press flex h-[189px] w-[126px] flex-none snap-start flex-col justify-end rounded-[4px] bg-card p-3 text-left">
+    <button type="button" data-week-rest={d.offset} onClick={onOpen} className="nd-press flex h-[233px] w-[126px] flex-none snap-start flex-col justify-end rounded-[4px] bg-card p-3 text-left">
       <b className="text-row font-bold leading-tight">{more > 0 ? "The rest of" : "All of"} {dayName(d)}</b>
       <span className="mt-1 flex items-center gap-0.5 text-detail text-muted-foreground">
         {more > 0 ? `${more} more` : "By the hour"}
@@ -347,7 +353,7 @@ const Said = ({ name, who, does, plain, children }: { name: string; who: Person[
 /** A night of it with the couch, planned from its own row; one that's planned already, opened. */
 const canPlan = (x: OnCard) => x.yours && !!x.w && x.n != null && !x.live;
 function PlanIt({ x, couchId, small }: { x: OnCard; couchId: string; /** Under its poster. */ small?: boolean }) {
-  const look = small ? "nd-press -mb-1 mt-1 flex h-11 items-center text-left text-body-small font-bold" : PILL;
+  const look = small ? `nd-press bg-foreground/[.13] ${BAR}` : PILL;
   if (x.plan)
     return (
       <button type="button" data-day-plan={x.plan.id} aria-label={`Watch along for ${x.name}, ${x.plan.going.length} going: open it`} onClick={() => openPlan({ kind: "plan", planId: x.plan!.id })} className={`${look} text-good`}>
@@ -359,7 +365,6 @@ function PlanIt({ x, couchId, small }: { x: OnCard; couchId: string; /** Under i
   return (
     <button type="button" data-day-plan="new" aria-label={`Watch together: plan a night of ${x.name}`} onClick={() => openPlan({ kind: "new", seasonId: x.w!.id, couchId, episode: x.n! })} className={look}>
       Watch together
-      {small && <ChevronRight className="ml-0.5 size-4" aria-hidden />}
     </button>
   );
 }
@@ -453,9 +458,11 @@ function PersonRow({ x, h, home, couch, asking, open, onOpen }: { x: PersonOn; h
           </span>
         </button>
         {open ? null : !w.yours ? (
-          <button type="button" data-below-add={w.name} aria-label={`Add ${w.name}`} onClick={() => addSeason(home, w)} className="nd-press relative block h-[72px] w-12 flex-none overflow-hidden rounded-[4px] bg-card">
-            <Art src={w.poster} name="" id={w.id} />
-            <span className="absolute inset-x-0 bottom-0 bg-white py-0.5 text-center text-detail font-bold leading-snug text-[#0b0e15]">Add</span>
+          <button type="button" data-below-add={w.name} aria-label={`Add ${w.name}`} onClick={() => addSeason(home, w)} className="nd-press relative block h-[92px] w-11 flex-none overflow-hidden rounded-[4px] bg-card">
+            <span className="block h-[66px]">
+              <Art src={w.poster} name="" id={w.id} />
+            </span>
+            <span className="absolute inset-x-0 bottom-0 grid h-[26px] place-items-center bg-[#2a303d] text-detail font-bold">Add</span>
           </button>
         ) : canAsk(p, w, n) ? (
           <AskPill a={{ p, w, n }} asking={asking} className={PILL} />
@@ -478,9 +485,8 @@ function PersonShelf({ x, home, couch }: { x: PersonOn; home: Home; couch: Couch
     <div data-below-shelf={x.p.id} className="pb-4 pt-1 motion-safe:animate-[ch-rise_.3s_cubic-bezier(.16,1,.3,1)_both]">
       <div className="flex snap-x scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
         {[first, ...rest].map((y) => (
-          <Card key={y.w.id} id={y.w.id} name={y.w.name} art={y.w.poster} href={paths.show(y.w.id)} add={y.w.yours ? null : () => addSeason(home, y.w)}>
+          <Card key={y.w.id} id={y.w.id} name={y.w.name} art={y.w.poster} href={paths.show(y.w.id)} add={y.w.yours ? null : () => addSeason(home, y.w)} bar={<BarNote>{meTo(y)}</BarNote>}>
             <Sub>{farOf(y)}</Sub>
-            {y.w.yours && <Sub>{meTo(y)}</Sub>}
           </Card>
         ))}
       </div>

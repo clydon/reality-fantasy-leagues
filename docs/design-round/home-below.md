@@ -32,7 +32,8 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 ## What must be seen first (Perception-First Design)
 
 1. **The next heading says what's down there** at the screen's foot ("Tonight"), in its own words, never a container's ("More").
-2. **What I can add is one mark in one place:** Add, in the poster's bottom right corner or at a row's end, on nothing that's mine.
+2. **What I can add is one mark in one place:** a quiet bar under the poster, or a pill at a row's end, on
+   nothing that's mine. Never white, and never on the picture: one bright thing a screen, and it's what to do next (the first screen's).
 3. **Time belongs to the row, not to each card:** the title is the day being looked at, and changes as the row is slid.
 4. **Known by its poster,** the name and "8 PM on Bravo" under it.
 5. **A person is a better reason than a crowd:** a friend's face on a card, and their row, before what's popular; popularity said only where it's true.
@@ -55,7 +56,7 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 ## Add a show (the sheet behind Add)
 
 It had never had a design pass; it's Home's own language now.
-- **Before you type:** what your couch watches, posters whole, who's on each standing on it, Add in the corner (it was landscape crops with a second
+- **Before you type:** what your couch watches, posters whole, who's on each standing on it, Add under it (it was landscape crops with a second
   title over the poster's own).
 - **Found:** a small whole poster, its name, its line, and Add at the end, or "On your list". Where it stood as a game ("Ready", "Not a game yet",
   "Latest season") was the desk's word for it and is gone.

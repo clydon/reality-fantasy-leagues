@@ -171,23 +171,23 @@ export function ListingsCredit() {
   );
 }
 
-/** A show to add before anything's typed: its poster, whole, with who here is on it standing on it, and Add in its corner, as on Home's week
+/** A show to add before anything's typed: its poster, whole, with who here is on it standing on it, and Add under it, never on it, as on Home's week
  *  (hub/channels/below.tsx). Its name was written over the picture's own before. */
 export function SuggestionCard({ title, sub, art, position, who = [], on, onClick }: { title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; on: boolean; onClick: () => void }) {
   return (
     <button type="button" data-suggest={title} aria-label={[on ? title : `Add ${title}`, on ? "on your list" : sub].join(", ")} onClick={onClick} className="nd-press flex min-w-0 flex-col text-left">
       <span className="relative block">
-        <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="aspect-[2/3] w-full rounded-[4px] text-row" />
+        <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="aspect-[2/3] w-full rounded-t-[4px] text-row" />
         {who.length > 0 && (
-          <span aria-hidden className="absolute -bottom-2 left-1.5 flex">
+          <span aria-hidden className="absolute bottom-[38px] left-1.5 flex">
             {who.slice(0, 2).map((p, i) => (
               <Face key={p.id} p={{ ...p, you: false }} size={26} className={i ? "-ml-2" : ""} />
             ))}
           </span>
         )}
-        <span aria-hidden className={`absolute bottom-1.5 right-1.5 grid h-7 place-items-center rounded-full px-3 text-detail font-bold shadow-[0_2px_10px_rgba(0,0,0,.55)] ${on ? "bg-[rgba(8,10,16,.86)] text-white" : "bg-white text-[#0b0e15]"}`}>{on ? <Check className="size-4" strokeWidth={3} /> : "Add"}</span>
+        <span aria-hidden className={`grid h-8 place-items-center rounded-b-[4px] text-body-small font-bold ${on ? "bg-foreground/[.05] text-muted-foreground" : "bg-foreground/[.13]"}`}>{on ? <Check className="size-4" strokeWidth={3} /> : "Add"}</span>
       </span>
-      <b className="mt-3 line-clamp-2 text-body-small font-bold leading-tight">{title}</b>
+      <b className="mt-2 line-clamp-2 text-body-small font-bold leading-tight">{title}</b>
       <small className="mt-0.5 line-clamp-2 text-detail leading-snug text-muted-foreground">{on ? "On your list" : sub}</small>
     </button>
   );
