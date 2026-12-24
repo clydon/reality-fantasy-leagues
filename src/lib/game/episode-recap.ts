@@ -25,9 +25,7 @@ export function tribeAtEpisode(state: LeagueState, c: Castaway, number: number):
 
 /** Still in the game for episode `number` (someone who left in it played it). */
 function inGameFor(state: LeagueState, c: Castaway, number: number) {
-  if (c.status !== "eliminated") return true;
-  const exit = state.episodes.find((e) => e.id === c.exitEpisodeId);
-  return !!exit && exit.number >= number;
+  return !StateLogic.StintLogic.goneBefore(state, c, number);
 }
 
 /**
@@ -35,9 +33,7 @@ function inGameFor(state: LeagueState, c: Castaway, number: number) {
  * was still playing then, so their card shouldn't carry that later exit's X or boot number.
  */
 export function asOfEpisode(state: LeagueState, c: Castaway, ep: Episode): Castaway {
-  if (c.status !== "eliminated") return c;
-  const exit = state.episodes.find((e) => e.id === c.exitEpisodeId);
-  if (!exit || exit.number <= ep.number) return c;
+  if (c.status !== "eliminated" || StateLogic.StintLogic.goneAt(state, c, ep.number)) return c;
   return { ...c, status: "active", placementOrder: undefined, departedVia: null };
 }
 

@@ -70,8 +70,8 @@ async function context(user: SessionUser, seasonId: string, couchId: string | nu
 /** Who was still in at an episode, in a game's own copy of the cast. */
 function castIn(state: LeagueState | undefined, episode: number) {
   if (!state) return [];
-  const before = new Set(state.episodes.filter((e) => e.number < episode).flatMap((e) => (e.events ?? []).map((ev: { castawayId: string }) => ev.castawayId)));
-  return state.castaways.filter((c) => !before.has(c.id)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }));
+  const stints = StateLogic.StintLogic.at(state);
+  return state.castaways.filter((c) => !stints.goneBefore(c, episode)).map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }));
 }
 
 async function read(couchId: string, seasonId: string, episode: number, ctx: NonNullable<Awaited<ReturnType<typeof context>>>, userId: string): Promise<CouchMoments> {

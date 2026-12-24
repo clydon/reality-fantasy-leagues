@@ -285,9 +285,9 @@ function asRow(state: LeagueState, d: StagedResearchDecision, refs: CastRef): Re
 
 /** Who's still in going into episode n (and whoever left in it), for entering who went home by hand. */
 function castGoingInto(state: LeagueState, n: number): Face[] {
-  const ep = state.episodes.find((e) => e.number === n);
+  const stints = StateLogic.StintLogic.at(state);
   return state.castaways
-    .filter((c) => c.status !== "eliminated" || (ep && c.exitEpisodeId === ep.id))
+    .filter((c) => !stints.goneBefore(c, n))
     .map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

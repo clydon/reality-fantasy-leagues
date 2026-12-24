@@ -536,6 +536,39 @@ class Core {
   }
 }
 
+// ---------- StintLogic: who's in and who's out, asked of an episode (docs/PLAN-returns.md) ----------
+// `castaway.status`, `exitEpisodeId`, `exitMethod` and `placementOrder` say how someone stands at the mark the state is read at.
+// Whoever asks about an episode by itself (were they still in going into it, had they gone by the end of it, whose place was
+// what then) asks here, never by comparing exitEpisodeId with an episode themselves.
+class StintLogic {
+  // The state's reader, for a loop over the cast: its episodes' numbers looked up once.
+  //   exit(c, k)       the exit they're out by at episode k's end, { episode, id, method, recorded }, or null while they're in. An
+  //                    exit with no episode recorded (history typed in by hand) counts as before the first: episode 0, `recorded` false
+  //   gone(c, k)       whether they're out at episode k's end (k left out: now)
+  //   goneBefore(c, n) whether they were out going into episode n
+  //   place(c, k)      their place in the order people went (the first out 1) as it stood at episode k's end; null while in, or
+  //                    with none recorded
+  static at(state){
+    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
+    const exit = (c, k = Infinity) => {
+      if(!c || c.status !== 'eliminated') return null;
+      const recorded = numberOf.has(c.exitEpisodeId);
+      const episode = recorded ? numberOf.get(c.exitEpisodeId) : 0;
+      return episode <= k ? { episode, id: c.exitEpisodeId, method: c.exitMethod, recorded } : null;
+    };
+    const gone = (c, k = Infinity) => exit(c, k) !== null;
+    return {
+      exit, gone,
+      goneBefore: (c, n) => gone(c, n - 1),
+      place: (c, k = Infinity) => (gone(c, k) && typeof c.placementOrder === 'number' ? c.placementOrder : null),
+    };
+  }
+  /** Whether someone's out at episode k's end, asked once (a loop takes the reader: at). */
+  static goneAt(state, c, k){ return StintLogic.at(state).gone(c, k); }
+  /** Whether someone was out going into episode n. */
+  static goneBefore(state, c, n){ return StintLogic.at(state).goneBefore(c, n); }
+}
+
 // ---------- EliminationOrderScoringStrategy: the 'classic-draft' league type's scoring ----------
 // A castaway earns 1 point, plus 1 for every elimination they outlast, counted as it happens: out
 // 4th = 4, the winner of 18 = 18, still in after k eliminations = k + 1 so far. Final totals are
@@ -559,17 +592,17 @@ class EliminationOrderScoringStrategy {
   static baseOf(state){
     if(EliminationOrderScoringStrategy.reversed(state)) return 0;
     const start = startEpisode(state);
-    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
-    return (state.castaways || []).filter(c => c.status === 'eliminated' && typeof c.placementOrder === 'number' && (start === null || (numberOf.has(c.exitEpisodeId) ? numberOf.get(c.exitEpisodeId) : 0) < start)).length;
+    const stints = StintLogic.at(state);
+    return (state.castaways || []).filter(c => stints.place(c, start === null ? Infinity : start - 1) !== null).length;
   }
   /** The season as this copy sees it, for a place (the sequence's mark): the cast's size, the boots so far, the reverse, and the boots a stage doesn't count. */
   static mark(state){
-    const out = state.castaways.filter(x=>x.status==='eliminated' && typeof x.placementOrder==='number').length;
+    const stints = StintLogic.at(state);
+    const outBy = k => state.castaways.filter(x => stints.place(x, k) !== null).length;
     const reverse = EliminationOrderScoringStrategy.reversed(state), base = EliminationOrderScoringStrategy.baseOf(state);
     // The mark going into an episode, for a crowned season's cap (BACKLOG 248): the boots out by its number (none recorded: from the start).
-    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
-    const at = k => ({ size: state.castaways.length, out: state.castaways.filter(x => x.status === 'eliminated' && typeof x.placementOrder === 'number' && (numberOf.has(x.exitEpisodeId) ? numberOf.get(x.exitEpisodeId) : 0) <= k).length, reverse, base });
-    return { size: state.castaways.length, out, reverse, base, cap: crownCap(state, Infinity, at) };
+    const at = k => ({ size: state.castaways.length, out: outBy(k), reverse, base });
+    return { size: state.castaways.length, out: outBy(Infinity), reverse, base, cap: crownCap(state, Infinity, at) };
   }
   /** One castaway's Classic points so far, on whatever (spoiler-trimmed) state the viewer sees. */
   static castawayPoints(state, c){
@@ -1163,14 +1196,13 @@ class ScoringLogic {
     const outlast = playedGame(state).score.by === 'place';
     const reverse = outlast && EliminationOrderScoringStrategy.reversed(state);
     const cast = state.castaways || [];
-    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
     const log = (state.midSeason && state.midSeason.log) || [];
     // An Outlast at mark k (an episode's number, or Infinity: now). Gone by then: out in an episode up to k (one with no episode
     // recorded, from the start); a boot outlasted, gone with a place recorded.
-    const goneBy = (c, k) => c.status === 'eliminated' && (numberOf.has(c.exitEpisodeId) ? numberOf.get(c.exitEpisodeId) : 0) <= k;
+    const { gone: goneBy, place: placeAt } = StintLogic.at(state);
     // (BACKLOG 62: a stage's Outlast counts from its own start, EliminationOrderScoringStrategy.baseOf.)
     const base = outlast ? EliminationOrderScoringStrategy.baseOf(state) : 0;
-    const plainAt = k => ({ size: cast.length, out: cast.filter(c => goneBy(c, k) && typeof c.placementOrder === 'number').length, reverse, base });
+    const plainAt = k => ({ size: cast.length, out: cast.filter(c => placeAt(c, k) !== null).length, reverse, base });
     // BACKLOG 248: once the winner's crowned by k, someone still in is worth no more than the cap (crownCap).
     const markAt = k => ({ ...plainAt(k), cap: outlast ? crownCap(state, k, plainAt) : null });
     // C3: how each seat's holdings joined it, and each one's place as a value at a mark (out by then: their place, or nothing with
@@ -1179,7 +1211,8 @@ class ScoringLogic {
     const stintsOf = joined ? new Map(players.map(p => [p.id, Seq.stints(Core.ownedCastawayIds(state, p.id), log, p.id)])) : null;
     const marks = new Map();
     const markOf = k => { if(!marks.has(k)) marks.set(k, markAt(k)); return marks.get(k); };
-    const valueAt = (c, m) => goneBy(c, m) ? (typeof c.placementOrder === 'number' ? Seq.placed(c.placementOrder, markOf(m)) : 0) : Seq.stillIn(markOf(m));
+    const placedAt = (c, m, mark) => { const p = placeAt(c, m); return p === null ? 0 : Seq.placed(p, mark); };
+    const valueAt = (c, m) => goneBy(c, m) ? placedAt(c, m, markOf(m)) : Seq.stillIn(markOf(m));
     const placesAt = (playerId, k, mark) => {
       if(joined){
         // Banked: what can't change any more (one out by then, or let go).
@@ -1200,7 +1233,7 @@ class ScoringLogic {
         const c = Core.getCastaway(state, id);
         if(!c) return;
         if(!goneBy(c, k)) locked += stillIn;
-        else if(typeof c.placementOrder === 'number'){ const pts = Seq.placed(c.placementOrder, mark); locked += pts; banked += pts; }
+        else { const pts = placedAt(c, k, mark); locked += pts; banked += pts; }
       });
       return { locked, banked };
     };
@@ -3686,13 +3719,12 @@ class PriceLogic {
     // A10 part 3c: an auction that trades (a stock market) prices from the data after its bids, as a cap does.
     if(!b || (b.auction && !b.trade)) return new Map();
     const at = through == null ? PriceLogic.latest(state) : through;
-    const number = new Map((state.episodes || []).map(e => [e.id, e.number]));
-    const exitOf = c => (c.status === 'eliminated' ? number.get(c.exitEpisodeId) || 0 : null);
+    const stints = StintLogic.at(state);
     const standings = new Map();
     const standing = (n) => {
       if(standings.has(n)) return standings.get(n);
       const pts = PriceLogic.points(state, n);
-      const inThen = (state.castaways || []).filter(c => { const e = exitOf(c); return e === null || e > n; });
+      const inThen = (state.castaways || []).filter(c => !stints.gone(c, n));
       const sorted = [...inThen].sort((x, y) => pts.get(y.id) - pts.get(x.id) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
       const k = sorted.length;
       const out = new Map();
@@ -3710,7 +3742,7 @@ class PriceLogic {
     const now = new Map(standing(at));
     (state.castaways || []).forEach(c => {
       if(now.has(c.id)) return;
-      const e = exitOf(c) || 0;
+      const out = stints.exit(c, at), e = out ? out.episode : 0;
       now.set(c.id, b.gone === 'last' && e > 0 ? (standing(e - 1).get(c.id) ?? b.floor) : 0);
     });
     return now;
@@ -4914,12 +4946,8 @@ class ActiveRosterLogic {
     const team = ActiveRosterLogic.heldFor(state, playerId, ep.number);
     // Step 2.4: nor anyone on IR for it.
     const ir = IrLogic.onFor(state, playerId, ep.number);
-    return state.castaways.filter(c => {
-      if(!team.has(c.id) || ir.has(c.id)) return false;
-      if(c.status !== 'eliminated') return true;
-      const exit = state.episodes.find(e => e.id === c.exitEpisodeId);
-      return !!exit && exit.number >= ep.number;
-    }).map(c => c.id);
+    const stints = StintLogic.at(state);
+    return state.castaways.filter(c => team.has(c.id) && !ir.has(c.id) && !stints.goneBefore(c, ep.number)).map(c => c.id);
   }
   // One player's points for one episode, as the game counts them: { total, lines: [{ castawayId, points, counted, captain }],
   // captain, times, slots }. A lineup's starters, a captain's points times its multiplier; best ball's whole team, its best n
@@ -5078,9 +5106,7 @@ class ActiveRosterLogic {
     if(!c || !(held || ActiveRosterLogic.heldFor(state, playerId, number)).has(castawayId)) return false;
     // Step 2.4: nor someone on IR for it.
     if(IrLogic.onFor(state, playerId, number).has(castawayId)) return false;
-    if(c.status !== 'eliminated') return true;
-    const exit = state.episodes.find(e => e.id === c.exitEpisodeId);
-    return !!exit && exit.number >= number;
+    return !StintLogic.goneBefore(state, c, number);
   }
   /** True when this episode's lineup was carried over from an earlier one rather than set for it. */
   static lineupIsCarried(state, epId, playerId){
@@ -5461,9 +5487,11 @@ class GroupSlotLogic {
    *  by number, and each castaway out by the episode they went home in. */
   static index(state){
     const eps = new Map(state.episodes.map(e => [e.number, e]));
-    const at = new Map(state.episodes.map(e => [e.id, e.number]));
-    const exits = new Map(state.castaways.filter(c => c.status === 'eliminated' && at.has(c.exitEpisodeId)).map(c => [c.id, at.get(c.exitEpisodeId)]));
-    return { eps, exits };
+    const stints = StintLogic.at(state);
+    const cast = new Map(state.castaways.map(c => [c.id, c]));
+    // (One whose exit has no episode recorded stays among their group's people.)
+    const leftBefore = (id, k) => { const out = stints.exit(cast.get(id), k - 1); return !!out && out.recorded; };
+    return { eps, leftBefore };
   }
   /** Episode n's groups as the sync wrote them, or null: nothing written (no results yet, or the timeline knows nothing). */
   static record(state, n, ix){
@@ -5472,14 +5500,14 @@ class GroupSlotLogic {
   }
   /** The group in `groups` a pick is: by its id, else by its members as picked, less anyone out before episode k (a corrected
    *  report can move a group's id: the episode that first showed it). */
-  static find(groups, pick, exits, k){
-    // exits: each castaway out, by the episode they went home in (index().exits).
+  static find(groups, pick, leftBefore, k){
+    // leftBefore: whether someone had gone home before an episode (index().leftBefore).
     if(!pick || !Array.isArray(groups)) return null;
     const byId = groups.find(g => g.id === pick.id);
     if(byId) return byId;
     const key = ids => [...ids].sort().join('|');
     const want = key(pick.members);
-    const left = key(pick.members.filter(m => !(exits.has(m) && exits.get(m) < k)));
+    const left = key(pick.members.filter(m => !leftBefore(m, k)));
     return groups.find(g => g.members.length > 1 && (key(g.members) === want || key(g.members) === left)) || null;
   }
   /**
@@ -5526,7 +5554,7 @@ class GroupSlotLogic {
     if(!latest || !latest.pick) return { ...base, status: 'empty' };
     const pick = latest.pick;
     const at = ix || GroupSlotLogic.index(state);
-    const out = at.exits;
+    const out = at.leftBefore;
     // From the lock it was picked at to n's: it played every episode in between as picked, and was still one of the groups
     // at each one's end (a group can end at an episode's end: a re-pairing).
     for(let k = latest.from - 1; k < n; k++){
@@ -5600,7 +5628,7 @@ class GroupSlotLogic {
     if(!g) return null;
     const holds = (pid, i) => {
       const s = GroupSlotLogic.standing(state, pid, i, n, at);
-      return !!s.pick && s.status !== 'dropped' && s.status !== 'empty' && !!GroupSlotLogic.find([g], s.pick, at.exits, n);
+      return !!s.pick && s.status !== 'dropped' && s.status !== 'empty' && !!GroupSlotLogic.find([g], s.pick, at.leftBefore, n);
     };
     const outs = KnockoutLogic.outs(state);
     return state.players.filter(p => p.id !== playerId && inLeagueRotation(p) && !outs.has(p.id)).find(p => Array.from({ length: cfg.slots }, (_, i) => i).some(i => holds(p.id, i))) || null;
@@ -5636,7 +5664,7 @@ class GroupSlotLogic {
     if(!g) return "That group isn't one going into this episode";
     const holds = (pid, i) => {
       const s = GroupSlotLogic.standing(state, pid, i, n, ix);
-      return !!s.pick && s.status !== 'dropped' && s.status !== 'empty' && !!GroupSlotLogic.find([g], s.pick, ix.exits, n);
+      return !!s.pick && s.status !== 'dropped' && s.status !== 'empty' && !!GroupSlotLogic.find([g], s.pick, ix.leftBefore, n);
     };
     for(let i = 0; i < cfg.slots; i++) if(i !== slot && holds(playerId, i)) return 'That group is already in your other slot';
     const other = GroupSlotLogic.heldBy(state, playerId, n, groupId, ix);
@@ -5837,13 +5865,10 @@ class PickEmLogic {
   // nobody has gone home since) sees the pick as chosen. A pick without backups stands as it is.
   static standing(state, ep, pick){
     if(!pick || !ep || !Array.isArray(pick.backups) || !pick.backups.length) return pick;
-    const numberOf = new Map((state.episodes || []).map(e => [e.id, e.number]));
+    const stints = StintLogic.at(state);
     const goneBefore = (id) => {
       const c = (state.castaways || []).find(x => x.id === id);
-      if(!c) return true;
-      if(c.status !== 'eliminated') return false;
-      const n = numberOf.get(c.exitEpisodeId);
-      return n === undefined || n < ep.number;
+      return !c || stints.goneBefore(c, ep.number);
     };
     const id = [pick.castawayId, ...pick.backups].find(x => x && !goneBefore(x)) || null;
     if(id === pick.castawayId) return pick;
@@ -6079,8 +6104,8 @@ class PickEmLogic {
     // episode's start (nobody who'd left in one before it).
     const never = parts && parts.never;
     const used = new Set();
-    const epNo = never ? new Map((state.episodes || []).map(e => [e.id, e.number])) : null;
-    const spent = (ep) => !(state.castaways || []).some(c => !used.has(c.id) && !(c.status === 'eliminated' && (epNo.get(c.exitEpisodeId) || 0) < ep.number));
+    const stints = never ? StintLogic.at(state) : null;
+    const spent = (ep) => !(state.castaways || []).some(c => !used.has(c.id) && !stints.goneBefore(c, ep.number));
     const step = (ep) => {
       if(t.out !== null || from === null || ep.number < from || !inPlay(state, ep.number) || (Number.isInteger(to) && ep.number > to)) return null;
       if(reach !== null && ep.number > reach) return null;
@@ -8359,8 +8384,8 @@ class WaiverLogic {
     const o = opts || {};
     // A game waiting for its phase (step A3) starts after the latest results at the earliest.
     const start = startEpisode(state) ?? SpoilerLogic.latestWithResults(state) + 1;
-    const numberOf = id => { const e = state.episodes.find(x => x.id === id); return e ? e.number : Infinity; };
-    const C = o.castSize || state.castaways.filter(c => !(c.status === 'eliminated' && numberOf(c.exitEpisodeId) < start)).length;
+    const stints = StintLogic.at(state);
+    const C = o.castSize || state.castaways.filter(c => { const out = stints.exit(c, start - 1); return !(out && out.recorded); }).length;
     const pieces = piecesOf(state);
     const roster = !!pieces.hasActiveRoster;
     const R = rosterSize(state);
@@ -9802,7 +9827,7 @@ class AnswerLogic {
     const from = Spec.spanStart(span);
     const episodes = new Map();
     const eps = [...(state.episodes || [])].sort((a, b) => a.number - b.number);
-    const epNo = new Map(eps.map(e => [e.id, e.number]));
+    const stints = StintLogic.at(state);
     const cast = state.castaways || [];
     // Each person's group episode by episode: where they started (GroupLogic: startTribeId once they've moved), then each
     // change an episode recorded (a swap, the merge), from that episode on.
@@ -9820,7 +9845,7 @@ class AnswerLogic {
       const stage = EpisodeLogic.resultsStage(ep);
       if(!stage) return;
       // Still in at its start: nobody who left in an episode before it.
-      const stillIn = cast.filter(c => !(c.status === 'eliminated' && (epNo.get(c.exitEpisodeId) || 0) < ep.number)).map(c => c.id);
+      const stillIn = cast.filter(c => !stints.goneBefore(c, ep.number)).map(c => c.id);
       // Who went home in it, as a pool grades it (R1 part 3, nightOf): its exits but a winner's, and on the winner's night
       // anyone else still in whose exit isn't recorded.
       const night = nightOf(state, ep);
@@ -9927,8 +9952,8 @@ class AnswerLogic {
   static startIn(state){
     const first = startEpisode(state);
     if(first === null) return [];
-    const epNo = new Map((state.episodes || []).map(e => [e.id, e.number]));
-    return (state.castaways || []).filter(c => !(c.status === 'eliminated' && (epNo.get(c.exitEpisodeId) || 0) < first)).map(c => c.id);
+    const stints = StintLogic.at(state);
+    return (state.castaways || []).filter(c => !stints.goneBefore(c, first)).map(c => c.id);
   }
   // Who an answer can name at a lock (A14 part 2: shared by a seat's answers, answers.ts, and the bot's calls, db/bot-calls.js), as
   // `state` has them (a viewer's copy: as far as they've seen): a person answer, who's still in (from your own team, `o.playerId`'s); a
@@ -11985,7 +12010,7 @@ return {
   // exported directly for code that wants to bypass the dispatch.
   Core, ScoringLogic, DraftLogic, RosterLogic, WaiverLogic, EpisodeLogic, BetLogic, FinaleLogic, AnswerLogic, PickEmLogic, BlindDraftLogic, ActiveRosterLogic, StatsLogic, RotoLogic, SquaresLogic, SquaresScoringStrategy, GroupSlotLogic, SetupLogic, RevealLogic, SpoilerLogic, GhostLogic, Migrations,
   PoolLogic, SpreadLogic, CastPropLogic, CompositionLogic, SlotLogic, IrLogic, DrawLogic, PriceLogic, BudgetLogic, MarketLogic, AuctionLogic, KeeperLogic, KnockoutLogic, MatchupLogic, WeekLogic, TeamLogic, HandicapLogic, StageLogic, BountyLogic, SecretRoleLogic, TwistLogic, HostLogic, draftFits, draftFitsFor, rankKey,
-  SnakeDraftStrategy, StagesScoringStrategy, EliminationOrderScoringStrategy, NoDraftStrategy, PickEmScoringStrategy, BlindDraftStrategy, ActiveRosterEventScoringStrategy, DrawDraftStrategy, AuctionDraftStrategy
+  SnakeDraftStrategy, StagesScoringStrategy, StintLogic, EliminationOrderScoringStrategy, NoDraftStrategy, PickEmScoringStrategy, BlindDraftStrategy, ActiveRosterEventScoringStrategy, DrawDraftStrategy, AuctionDraftStrategy
 };
 
 });

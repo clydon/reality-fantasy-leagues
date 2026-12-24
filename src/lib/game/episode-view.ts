@@ -265,7 +265,8 @@ export function nightIn(game: GameRefIn, view: LeagueState, me: string, ep: Epis
   }
   const team = teamOf(view, me);
   const lost = team.filter((c) => exitNumber(view, c) === ep.number && isKnockedOut(view, c));
-  const still = team.filter((c) => c.status !== "eliminated" || (exitNumber(view, c) ?? 0) > ep.number).length;
+  const stints = StateLogic.StintLogic.at(view);
+  const still = team.filter((c) => !stints.gone(c, ep.number)).length;
   return { ...base, big: lost.length ? `Lost ${names(lost.map((c) => calledOf(c)))}` : "All safe", line: `${still} of ${team.length} still in after this episode` };
 }
 

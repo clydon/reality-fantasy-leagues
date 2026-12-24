@@ -114,12 +114,10 @@ export function rosterAtEpisode(state: LeagueState, playerId: string, epId: stri
   if (!ep) return [];
   const started = new Set(StateLogic.activeRosterLineupFor(state, ep.id, playerId));
   const moves = (state.midSeason.log ?? []).filter((m) => m.playerId === playerId);
+  const stints = StateLogic.StintLogic.at(state);
   return castawaysEverOwned(state, playerId).filter((c) => {
     if (started.has(c.id)) return true;
-    if (c.status === "eliminated") {
-      const exit = state.episodes.find((e) => e.id === c.exitEpisodeId);
-      if (!exit || exit.number < ep.number) return false;
-    }
+    if (stints.goneBefore(c, ep.number)) return false;
     const addedAfter = Math.max(0, ...moves.filter((m) => m.addedCastawayId === c.id).map((m) => m.episode ?? 0));
     if (ep.number <= addedAfter) return false;
     const drops = moves.filter((m) => m.droppedCastawayId === c.id && (m.episode ?? 0) >= addedAfter).map((m) => m.episode ?? 0);

@@ -282,7 +282,7 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   const through = Math.max(0, Math.min(opts.seen, StateLogic.SpoilerLogic.latestWithResults(state)));
   const from = through ? clampInt(opts.from, 1, through, 1) : 0;
   const to = through ? clampInt(opts.to, from, through, through) : 0;
-  const epNumber = new Map(state.episodes.map((e) => [e.id, e.number]));
+  const stints = StateLogic.StintLogic.at(state);
   const secret = secretEvents(format, opts.book);
   // A show with a secret role has groups only if its format has real ones, and never one named for a role: a
   // season's cast can carry the faction as its "tribe" (the Traitors' wiki table), which would tell everyone.
@@ -291,8 +291,8 @@ export function castStats(state: LeagueState, opts: { seen: number; book: StatsB
   const tribes = new Map(state.tribes.filter((t) => !secretGroup(t.name)).map((t) => [t.id, t]));
   const groupOf = (id: string | null | undefined) => (id ? (tribes.get(id)?.name ?? null) : null);
   const outOf = (c: Castaway) => {
-    const n = c.status === "eliminated" && c.exitEpisodeId ? (epNumber.get(c.exitEpisodeId) ?? null) : null;
-    return n !== null && n <= through ? n : null;
+    const exit = stints.exit(c, through);
+    return exit?.recorded ? exit.episode : null;
   };
 
   // What each castaway did, episode by episode, as far as you may know it.

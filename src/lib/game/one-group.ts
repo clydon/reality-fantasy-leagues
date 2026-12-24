@@ -59,8 +59,8 @@ export function groupsOverIn(state: LeagueState, over: GroupsOver[] | null | und
 export function onOneGroup(state: LeagueState, over: GroupsOver[] | null | undefined): LeagueState {
   const ended = groupsOverIn(state, over);
   if (!ended) return state;
-  const number = new Map(state.episodes.map((e) => [e.id, e.number]));
-  const here = state.castaways.filter((c) => c.status !== "eliminated" || (number.get(c.exitEpisodeId ?? "") ?? 0) >= ended.from);
+  const stints = StateLogic.StintLogic.at(state);
+  const here = state.castaways.filter((c) => !stints.goneBefore(c, ended.from));
   const now = here.map((c) => tribeAtEpisode(state, c, Infinity));
   if (!now.some(Boolean) || new Set(now).size === 1) return state;
   // The group its moves made: one somebody is on now that nobody was going into it.
