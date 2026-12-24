@@ -50,7 +50,7 @@ const check = (ok, words, more = "") => {
   const tools = (p) => {
     const settle = (ms = 700) => p.waitForTimeout(ms);
     const card = () => p.locator("[data-face-card]").last();
-    const sheets = () => p.locator('[role="dialog"][data-state="open"]').count();
+    const sheets = () => p.locator('[role="dialog"]:visible').count();
     let n = 0;
     const shot = async (name) => SHOTS && (await p.screenshot({ path: path.join(SHOTS, `${W}-${String(++n).padStart(2, "0")}-${name}.png`) }));
     const go = async (to, ready) => {
@@ -139,16 +139,24 @@ const check = (ok, words, more = "") => {
       await door(p, "table", { go: (t) => t.go(`/show/${S}/cast/table`, '[data-every-stat="table"]'), tap: () => p.locator('[data-every-stat="table"] tbody button, [data-every-stat="table"] [data-row] button, [data-every-stat="table"] button:has(img)') });
       await door(p, "episode", { go: ep(5), tap: () => p.locator('[data-record="5"] [data-everyone] [data-person]'), want: { night: 5 } });
       const page = (g) => (t) => t.go(`/show/${S}/game/${g}`, "[data-game-page]");
-      for (const [k, g] of Object.entries(G)) if (g) await door(p, `game-${k}`, { go: page(g), tap: () => p.locator("[data-game-page] [data-door-cast]") });
-      await door(p, "games-tab", { go: (t) => t.go(`/show/${S}/games`, "[data-tab=games], [data-game-card]"), tap: () => p.locator("main [data-door-cast]") });
-      await door(p, "a-player-in-a-game", {
+      for (const [k, g] of Object.entries(G)) if (g) await door(p, `game-${k}`, { go: page(g), tap: () => p.locator("[data-game-page] button:has(img):not([data-pick]):not([data-your-season])") });
+      for (const tab of ["Castaways"])
+        await door(p, `game-${tab.toLowerCase()}`, {
+          go: async (t) => {
+            await page(G.lineup)(t);
+            await p.locator("[data-game-page] [role=tab]", { hasText: tab }).first().click();
+            await t.settle(1500);
+          },
+          tap: () => p.locator("[data-game-page] button:has(img[alt]):visible, [data-game-page] [data-door-cast]:visible").filter({ hasNot: p.locator("[data-avatar]") }),
+        });
+      await door(p, "somebody's-season", {
         go: async (t) => {
-          await t.go(`/show/${S}/game/${G.lineup}`, "[data-game-page]");
-          await p.locator("[data-door-you]").first().click();
-          await p.locator("[data-sheet-player]").last().waitFor({ timeout: 15000 });
-          await t.settle();
+          await page(G.lineup)(t);
+          await p.locator("[data-game-page] button", { hasText: "Your season" }).first().click();
+          await p.locator('[role="dialog"]').last().waitFor({ timeout: 15000 });
+          await t.settle(1200);
         },
-        tap: () => p.locator("[data-sheet-player] [data-door-cast]"),
+        tap: () => p.locator('[role="dialog"] button:has(img)'),
       });
       await door(p, "previously", { go: (t) => t.go("/home?page=previously", "[data-previously]"), tap: () => p.locator("[data-po-still] [data-door-cast]") });
 
@@ -188,7 +196,11 @@ const check = (ok, words, more = "") => {
       await p.locator('[data-every-stat="two"]').waitFor({ timeout: 30000 });
       await t.settle(1000);
       await t.shot("side-by-side");
-      check((await t.sheets()) === 0, "Compare, a face, and the two of them side by side");
+      check((await t.sheets()) === 0, "Compare, a face, and the two of them side by side, nothing over them", String(await t.sheets()));
+      await p.goBack();
+      await p.locator("[data-face-wall]").first().waitFor({ timeout: 30000 });
+      await t.settle(1200);
+      check(/\/cast$/.test(new URL(p.url()).pathname), "Back from them is Castaways", p.url());
       await t.go(`/show/${S}/cast`, "[data-face-wall]");
       await p.locator("[data-face-wall] button[data-cast]").first().click();
       await t.read();

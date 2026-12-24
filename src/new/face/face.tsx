@@ -4,6 +4,7 @@
 // for what the app's screens already keep (the season's stats, every stat, your games; a league's players and one player's games), so where they've
 // been read it's whole at once, and before that its head is up from the face that was tapped. tests/one-face.test.js keeps it the only one.
 import { useMemo, type ReactNode } from "react";
+import { sportOf } from "@/lib/sports";
 import { hurtWord } from "@/lib/sports/lineup-words";
 import type { TableRow } from "@/lib/stats/table";
 import { lockTime } from "../clock";
@@ -127,7 +128,7 @@ export function AthleteFace({ league, who, show, seasonId = null, line = null, .
       called: number ? `${short} #${number}` : short,
       photo: (row?.photo ?? who.photo ?? null)?.replace(/w=\d+&h=\d+/, "w=420&h=420") ?? null,
       colour: row?.tag?.colour ?? null,
-      sub: [role ? slotWord(role.toUpperCase()) : null, row?.tag?.name ?? who.team].filter(Boolean).join(", ") || null,
+      sub: [role ? (sportOf(league)?.position(role.toUpperCase())?.label ?? slotWord(role.toUpperCase())) : null, row?.tag?.name ?? who.team].filter(Boolean).join(", ") || null,
       standing,
       table: table.data ?? null,
       row,
@@ -137,7 +138,7 @@ export function AthleteFace({ league, who, show, seasonId = null, line = null, .
       from,
     });
     return line ? { ...made, about: [`${line}.`, ...made.about] } : made;
-  }, [line, waiting, played, name, who.role, who.number, who.last, who.photo, who.team, row, hurt, team, table.data, log.data, show, from]);
+  }, [league, line, waiting, played, name, who.role, who.number, who.last, who.photo, who.team, row, hurt, team, table.data, log.data, show, from]);
   // An episode of the season is one of their weeks (or their last few games) here.
   const shown = useMemo((): From | undefined => {
     if (!from?.night || !played) return from;

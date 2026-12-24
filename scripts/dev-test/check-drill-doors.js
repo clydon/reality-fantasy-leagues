@@ -274,7 +274,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       };
       const yourSheet = async () => {
         await gamePage();
-        await p.locator("[data-door-you]").first().click();
+        await p.locator('[data-door-you], [data-game-page] button:has-text("Your season")').first().click();
         await p.locator("[data-sheet-player]").last().waitFor({ timeout: 15000 });
         await wait(p, 900);
       };
@@ -327,7 +327,10 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
       await door("table-cell", {
         go: async () => {
           await gamePage();
-          await p.locator('[data-game-page] button:has-text("Everyone in this game")').first().click();
+          // (The older game page's own button: a league page has everyone on Castaways, so there it's skipped.)
+          const all = p.locator('[data-game-page] button:has-text("Everyone in this game")').first();
+          if (!(await all.count())) return;
+          await all.click();
           await p.locator("[data-game-table]").last().waitFor({ timeout: 15000 });
           await wait(p, 900);
         },
@@ -342,7 +345,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
           await p.goto(`${BASE}/show/${season}/game/${poolGame}`, { waitUntil: "domcontentloaded" });
           await p.locator("[data-game-page]").first().waitFor({ timeout: 45000 });
           await wait(p, 1200);
-          await p.locator("[data-door-you]").first().click();
+          await p.locator('[data-door-you], [data-game-page] button:has-text("Your season")').first().click();
           await p.locator("[data-sheet-player]").last().waitFor({ timeout: 15000 });
           await wait(p, 900);
         },
@@ -444,7 +447,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
     // The draft room (step 2b): every castaway on it opens the one castaway sheet, the room's action (or who has them) at its foot.
     if (SETS.includes("draft") && ["draft-taken", "draft-slot", "draft-board-cell", "draft-queue-row", "draft-blind-slot", "draft-done-cell"].some(wanted)) {
       const dfx = require("./draft-fixture");
-      const draftSheet = async () => p.locator("[data-draft-sheet-body]").last().waitFor({ timeout: 20000 });
+      const draftSheet = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
       const footSays = (text) => async () => {
         const t = ((await p.locator("[data-draft-sheet-foot]").last().innerText().catch(() => "")) || "").replace(/\s+/g, " ").trim();
         return t.includes(text) ? null : `the foot says "${t}", not "${text}"`;
@@ -530,7 +533,7 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
     const WAIVERS = { open: ["waiver-spot", "waiver-picker-face", "waiver-picker-pick"], processed: ["waiver-move-face", "waiver-move-person"], idle: ["waiver-last-face"] };
     if (SETS.includes("waivers") && Object.values(WAIVERS).flat().some(wanted)) {
       const wfx = require("./waivers-fixture");
-      const wvSheet = async () => p.locator("[data-wv-sheet]").last().waitFor({ timeout: 20000 });
+      const wvSheet = async () => p.locator("[data-face-card]").last().waitFor({ timeout: 20000 });
       try {
         for (const [phase, ids] of Object.entries(WAIVERS)) {
           if (!ids.some(wanted)) continue;
@@ -539,17 +542,17 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
           await as("zt_wplayer");
           const page = async () => {
             await p.goto(`${BASE}/show/${season}/waivers`, { waitUntil: "domcontentloaded" });
-            await p.locator("[data-wv-week], [data-wv-plate]").first().waitFor({ timeout: 45000 });
+            await p.locator("[data-wv-week], [data-wv-plate], [data-wv-head]").first().waitFor({ state: "attached", timeout: 45000 });
             await wait(p, 1500);
           };
           const picker = async () => {
             await page();
-            await p.locator("[data-wv-spot] [data-swap]").first().click();
+            await p.locator("[data-wv-all]").first().click();
             await p.locator("[data-wv-picker]").waitFor({ timeout: 15000 });
             await wait(p, 900);
           };
           if (phase === "open") {
-            await door("waiver-spot", { go: page, door: async () => p.locator("[data-wv-spot] [data-door-cast]").first(), opened: wvSheet, still: "[data-wv-spot]", skip: "no spot to fill" });
+            await door("waiver-spot", { go: page, door: async () => p.locator("li:has([data-wv-bring]) [data-door-cast]").first(), opened: wvSheet, still: "[data-wv-bring]", skip: "no spot to fill" });
             await door("waiver-picker-face", {
               go: picker,
               door: async () => p.locator("[data-wv-picker] [data-door-cast]").first(),

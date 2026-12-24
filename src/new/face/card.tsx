@@ -611,7 +611,7 @@ function Foot({ c }: { c: Choose }) {
 }
 
 /** Who's this? On a face that a tap chooses: always its top right corner, never the choice itself. A finger's 44 px, drawn at 24; on a
- *  small face it hangs off the corner, so it never covers who they are. */
+ *  small face it hangs to the right, so it covers neither who they are nor the face above: a thumb on the face still picks. */
 export function WhoMark({ name, onOpen, small = false }: { name: string; onOpen: () => void; small?: boolean }) {
   return (
     <button
@@ -622,7 +622,7 @@ export function WhoMark({ name, onOpen, small = false }: { name: string; onOpen:
         e.stopPropagation();
         onOpen();
       }}
-      className={`nd-press absolute ${small ? "-right-[18px] -top-[18px]" : "-right-1.5 -top-1.5"} z-[1] grid size-11 place-items-center focus-visible:outline-2 focus-visible:outline-ring`}
+      className={`nd-press absolute ${small ? "-right-7 -top-3 place-items-start pt-1" : "-right-1.5 -top-1.5 place-items-center"} z-[1] grid size-11 focus-visible:outline-2 focus-visible:outline-ring`}
     >
       <span className="grid size-6 place-items-center rounded-full bg-[rgba(8,10,16,.86)] text-white">
         <Info className="size-4" strokeWidth={2.5} aria-hidden />

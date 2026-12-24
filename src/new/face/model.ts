@@ -245,7 +245,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
   const home = c.bio?.hometown?.split(";")[0];
   const about = [
     [c.bio?.age, c.bio?.occupation, home].filter(Boolean).join(", ") || (c.bio?.line ?? "").replace(/\.$/, ""),
-    c.holds?.length ? c.holds[0].split(" · ")[0] : most ? `${shortly(most.label)}${numberOf(most, mine(most)!) === "1" ? "" : `: ${numberOf(most, mine(most)!)}`}${level === 1 ? ", the most of anyone" : level <= 3 && level > 1 ? ", tied for the most" : ""}` : "",
+    c.holds?.length ? c.holds[0].split(" · ")[0] : most ? `${shortly(most.label)}${numberOf(most, mine(most)!) === "1" && !/^(Nights|Votes|Times|Points|Days)/.test(most.label) ? "" : `: ${numberOf(most, mine(most)!)}`}${level === 1 ? ", the most of anyone" : level <= 3 && level > 1 ? ", tied for the most" : ""}` : "",
   ]
     .filter(Boolean)
     .map((x) => `${cap(x)}.`);
