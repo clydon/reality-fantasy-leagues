@@ -1,13 +1,11 @@
 "use client";
 
-import { called as firstOf } from "@/lib/game/cast-name.js";
 import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockTime } from "../clock";
 import { airedWords } from "./tonight/words";
 import { knownMark } from "../couch/where";
-import { ordinal } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { useNav } from "../nav";
 import { paths } from "../routes";
@@ -15,7 +13,6 @@ import type { ShowData } from "../screens/show-space";
 import { useNow } from "../ui/bars";
 import { bingoEpisode, openBingo } from "./bingo";
 import { isRequired } from "./moves";
-import { placeOf, yourLine } from "./night";
 import { paceReveal } from "./pace-plate";
 import { useOpenReveal } from "./reveal";
 import { showLabel } from "./react";
@@ -336,11 +333,9 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   const bingo = bingoEpisode(show);
   const groups: NightGroup[] = [];
   for (const g of play) {
-    const place = placeOf(g);
-    const stat = g.gameType === "pickem" ? { big: String(g.you?.week ?? 0), of: "in a row" } : place === "—" ? null : { big: place.replace(/^T(\d+)$/, (_, n) => `Tied ${ordinal(Number(n))}`), of: `of ${g.players}` };
     const mine = night.filter((x) => x.leagueId === g.leagueId);
     if (mine.length) {
-      mine.forEach((x, i) => groups.push(i ? x : { ...x, stat }));
+      groups.push(...mine);
       // Behind in a game played together, this week locked and a later lineup still open (E3, BACKLOG 448): its deadline under it, to the
       // game page (whose row asks before showing who's still in).
       if (g.ahead) {
@@ -357,7 +352,6 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
           due: false,
           locked: false,
           note: `Locks ${a.locksAt ? lockTime(Date.parse(a.locksAt)) : "when it airs"} · ${a.has ? "your lineup carries over" : "nothing set yet"}`,
-          stat: null,
           go: () => open.game(g.leagueId),
         });
       }
@@ -376,8 +370,9 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
       open: 0,
       due: false,
       locked: false,
-      note: isBingo ? (bingo === sit.n ? "Your card is ready" : "Your card") : team.length ? `${listOf(team.map((c) => c.name))} still in` : yourLine(g),
-      stat,
+      note: isBingo ? (bingo === sit.n ? "Your card is ready" : "Your card") : undefined,
+      // Still in is news only where somebody has gone: on a show nobody leaves, they always all are.
+      still: g.cast.some((c) => c.left),
       go: () => (isBingo && bingo != null ? open.bingo(bingo) : open.game(g.leagueId)),
     });
   }
@@ -391,7 +386,3 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   return { tone, by, tag: epName(show.words, sit.n, "tag"), title: "Before you watch", line: null, night: { groups, episode: sit.n, onAir: !!up?.live && up.number === sit.n, name: epName(show.words, sit.n) } };
 }
 
-const listOf = (xs: string[]) => {
-  const f = xs.map(firstOf).filter(Boolean);
-  return f.length < 3 ? f.join(" and ") : `${f.slice(0, -1).join(", ")} and ${f.at(-1)}`;
-};
