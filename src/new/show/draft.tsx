@@ -375,7 +375,8 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
         <b className={`type-caption block text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>
           <FitName px={14}>{nm.name(face.name)}</FitName>
         </b>
-        {sub && <small data-so-far={!taken && been != null ? been : undefined} className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
+        {/* Its place is kept with nothing in it: the ages and the points come in on a read of their own, and the faces mustn't move as they land. */}
+        <small data-so-far={!taken && been != null ? been : undefined} className="block truncate text-[12px] leading-tight text-muted-foreground">{sub || "\u00a0"}</small>
       </button>
       {!taken && onStar && (
         <button
