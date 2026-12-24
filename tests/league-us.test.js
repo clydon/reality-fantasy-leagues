@@ -192,7 +192,7 @@ test("how long a game lasts, from what it's on; its name on its line, its pictur
   assert.deepEqual(Object.fromEntries(Object.keys(named).map((n) => [n, iconOf(n)])), named);
   assert.deepEqual([whosIn(["Riley"]), whosIn(["Riley", "Mo"]), whosIn(["Riley", "Mo", "Sam", "Jo"])], ["Riley’s in", "Riley and Mo are in", "Riley, Mo and 2 more are in"]);
   assert.equal(moveLine({ text: "Set your episode 6 lineup (2 empty slots)", deadline: "2026-12-25T01:15:00Z" }, THURSDAY, TZ), "Set your lineup by 8:15 PM tonight");
-  assert.equal(moveLine({ text: "Your turn to draft", deadline: null }, THURSDAY, TZ), "Your turn to draft");
+  assert.equal(moveLine({ text: "Your turn to draft", deadline: null }, THURSDAY, TZ), "Make your draft pick");
 });
 
 test("Start a game offers only what the catalog has for that sport, as the catalog has it", () => {

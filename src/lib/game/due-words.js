@@ -11,7 +11,7 @@ function asDoing(text) {
 
 /** The move, as an action: "Set your episode 6 lineup (1 empty slot)" is "Set your lineup", "Answer 1 more (3 of 4 answered)" "Answer 1 more". */
 function dueTitle(text) {
-  return asDoing(String(text || "").replace(/ episode \d+/i, "").replace(/\s*\([^()]*\)$/, "").replace(/ · \+\d+$/, ""));
+  return asDoing(String(text || "").replace(/ episode \d+/i, "").replace(/\s*\([^()]*\)$/, ""));
 }
 
 /** What's missing, for the quiet line: "1 place empty", "3 of 4 answered", "100 bonus bets"; null when the move says it all. */
