@@ -84,27 +84,32 @@ const say = (ok, what) => (ok || bad++, console.log(`${ok ? "PASS" : "FAIL"}  ${
       // Add a show, and what each of these finds: a show with fifty seasons is one show to whoever's looking for it.
       const catalog = await page.request.get(`${AT}/api/catalog`);
       say(catalog.ok(), `the list of shows: ${((await catalog.body()).length / 1024).toFixed(0)} KB, ${(await catalog.json()).seasons.length} seasons`);
-      for (const [i, words] of arg("add", "").split("|").entries()) {
+      const typed = async (words) => {
         await page.goto(`${AT}/home`, { waitUntil: "domcontentloaded" });
         await settled();
         await page.locator("[data-add-show-poster]").first().click();
         await page.locator("[data-add-show] input").first().fill(words);
         await page.waitForTimeout(1500);
         await settled();
+      };
+      for (const [i, words] of arg("add", "").split("|").entries()) {
+        await typed(words);
         await page.screenshot({ path: path.join(SHOTS, `add-${i}.png`) });
         const rows = await page.locator("[data-hit]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-hit")} (${e.getAttribute("data-hit-kind")})`));
         console.log(`  "${words}" finds ${rows.length}: ${rows.join(" | ")}`);
         if (!rows.length) continue;
-        if (arg("draw", "")) {
-          console.log(`  drawn: ${await page.evaluate(`(${fs.readFileSync(arg("draw", ""), "utf8")})(${JSON.stringify(words)})`)}`);
-          await settled();
-          await page.screenshot({ path: path.join(SHOTS, `add-${i}-drawn.png`) });
-        }
         await page.locator("[data-hit]").first().click();
+        // Its other seasons are asked of the listings once it's open.
+        await page.locator("[data-where-season-pick]").first().waitFor({ timeout: 12000 }).catch(() => undefined);
         await settled();
         await page.screenshot({ path: path.join(SHOTS, `add-${i}-pick.png`) });
         const choices = await page.locator("[data-where-season-pick] option").allInnerTexts();
         console.log(`  its seasons: ${choices.length ? `${choices.length}, ${choices.slice(0, 3).join(" | ")} … ${choices.at(-1)}` : "no choice offered"}`);
+        if (!arg("draw", "")) continue;
+        await typed(words);
+        console.log(`  drawn: ${await page.evaluate(`(${fs.readFileSync(arg("draw", ""), "utf8")})(${JSON.stringify(words)})`)}`);
+        await settled();
+        await page.screenshot({ path: path.join(SHOTS, `add-${i}-drawn.png`) });
       }
     }
     const r = await page.request.put(`${AT}/api/me/follows/${season.id}`, { data: { following: true } });

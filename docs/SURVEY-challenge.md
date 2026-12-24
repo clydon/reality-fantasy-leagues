@@ -80,6 +80,7 @@ Every season from 5 on reads on Wikipedia and on the fan wiki, All Stars 5 too (
 
 - **The two wikis** say the same of what happened in all 18 seasons above, wherever both speak. They're kept by different people and surely read each other, so that's one check and not two.
 - **Wikipedia's cast table** dates every exit by episode: it meets the charts in 17 of the 18. Season 6 has three exits an episode off.
+- **Whose day it was is the guide's to say, not the chart's.** On most team seasons the chart marks only the few who came out of a day with something (the Tribunal, the day's leaders, the Life Saver's winner), and on 7, 8, 10, 14 and 18 nobody at all. The guides name the team, on both wikis.
 - **Readings made without them:** season 42 as the site has it (every elimination winner, 18 of the charts' 19 exits) and the tape of 40 (every elimination winner, every exit before the finale). The tapes of 39 and 41 differ in a handful each, not settled whose slip.
 - **The listings number an old season's episodes otherwise** (a clip show or a launch special first), so a wiki's episode is matched to the listing's by its title and its night.
 - **Photos:** the fan wiki has a portrait of everybody for nearly every season; the listings credit almost nobody.

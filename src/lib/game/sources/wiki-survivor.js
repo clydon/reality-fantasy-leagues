@@ -213,7 +213,7 @@ function read(tables, { episode, people, called = {}, checklist, episodeFields =
     const against = votes.filter((v) => !v.jury).reduce((n, v) => n + [...v.cast.values()].reduce((m, said) => m + said.filter((t) => namesIn(t, people, called).includes(name)).length, 0), 0);
     // There by a vote cast or received, or a word that's only said of somebody at it (the fire, the rocks). No cell of theirs: they weren't.
     // "Immune", "None" and the like: not known.
-    const there = targets.length || against || cast.some((x) => /^(won|lost|saved)\b/i.test(x.said)) ? true : cast.length ? undefined : false;
+    const there = targets.length || against || votes.some((v) => v.jury && v.cast.has(name)) || cast.some((x) => /^(won|lost|saved)\b/i.test(x.said)) ? true : cast.length ? undefined : false;
     const left = outNames.includes(name);
     const mine = g.went.find((w) => namesIn(w.text, people, called).includes(name));
     const myVote = votes.find((v) => namesIn(v.out, people, called).includes(name));

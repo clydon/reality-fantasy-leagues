@@ -57,6 +57,8 @@ function nightsOf(t, listing) {
     // The listing's own reunion on the finale's night, which the data doesn't have.
     while (here.length > theirs.length && here.length > 1 && /reunion/i.test(here[here.length - 1].name || '')) here.pop().kind = 'reunion';
     theirs.forEach((x) => used.add(x.episode));
+    // And theirs, where the listing has none, or has had it taken out (a file made a second time): it's no part of the finale.
+    while (theirs.length > here.length && theirs.length > 1 && /reunion/i.test(theirs[theirs.length - 1].episode_label || '') && !/finale/i.test(theirs[theirs.length - 1].episode_label)) theirs.pop();
     if (here.length <= theirs.length) theirs.forEach((x, i) => here[Math.min(i, here.length - 1)].was.push(x.episode));
     else if (theirs.length === 1) {
       const councils = uniq(t.vote_history.filter((v) => v.episode === theirs[0].episode).map((v) => v.sog_id)).sort((a, b) => a - b);
