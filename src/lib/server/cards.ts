@@ -328,11 +328,16 @@ export function partsFor(screen: Screen): Set<Screen> {
   return new Set([screen, ...(READ_WITH[screen] ?? []).filter((s) => cardsFlag(SCREENS[s].flag) !== "off")]);
 }
 
-/** A game whose sheet Home's card says the move of (HomeList `sheetMove`): one that keeps answers, isn't over, and isn't at its own pace
- *  (a seat there answers the week after its own mark, and the others' marks move only their own person: read in full, as before), nor in
+/** A game whose sheet Home's card says the move of (HomeList `sheetMove`): one that keeps answers and has something left to ask, not in
  *  stages (gameQuestions walks a stage on another season at the asking account's mark there, answer-points.ts asItStands; the card's
- *  game is walked as no one, so its sheet could say another move: the review of the CPU pass, finding 4). */
-const sheetPart = (state: LeagueState) => keepsAnswers(state) && !StateLogic.gameOver(state) && !StateLogic.GhostLogic.ownPace(state) && !StateLogic.StageLogic.on(state);
+ *  game is walked as no one, so its sheet could say another move: the review of the CPU pass, finding 4). At its own pace a show's is said
+ *  too, over or not (it asks each seat about the week after its own mark until they've watched it, and nobody else's mark is in that: the
+ *  move is said at the seat's mark and served only there); a sport's isn't: a look at it moves its seats on as its games start, and reads
+ *  a week somebody's behind on live as held (season-games.ts listHere, heldWeek). */
+const sheetPart = (state: LeagueState) => {
+  const G = StateLogic.GhostLogic;
+  return keepsAnswers(state) && !StateLogic.StageLogic.on(state) && (G.ownPace(state) ? !G.kicksOff(state) : !StateLogic.gameOver(state));
+};
 
 /** Each screen's part in a card's list. */
 const PART_KEYS = ["hub", "sport", "games", "episodes"] as const;
