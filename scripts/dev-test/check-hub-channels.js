@@ -3,7 +3,8 @@
 // up at stage A3 (alex: two moves due, one of theirs behind; casey only watches).
 //   BASE=http://localhost:3035 node scripts/dev-test/check-hub-channels.js [--only=<words of a part>] [--shots=<dir>]
 //
-//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after
+//   kept          opened again, the page is there from what the phone kept before the server has said a word, and nothing on it moves after; where the server
+//                 never answers it stays, and says when it's from
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
 //   door          the button under every show's name, on seven phones and with the text at twice its size: its words, 38 tall and 44 or more to a thumb, 14 px under
 //                 the name (10 on a short phone), clear of the words, there with the name from the first paint and never moved; it opens the show, a swipe
@@ -110,6 +111,13 @@ const PARTS = {
       await page.waitForTimeout(5500);
       const after = await places();
       check(Object.keys(before).length > 3 && JSON.stringify(before) === JSON.stringify(after), "and nothing in the first view moves, or says another thing, when the server answers", { before, after });
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await page.route(/\/api\//, (r) => r.abort("failed").catch(() => {}));
+      await page.goto(`${BASE}/home`, { waitUntil: "load" });
+      const words = await page.locator("[data-toast]").first().innerText({ timeout: 8000 }).catch(() => "nothing");
+      // Its tries are over by then (one, two and four seconds apart).
+      await page.waitForTimeout(9000);
+      check(/Couldn.t update\. This is from/.test(words) && (await page.locator("[data-channels]").count()) === 1 && !/Couldn.t load your couch/.test(await page.evaluate(() => document.body.innerText)), "no answer at all: the page stays, and says when it's from", words);
     } finally {
       await close();
     }
@@ -451,8 +459,9 @@ const PARTS = {
       check((await on()) === row[row.indexOf(was) - 1], "and it still turns", await on());
       await page.emulateMedia({ reducedMotion: "no-preference" });
 
-      // Once a phone, the next one leans in.
+      // Once a phone, the next one leans in: for somebody new too, who's never had the tour.
       await page.context().clearCookies({ name: "gys_tour" });
+      await q("UPDATE user_settings SET tour_seen_at = NULL WHERE user_id = $1", [WORLD.users.alex]);
       await page.evaluate(() => localStorage.removeItem("gys.hub-lean"));
       const leans = async () => {
         await home(page);
@@ -472,6 +481,7 @@ const PARTS = {
       const once = await leans();
       check(once < -30 && once > -60, "the first time, the next show leans in and goes back", once);
       const twice = await leans();
+      await q("UPDATE user_settings SET tour_seen_at = now() WHERE user_id = $1", [WORLD.users.alex]);
       check(twice === 0, "once", twice);
     } finally {
       await close();
