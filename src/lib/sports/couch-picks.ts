@@ -63,8 +63,9 @@ export interface CouchTable {
   /** How the league's played: by the week, or by the night. */
   unit: "week" | "night";
   cols: Col[];
-  /** The season's rounds somebody here has a pick in, oldest first: weeks (a daily league's Monday to Sundays), for who won each and a graph. */
-  rounds: Round[];
+  /** The season's rounds somebody here has a pick in, oldest first: weeks (a daily league's Monday to Sundays), for who won each and a graph. `open`: a game
+   *  of it isn't over yet, so nobody's won it. */
+  rounds: (Round & { open?: true })[];
   /** Everybody with a pick here this season, by the first column, then the next. */
   people: TablePerson[];
   /** The round with games still to start: how many it has to pick, how many of those the reader hasn't, and when the next one starts. `sheet`: the game
@@ -73,6 +74,12 @@ export interface CouchTable {
   /** The couch's games over one turn, a week or a game, that are who wins, counted, and nothing more: what they ask is in the numbers above, so they're not
    *  said again as games of their own. */
   justPicks: string[];
+}
+
+/** How often somebody's right, by what they picked: the team that was favored, the one that wasn't, and any game their own team was in. */
+export type SplitKey = "favorite" | "underdog" | "own";
+export interface CouchSeason {
+  people: { id: string; name: string; you?: true; splits: Record<SplitKey, { right: number; of: number }> }[];
 }
 
 export type RoundGameState = "to come" | "on" | "final" | "held" | "off";
@@ -137,7 +144,7 @@ export interface RawGame {
   final: boolean;
   called: string | null;
   sides: RawSide[];
-  /** The closing line in the book's words ("TB -6.5"), where the round's opened. */
+  /** The closing line in the book's words ("TB -6.5"), where the round's opened, or the season. */
   line?: string | null;
 }
 export interface RawPicks {
@@ -162,6 +169,8 @@ export interface RawPicks {
   /** The couch's games that are the picks themselves, the reader's and those they could join: whether they're in each, whether it's over one turn, and its
    *  games still to start in the next nine days. */
   plain?: { id: string; season: string; mine: boolean; once: boolean; games: string[] }[];
+  /** The season opened: each person's own team in the league, by who they are. */
+  own?: Record<string, string[] | null>;
 }
 export interface Ctx {
   league: string;
@@ -331,7 +340,9 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
   // (A week a friend alone has picked ahead in isn't among them: that's nobody's news yet.)
   const mine = new Set(theirs.get(c.me)?.map((x) => x.g.id));
   const seen = [...picked.values()].filter((g) => g.week && (g.begun || mine.has(g.id))).map((g) => g.week!);
-  const rounds = [...new Map(seen.map((r) => [r.key, r])).values()].sort((a, b) => a.key.localeCompare(b.key));
+  // (A held game's over by the clock alone, here as everywhere.)
+  const open = new Set([...told.values()].filter((g) => !off(g) && !isOver({ at: g.at, state: g.state ?? "pre", final: g.final }, g.held, c.now)).map((g) => g.week?.key));
+  const rounds = [...new Map(seen.map((r) => [r.key, r])).values()].sort((a, b) => a.key.localeCompare(b.key)).map((r) => (open.has(r.key) ? { ...r, open: true as const } : r));
   const nth = new Map(rounds.map((r, i) => [r.key, i]));
   const due = dueOf(raw, told, c, k);
 
@@ -371,6 +382,29 @@ function dueOf(raw: RawPicks, told: Map<string, Told>, c: Ctx, k: ReturnType<typ
   return round && open.length ? { round, all, open, next: open[0].at! } : null;
 }
 
+// ---------- the season, opened ----------
+
+/** How often each of us is right, by what we picked: only games decided, as far as the reader may be told, and a tie in none of it. */
+export function seasonOf(raw: RawPicks, c: Ctx): CouchSeason {
+  const k = clock(c);
+  const told = tell(raw, c, k);
+  const from = seasonFrom(c);
+  const none = () => ({ right: 0, of: 0 });
+  const by = new Map(raw.people.map((p) => [p.id, { favorite: none(), underdog: none(), own: none() } as Record<SplitKey, { right: number; of: number }>]));
+  for (const p of raw.picks) {
+    const [g, s] = [told.get(p.game), by.get(p.who)];
+    if (!g?.at || !s || !p.side || p.side === "draw" || g.held || !g.won || g.won === "tie" || (from && eastDay(Date.parse(g.at)) < from)) continue;
+    const add = (key: SplitKey) => {
+      s[key].of++;
+      if (p.side === g.won) s[key].right++;
+    };
+    const fav = favOf(g);
+    if (fav) add(fav.team === p.side ? "favorite" : "underdog");
+    if (raw.own?.[p.who]?.some((t) => g.sides.some((x) => x.id === t))) add("own");
+  }
+  return { people: raw.people.filter((p) => raw.picks.some((x) => x.who === p.id)).map((p) => ({ id: p.id, name: p.name, ...(p.id === c.me ? { you: true as const } : {}), splits: by.get(p.id)! })) };
+}
+
 // ---------- one round, opened ----------
 
 /** The favorite and by how many, from the closing line in the app's words (matchup.ts lineWords: "TB by 6.5", "WSH favored", "Even"). */
@@ -380,7 +414,8 @@ function favOf(g: RawGame): RoundGame["fav"] {
   return side ? { team: side.id, by: m![2] ? Number(m![2]) : null } : null;
 }
 const gameOf = (g: Told): RoundGame => {
-  const [away, home] = [...g.sides].sort((a, b) => Number(a.home === true) - Number(b.home === true));
+  // (Kept with nobody said to be at home, before the scoreboard has it: a season lists the home side first.)
+  const [away, home] = g.sides.some((s) => s.home != null) ? [...g.sides].sort((a, b) => Number(a.home === true) - Number(b.home === true)) : [...g.sides].reverse();
   const known = !!g.won && away.score != null && home.score != null;
   return {
     id: g.id,

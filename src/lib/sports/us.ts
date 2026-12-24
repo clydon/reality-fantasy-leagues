@@ -128,6 +128,34 @@ export function saidTable(t: CouchTable): SaidTable {
     held: t.people.some((p) => p.cols.some((c, i) => !!t.cols[i].rounds && c.held > 0)),
   };
 }
+// The season's page (docs/design-round/league-games-spec.md, 3): who's ahead, week by week.
+
+/** By the season alone: the most right, then the fewest wrong. */
+export const seasonOrder = (t: CouchTable): TablePerson[] => {
+  const s = (p: TablePerson) => p.cols.at(-1) ?? { right: 0, of: 0 };
+  return [...t.people].filter((p) => s(p).of > 0 || (p.cols.at(-1)?.picked ?? 0) > 0).sort((a, b) => s(b).right - s(a).right || s(a).of - s(a).right - (s(b).of - s(b).right) || a.name.localeCompare(b.name));
+};
+/** Everybody's right picks added up, over the rounds with something decided; the best few and me, so the lines can be told apart. */
+export function raceOf(t: CouchTable, most: number): { rounds: CouchTable["rounds"]; lines: { id: string; name: string; you?: boolean; at: number[]; from: number }[] } {
+  const at = t.rounds.map((_, i) => i).filter((i) => t.people.some((p) => p.rounds[i].of > 0));
+  const order = seasonOrder(t).filter((p) => at.some((i) => p.rounds[i].of > 0));
+  const top = order.slice(0, most);
+  const few = top.some((p) => p.you) ? top : [...order.slice(0, most - 1), ...order.filter((p) => p.you)];
+  return {
+    rounds: at.map((i) => t.rounds[i]),
+    lines: few.map((p) => {
+      let n = 0;
+      return { id: p.id, name: p.name, you: p.you, at: at.map((i) => (n += p.rounds[i].right)), from: Math.max(0, at.findIndex((i) => p.rounds[i].picked > 0) - 1) };
+    }),
+  };
+}
+/** Who got the most right in each round that's over, everybody who's level; nobody where nobody got any, or where some of it's held from me. */
+export const wonEach = (t: CouchTable) =>
+  t.rounds.flatMap((r, i) => {
+    if (r.open || !t.people.some((p) => p.rounds[i].of > 0 || p.rounds[i].held > 0)) return [];
+    const best = t.people.some((p) => p.rounds[i].held) ? 0 : Math.max(...t.people.map((p) => p.rounds[i].right));
+    return [{ key: r.key, label: r.label, short: r.short, who: best ? t.people.filter((p) => p.rounds[i].right === best).map((p) => ({ id: p.id, name: p.you ? "You" : p.name })) : [] }];
+  });
 /** The way to a column's own games: "Last week's games". */
 export const gamesWords = (label: string) => `${label}’s games`;
 

@@ -22,6 +22,7 @@ import { ShowAllSheet } from "../sports/shield";
 import { useOurGames, type OurLine } from "../sports/us/our-games";
 import { PAIR_KEYS, PairPage } from "../sports/us/pair";
 import { usePicksDoor } from "../sports/us/picks-door";
+import { SeasonPage } from "../sports/us/season";
 import { StartHere, type StartAt } from "../sports/us/start-here";
 import { WEEK_KEYS, WeekPage } from "../sports/us/week";
 import { Avatar } from "../ui/bars";
@@ -68,6 +69,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
   const past = usePushedPage("picks", PICKS_KEYS);
   const pair = usePushedPage("pair", PAIR_KEYS);
   const sheet = usePushedPage("week", WEEK_KEYS);
+  const season = usePushedPage("season");
   /** You and somebody, in a round of theirs; `from`: the page it's opened from, for its way back. */
   const toPair = (who: string, round: string | null, from?: string) => pair.showWith({ who, ...(round ? { round } : {}), ...(from ? { from } : {}) });
 
@@ -119,7 +121,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
       ) : q.isLoading ? (
         <TableWaits />
       ) : t ? (
-        <Doing t={t} league={league} couch={couch} meId={me?.id ?? ""} plays={plays} off={off} before={before} onPerson={toPair} onWeek={(round) => sheet.showWith({ round })} onSeason={() => past.show()} />
+        <Doing t={t} league={league} couch={couch} meId={me?.id ?? ""} plays={plays} off={off} before={before} onPerson={toPair} onWeek={(round) => sheet.showWith({ round })} onSeason={season.show} />
       ) : (
         <section className="pt-8" data-doing-failed>
           <h2 className="type-section">How we’re doing</h2>
@@ -135,6 +137,7 @@ function Games({ league, name, lnow, couch }: { league: string; name: string; ln
       {!couch && <CouchLine />}
       <YourPicksPage league={league} lnow={lnow} open={past.open} onClose={past.close} />
       {couch && <WeekPage league={league} couchId={couch.id} lnow={lnow} open={sheet.open} onClose={sheet.close} onPerson={toPair} />}
+      {couch && <SeasonPage league={league} couchId={couch.id} t={t} open={season.open} onClose={season.close} onPerson={toPair} onWeek={(round, from) => sheet.showWith({ round, from })} onMine={(from) => past.showWith({ from })} />}
       {couch && <PairPage league={league} couchId={couch.id} t={t} open={pair.open} onClose={pair.close} />}
       {!off && <StartHere league={league} name={name} lnow={lnow} at={at} onAt={setAt} open={startOpen} onOpenChange={setStartOpen} onPicks={couch && t?.unit === "week" ? () => void toPicks() : null} />}
       {couch && <JoinGameSheet couchId={couch.id} game={toJoin} onOpenChange={(o) => !o && setToJoin(null)} />}

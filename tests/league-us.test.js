@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { duePlate, nothingDue, countOf, saidTable, onNow, dayWords, gamesWords, lengthOf, lineName, iconOf, whosIn, moveLine, leftList, ownDue, cameOf, pairOf, pairAside, rightIn, sheetUnder } = jiti("../src/lib/sports/us.ts");
+const { duePlate, nothingDue, countOf, saidTable, onNow, dayWords, gamesWords, lengthOf, lineName, iconOf, whosIn, moveLine, leftList, ownDue, cameOf, pairOf, pairAside, rightIn, sheetUnder, seasonOrder, raceOf, wonEach } = jiti("../src/lib/sports/us.ts");
 
 const TZ = "America/New_York";
 const THURSDAY = Date.parse("2026-12-24T17:00:00Z"); // noon
@@ -120,6 +120,36 @@ test("what came of a pick, a draw among them; what stands under somebody's numbe
   assert.deepEqual([cameOf(real("a", "final", "A"), "aA"), cameOf(real("a", "final", "A"), "aB"), cameOf(real("a", "final", "tie"), "aA"), cameOf(real("a", "final", "tie"), "draw"), cameOf(real("a", "final", "A"), "draw"), cameOf(real("a", "on"), "aA")], ["right", "wrong", "tie", "right", "wrong", "waiting"]);
   const none = n(0, 0);
   assert.deepEqual([sheetUnder(n(9, 15), true), sheetUnder({ ...none, held: 3, picked: 3 }, true), sheetUnder({ ...none, picked: 10 }, true), sheetUnder(none, true), sheetUnder(none, false)], ["of 15", "hidden", "picked", "not yet", undefined], "a nought reads as a bad week, so nothing's said");
+});
+
+/** A season as the read says it: each person's right and of by week, the last of them still going. */
+const seasonIs = (people) => {
+  const weeks = [12, 13, 14, 15].map((w) => ({ key: `w${w}`, label: `Week ${w}`, said: `Week ${w}`, short: String(w), ...(w === 15 ? { open: true } : {}) }));
+  const line = ([id, ...each], i) => {
+    const rounds = each.map((x) => (x === null ? n(0, 0) : typeof x === "number" ? { ...n(0, 0), held: x, picked: x } : n(x[0], x[1])));
+    return { id, name: id, ...(i === 0 ? { you: true } : {}), rounds, cols: [rounds.reduce((t, r) => ({ ...t, right: t.right + r.right, of: t.of + r.of, held: t.held + r.held, picked: t.picked + r.picked }), n(0, 0))], left: null };
+  };
+  return { unit: "week", cols: [{ key: "season", label: "Season", rounds: null }], rounds: weeks, people: people.map(line), due: null, justPicks: [] };
+};
+
+test("the season: whoever's ahead first, each line from where they started, and only so many of them, mine always", () => {
+  const t = seasonIs([["me", [0, 2], [4, 7], [0, 4], [1, 2]], ["Riley", null, null, [9, 15], [1, 1]], ["Mo", null, [4, 5], [1, 3], null], ["Sam", [2, 2], [5, 9], [1, 3], null], ["Casey", null, null, null, null]]);
+  assert.deepEqual(seasonOrder(t).map((p) => p.id), ["Riley", "Sam", "Mo", "me"], "five right of eight before five of fifteen; nobody who never picked");
+  const r = raceOf(t, 3);
+  assert.deepEqual(r.lines.map((l) => [l.id, l.at, l.from]), [["Riley", [0, 0, 9, 10], 1], ["Sam", [2, 7, 8, 8], 0], ["me", [0, 4, 4, 5], 0]]);
+  assert.deepEqual(wonEach(t).map((x) => [x.short, x.who.map((p) => p.name)]), [["12", ["Sam"]], ["13", ["Sam"]], ["14", ["Riley"]]], "nobody's won a week that's still going");
+});
+
+test("the season with a week held: in nobody's line, and nobody won it, as far as I may be told", () => {
+  const t = seasonIs([["me", [1, 2], [2, 3], 4, null], ["Riley", [2, 2], [2, 4], [3, 3], null]]);
+  assert.deepEqual(wonEach(t).map((x) => [x.short, x.who.map((p) => p.name)]), [["12", ["Riley"]], ["13", ["You", "Riley"]], ["14", []]]);
+  assert.deepEqual(raceOf(seasonIs([["me", 3, 4, null, null]]), 5).lines, [], "nothing to draw yet");
+});
+
+test("who's clearly ahead: five each at least, and five in a hundred", () => {
+  const { aheadOf } = jiti("../src/lib/game/clearly-ahead.ts");
+  const c = (right, of) => ({ right, of });
+  assert.deepEqual([aheadOf([c(9, 15), c(9, 22)]), aheadOf([c(3, 4), c(9, 22)]), aheadOf([c(12, 22), c(10, 18)]), aheadOf([c(9, 15), null]), aheadOf([c(9, 15)])], [0, null, null, null, null]);
 });
 
 test("what's on: now, then a day at a time, then this week's, then the season's; what's over isn't on", () => {

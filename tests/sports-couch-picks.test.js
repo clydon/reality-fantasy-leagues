@@ -10,7 +10,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
-const { tableOf, roundOf } = jiti("../src/lib/sports/couch-picks.ts");
+const { tableOf, roundOf, seasonOf } = jiti("../src/lib/sports/couch-picks.ts");
 
 const NFL = "football/nfl";
 const WEEKS = [
@@ -40,8 +40,8 @@ const holding = { ...open, ...switches(true) };
 const pick = (who, id, side) => ({ who, game: id, side: side && `${id}${side}` });
 const couch = (o) => ({ people: [{ id: "me", name: "Alex" }, { id: "riley", name: "Riley" }], picks: [], games: [], slate: null, reader: open, ...o });
 const ctx = (now, n, o = {}) => ({ league: NFL, now: at(now), me: "me", lnow: football(n), windowFrom: window(n), ...o });
-/** Everything there is to be asked: the table, and each week opened. */
-const everything = (raw, c) => ({ table: tableOf(raw, c), weeks: WEEKS.map((w) => roundOf(raw, c, w.from)) });
+/** Everything there is to be asked: the table, each week opened, and the season. */
+const everything = (raw, c) => ({ table: tableOf(raw, c), weeks: WEEKS.map((w) => roundOf(raw, c, w.from)), season: seasonOf(raw, c) });
 const of = (t, id) => t.people.find((p) => p.id === id);
 const said = ({ right, of: n, ties, held }) => ({ right, of: n, ties, held });
 
@@ -82,6 +82,7 @@ test("this week leads from its first final, column and order; until then last we
   const after = tableOf(couch({ games: over, picks }), ctx("2026-12-25T05:00:00Z", 2));
   assert.deepEqual(after.cols.map((c) => [c.key, c.rounds]), [["now", ["2026-12-23"]], ["last", ["2026-12-16"]], ["season", null]]);
   assert.deepEqual(after.people.map((p) => p.id), ["me", "riley"], "the order goes by it");
+  assert.deepEqual(after.rounds.map((r) => [r.label, !!r.open]), [["Week 15", false], ["Week 16", true]], "and nobody's won a week with a game to come");
 });
 
 test("what's due: how many the week has left, how many are yours to pick, and how many a friend who's begun has left", () => {
@@ -205,6 +206,17 @@ test("one of ours is the week's it ended in: a season's game nowhere while it's 
   assert.deepEqual(listed(WEEK15.map((x) => (x.id === "c" ? game("c", x.at) : x)), "2026-12-21T12:00:00Z", 1), ["in it"]);
 });
 
+test("how often we're right: the favorite, the underdog, our own team's games; what's decided and nothing else", () => {
+  const lined = (id, score, line) => game(id, "2026-12-20T18:00:00Z", score, { line });
+  const games = [lined("a", [31, 21], "aA -3"), lined("b", [17, 25], "bA -3"), lined("tie", [13, 13], "tieA -1"), lined("even", [20, 10], "EVEN"), lined("bare", [20, 10], null), lined("later", null, "laterA -7")];
+  const picks = [...["a", "b", "tie", "even", "bare", "later"].map((g) => pick("me", g, "A")), pick("riley", "a", "B"), pick("riley", "b", "B"), pick("riley", "even", null)];
+  const s = seasonOf(couch({ games, picks, own: { me: ["aA", "tieB"], riley: ["bA"] }, people: [{ id: "me", name: "Alex" }, { id: "riley", name: "Riley" }, { id: "mo", name: "Mo" }] }), ctx(THURSDAY, 2));
+  assert.deepEqual(s.people, [
+    { id: "me", name: "Alex", you: true, splits: { favorite: { right: 1, of: 2 }, underdog: { right: 0, of: 0 }, own: { right: 1, of: 1 } } },
+    { id: "riley", name: "Riley", splits: { favorite: { right: 0, of: 0 }, underdog: { right: 1, of: 2 }, own: { right: 1, of: 1 } } },
+  ]);
+});
+
 test("a league by the night: last night, this week, the season, and its weeks for the graph", () => {
   const lnow = { ...football(2), weeks: [], days: ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-25"], from: "2026-12-21", to: "2026-12-27", regular: { from: "2026-10-20", to: "2027-04-11", weeks: 25 } };
   const games = [game("p", "2026-12-15T00:00:00Z", [100, 90]), game("q", "2026-12-22T00:00:00Z", [100, 90]), game("r", "2026-12-24T00:30:00Z", [90, 100]), game("s", "2026-12-25T17:00:00Z"), game("t", "2026-12-25T19:30:00Z")];
@@ -236,7 +248,7 @@ const provider = (() => {
 
 test("what never leaves the database (a made-up couch, rolled back)", { skip: !LOCAL && "needs the local database" }, async (t) => {
   const { Pool } = require("pg");
-  const { couchTable, couchRound } = jiti("../src/lib/server/sports/couch-picks.ts");
+  const { couchTable, couchRound, couchSeason } = jiti("../src/lib/server/sports/couch-picks.ts");
   const pool = new Pool({ connectionString: DB, max: 1 });
   let c;
   try {
@@ -403,7 +415,7 @@ test("what never leaves the database (a made-up couch, rolled back)", { skip: !L
       trying(async () => {
         const [now, league] = [at("2026-12-21T15:00:00Z"), LEAGUE];
         const on = { ...o, now, tag: "zt-cp-hold" };
-        const everythingFor = async () => JSON.stringify([await couchTable("zt_cp_me", couchId, league, on), await couchRound("zt_cp_me", couchId, league, "2026-12-16", on)]);
+        const everythingFor = async () => JSON.stringify([await couchTable("zt_cp_me", couchId, league, on), await couchRound("zt_cp_me", couchId, league, "2026-12-16", on), await couchSeason("zt_cp_me", couchId, league, on)]);
         const flip = (won) => c.query("UPDATE sports_events SET teams = (SELECT jsonb_agg(CASE WHEN t->>'home' = 'true' THEN t || jsonb_build_object('score', 20, 'winner', NOT $2) ELSE t || jsonb_build_object('score', CASE WHEN $2 THEN 30 ELSE 10 END, 'winner', $2) END) FROM jsonb_array_elements(teams) t) WHERE league = $1 AND event_id = 'zt-a'", [league, won]);
         const same = async (why) => {
           await flip(true);
@@ -431,6 +443,19 @@ test("what never leaves the database (a made-up couch, rolled back)", { skip: !L
         await c.query("DELETE FROM show_follows WHERE user_id = 'zt_cp_me'");
         await c.query("INSERT INTO sports_places (user_id, game_id, league, place, updated_at) VALUES ('zt_cp_me', 'zt-a', $1, $2, $3)", [league, JSON.stringify({ wall: now, moment: now, words: null, mode: "synced", running: true }), new Date(now)]);
         await same("behind live on their own clock");
+      }));
+    await t.test("the season: a favorite by its line, and whose team is whose; nobody's who isn't on the couch", () =>
+      trying(async () => {
+        await c.query("UPDATE sports_events SET odds = $2 WHERE league = $1 AND event_id = 'zt-a'", [LEAGUE, JSON.stringify({ details: "aA -3.5" })]);
+        await c.query("INSERT INTO user_settings (user_id, hide_sports_scores) VALUES ('zt_cp_me', false)");
+        const follow = (who, id, mine) => c.query("INSERT INTO team_follows (user_id, league, team_id, name, short, my_team) VALUES ($1, $2, $3, $3, $3, $4)", [`zt_cp_${who}`, LEAGUE, id, mine]);
+        await follow("me", "aA", false);
+        await follow("riley", "aB", false);
+        await follow("riley", "bA", true);
+        const s = await couchSeason("zt_cp_me", couchId, LEAGUE, o);
+        const splits = (who) => ((x) => Object.values(x.splits).map((n) => `${n.right} of ${n.of}`))(s.people.find((p) => p.id === `zt_cp_${who}`));
+        assert.deepEqual([splits("me"), splits("riley")], [["1 of 1", "0 of 0", "1 of 1"], ["1 of 1", "0 of 0", "1 of 1"]], "the only team I follow is mine; of two, the one she's said is hers");
+        assert.equal(await couchSeason("zt_cp_out", couchId, LEAGUE, o), null);
       }));
     await t.test("our other games, each in the week it ended in, and the arrows that reach them", () =>
       trying(async () => {

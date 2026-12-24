@@ -3204,7 +3204,16 @@ export function useCouchRound(couchId: string | null, league: string, round: str
     staleTime: 60_000,
   });
 }
-import type { CouchRound, CouchTable } from "@/lib/sports/couch-picks";
+/** How often each of us is right, by what we picked: asked as the season's page opens. */
+export function useCouchSeason(couchId: string | null, league: string, enabled = true) {
+  return useQuery({
+    queryKey: [...COUCH_PICKS, couchId, league, "season"],
+    queryFn: () => get<CouchSeason>(`/api/sports/couch/picks?couch=${couchId}&league=${encodeURIComponent(league)}&season=1`),
+    enabled: enabled && !!couchId,
+    staleTime: 60_000,
+  });
+}
+import type { CouchRound, CouchSeason, CouchTable } from "@/lib/sports/couch-picks";
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
 export type { CouchAsk } from "@/lib/server/sports/asks";

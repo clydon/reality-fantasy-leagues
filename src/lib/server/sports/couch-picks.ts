@@ -1,5 +1,5 @@
 import { pool } from "../db";
-import { roundOf, tableOf, type CouchRound, type CouchTable, type RawPicks } from "@/lib/sports/couch-picks";
+import { roundOf, seasonOf, tableOf, type CouchRound, type CouchSeason, type CouchTable, type RawPicks } from "@/lib/sports/couch-picks";
 import { eastDay } from "@/lib/sports/hold";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { holdWindows } from "./held";
@@ -13,6 +13,7 @@ import type { SportsProvider } from "./types";
 //
 //   GET /api/sports/couch/picks?couch=&league=            the table
 //   GET /api/sports/couch/picks?couch=&league=&round=     one round, by its first day ("2026-12-16"; a daily league's own night)
+//   GET /api/sports/couch/picks?couch=&league=&season=1   how often each of us is right, by what we picked
 //
 // ONE TRIP to the database, whatever's asked: the couch's picks this season, the games they're on, the week's games as the league's slate has
 // them, and the reader's own switches, all in one answer. The league's calendar and hold window (leagueNow, holdWindows: the sports cache's,
@@ -33,34 +34,38 @@ export interface PicksOpts {
   tag?: string;
 }
 
+// What a game of the couch's asks, said once for this read and for the picks themselves (week-picks.ts): `l`, a game's row with its settings opened
+// (SETTINGS_ROW) and its questions as `asks` (ASKS, of `x`, the row before it had them); `q`, one of those.
+
+/** A game's settings opened, once: they carry the show's whole rulebook, 27 KB a game, and each look inside opens them again. */
+export const SETTINGS_ROW = `jsonb_to_record(l.settings) AS t("showId" text, "wikiSeason" text, "startEpisode" int, "endEpisode" int, "allowLateJoiners" text, "joinMode" text, "archivedAt" text,
+         "leagueTypeId" text, "gamePart" jsonb, game jsonb, questions jsonb, make jsonb)`;
+export const ASKS = `COALESCE(x.game->'ask', x.questions, '[]'::jsonb)`;
 /** A question (`q`, jsonb) that asks who wins a whole game and nothing else: not a total, a player's yards, or a bet on it. */
-const WHO_WINS = `(q->>'answer' = 'side' AND q->'settle'->>'by' = 'final' AND q->'settle'->>'take' = 'winner' AND NOT COALESCE(q->'settle' ? 'of', false) AND NOT q ? 'wager')`;
+export const WHO_WINS = `(q->>'answer' = 'side' AND q->'settle'->>'by' = 'final' AND q->'settle'->>'take' = 'winner' AND NOT COALESCE(q->'settle' ? 'of', false) AND NOT q ? 'wager')`;
 /** A game's row below (`l`) that's about a part of a game, a half or a drive (finals.ts PART_SQL). */
-const A_PART = `(l."gamePart" IS NOT NULL OR COALESCE(l.game ? 'part', false))`;
+export const A_PART = `(l."gamePart" IS NOT NULL OR COALESCE(l.game ? 'part', false))`;
 /** One that's a moment of a watch along, never one of the couch's games (mine.ts NOT_A_CALL). */
-const A_CALL = `(COALESCE(l.asks->0->'settle'->>'take', '') = 'call' OR COALESCE(l.make->>'prompt', '') = 'true')`;
+export const A_CALL = `(COALESCE(l.asks->0->'settle'->>'take', '') = 'call' OR COALESCE(l.make->>'prompt', '') = 'true')`;
 
 /** One that's who wins, counted, and nothing more: no weights, nobody drawn against. What it asks is the week's picks themselves. */
-const JUST_PICKS = `(l."leagueTypeId" = 'questions' AND NOT ${A_PART} AND NOT ${A_CALL} AND jsonb_array_length(l.asks) > 0 AND COALESCE(l.game->'rank'->>'by', 'total') = 'total'
+export const JUST_PICKS = `(l."leagueTypeId" = 'questions' AND NOT ${A_PART} AND NOT ${A_CALL} AND jsonb_array_length(l.asks) > 0 AND COALESCE(l.game->'rank'->>'by', 'total') = 'total'
       AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(l.asks) q WHERE NOT ${WHO_WINS} OR COALESCE(q->>'confidence', 'false') = 'true'))`;
 
 /** Somebody (`m`) in a game (`l`) who lets the couch see they watch it (guard.ts: a show watched privately is never shared), or the reader. */
 const OPENLY = `(m.user_id = $3 OR NOT EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = m.user_id AND f.season_id = l.season_id AND f.private))`;
 
-// $1 the couch, $2 the league ("football/nfl"), $3 the reader, $4 now, $5 the round's first day, or null for the table.
+// $1 the couch, $2 the league ("football/nfl"), $3 the reader, $4 now, $5 the round's first day, or null for the table; $6 the season opened.
 const SQL = `
 WITH me AS MATERIALIZED (
   SELECT 1 FROM couch_members cm JOIN couches c ON c.id = cm.couch_id AND c.deleted_at IS NULL WHERE cm.couch_id = $1 AND cm.user_id = $3
 ), here AS MATERIALIZED (
-  -- What's asked of each game's settings, opened once: they carry the show's whole rulebook, 27 KB a game, and each look inside opens them again.
-  SELECT l.id, l.name, t.*
-    FROM leagues l CROSS JOIN LATERAL jsonb_to_record(l.settings) AS t("showId" text, "wikiSeason" text, "startEpisode" int, "endEpisode" int, "allowLateJoiners" text, "joinMode" text, "archivedAt" text,
-         "leagueTypeId" text, "gamePart" jsonb, game jsonb, questions jsonb, make jsonb)
+  SELECT l.id, l.name, t.* FROM leagues l CROSS JOIN LATERAL ${SETTINGS_ROW}
    WHERE EXISTS (SELECT 1 FROM me) AND l.couch_id = $1 AND l.deleted_at IS NULL
 ), l AS MATERIALIZED (
   -- This couch's games in this league (league-season.ts's join). Not one somebody made just for themselves (nobody new may join, and they're
   -- alone in it), theirs or the reader's: the couch's numbers are the same on every phone.
-  SELECT x.*, COALESCE(x.game->'ask', x.questions, '[]'::jsonb) AS asks, ss.id AS season_id, COALESCE(x."startEpisode", 1) AS first, x."endEpisode" AS last
+  SELECT x.*, ${ASKS} AS asks, ss.id AS season_id, COALESCE(x."startEpisode", 1) AS first, x."endEpisode" AS last
     FROM here x JOIN shows s ON s.slug = x."showId" AND s.kind = 'sport' AND split_part(s.sports_league, ':', 2) = $2
     JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = x."wikiSeason"
    WHERE NOT (x."allowLateJoiners" = 'false' AND (SELECT count(*) FROM league_memberships o WHERE o.league_id = x.id) < 2)
@@ -120,13 +125,17 @@ SELECT EXISTS (SELECT 1 FROM me) AS here,
   -- By person: [game, side, whether the question took a draw], since a season of twelve people is thousands of them.
   (SELECT json_object_agg(user_id, theirs) FROM (SELECT user_id, json_agg(json_build_array(event_id, side, draws)) AS theirs FROM picks GROUP BY 1) x) AS picks,
   -- A side's name, letters and place only for the round that's opened: a season's games are a line each.
-  (SELECT json_agg(json_build_object('id', event_id, 'at', at, 'state', state, 'final', final, 'called', called, 'line', CASE WHEN $5::date IS NOT NULL THEN line END,
+  (SELECT json_agg(json_build_object('id', event_id, 'at', at, 'state', state, 'final', final, 'called', called, 'line', CASE WHEN $5::date IS NOT NULL OR $6 THEN line END,
       'sides', (SELECT json_agg(CASE WHEN at BETWEEN $5::date - interval '1 day' AND $5::date + interval '9 days'
                   THEN json_build_object('id', t->>'id', 'score', t->'score', 'winner', t->'winner', 'name', t->>'name', 'abbreviation', t->>'abbreviation', 'home', t->'home')
+                  WHEN $6 THEN json_build_object('id', t->>'id', 'score', t->'score', 'winner', t->'winner', 'abbreviation', t->>'abbreviation')
                   ELSE json_build_object('id', t->>'id', 'score', t->'score', 'winner', t->'winner') END) FROM jsonb_array_elements(sides) t))) FROM games) AS games,
   CASE WHEN EXISTS (SELECT 1 FROM sports_slates x WHERE x.league = $2) THEN (SELECT COALESCE(json_agg(event_id), '[]') FROM slate) END AS slate,
   (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'name', name, 'type', type, 'who', COALESCE(who, '[]'), 'games', games, 'first', first, 'last', last) ORDER BY last, name) FROM near) AS ours,
   (SELECT json_agg(DISTINCT last) FROM other) AS lasts,
+  -- Whose team is whose: the one they've said is theirs, else the only one they follow here.
+  (SELECT json_object_agg(user_id, teams) FROM (SELECT f.user_id, COALESCE(json_agg(f.team_id) FILTER (WHERE f.my_team), CASE count(*) WHEN 1 THEN json_agg(f.team_id) END) AS teams
+     FROM team_follows f WHERE $6::boolean AND f.league = $2 AND f.user_id IN (SELECT user_id FROM picks) GROUP BY 1) x) AS own,
   (SELECT json_agg(json_build_object('id', id, 'season', season_id, 'mine', mine, 'once', once, 'games', games)) FROM plain) AS plain,
   json_build_object(
     'hides', ${scoresWait("$3", "$2", "NULL")},
@@ -148,10 +157,10 @@ async function today(league: string, now: number, o: PicksOpts): Promise<LeagueN
 }
 
 /** Everything one answer needs, or null for somebody who isn't on this couch. */
-async function read(readerId: string, couchId: string, league: string, day: string | null, o: PicksOpts) {
+async function read(readerId: string, couchId: string, league: string, day: string | null, o: PicksOpts, season = false) {
   const now = o.now ?? Date.now();
   const [{ rows }, lnow, windows] = await Promise.all([
-    (o.db ?? pool).query(SQL, [couchId, league, readerId, new Date(now).toISOString(), day]),
+    (o.db ?? pool).query(SQL, [couchId, league, readerId, new Date(now).toISOString(), day, season]),
     today(league, now, o).catch((e) => (console.error(`[couch picks] ${league}'s calendar:`, e), null)),
     // Not read: every begun game is held (hide.ts), the safe side.
     holdWindows([league], { providers: o.providers, tag: o.tag, now }).catch(() => ({}) as Record<string, string>),
@@ -159,7 +168,7 @@ async function read(readerId: string, couchId: string, league: string, day: stri
   const r = rows[0];
   if (!r?.here) return null;
   const picks = Object.entries((r.picks ?? {}) as Record<string, [string, string | null, boolean][]>).flatMap(([who, theirs]) => theirs.map(([game, side, draws]) => ({ who, game, side, draws })));
-  const raw: RawPicks = { people: r.people ?? [], picks, games: (r.games ?? []).map((g: { sides: unknown }) => ({ ...g, sides: g.sides ?? [] })), slate: r.slate ?? null, reader: { ...r.reader, switches: { hides: r.reader.hides, own: ownOf(r.reader.own) } }, ours: r.ours ?? [], lasts: r.lasts ?? [], plain: r.plain ?? [] };
+  const raw: RawPicks = { people: r.people ?? [], picks, games: (r.games ?? []).map((g: { sides: unknown }) => ({ ...g, sides: g.sides ?? [] })), slate: r.slate ?? null, reader: { ...r.reader, switches: { hides: r.reader.hides, own: ownOf(r.reader.own) } }, ours: r.ours ?? [], lasts: r.lasts ?? [], plain: r.plain ?? [], own: r.own ?? {} };
   return { raw, ctx: { league, now, me: readerId, lnow, windowFrom: windows[league] ? Date.parse(windows[league]) : null } };
 }
 
@@ -167,6 +176,12 @@ async function read(readerId: string, couchId: string, league: string, day: stri
 export async function couchTable(readerId: string, couchId: string, league: string, o: PicksOpts = {}): Promise<CouchTable | null> {
   const x = await read(readerId, couchId, league, null, o);
   return x && tableOf(x.raw, x.ctx);
+}
+
+/** How often each of us is right, for somebody on the couch; null for anybody else. */
+export async function couchSeason(readerId: string, couchId: string, league: string, o: PicksOpts = {}): Promise<CouchSeason | null> {
+  const x = await read(readerId, couchId, league, null, o, true);
+  return x && seasonOf(x.raw, x.ctx);
 }
 
 /** One round, for somebody on the couch: undefined for anybody else, null where the league has none by that day. */

@@ -1,0 +1,142 @@
+"use client";
+
+import { Fragment, type ReactNode } from "react";
+import { Avatar, usePersonColour } from "../../ui/bars";
+import { aheadOf } from "@/lib/game/clearly-ahead";
+
+// A season between us (docs/design-round/league-games-spec.md, 3 and 5): who's ahead as it went, who won each turn of it, and how often each of us is
+// right. It knows nothing of what's counted; whoever draws it hands the people, the turns (weeks, episodes) and what each heading says.
+
+export interface Turn {
+  key: string;
+  /** "Week 14", and where there's no room for it "14". */
+  label: string;
+  short: string;
+}
+export interface RaceLine {
+  id: string;
+  name: string;
+  you?: boolean;
+  /** Everything of theirs so far, after each turn. */
+  at: number[];
+  /** The turn before their first: their line starts there, not at nothing for weeks they weren't in. */
+  from: number;
+}
+
+const [W, H, R] = [358, 200, 74];
+function Line({ l, x, y }: { l: RaceLine; x: (i: number) => number; y: (n: number) => number }) {
+  const colour = usePersonColour(l.id);
+  const points = l.at.flatMap((n, i) => (i < l.from ? [] : [`${x(i).toFixed(1)},${y(n).toFixed(1)}`])).join(" ");
+  return <polyline fill="none" stroke={l.you ? "var(--foreground)" : colour} strokeWidth={l.you ? 3.5 : 2.5} strokeLinejoin="round" strokeLinecap="round" points={points} />;
+}
+/** Everybody's count added up, turn by turn, a line each; their face and their number at its end. */
+export function AddedUp({ title, turns, lines }: { title: string; turns: Turn[]; lines: RaceLine[] }) {
+  if (turns.length < 2 || !lines.length) return null;
+  const end = (l: RaceLine) => l.at[l.at.length - 1];
+  const hi = Math.max(1, ...lines.map(end));
+  const x = (i: number) => 14 + (i / (turns.length - 1)) * (W - R - 18);
+  const y = (n: number) => 12 + (1 - n / hi) * (H - 42);
+  // The faces at the ends, each with room; then all of them back up by half of what that moved them, so each stays by its line.
+  const ends = lines.map((l) => ({ l, at: y(end(l)) })).sort((a, b) => a.at - b.at);
+  ends.forEach((e, i) => (e.at = i ? Math.max(e.at, ends[i - 1].at + 23) : Math.max(e.at, 14)));
+  const last = ends[ends.length - 1];
+  const up = Math.min(Math.max((last.at - y(end(last.l))) / 2, last.at - (H - 22)), Math.max(0, ends[0].at - 14));
+  const some = turns.length < 8;
+  return (
+    <div data-added-up={lines.length} className="overflow-hidden rounded-[4px] bg-card">
+      <h2 className="px-3.5 pb-2 pt-3 text-body-small font-semibold">{title}</h2>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`So far: ${[...lines].sort((a, b) => end(b) - end(a)).map((l) => `${l.name} ${end(l)}`).join(", ")}`}>
+          {[...lines].sort((a, b) => Number(!!a.you) - Number(!!b.you)).map((l) => (
+            <Line key={l.id} l={l} x={x} y={y} />
+          ))}
+          {turns.map((t, i) =>
+            i === 0 ? (
+              <text key={t.key} x={10} y={H - 6} fontSize={11} fill="var(--muted-foreground)">
+                {t.label}
+              </text>
+            ) : some || (i > 2 && i % 2 === (turns.length - 1) % 2) ? (
+              <text key={t.key} x={x(i)} y={H - 6} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">
+                {t.short}
+              </text>
+            ) : null
+          )}
+        </svg>
+        {ends.map(({ l, at }) => (
+          <span key={l.id} className="absolute right-3 flex -translate-y-1/2 items-center gap-2" style={{ top: `${((at - up) / H) * 100}%` }}>
+            <Avatar id={l.id} name={l.name} size={20} />
+            <b className="type-num w-8 text-right text-body">{end(l)}</b>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Who had the best of each turn: their face over its number, every one of them where they were level. A tap opens that turn, where it's one to open. */
+export function WonEach({ title, turns, onOpen }: { title: string; turns: (Turn & { who: { id: string; name: string }[] })[]; onOpen?: (key: string) => void }) {
+  if (turns.length < 2) return null;
+  const size = turns.length > 12 ? 19 : 24;
+  const most = Math.min(3, Math.max(1, ...turns.map((t) => t.who.length)));
+  return (
+    <div data-won-each={turns.length} className="rounded-[4px] bg-card px-2 pb-1 pt-3">
+      <h2 className="px-1.5 text-body-small font-semibold">{title}</h2>
+      <div className="flex overflow-x-auto pt-2 [scrollbar-width:none]">
+        {turns.map((t) => (
+          <button key={t.key} type="button" data-won={t.key} disabled={!onOpen} aria-label={`${t.label}: ${t.who.map((p) => p.name).join(" and ") || "nobody"}`} onClick={() => onOpen?.(t.key)} className={`${onOpen ? "nd-press " : ""}flex min-w-[22px] flex-1 flex-col items-center justify-end gap-1 pb-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}>
+            <span className="flex flex-col items-center justify-end gap-[3px]" style={{ minHeight: most * (size + 3) }}>
+              {t.who.slice(0, 3).map((p) => (
+                <Avatar key={p.id} id={p.id} name={p.name} size={size} />
+              ))}
+            </span>
+            <span className="whitespace-nowrap text-badge text-muted-foreground">{t.short}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export interface OftenLine {
+  key: string;
+  /** The question, as it's asked out loud ("Picking the underdog"). */
+  name: ReactNode;
+  /** One a person, in their order; `null`: still being asked. */
+  cells: ({ right: number; of: number } | null)[];
+}
+/** How often each of us is right, a question a line, each share with the count it's made of. Whoever's clearly ahead is lit, and nobody where it's close. */
+export function HowOften({ title, people, lines }: { title: string; people: { id: string; name: string }[]; lines: OftenLine[] }) {
+  const cell = people.length > 3 ? "w-[62px]" : "w-[72px]";
+  return (
+    <div data-how-often={people.length} className="overflow-hidden rounded-[4px] bg-card">
+      <div className="flex items-baseline px-3.5 pb-1.5 pt-3">
+        <h2 className="min-w-0 flex-1 text-body-small font-semibold">{title}</h2>
+        {people.map((p) => (
+          <span key={p.id} className={`${cell} flex-none truncate text-right text-detail font-semibold`}>
+            {p.name}
+          </span>
+        ))}
+      </div>
+      {lines.map((l) => {
+        const best = aheadOf(l.cells);
+        return (
+          <div key={l.key} data-often={l.key} className="flex min-h-[56px] items-center border-t border-border px-3.5 py-2">
+            <span className="min-w-0 flex-1 text-pretty pr-2 text-body-small font-semibold leading-tight">{l.name}</span>
+            {l.cells.map((c, i) => (
+              <span key={people[i].id} className={`${cell} flex-none text-right`}>
+                {c === null ? (
+                  <span aria-hidden className="ml-auto block h-6 w-10 animate-pulse rounded-[3px] bg-secondary motion-reduce:animate-none" />
+                ) : (
+                  <Fragment>
+                    <b className={`type-num block text-num ${best === null || best === i ? "" : "text-foreground/60"}`}>{c.of ? `${Math.round((c.right / c.of) * 100)}%` : " "}</b>
+                    <span className="text-badge text-muted-foreground">{c.of ? `${c.right} of ${c.of}` : "none"}</span>
+                  </Fragment>
+                )}
+              </span>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

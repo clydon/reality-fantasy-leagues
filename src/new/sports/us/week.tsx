@@ -24,15 +24,15 @@ import { useYourRows } from "../your-games";
 import { leaveFrom } from "./pair";
 import { GameWords, Said, useTeamsSaid } from "./round-parts";
 
-/** The page's own keys in the address: which round, and the game you left from. */
-export const WEEK_KEYS = ["round", "at"];
+/** The page's own keys in the address: which round, the game you left from, and the page it was opened from. */
+export const WEEK_KEYS = ["round", "at", "from"];
 
 export function WeekPage({ league, couchId, lnow, open, onClose, onPerson }: { league: string; couchId: string; lnow: LeagueNow | null; open: boolean; onClose: () => void; /** You and somebody, in this round. */ onPerson: (id: string, round: string, from: string) => void }) {
   const params = useSearchParams();
   const round = params.get("round");
   const [title, setTitle] = useState("");
   return (
-    <PushedPage open={open} onClose={onClose} title={title} back="Games">
+    <PushedPage open={open} onClose={onClose} title={title} back={(open && params.get("from")) || "Games"}>
       {round && <Body league={league} couchId={couchId} lnow={lnow} round={round} at={params.get("at")} onPerson={onPerson} onTitle={setTitle} />}
     </PushedPage>
   );
