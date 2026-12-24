@@ -102,6 +102,25 @@ async function played(f, key, ps, read, make, sources) {
   return { read: answers, nights };
 }
 
+const andList = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+/**
+ * An episode nobody recapped, in a line or two from its own results: who won the elimination and who went, and nothing that isn't in them. A special with
+ * nothing of the game in it says so. Null where there's nothing to say.
+ */
+function plainWriteUp(f, n, kind) {
+  if (kind === "recap") return { headline: null, summary: "A special, with nothing of the game in it." };
+  const e = f.episodes.find((x) => x.n === n);
+  const people = e?.readers?.[0]?.answer.castaways ?? [];
+  const called = (c) => f.cast.answer.castaways.find((x) => x.name === c.name)?.goesBy || c.name.split(" ")[0];
+  const went = people.filter((c) => c.leftTheGame === "yes").map(called);
+  const beat = people.filter((c) => c.eliminationWon === "yes").map(called);
+  if (!people.length || went.length > 6) return null;
+  const place = (f.season.rules?.blocks ?? f.rules?.answer)?.segments.find((x) => x.id === "elimination")?.name;
+  const lines = [beat.length && place ? `${andList(beat)} won ${place} and stayed.` : "", went.length ? `${andList(went)} went home.` : "Nobody went home."].filter(Boolean);
+  const headline = went.length ? `${andList(went)} went home` : "Nobody went home";
+  return { headline: headline.length <= 45 ? headline : null, summary: lines.join(" ") };
+}
+
 /** What a season's one reader is asked: a write-up of each episode, by the app's own question for those. */
 function writeUpsQuestion(file, recaps) {
   const eps = file.season.episodes.filter((e) => e.number);
@@ -155,4 +174,4 @@ async function build(file, key, { make, photo }) {
   };
 }
 
-module.exports = { build, writeUpsQuestion, pages, listed, DIR };
+module.exports = { build, plainWriteUp, writeUpsQuestion, pages, listed, DIR };

@@ -152,11 +152,14 @@ function backOf(boot) {
   const last = sogs[sogs.length - 1];
   return uniq(boot.map((b) => b.castaway_id)).filter((id) => {
     let out = false;
+    // (Somebody the data has as never started, and then in it, has only just arrived.)
+    let been = false;
     for (const g of sogs) {
       const b = boot.find((x) => x.castaway_id === id && x.sog_id === g);
       const inn = b && !/redemption|edge of extinction|never started/i.test(b.game_status || '');
       if (inn && out) return true;
-      if (!inn && g < last) out = true;
+      if (inn) been = true;
+      if (!inn && been && g < last) out = true;
     }
     return false;
   }).length;

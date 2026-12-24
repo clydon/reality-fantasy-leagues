@@ -259,6 +259,8 @@ const commands = {
       const e = out.file.episodes.find((x) => x.n === w.number);
       if (e && w.summary) e.recap = { headline: w.headline && w.headline.length <= 45 ? w.headline : null, summary: w.summary };
     }
+    // One the reader found nothing about: its own results, in plain words.
+    if (told && out.made) for (const e of out.file.episodes) e.recap ??= C.plainWriteUp(out.file, e.n, out.made.nights.nights.find((x) => x.n === e.n)?.kind);
     const sexless = cast.filter((c) => !c.properties.gender).length;
     if (sexless) out.file.unknown.push(`Whether they're a man or a woman, for ${sexless}: no page lists them by it`);
     save(key, out.file);
