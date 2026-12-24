@@ -132,7 +132,7 @@ test("behind at your own pace: one back hears to watch first, further back nothi
     // Episode 1's own isn't in either: that one's said, and only that one.
     await runReminders(fakePool(structuredClone(s), { seen: 0 }), { now, dry: true });
     assert.equal(say.length, 1);
-    assert.match(say[0], /Ep 1 is out: set your lineup before you watch/);
+    assert.match(say[0], /Set your lineup before you watch: .*Ep 1 is out/);
     say.length = 0;
     // Episode 1's pick is in and Episode 2's isn't.
     s.settings.leagueTypeId = "pickem";
@@ -148,4 +148,28 @@ test("behind at your own pace: one back hears to watch first, further back nothi
   } finally {
     console.log = log;
   }
+});
+
+test("questions, bets and calls go out in the same push as a lineup; not a later one's, nor one locking game by game (BACKLOG 860)", async () => {
+  const s = league();
+  // Weekly Calls: nothing of it is in the game's state.
+  s.settings.leagueTypeId = "weekly-calls";
+  assert.ok(StateLogic.piecesOf(s).hasCalls);
+  const now = new Date(EP2_AIRS.getTime() - 20 * HOUR);
+  const it = (o) => ({ kind: "questions", text: "Answer 4 questions", leagueId: "L1", leagueName: "Test League", episode: 2, deadline: EP2_AIRS.toISOString(), ...o });
+  const run = async (items) => {
+    const say = [];
+    const log = console.log;
+    console.log = (l) => say.push(l);
+    try {
+      await runReminders(fakePool(structuredClone(s), { league_id: "L1" }), { now, dry: true, sheetDues: async () => items });
+    } finally {
+      console.log = log;
+    }
+    return say.join(" | ");
+  };
+  assert.match(await run([it()]), /Answer 4 questions by 8 PM tonight: Survivor 49 · Test League/);
+  assert.match(await run([it(), it({ kind: "calls", text: "Make this week's two calls" })]), /2 things to do by 8 PM tonight: Survivor 49 · Answer 4 questions, then make this week's two calls/);
+  const alone = await run([it({ episode: 3 }), it({ late: true }), it({ nextLock: true }), it({ deadline: new Date(EP2_AIRS.getTime() + 7 * 24 * HOUR).toISOString() })]);
+  assert.equal(alone, "");
 });

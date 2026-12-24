@@ -111,8 +111,8 @@ test("the bar says what else is due here, and when it locks once that's close", 
   const s = show("s", { games: [game(), game({ leagueId: "l2" })], upNext: { number: 8, airAt: at(1), runtimeMin: 60, live: false } });
   const two = the(make({ shows: [s], moves: [lineup(), lineup({ kind: "pick", text: "Pick who stays", leagueId: "l2", leagueName: "Pool Party", deadline: at(2) })] }), "s");
   assert.equal(two.act.title, "Set your lineup");
-  assert.equal(two.act.line, "Lineup League, then 1 more");
-  assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, before it airs");
+  assert.equal(two.act.line, "Lineup League, by 8 PM tomorrow, then 1 more");
+  assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, by 8 PM tomorrow");
   assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
 });
 
