@@ -6,7 +6,7 @@ import { Check, CircleQuestionMark, ClipboardPaste, DoorOpen, ListChecks, Sparkl
 import { airTime, airedAt, timeOf } from "../clock";
 import { backstage, useAfterResults, useBackstage, useWays, type Backstage, type BackstageEpisode, type Chosen, type PasteResult, type PreviewLine, type ResultRow, type Shown, type Ways } from "../data";
 import type { ShowData } from "../screens/show-space";
-import { Said } from "../couch/people-table";
+import { DidntLoad, Said } from "../couch/people-table";
 import { Choice, Choices } from "../manage/choice";
 import { FactRow, RowBox, Rows, Under, ValueRow } from "../settings/rows";
 import { Face } from "../show/parts";
@@ -60,7 +60,8 @@ export function ResultsPage({ seasonId, show }: { seasonId: string; show: ShowDa
     if (before.some((id) => !runningIds.split(",").includes(id))) void refresh();
   }, [runningIds, refresh]);
 
-  if (bs.error) return <EmptyState icon={CircleQuestionMark} title="Not yours to fill in" line={(bs.error as Error).message} />;
+  if (bs.error && [403, 404].includes((bs.error as { status?: number }).status ?? 0)) return <EmptyState icon={CircleQuestionMark} title="Not yours to fill in" line={(bs.error as Error).message} />;
+  if (bs.error && !bs.data) return <DidntLoad again={() => bs.refetch()} />;
   if (!bs.data || !couchId) return <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   const data = bs.data;
   const ep = data.episode;
@@ -235,8 +236,8 @@ function Mark({ done, icon: Icon }: { done: boolean; icon: LucideIcon }) {
   );
 }
 
-/** "From Riley, Wed 9:14 PM", "Came in by itself, Wed 9:14 PM": how it got in, and when. */
-const cameIn = (b: { who: { name: string } | null; at: string; own: boolean }) => `${b.own || !b.who ? "Came in by itself" : `From ${b.who.name}`}, ${airedAt(Date.parse(b.at))}`;
+/** "From Riley, Wed 9:14 PM", or with nobody's name on it "Came in by itself, Wed 9:14 PM": whose answer it was, and when. */
+const cameIn = (b: { who: { name: string } | null; at: string }) => `${b.who ? `From ${b.who.name}` : "Came in by itself"}, ${airedAt(Date.parse(b.at))}`;
 
 /** Who went home, as a row: in (a tick, Show me, Undo while it can be), not yet (what to do about it, under it), or what came back unsure. */
 function WhoWentHome({

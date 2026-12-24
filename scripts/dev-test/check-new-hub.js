@@ -482,9 +482,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         check(/A chat message · up to 10 a day/.test(await text(`${body} [data-how-earn]`)) && /A watch along reaction · up to 5 an episode/.test(await text(`${body} [data-how-earn]`)), "with the caps on chat and reactions");
         await page.locator(`${body} [data-rank-tab="h2h"]`).click();
         check((await page.locator(`${body} [data-people-table="h2h"] [data-person-row]`).count()) === 3 && (await page.locator(`${body} [data-how-earn]`).count()) === 0, "Head to head: a row for each of the other three (the games), no points list");
-        const one = nowHub.rankings.h2h[0];
-        await page.locator(`${body} [data-person-row="${one.name}"] button`).first().click();
-        check((await page.locator(`${body} [data-person-behind] [data-behind-game]`).count()) === one.games, `and opened, the ${one.games} games its score is made of`);
+        const vs = nowHub.played.filter((g) => g.at[fx.users.alex] && g.at[riley]);
+        const over = vs.filter((g) => g.ended);
+        const score = `${over.filter((g) => g.at[fx.users.alex] < g.at[riley]).length}–${over.filter((g) => g.at[fx.users.alex] > g.at[riley]).length}`;
+        const theirs = page.locator(`${body} [data-person-row="${fixture.username("riley")}"]`);
+        check(over.length > 0 && over.length < vs.length && (await theirs.locator("[data-person-n]").innerText()).trim() === score, `riley's score is finished games alone (${score}), never one still going`, await theirs.innerText());
+        await theirs.locator("button").first().click();
+        check((await page.locator(`${body} [data-person-behind] [data-behind-game]`).count()) === vs.length, `and opened, all ${vs.length} games between them, the ones still going said so`);
         await page.locator(`${body} [data-rank-tab="all"]`).click();
       } else if (key === "break") {
         check((await page.locator(`${body} [data-playing]`).count()) === 3, "Commercial break: the three games you're playing (not the finished ones)");

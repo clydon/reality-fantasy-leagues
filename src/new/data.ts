@@ -2314,6 +2314,8 @@ export function usePool(seasonId: string, enabled = true) {
 
 export const solo = {
   join: (seasonId: string) => post<{ leagueId: string; start: number }>(`/api/seasons/${seasonId}/pool`, { action: "join" }),
+  /** Yours, just joined: read on its own, so a face tapped before joining can be its first pick (show/solo.tsx). */
+  read: (seasonId: string) => getOne<PoolInfo>(`/api/seasons/${seasonId}/pool`),
   leave: (seasonId: string) => post<{ left: true }>(`/api/seasons/${seasonId}/pool`, { action: "leave" }),
   /** Who goes home? for the open episode; null takes it back. */
   call: (seasonId: string, castawayId: string | null) => post<{ call: string | null }>(`/api/seasons/${seasonId}/pool`, { action: "call", castawayId }),

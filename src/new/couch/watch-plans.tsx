@@ -464,11 +464,6 @@ function PlanForm({ o, episode: asked }: { o: PlanOptions; episode: number | nul
                   mark={<Avatar id={me} name={home?.user.name ?? "You"} size={40} />}
                   title={ask.title}
                   line={ask.body}
-                  end={
-                    <span aria-hidden className="grid h-10 place-items-center rounded-[3px] px-3.5 text-body-small font-bold text-muted-foreground outline-1 -outline-offset-1 outline-input">
-                      I&rsquo;m in
-                    </span>
-                  }
                 />
               </div>
             </div>

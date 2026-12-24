@@ -1,9 +1,9 @@
 "use client";
 
 import { Grid3x3, Zap } from "lucide-react";
-import { winsOf } from "@/lib/game/couch-standings";
+import { againstEach, winsOf } from "@/lib/game/couch-standings";
 import type { CouchHub } from "../data";
-import { Between, PeopleTable, Said, usualWords, whoLeads } from "../couch/people-table";
+import { againstHead, againstRows, Between, PeopleTable, Said, usualWords, whoLeads } from "../couch/people-table";
 import { PointsFrom } from "../couch/points-from";
 import { ordinal } from "../games";
 import { paths } from "../routes";
@@ -27,13 +27,15 @@ function Place({ rank, won }: { rank: string | null; won?: boolean }) {
 /** A game: your place, its name, out of how many and (away from its season's own heading) whose season, your points. */
 function GameRow({ g, season }: { g: Game; season?: boolean }) {
   const line = [season ? g.label : null, g.rank?.startsWith("T") ? "Tied" : null, g.of > 1 ? `${g.of} playing` : "Just you"].filter(Boolean).join(" · ");
-  return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} line={line} value={g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null} href={paths.gamePage(g.seasonId, g.leagueId)} />;
+  // A game won head to head is decided by who beat whom, so that's its number.
+  const value = g.record ? `Won ${g.record.wins}, lost ${g.record.losses}` : g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null;
+  return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} line={line} value={value} href={paths.gamePage(g.seasonId, g.leagueId)} />;
 }
 
 export function RecordPage({ page, hub, me }: { page: Page; hub: CouchHub | undefined; me: string }) {
   return (
     <YouPage page={page} title="Your record">
-      {!hub ? <div aria-busy className="h-60 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" /> : <Record hub={hub} me={me} />}
+      {hub ? <Record hub={hub} me={me} /> : <div aria-busy className="h-60 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />}
     </YouPage>
   );
 }
@@ -50,9 +52,9 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const mine = wins.find((w) => w.userId === me);
   const best = wins.filter((w) => w.place === 1 && w.won > 0);
   const row = (hub.rankings?.year ?? hub.rankings?.all)?.find((r) => r.userId === me);
-  const h2h = hub.rankings?.h2h ?? [];
+  const against = againstEach(played, (hub.rankings?.all ?? []).map((r) => ({ userId: r.userId, name: r.name })), me);
   const lead = whoLeads(best, me);
-  const head = !mine?.of ? (on.length ? "Nothing finished yet" : "No games yet") : mine.won ? `You’ve won ${mine.won} of ${mine.of}` : `${mine.of} finished, none won yet`;
+  const head = !mine?.of ? (on.length ? "Nothing finished yet" : "No games yet") : mine.won ? `You’ve won ${mine.won} of ${mine.of} ${mine.of === 1 ? "game" : "games"}` : `${mine.of} ${mine.of === 1 ? "game" : "games"}, none won yet`;
   const usual = usualWords(mine);
   const comes = !usual ? null : usual.startsWith("usually") ? `You usually finish ${usual.slice(8)}.` : usual.startsWith("came") ? `You ${usual}.` : `You’ve finished from ${usual}.`;
   const line = !mine?.of
@@ -90,21 +92,9 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
         </section>
       )}
 
-      {h2h.length > 0 && (
+      {against.rows.length > 0 && (
         <section data-record-h2h>
-          <PeopleTable
-            data="h2h"
-            title={`You and each of them${on.length ? ", so far" : ""}`}
-            className="-mx-4"
-            head="Finished higher, you–them"
-            rows={h2h.map((h) => ({
-              id: h.userId,
-              name: h.name,
-              n: `${h.won}–${h.lost}`,
-              sub: `${h.games} ${h.games === 1 ? "game" : "games"}${h.tied ? `, ${h.tied} level` : ""}`,
-              open: () => <Between played={played} me={me} them={h.userId} name={h.name} />,
-            }))}
-          />
+          <PeopleTable data="h2h" title="You and each of them" className="-mx-4" head={againstHead(against.soFar)} rows={againstRows(against, (h) => <Between played={played} me={me} them={h.userId} name={h.name} />)} />
         </section>
       )}
 

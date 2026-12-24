@@ -4,7 +4,7 @@ import { useState } from "react";
 import { DoorOpen, LogOut, Sofa, Users } from "lucide-react";
 import { airTime } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
-import { PeopleTable, Said } from "../couch/people-table";
+import { DidntLoad, PeopleTable, Said } from "../couch/people-table";
 import { moves, solo, useAfterSolo, usePool, useSeasonStats, type GameView, type PoolInfo } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
@@ -120,7 +120,9 @@ export function PoolPage({ show }: { show: ShowData }) {
   return (
     <PushedPage open={page.open} onClose={page.close} title={poolName(label)}>
       <div className="pb-12" data-pool-page={pool.data?.joined ? "in" : "out"}>
-        {!pool.data ? (
+        {pool.error && !pool.data ? (
+          <DidntLoad again={() => pool.refetch()} />
+        ) : !pool.data ? (
           <div aria-busy className="mx-4 mt-4 h-72 animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
         ) : pool.data.game ? (
           <PoolIn info={pool.data} game={pool.data.game} />
@@ -140,32 +142,45 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
   const seen = show.seenThrough;
   const behind = seen != null && seen < show.latestAired;
   const next = show.latestAired + 1;
+  // Tap somebody and you join with them picked. Not when you're behind: whether they can be picked would say if they're still in.
+  const [who, setWho] = useState<string | null>(null);
   const join = async () => {
     const r = await solo.join(info.seasonId);
+    let picked = false;
+    if (who) {
+      const g = (await solo.read(info.seasonId).catch(() => null))?.game;
+      const id = g?.cast.find((c) => c.name === who)?.id;
+      if (g?.pick?.open && id && g.pick.available.includes(id)) picked = await moves.pick(g.leagueId, g.pick.epId, g.playerId, id).then(() => true, () => false);
+    }
     await after();
-    toast(`You're in the ${info.label} pool${r.start > 1 ? ` from Episode ${r.start}` : ""}`);
+    toast(`You're in the ${info.label} pool${picked ? `, with ${first(who!)} to stay` : r.start > 1 ? ` from Episode ${r.start}` : ""}`);
   };
+  const can = !behind && !info.blocked && !info.full;
   const top = info.look?.top ?? [];
   const started = (info.look?.through ?? 0) > 0 && top.some((r) => r.total > 0);
   return (
     <>
-      <Said line={`One person ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, against everybody on the app. Wrong, and your run starts again.`}>Pick who stays</Said>
+      <Said line={`One person ${show.words.episode === "Episode" ? "an episode" : `each ${show.words.episode.toLowerCase()}`}, against everybody on the app. Wrong, and your streak starts again.`}>Pick who stays</Said>
       {cast.length > 0 && (
         <div data-pool-faces={cast.length} className="grid grid-cols-7 gap-1.5 px-4">
-          {cast.slice(0, 14).map((c) => (
-            <span key={c.name} className="min-w-0">
-              <Face src={c.photo} name={c.first} className="aspect-square w-full rounded-[3px]" />
-              <b className="mt-1 block text-[12px] font-semibold leading-tight">
-                <FitName px={12}>{c.first}</FitName>
-              </b>
-            </span>
-          ))}
+          {cast.slice(0, 14).map((c) => {
+            const on = who === c.name;
+            const Tag = can ? "button" : "span";
+            return (
+              <Tag key={c.name} data-pool-face={c.name} {...(can ? { type: "button" as const, "aria-pressed": on, onClick: () => setWho(on ? null : c.name) } : {})} className={`block min-w-0 rounded-[3px] text-left ${can ? "nd-press" : ""} ${on ? "outline-2 outline-offset-2 outline-foreground" : ""}`}>
+                <Face src={c.photo} name={c.first} className={`aspect-square w-full rounded-[3px] transition-opacity ${who && !on ? "opacity-60" : ""}`} />
+                <b className="mt-1 block text-badge font-semibold leading-tight">
+                  <FitName px={12}>{c.first}</FitName>
+                </b>
+              </Tag>
+            );
+          })}
         </div>
       )}
       {cast.length > 0 && <p className="type-small px-4 pt-2 text-muted-foreground">{seen ? `Still in after Episode ${seen}${cast.length > 14 ? `, and ${cast.length - 14} more` : ""}` : `${cast.length} to choose from`}</p>}
       <div className="mt-6">
         {started ? (
-          <PeopleTable data="pool-look" head="Right in a row" rows={top.map((r) => ({ id: r.userId ?? r.name, name: r.name, place: r.place, n: r.total }))} />
+          <PeopleTable data="pool-look" head="Longest streak" rows={top.map((r) => ({ id: r.userId ?? r.name, name: r.name, place: r.place, n: r.total }))} />
         ) : (
           <p data-pool-new className="px-4 type-body text-muted-foreground">
             {info.players ? `${playing(info.players)}, and nobody’s ahead yet.` : "Nobody’s in it yet. You’d be the first."}
@@ -185,7 +200,7 @@ function PoolOut({ show, info }: { show: ShowData; info: PoolInfo }) {
           <p className="type-body text-muted-foreground">It’s full for this season.</p>
         ) : (
           <Btn tone="must" wide action={join} data-pool-join>
-            Join the pool
+            {who ? `Join with ${first(who)}` : "Join"}
           </Btn>
         )}
         <div className="mt-6">
@@ -229,19 +244,18 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
   const face = (id: string | null) => first(faceIn(g, id ?? "")?.name ?? "");
   const streak = you?.week ?? 0;
   const place = you && scored(g) ? `${standing(you.place, g.players).replace(/^t/, "T")}. ` : "";
+  const mine = pick?.pick ? face(pick.pick) : null;
+  // What there is to do, then what's riding on it; with nothing to do, how you stand.
+  const head = g.revealFirst ? `Episode ${g.revealFirst} is in` : pick?.open ? (mine ? `${mine} to stay` : "Pick who stays") : streak ? `${streak} in a row` : "Picks are in";
   const line = g.revealFirst
-    ? "Something’s in that you haven’t seen. Reveal it, then pick again."
+    ? "Reveal it, then pick who stays next."
     : pick?.open
-      ? pick.pick
-        ? `${place}${face(pick.pick)} to stay in Episode ${pick.episode}: yours to change${when ? ` till ${when}` : ""}.`
-        : `${place}Pick who stays in Episode ${pick.episode}${when ? ` by ${when}` : ""}.`
-      : pick
-        ? `${place}Episode ${pick.episode} has started, so picks are in.`
-        : `${place}The next pick opens with the next episode.`;
+      ? `Episode ${pick.episode}${mine ? `, yours to change${when ? ` till ${when}` : ""}` : when ? `, by ${when}` : ""}. ${streak ? `Right makes ${streak + 1} in a row.` : place}`
+      : `${place}${pick ? `Episode ${pick.episode} has started.` : "The next pick opens with the next episode."}`;
   return (
     <>
       <div data-pool-hero>
-        <Said line={line}>{streak ? `${streak} right in a row` : scored(g) ? "Start a new run" : "Your first pick"}</Said>
+        <Said line={line.trim()}>{head}</Said>
       </div>
 
       {g.revealFirst ? (
@@ -283,7 +297,7 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
         ) : (
           <PeopleTable
             data="pool"
-            head="Right in a row"
+            head="Longest streak"
             all={g.players > g.table.length ? `The top ${Math.min(10, g.table.length)}` : undefined}
             rows={g.table.map((r, i) => ({
               id: r.userId ?? r.playerId,
@@ -291,14 +305,15 @@ function PoolIn({ info, game: g }: { info: PoolInfo; game: GameView }) {
               place: r.place,
               you: r.you,
               n: r.total,
-              sub: r.calls > 0 ? `${r.calls} going home called` : null,
+              // The table's is the longest anybody's had; yours now is what your next pick is for.
+              sub: [r.you ? (streak ? `${streak} now` : "none now") : null, r.calls > 0 ? `${r.calls} going home called` : null].filter(Boolean).join(", ") || null,
               // The top ten and you are sent (game-view.ts poolTop): people between them are left out.
               apart: i === 10 && r.place > 11,
             }))}
           />
         )}
         <p className="type-small px-4 pt-2.5 text-muted-foreground">
-          {scored(g) ? `The longest run goes first, through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`} Usernames only, and no chat.
+          {scored(g) ? `Through Episode ${g.through}.` : g.from === null ? "Picks count once it starts." : `Picks count from Episode ${g.from}.`} Usernames only, and no chat.
         </p>
       </section>
 

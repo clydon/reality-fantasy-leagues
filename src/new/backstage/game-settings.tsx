@@ -4,7 +4,8 @@ import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeftRight, CalendarRange, ClipboardList, History, Lock, PencilLine, Sparkles, Star, Timer, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { lockTime } from "../clock";
-import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useGameSettings, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings } from "../data";
+import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useGameSettings, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings } from "../data";
+import { DidntLoad } from "../couch/people-table";
 import { JobRow, RUNNER_JOBS } from "../manage/jobs";
 import { WhoIsPlaying } from "../manage/people";
 import { manageApi } from "../settings/api";
@@ -38,23 +39,27 @@ export function useGameSettingsPage() {
 const joinWords = { open: "Anyone here", ask: "They ask first", locked: "Nobody new" } as const;
 const oneEpisode = (g: GameSettings) => g.span.from !== null && g.span.to !== null && g.span.from === g.span.to;
 
-/** What a game's waiting on, for its row in the list: when its moves are due, that they're in, or how far it runs. */
-function waitsOn(g: GameSettings, word: string): string {
-  if (g.span.over) return "Over";
-  if (g.span.from === null) return `Starts with ${g.span.phase?.name ?? "its phase"}`;
-  if (!g.lock) return g.draftStarted || !g.team ? "Running" : "Not drafted yet";
-  const at = g.lock.airsAt ? lockTime(Date.parse(g.lock.airsAt)) : null;
-  return g.lock.closed ? `${word} ${g.lock.episode} is in` : at ? `Due ${at}` : "Open";
+/** What a game's next waiting on, and when: a window for replacements before the episode's own moves, else that it's in, or how far it runs. */
+function waitsOn(g: GameSettings, word: string, window: string | null): { value: string; what?: string } {
+  if (g.span.over) return { value: "Over" };
+  if (g.span.from === null) return { value: `Starts with ${g.span.phase?.name ?? "its phase"}` };
+  const airs = g.lock && !g.lock.closed && g.lock.airsAt ? g.lock.airsAt : null;
+  if (window && (!airs || Date.parse(window) <= Date.parse(airs))) return { value: lockTime(Date.parse(window)), what: "replacements due" };
+  if (g.lock?.closed) return { value: `${word} ${g.lock.episode} is in` };
+  if (airs) return { value: lockTime(Date.parse(airs)), what: `${g.lock!.what} due` };
+  return { value: g.lock ? "Open" : g.draftStarted || !g.team ? "Nothing due" : "Not drafted yet" };
 }
 
 // ---------- the list ----------
 
-function ListRow({ g, word, due, onOpen }: { g: GameSettings; word: string; due?: boolean; onOpen: (id: string) => void }) {
+function ListRow({ g, word, due, window, onOpen }: { g: GameSettings; word: string; due?: boolean; window: string | null; onOpen: (id: string) => void }) {
   // A season game named by its couch says its kind under its name; a one-episode game's name is its kind already.
-  const kind = !oneEpisode(g) && kindOf(g.name) !== g.gameName ? g.gameName : undefined;
+  const kind = !oneEpisode(g) && kindOf(g.name) !== g.gameName ? g.gameName : null;
+  const waits = waitsOn(g, word, window);
+  const line = [kind, waits.what].filter(Boolean).join(", ").replace(/^./, (x) => x.toUpperCase());
   return (
     <RowBox data-settings-row={g.leagueId}>
-      <ValueRow data={`game-${g.leagueId}`} title={g.name} line={kind} value={waitsOn(g, word)} due={due} onClick={() => onOpen(g.leagueId)} />
+      <ValueRow data={`game-${g.leagueId}`} title={g.name} line={line || undefined} value={waits.value} due={due} onClick={() => onOpen(g.leagueId)} />
     </RowBox>
   );
 }
@@ -65,6 +70,9 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
   const E = show.words.episode;
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const after = useAfter();
+  // An open window for replacements comes due before the episode does.
+  const windows = new Map((useWaiversAdmin(seasonId, games.some((g) => g.waivers) ? couchId : null).data?.games ?? []).flatMap((w) => (w.period?.phase === "open" && w.period.due ? [[w.leagueId, w.period.due] as const] : [])));
+  const windowOf = (g: GameSettings) => windows.get(g.leagueId) ?? null;
   const running = games.filter((g) => !g.span.over && !oneEpisode(g));
   const nights = games.filter((g) => !g.span.over && oneEpisode(g));
   // Finished: newest first (by where each ended).
@@ -95,7 +103,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
         {on && (
           <UnderRows>
             {list.map((g) => (
-              <ListRow key={g.leagueId} g={g} word={show.words.ep} due={needs.has(g.leagueId)} onOpen={onOpen} />
+              <ListRow key={g.leagueId} g={g} word={show.words.ep} due={needs.has(g.leagueId)} window={windowOf(g)} onOpen={onOpen} />
             ))}
             {key === "done" && toArchive.length > 1 && (
               <div className="p-3.5">
@@ -114,7 +122,7 @@ export function SettingsList({ seasonId, couchId, games, show, needs, onOpen }: 
       {running.length > 0 && (
         <Rows data="running">
           {running.map((g) => (
-            <ListRow key={g.leagueId} g={g} word={show.words.ep} due={needs.has(g.leagueId)} onOpen={onOpen} />
+            <ListRow key={g.leagueId} g={g} word={show.words.ep} due={needs.has(g.leagueId)} window={windowOf(g)} onOpen={onOpen} />
           ))}
         </Rows>
       )}
@@ -231,6 +239,9 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
   const waivers = useWaiversAdmin(seasonId, g.waivers ? couchId : null).data?.games.find((x) => x.leagueId === g.leagueId) ?? null;
   const window_ = waivers?.period?.phase === "open" ? waivers.period : null;
   const on = g.questions?.list.filter((x) => x.on).length ?? 0;
+  const me = useHome().data?.user.id;
+  // One word for it everywhere on the page: the lineups, the picks.
+  const dueLabel = `${g.lock?.what === "picks" ? "Picks" : g.lock ? "Lineups" : "Moves"} are due`;
   return (
     <div data-game-settings={g.leagueId} data-settings-game={g.gameName} data-settings-league={g.leagueId} className="flex flex-col gap-3.5 px-4 pb-16 pt-4">
       {!g.commissioner && !g.span.over && (
@@ -254,14 +265,14 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         {/* Rule 2 (lane 6 parts 18 and 19): a sport's moves, lineups and picks, lock at kickoff for everyone at either pace, so there are
             no late moves to choose; the pace only says when you see results. */}
         {sport ? (
-          <SettingLine id="pace" icon={Timer} label="Moves are due" value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you’ve caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} />
+          <SettingLine id="pace" icon={Timer} label={dueLabel} value={`At ${startWord(league)}`} fixed={g.pace.mode === "own" ? "Results wait until you’ve caught up" : oneGame ? "Results show as the game goes" : "Results show as the games end"} />
         ) : (
-          <SettingLine {...row("pace")} icon={Timer} label="Moves are due" value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" ? undefined : "You all play it together"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
+          <SettingLine {...row("pace")} icon={Timer} label={dueLabel} value={g.pace.mode === "strict" ? "When it airs" : "When you watch"} line={g.pace.mode === "own" ? undefined : "You all play it together"} fixed={g.pace.mode === "own" ? "Each at your own pace, since it started" : frozen}>
             <PaceCards seasonId={seasonId} couchId={couchId} g={g} can={can} why={why} word={E} />
           </SettingLine>
         )}
         {L && (
-          <SettingLine {...row("lineup")} icon={Users} label={`Who scores each ${E.toLowerCase()}`} value={`${L.starters} of ${L.starters + L.bench}`} fixed={frozen}>
+          <SettingLine {...row("lineup")} icon={Users} label="How many count" value={`${L.starters} of ${L.starters + L.bench}`} fixed={frozen}>
             {/* Release 1 (the user, 2026-12-20): a show's lineup is always full, so an empty slot filling from the bench is no setting
                 (Settings Round 3b's switch is gone); How it plays says the rule. */}
             <LineupControl g={g} can={can} write={write} compact word={E} />
@@ -347,7 +358,7 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
         <Rows data="shared">
           <SettingLine id="rulebook" icon={Star} label="Scoring" href={paths.backstage(seasonId, "rules")} />
           <Freeze seasonId={seasonId} couchId={couchId} g={g} games={siblings} />
-          <SettingLine id="changes" icon={History} label="Recent changes" value={changes ? (changes.who?.name ?? "On its own") : "None yet"} href={paths.backstage(seasonId, "history")} />
+          <SettingLine id="changes" icon={History} label="Recent changes" value={changes ? (changes.who?.userId === me ? "You, last" : changes.who ? `${changes.who.name}, last` : "On its own") : "None yet"} href={paths.backstage(seasonId, "history")} />
         </Rows>
         {/* Which they are (lane 6 part 29: a run of built names said the matchup four times): a sport's games grouped by the matchup they're on. */}
         {sport && siblings.length > 1 && (
@@ -471,7 +482,8 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
   // Back to the game says what its page is titled: a sport's built name is its kind ("A draft"; lane 6 part 29: the whole built
   // name crowded "Manage this game" to "MANAGE THI...").
   const back = from === "game" ? (g ? (show.header?.sportsLeague && builtName(g.name) ? kindOf(g.name) : g.name) : "Back") : from === "games" ? "Games you run" : (show.header?.show.name ?? "Back").replace(/^The /, "");
-  // Titled as its Scoring page is (show/scoring-page.tsx): the page's name over the show's picture, whose game it is under it. A sport's game goes by
+  // Titled over the show's picture as its Scoring page is (show/scoring-page.tsx), by the game's own name: which one you're changing is what matters here,
+  // and the page's own name is under it. A sport's game goes by
   // what it's on ("A draft · Eagles at Jets, NFL Week 12"), never the team season it's filed under (lane 6 part 29).
   const h = show.header;
   const league = h?.sportsLeague ?? null;
@@ -486,14 +498,16 @@ export function GameSettingsPage({ seasonId, show }: { seasonId: string; show: S
       head={
         <header className="scp-top !min-h-[150px]">
           <ShowArt seasonId={`manage-${seasonId}`} artUrl={h?.show.backdropUrl ?? h?.show.artUrl ?? null} name={showName} bare className="scp-art" position="right 20%" />
-          <h1 tabIndex={-1} className="type-title outline-none">
-            Manage this game
+          <h1 tabIndex={-1} className="type-title text-balance outline-none">
+            {g ? (titled?.title ?? g.name) : "Manage this game"}
           </h1>
-          <p className="scp-of">{g ? (titled ? [titled.title, titled.kicker].filter(Boolean).join(" · ") : `${g.name} · ${showName}`) : "\u00a0"}</p>
+          <p className="scp-of">{g ? ["Manage this game", titled ? titled.kicker : showName].filter(Boolean).join(" · ") : "\u00a0"}</p>
         </header>
       }
     >
-      {!data.data || !couchId ? (
+      {data.error && !data.data ? (
+        <DidntLoad again={() => data.refetch()} />
+      ) : !data.data || !couchId ? (
         <div aria-busy className="flex flex-col gap-3.5 px-4 pt-4">
           {[54, 270, 220].map((x) => (
             <div key={x} className="animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" style={{ height: x }} />

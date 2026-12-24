@@ -9,7 +9,7 @@ import { Choice, Choices } from "../manage/choice";
 import { spanName } from "@/lib/game/spans";
 import type { ShowData } from "../screens/show-space";
 import { Ask } from "../settings/controls";
-import { RowBox, Rows, Under, UnderRows, ValueRow } from "../settings/rows";
+import { ActionRow, RowBox, Rows, Under, UnderRows, ValueRow } from "../settings/rows";
 import { HoldSheet } from "../ui/guards";
 import { toast } from "../ui/toast";
 import { Stepper } from "./waivers";
@@ -299,7 +299,10 @@ export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string
   const next = `the next ${word.toLowerCase() === "ep" ? "episode" : word.toLowerCase()}`;
   if (!lock.aired)
     return [
-      { state: "auto", title: at ? `Open till ${at}` : "Open till it airs", value: at ? `Till ${at}` : "Till it airs", line: "Nobody has to do anything: they go in as it starts.", short: "They go in when it airs", said: "open till it airs" },
+      // Where nobody's cut off for watching late, it's no deadline: a time here made the row under it false.
+      lock.late
+        ? { state: "auto", title: "Open till you watch", value: "Open", line: "Yours goes in as you start watching, or when the next one airs.", short: "Yours goes in when you watch", said: "open till you watch" }
+        : { state: "auto", title: at ? `Open till ${at}` : "Open till it airs", value: at ? `Till ${at}` : "Till it airs", line: "Nobody has to do anything: they go in as it starts.", short: "They go in when it airs", said: "open till it airs" },
       { state: "locked", title: "Shut early", value: "Shut", line: "Everyone’s is set now. Open it again any time before it airs.", short: "Nobody can change theirs", said: "shut early" },
     ];
   const rule = lock.late
@@ -503,7 +506,7 @@ export function AwayRows({ seasonId, couchId, leagueId }: { seasonId: string; co
     <div data-end-games>
       <Rows data="away">
         <RowBox data-end="archive">
-          {g.archived ? <ValueRow icon={RotateCcw} title="Bring it back" line="It scores again, with what came in meanwhile" onClick={() => void away.unarchive(g)} /> : <ValueRow icon={Archive} title="Put it away" unfolds={asking} onClick={() => setAsking(!asking)} />}
+          {g.archived ? <ActionRow icon={RotateCcw} title="Bring it back" line="It scores again, with what came in meanwhile" action={() => away.unarchive(g)} /> : <ValueRow icon={Archive} title="Put it away" unfolds={asking} onClick={() => setAsking(!asking)} />}
           {asking && !g.archived && (
             <Under data="archive">
               <Ask
@@ -522,7 +525,7 @@ export function AwayRows({ seasonId, couchId, leagueId }: { seasonId: string; co
           )}
         </RowBox>
         <RowBox data-end="delete">
-          <ValueRow leave icon={Trash2} title="Delete it for everybody" onClick={() => void askDelete()} />
+          <ActionRow leave icon={Trash2} title="Delete it for everybody" action={askDelete} />
         </RowBox>
       </Rows>
       <HoldSheet
@@ -568,7 +571,7 @@ export function PutAway({ seasonId, couchId }: { seasonId: string; couchId: stri
           <UnderRows>
             {mine.map((g) => (
               <RowBox key={g.leagueId} data-end-game={g.leagueId}>
-                <ValueRow title={g.name || g.gameName} line={g.name && g.name !== g.gameName ? g.gameName : undefined} cta="Bring back" onClick={() => void away.unarchive(g)} />
+                <ActionRow title={g.name || g.gameName} line={g.name && g.name !== g.gameName ? g.gameName : undefined} cta="Bring back" action={() => away.unarchive(g)} />
               </RowBox>
             ))}
           </UnderRows>

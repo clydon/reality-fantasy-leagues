@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChartColumn, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChartColumn, ChevronDown, ChevronRight, Crown, Gamepad2, Repeat, RotateCcw, Shield, Trophy, Tv, UserPlus, type LucideIcon } from "lucide-react";
 import { calledOf } from "@/lib/game/cast-name.js";
-import { COUCH_POINTS, leadWorthNaming, winsOf, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
+import { againstEach, COUCH_POINTS, leadWorthNaming, winsOf, type Against, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
 import {
   useSeasonEpisodes,
   useSeasonStats,
@@ -19,7 +19,7 @@ import {
   type RankRow,
 } from "../data";
 import { allOf, bookOf, FEW, newsOf, nightNumber, rankOf, tellingOf, topOf, type Standing, type Stat } from "@/lib/stats/every";
-import { Between, GameLine, PeopleTable, Said, usualWords, whoLeads, winsWords, type PeopleRow } from "../couch/people-table";
+import { againstHead, againstRows, Between, DidntLoad, GameLine, PeopleTable, Said, usualWords, whoLeads, winsWords, type PeopleRow } from "../couch/people-table";
 import { PointsFrom } from "../couch/points-from";
 import { openStartGame } from "../couch/start-game";
 import { ordinal } from "../games";
@@ -50,7 +50,8 @@ import { useGameDrill } from "../show/game-sheets";
 // for its icon; its key and ?page= stay "break".
 
 const PAGES = {
-  rankings: { title: "Power rankings", line: "Who joins in most", icon: Trophy },
+  // It was "Power rankings", over points for joining in: whoever opened it for who's winning read the wrong person as ahead (look-couch-spec.md).
+  rankings: { title: "Who joins in", line: "Points for playing, watching and talking", icon: Trophy },
   break: { title: "All games", line: "Every game on the couch · join any", icon: Gamepad2 },
   numbers: { title: "By the numbers", line: "What stands out, on the couch and on your shows", icon: ChartColumn },
   previously: { title: "Previously on", line: "The story so far, up to where you are", icon: Tv },
@@ -183,9 +184,12 @@ export function CouchPages({ home, couch, hub }: { home: Home | undefined; couch
 
 // ---------- shared ----------
 
-function Loading() {
+/** The couch's read on its way, or that it never came (the same read Home has: asking here asks for both). */
+function Loading({ couchId = null }: { couchId?: string | null }) {
+  const read = useCouchHub(couchId);
+  if (read.isError) return <DidntLoad again={() => read.refetch()} />;
   return (
-    <div aria-busy className="animate-pulse px-3 pt-5">
+    <div aria-busy className="animate-pulse px-3 pt-5 motion-reduce:animate-none">
       <div className="h-[90px] w-1/2 rounded-[4px] bg-card" />
       <div className="mt-6 h-[180px] rounded-[4px] bg-card" />
     </div>
@@ -215,7 +219,7 @@ function HowYouEarn() {
   return (
     <section className="mt-5 px-4" data-how-earn>
       <Rows>
-        <ValueRow data="how-earn" title="How you earn them" value={`${TIERS[TIERS.length - 1].points} to ${TIERS[0].points} each`} unfolds={open} onClick={() => setOpen(!open)} />
+        <ValueRow data="how-earn" title="What earns points" value={`${TIERS[TIERS.length - 1].points} to ${TIERS[0].points} each`} unfolds={open} onClick={() => setOpen(!open)} />
         {open && (
           <Under data="how-earn">
             {TIERS.map(({ points, ways }) => (
@@ -244,7 +248,7 @@ function WonDoor({ wins, me, total }: { wins: WinRow[]; me: string; total: numbe
   const won = wonMost(wins, me);
   if (!won) return null;
   return (
-    <div className="px-4 pb-5">
+    <div className="px-4 pt-3.5">
       <Rows data="won-door">
         <ValueRow data="won" icon={Trophy} title={won.head} value={`${won.won} of ${total}`} onClick={() => page.show()} />
       </Rows>
@@ -252,15 +256,18 @@ function WonDoor({ wins, me, total }: { wins: WinRow[]; me: string; total: numbe
   );
 }
 
-/** Who you finish above, and who finishes above you. */
-function headToHeadSaid(h2h: { name: string; won: number; lost: number }[]): { head: string; line: string } {
-  const best = h2h[0];
-  const worst = h2h[h2h.length - 1];
+/** Who you finish above, and who finishes above you: by finished games, or who you're ahead of while none is over. */
+function headToHeadSaid({ rows, soFar }: { rows: Against[]; soFar: boolean }): { head: string; line: string } {
+  const counted = rows.filter((r) => r.games > 0);
+  const best = counted[0];
+  const worst = counted[counted.length - 1];
   if (!best) return { head: "Nobody to beat yet", line: "Finish a game with somebody and it’s counted here." };
+  const times = (n: number) => `${n} ${n === 1 ? "time" : "times"}`;
   const up = best.won > best.lost;
   const down = worst.lost > worst.won;
-  if (up) return { head: `You beat ${best.name} the most`, line: down ? `${worst.name} beats you the most, ${worst.lost} times to ${worst.won}.` : "Nobody beats you more than you beat them." };
-  if (down) return { head: `${worst.name} beats you the most`, line: `${worst.lost} times to your ${worst.won}.` };
+  if (soFar) return up ? { head: `You’re ahead of ${best.name}`, line: down ? `${worst.name} is ahead of you. Nothing’s finished yet.` : "Nothing’s finished yet." } : down ? { head: `${worst.name} is ahead of you`, line: "Nothing’s finished yet." } : { head: "Nothing in it so far", line: "Nothing’s finished yet." };
+  if (up) return { head: `You beat ${best.name} the most`, line: down ? `${worst.name} beats you the most, ${times(worst.lost)} to ${worst.won}.` : "Nobody beats you more than you beat them." };
+  if (down) return { head: `${worst.name} beats you the most`, line: `${times(worst.lost)} to your ${worst.won}.` };
   return { head: "Nothing in it so far", line: "As many games won as lost, against everybody." };
 }
 
@@ -268,7 +275,7 @@ function headToHeadSaid(h2h: { name: string; won: number; lost: number }[]): { h
  *  you against each of them. */
 function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; me: string; couchId?: string | null }) {
   const [picked, setTab] = useState<"year" | "all" | "h2h" | null>(null);
-  if (!hub) return <Loading />;
+  if (!hub) return <Loading couchId={couchId} />;
   const r = hub.rankings;
   if (!r) return <Said line="Everyone on a couch earns points for joining in: playing, watching and talking.">Nobody here yet</Said>;
   // This year only once the couch has done something before it; till then it opens on all time.
@@ -276,7 +283,8 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
   const rows = (tab === "year" && r.year) || r.all;
   const played = hub.played ?? [];
   const wins = wonBy(hub);
-  const said = tab === "h2h" ? headToHeadSaid(r.h2h) : joinsIn(rows, me);
+  const against = againstEach(played, r.all.map((x) => ({ userId: x.userId, name: x.name })), me);
+  const said = tab === "h2h" ? headToHeadSaid(against) : joinsIn(rows, me);
   const alone = r.all.length < 2;
   return (
     <>
@@ -295,22 +303,11 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
         {said?.head ?? "You’re not on this couch’s table"}
       </Said>
       {tab === "h2h" ? (
-        r.h2h.length > 0 && (
-          <PeopleTable
-            data="h2h"
-            head="Finished higher, you–them"
-            rows={r.h2h.map((h) => ({
-              id: h.userId,
-              name: h.name,
-              n: `${h.won}–${h.lost}`,
-              sub: `${h.games} ${h.games === 1 ? "game" : "games"}${h.tied ? `, ${h.tied} level` : ""}`,
-              open: () => <Between played={played} me={me} them={h.userId} name={h.name} couchId={couchId} />,
-            }))}
-          />
+        against.rows.length > 0 && (
+          <PeopleTable data="h2h" head={againstHead(against.soFar)} rows={againstRows(against, (h) => <Between played={played} me={me} them={h.userId} name={h.name} couchId={couchId} />)} />
         )
       ) : (
         <>
-          <WonDoor wins={wins} me={me} total={finishedGames(hub)} />
           <PeopleTable
             data="points"
             head={tab === "year" ? "Couch points this year" : "Couch points"}
@@ -334,6 +331,7 @@ function RankingsPage({ hub, me, couchId = null }: { hub: CouchHub | undefined; 
             })}
           />
           <HowYouEarn />
+          <WonDoor wins={wins} me={me} total={finishedGames(hub)} />
           {alone && couchId && (
             <div className="px-4 pt-5">
               <Btn wide onClick={() => openCouchSheet({ kind: "invite", couchId })}>
@@ -443,19 +441,41 @@ const COUNTS: Record<string, string> = { shows: "Shows on their list", called: "
 const countsOf = (a: Accolade) =>
   a.key === "streak" ? `${a.rest![0].toUpperCase()}${a.rest!.slice(1)}` : a.key === "watched" ? `People watching it, ${a.rest!.replace(/ of you$/, "")}` : a.n == null ? `${a.stat}: ${a.line}` : `${COUNTS[a.key] ?? a.stat}${a.key === "shows" && a.rest ? `, ${a.rest}` : ""}`;
 
-/** One of the couch's own: a face, whose, what it counts, the number. */
-function StandOut({ mark, who, what, n, data }: { mark: ReactNode; who: string; what: string; n?: number | null; data: string }) {
+/** One of the couch's own: a face, whose, what it counts, the number; a tap is everybody's at it, or the page it's from. */
+function StandOut({ mark, who, what, n, data, board, me, onClick }: { mark: ReactNode; who: string; what: string; n?: number | null; data: string; board?: Accolade["board"]; me: string; onClick?: () => void }) {
+  const [on, setOn] = useState(false);
+  const opens = !!board && board.length > 1;
+  const Tag = opens || onClick ? "button" : "div";
   return (
-    <div data-accolade-row={data} className="flex min-h-[62px] items-center gap-3 border-t border-border px-3 py-2 first:border-t-0">
-      {mark}
-      <span className="min-w-0 flex-1">
-        <b className="type-row block">{who}</b>
-        <small className="type-small block text-pretty text-muted-foreground">{what}</small>
-      </span>
-      {n != null && <b className="type-num flex-none text-num-lead">{n}</b>}
+    <div data-accolade-row={data} className="border-t border-border first:border-t-0">
+      <Tag {...(opens ? { type: "button" as const, "aria-expanded": on, onClick: () => setOn(!on) } : onClick ? { type: "button" as const, onClick } : {})} className={`${opens || onClick ? "nd-press" : ""} flex min-h-[62px] w-full items-center gap-3 px-3 py-2 text-left`}>
+        {mark}
+        <span className="min-w-0 flex-1">
+          <b className="type-row block">{who}</b>
+          <small className="type-small block text-pretty text-muted-foreground">{what}</small>
+        </span>
+        {n != null && <b className="type-num flex-none text-num-lead">{n}</b>}
+        {opens ? <ChevronDown className={`-ml-1 size-[18px] flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${on ? "rotate-180" : ""}`} aria-hidden /> : <ChevronRight className={`-ml-1 size-[18px] flex-none text-muted-foreground ${onClick ? "" : "invisible"}`} aria-hidden />}
+      </Tag>
+      {on && (
+        <ul data-accolade-board={data} className="nd-unfold mx-3 mb-3 rounded-[3px] bg-background/60">
+          {board!.map((p) => (
+            <li key={p.userId} className="flex min-h-11 items-center gap-3 border-t border-border px-3 py-1.5 first:border-t-0">
+              <Mine you={p.userId === me}>
+                <Avatar id={p.userId} name={p.name} size={24} />
+              </Mine>
+              <span className="min-w-0 flex-1 truncate text-body-small font-semibold">{p.userId === me ? "You" : p.name}</span>
+              <b className="type-num flex-none text-num-row">{p.n}</b>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
+
+/** Yours has the white ring, wherever your face is. */
+const Mine = ({ you, children }: { you: boolean; children: ReactNode }) => <span className={`flex-none rounded-[3px] ${you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>{children}</span>;
 
 /** By the numbers: what stands out about us first, then on each show you're on, its best few as faces; a season that's over is a row, shut. A tile
  *  opens that stat. Every number is counted up to where you are in each show (and the couch's from your copy of each game). */
@@ -469,6 +489,8 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
   const before = numbers.filter(over);
   const you = (id: string | null, name: string) => (id === me ? "You" : name);
   const stands = !!top.length || !!accolades?.length;
+  const shelf = usePushedPage("trophies");
+  const nav = useNav();
   const showOf = (name: string) => shows.find((s) => s.show.name === name && s.show.artUrl);
   return (
     <div className="pt-5">
@@ -480,7 +502,17 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
           {top.length > 0 && (
             <StandOut
               data="wins"
-              mark={top.length === 2 ? <Pair two={top} face={(p) => <Avatar id={p.userId} name={p.name} size={24} />} /> : <Avatar id={top[0].userId} name={top[0].name} size={36} />}
+              me={me}
+              onClick={() => shelf.show()}
+              mark={
+                top.length === 2 ? (
+                  <Pair two={top} face={(p) => <Avatar id={p.userId} name={p.name} size={24} />} />
+                ) : (
+                  <Mine you={top[0].userId === me}>
+                    <Avatar id={top[0].userId} name={top[0].name} size={36} />
+                  </Mine>
+                )
+              }
               who={whoLeads(top, me).who}
               what={`Games won, of ${finishedGames(hub)}`}
               n={top[0].won}
@@ -490,11 +522,16 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
             <StandOut
               key={a.key}
               data={a.key}
+              me={me}
+              board={a.board}
+              onClick={showOf(a.who) && a.key === "watched" ? () => nav.push(paths.show(showOf(a.who)!.seasonId)) : undefined}
               mark={
                 a.tied ? (
                   <Pair two={a.tied} face={(p) => <Avatar id={p.userId} name={p.name} size={24} />} />
                 ) : a.userId ? (
-                  <Avatar id={a.userId} name={a.who} size={36} />
+                  <Mine you={a.userId === me}>
+                    <Avatar id={a.userId} name={a.who} size={36} />
+                  </Mine>
                 ) : showOf(a.who) ? (
                   <ShowArt seasonId={`acc-${a.key}`} artUrl={showOf(a.who)!.show.artUrl} name={a.who} bare className="size-9 flex-none rounded-[3px]" />
                 ) : (
@@ -530,7 +567,7 @@ function ByTheNumbers({ shows, couch, hub, me }: { shows: HomeShow[]; couch: Cou
               const led = new Map<string, number>();
               for (const l of x.all) if (l.who.length === 1) led.set(l.who[0].first, (led.get(l.who[0].first) ?? 0) + 1);
               const best = [...led].sort((a, b) => b[1] - a[1])[0];
-              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} leads ${best[1]}` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
+              return <ValueRow key={x.s.seasonId} data={`numbers-${x.s.seasonId}`} mark={<ShowArt seasonId={`n-${x.s.seasonId}`} artUrl={x.s.show.artUrl} name={showLabel(x.s)} bare className="size-8" />} title={showLabel(x.s)} value={best ? `${best[0]} leads ${best[1]} ${best[1] === 1 ? "stat" : "stats"}` : `${x.all.length} stats`} onClick={() => x.open(null)} />;
             })}
           </Rows>
         </section>
@@ -770,7 +807,7 @@ function wonLine(p: Plaque, me: string): string {
 
 /** Who's won what: the couch by games won, each with the games behind it; every finished game by its season; one to play again. */
 function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: string; couchId: string | null }) {
-  if (!hub) return <Loading />;
+  if (!hub) return <Loading couchId={couchId} />;
   const t = hub.trophies;
   const wins = wonBy(hub);
   const played: PlayedGame[] = (hub.played ?? []).filter((g) => g.ended);

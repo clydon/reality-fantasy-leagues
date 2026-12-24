@@ -82,8 +82,8 @@ export function CtlRow({ k, onSet, label }: { k: Control; onSet: (v: unknown) =>
     const back = (s: string) => k.options!.find((o) => String(o[0]) === s)?.[0];
     return (
       <div data-control={k.id} className="px-3.5 py-2">
-        <PartLabel aside={k.sub}>{name}</PartLabel>
-        <Seg data={k.id} label={name} cols={all.length === 5 && all.every(([, l]) => l.length <= 5) ? 5 : all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
+        {name && <PartLabel aside={k.sub}>{name}</PartLabel>}
+        <Seg data={k.id} label={name || k.label} cols={all.length === 5 && all.every(([, l]) => l.length <= 5) ? 5 : all.length > 4 ? 2 : all.length === 4 ? 4 : all.length} options={all} value={known && !other ? String(value) : k.other ? "__other" : String(value)} onPick={(s) => (s === "__other" ? setOther(true) : (setOther(false), onSet(back(s))))} />
         {k.other && (other || !known) && (
           <div className="mt-2 flex items-center justify-between gap-3">
             <span className="text-detail text-muted-foreground">
@@ -386,7 +386,15 @@ export function ChangeLevel(p: LevelProps) {
       {p.after}
       {groups
         .filter((g) => g.list.length)
-        .map((g, i) => (
+        .map((g, i) => g.list.length === 1 && settingOf(gm, g.list[0]) ? (
+          // One setting that's always part of the game: its name once, then its values.
+          <section key={g.label || i} className={i || settings.length || p.top ? "mt-[22px]" : ""}>
+            <PartLabel>{g.list[0].name}</PartLabel>
+            <div data-setup-setting={g.list[0].id} className="overflow-hidden rounded-[14px] bg-secondary">
+              <PicAndCtls c={g.list[0]} spec={spec} labels={g.list[0].controls.length === 1 ? { [g.list[0].controls[0].id]: "" } : undefined} onSet={(id, v) => p.onSet(g.list[0], id, v)} />
+            </div>
+          </section>
+        ) : (
           <section key={g.label || i} className={i || settings.length || p.top ? "mt-[22px]" : ""}>
             {g.label && <PartLabel aside={g.aside}>{g.label}</PartLabel>}
             <Group data={`changes-${i}`}>

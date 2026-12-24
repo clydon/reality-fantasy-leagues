@@ -89,7 +89,7 @@ async function main() {
       check((await p.locator('[data-setting-line="pace"] [data-settings="pace"]').count()) === 0, "alex · one line open at a time");
       // Round 3a's new parts of the page.
       const page = p.locator(`[data-game-settings="${L.lineup}"]`);
-      check((await p.getByText("Manage this game", { exact: true }).count()) >= 1, "alex · the page is titled Manage this game");
+      check(/Manage this game/.test(await p.locator(".scp-top").last().innerText()), "alex · by the game's name, and under it Manage this game");
       await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).nth(3).waitFor({ timeout: 10000 }).catch(() => {});
       check((await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).count()) === 4, "alex · Who's playing: the game's four people");
       check((await page.locator("[data-freeze] [data-setting=freeze]").count()) === 1 && !(await page.locator("[data-freeze] [data-setting=freeze]").isDisabled()), "alex · Freeze the rules, his to switch");

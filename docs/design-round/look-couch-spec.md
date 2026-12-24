@@ -68,23 +68,25 @@ in the story.
 | Page | "Here:" | What on the first screen says so |
 |---|---|---|
 | The bell | "What's new, and who's waiting on me." | Waiting on you, then New |
-| Power rankings | "Who joins in the most, win or lose." | the sentence on top, then the points. **Its name says something else** |
-| Head to head | "How I do against each of my friends." | who you beat most, then 5–2, 4–5, 2–5 |
+| Who joins in (was Power rankings) | "Who joins in the most, win or lose." | its name, the sentence on top, then the points; who's won most is under the table |
+| Head to head | "How I do against each of my friends." | who you beat most, then a score each, by finished games |
 | Trophy shelf | "Who's won what." | who's won the most, then everybody's wins |
 | By the numbers | "Who's best at what: us, then the people on TV." | the couch's own few, then each show's faces |
 | Your record | "How I've done in every game." | won 1 of 5, then each game by season |
-| Plan a watch along | "I'm asking everybody to watch the next one together." | which, when, their faces, what they'll get, Ask |
+| Plan a watch along | "I'm asking everybody to watch this one together." | which, when, their faces, what they'll get, Ask |
 | Manage this game | "Everything about this game I can change." | what needs you, then every rule with how it's set |
 | Games you run | "The games I'm in charge of." | what needs you, then the games |
 | Results | "Whether last night's results are in." | "Episode 5 is in" |
 | Recent changes | "Who changed what in our games, and when." | today's, then yesterday's |
-| Start a game's settings | "Every rule of this game, and what else it could be." | the rules in four groups, each with its "or" |
+| Start a game's settings | "Every rule of this game, and what else it could be." | seven rules, each with how it's set and its "or" |
 | The public pool | "Pick who stays each week, against everybody on the app." | Pick who stays, the faces, who's ahead |
 
 **Two pages have the same sentence.** The Trophy shelf and Your record both say who's won what, one for everybody and one for you: your row on the shelf opens onto the very games Your
-record lists. Head to head is on two pages, whole (Power rankings' third tab, and Your record). And who's won the most is said on three. The move, not built: **one page, Who's won**
-(everybody by games won; tap somebody and it's their games and you against them), which takes in Your record and Head to head; and Power rankings, left with one thing, called what it
-is, **Who joins in**.
+record lists. Head to head is on two pages, whole (Who joins in's third tab, and Your record). And who's won the most is said on three. The move, not built: **one page, Who's won**
+(everybody by games won; tap somebody and it's their games and you against them), which takes in Your record and Head to head, and leaves Who joins in with the one thing it's named for.
+
+**One name changed.** Power rankings is **Who joins in**. Over points for playing, watching and talking, the old name told anybody opening it who's winning, and it was wrong. Its door on
+Home already says Couch points.
 
 ## What the first view has to do (perception)
 

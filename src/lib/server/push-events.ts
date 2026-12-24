@@ -18,7 +18,7 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { finalWhen } from "@/lib/game/final-results.js";
 import { after } from "next/server";
-import { clock, resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
+import { resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";

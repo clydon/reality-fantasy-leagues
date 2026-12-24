@@ -2,7 +2,8 @@
 
 import { RotateCcw, Zap } from "lucide-react";
 import { airTime, dayDiff, dayOf, hourOf } from "../clock";
-import { backstage, useAfterResults, useChanges, type ChangeLine } from "../data";
+import { DidntLoad } from "../couch/people-table";
+import { backstage, useAfterResults, useChanges, useHome, type ChangeLine } from "../data";
 import { NoteLook } from "../hub/note-look";
 import type { ShowData } from "../screens/show-space";
 import { Rows, RowsHead } from "../settings/rows";
@@ -25,8 +26,9 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
   const couchId = show.couch?.id ?? null;
   const changes = useChanges(seasonId, couchId);
   const refresh = useAfterResults();
+  const me = useHome().data?.user.id;
 
-  if (changes.error) return <EmptyState icon={RotateCcw} title="Couldn’t load the changes" line={(changes.error as Error).message} />;
+  if (changes.error && !changes.data) return <DidntLoad again={() => changes.refetch()} />;
   if (!changes.data) return <div aria-busy className="mx-4 mt-6 h-48 animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   const lines = changes.data.lines;
   if (!lines.length) return <EmptyState icon={RotateCcw} title="Nothing’s changed yet" line="Whenever somebody changes a game here, or results go in, it’s on this page with who did it." />;
@@ -50,7 +52,7 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
           <RowsHead>{day}</RowsHead>
           <Rows>
             {list.map((l) => (
-              <Line key={l.batch} l={l} games={show.games.length} onUndo={() => undo(l)} />
+              <Line key={l.batch} l={l} me={me} games={show.games.length} onUndo={() => undo(l)} />
             ))}
           </Rows>
         </section>
@@ -59,9 +61,10 @@ export function ChangesPage({ seasonId, show }: { seasonId: string; show: ShowDa
   );
 }
 
-function Line({ l, games, onUndo }: { l: ChangeLine; games: number; onUndo: () => Promise<void> }) {
+function Line({ l, me, games, onUndo }: { l: ChangeLine; me?: string; games: number; onUndo: () => Promise<void> }) {
   // Nobody's: its own words say it came in by itself.
-  const who = l.who?.name ?? (l.kind === "results.correction" ? "Checked and put right" : null);
+  const you = !!l.who && l.who.userId === me;
+  const who = you ? "You" : (l.who?.name ?? (l.kind === "results.correction" ? "Checked and put right" : null));
   const at = hourOf(Date.parse(l.at));
   const where = games > 1 && l.games.length ? (l.games.length > 2 ? `${l.games.length} games` : l.games.join(" and ")) : null;
   const till = l.tier === 3 && l.undoUntil && !l.undone ? `Can come back till ${new Date(l.undoUntil).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : null;
@@ -70,7 +73,9 @@ function Line({ l, games, onUndo }: { l: ChangeLine; games: number; onUndo: () =
       <NoteLook
         mark={
           l.who ? (
-            <Avatar id={l.who.userId} name={l.who.name} size={36} />
+            <span className={`block rounded-[3px] ${you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
+              <Avatar id={l.who.userId} name={l.who.name} size={36} />
+            </span>
           ) : (
             <span className="grid size-9 place-items-center rounded-[3px] bg-secondary" aria-hidden>
               <Zap className="size-[18px]" />
@@ -78,7 +83,7 @@ function Line({ l, games, onUndo }: { l: ChangeLine; games: number; onUndo: () =
           )
         }
         title={<span className={l.undone ? "text-muted-foreground line-through decoration-1" : ""}>{l.text}</span>}
-        line={[[who, where, at].filter(Boolean).join(", "), l.tier === 2 && !l.undone ? "Points moved" : null, till, l.undone ? `Undone by ${l.undone.by ?? "somebody"}, ${airTime(Date.parse(l.undone.at))}` : null].filter(Boolean).join(". ")}
+        line={[[who, where, at].filter(Boolean).join(", "), l.tier === 2 && !l.undone ? "The standings moved" : null, till, l.undone ? `Undone by ${l.undone.by ?? "somebody"}, ${airTime(Date.parse(l.undone.at))}` : null].filter(Boolean).join(". ")}
         end={
           l.undoable ? (
             <Btn small data-undo={l.batch} action={onUndo}>

@@ -109,7 +109,7 @@ function PlaceMark({ place }: { place: BellPlace }) {
   const Way = place.moved === "up" ? ArrowUp : ArrowDown;
   return (
     <span data-note-place={place.rank} data-moved={place.moved ?? undefined} className="relative grid size-10 place-items-center rounded-[3px] bg-secondary">
-      <b className="type-num text-[19px]">{place.rank}</b>
+      <b className="type-num text-num-row">{place.rank}</b>
       {place.moved && (
         <i className={`absolute -right-1.5 -top-1.5 grid size-[18px] place-items-center rounded-full ring-2 ring-card ${place.moved === "up" ? "bg-good text-good-foreground" : "bg-muted-foreground text-card"}`}>
           <Way className="size-3" strokeWidth={3.5} aria-hidden />
@@ -151,10 +151,10 @@ function NoteRow({ note, now, quiet, must, onGo }: { note: Note; now: number; qu
     await after();
     toast(yes ? `${act.name} can join now` : "They aren’t told");
   };
-  const imIn = async () => {
+  const come = async (yes: boolean) => {
     if (act?.do !== "imIn") return;
-    setPlans((await plansApi.answer(act.planId, "in")).plans);
-    setSaid({ said: "You’re in", did: true });
+    setPlans((await plansApi.answer(act.planId, yes ? "in" : "out")).plans);
+    setSaid({ said: yes ? "You’re in" : "Can’t make it", did: yes });
   };
 
   const button =
@@ -162,29 +162,26 @@ function NoteRow({ note, now, quiet, must, onGo }: { note: Note; now: number; qu
       <Btn small tone={tone} data-note-act={act.label} className={ACT} onClick={() => onGo(note)}>
         {act.label}
       </Btn>
-    ) : act.do === "imIn" ? (
-      <Btn small tone={tone} data-note-act="in" className={ACT} action={imIn}>
-        I&rsquo;m in
-      </Btn>
     ) : null;
-  // Two answers to somebody waiting on you sit under the words, each in its own.
-  const both = !done && act?.do === "letIn" && (
+  // A yes or a no to somebody waiting on you sit under the words, each as near as the other.
+  const pair = (yes: string, no: string, run: (yes: boolean) => Promise<void>, data: [string, string]) => (
     <span className="mt-2.5 flex gap-2">
-      <Btn small tone={tone} data-note-act="let-in" className={`${ACT} min-w-24`} action={() => letIn(true)}>
-        Let in
+      <Btn small tone={tone} data-note-act={data[0]} className={`${ACT} min-w-24`} action={() => run(true)}>
+        {yes}
       </Btn>
-      <Btn small data-note-act="not-now" className={`${ACT} min-w-24`} action={() => letIn(false)}>
-        Not now
+      <Btn small data-note-act={data[1]} className={`${ACT} min-w-24`} action={() => run(false)}>
+        {no}
       </Btn>
     </span>
   );
+  const both = done ? null : act?.do === "letIn" ? pair("Let in", "Not now", letIn, ["let-in", "not-now"]) : act?.do === "imIn" ? pair("I’m in", "Can’t make it", come, ["in", "out"]) : null;
   const end = done ? (
     <span data-note-done={done.said} className={`flex items-center gap-1 text-body-small font-bold ${done.did ? "text-good" : "text-muted-foreground"} ${said ? "chip-land" : ""}`}>
       {done.did && <Check className="size-4" strokeWidth={3} aria-hidden />}
       {done.said}
     </span>
   ) : (
-    (button ?? (both ? null : <span className="self-start text-[12px] tabular-nums text-muted-foreground">{ago}</span>))
+    (button ?? (both ? null : <span className="type-small self-start tabular-nums text-muted-foreground">{ago}</span>))
   );
   // When there's something at the row's end already, how long ago closes its line.
   const line = end && !button && !done ? note.body : [note.body.replace(/\.$/, ""), ago].filter(Boolean).join(" · ");
@@ -324,7 +321,11 @@ function NotesSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open
     if (n.who?.couchId) return leave(() => openCouchSheet({ kind: "person", couchId: n.who!.couchId!, userId: n.who!.userId }));
     leave(() => nav.push(n.act?.do === "go" ? n.act.href : n.link));
   };
-  const row = (band: BandId) => (n: Note, i: number) => <NoteRow key={n.id} note={n} now={now} quiet={band === "earlier"} must={band === "waiting" && i === 0} onGo={go} />;
+  function row(band: BandId) {
+    return function BandRow(n: Note, i: number) {
+      return <NoteRow key={n.id} note={n} now={now} quiet={band === "earlier"} must={band === "waiting" && i === 0} onGo={go} />;
+    };
+  }
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Notifications" subtitle={!data ? "…" : rows.length && !fresh.length && !of("waiting").length ? "Nothing new" : undefined}>
       <div data-notes-sheet>

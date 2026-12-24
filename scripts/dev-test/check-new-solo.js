@@ -241,7 +241,7 @@ const until = async (fn, ms = 12000) => {
     await page.waitForURL(/\/games\?page=pool/, { timeout: 15000 });
     check(await page.locator('[data-pool-page="in"] [data-pool-hero]').waitFor({ timeout: 20000 }).then(() => true, () => false), "the pool's page: your streak");
     const hero = (await page.locator("[data-pool-hero]").innerText()).toLowerCase();
-    check(/^1 right in a row/.test(hero.trim()) && /1st of 3/.test(hero) && /episode 7/.test(hero), "1 right in a row, 1st of 3, pick who stays in Episode 7", hero);
+    check(/^pick who stays/.test(hero.trim()) && /episode 7/.test(hero) && /right makes 2 in a row/.test(hero), "what there is to do, by when, and what's riding on it", hero);
     check((await page.locator('[data-people-table="pool"] [data-person-row]').count()) === 3, "everybody: three usernames");
     await shot(page, "02-pool-page");
     let st = (await leagueOf(P)).state;

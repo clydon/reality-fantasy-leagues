@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SwitchRow } from "../../settings/controls";
-import { ArrowLeftRight, Ban, CalendarClock, CalendarRange, ChevronDown, ChevronRight, Coins, Hand, Hash, Heart, Layers, Lock, Play, ScrollText, Search, SlidersHorizontal, Sparkles, Star, Timer, Trophy, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Ban, CalendarClock, CalendarRange, ChevronRight, Coins, Hand, Hash, Heart, Layers, Lock, Play, ScrollText, Search, SlidersHorizontal, Sparkles, Star, Timer, Trophy, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { allowanceLine, tryPreview, type PreviewAllowance } from "../../preview/ask";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
@@ -800,16 +800,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (!game) return;
     setGame({ ...game, spec: next, before: row in game.before ? game.before : { ...game.before, [row]: game.spec } });
   };
-  /** Make it… (decision 20; the catalog's makeIt): the change made, its part opened with it chosen, "Made it: … · Undo". */
-  const makeItNow = (id: string) => {
-    if (!game) return;
-    const r = gm.makeIt(game.spec, id, pg);
-    if (!r) return toast.quiet("That doesn't fit this game as it's set");
-    const was = game;
-    setGame({ ...game, spec: r.spec, before: r.row in game.before ? game.before : { ...game.before, [r.row]: game.spec }, bots: r.start ? { n: r.start.bots.n, level: r.start.bots.level as BotLevel } : game.bots });
-    toast(r.said, { undo: () => setGame(was) });
-    push({ k: "change", row: r.row, focus: id });
-  };
   /** Your own question's host: the season's first game of questions that plays (the over/under, a sport's props), on its own length. */
   const ownHost = (): { b: Base; spec: Spec } | null => {
     const plays = bases.filter((b) => verdicts.get(b.id)?.state === "plays");
@@ -1166,11 +1156,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const own = g.own.length ? ` Plus ${g.own.length === 1 ? "a moment" : `${g.own.length} moments`} of your own.` : "";
     // The engine's sentence, without its "A game for Survivor 51:" (the header says where).
-    const first = ((v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/)[0] ?? "").replace(/^./, (c) => c.toUpperCase());
+    const sentences = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/);
+    const first = (sentences[0] ?? "").replace(/^./, (c) => c.toUpperCase());
+    // And what it takes to win, where the engine says it in a few words ("Longest streak wins.").
+    const won = sentences.slice(1).find((x) => /^(Longest|Most|Last|Highest)\b[^.]{0,40}\bwins\.?$/.test(x));
     // The span once: the engine's sentence may already say it.
     const says = first.toLowerCase().includes(stretch.replace(/\.$/, "").toLowerCase()) || /finale|last game|\b(weeks|days|games|rounds|episodes) \d+\s*[–-]\s*\d+/i.test(first);
     // The engine says a line and then its value again ("over or under 5.5 (5.5)"): once (BACKLOG 437).
-    return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}`.replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim();
+    return `${first}${first && !/[.!?]$/.test(first) ? "." : ""}${own}${says ? "" : ` ${stretch}`}${won ? ` ${won}` : ""}`.replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim();
   };
   /** A part's level's summary (B3): the engine's sentences after its first (each part says itself: "Every two episodes the lowest
    *  scorer over them is out."), so a value set on the level is said as it changes; the team's and scoring's in the first. */
@@ -1234,7 +1227,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           }}
           onPreview={() => tryIt(game)}
           onRules={() => push({ k: "rules" })}
-          onMakeIt={makeItNow}
           onQuestion={(i) => push({ k: "question", i })}
           onAddQuestion={() => push({ k: "addq" })}
           sport={sport}
@@ -2034,7 +2026,7 @@ function WaysToPlay({ ways, chosen, nouns }: { ways: Ways; chosen: string; nouns
   const others = all.filter((w) => w.base.id !== chosen).map((w) => w.as);
   return (
     <Group data="ways">
-      <Row data="ways" mark={<Pictogram id={chosen} className="size-5" />} label="Ways to play it" sub={open ? null : upFirst(listed(others, 3))} value={String(all.length)} open={open} onClick={() => setOpen(!open)} />
+      <Row data="ways" mark={<Pictogram id={chosen} className="size-5" />} label="Ways to play it" sub={open ? null : upFirst(listed(others))} value={`${others.length} more`} open={open} onClick={() => setOpen(!open)} />
       {open && (
         <div role="radiogroup" aria-label="Ways to play it" data-gallery-ways={ways.id} className="animate-in fade-in slide-in-from-top-1.5 duration-200 motion-reduce:animate-none [&>*+*]:border-t [&>*+*]:border-border/70">
           {all.map((w) => {
@@ -2070,13 +2062,16 @@ const INSIDE: Record<string, string> = {
 };
 const upFirst = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 
-/** "last one standing, no repeats, a second pick", past `most` "and 2 more". */
-function listed(names: string[], most = 3): string {
+/** "last one standing, no repeats and 3 more": as many as one line takes at 390 (`room` letters), so a setting is two lines and no more. */
+function listed(names: string[], room = 38): string {
   const small = names.map((n) => (/^[A-Z][a-z ]/.test(n) ? n[0].toLowerCase() + n.slice(1) : n));
-  return small.length > most ? `${small.slice(0, most).join(", ")} and ${small.length - most} more` : small.join(", ");
+  const first = (n: number) => (n >= small.length ? small.join(", ") : `${small.slice(0, n).join(", ")} and ${small.length - n} more`);
+  let n = 1;
+  while (n < small.length && first(n + 1).length <= room) n++;
+  return first(n);
 }
 
-/** The setup's settings, in four groups (docs/design-round/look-couch-spec.md): what you do, how it's won, when, who's in it. */
+/** The setup's settings, in four panels (docs/design-round/look-couch-spec.md): what you do, how it's won, when, who's in it. */
 const SETTING_ICONS: Record<string, LucideIcon> = {
   play: Hand,
   twists: Sparkles,
@@ -2111,7 +2106,6 @@ function BaseBody(p: {
   onUndo: (row: string) => void;
   onPreview: () => void;
   onRules: () => void;
-  onMakeIt: (id: string) => void;
   onQuestion: (i: number) => void;
   onAddQuestion: () => void;
   sport: SportView | null;
@@ -2219,7 +2213,6 @@ function BaseBody(p: {
   const capPart = playStates.find((c) => c.id === "cap" && c.on) ?? null;
   // Secret Traitors make the game what it is (d-traitors): drawn on the setup, not only a level down under Twists.
   const traitors = p.top ? null : (states.twists.find((c) => c.id === "traitors" && c.on) ?? null);
-  const scored = kind === "draft" || kind === "pick";
   // B5: a sport's own scoring in view (e-stats: points for each stat; e-cats: the stat columns), in place of the Scoring row; a week's
   // pick'em (e-week) in place of its question's sentence.
   const sportScore = (game.spec.score ?? {}) as { by?: string; categories?: unknown };
@@ -2242,7 +2235,7 @@ function BaseBody(p: {
     const could = states[r].filter((x) => !x.on && !x.why && !x.coming && !x.sheet).map(nameOf);
     const inside = EXCLUSIVE.has(r) ? [] : states[r].filter((x) => x.on && x.controls.length && !["size", "draft", "what", "shows"].includes(x.id)).map(nameOf);
     const all = [...inside, ...could];
-    return all.length ? upFirst(`${inside.length ? "" : "or "}${listed(all, 4)}`) : null;
+    return all.length ? upFirst(`${inside.length ? "" : "or "}${listed(all, inside.length ? 38 : 35)}`) : null;
   };
   /** The details, each its own setting: how it's set is its first control's word. */
   const details = states.details.filter((x) => x.on && x.controls.length);
@@ -2253,7 +2246,7 @@ function BaseBody(p: {
   const elseWord = (x: ChangeState) => {
     const k = x.controls[0];
     const rest = x.controls.length === 1 ? (k.options ?? []).filter((o) => String(o[0]) !== String(k.value)).map((o) => o[1]) : [];
-    return rest.length ? `Or ${listed(rest)}` : x.line;
+    return rest.length ? `Or ${listed(rest, 35)}` : x.line;
   };
   const [opened, setOpened] = useState<string | null>(null);
   const toggle = (id: string) => setOpened((x) => (x === id ? null : id));
@@ -2284,8 +2277,6 @@ function BaseBody(p: {
       onAsk={(m) => p.setGame(askedAgain(gm, game, i, pg, m))}
     />
   );
-  const makeIt = p.top ? { first: [], more: [] } : gm.makeItFor(game.spec, pg);
-  const [moreWays, setMoreWays] = useState(false);
   const settled = asks.map((q) => (q.settle as { by?: string } | undefined)?.by);
   // How long and Pace, a row each opening in place: in view on a setup, under More rules on your own question (a-own).
   // Round e3x: a sport's season of one game (a game's own, made from its tile) has no length to choose: the game is the game.
@@ -2376,10 +2367,9 @@ function BaseBody(p: {
   const detail = (x: ChangeState) => <Row key={x.id} data="details" mark={iconOf(x.id)} label={x.name} sub={elseWord(x)} value={<span className="line-clamp-2">{setWord(x)}</span>} go changed={"details" in game.before} onClick={() => p.onRow("details", x.id)} />;
   const lineupLock = statsPart && kind === "draft" && !(game.spec.count as { all?: boolean } | undefined)?.all && !(!!input.sport && input.total === 1 && Array.isArray((game.spec.count as { slots?: unknown } | undefined)?.slots));
   const groups = [
-    { id: "do", name: "What you do", rows: [shown("play") && setting("play"), shown("twists") && setting("twists"), ...details.filter((x) => x.id === "waivers").map(detail)] },
+    { id: "do", rows: [shown("play") && setting("play"), shown("twists") && setting("twists"), ...details.filter((x) => x.id === "waivers").map(detail)] },
     {
       id: "win",
-      name: "How it’s won",
       rows: [
         setting("compete"),
         shown("scoring") && setting("scoring"),
@@ -2399,7 +2389,6 @@ function BaseBody(p: {
     },
     {
       id: "when",
-      name: "When",
       rows: [
         <Fragment key="length-pace">{lengthPace}</Fragment>,
         lineupLock && <LockRow key="lock" mark={iconOf("lock")} gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups are due" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />,
@@ -2409,7 +2398,6 @@ function BaseBody(p: {
     },
     {
       id: "who",
-      name: "Who’s in it",
       rows: [
         setting("who"),
         ...details.filter((x) => x.id === "join").map(detail),
@@ -2519,40 +2507,18 @@ function BaseBody(p: {
         </>
       )}
 
-      <div data-gallery-rows className="mt-[22px] flex flex-col gap-[22px] first:mt-0">
-        {p.ways && !p.top && <WaysToPlay ways={p.ways} chosen={game.base.id} nouns={input.nouns} />}
+      {/* Panels with a gap between and no headings: the gap groups them, as your page's settings do. */}
+      <div data-gallery-rows className="mt-3.5 flex flex-col gap-3.5 first:mt-0">
         {groups.map((g) => (
-          <section key={g.id} data-setting-group={g.id}>
-            <PartLabel>{g.name}</PartLabel>
-            <Group data={g.id}>{g.rows}</Group>
-          </section>
+          <Group key={g.id} data={g.id}>
+            {g.rows}
+          </Group>
         ))}
+        {p.ways && !p.top && <WaysToPlay ways={p.ways} chosen={game.base.id} nouns={input.nouns} />}
       </div>
 
-      {makeIt.first.length > 0 && (
-        <section data-gallery-make-section className="mt-[22px]">
-          <PartLabel aside="one tap, with Undo">Or make it…</PartLabel>
-          <div className="grid grid-cols-2 gap-2.5">
-            {[...makeIt.first, ...(moreWays ? makeIt.more : [])].map((m) => (
-              <button key={m.id} type="button" data-gallery-makeit={m.id} onClick={() => p.onMakeIt(m.id)} className={`nd-press flex min-h-16 min-w-0 items-center gap-3 rounded-[12px] bg-secondary p-2 pr-3 text-left ${FOCUS}`}>
-                <span aria-hidden className="grid size-12 flex-none place-items-center rounded-[9px] bg-foreground/[0.08]">
-                  <Pictogram id={gm.changeById(m.id)?.icon ?? "trophy"} className="size-7" />
-                </span>
-                <b className="min-w-0 text-row font-bold leading-tight">{m.name}</b>
-              </button>
-            ))}
-          </div>
-          {makeIt.more.length > 0 && (
-            <button type="button" data-gallery-makeit-more aria-expanded={moreWays} onClick={() => setMoreWays(!moreWays)} className={`nd-press mt-1.5 flex min-h-[52px] w-full items-center justify-center gap-1 px-2 text-center font-bold text-foreground/80 ${FOCUS}`}>
-              <span>{moreWays ? "Fewer ways" : `More ways: ${makeIt.more.map((m) => m.name.replace(/^(A|An) /, "").toLowerCase()).join(", ")}`}</span>
-              <ChevronDown className={`size-4 flex-none transition-transform ${moreWays ? "rotate-180" : ""}`} aria-hidden />
-            </button>
-          )}
-        </section>
-      )}
-
-      <Group data="end" className="mt-[22px]">
-        {cant.length > 0 && <Row data="more" mark={iconOf("more")} label="Not with this game" value={upFirst(listed(cant.map(rowName), 3))} open={opened === "more"} onClick={() => toggle("more")} />}
+      <Group data="end" className="mt-3.5">
+        {cant.length > 0 && <Row data="more" mark={iconOf("more")} label="Not with this game" value={upFirst(listed(cant.map(rowName), 40))} open={opened === "more"} onClick={() => toggle("more")} />}
         {opened === "more" && cant.map((r) => <Row key={r} data={r} mark={iconOf(r)} label={rowName(r)} value="See why" go onClick={() => p.onRow(r)} />)}
         <Row data="find" mark={<Search className="size-[18px]" />} label="Find a setting" open={opened === "find"} onClick={() => toggle("find")} />
         {opened === "find" && (

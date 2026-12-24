@@ -388,6 +388,30 @@ export function winsOf(played: PlayedGame[], people: Person[]): WinRow[] {
   return order.map((r) => ({ ...r, place: order.findIndex((x) => x.won === r.won) + 1 }));
 }
 
+/** You against somebody in the games that are over: finished higher, lower, level; `going`: the ones you're still in together, which nobody has won. */
+export interface Against extends Person {
+  games: number;
+  won: number;
+  lost: number;
+  tied: number;
+  going: number;
+}
+
+/**
+ * `me` against everyone they've played, by finished games: a game still going is counted beside the score, never in it ("beat" and "finished" were said of
+ * games half way through). Best record first. Before any of them has ended, how it stands so far (`soFar`), so the page isn't empty all season.
+ */
+export function againstEach(played: PlayedGame[], people: Person[], me: string): { rows: Against[]; soFar: boolean } {
+  const between = people.filter((p) => p.userId !== me).map((p) => ({ p, all: gamesBetween(played, me, p.userId) }));
+  const soFar = !between.some((x) => x.all.some((g) => g.game.ended));
+  const rows = between.flatMap(({ p, all }) => {
+    const counted = all.filter((g) => soFar || g.game.ended);
+    if (!all.length) return [];
+    return [{ userId: p.userId, name: p.name, games: counted.length, won: counted.filter((g) => g.mine < g.theirs).length, lost: counted.filter((g) => g.mine > g.theirs).length, tied: counted.filter((g) => g.mine === g.theirs).length, going: soFar ? 0 : all.length - counted.length }];
+  });
+  return { soFar, rows: rows.sort((a, b) => Number(b.games > 0) - Number(a.games > 0) || b.won - b.lost - (a.won - a.lost) || b.games - a.games || a.name.localeCompare(b.name)) };
+}
+
 /** The games two people both played against each other, newest first: how each finished. What a head to head's numbers are made of. */
 export function gamesBetween(played: PlayedGame[], me: string, them: string): { game: PlayedGame; mine: number; theirs: number }[] {
   return played.flatMap((g) => (g.at[me] && g.at[them] && !(g.sides?.[me] && g.sides[me] === g.sides[them]) ? [{ game: g, mine: g.at[me], theirs: g.at[them] }] : []));
@@ -576,6 +600,8 @@ export interface Accolade {
   /** The number it's about, and what's left of the line beside it ("5", "in a row"); absent where it isn't a number (first to finish). */
   n?: number;
   rest?: string;
+  /** Everybody's own number at it, most first: what's behind the lead. Absent where it isn't a person's to count. */
+  board?: (Person & { n: number })[];
 }
 
 /**
@@ -645,6 +671,8 @@ export function accoladesOf(opts: {
     return { n, by: { who: joinNames(ids.map((id) => member.get(id)!.name)), userId: ids[0], ...(ids.length > 1 ? { tied: ids.map((id) => member.get(id)!) } : {}) } };
   };
 
+  const board = (m: Map<string, number>) => [...m].filter(([id, n]) => member.has(id) && n > 0).map(([id, n]) => ({ ...member.get(id)!, n })).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+
   const shows = new Map<string, Set<string>>();
   const watchers = new Map<string, { name: string; who: Set<string> }>();
   for (const f of follows) {
@@ -654,31 +682,38 @@ export function accoladesOf(opts: {
     w.who.add(f.userId);
     watchers.set(f.showId, w);
   }
-  const most = leader(new Map([...shows].map(([id, s]) => [id, s.size])), 2);
+  const lists = new Map([...shows].map(([id, s]) => [id, s.size]));
+  const most = leader(lists, 2);
   if (most) {
     // Nobody else watching is one person's to say.
     const alone = most.by.tied ? 0 : [...shows.get(most.by.userId)!].filter((s) => watchers.get(s)!.who.size === 1).length;
-    out.push({ key: "shows", stat: "Most shows on their list", ...most.by, line: `${most.n} shows${alone ? ` · ${alone} nobody else watches` : ""}`, n: most.n, rest: alone ? `${alone} nobody else watches` : undefined });
+    out.push({ key: "shows", stat: "Most shows on their list", ...most.by, line: `${most.n} shows${alone ? ` · ${alone} nobody else watches` : ""}`, n: most.n, rest: alone ? `${alone} nobody else watches` : undefined, board: board(lists) });
   }
-  const watched = [...watchers].sort((a, b) => b[1].who.size - a[1].who.size)[0];
-  if (watched && watched[1].who.size >= 2) out.push({ key: "watched", stat: "Most-watched show", who: watched[1].name, userId: null, line: `${watched[1].who.size} of ${people.length} watch it`, n: watched[1].who.size, rest: `of ${people.length} of you` });
 
   const called = new Map<string, number>();
   for (const g of games) for (const r of g.rows) if (r.userId && r.called) called.set(r.userId, (called.get(r.userId) ?? 0) + r.called);
   const caller = leader(called, 1);
-  if (caller) out.push({ key: "called", stat: "Most predictions right", ...caller.by, line: `${caller.n} ${caller.n === 1 ? "prediction" : "predictions"} right`, n: caller.n });
+  if (caller) out.push({ key: "called", stat: "Most predictions right", ...caller.by, line: `${caller.n} ${caller.n === 1 ? "prediction" : "predictions"} right`, n: caller.n, board: board(called) });
 
   const talker = leader(messages, 3);
-  if (talker) out.push({ key: "chat", stat: "Says the most", ...talker.by, line: `${talker.n} messages this month`, n: talker.n, rest: "messages this month" });
+  if (talker) out.push({ key: "chat", stat: "Says the most", ...talker.by, line: `${talker.n} messages this month`, n: talker.n, rest: "messages this month", board: board(messages) });
 
   const reactor = leader(opts.reactions ?? new Map(), 5);
-  if (reactor) out.push({ key: "reactions", stat: "Most reactions this month", ...reactor.by, line: `${reactor.n} reactions`, n: reactor.n });
+  if (reactor) out.push({ key: "reactions", stat: "Most reactions this month", ...reactor.by, line: `${reactor.n} reactions`, n: reactor.n, board: board(opts.reactions!) });
   const along = leader(opts.watchAlongs ?? new Map(), 2);
-  if (along) out.push({ key: "watch-alongs", stat: "Most watch alongs", ...along.by, line: `${along.n} this month`, n: along.n, rest: "this month" });
+  if (along) out.push({ key: "watch-alongs", stat: "Most watch alongs", ...along.by, line: `${along.n} this month`, n: along.n, rest: "this month", board: board(opts.watchAlongs!) });
 
-  let run: { who: string; n: number; label: string } | null = null;
-  for (const g of games) if (!g.ended && g.through > 0) for (const r of g.rows) if (r.userId && member.has(r.userId) && (r.streak ?? 0) > (run?.n ?? 1)) run = { who: r.userId, n: r.streak!, label: g.label };
-  if (run) out.push({ key: "streak", stat: "On a streak", who: member.get(run.who)!.name, userId: run.who, line: `${run.n} in a row · ${run.label} Survival Pool`, n: run.n, rest: `in a row, picking who stays on ${run.label}` });
+  // The longest run going now, each person's best: one of you, or the two on it (it said one had it alone while another was level).
+  const runs = new Map<string, number>();
+  const runOn = new Map<string, string>();
+  for (const g of games) if (!g.ended && g.through > 0) for (const r of g.rows) if (r.userId && member.has(r.userId) && (r.streak ?? 0) > (runs.get(r.userId) ?? 0)) (runs.set(r.userId, r.streak!), runOn.set(r.userId, g.label));
+  const going = board(runs);
+  const best = going.filter((r) => r.n === going[0]?.n);
+  if (best.length && best.length < 3 && best[0].n > 1) {
+    const { n, userId } = best[0];
+    const label = runOn.get(userId)!;
+    out.push({ key: "streak", stat: "On a streak", who: joinNames(best.map((r) => r.name)), userId, ...(best.length > 1 ? { tied: best.map(({ userId: id, name }) => ({ userId: id, name })) } : {}), line: `${n} in a row · ${label} Survival Pool`, n, rest: `in a row, picking who stays on ${label}`, board: going });
+  }
 
   // The mock's "First to finish · jordan · Severance, in 4 days": the newest first finish.
   const first = (opts.firstFinishes ?? []).filter((f) => member.has(f.userId)).sort((a, b) => b.at - a.at)[0];
@@ -692,5 +727,8 @@ export function accoladesOf(opts: {
       line: days == null ? first.showName : `${first.showName}, in ${days === 1 ? "a day" : `${days} days`}`,
     });
   }
+  // A show's, not a person's: after them.
+  const watched = [...watchers].sort((a, b) => b[1].who.size - a[1].who.size)[0];
+  if (watched && watched[1].who.size >= 2) out.push({ key: "watched", stat: "Most-watched show", who: watched[1].name, userId: null, line: `${watched[1].who.size} of ${people.length} watch it`, n: watched[1].who.size, rest: `of ${people.length} of you` });
   return out;
 }

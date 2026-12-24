@@ -204,11 +204,11 @@ async function changes(pool) {
   if (w.users.riley) ok(await alex.call("PUT", `${at}/members/${encodeURIComponent(w.users.riley)}?couch=${w.couchId}`, { role: "admin", leagueIds: [w.leagues.W3] }), "riley helps");
   ok(await alex.call("PATCH", `${at}/settings?couch=${w.couchId}`, { leagueId: w.leagues.W1, set: { hideStartersUntilLock: true }, text: "Lineups hidden until it starts" }), "lineups hidden");
   await pool.query("UPDATE league_changes SET created_at = created_at - interval '3 days' WHERE league_id = $1 AND kind = 'role'", [w.leagues.W3]);
-  // As recordChange keeps them (change-log.ts): nobody's, over every game here, too late to undo.
-  for (const [kind, text, ago] of [["results.full", "Episode 5's results came in on their own (21)", 27 * 60], ["results.quick", "Who went home in Episode 5 came in on its own", 28 * 60]]) {
+  // As recordChange keeps them (change-log.ts): Ep 5's answer, pasted by Riley, over every game here, too late to undo.
+  for (const [kind, text, ago] of [["results.full", "Episode 5: the points are in", 27 * 60], ["results.quick", "Episode 5: who went home is in", 28 * 60]]) {
     const batch = crypto.randomUUID();
     for (const id of Object.values(w.leagues))
-      await pool.query("INSERT INTO league_changes (batch, league_id, kind, tier, episode, text, detail, created_at) VALUES ($1, $2, $3, 2, 5, $4, '{\"own\":true,\"count\":21}', now() - make_interval(mins => $5))", [batch, id, kind, text, ago]);
+      await pool.query("INSERT INTO league_changes (batch, league_id, user_id, kind, tier, episode, text, detail, created_at) VALUES ($1, $2, $3, $4, 2, 5, $5, '{\"own\":true,\"count\":21}', now() - make_interval(mins => $6))", [batch, id, w.users.riley ?? w.users.alex, kind, text, ago]);
   }
   const { rows } = await pool.query("SELECT kind, text, created_at FROM league_changes WHERE league_id = ANY($1::uuid[]) ORDER BY created_at DESC", [Object.values(w.leagues)]);
   return rows;

@@ -2,11 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { gamesBetween, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
+import { gamesBetween, type Against, type PlayedGame, type WinRow } from "@/lib/game/couch-standings";
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
+import { Btn } from "../ui/parts";
 import { openCouchSheet } from "./couch-sheets";
 
 // The one table for people (docs/design-round/look-couch-spec.md, "One row for a person"): Power rankings, Head to head, the Trophy shelf, Your
@@ -33,6 +34,7 @@ export interface PeopleRow {
 export function PeopleTable({ rows, head, title, data, all: rest, className = "" }: { rows: PeopleRow[]; head: string; title?: string; data?: string; all?: string; className?: string }) {
   const [opened, setOpened] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const opens = rows.some((r) => r.open);
   const long = rows.length > 8 && !all;
   const shown = long ? rows.filter((r, i) => i < 6 || r.you) : rows;
   return (
@@ -47,7 +49,7 @@ export function PeopleTable({ rows, head, title, data, all: rest, className = ""
           const gap = r.apart || (long && i > 0 && rows.indexOf(r) > rows.indexOf(shown[i - 1]) + 1);
           return (
             <li key={r.id} data-person-row={r.name} data-place={r.place} data-you={r.you || undefined} className={gap ? "border-t-4 border-background" : "border-t border-border first:border-t-0"}>
-              <Row r={r} on={on} onClick={r.open ? () => setOpened(on ? null : r.id) : undefined} />
+              <Row r={r} on={on} opens={opens} onClick={r.open ? () => setOpened(on ? null : r.id) : undefined} />
               {on && r.open && (
                 <div data-person-behind={r.name} className="nd-unfold px-3 pb-3">
                   <div className="rounded-[3px] bg-background/60">{r.open()}</div>
@@ -69,11 +71,13 @@ export function PeopleTable({ rows, head, title, data, all: rest, className = ""
   );
 }
 
-function Row({ r, on, onClick }: { r: PeopleRow; on: boolean; onClick?: () => void }) {
+/** `opens`: some row here does, so the numbers stay in one column under each other where this one doesn't. */
+function Row({ r, on, opens, onClick }: { r: PeopleRow; on: boolean; opens: boolean; onClick?: () => void }) {
   const Tag = onClick ? "button" : "div";
   return (
     <Tag {...(onClick ? { type: "button" as const, onClick, "aria-expanded": on } : {})} className={`${onClick ? "nd-press" : ""} flex min-h-[62px] w-full items-center gap-3 px-3 py-2 text-left`}>
-      {r.place != null && <span className={`type-num w-6 flex-none text-center text-num ${r.you ? "" : "text-muted-foreground"}`}>{r.place}</span>}
+      {/* "1st", never "1": there's a bare number at the row's other end. */}
+      {r.place != null && <span className={`type-num w-8 flex-none text-num-row ${r.you ? "" : "text-muted-foreground"}`}>{ordinal(r.place)}</span>}
       <span className={`flex-none rounded-[3px] ${r.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
         <Avatar id={r.id} name={r.name} size={36} />
       </span>
@@ -84,7 +88,7 @@ function Row({ r, on, onClick }: { r: PeopleRow; on: boolean; onClick?: () => vo
       <b data-person-n className="type-num flex-none text-num-lead">
         {r.n}
       </b>
-      {onClick && <ChevronDown className={`-ml-1 size-[18px] flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${on ? "rotate-180" : ""}`} aria-hidden />}
+      {opens && <ChevronDown className={`-ml-1 size-[18px] flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${onClick ? "" : "invisible"} ${on ? "rotate-180" : ""}`} aria-hidden />}
     </Tag>
   );
 }
@@ -135,6 +139,32 @@ export function SeePerson({ couchId, userId, name }: { couchId: string; userId: 
     </button>
   );
 }
+
+/** A read that never came: what didn't load, and the way to ask again, in place of a pulse that goes on for good. */
+export function DidntLoad({ again }: { again: () => unknown }) {
+  return (
+    <div data-didnt-load className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <p className="type-body text-muted-foreground">That didn&rsquo;t load.</p>
+      <Btn small action={again}>
+        Try again
+      </Btn>
+    </div>
+  );
+}
+
+/** You against each of them (couch-standings.ts againstEach) as the table's rows: finished games, and how many are still going beside them. */
+export function againstRows(a: { rows: Against[]; soFar: boolean }, open: (r: Against) => ReactNode): PeopleRow[] {
+  const games = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+  return a.rows.map((r) => ({
+    id: r.userId,
+    name: r.name,
+    n: r.games ? `${r.won}–${r.lost}` : "–",
+    sub: [a.soFar ? `${games(r.games)} going` : r.games ? `${r.games} finished` : null, r.tied ? `${r.tied} level` : null, r.going ? `${r.going} still going` : null].filter(Boolean).join(", "),
+    open: () => open(r),
+  }));
+}
+/** What the score counts, over its column. */
+export const againstHead = (soFar: boolean) => (soFar ? "Ahead so far, you–them" : "Finished higher, you–them");
 
 /** Every game two people have played against each other: yours first, whoever finished higher in the ink. */
 export function Between({ played, me, them, name, couchId }: { played: PlayedGame[]; me: string; them: string; name: string; couchId?: string | null }) {
