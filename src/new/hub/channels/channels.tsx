@@ -1,11 +1,11 @@
 "use client";
 
 // Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
-// posters under it changes the channel, by a tap or by sliding a thumb along it. The page is always the same five lines, and what's true of
+// posters under it changes the channel, by a tap; a swipe across the page goes to the one beside it. The page is always the same five lines, and what's true of
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
-// they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Home).
+// they say is lib/hub/channels.ts's; this draws it. Everybody's Home, but whoever has put the older one back in Settings (lib/hub/whose.ts).
 //
-// A swipe across the page, a tap on a poster and a thumb on the row all make one journey (turn.ts), with nothing drawn on the way: the channel either
+// A swipe across the page and a tap on a poster make one journey (turn.ts), with nothing drawn on the way: the channel either
 // side is drawn already, words and all. What's drawn is kept as it was unless what it says did (memo), and the page under the row isn't touched at all.
 //
 // It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
@@ -22,8 +22,8 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
-import { useOpenTogether } from "../../show/watch-along";
-import { useOpenSportLive } from "../../sports/live-view";
+import { useOpenTogether } from "../../show/watch-open";
+import { useOpenSportLive } from "../../sports/live-open";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
 import { Wordmark } from "../../ui/bars";
@@ -33,7 +33,7 @@ import { hourOf } from "../../clock";
 import { useMinute } from "../guide";
 import { NotesBell } from "../notes";
 import "./channels.css";
-import { EASE, Face, Faces, Fit, inTwo, OnScreen, sized, SinceProvider, Steps, useOnScreen, useSince } from "./parts";
+import { EASE, Face, Faces, Fit, OnScreen, sized, SinceProvider, Steps, useOnScreen, useSince } from "./parts";
 import { NightSheet, useNight, type Night } from "./night";
 import { Envelope, LeaveSheet, ReadSheet, type Leaving } from "./notes";
 import { Row } from "./row";
@@ -41,7 +41,8 @@ import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { useSports } from "./sports";
-import { isShort, Lights, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
+import { inTwo } from "./shares";
+import { Door, isShort, Lights, Pictures, useNamesAhead } from "./stage";
 import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
 import { SportSays } from "./team";
 import { BandLinks, SportPoster } from "./team-picture";
@@ -55,7 +56,7 @@ const AFRESH_MS = 20 * 60_000;
 /** Who's been asked about what, while the app's open. */
 let askedNow: ReadonlySet<string> = new Set();
 
-/** Whether there's anything to put on: with no show anyone watches and no sport of mine, today's Home says how to start (screens/home.tsx). */
+/** Whether there's anything to put on: with no show anyone watches and no sport of mine, the older Home says how to start (screens/home.tsx). */
 export const hasChannels = (home: Home, couch: Couch | null) => {
   const on = new Set((couch?.members ?? []).flatMap((m) => Object.keys(m.at ?? {})));
   return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
@@ -64,7 +65,7 @@ export const hasChannels = (home: Home, couch: Couch | null) => {
 /** How long the page waits for my sport where neither the phone nor the home read had it, before it goes up without: it can hold what it opens on. */
 const SPORT_MS = 1500;
 
-/** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
+/** What it's all of, worked out apart from the page that shows it: another channel draws that page again, and none of this. */
 export function Channels({ home: read, couch, hub, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
   // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
   const practice = usePracticeShows();
@@ -95,7 +96,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const i = Math.max(0, row.findIndex((c) => c.id === sel.id));
   const c = row[i];
   const [opened] = useState(c?.id);
-  // The row's lit edge moves with the thumb; what's beside the one it stops on is drawn as fast as the phone can.
+  // The row says which it is at once; the page itself, and what's beside it, are drawn as fast as the phone can.
   const later = useDeferredValue(c?.id);
   const shown = Math.max(0, row.findIndex((x) => x.id === later));
   const on = row[shown];
@@ -120,9 +121,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   });
   /** The page stays where it is, whatever what's tapped changes: a score shown can make it no longer what can't wait. */
   const hold = useCallback(() => setSel((s) => (s.order ? s : { id: into.current ?? null, dir: 0, order: rowRef.current.map((x) => x.id) })), []);
-  const quick = useRef(false);
-  const go = useCallback((id: string, by?: "tap" | "thumb") => {
-    quick.current = by === "thumb";
+  const go = useCallback((id: string) => {
     const order = rowRef.current.map((x) => x.id);
     setSel((s) => {
       const from = order.indexOf(s.id ?? order[0]);
@@ -135,9 +134,9 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const stage = useRef<HTMLElement>(null);
   const ids = useMemo(() => row.map((x) => x.id), [row]);
   const turned = useCallback((id: string) => (go(id), setAhead(null)), [go]);
-  const turner = useTurn({ stage, ids, id: c?.id, quick: () => quick.current, onTurn: turned, onHeading: setAhead, still: lessMotion });
+  const turner = useTurn({ stage, ids, id: c?.id, onTurn: turned, onHeading: setAhead, still: lessMotion });
   useArrows(ids, into, go);
-  useLean(turner.lean, ids.length > 1 && home.user.tourSeen !== false);
+  useLean(turner.lean, ids.length > 1);
   /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
   const enter = useCallback(() => {
     const at = intoChan.current;
@@ -147,9 +146,6 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
     if (id && !(picture && startTuneIn(paths.show(id), picture))) nav.push(paths.show(id), { channel: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nav is made anew each time it's drawn, and always goes the same way
   }, []);
-  const [thumbed, setThumbed] = useState(false);
-  const onThumb = useCallback(() => setThumbed(true), []);
-  usePicturesAhead(row, i, thumbed);
   useNamesAhead(row, stage);
   const [who, setWho] = useState<string | null>(null);
   const [shelf, setShelf] = useState(false);
@@ -183,28 +179,33 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
     <SinceProvider h={h}>
       <div data-channels={nameOf(on)}>
         {/* Swept sideways anywhere above the row, it's on to the next show. */}
-        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] touch-pan-y touch-pinch-zoom flex-col text-white">
+        <section ref={stage} data-stage {...turner.on} aria-label={fullOf(on)} aria-roledescription={row.length > 1 ? "show, swipe or use the arrow keys for the next" : undefined} className="dark relative isolate flex min-h-[max(600px,calc(100svh-46px))] touch-pan-y touch-pinch-zoom flex-col text-white">
           <Lights chans={drawn} />
           <Pictures chans={drawn} on={on.id} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
           <Top you={h.you} couch={couch} many={home.couches.length > 1} due={h.dueCount} said={!!hub?.chatUnread} yellow={!!on.act?.due} onStart={onStart} />
-          {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
+          {on.kind === "league" && on.games.length ? <BandLinks c={on} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
           <p role="status" className="sr-only">
             {moved ? [fullOf(on), on.kind === "team" && on.match?.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
           </p>
-          <div className="pointer-events-none relative min-h-0 flex-1 overflow-x-clip">
+          {/* Each one's button at the top, under its name, and its words at the foot. All in one place, as tall as the stage has over the row: taller only where the two
+              don't fit it (text at twice its size), so nothing's ever over the button. */}
+          <div className="pointer-events-none relative grid flex-1 overflow-x-clip">
             {drawn.map((x) => (
-              <Panel key={x.id} c={x} on={x.id === on.id} opening={!moved && x.id === opened} h={h} says={says} stepped={stepped?.id === x.id ? stepped : null} still={still && x.id === on.id} enter={enter} open={setWho} hold={hold} seen={seen} couchId={couchId} leave={setLeaving} go={go} asking={asking} onNight={setNight} read={setReading} />
+              <div key={x.id} className="flex min-w-0 flex-col justify-between [grid-area:1/1]">
+                <Door c={x} on={x.id === on.id} enter={enter} />
+                <Panel c={x} on={x.id === on.id} opening={!moved && x.id === opened} h={h} says={says} stepped={stepped?.id === x.id ? stepped : null} still={still && x.id === on.id} open={setWho} hold={hold} seen={seen} couchId={couchId} leave={setLeaving} go={go} asking={asking} onNight={setNight} read={setReading} />
+              </div>
             ))}
           </div>
-          <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
+          <Row row={row} here={here} finished={h.finished} i={i} heading={ahead} go={go} enter={enter} onShelf={onShelf} />
         </section>
         {/* The page under the picture: the light still falls on it. */}
         <div data-under className="relative">
           <LeagueLines lines={h.leagues} waiting={waiting} />
-          <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
+          <Under home={home} couch={couch} hub={hub} h={h} asking={asking} />
         </div>
       </div>
       <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} leave={setLeaving} read={setReading} />
@@ -218,19 +219,19 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
 });
 
 /** What one channel says, standing on the row. Those beside the one on screen are drawn too, out of sight and out of reach, so a thumb finds them there. */
-const Panel = memo(function Panel({ c, on, opening, h, says, stepped, still, enter, open, hold, seen, couchId, leave, go, asking, onNight, read }: { c: Chan; on: boolean; /** The one the page opened on: whatever's new is still on its way to it. */ opening: boolean; h: Hub; says: RefObject<HTMLDivElement | null>; stepped: Stepped | null; still: boolean; enter: () => void; open: (id: string) => void; hold: () => void; seen: (w: Watch, n: number) => void; couchId: string | null; leave: (x: Leaving) => void; go: (id: string) => void; asking: Asking; onNight: (x: Night) => void; read: (x: Note) => void }) {
+const Panel = memo(function Panel({ c, on, opening, h, says, stepped, still, open, hold, seen, couchId, leave, go, asking, onNight, read }: { c: Chan; on: boolean; /** The one the page opened on: whatever's new is still on its way to it. */ opening: boolean; h: Hub; says: RefObject<HTMLDivElement | null>; stepped: Stepped | null; still: boolean; open: (id: string) => void; hold: () => void; seen: (w: Watch, n: number) => void; couchId: string | null; leave: (x: Leaving) => void; go: (id: string) => void; asking: Asking; onNight: (x: Night) => void; read: (x: Note) => void }) {
   return (
     <OnScreen.Provider value={on}>
-      <div data-part="words" data-of={c.id} {...(on ? { "data-channel": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className={`absolute inset-x-0 bottom-0 will-change-[transform,opacity] ${on ? "[&_a]:pointer-events-auto [&_button]:pointer-events-auto" : ""}`}>
+      <div data-part="words" data-of={c.id} {...(on ? { "data-channel": c.id } : { "data-beside": c.id, inert: true, "aria-hidden": true })} className={`relative will-change-[transform,opacity] ${on ? "[&_a]:pointer-events-auto [&_button]:pointer-events-auto" : ""}`}>
         <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
         <div className="px-4">
           {isShow(c) ? (
             <div ref={on ? says : undefined}>
-              <Says c={c} enter={enter} />
+              <Says c={c} />
               <Where h={h} c={c} open={open} stepped={stepped} />
             </div>
           ) : (
-            <SportSays c={c} hold={hold} enter={enter} />
+            <SportSays c={c} hold={hold} />
           )}
           <Do c={c} seen={seen} couchId={couchId} leave={leave} />
         </div>
@@ -262,8 +263,8 @@ function useArrows(ids: string[], at: RefObject<string | undefined>, go: (id: st
 }
 
 const LEANT = "gys.hub-lean";
-/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never over the
- *  tour, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
+/** Once a phone, a moment after the page has settled: the next show leans in and goes back, so somebody knows there's one that way. Never under the
+ *  tour or anything else that's open, nor in a check's browser (gys_tour=off: scripts/dev-test/browser.js). */
 function useLean(lean: () => void, may: boolean) {
   useEffect(() => {
     if (!may || lessMotion() || !matchMedia("(pointer: coarse)").matches || /(?:^|;\s*)gys_tour=off(?:;|$)/.test(document.cookie)) return;
@@ -273,7 +274,7 @@ function useLean(lean: () => void, may: boolean) {
       return;
     }
     const t = setTimeout(() => {
-      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open]")) return;
+      if (document.visibilityState !== "visible" || window.scrollY > 40 || document.querySelector("[role=dialog][data-open], [role=dialog][data-tour]")) return;
       try {
         localStorage.setItem(LEANT, "1");
       } catch {
@@ -440,13 +441,13 @@ export function ChannelsLoading() {
 /** Whether my game's place was still to come when this channel was put up: its room stays held, so its landing moves nothing. */
 const useHeld = (c: Chan) => useState(c.waits)[0];
 
-const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void }) {
+const Says = memo(function Says({ c }: { c: Channel }) {
   const held = useHeld(c) && !!c.act;
   // A season won is no ordinary day: it's said as a title.
   const won = c.act?.kind === "end" && c.won;
   return (
     <>
-      <Enter c={c} enter={enter} className={`-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 ${won ? "py-1.5" : "py-2.5"}`}>
+      <span className={`-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 ${won ? "py-1.5" : "py-2.5"}`}>
         {c.live && (
           <span className="type-caption mr-1 flex items-center gap-1.5 bg-live py-1.5 pl-2 pr-4 text-body-small text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
             <i aria-hidden className="ch-blink size-1.5 rounded-full bg-current" />
@@ -454,7 +455,7 @@ const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void })
           </span>
         )}
         <b data-says className={won ? "mb-1.5 block min-w-0 flex-1" : "ch-says"}>
-          {/* Whole at any length: a long game's name takes a second line before it's small (a short phone has no room for one), and its slant stays clear of the arrow. */}
+          {/* Whole at any length: a long game's name takes a second line before it's small (a short phone has no room for one). */}
           {won
             ? inTwo(c.head, isShort() ? 99 : 21).map((l) => (
                 <span key={l} className="type-title mr-3 block">
@@ -463,8 +464,7 @@ const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void })
               ))
             : c.head}
         </b>
-        <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
-      </Enter>
+      </span>
       {(c.under || held) && <span className="relative mt-0.5 block min-h-[1.5em] text-row text-white/85">{c.under}</span>}
     </>
   );
@@ -514,7 +514,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
+      aria-label={`Who’s seen what of ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
@@ -675,17 +675,23 @@ const GOOD = new Set<Act["kind"]>(["final", "end"]);
 
 function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */ seen: boolean }) {
   const faces = (a.kind === "watch" || a.kind === "join") && a.faces.length > 0;
-  // As large as it fits, whole: it's the one thing to do. Worked out from its letters (the condensed caps are under .45 of their height
-  // across), never measured: a thumb on the row passes it by.
-  const room = 326 - (a.kind === "note" ? 36 : 0) - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
-  const size = Math.min(26, Math.floor(room / (a.title.length * 0.45)));
+  // As large as it fits, whole, on any phone, and never smaller than the line under it: it's the one thing to do. Worked out from its
+  // letters (the condensed caps are under .45 of their height across) and the phone's own width, never measured: that lays the page out, as
+  // the show changes. Under 360 the words have the face's room too: the line on where everyone is says who's seen it.
+  const beside = 64 + (a.kind === "note" ? 36 : 0) + (seen ? 104 : 52);
+  const face = !faces ? "" : `${a.kind === "join" && a.faces.length > 1 ? "[--face:72px]" : "[--face:46px]"} max-[359px]:[--face:0px]`;
+  const size = `clamp(14px, calc((min(100vw, var(--nd-col)) - ${beside}px - var(--face, 0px)) / ${(a.title.length * 0.45).toFixed(2)}), 26px)`;
   return (
     <>
       <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
       {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
       {a.kind === "note" && <Mail className="size-6 flex-none" strokeWidth={2.25} aria-hidden />}
-      {faces && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
-      <span className="min-w-0 flex-1 text-left">
+      {faces && (
+        <span className="flex-none max-[359px]:hidden">
+          <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />
+        </span>
+      )}
+      <span className={`min-w-0 flex-1 text-left ${face}`}>
         <b className="type-caption block truncate" style={{ fontSize: size }}>
           {a.title}
         </b>

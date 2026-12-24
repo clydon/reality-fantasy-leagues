@@ -2,14 +2,17 @@ import { CHAT_CHOICES, chatMode, MOMENTS, momentOn, momentOf, mutedNow, showOffS
 import { nextMorning } from "@/lib/next-morning";
 import { cardArtSql } from "./art-sql";
 import { pool, HttpError } from "./db";
-import { immediateOn, seenThroughAll } from "./guard";
+import { seenThroughAll } from "./guard";
 import { isUuid } from "./auth-helpers";
 import { seasonSchedules } from "./schedule";
 import { stampAirTimes } from "./air-times";
 import { behindOn, momentsOn } from "./sports/places";
+import { scoresFor } from "./sports/score-switch";
 import { shownAt, waitedAt, type Waits } from "@/lib/sports/moment-table";
 import { waitedLine } from "@/lib/sports/game-push";
 import { matchupOver } from "@/lib/sports/bell-fold";
+import { askWord, nightPlace, type BellAct, type BellPlace } from "@/lib/game/bell-row";
+import { askedOf } from "./bell-asks";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 
@@ -299,8 +302,19 @@ export interface Note {
   art: string | null;
   /** Its push type (push-core.js TYPE_IDS), for the row's icon. */
   type: string;
-  /** It asks you to decide something (a join request): it leads the new ones. */
+  /** It waits on you (somebody asking to join, a night you're asked to, a pick still open): first in the bell, whatever you've seen, till it's
+   *  done or its moment has gone. */
   needs: boolean;
+  /** One of your own moves on its season: it waits on you only while Home still lists one there (the bell reads that off the home read). */
+  move?: boolean;
+  /** Who did it, for their face. */
+  who?: { userId: string; name: string; couchId?: string };
+  /** Where a game's night left you, drawn as the row's picture, `body` without it (bell-row.ts). */
+  place?: BellPlace;
+  /** What there is to do, on the row itself. */
+  act?: BellAct;
+  /** How it came out, in the button's place; `did`: you did it. */
+  done?: { said: string; did: boolean };
   /** Its words are the held ones (a result behind your spoiler shield): the bell folds a matchup's into one line (lane 6 part 12). */
   held?: boolean;
   /** Held, the morning after a final its reader never caught up to (sports/moment-table.ts waitedAt). */
@@ -309,10 +323,21 @@ export interface Note {
   on?: { event: string; name: string; link: string };
 }
 
-/** Push types that ask the reader to decide something, so the bell puts them first among the new. */
-const NEEDS = new Set(["joinRequest"]);
 /** A second opinion somebody wants from you. */
 const ASKED = /^opinion:([^:]+):ask$/;
+/** Your own moves, each with the word on its button: a reminder's off its own title. */
+const MOVES: [RegExp, (title: string) => string][] = [
+  [/^(?:remind|wremind|spick):/, askWord],
+  [/^slineup:/, () => "Fix it"],
+  [/^twist:/, () => "Choose"],
+  [/^(?:dturn|dopen):/, (t) => (/bidding/.test(t) ? "Bid" : "Pick")],
+];
+/** The ones Home's own list settles: made, they're still in the bell till they lock. (A draft's turn and a twist go by themselves: holding.) */
+const BY_HOME = /^(?:remind|wremind|spick|slineup):/;
+/** Something you asked for, ready to look at. */
+const READY = /^(?:ready|research):/;
+/** Where a game's night, its finale's eve or its end left you. */
+const NIGHT = /^(?:night|finale|end|stage):/;
 
 /**
  * Whether a reminder still holds (the design round's step 8: an instruction for a moment that's gone is noise). Its key says what
@@ -407,7 +432,8 @@ async function holding(rows: { key: string | null }[], markOn: (seasonId: string
  * The bell (GET /api/me/notifications): your notices, newest first, each as the guard lets it out now: one whose words give
  * away an episode you're not past (you moved where you are back, or turned Hide scores on since) reads as its safe words.
  */
-export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt: string | null }> {
+export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt: string | null; asOf: string }> {
+  const asOf = new Date();
   const [{ rows }, { rows: read }, seen] = await Promise.all([
     pool.query(
       `SELECT n.id, n.type, n.key, n.title, n.body, n.link, n.created_at, n.season_id, n.spoils, n.safe, ${cardArtSql()} AS art_url,
@@ -422,30 +448,30 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   ]);
   const readAt = (read[0]?.notes_read_at as Date | null) ?? null;
   const sportsHeld = rows.filter((r) => eventsOf(r).length);
-  const [holds, [shownEvents, sees, behind]] = await Promise.all([
+  const [holds, [shownEvents, scores, behind]] = await Promise.all([
     holding(rows, (seasonId) => seen.get(seasonId) ?? 0),
     sportsHeld.length
       ? Promise.all([
           shownGames(userId),
-          Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
+          scoresFor(userId, sportsHeld.flatMap((r) => eventsOf(r).map((event) => ({ league: (r.league as string | null) ?? null, event })))),
           behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
         ])
-      : ([new Map<string, number>(), new Map<string, boolean>(), new Set<string>()] as const),
+      : ([new Map<string, number>(), new Map<string, { waits: boolean; shown: boolean }>(), new Set<string>()] as const),
   ]);
-  // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
-  // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
+  // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or its score
+  // doesn't wait for you (sports/score-switch.ts); and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn). One that waited for someone behind (`safe.wait`) is out of the list till they've caught up or the morning.
   // A pay kept till your own clock reaches its period's end (lane 6 part 34, sports/game-pushes.ts: safe.until): out of the list till
   // then, and new from when your clock got there.
-  const shown = await heldShown(userId, rows, { shown: shownEvents, behind });
+  const [shown, asks] = await Promise.all([heldShown(userId, rows, { shown: shownEvents, behind }), askedOf(userId, rows as { id: string; key: string | null; link: string; season_id: string | null }[], asOf)]);
   const heldNow = (r: (typeof rows)[number]) => {
     const events = (r.safe as { events?: string[] } | null)?.events;
     if (!Array.isArray(events)) return false;
-    const open = events.filter((e) => !shownEvents.has(String(e)));
-    return (!sees.get(r.season_id) && open.length > 0) || open.some((e) => behind.has(String(e)));
+    return events.some((e) => !shownEvents.has(String(e)) && ((scores.get(String(e))?.waits ?? true) || behind.has(String(e))));
   };
   return {
     readAt: readAt ? readAt.toISOString() : null,
+    asOf: asOf.toISOString(),
     notes: rows
       .filter((r) => holds(r.key) && shown(r) !== null)
       .sort((a, b) => shown(b)!.at - shown(a)!.at)
@@ -455,11 +481,17 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
         const safe = (r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." };
         const waited = past && shown(r)!.waiting;
         const words = waited ? waitedLine(safe) : past ? safe : { title: r.title, body: r.body };
+        const key = (r.key as string | null) ?? "";
+        const night = !past && NIGHT.test(key) ? nightPlace(words.title, words.body) : null;
+        const asked = asks.get(r.id);
+        const move = MOVES.find(([re]) => re.test(key));
+        // A held result says nothing but that there's something to see, and opens where it asks first.
+        const act = asked?.act ?? (move ? { do: "go" as const, label: move[1](words.title), href: r.link as string } : past || (READY.test(key) && !/couldn't/.test(words.title)) ? { do: "go" as const, label: "See it", href: r.link as string } : null);
         return {
           id: r.id,
           moment: momentOf(r.type),
           title: words.title,
-          body: words.body,
+          body: night?.body ?? words.body,
           link: r.link,
           at: new Date(shown(r)!.at).toISOString(),
           unread: !readAt || shown(r)!.at > readAt.getTime(),
@@ -469,7 +501,13 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
           // wrong"), so it reads as its own type here, the push's switch unchanged.
           // Lane 6 part 15: a season game's week and Squares' results too (a trophy sat on a lost week).
           type: /^(sportsdone|sportsweek|sportssq):/.test(r.key ?? "") ? "sportsFinal" : r.type,
-          needs: NEEDS.has(r.type) || ASKED.test(r.key ?? ""),
+          needs: !!asked?.needs || !!move,
+          ...(BY_HOME.test(key) ? { move: true } : {}),
+          ...(asked?.who ? { who: asked.who } : {}),
+          // (A team's place is out of its teams, which nothing here counts.)
+          ...(night ? { place: { ...night.place, ...(asked?.of && !/\bteam's\b/.test(`${words.title} ${words.body}`) ? { of: asked.of } : {}) } } : {}),
+          ...(act ? { act } : {}),
+          ...(asked?.done ? { done: asked.done } : {}),
           ...(past ? { held: true } : {}),
           ...(waited ? { waited: true } : {}),
           ...(on ? { on } : {}),
@@ -478,12 +516,14 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   };
 }
 
-/** You've looked (POST /api/me/notifications { read }): the count starts again from now. */
-export async function markNotesRead(userId: string): Promise<void> {
+/** You've looked (POST /api/me/notifications { read, asOf }): the count starts again from when the list you looked at was read, so what came in
+ *  while it was open is still new (left out, or not a time: now). It never goes back. */
+export async function markNotesRead(userId: string, asOf?: unknown): Promise<void> {
+  const at = typeof asOf === "string" && Number.isFinite(Date.parse(asOf)) ? new Date(asOf) : null;
   await pool.query(
-    `INSERT INTO user_settings (user_id, notes_read_at) VALUES ($1, now())
-     ON CONFLICT (user_id) DO UPDATE SET notes_read_at = now(), updated_at = now()`,
-    [userId]
+    `INSERT INTO user_settings (user_id, notes_read_at) VALUES ($1, LEAST($2::timestamptz, now()))
+     ON CONFLICT (user_id) DO UPDATE SET notes_read_at = GREATEST(user_settings.notes_read_at, EXCLUDED.notes_read_at), updated_at = now()`,
+    [userId, at]
   );
 }
 

@@ -12,14 +12,13 @@ import { useLeaguePlayers } from "../data";
 import { CastShell, type CastSide } from "../ui/cast-card";
 import { FoldMark, type FoldChange, type FoldLineProps } from "../ui/fold";
 import { CalmChoices, CalmTop } from "../stats/stat-table";
-import { PlayerSheet } from "../stats/player-sheet";
+import { AthleteFace, playerOf } from "../face/face";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "../stats/stats-table";
-import { useHeldFrom } from "./scores";
+import { useHeldFrom } from "./held";
 import type { ShelfDoor } from "../show/watch-overview";
 import { headshotOf } from "./midgame/parts";
 import { lineAt, SportsYoursRow, type Answer } from "./watch-yours";
-import { useLeagueWeek } from "./sheets";
 import type { Side } from "./live-strip";
 import { whenOf } from "./play-words";
 
@@ -161,8 +160,7 @@ export function playersDoor(league: string, game: LiveGame, now: PlayersNow, lin
 /** The players on the shelf (ui/shelf.tsx), both sides in one row (the field over it stays, so there's a row's room): whoever's done the
  *  most by your moment first, each their face, surname, number, side and line. A tap opens Stats. */
 export function PlayersPanel({ league, game, sides, now, lines, onOpen }: { league: string; game: LiveGame; sides: Side[]; now: PlayersNow; lines: Record<string, Stats>; onOpen: () => void }) {
-  const { games } = useLeagueWeek(league);
-  const held = useHeldFrom(games);
+  const held = useHeldFrom(league);
   const season = useLeaguePlayers(league, held.from, held.known, null).data ?? null;
   const byId = useMemo(() => new Map((season?.rows ?? []).map((r) => [r.id, r])), [season]);
   const answers = byNight(league, now, lines)
@@ -200,8 +198,7 @@ export function PlayersCard({
   const [filter, setFilter] = useState("status");
   const sport = game.sport;
   // The league's season, for faces and the person's page (held through any game you're hiding, as the Players tab is).
-  const { games } = useLeagueWeek(league);
-  const held = useHeldFrom(games);
+  const held = useHeldFrom(league);
   const seasonQ = useLeaguePlayers(league, held.from, held.known, null);
   const season = seasonQ.data ?? null;
   const byId = useMemo(() => new Map((season?.rows ?? []).map((r) => [r.id, r])), [season]);
@@ -361,7 +358,7 @@ export function PlayersCard({
           </div>
         </div>
       )}
-      {chip && col && <PlayerSheet league={league} row={opened} chip={chip} col={col} hide={held.from} names={season?.names ?? names} open={sheet} onOpenChange={setSheet} />}
+      {opened && <AthleteFace key={opened.id} league={league} who={playerOf(opened)} open={sheet} onOpenChange={setSheet} />}
     </CastShell>
   );
 }

@@ -6,8 +6,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CornerDownRight, MessageCircle, Plus } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { behindYou, bestOf, minutesIn, minuteOf, tell, threeOf, type Said, type Told } from "@/lib/game/told-night";
-import { episodeMarks, knownMark, namesLine } from "../../couch/where";
+import { behindYou, bestOf, gifGoes, giveAwayWords, minutesIn, minuteOf, tell, threeOf, whoHears, type Said, type Told } from "@/lib/game/told-night";
+import { namesLine } from "../../couch/where";
 import { useEpisodeGifs, type EpisodeLine, type EpisodeTalk } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { useMe } from "../../session";
@@ -178,7 +178,7 @@ export function OnTheWay({ told, moments, at, ctx, onOpen, unsay }: { told: Told
 
 // ---------- how it was ----------
 
-const gifTarget = (show: ShowData, n: number): GifTarget => ({ seasonId: show.header!.seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo });
+const gifTarget = (show: ShowData, n: number): GifTarget => ({ seasonId: show.header!.seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) });
 
 /** The end of the episode: everyone's GIF for it, yours first, and what's been said since. `lit`: what you've just said, which lands here. */
 export function HowWasIt({ ctx, e, told, lit, unsay }: { ctx: Ctx; e: EpisodeRow; told: ToldTalk; lit: string | null; unsay: Unsay }) {
@@ -237,26 +237,40 @@ export function HowWasIt({ ctx, e, told, lit, unsay }: { ctx: Ctx; e: EpisodeRow
 
 // ---------- the box ----------
 
-/** Say something about the episode: over the tab bar, on every one you've seen. Where a friend will read it who hasn't seen what you have, it
- *  says so first. */
-export function EpisodeBox({ show, n, mark, say, onHeight }: { show: ShowData; n: number; mark: number; say: (text: string) => Promise<unknown>; onHeight: (px: number) => void }) {
+/** Over a box about an episode: that nobody hears it, or nobody yet; or, where somebody may read it who hasn't seen what you have, that. The episode's
+ *  page and its watch along say it in the same words. Nothing where there's nothing to say. */
+export function WhoItReaches({ show, n, mark, className = "pb-2" }: { show: ShowData; n: number; mark: number; className?: string }) {
   const me = useMe();
-  const people = show.solo || !show.people ? [] : [...episodeMarks(show.people, { id: me.id, name: me.name, seen: knownMark(show) }).at].flatMap(([seen, who]) => who.filter((m) => !m.you).map((m) => ({ name: m.name, seen })));
-  const behind = behindYou(people, n, mark);
+  const hears = whoHears(show);
+  const behind = hears || !show.people ? null : behindYou(show.people.filter((p) => p.userId !== me.id).map((p) => ({ name: p.name, seen: p.seen ?? null })), n, mark);
+  if (hears)
+    return (
+      <p data-who-hears className={`${className} text-body-small text-muted-foreground`}>
+        {hears}
+      </p>
+    );
+  if (!behind) return null;
+  const [loud, why] = giveAwayWords(behind, namesLine(behind.names));
+  return (
+    <p data-behind={behind.names.length ? behind.episode : "some"} className={`${className} text-body-small text-muted-foreground`}>
+      <b className="text-foreground">{loud}</b> {why}
+    </p>
+  );
+}
+
+/** Say something about the episode: over the tab bar, on every one you've seen. Where a friend may read it who hasn't seen what you have, it
+ *  says so first; and where nobody hears it, or nobody yet, that. */
+export function EpisodeBox({ show, n, mark, say, onHeight }: { show: ShowData; n: number; mark: number; say: (text: string) => Promise<unknown>; onHeight: (px: number) => void }) {
   return (
     <Composer
       // What it says lands under "How was it?"; and it fits beside GIF and Send on the smallest phone.
       placeholder={`How was Episode ${n}?`}
       onSend={async (text) => void (await say(text))}
       onGif={() => openGif(gifTarget(show, n))}
-      keep={`${show.header!.seasonId}:${n}`}
+      keep={`${show.couch?.id ?? ""}:${show.header!.seasonId}:${n}`}
       onHeight={onHeight}
       above={
-        behind && (
-          <p data-behind={behind.episode} className="pb-2 text-body-small text-muted-foreground">
-            <b className="text-foreground">Don&rsquo;t give away Episode {behind.episode}.</b> {namesLine(behind.names)} {behind.names.length === 1 ? "hasn’t" : "haven’t"} seen it
-          </p>
-        )
+        <WhoItReaches show={show} n={n} mark={mark} />
       }
     />
   );

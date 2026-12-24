@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { airTime, calm, dayDiff, justAired, ticks } from "../clock";
 import { openEpisodeAsk } from "./episode-ask";
 import { NoRecap } from "./episodes";
@@ -11,7 +12,7 @@ import { backstage, useAfterResults, useSeasonPolls, type GameView, type PasteRe
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, openWhere, type ShowData } from "../screens/show-space";
+import { episodesOf, openWhere, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { namesOf } from "../hub/sections";
 import { PlayIt } from "./games";
@@ -36,7 +37,7 @@ import { PollRow } from "./polls";
 import { bingoEpisode as toBingo, BingoRow, openBingo, type BingoTarget } from "./bingo";
 import { RemindRow } from "./remind";
 import { SeenItCard } from "./seen-it";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { TonightNights } from "./whats-on";
 import { CouchGames, EpisodeExtras, JoinRows, latestSeen, YourNight } from "./night";
 import { PastChapter } from "./chapters";
@@ -47,10 +48,12 @@ import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
+import { comingNow, ComingPage } from "./tonight/coming";
 import { TonightBody, useBodyReads } from "./tonight/body";
 import { useEpisodesAhead } from "./record/ahead";
 import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -88,6 +91,15 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   useEpisodesAhead(show);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
+  const now = useNow(false);
+  // Not started (tonight/coming.tsx): a page of its own until its first night, when this is it again.
+  if (!sit && comingNow(show, now))
+    return (
+      <>
+        <ComingPage show={show} lab={lab} open={open} />
+        {drill.sheets}
+      </>
+    );
   return (
     <>
       <BingoLink show={show} />
@@ -473,7 +485,7 @@ function FillItIn({ seasonId, show }: { seasonId: string; show: ShowData }) {
         check={checkFull}
         onUse={async (answer, opts) => thanks(await backstage.paste(seasonId, couchId, { episode: n, kind: "full", answer, ...opts }))}
         onTapped={thanks}
-        seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
+        seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
       />
     </section>
   );
@@ -492,7 +504,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
   if (!n || !show.header) return null;
   const e = show.episodes?.episodes.find((x) => x.number === n);
   const ep = show.words.ep;
-  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
+  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show), name: show.words.names?.[n]?.short };
   const outs = (e?.out ?? []).map((c) => c.name);
   return (
     // Inside You last watched (chapters.tsx), whose heading names the episode.

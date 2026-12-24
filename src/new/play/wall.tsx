@@ -9,7 +9,7 @@ import { useCouchForSeason, useHome, type HomeShow } from "../data";
 import { deskGet, deskSend, useDesk } from "../desk/data";
 import { DeskHeader, Section } from "../desk/parts";
 import { paths } from "../routes";
-import { useShow, type ShowData } from "../screens/show-space";
+import { useShow, type ShowData } from "../show/use-show";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { Btn, Chip, EmptyState } from "../ui/parts";
 import { RunCard, useRun, type Run } from "./run-card";

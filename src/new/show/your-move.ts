@@ -173,6 +173,39 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
     }
   }
 
+  // The claims have run and someone of yours is still to replace: whoever's free, first come, till the week closes. Home and the strip
+  // said so and the card said nothing (the due check, 2026-12-23). (Not somebody catching up: who's free has moved on past what they see.)
+  if (w && !g.catchingUp && !w.revealFirst && w.stage === "processed" && w.freeAgency && w.replace.length && w.free.length) {
+    found.push({
+      kind: "waivers",
+      title: `Replace ${names(w.replace.map((id) => first((w.team.find((f) => f.id === id))?.name ?? castName(id))))}`,
+      line: `First to choose gets them${w.period?.until ? ` · until ${o.when(w.period.until)}` : ""}`,
+      faces: w.replace.slice(0, 3),
+      out: w.replace,
+      empty: 0,
+      action: "Choose",
+      due: true,
+      go: { href: `${paths.showPage(o.seasonId, "waivers")}?game=${g.leagueId}` },
+    });
+  }
+
+  // Behind in a game played together, your week locked and a later one still open with nothing in it (game-view.ts `ahead`): the strip's
+  // move, to the game's page, whose row asks before showing who's still in.
+  if (g.ahead && !g.ahead.has && (g.lineup || g.pick)) {
+    const isPick = !g.lineup;
+    found.push({
+      kind: isPick ? "pick" : "lineup",
+      title: isPick ? `Make your ${epAt(g.ahead.episode)} pick` : `Set your ${epAt(g.ahead.episode)} lineup`,
+      line: g.ahead.locksAt ? `Locks ${o.when(g.ahead.locksAt)}` : "Locks at airtime",
+      faces: [],
+      out: [],
+      empty: 1,
+      action: isPick ? "Pick" : "Set",
+      due: true,
+      go: { href: paths.gamePage(o.seasonId, g.leagueId) },
+    });
+  }
+
   // Playing at your own pace (docs/PLAN-own-pace-games.md): the episode aired and you haven't watched it, so its move is still yours
   // until you start watching it, in the episode-night strip's words, named by that moment (docs/design-round/strip-night-spec.md).
   // Something missing is the yellow; a full lineup carried in from last week is set, as before airtime (the user, 2026-11-19).

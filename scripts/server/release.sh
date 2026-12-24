@@ -25,7 +25,7 @@ if ! bash scripts/server/deploy.sh "$GYS_OUT/gys-$rev-$GYS_ARCH.tgz" "$GYS_SERVE
   echo "deploy failed (the server is on the release before); the end of $log:"; tail -20 "$log"; exit 1
 fi
 # Every migration it applied (or "up to date"), then the release that's live: the log is this run's alone.
-grep -E '^\[migrate\]|^live:' "$log"
+grep -E '^\[migrate\]|^ahead:|^live:' "$log"
 echo "site: /welcome $(curl -s -o /dev/null -w '%{http_code} in %{time_total}s' "$GYS_SITE/welcome"), /api/me $(curl -s -o /dev/null -w '%{http_code}' "$GYS_SITE/api/me") (401 is right)"
 ls -1t "$GYS_OUT"/gys-*.tgz 2>/dev/null | tail -n +4 | xargs -r rm -f
 echo "done in $(( $(date +%s) - t0 ))s"

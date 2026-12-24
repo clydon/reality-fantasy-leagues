@@ -1,18 +1,11 @@
 "use client";
 
-// One person's night, line by line, opened over an episode's page (docs/PLAN-episodes-tab.md): a line opens its moment about that person
-// (moment-sheet.tsx), and Back goes to the night. And who says a result is so.
+// Who says a result is so (docs/PLAN-episodes-tab.md), and a row that goes somewhere.
 import { useState, type ReactNode } from "react";
-import { ChevronRight, ExternalLink, UserRound, type LucideIcon } from "lucide-react";
-import { TOLD_LATER } from "@/lib/game/told-later";
+import { ChevronRight, ExternalLink, type LucideIcon } from "lucide-react";
 import { useEpisodeResults } from "../../data";
-import { ordinal } from "../../games";
-import { Sheet } from "../../ui/sheet";
-import { Tag, useShowField } from "../tonight/parts";
-import { broughtBy, heldOf, leaving, listed, pointsFor, signed, sitesOf, wayOf, type Moment } from "./moments";
-import { newsOf } from "./fixes";
-import { News } from "./fixing";
-import { Num, Pic, type Ctx } from "./pieces";
+import { listed, sitesOf, type Moment } from "./moments";
+import { type Ctx } from "./pieces";
 
 export function Door({ icon: Icon, attr, onClick, children }: { icon: LucideIcon; attr: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -21,75 +14,6 @@ export function Door({ icon: Icon, attr, onClick, children }: { icon: LucideIcon
       <span className="flex-1">{children}</span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </button>
-  );
-}
-
-/** AI read the recaps for it (our bot, or a chat somebody asked); the rest were put in by hand. */
-const lookedUp = (m: Moment) => m.facts.some((f) => f.pages.length > 0);
-
-/** One person's one night: how much, what made it, and the door to their season. */
-export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { ctx: Ctx; name: string; night: Moment[]; onMoment: (m: Moment) => void; onSeason: () => void; onClose: () => void }) {
-  const field = useShowField(ctx.show);
-  const called = ctx.call(name);
-  const gone = night.find(leaving);
-  const came = ctx.night ? broughtBy(ctx.night, name) : null;
-  const held = heldOf(ctx.night, name);
-  const place = (ctx.show.episodes?.episodes.find((e) => e.number === ctx.ep)?.out ?? []).find((o) => o.name === name)?.place ?? null;
-  const rows = night.slice().sort((a, b) => Number(b.kind === "elimination") - Number(a.kind === "elimination") || Number(a.minor) - Number(b.minor));
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={called} subtitle={[name !== called ? name : null, `Episode ${ctx.ep}`].filter(Boolean).join(" · ")}>
-      <div data-record-night={name}>
-        <div className="relative -mx-4 h-[132px] overflow-hidden text-white" style={{ background: gone ? "#171c28" : field.rest }}>
-          <span className="absolute inset-y-0 right-0 w-[56%] [mask-image:linear-gradient(270deg,#000_55%,transparent)]">
-            <Pic name={name} ctx={ctx} gone={!!gone} className="!size-full !rounded-none [&>img]:object-[50%_18%]" />
-          </span>
-          <span className="absolute inset-y-0 left-4 flex flex-col items-start justify-center gap-1.5">
-            {came ? (
-              <>
-                <Num v={came.points} className="type-score text-headline" />
-                <span className="type-small">{came.yours ? "for you " : ""}in {ctx.rec.game!.name}</span>
-                {!came.yours && !!ctx.night?.yours.length && <span className="type-small -mt-1 text-white/85">Not in your lineup</span>}
-              </>
-            ) : (
-              <span className="type-head">{night.length === 1 ? "1 moment" : `${night.length} moments`}</span>
-            )}
-            {gone && <Tag tone="live">{wayOf(gone)}</Tag>}
-          </span>
-        </div>
-        {!ctx.show.readOnly && rows.length > 0 && <h3 className="type-label pb-1 pt-4 text-muted-foreground">{rows.some(lookedUp) ? "Looked up by AI. Not right? Tap it" : "Not right? Tap it"}</h3>}
-        {rows.map((x, i) => {
-          const u = x.units.find((y) => y.people.includes(name));
-          const points = pointsFor(x, ctx.night, name, ctx.facts);
-          return (
-            <button key={x.key} type="button" data-moment={x.key} onClick={() => onMoment(x)} className={`nd-press flex min-h-[52px] w-full items-center gap-3 py-2 text-left ${i ? "border-t border-border" : ctx.show.readOnly ? "mt-2" : ""}`}>
-              <span className="min-w-0 flex-1">
-                <span className="type-row block">{x.label}</span>
-                {u?.group && <small className="type-small block text-muted-foreground">With {u.name}</small>}
-                {x.kind === "elimination" && place && <small className="type-small block text-muted-foreground">Finished {ordinal(place)}</small>}
-                {x.facts.some((f) => f.name === name && f.outIn) && <small className="type-small block text-muted-foreground">Doesn’t count in {ctx.rec.game?.name}</small>}
-                <News f={newsOf(ctx.fixes, x)} ctx={ctx} className="mt-1" />
-              </span>
-              {ctx.night && x.kind !== "group" && <b className={`type-num flex-none text-num ${points ? "" : "text-muted-foreground"}`}>{signed(points)}</b>}
-              <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-            </button>
-          );
-        })}
-        {held !== 0 && (
-          <p data-held className="type-row flex min-h-[52px] items-center justify-between gap-3 border-t border-border font-normal text-muted-foreground">
-            {TOLD_LATER} <b className="type-num pr-7 text-num">{signed(held)}</b>
-          </p>
-        )}
-        {came && came.times !== 1 && (
-          <p className="type-row flex min-h-[52px] items-center justify-between border-t border-border">
-            Counted for you <b className="type-num text-num">×{came.times}</b>
-          </p>
-        )}
-        {!night.length && !held && <p className="type-row py-4 text-muted-foreground">Nothing recorded that night</p>}
-        <div className="mt-1 border-t border-border">
-          <Door icon={UserRound} attr="season" onClick={onSeason}>{`${called}’s season`}</Door>
-        </div>
-      </div>
-    </Sheet>
   );
 }
 

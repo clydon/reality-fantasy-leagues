@@ -12,6 +12,7 @@ import { leans } from "@/lib/game/moment-mark";
 import { namesIn, writtenAbout, type Named } from "@/lib/game/recap-text";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceHow } from "@/lib/game/modules";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 /** Where the season is for you: an episode to come tonight or soon (pre), just after one (after), or the whole thing seen (complete). */
 export type Stage = "pre" | "after" | "complete";
@@ -20,7 +21,7 @@ export type LabCast = CastFace;
 
 export interface Lab {
   stage: Stage;
-  show: { name: string; season: number | null; art: string | null; backdrop: string | null; total: number };
+  show: { name: string; season: number | null; tail: string; art: string | null; backdrop: string | null; total: number };
   /** The next episode to air, while there is one. */
   next: { n: number; at: number | null; live: boolean } | null;
   /** The last episode you've seen, with what happened in it (the episodes read's, spoiler-safe). */
@@ -121,7 +122,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const up = show.upNext;
   return {
     stage,
-    show: { name: h?.show.name.replace(/^ZT\s+/, "") ?? "", season: h?.seasonNumber ?? null, art: h?.show.artUrl ?? null, backdrop: h?.show.backdropUrl ?? null, total },
+    show: { name: h?.show.name.replace(/^ZT\s+/, "") ?? "", season: h?.seasonNumber ?? null, tail: seasonTail(h), art: h?.show.artUrl ?? null, backdrop: h?.show.backdropUrl ?? null, total },
     next: up ? { n: up.number, at: up.airAt ? Date.parse(up.airAt) : null, live: !!up.live } : null,
     last,
     seen,

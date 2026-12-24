@@ -4,8 +4,9 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleHelp, GalleryHorizontalEnd, KeyRound, LogOut, MessagesSquare, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
+import { keptAs } from "@/lib/hub/whose";
 import { SHARE_DEFAULT } from "@/lib/sharing";
-import { profileApi, useAfterHub, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useProfile, type CouchHub } from "../data";
+import { profileApi, useAfterHub, useAfterProfile, useCouchHub, useCurrentCouch, useHome, useNewHome, useProfile, type CouchHub } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { useDesk, type Inbox } from "../desk/data";
 import { BackToAdminRow } from "../desk/view-as";
@@ -256,25 +257,22 @@ function Did({ hub, onOpen }: { hub: CouchHub | undefined; onOpen: () => void })
   );
 }
 
-/** Channels, the new Home (docs/PLAN-hub.md), as release 4.1 named it: each person's own switch while it's being lived with, in the
- *  first view for as long as it's here; it goes with today's Home. */
+/** The new Home (docs/PLAN-hub.md, "Everybody's Home"): everybody has it, and this is the way back to the older one, for the one release more that has both. */
 function NewHub() {
   const home = useHome().data;
-  const me = useMe();
-  const on = (home ? home.user.hub : me.hub) === "channels";
+  const on = useNewHome();
   const afterHub = useAfterHub();
   const pick = async (next: boolean, undo = true) => {
-    const to = next ? ("channels" as const) : null;
-    afterHub(to);
+    afterHub(next);
     try {
-      await profileApi.save({ hub: to });
+      await profileApi.save({ hub: keptAs(next) });
       // Again, once it's saved: a home read that was on its way when it was tapped has come back since with the one before.
-      afterHub(to, true);
+      afterHub(next, true);
       toast(next ? "Home shows one show at a time" : "Home is back as it was", undo ? { undo: () => pick(!next, false) } : {});
     } catch (e) {
-      afterHub(next ? null : "channels");
+      afterHub(!next);
       toast.quiet((e as Error).message);
     }
   };
-  return <ToggleRow data="hub" icon={GalleryHorizontalEnd} title="The new Home" line="Switch back any time" on={on} disabled={!home} onChange={(next) => void pick(next)} />;
+  return <ToggleRow data="hub" icon={GalleryHorizontalEnd} title="The new Home" line={on ? "Turn it off to get the old one back" : "You have the old one"} on={on} disabled={!home} onChange={(next) => void pick(next)} />;
 }

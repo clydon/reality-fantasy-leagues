@@ -604,10 +604,10 @@ const DATE = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|
           await tap(p);
           await p.waitForTimeout(1500);
           check(epOf(await slide(p)) === 4 && s.reads.join() === "4" && (await follow("sam", S)).seen_through === 4, "play-due: and a tap goes nowhere: revealing Ep 5 would lock it", { at: (await slide(p)).head, reads: s.reads });
-          await p.locator(`${sheet} [data-watch-next="5"]`).click();
-          await p.waitForURL(/page=watch&ep=5/, { timeout: 8000 }).catch(() => {});
-          await p.waitForTimeout(1000);
-          check(/page=watch&ep=5/.test(p.url()) && (await follow("sam", S)).seen_through === 4, "play-due: Watch Episode 5 is still there, and reveals nothing", p.url());
+          // The rest of a run a move stopped is to reveal, not to watch: they've said they've seen it (partway-spec.md). It asks first.
+          await p.locator(`${sheet} [data-reveal-next="5"]`).click();
+          await p.waitForTimeout(1500);
+          check((await follow("sam", S)).seen_through === 4 && s.reads.join() === "4", "play-due: Reveal Episode 5 is still there, and asks before it does", s.reads);
         } else {
           await tap(p);
           await p.waitForTimeout(2500);

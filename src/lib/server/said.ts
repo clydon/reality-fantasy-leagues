@@ -1,18 +1,21 @@
 import { foldFor, revealedBy, type AirTime } from "@/lib/game/chat-fold";
 import { gameReach, gameReached, heardBy, heldBy, mayRead, nextHeard, type HeldBy, type SaidIn, type SaidLine, type SaidReader } from "@/lib/game/said";
 import type { Gif, ReactionKind } from "@/lib/game/watch-along";
+import { isReadyQuestion } from "@/lib/hub/questions";
 import { agedOut } from "@/lib/sports/hold";
 import { seenAt } from "@/lib/sports/moment-read";
 import { behindAt, ownMoment } from "@/lib/sports/moment-table";
 import { isUuid } from "./auth-helpers";
 import { AUTHOR_MARK, REVEAL_SHARED } from "./chat";
 import { HttpError, pool } from "./db";
-import { followsOpenly, seenThrough, sharesSql, switchOn } from "./guard";
+import { followsOpenly, resultsNow, seenThrough, sharesSql, switchOn } from "./guard";
+import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { seasonSchedules, type SeasonSchedule } from "./schedule";
 import { providersFor } from "./sports";
 import { holdWindows } from "./sports/held";
 import { clockOf, placeOf } from "./sports/places";
 import { requestSports } from "./sports/request-sports";
+import { scoresWait } from "./sports/score-switch";
 
 // The one way out for anything anybody typed (docs/PLAN-talk.md, "The one guard"): the only file that may select somebody's `text` or `gif`
 // from chat_messages (tests/said-one-reader.test.js says so). It reads the rows, builds who's asking (SaidReader: how far
@@ -156,12 +159,12 @@ export async function seasonReader(me: string, seasonId: string | null, here = t
 export async function seasonRoom(me: string, s: { couchId: string; seasonId: string; where: string; params: unknown[]; out: boolean }): Promise<Room & { reader: SaidReader }> {
   const reader = await seasonReader(me, s.seasonId, !s.out);
   const { fold, mark } = reader;
-  // lib/game/said.ts mayRead's no to a line of a show's Chat, in SQL: past your mark; and one from before 0510 by its old lock too, which is
-  // chat-fold.ts isFolded.
+  // lib/game/said.ts mayRead's no to a line of a show's Chat, in SQL: past your mark; and one typed there, or from before 0510, by its old lock
+  // too, which is chat-fold.ts isFolded.
   const old = (n: number) => `CASE WHEN ${AUTHOR_MARK} IS NOT NULL THEN ${AUTHOR_MARK} > $${n}::int ELSE COALESCE(chat_messages.created_at >= $${n + 1}::timestamptz, false) END`;
   const waits: Sql = (n) => [
     `(chat_messages.type = 'message' AND chat_messages.user_id IS DISTINCT FROM $${n}
-       AND (COALESCE(chat_messages.episode > $${n + 1}::float8, chat_messages.said_in IS NOT NULL)${fold ? ` OR (chat_messages.said_in IS NULL AND ${old(n + 2)})` : ""}))`,
+       AND (COALESCE(chat_messages.episode > $${n + 1}::float8, chat_messages.said_in IS NOT NULL)${fold ? ` OR (COALESCE(chat_messages.said_in, 'show') = 'show' AND ${old(n + 2)})` : ""}))`,
     [me, mark, ...(fold ? [fold.mark, fold.from] : [])],
   ];
   return { couchId: s.couchId, where: s.where, params: s.params, me, reader, as: () => reader, waits };
@@ -181,11 +184,12 @@ export function couchRoom(me: string, o: { couchId: string; shows: ReadonlyMap<s
   const on = o.season
     ? "season_id = ANY($2::uuid[]) AND said_in IS DISTINCT FROM 'couch'"
     : "(season_id = ANY($2::uuid[]) OR (said_in = 'couch' AND (season_id IS NULL OR season_id <> ALL($4::uuid[]))))";
-  // lib/game/said.ts mayRead's no, in SQL: past your mark on the line's own show, and one from before 0510 by its old lock too (seasonRoom's, of one).
+  // lib/game/said.ts mayRead's no, in SQL: past your mark on the line's own show, and one typed in a show's Chat, or from before 0510, by its old lock
+  // too (seasonRoom's, of one).
   const waits: Sql = (n) => [
     `(chat_messages.user_id IS DISTINCT FROM $${n} AND NOT COALESCE((
         SELECT COALESCE(chat_messages.episode <= s_.mark, chat_messages.said_in IS NULL)
-           AND (chat_messages.said_in IS NOT NULL OR s_.fold IS NULL
+           AND (COALESCE(chat_messages.said_in, 'show') <> 'show' OR s_.fold IS NULL
              OR NOT CASE WHEN ${AUTHOR_MARK} IS NOT NULL THEN ${AUTHOR_MARK} > s_.fold ELSE COALESCE(chat_messages.created_at >= s_.fold_from, false) END)
           FROM unnest($${n + 1}::uuid[], $${n + 2}::float8[], $${n + 3}::int[], $${n + 4}::timestamptz[]) AS s_(season, mark, fold, fold_from)
          WHERE s_.season = chat_messages.season_id), chat_messages.said_in = 'couch' AND (chat_messages.season_id IS NOT NULL OR chat_messages.episode = 0), false))`,
@@ -238,14 +242,13 @@ async function windowFrom(league: string): Promise<number | null> {
 async function reachOf(users: string[], league: string, games: string, params: unknown[]): Promise<Map<string, Map<string, number>>> {
   const out = new Map<string, Map<string, number>>(users.map((id) => [id, new Map()]));
   const { rows } = await pool.query(
-    `SELECT w.id AS user_id, g.event, g.at, COALESCE(us.hide_sports_scores, true) AS hides,
+    `SELECT w.id AS user_id, g.event, g.at, ${scoresWait("w.id", `$${params.length + 2}`, "g.event")} AS hides,
             EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = w.id AND s.event_id = g.event) AS shown,
             EXISTS (SELECT 1 FROM sports_recordings r WHERE r.user_id = w.id AND r.game_id = g.event) AS recorded,
             p.place, p.clock, (SELECT max(f.final_at) FROM sports_events f WHERE f.event_id = g.event AND f.final) AS final_at
        FROM unnest($1::text[]) AS w(id) CROSS JOIN (${games}) g
-       LEFT JOIN user_settings us ON us.user_id = w.id
        LEFT JOIN sports_places p ON p.user_id = w.id AND p.game_id = g.event AND p.updated_at > now() - interval '3 days'`,
-    [users, ...params]
+    [users, ...params, league]
   );
   const from = rows.some((r) => r.hides && !r.shown) ? await windowFrom(league) : null;
   const now = Date.now();
@@ -287,7 +290,7 @@ export async function leagueRoom(me: string, s: { couchId: string; league: strin
   // lib/game/said.ts gameReached, said in SQL.
   const waits: Sql = (n) => [
     `(chat_messages.sports_event IS NOT NULL AND chat_messages.user_id IS DISTINCT FROM $${n} AND NOT COALESCE((
-        SELECT chat_messages.created_at < chat_messages.sports_event_at
+        SELECT (chat_messages.sports_moment IS NULL AND chat_messages.created_at < chat_messages.sports_event_at)
             OR COALESCE(chat_messages.sports_moment, floor(extract(epoch FROM chat_messages.created_at) * 1000)) <= h.up_to
           FROM unnest($${n + 1}::text[], $${n + 2}::float8[]) AS h(event, up_to) WHERE h.event = chat_messages.sports_event), false))`,
     [me, games.map(([event]) => event), games.map(([, upTo]) => (upTo === Infinity ? 1e18 : upTo === -Infinity ? -1e18 : upTo))],
@@ -383,11 +386,13 @@ async function judged(room: Room, id: string): Promise<JudgedRow | null> {
   return rows[0] && mayRead(lineOf(rows[0], room.couchId), room.as(rows[0])) ? rows[0] : null;
 }
 
-/** A line of this conversation for an emoji, an edit or a delete: 404 for one that isn't there, and for one they may not read. */
-export async function lineToChange(room: Room, id: string): Promise<{ user_id: string | null; type: string; season_id: string | null }> {
+/** A line of this conversation for an emoji, an edit or a delete: 404 for one that isn't there, and for one they may not read. `asked`: one of
+ *  Home's ready questions, about its episode as it stands and in no other words. */
+export async function lineToChange(room: Room, id: string): Promise<{ user_id: string | null; type: string; asked: boolean; season_id: string | null; episode: number | null; said_in: SaidIn | null }> {
   const row = isUuid(id) ? await judged(room, id) : null;
   if (!row) throw new HttpError(404, "Message not found");
-  return { user_id: row.user_id, type: row.type, season_id: row.season_id };
+  const { rows } = row.said_in === "episode" && mayRead(lineOf(row, room.couchId), room.as(row)) ? await pool.query<{ text: string }>("SELECT text FROM chat_messages WHERE id = $1", [id]) : { rows: [] };
+  return { user_id: row.user_id, type: row.type, asked: !!rows[0] && isReadyQuestion(rows[0].text), season_id: row.season_id, episode: row.episode, said_in: row.said_in };
 }
 
 /** The newest `need` lines they may read, from `from` on or before `before`, oldest first; and whether there are more behind them. */
@@ -479,7 +484,8 @@ export async function lineToTell(id: string, couchId: string): Promise<SaidLine 
 // ---------- the couch's own Chat ----------
 
 /** The couch's Chat (or one show's) for them, in 32 characters; and who waits, on which show, at which of its episodes (null: from before lines
- *  said so). Never how many, nor when. */
+ *  said so). Never how many, nor when; nor anybody who hides where they are, or watches that show privately: to have talked about an episode is to
+ *  have got there. */
 export async function couchState(room: Room): Promise<{ v: string; held: { season: string; user: string; episode: number | null }[] }> {
   const [waits, more] = room.waits(room.params.length + 1);
   const { rows } = await pool.query(
@@ -487,7 +493,9 @@ export async function couchState(room: Room): Promise<{ v: string; held: { seaso
      SELECT md5(concat_ws('|',
               (SELECT string_agg(id::text || ':' || coalesce(edited_at::text, ''), ',' ORDER BY id) FROM said WHERE NOT waits),
               (SELECT string_agg(r.id::text, ',' ORDER BY r.id) FROM chat_reactions r JOIN said ON said.id = r.message_id WHERE NOT said.waits))) AS v,
-            (SELECT json_agg(DISTINCT jsonb_build_object('season', season_id, 'user', user_id, 'episode', episode)) FROM said WHERE waits AND user_id IS NOT NULL) AS held`,
+            (SELECT json_agg(DISTINCT jsonb_build_object('season', season_id, 'user', user_id, 'episode', episode)) FROM said
+               WHERE waits AND user_id IS NOT NULL AND ${switchOn("where", "said.user_id")}
+                 AND NOT EXISTS (SELECT 1 FROM show_follows p_ WHERE p_.user_id = said.user_id AND p_.season_id = said.season_id AND p_.private)) AS held`,
     [...room.params, ...more]
   );
   return { v: rows[0].v as string, held: rows[0].held ?? [] };
@@ -654,7 +662,7 @@ const COUCH_MATE = (couch: string, me: string) => `r.couch_id = ${couch} AND r.u
  * with `heard`, been written since then (ms since 1970) at a moment you'd passed; `minutes`, every line's that has reached you; and `next`, the
  * moment of your clock at which the next one already said does (lib/game/said.ts lookAgain before it's told).
  *
- * `couch`: said to it, and to nobody (null) alone. `others`: the couch's other people's too. `session`: the one you're watching it in together.
+ * `couch`: said to it, and to nobody (null) alone; what you said to nobody comes back to you on any. `others`: the couch's other people's too. `session`: the one you're watching it in together.
  */
 export async function nightLines(o: {
   me: string;
@@ -680,7 +688,7 @@ export async function nightLines(o: {
             (SELECT created_at FROM watch_sessions WHERE id = $7::uuid) AS began
        FROM chat_messages r JOIN "user" u ON u.id = r.user_id
       WHERE r.season_id = $1 AND r.episode = $2 AND ${inNight("r")}
-        AND ((r.user_id = $3 AND (r.couch_id = $4::uuid OR ($4::uuid IS NULL AND r.couch_id IS NULL))) OR ($8::boolean AND ${COUCH_MATE("$4::uuid", "$3")}))
+        AND ((r.user_id = $3 AND (r.couch_id = $4::uuid OR r.couch_id IS NULL)) OR ($8::boolean AND ${COUCH_MATE("$4::uuid", "$3")}))
       ORDER BY r.at_ms, r.created_at`,
     [o.seasonId, o.episode, o.me, o.couch, o.since, o.heard ?? null, o.session, o.others]
   );
@@ -709,12 +717,12 @@ export async function nightLines(o: {
 }
 
 /** Whose words wait on an episode, for somebody who hasn't seen it: names, as it may be told. `where`: in its watch along (somebody who hasn't
- *  started that), or on it anywhere (its page). */
+ *  started that), or on it anywhere (its page). Never somebody who hides where they are: to have talked about it is to have got there. */
 export async function nightHeld(me: string, seasonId: string, episode: number, couchId: string, where: "watch" | "episode" = "watch"): Promise<HeldBy> {
   const { rows } = await pool.query(
     `SELECT cm.user_id, ${NAME} AS name, cm.user_id <> $4 AND EXISTS (
               SELECT 1 FROM chat_messages r WHERE r.season_id = $1 AND r.episode = $2 AND r.couch_id = $3 AND r.user_id = cm.user_id AND r.type = 'message'
-                 AND ((${inNight("r")} AND ${sharesSql("reactions", "cm.user_id", "$1::uuid")})${where === "episode" ? " OR r.said_in = 'episode'" : ""})) AS said
+                 AND ((${inNight("r")} AND ${sharesSql("reactions", "cm.user_id", "$1::uuid")})${where === "episode" ? " OR r.said_in = 'episode'" : ""})) AND ${switchOn("where", "cm.user_id")} AS said
        FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $3 ORDER BY ${COUCH_ORDER}`,
     [seasonId, episode, couchId, me]
   );
@@ -746,7 +754,7 @@ const EPISODE_MAX = 600;
 
 /**
  * What's been said on an episode, for somebody who's seen it, in the order it was said. Only what says it's on it: a line typed in Chat is held
- * to an episode we reckon, and is never shown with it. `couch`: said to it, and to nobody (null) alone. `here`: in its conversation.
+ * to an episode we reckon, and is never shown with it. `couch`: said to it, and to nobody (null) alone; what they said to nobody is there on any. `here`: in its conversation.
  */
 export async function episodeLines(me: string, o: { seasonId: string; episode: number; couch: string | null; here: boolean; mark: number }): Promise<EpisodeLine[]> {
   const { rows } = await pool.query(
@@ -754,7 +762,7 @@ export async function episodeLines(me: string, o: { seasonId: string; episode: n
             r.said_in = 'episode' OR ${sharesSql("reactions", "r.user_id", "r.season_id")} AS shares,
             (SELECT json_object_agg(e.emoji, e.who) FROM (SELECT c.emoji, array_agg(c.user_id ORDER BY c.created_at) AS who FROM chat_reactions c WHERE c.message_id = r.id GROUP BY c.emoji) e) AS emoji
        FROM chat_messages r LEFT JOIN "user" u ON u.id = r.user_id
-      WHERE r.season_id = $1 AND r.episode = $2 AND r.type = 'message' AND r.sports_league IS NULL AND (r.couch_id = $4::uuid OR ($4::uuid IS NULL AND r.couch_id IS NULL AND r.user_id = $3))
+      WHERE r.season_id = $1 AND r.episode = $2 AND r.type = 'message' AND r.sports_league IS NULL AND (r.couch_id = $4::uuid OR (r.couch_id IS NULL AND r.user_id = $3))
         AND (r.said_in = 'episode' OR (${inNight("r")} AND (r.user_id = $3 OR r.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $4::uuid))))
       ORDER BY r.created_at DESC, r.id DESC LIMIT ${EPISODE_MAX}`,
     [o.seasonId, o.episode, me, o.couch]
@@ -781,6 +789,35 @@ const episodeLine = (r: { id: string; user_id: string | null; name: string | nul
   emoji: r.emoji ?? {},
 });
 const inNightLine = (s: SaidIn | null) => s === "watch" || s === "note";
+
+// ---------- counted, for somebody ----------
+
+/** Past any episode: a mark of everything as it comes, as a number the database keeps. */
+const EVERY = 1_000_000;
+/** LINES_COUNTED's `at`, from marks by season. */
+export const marksAt = (marks: ReadonlyMap<string, number>): [string[], number[]] => [[...marks.keys()], [...marks.values()].map((m) => Math.min(m, EVERY))];
+
+/**
+ * SQL: a couch's lines as they may be counted for somebody (By the numbers, Couch points): who said each, where and when, and never one on an episode
+ * they've still to see, or on a sport's game that may be keeping its score from them. A count that moved with those would say more has come. On a
+ * show they don't watch, all of them; one that knows no episode at all, only its writer's. `me` and `couch`: parameters. `at`: how far they are on
+ * seasons somebody's worked that out for already (seenThrough's answer, marksAt), two parameters: a game at their own pace can be behind the show.
+ */
+export const LINES_COUNTED = (me: string, couch: string, at: [string, string]) => `(
+  SELECT c.user_id, c.season_id, c.episode, c.said_in, c.created_at FROM chat_messages c
+    LEFT JOIN (
+      SELECT s_.id, LEAST(CASE WHEN ${resultsNow(me, "s_.id")} THEN ${EVERY} ELSE COALESCE(f_.seen_through, 0) END,
+                          (SELECT k_.mark FROM unnest(${at[0]}::uuid[], ${at[1]}::int[]) AS k_(season, mark) WHERE k_.season = s_.id)) AS mark
+        FROM (SELECT DISTINCT season_id AS id FROM chat_messages WHERE couch_id = ${couch} AND season_id IS NOT NULL) s_
+        LEFT JOIN show_follows f_ ON f_.user_id = ${me} AND f_.season_id = s_.id
+       WHERE f_.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN} WHERE m.user_id = ${me} AND ss.id = s_.id)
+    ) mine ON mine.id = c.season_id
+   WHERE c.type = 'message' AND (c.couch_id = ${couch} OR (c.couch_id IS NULL AND c.league_id IN (SELECT l_.id FROM leagues l_ WHERE l_.couch_id = ${couch})))
+     AND (c.user_id = ${me} OR ((c.sports_league IS NOT NULL OR c.episode IS NOT NULL) AND COALESCE(c.episode <= mine.mark, true)
+       AND (c.sports_event IS NULL OR c.sports_event_at < now() - interval '8 days'
+         OR (EXISTS (SELECT 1 FROM sports_shown w_ WHERE w_.user_id = ${me} AND w_.event_id = c.sports_event)
+             AND NOT EXISTS (SELECT 1 FROM sports_recordings r_ WHERE r_.user_id = ${me} AND r_.game_id = c.sports_event))
+         OR NOT ${scoresWait(me, "c.sports_league", "c.sports_event")}))))`;
 
 // ---------- a call ----------
 

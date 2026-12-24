@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, Clock, Eye, EyeOff, MessageCircle, PencilLine, Play } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { airedAt, airTime, dayOf } from "../clock";
 import { episodeMarks, knownMark, marksLine, namesLine, type Mark } from "../couch/where";
 import { useMe } from "../session";
@@ -12,7 +13,7 @@ import { midLine, useFinalLine } from "../final-words";
 import { gameColour, ordinal } from "../games";
 import { NavLink, useCameFrom, useNav } from "../nav";
 import { paths, type ShowTab } from "../routes";
-import { episodesOf, isTabOf, type ShowData } from "../screens/show-space";
+import { episodesOf, isTabOf, type ShowData } from "./use-show";
 import { allOutWords, epName, type GameLabel } from "@/lib/game/show-words";
 import { cap } from "@/lib/hub/words";
 import { PushedPage, usePushedPage } from "../ui/page";
@@ -39,6 +40,7 @@ import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
 import { ExitTag } from "./exit-tag";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
 // compact progress control (which holds the reveal: no plate, no Reveal on a row), the next episode its top row with the couch's
@@ -55,7 +57,7 @@ import { ExitTag } from "./exit-tag";
 // GIF sheet from the row, a show you play from its page.
 // A streaming season (step 14; the mock's streaming.js wEpisodes): the drop instead of this week's episode, "All 8 episodes are
 // out · Netflix", and a season you only watch from Episode 1 down, the way you'll watch it.
-// Where everyone is (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
+// Who's seen what (the user's pick C of the 2026-11-01 mocks): on a couch, each row carries the faces of whoever's up to it
 // (the last episode they've seen, as they share it: couch/where.ts), yours lifted with "You're here"; under the list, who
 // hasn't started and who plays here without sharing where they are. Never on the desk's read-only view.
 
@@ -104,7 +106,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
   const fillState = useFill(seasonId, !!filling).data;
   const catching = fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes");
   const looking = (n: number) => !!catching && fillState!.episodes.some((t) => t.number === n && (t.state === "waiting" || t.state === "asking"));
-  const gifFor = (n: number): GifTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo });
+  const gifFor = (n: number): GifTarget => ({ seasonId, couchId: show.couch?.id ?? null, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) });
   // Each waiver week after the episode that opened it, in a newest-first list just above that episode's row: every week anyone
   // moved in (a quiet week says nothing), and the week still open while there's something for you to do in it.
   const weeks = (n: number) =>
@@ -268,7 +270,7 @@ export function Episodes({ seasonId, show }: { seasonId: string; show: ShowData 
 const LIFT = "-mx-2 w-[calc(100%+1rem)] rounded-[3px] border-t-transparent bg-secondary px-2";
 const mineIn = (who?: Mark[]) => !!who?.some((m) => m.you);
 
-/** Who's up to this episode: their faces (their names are the faces' label and Where everyone is's), and "You're here" on
+/** Who's up to this episode: their faces (their names are the faces' label and Who's seen what's), and "You're here" on
  *  yours (step 4's check: the names line repeated what the faces show). */
 function WhoHere({ who }: { who?: Mark[] }) {
   if (!who?.length) return null;
@@ -507,8 +509,8 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       seasonId={seasonId}
       couchId={show.couch?.id ?? null}
       e={e}
-      seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
-      target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo }}
+      seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
+      target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo, goes: gifGoes(show) }}
       sheets={show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived).map((g) => ({ leagueId: g.leagueId, name: g.name }))}
       ep={show.words.ep}
       names={show.words.names}

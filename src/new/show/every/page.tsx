@@ -1,17 +1,17 @@
 "use client";
 
-// Castaways' own pages (docs/PLAN-every-stat.md): /show/[id]/cast/stats/<stat>, /people/<name>, /people/<name>/with/<name> and /table, inside the
+// Castaways' own pages (docs/PLAN-every-stat.md): /show/[id]/cast/stats/<stat>, /people/<name>/with/<name> and /table, inside the
 // tab, each on the one read of the season (useEveryStat).
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { called } from "@/lib/game/cast-name.js";
 import { bookOf } from "@/lib/stats/every";
 import { useEveryStat } from "../../data";
-import { NavLink } from "../../nav";
+import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
-import { useShow, type ShowData } from "../../screens/show-space";
+import { useShow, type ShowData } from "../use-show";
 import { stageOf } from "../tonight/data";
-import { PersonPage, TwoPage } from "./people";
+import { TwoPage } from "./people";
 import { SubBar, type Ctx } from "./pieces";
 import { StatPage } from "./stat";
 import { TablePage } from "./table";
@@ -45,10 +45,18 @@ export function CastPage({ seasonId }: { seasonId: string }) {
   if (kind === "people") {
     const [a, b] = [book.who.get(first ?? ""), book.who.get(second ?? "")];
     if (a && b && a !== b) return <TwoPage ctx={ctx} a={a} b={b} />;
-    if (a) return <PersonPage key={a.name} ctx={ctx} p={a} />;
+    if (a) return <ToCard seasonId={seasonId} name={a.name} />;
   }
   // A link to a stat its rulebook dropped, or one that only shows once you've watched further.
   return <Nothing ctx={ctx} title="Not here yet" line="It may not have happened yet, as far as you’ve watched." />;
+}
+
+/** The page somebody had before the card: a link kept from then opens Castaways with their card over it (face/face-host.tsx). It takes this
+ *  address's place, so Back never comes to it. */
+function ToCard({ seasonId, name }: { seasonId: string; name: string }) {
+  const nav = useNav();
+  useEffect(() => nav.replace(paths.person(seasonId, name)), [seasonId, name]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the link opens
+  return null;
 }
 
 function Nothing({ ctx, title, line, to = "See every stat" }: { ctx: Ctx; title: string; line: string; to?: string }) {

@@ -172,8 +172,8 @@ function check(ok, what, detail = "") {
       await page.locator("[data-gallery-row=who]").click();
       await page.locator('[data-gallery-choice="bot"]').waitFor({ timeout: 10000 }).catch(() => {});
       await page.locator('[data-gallery-choice="bot"]').click().catch(() => {});
-      await page.locator('[data-gallery-controls] [data-control="level"]').waitFor({ timeout: 5000 }).catch(() => {});
-      check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && (await page.locator('[data-gallery-controls] [data-control="level"] [data-option]').count()) === 3, "Start a game: Computer players in Who's playing, with how many and how sharp");
+      await page.locator('[data-trow="bot"] [data-control="level"]').waitFor({ timeout: 5000 }).catch(() => {});
+      check((await page.locator('[data-gallery-choice="bot"][data-chosen]').count()) === 1 && (await page.locator('[data-trow="bot"] [data-control="level"] [data-option]').count()) === 3, "Start a game: Computer players in Who's playing, with how many and how sharp");
       await shot("start-bots");
       await wide("Start a game");
       await page.keyboard.press("Escape");
@@ -187,7 +187,7 @@ function check(ok, what, detail = "") {
       await page.locator("[data-computer-players]").scrollIntoViewIfNeeded();
       await shot("members-bots");
       await wide("Manage this game");
-      await page.locator("[data-bot-menu]").first().click();
+      await page.locator("[data-computer-players] [data-bot] button").first().click();
       await page.locator("[data-bot-sheet]").waitFor();
       await b.settle();
       await shot("bot-sheet");

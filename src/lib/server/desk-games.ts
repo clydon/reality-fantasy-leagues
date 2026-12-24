@@ -13,6 +13,7 @@ import { notifyGameDeleted } from "./push-events";
 import { seenThrough } from "./guard";
 import { seasonSchedules } from "./schedule";
 import { syncLeagueDecisions } from "./season-decisions";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Games on the desk (docs/PLAN-desk-parity.md step 6, part 6a; the mock's desk.js DK_LIST.games and desk-games.js):
 // Find › Games, every game by name, its season, its couch or its join code (Playing · Nobody runs it · Ended · Archived ·
@@ -79,7 +80,7 @@ export function codeQuery(q: string | null | undefined): string | null {
   return normalizeCode(t);
 }
 
-const SEASON = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
+const SEASON = SEASON_NAME_SQL;
 const FROM = `leagues l LEFT JOIN couches c ON c.id = l.couch_id
   LEFT JOIN shows s ON s.slug = l.settings->>'showId'
   LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'`;

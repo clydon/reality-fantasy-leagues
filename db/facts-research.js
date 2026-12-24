@@ -14,6 +14,7 @@
 // The prompt and parse are pure (tests/facts-research.test.js); factsFor and storeFacts read and write the database.
 const Facts = require("../src/lib/game/formats/episode-facts.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { listed, listedNote } = require("../src/lib/game/formats/cast-listed.js");
 const Research = require("./episode-research.js");
 
@@ -118,7 +119,7 @@ const termOf = ({ castaway_term: one, castaway_plural: many }) =>
  */
 async function factsFor(pool, seasonId, n) {
   const { rows } = await pool.query(
-    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, er.id AS research_id, er.payload->'episodeFacts' AS facts,
+    `SELECT s.name, s.listing, s.castaway_term, s.castaway_plural, ss.show_id, ss.season_number, ss.called AS season_called, er.id AS research_id, er.payload->'episodeFacts' AS facts,
             er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(c->>'name') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(er.payload->'castaways') = 'array' THEN er.payload->'castaways' ELSE '[]'::jsonb END) c
               WHERE c->>'name' IS NOT NULL) AS asked,
@@ -135,7 +136,7 @@ async function factsFor(pool, seasonId, n) {
   const section = Facts.looseEpisodeFacts(r.facts);
   return {
     showName: askedAs(r),
-    season: r.season_number,
+    season: askedSeason({ season_number: r.season_number, called: r.season_called }),
     showId: r.show_id,
     episode: n,
     term: termOf(r),

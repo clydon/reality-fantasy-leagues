@@ -2,6 +2,7 @@
 // section a beat, then hands on, each real thing tapped by the person (the plate's Tap it only shakes it): your moves for real (the
 // top line's page, Back to the tour), Add a show as a practice that saves nothing (and its demo), a show flipped over to your games,
 // the TV guide's filters, the reveal replayed, Start a game as a practice; kept once an account:
+//   (Since 2026-12-23 it plays only when it's asked for, docs/PLAN-front-door.md part 2: each person here asks by /home?tour=1.)
 //   A. sam (results waiting; notifications allowed): the card; every step's count, words and light, down Home's beats with a dot
 //      each; your moves: hands on only on a move's plate (Tap it shakes the plate and goes nowhere, the plate itself goes to the
 //      move, Back to the tour brings Home and the step ticks, and that's no skip); sam's plate is the reveal, never opened from the
@@ -60,6 +61,7 @@ const { numbered, tourSteps } = jiti("../../src/new/tour/steps.ts");
 const { demoOf, practiceShowOf, replayOf } = jiti("../../src/new/tour/plan.ts");
 const { open, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
+const { olderHome } = require("./older-home");
 const listings = require("./fake-listings");
 
 const args = process.argv.slice(2);
@@ -96,6 +98,7 @@ async function makeUser(pool, who, role = "user") {
     userId,
     await hashPassword(fixture.PASSWORD),
   ]);
+  await olderHome(pool, [userId]);
   return userId;
 }
 
@@ -355,7 +358,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       });
       try {
         const before = await rowsOf(pool, U.sam);
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await welcome(page);
         const plan = await stepsFor(page);
         const { steps, nums, of, practice, replay, demo } = plan;
@@ -661,7 +664,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
     {
       const { page, errors: e, BASE, close } = await session("alex");
       try {
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await welcome(page);
         await shot(page, "alex-welcome");
         await endWith(page, () => page.click("[data-tour-welcome] [data-tour-skip]"));
@@ -731,7 +734,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       const reveals = [];
       page.on("request", (r) => /\/reveal$/.test(new URL(r.url()).pathname) && reveals.push(r.url()));
       try {
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await page.waitForSelector('[data-hub="solo"]', { timeout: 15000 });
         await welcome(page);
         const plan = await stepsFor(page, { solo: true });
@@ -771,7 +774,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
     {
       const { page, errors: e, BASE, close } = await session("riley", { motion: "reduce", notifications: true });
       try {
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await welcome(page);
         const { steps } = await stepsFor(page);
         await page.click("[data-tour-go]");
@@ -829,7 +832,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
     {
       const { page, errors: e, BASE, close } = await session("casey");
       try {
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await welcome(page);
         await page.click("[data-tour-go]");
         await page.waitForFunction(() => document.querySelector('[role="dialog"][data-tour]')?.dataset.tourLit !== "off", null, { timeout: 9000 });
@@ -858,7 +861,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         await page.context().addCookies([{ name: "gys_theme", value: "studio", url: BASE }]);
         const html = await (await page.request.get(BASE + "/home")).text();
         check(/<html[^>]*class="[^"]*\bdark\b/.test(html) && /<meta name="theme-color" content="#0b0e15"/.test(html), "H: Night in the server's own HTML, the phone's bars too");
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await welcome(page);
         check(await page.evaluate(() => document.documentElement.classList.contains("dark")), "H: saved as Studio, drawn in Night");
         await shot(page, "night-1-welcome");
@@ -912,7 +915,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
     {
       const { page, errors: e, BASE, close } = await session("jordan");
       try {
-        await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
+        await page.goto(BASE + "/home?tour=1", { waitUntil: "domcontentloaded" });
         await welcome(page);
         const plan = await stepsFor(page);
         const { steps, nums } = plan;

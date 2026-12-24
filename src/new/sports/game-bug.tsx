@@ -2,7 +2,7 @@
 
 import { useCouchTeams, useCurrentCouch, useHome, useMySportsGames, useSportsRecordings, type TeamSchedule, type WeekGame } from "../data";
 import { bugStateOf, Scorebug, type Bug, type Fan } from "./scorebug";
-import { useHideSports, useShownScores } from "./scores";
+import { useGameScore } from "./scores";
 import { useLeagueWeek, type SportsView } from "./sheets";
 import { eastDay } from "@/lib/sports/team-season";
 
@@ -19,8 +19,6 @@ export function GameBug({ g, s, now, onOpened, back }: { g: Game; s: TeamSchedul
   const couchTeams = useCouchTeams(couch?.id ?? null).data?.teams ?? [];
   const mine = useMySportsGames(true).data?.games;
   const recordings = useSportsRecordings().data?.recordings;
-  const hide = useHideSports();
-  const shown = useShownScores();
   const day = g.at ? eastDay(g.at) : null;
   const week = useLeagueWeek(s.league, day, day, !!day);
   const fromWeek = week.games.find((x) => x.id === g.id) ?? null;
@@ -31,7 +29,8 @@ export function GameBug({ g, s, now, onOpened, back }: { g: Game; s: TeamSchedul
   const fans = new Map(couchTeams.filter((t) => t.league === s.league).map((t) => [t.id, t.followers as Fan[]]));
   const p = (mine ?? []).find((m) => m.league === s.league && m.event === g.id) ?? null;
   const due = !!p && !!home?.moves.some((m) => m.leagueId === p.leagueId && (m.episode == null || m.episode === p.episode));
-  const hidden = !!recordings?.some((r) => r.game === g.id) || (hide && !shown.has(g.id));
+  const told = useGameScore(wg);
+  const hidden = !!recordings?.some((r) => r.game === g.id) || (told.started && !told.open);
   const bug: Bug = { g: wg, bucket: bugStateOf(wg, hidden, now), fans: [fans.get(wg.sides[0].id) ?? [], fans.get(wg.sides[1].id) ?? []], played: p, due };
   return <Scorebug bug={bug} meId={home?.user.id ?? ""} now={now} onOpened={onOpened} back={back} wide grouped finalsOpen pollOnScreen />;
 }

@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { ChevronRight, Plus } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { episodeGifsApi, useAfterGif, useEpisodeGifs, type EpisodeGifLine, type GifHit } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
@@ -9,6 +10,7 @@ import { GifPicker } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import type { Gif } from "@/lib/game/watch-along";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // React with a GIF (docs/PLAN-gif-reactions.md; the user, 2026-11-01, in place of Rate it's stars, shelved that day), opened from
 // anywhere signed in with openGif: "How was Episode 5?", the GIF picker (anything you search for, KLIPY's: ui/gif-sheet.tsx), a
@@ -26,9 +28,13 @@ export type GifTarget = {
   /** "Survivor 51". */
   label: string;
   solo: boolean;
+  /** Where yours goes, in words (told-night.ts gifGoes); absent, by `solo` and the couch alone. */
+  goes?: string;
   /** Opened because you just said you watched it: the sheet says so. */
   just?: boolean;
 };
+
+const goesOf = (t: GifTarget) => t.goes ?? gifGoes({ couch: t.couchId, solo: t.solo, following: true, watchingPrivately: false });
 
 type Store = { target: GifTarget | null; n: number };
 let store: Store = { target: null, n: 0 };
@@ -73,7 +79,7 @@ export function EpisodeGifSheets() {
 
 /** "Survivor 51": the show as the episode sheets name it (this one, Call it, bingo, polls). */
 export const showLabel = (show: ShowData) =>
-  show.header ? `${show.header.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : "";
+  show.header ? `${show.header.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(show.header)}` : "";
 
 // ---------- the sheet ----------
 
@@ -105,7 +111,7 @@ function EpisodeGifSheet({ target, onOpenChange }: { target: GifTarget | null; o
       open={open}
       onOpenChange={onOpenChange}
       title={picking ? `How was ${target?.name ?? `Episode ${n}`}?` : `Your GIF for ${target?.name ?? `Episode ${n}`}`}
-      subtitle={target ? (picking ? `${target.label} · ${target.solo ? "a GIF just for you" : "the couch sees it once they've watched"}` : target.label) : undefined}
+      subtitle={target ? (picking ? `${target.label} · ${goesOf(target)}` : target.label) : undefined}
     >
       {v.isPending && open ? (
         <div aria-busy className="h-[260px] animate-pulse rounded-[4px] bg-secondary" />
@@ -255,7 +261,7 @@ export function EpisodeGifStrip({ target, ep, cols = 3, onCard }: { target: GifT
       <p className="mt-2 text-detail text-muted-foreground">
         {target.solo
           ? d.mine
-            ? "Your reaction, just for you"
+            ? `Your GIF: ${goesOf(target)}`
             : "How was it? Any GIF you like"
           : `${count} of ${d.of} on the couch sent a GIF${d.mine ? "" : " · none from you yet"}${others.length > shown.length ? ` · ${others.length - shown.length} more` : ""}`}
       </p>
@@ -341,8 +347,8 @@ export function GifsBeat({ target }: { target: GifTarget }) {
     ? ""
     : target.solo
       ? d.mine
-        ? "Yours, just for you"
-        : "How was it? Any GIF you like, just for you"
+        ? `Your GIF: ${goesOf(target)}`
+        : `How was it? Any GIF you like: ${goesOf(target)}`
       : d.people.length
       ? `${d.people.length + (d.mine ? 1 : 0)} of ${d.of} on the couch${more > 0 ? ` · ${more} more on Tonight` : ""}`
       : d.mine

@@ -146,8 +146,9 @@ function shelfOf(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
-/** Where the shelf scrolls to so `el` is in view (where it is, when it's in view already). */
+/** Where the shelf scrolls to so `el` is in view (where it is, when it's in view already): its end, for one that stands at the shelf's edge till then (Channels' Add). */
 function shelfPlan(el: HTMLElement, shelf: HTMLElement) {
+  if (getComputedStyle(el).position === "sticky") return shelf.scrollWidth - shelf.clientWidth;
   const r = el.getBoundingClientRect();
   const s = shelf.getBoundingClientRect();
   if (r.left >= s.left + 8 && r.right <= s.right - 8) return shelf.scrollLeft;
@@ -483,6 +484,8 @@ function Running({
     // Back to the top of Home as the tour goes, briskly, its (now clear) layer still taking taps so nothing's tapped on a moving
     // page; then Home's foot as it was, and Home back.
     const y0 = window.scrollY;
+    // (And the row it slid along, to Add, to its start.)
+    document.querySelector("[data-your-shows]")?.scrollTo({ left: 0, behavior: reduce ? "auto" : "smooth" });
     void Promise.all([tween(reduce ? 0 : Math.min(900, scrollMs(y0)), (p) => window.scrollTo(0, y0 * (1 - p)), easeInOut), wait(reduce ? 0 : 340)]).then(() => {
       giveRoomBack();
       // The step it got to as the count said it (down Home's beats are one).

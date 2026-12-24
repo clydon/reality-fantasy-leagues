@@ -48,7 +48,7 @@ Written 2026-12-21 from the code at b291dd80. "The page" is an episode on the ne
   under the title, the GIFs in the foot.
 - "5 still in", "+ 3 still to air", "Drops Fri", "All 8 out · Netflix" **→ the strip** (a box an episode to the season's end) and Tonight's
   answer.
-- Who's up to each episode, "You're here", who hasn't started, who isn't shown **→ Tonight's strip and Where everyone is** (the design's
+- Who's up to each episode, "You're here", who hasn't started, who isn't shown **→ Tonight's strip and Who's seen what** (the design's
   call: here the strip has one job).
 - The compact progress line (your mark, what's next, Reveal) **→ the strip's ring and outlines**; your mark changes from Tonight's answer,
   Games and Castaways as today, and from an unseen episode's page here.

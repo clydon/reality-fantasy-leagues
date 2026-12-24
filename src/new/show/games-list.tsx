@@ -8,19 +8,25 @@ import { GAME_NAMES } from "@/lib/server/league-season";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { openStartGame } from "../couch/start-game";
 import { airTime, lockTime } from "../clock";
-import { useCouchGames, useCouchOthers, useSeasonArchive, useStartOptions, type DraftGame, type GameView, type JoinGame } from "../data";
+import { useCouchGames, useCouchOthers, useSeasonArchive, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type JoinGame } from "../data";
 import { ownName } from "../games";
 import { paths } from "../routes";
-import { episodesOf, seasonOver, type ShowData } from "../screens/show-space";
+import { episodesOf, seasonOver, type ShowData } from "./use-show";
 import { usePushedPage } from "../ui/page";
 import { GameCard, JoinChip } from "./board";
-import { foldGames, orderGames, waitingWords } from "./card-words";
+import { dueTitle } from "@/lib/game/due-words.js";
+import { foldGames, LINES_FROM, orderGames, waitingWords } from "./card-words";
+import { GameLines } from "./game-lines";
+import { IfYouLike, likes } from "./if-you-like";
+import { playsWaivers } from "./waivers";
+import { moveCard } from "./moves";
+import { stripState } from "./strip";
 import type { Door } from "./game-sheets";
 import { latestSeen, QuickResults, quickName } from "./night";
 import { hasPacePlate } from "./pace-plate";
 import { Block } from "./parts";
 import { oneGame } from "./this-week";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { useRevealStakes } from "./seen-it";
 import { AgainLine, ArchivePage, askOf, LaunchRow, People, QuickRow, RecordRowDoor, sortGames, startWords, tally } from "./whats-on";
 import type { YourMove } from "./your-move";
@@ -33,7 +39,7 @@ import type { YourMove } from "./your-move";
 /** A one-episode game's row, in the cards' own frame. */
 const InCard = ({ children }: { children: ReactNode }) => <div className="rounded-[4px] bg-card px-3.5 py-1 outline-1 -outline-offset-1 outline-border">{children}</div>;
 
-/** Start a game, Run it back, Make a game on an episode: one row each, a plus (or its own sign) on the raised fill. */
+/** Start a game, Play it again, Make a game on an episode: one row each, a plus (or its own sign) on the raised fill. */
 function StartLine({ icon: Icon = Plus, data, title, sub, onClick }: { icon?: LucideIcon; data: string; title: string; sub: string; onClick: () => void }) {
   return (
     <button type="button" data-start-row={data} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 py-1.5 text-left">
@@ -50,7 +56,7 @@ function StartLine({ icon: Icon = Plus, data, title, sub, onClick }: { icon?: Lu
 }
 
 /** The ways to start one here: any length from one row (the wizard asks), an episode that's out and not seen (Make a game on it), and once
- *  the season's out, at your own pace and Run it back on the next. */
+ *  the season's out, at your own pace and Play it again on the next. */
 function Starts({ show }: { show: ShowData }) {
   const openWatch = useOpenWatch();
   const h = show.header;
@@ -73,7 +79,7 @@ function Starts({ show }: { show: ShowData }) {
         sub={over ? "Pick before each episode, reveal after. Anyone on the couch joins from wherever they are" : `For one ${show.words.episode.toLowerCase()}, a run of them, or the season`}
         onClick={() => openStartGame({ seasonId, couchId })}
       />
-      {next && <StartLine icon={RotateCcw} data="again" title={`Run it back · ${next.label}`} sub={`${finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it`} onClick={() => openStartGame({ seasonId: next.seasonId, couchId, again: finished?.leagueId ?? null })} />}
+      {next && <StartLine icon={RotateCcw} data="again" title={`Play it again on ${next.label}`} sub={`${finished ? ownName(finished) : "The same game"}, from its first episode. The couch hears about it`} onClick={() => openStartGame({ seasonId: next.seasonId, couchId, again: finished?.leagueId ?? null })} />}
     </section>
   );
 }
@@ -117,19 +123,38 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   // A game in stages drafts for the stage it's on, never for one still to come (the card said nothing of when it starts: lane 7 part 16).
   const stageOn = (g: GameView) => (show.play ?? []).filter((x) => x.stageOf === g.leagueId && !x.over).sort((a, b) => (a.from ?? 999) - (b.from ?? 999))[0]?.leagueId ?? g.leagueId;
   const draftOf = (g: GameView) => drafts.find((d) => (d.leagueId === g.leagueId || d.leagueId === stageOn(g)) && d.phase !== "done") ?? null;
+  const dueOf = (g: GameView) => !g.done && (!!moves.get(g.leagueId)?.some((m) => m.due) || (!!g.sheet && g.sheet.of > 0 && g.sheet.answered < g.sheet.of) || show.moves.some((m) => m.kind === "calls" && m.leagueId === g.leagueId));
   const yours = orderGames(
     (show.play ?? [])
       // A one-episode game that's over is its episode's (below), then the archive's.
       .filter((g) => !g.stageOf && !(oneGame(g) && g.over))
-      .map((g) => ({ id: g.leagueId, g, archived: !!g.archived, over: g.over, quick: nights.includes(g), waits: !!draftOf(g) || (hasPacePlate(g) && !g.over), started: g.from !== null && g.from <= airing, from: g.from, end: g.to ?? episodesOf(show) })),
+      .map((g) => ({ id: g.leagueId, g, due: !g.archived && !g.over && (dueOf(g) || dueOf((show.play ?? []).find((x) => x.leagueId === stageOn(g)) ?? g)), archived: !!g.archived, over: g.over, quick: nights.includes(g), waits: !!draftOf(g) || (hasPacePlate(g) && !g.over), started: g.from !== null && g.from <= airing, from: g.from, end: g.to ?? episodesOf(show) })),
     seen
   );
-  const dueOf = (g: GameView) => !g.done && (!!moves.get(g.leagueId)?.some((m) => m.due) || (!!g.sheet && g.sheet.of > 0 && g.sheet.answered < g.sheet.of));
+  // What's due in the order the strip and the run take them.
+  const nth = (id: string) => ((i) => (i < 0 ? Infinity : i))(show.moves.findIndex((m) => m.leagueId === id));
+  const dues = yours.filter((x) => x.due).sort((a, b) => (nth(a.id) === nth(b.id) ? 0 : nth(a.id) - nth(b.id)));
+  yours.splice(0, dues.length, ...dues);
   // One-episode games with nothing to do now (answered and waiting on your reveal, or opening after one): a row for all of them, after
   // the games you're playing, never nine cards above them.
   const waits = yours.filter((x) => x.quick && !dueOf(x.g) && x.id !== asked.game && ((x.g.from as number) <= show.latestAired || !!x.g.sheet?.behind));
   const waiting = waits.length ? waitingWords(waits.map((x) => x.g.from as number), show.latestAired, show.words.ep) : null;
-  const { shown, folded } = foldGames(yours.filter((x) => !waits.includes(x)), (x) => dueOf(x.g) || x.id === asked.game, all);
+  // From four season games on, a line each, one open at a time; the finished ones (but what ended with the last episode) are one line under them.
+  const season = yours.filter((x) => !x.quick);
+  const asLines = season.filter((x) => !x.over && !x.archived).length >= LINES_FROM;
+  const done = season.filter((x) => (x.over && !(seen != null && x.end >= seen)) || x.archived);
+  const fold = asLines || done.length > 1 ? done.filter((x) => x.id !== asked.game) : [];
+  const { shown, folded } = foldGames(yours.filter((x) => !waits.includes(x) && !(fold.length > 1 && fold.includes(x))), (x) => dueOf(x.g) || x.id === asked.game, all, asLines ? 14 : 5);
+  const [allDone, setAllDone] = useState(false);
+  // What the show's own list calls a due move, for its game's line.
+  const verbIn = (g: GameView) => {
+    const ids = [g.leagueId, stageOn(g)];
+    const m = show.moves.find((x) => ids.includes(x.leagueId) && x.kind !== "results");
+    if (m) return dueTitle(moveCard(m, seasonId, false, false, show.words.episode, show.words.names).title);
+    const own = moves.get(stageOn(g))?.find((x) => x.due);
+    return own ? own.title : null;
+  };
+  const liked = likes(useSeasonWaivers(seasonId, couchId, playsWaivers(show)).data?.games ?? []).map((w) => w.leagueId);
   // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
   const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
   const held = yours.filter((x) => !x.over && !x.archived && !x.g.done && x.g.revealFirst !== null && !moves.get(x.id)?.some((m) => m.due)).map((x) => x.g.revealFirst as number);
@@ -143,8 +168,11 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   // archived one draws none, so it doesn't count.)
   const few = (xs: { quick?: boolean; over: boolean; archived?: boolean }[]) => xs.filter((x) => !x.quick && !x.over && !x.archived).length <= 3;
   const tall = few(yours);
-  const card = (g: GameView) => (
-    <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get(stageOn(g))} draft={draftOf(g)} open={open} tall={tall} startOpen={asked.game === g.leagueId && asked.ep !== null} />
+  // The open strip's own game (strip.tsx ToDo): its card, first under it, doesn't ask the same again.
+  const top = stripState(show);
+  const lead = top?.tone === "due" ? (top.todo?.leagueId ?? null) : null;
+  const card = (g: GameView, under = false) => (
+    <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get(stageOn(g))} draft={draftOf(g)} open={open} tall={tall || under} under={under} liked={liked.includes(stageOn(g))} asked={!under && lead === stageOn(g)} startOpen={asked.game === g.leagueId && asked.ep !== null} />
   );
 
   const quick = (g: GameView) => (
@@ -216,6 +244,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
 
   return (
     <div data-whats-on="show">
+      {playing && <IfYouLike show={show} />}
       {yours.length > 0 && (
         <Block title="Your games" aside={aside(yours.length)}>
           {/* Behind, or at your own pace: no card asks for a move until the next results are seen, so it's said once. */}
@@ -232,7 +261,24 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
             </p>
           )}
           <div data-games-season className="flex flex-col gap-2.5">
-            {shown.map((x) => (x.quick ? quick(x.g) : card(x.g)))}
+            {asLines ? (
+              <>
+                {shown.filter((x) => x.quick).map((x) => quick(x.g))}
+                <GameLines show={show} ep={seen || null} asked={asked.game} games={shown.filter((x) => !x.quick).map((x) => ({ g: x.g, name: nameOf(x.g), draft: draftOf(x.g), due: x.due ? verbIn(x.g) : null }))} card={(g) => card(g, true)} />
+              </>
+            ) : (
+              shown.map((x) => (x.quick ? quick(x.g) : card(x.g)))
+            )}
+            {fold.length > 1 &&
+              (allDone ? (
+                fold.map((x) => card(x.g))
+              ) : (
+                <button type="button" data-games-done={fold.length} onClick={() => setAllDone(true)} className="nd-press flex min-h-12 w-full items-center gap-2.5 px-3.5 text-left">
+                  <span className="type-row min-w-0 flex-1">Finished games</span>
+                  <span className="type-num text-num-row text-muted-foreground">{fold.length}</span>
+                  <ChevronDown className="size-4 flex-none text-muted-foreground" aria-hidden />
+                </button>
+              ))}
             {folded.length > 0 && <MoreRow n={folded.length} names={folded.map((x) => nameOf(x.g))} data={{ "data-games-fold": folded.length }} onClick={() => setAll(true)} />}
             {waiting &&
               (allWaiting ? (

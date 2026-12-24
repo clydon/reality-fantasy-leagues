@@ -341,6 +341,15 @@ function answerOf(s: SubRow, me: string, tz: string, now: Date, facts: number): 
   // The catch-up (catch-up.ts): every aired episode asked again once, when the show gained something to research. It read as
   // "On its schedule" until 2026-11-20, which hid where the season's 2026-11-16 splits came from.
   if (s.source === "catchup") return { id: s.id, kind: "bot", title: "Our bot, the catch-up", line: `The catch-up · ${results} · ${at}`, detail: `The catch-up: every aired episode asked again once, for what the show gained to research.${took}` };
+  // An imported season's (library/import.ts): each reader looked it up on their own; the third only what those two disagreed on.
+  if (s.source.startsWith("library-"))
+    return {
+      id: s.id,
+      kind: "bot",
+      title: s.source === "library-c" ? "The show library, a third reader" : `The show library, ${s.source === "library-a" ? "one" : "another"} reader`,
+      line: `Imported · ${results} · ${at}`,
+      detail: s.source === "library-c" ? "Came with the season's file: asked only what the first two readers disagreed on." : "Came with the season's file: looked up on its own, by web search, without seeing the other reader's answer.",
+    };
   const now_ = s.slot === "now";
   // Asked by the clock with nobody's schedule behind it (watched-results.ts).
   const how = s.slot === "watched" ? "By itself, for someone watching" : "On its schedule";

@@ -36,6 +36,10 @@
 // game, asked of each sports league they play in). --hidden=both asks at each mark with sports scores hidden and shown (by default
 // they're hidden at a mark and shown for everything as it comes). The servers' setting is the screen's (CARDS_HOME, CARDS_HUB,
 // CARDS_SPORTS, CARDS_GAMES, CARDS_EPISODES, CARDS_PAGE). In Git Bash, MSYS_NO_PATHCONV=1 keeps --path as it's written. Exits 1 on any difference.
+//   --here     no servers: today's read and the cards' both run in this process, by this tree's own code (route-here.js), each card made, then served
+//              from what's remembered. For a change to what a card says, on a PC with no room for three servers. With --port, today's read is
+//              that server's (a package of the code before, cards off: a change to today's read), and this tree's own is compared with it too.
+//   --but=<words>  leaves out the paths with these words in them ("seasons[].league": a field one of the builds hasn't got), each index said as []
 require("dotenv").config({ path: require("path").join(__dirname, "..", "..", ".env.local"), quiet: true });
 const crypto = require("crypto");
 const { Client } = require("pg");
@@ -50,6 +54,7 @@ url.pathname = `/${dbName}`;
 const PORTS = { today: opt("port", "3021"), made: opt("with", "3022"), kept: opt("kept", "3023") };
 const ALSO = opt("also", "").split(",").map((p) => p.trim()).filter(Boolean);
 if (ALSO.some((p) => !/^\d+$/.test(p))) throw new Error("--also is a list of ports (--also=3024,3025)");
+const HERE = process.argv.includes("--here") ? require("./route-here").on(url.toString()) : null;
 const PATH = opt("path", "/api/me/home?tz=America%2FNew_York");
 const PER_COUCH = PATH.includes("<couch>");
 const PER_LEAGUE = PATH.includes("<league>");
@@ -122,7 +127,7 @@ function differences(a, b, path = "", game = "") {
             ).rows.map((r) => PATH.replace("<season>", r.id))
           : [PATH];
   const ask = async (port, user, path) => {
-    const r = await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookie.get(user) } });
+    const r = HERE && (port !== PORTS.today || !opt("port")) ? await HERE.get(path, cookie.get(user), { cards: port === PORTS.made }) : await fetch(`http://localhost:${port}${path}`, { headers: { cookie: cookie.get(user) } });
     const text = await r.text();
     return { status: r.status, text, json: (() => { try { return JSON.parse(text); } catch { return text; } })() };
   };
@@ -167,9 +172,10 @@ function differences(a, b, path = "", game = "") {
             const where = PER_COUCH ? ` couch ${pi + 1}` : PER_GAME ? ` game ${pi + 1}` : PER_LEAGUE ? ` league ${pi + 1}` : PER_SEASON ? ` season ${pi + 1}` : "";
             const today = await ask(PORTS.today, user, path);
             const made = await ask(PORTS.made, user, path);
-            const kept = await ask(PORTS.kept, user, path);
+            const kept = HERE ? made : await ask(PORTS.kept, user, path);
             const memory = await ask(PORTS.made, user, path);
             const also = [];
+            if (HERE && opt("port")) also.push(["today's, here", await ask(null, user, path)]);
             for (const port of ALSO) also.push([`also ${port}`, await ask(port, user, path)]);
             const again = await ask(PORTS.today, user, path);
             const markWord = `${now ? "all" : m}${hide === null ? "" : hide ? " hidden" : " shown"}`;
@@ -183,7 +189,7 @@ function differences(a, b, path = "", game = "") {
                 identical++;
                 continue;
               }
-              const diff = got.status !== again.status ? [`status ${again.status} -> ${got.status}`] : differences(again.json, got.json);
+              const diff = got.status !== again.status ? [`status ${again.status} -> ${got.status}`] : differences(again.json, got.json).filter((d) => !opt("but") || !d.replace(/\[\d+\]/g, "[]").includes(opt("but")));
               if (!diff.length) continue; // the same answer, its keys in another order
               different++;
               for (const w of diff.slice(0, 8)) {

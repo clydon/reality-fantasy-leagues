@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { pool } from "@/lib/server/db";
-import { editMessage, mayChange } from "@/lib/server/chat";
-import { chatScope, messageInScope } from "@/lib/server/couch-chat";
+import { mayChange } from "@/lib/server/chat";
+import { chatScope, editInChat, messageInScope } from "@/lib/server/couch-chat";
 
 type RouteParams = { seasonId: string; messageId: string };
 
@@ -13,9 +13,10 @@ export const PATCH = apiRoute(async (req, { params }: { params: Promise<RoutePar
   const { seasonId, messageId } = await params;
   const user = await requireAuth(req);
   const scope = await chatScope(user, seasonId, new URL(req.url).searchParams.get("couch"));
-  mayChange(await messageInScope(user, scope, messageId), user.id, scope.moderator, "edit");
+  const line = await messageInScope(user, scope, messageId);
+  mayChange(line, user.id, scope.moderator, "edit");
   const { text } = (await req.json().catch(() => ({}))) as { text?: string };
-  const m = await editMessage(messageId, text);
+  const m = await editInChat(user, scope, line, messageId, text);
   return NextResponse.json({ message: { id: m.id, text: m.text, edited: true } });
 });
 

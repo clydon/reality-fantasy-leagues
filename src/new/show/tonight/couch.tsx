@@ -6,7 +6,7 @@
 // nothing past your mark reaches it.
 import { useMemo } from "react";
 import { ChevronRight, MessageCircle } from "lucide-react";
-import { howMany, minutesIn, tell, twoOf } from "@/lib/game/told-night";
+import { gifGoes, howMany, minutesIn, tell, twoOf, whoHears } from "@/lib/game/told-night";
 import { useEpisodeTalk } from "../../data";
 import { useMe } from "../../session";
 import { useNow } from "../../ui/bars";
@@ -16,6 +16,7 @@ import { CardLine } from "../card-line";
 import { EpisodeGifStrip, showLabel } from "../react";
 import { EpisodeExtras } from "../night";
 import { spoken } from "../record/spoken";
+import { useWaitsFor } from "../record/waits-for";
 import type { ShowData } from "../../screens/show-space";
 import type { Lab } from "./data";
 import { Head } from "./parts";
@@ -26,7 +27,7 @@ export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: 
   const couchId = show.couch?.id ?? null;
   const n = lab.last!.number;
   const now = useNow(false);
-  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
+  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show), name: show.words.names?.[n]?.short };
   return (
     <section className="mt-7 px-4" data-a2-on-couch={n}>
       <Head aside={lab.stage === "complete" ? "The finale" : agoWords(lab.last!.airAt, now)}>{`Episode ${n} on the couch`}</Head>
@@ -59,12 +60,17 @@ function Night({ show, lab, n }: { show: ShowData; lab: Lab; n: number }) {
     return { two, left: all - two.reduce((x, p) => x + 1 + Math.min(1, p.said.answers.length), 0), minutes };
   }, [talk.data, me.id]);
   const href = `${paths.show(show.header!.seasonId, "episodes")}?page=ep${n}`;
-  if (talk.isPending) return <div aria-busy className="h-[74px] animate-pulse border-b border-border" />;
+  const hears = whoHears(show);
+  const waits = useWaitsFor(talk);
+  if (waits) return <div aria-busy className="h-[74px] animate-pulse border-b border-border" />;
   if (!two.length)
     return (
       <NavLink href={href} data-night-talk={0} className="nd-press flex min-h-[56px] items-center gap-3 border-b border-border">
         <MessageCircle className="size-5 flex-none text-muted-foreground" aria-hidden />
-        <span className="type-row min-w-0 flex-1">{show.solo ? `Note something about Episode ${n}` : `Say something about Episode ${n}`}</span>
+        <span className="min-w-0 flex-1 py-2">
+          <span className="type-row block">Say something about Episode {n}</span>
+          {hears && <span className="type-small block text-balance text-muted-foreground">{hears}</span>}
+        </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </NavLink>
     );

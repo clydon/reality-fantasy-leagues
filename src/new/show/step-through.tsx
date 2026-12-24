@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react";
 import { useAfterWatching, useAiredEpisodes, watching } from "../data";
 import { dayDiff } from "../clock";
 import { EpisodeLedger, type WhereSeason } from "../watching/where";
-import { openWhere, type ShowData } from "../screens/show-space";
+import { openWhere, type ShowData } from "./use-show";
 import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";

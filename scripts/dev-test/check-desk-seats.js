@@ -14,7 +14,7 @@
 //      "unlinked"), its Undo; a practice game refused.
 //   4. Take out (tier 3, the app's takeOut, Noticed n): the only Commissioner refused; fern after the draft (the seat stays,
 //      disabled; fern stays on the couch; out, "by you"), its Undo; dana from the pool before a draft (the seat goes), Put
-//      back (a new seat, with Undo putting them out again as they were).
+//      back (their own seat, with Undo putting them out again as they were).
 //   5. Put back cam (left): their own seat and name, the line that took them out marked undone, the bell; its Undo (out
 //      again, as left).
 //   6. Remove a seat (tier 3): mo's after the draft (disabled, out as removed; Put back: empty again); zed's in the pool
@@ -22,7 +22,8 @@
 //      that seat as empty, "its account was deleted" (Noticed ah).
 //   7. Screens at --width: the game's Seats ("4 in · 1 empty · 1 out"), a seat's sheet (Act as, Link another, Unlink, Take out
 //      last), Link an account (the couch first, a search, kat picked, the role, what moves) and the toast's Undo, an empty
-//      seat's Link, the only Commissioner's sheet, Take out's hold, someone out and Put back, an empty seat's Remove, and the
+//      seat's Link, the only Commissioner's sheet, Take out's hold, someone out and Put back (and dana, out of the pool while an
+//      episode was played: the episode said before it's done, and their pick from before still theirs), an empty seat's Remove, and the
 //      person page's seat sheet with Open the game. Nothing wider than the screen; no page errors.
 //   8. Nothing real moved: every account that isn't zt_ is as it was, and every real league too.
 // Screenshots go to <outDir>.
@@ -266,7 +267,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(danaOut && !danaOut.stays && danaOut.playerId === "p2", "out of the pool, the seat gone", JSON.stringify(st.out));
     const pb = await seat(ids.dana, { putBack: true }, ids.pool);
     const danaSeat = (await member("dana", ids.pool))?.player_id;
-    check(pb.status === 200 && danaSeat && danaSeat !== "p2" && (await seatNamed(danaSeat, ids.pool)).name === U("dana"), "Put back: a new seat in their name", JSON.stringify(pb.body));
+    check(pb.status === 200 && danaSeat === "p2" && (await seatNamed(danaSeat, ids.pool)).name === U("dana") && (await state(ids.pool)).players.map((p) => p.id).join() === "p1,p2,p3,p4", "Put back: their own seat, where it was", JSON.stringify(pb.body));
     check((await undo(pb.body.changeId)).status === 200 && !(await member("dana", ids.pool)) && (await seats(ids.pool)).out.some((o) => o.person?.name === U("dana") && o.how === "out"), "its Undo: out again, as they were");
 
     // ---- 5. Put back cam ----
@@ -321,6 +322,11 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
       const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px`);
     };
+    /** The toast's Undo, as a person taps it: it takes none in its first half second (toast.tsx UNDO_GUARD_MS: it can rise under a double tap). */
+    const tapUndo = async () => {
+      await pg.waitForTimeout(700);
+      await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    };
     const toasted = async (re) => {
       try {
         await pg.waitForFunction((src) => new RegExp(src).test(document.querySelector("[data-toast]")?.textContent || ""), re.source, { timeout: 15000 });
@@ -364,6 +370,29 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-game-seats]").scrollIntoViewIfNeeded();
     await shot("seats");
 
+    // dana, out of the pool since step 4: they had picked in Episode 1, and Episode 2 was played without her
+    const ps = await state(ids.pool);
+    for (let i = 0; i < 6; i++) S.addCastaway(ps, `C${i}`);
+    for (const n of [1, 2]) S.ensureEpisodeNumber(ps, n, false);
+    const [e1, e2] = [1, 2].map((n) => ps.episodes.find((e) => e.number === n));
+    e1.picks = [{ playerId: "p2", castawayId: ps.castaways[0].id }];
+    S.addElimination(ps, e1.id, ps.castaways[5].id, "Voted Out");
+    S.addElimination(ps, e2.id, ps.castaways[4].id, "Voted Out");
+    await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [ids.pool, ps]);
+    await pg.goto(`${BASE}/desk/game/${ids.pool}`);
+    await pg.locator(`[data-seat-out='${U("dana")}']`).click();
+    await pg.locator("[data-out-sheet]").waitFor({ timeout: 10000 });
+    const missed = pg.locator("[data-out-missed]");
+    check((await missed.count()) === 1 && (await missed.innerText()) === "Episode 2 was played while they were out, so it counts as missed.", "dana, out of the pool: what it costs, before it's done", await sheet().innerText());
+    check((await missed.boundingBox()).y < (await pg.locator("[data-out-back]").boundingBox()).y, "said over the button");
+    await fits("someone out who missed an episode");
+    await shot("out-missed");
+    await pg.locator("[data-out-back]").click();
+    check(/zt_dt_dana is back in ZT DT Pool/.test(await toasted(/is back in/)), "Put dana back: the toast");
+    const after = await state(ids.pool);
+    check((await member("dana", ids.pool))?.player_id === "p2" && S.computeScores(after).find((x) => x.playerId === "p2")?.total === 1, "their own seat, with Episode 1's pick", JSON.stringify(S.computeScores(after).map((x) => [x.playerId, x.total])));
+    await page();
+
     // fern's seat
     await pg.locator(`[data-seat='${U("fern")}']`).click();
     await pg.locator("[data-seat-sheet]").waitFor({ timeout: 10000 });
@@ -396,7 +425,9 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-link-go]").click();
     check(/zt_dt_kat is in zt_dt_fern's seat in ZT DT Outlast, as a Game admin/.test(await toasted(/is in/)), "Link: the toast");
     await pg.locator(`[data-seat='${U("kat")}']`).waitFor({ timeout: 15000 });
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
+    const undid = await toasted(/^(?!.*is in zt_dt_fern's seat).+/);
+    check(/Undone/.test(undid), "the toast's Undo says so", undid);
     await pg.locator(`[data-seat='${U("fern")}']`).waitFor({ timeout: 15000 });
     check(!(await member("kat")) && (await member("fern"))?.player_id === "p4", "the toast's Undo: fern back");
     // an empty seat's Link
@@ -407,7 +438,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-link-go]").click();
     check(/zt_dt_gus is in mo's seat/.test(await toasted(/is in/)), "gus in mo's seat");
     await pg.locator(`[data-seat='${U("gus")}']`).waitFor({ timeout: 15000 });
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
     await pg.locator("[data-seat-empty='mo']").waitFor({ timeout: 15000 });
     // jo, who runs it alone, picked for mo's seat: they stay Commissioner
     await pg.locator("[data-seat-link='mo']").click();

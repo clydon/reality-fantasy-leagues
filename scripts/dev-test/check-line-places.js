@@ -66,7 +66,7 @@ const check = (ok, what, got) => {
 
     const [typed] = await q(
       `SELECT count(*)::int AS n, count(c.id)::int AS here,
-              count(*) FILTER (WHERE c.season_id = r.season_id AND c.couch_id IS NOT DISTINCT FROM r.couch_id AND c.user_id = r.user_id AND c.episode = r.episode AND c.author_seen = r.episode
+              count(*) FILTER (WHERE c.season_id = r.season_id AND (c.couch_id IS NOT DISTINCT FROM r.couch_id OR (c.couch_id IS NULL AND NOT EXISTS (SELECT 1 FROM show_follows f WHERE f.user_id = r.user_id AND f.season_id = r.season_id AND f.following AND NOT f.private))) AND c.user_id = r.user_id AND c.episode = r.episode AND c.author_seen = r.episode
                                  AND c.at_ms = r.runtime_ms AND c.created_at = r.created_at AND c.text = COALESCE(r.text, 'GIF') AND c.gif IS NOT DISTINCT FROM r.gif
                                  AND c.said_in = CASE r.kind WHEN 'note' THEN 'note' ELSE 'watch' END)::int AS same
          FROM watch_reactions r LEFT JOIN chat_messages c ON c.id = r.id WHERE r.kind IN ('text', 'note', 'gif')`

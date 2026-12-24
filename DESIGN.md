@@ -284,6 +284,14 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **A lineup's moves in place** (piece 6): Swap, Start, Bench and Cancel are small actions at a fixed 76px so the spark column never moves; a lifted row is the `chosen` lift, its button Cancel, the other side's ringed in the ink at 1.5px. Best lately's swap is one outlined button sized to its words, never yellow.
 - **No legends:** a grid, a ladder or a table says nothing in a sentence under it; the plate is the one home for your place, and no tab repeats it.
 
+### Scoring's bars
+`show/scoring-page.tsx`, `scoring-page.css` (the front page's look; the user, 2026-12-23: "Scoring I pick Big Numbers"):
+- **A bar a moment:** the Plate, 50px at least, cut on a 14px slant at its right end; its worth in `type-num` at 29px on a slanted block of its own, its name in sentence case beside it. Every bar is one length: the number says how much, never a bar's.
+- **Colour is a step of worth:** three greens (3 or more, 1 or more, under 1) and one warm brown for what costs, never Live Red.
+- **Steps, not headings:** 3px between bars of one worth, 10px where the number changes; what happens most comes first within a worth. The smallest fold together under their count and their names.
+- **Yours:** the small face ringed in the ink at the bar's right end, three at most (or two and "3 more", in words: a "+3" there would read as points), for the episode the page is on; on a fold too, where one of yours is inside it, so the faces always come to the number. A bar opens where it is (a down chevron; a right one goes somewhere else), on who's done it.
+- **Changing one** (`scoring-change.tsx`, whoever runs the game): a pencil where the chevron is, and "Tap one to change what it's worth" over the bars. Open, − and + are 60 by 56 either side of the number at 52px, and nothing is added above them while they're tapped. A bar keeps its place till it's saved. What's being tried says "Not saved yet"; what it would do is a box of everybody's places (`scp-effect`), and Save sits along the bottom with it in one line.
+
 ### What a rule changes, said once
 A game's own rule is said where it changes what someone does or how they read a number, one mark a line (lane 7 part 17):
 - **Before:** "Ep 6 counts double" first in the row's fact, "Finale counts double" on the eve; on Home beside the game's name under a due move. **During:** "Double points tonight". **After:** "+8 points, double night".

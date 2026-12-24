@@ -10,6 +10,7 @@ import { openReports } from "./desk-reports";
 import { andList } from "./desk-seats";
 import { hasSchedule, seasonSchedules, upNext } from "./schedule";
 import { deskNotices } from "./show-changes";
+import { libraryItems } from "./library/fresh";
 import { episodesLeft } from "./watched-results";
 import { signupMode, WAITING } from "./way-in";
 
@@ -26,7 +27,7 @@ import { signupMode, WAITING } from "./way-in";
 // with no schedule, and Coming up with "research N h later"; what the desk leaves behind is in the plan's As built.
 
 export interface InboxItem {
-  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports";
+  kind: "split" | "stale" | "phase" | "change" | "stranded" | "schedule" | "usual" | "cast" | "people" | "report" | "suggestion" | "made" | "show" | "catchup" | "sports" | "library";
   title: string;
   line: string;
   href: string;
@@ -303,6 +304,8 @@ export async function inbox(now = new Date()): Promise<Inbox> {
       add: { seasonId: l.id, kind: l.kind },
     });
   items.push(...casts, ...people);
+  // The show library: an import that says otherwise than the site, and new shows wanted.
+  items.push(...(await libraryItems(now)));
   // A sports final kept as none because nothing could be read (docs/PLAN-sports-ready.md step 1.2: never zeroed silently), on a
   // season a game plays: it counts for nobody until it reads, and every run asks again (sports/finals.ts).
   const { rows: unread } = await pool.query(

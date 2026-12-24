@@ -4,10 +4,10 @@
 //
 //   { spec: 1, preset, span, pool, get, count, score, rank, ask, closes, extras }
 //
-//   preset   the preset it started from (its name, Run it back), or null
+//   preset   the preset it started from (its name, Play it again), or null
 //   span     { from, to }: episodes of the season; to null = the season's end. from is an episode number, or a phase of
 //            the season's rulebook (A3): { phase } while the game waits for it to start, { phase, at } once data says
-//            where it does (at: the episode it plays from). The phase stays: its words, Game settings, Run it back. A12 part 1:
+//            where it does (at: the episode it plays from). The phase stays: its words, Game settings, Play it again. A12 part 1:
 //            to can be a phase too, the game ending before it starts ("before the merge"): { phase } while that's unknown (it
 //            runs on), { phase, at } once data says where the phase starts (at: the episode before it, the game's last), settled
 //            as a start at a phase is (state-logic.js RosterLogic.settleStart), so a game to a phase and one from it meet

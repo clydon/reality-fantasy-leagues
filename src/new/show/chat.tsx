@@ -116,6 +116,8 @@ export function Line({ item, me, couchId = null, onOpen, onReact, tag, when, lap
 }
 
 const drafts = new Map<string, string>();
+/** Boxes on screen, by what they're about: one of them takes back words that weren't sent after its page had gone. */
+const boxes = new Map<string, (text: string) => void>();
 
 /** The field above the tab bar, lifted over the keyboard while you type. Enter sends; Shift+Enter is a new line. `above`: a line over
  *  the field (a league room's About chip: where the message goes). */
@@ -124,6 +126,15 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep, un
   useEffect(() => {
     if (keep) drafts.set(keep, draft);
   }, [keep, draft]);
+  // Not sent: back in the box it was typed in, or there when that's next opened; before anything typed since.
+  useEffect(() => {
+    if (!keep) return;
+    const back = (text: string) => setDraft((d) => (d.trim() ? `${text}\n${d}` : text));
+    boxes.set(keep, back);
+    return () => {
+      if (boxes.get(keep) === back) boxes.delete(keep);
+    };
+  }, [keep]);
   const [busy, setBusy] = useState(false);
   const over = !!above;
   const field = useRef<HTMLTextAreaElement>(null);
@@ -185,7 +196,9 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep, un
     try {
       await onSend(text);
     } catch (e) {
-      setDraft(text);
+      const back = keep ? boxes.get(keep) : (t: string) => setDraft((d) => (d.trim() ? `${t}\n${d}` : t));
+      if (back) back(text);
+      else drafts.set(keep!, [text, drafts.get(keep!)].filter(Boolean).join("\n"));
       toast.quiet(`Not sent: ${(e as Error).message}`);
     } finally {
       setBusy(false);
@@ -199,6 +212,7 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep, un
       <form
         ref={box}
         data-composer
+        data-toast-floor
         onSubmit={(e) => {
           e.preventDefault();
           send();

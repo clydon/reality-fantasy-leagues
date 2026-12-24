@@ -1,3 +1,5 @@
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
+
 // A league names its season by show slug and season number in its state (settings.showId, settings.wikiSeason),
 // not by a column. This joins a league row aliased `l` to its show `s` and season `ss`, the way
 // season-decisions.ts and the others do, for the new design's queries (couches, follows, the guard, the show
@@ -24,5 +26,5 @@ export function gameName(leagueTypeId: string | null | undefined): string {
 }
 
 /** A league's season by name ("Survivor 51"), as SQL over `leagues l` (null for a league not in the catalog). */
-export const LEAGUE_SEASON_NAME = `(SELECT COALESCE(ss.name, s.name || ' ' || ss.season_number) FROM shows s JOIN show_seasons ss ON ss.show_id = s.id
+export const LEAGUE_SEASON_NAME = `(SELECT ${SEASON_NAME_SQL} FROM shows s JOIN show_seasons ss ON ss.show_id = s.id
   WHERE s.slug = l.settings->>'showId' AND ss.season_number::text = l.settings->>'wikiSeason')`;

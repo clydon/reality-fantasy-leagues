@@ -1,3 +1,7 @@
+/* A page's own sheet comes in here, not from its component: the unit tests load components with no bundler, and one that imports a
+   stylesheet can't be. */
+@import "../../new/show/scoring-page.css";
+
 /* The new design's own CSS (docs/PLAN-new-design.md step 0c). Its tokens are DESIGN.md's one palette, Night, the same
    variables classic sets (globals.css), so components use the usual utilities
    (bg-background, bg-card, bg-secondary, border-border, text-muted-foreground, bg-chyron, bg-plate...). Yellow as
@@ -1311,7 +1315,7 @@ body:has([data-taps-through]) [data-toast] {
   opacity: 0;
   pointer-events: none;
 }
-/* The ruler's door to where everyone is covers it (progress.tsx Ruler: the marked chips are doors of their own beside it), so the
+/* The ruler's door to who's seen what covers it (progress.tsx Ruler: the marked chips are doors of their own beside it), so the
    press lands on what's drawn. */
 [data-ruler-body] {
   transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1);

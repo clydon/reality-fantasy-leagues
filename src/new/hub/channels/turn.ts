@@ -3,7 +3,7 @@
 // From one channel to the next (docs/PLAN-hub.md, "The swipe"): a thumb across the page above the row takes the show with it, and a tap on a poster
 // makes the same journey. Not a slide changing: the cut-outs have depth, so each part goes at its own speed. The name goes with the thumb, the
 // person ahead of it, what's behind them hardly at all; the pictures and their light blend; the line, the faces and the bar go with the name, one show's
-// giving way to the next's, so a thumb at rest half way still has something to read; the row's lit edge goes along with it.
+// giving way to the next's, so a thumb at rest half way still has something to read; the light goes from the one's poster to the other's.
 //
 // What a thumb means, and when letting go turns it, is every pager's here (ui/page-turn.ts). This can't be one of those (ui/swipe-pages.tsx): there,
 // a page is one thing that moves. It keeps their rule, though: nothing here may cost a frame under a thumb, so what's written on the way is only ever a
@@ -23,9 +23,8 @@ const FAINT = 0.35;
 /** How far ahead a flick is taken for (page-turn.ts turns). */
 const HEADING_MS = 400;
 const BACK_MS = 320;
-/** A tap on a poster, and a thumb along the row, which is on to the next one before a longer one would be over. */
+/** A tap on a poster. */
 const TAP_MS = 460;
-const ROW_MS = 240;
 
 /** The house curve, and where along it a slide is (to be caught there). */
 const CURVE = [0.16, 1, 0.3, 1] as const;
@@ -43,7 +42,6 @@ export function eased(p: number): number {
 }
 
 type Pose = { transform?: string; opacity?: number };
-const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const across = (px: number) => `translate3d(${px.toFixed(2)}px, 0, 0)`;
 
 /** Where each part of a channel stands at `u` on a page `w` wide. `over`: it's coming in over the one that was there, which stays whole under it: two
@@ -124,15 +122,14 @@ interface Given {
   stage: HTMLElement | null;
   ids: string[];
   id: string | undefined;
-  quick: () => boolean;
   onTurn: (id: string) => void;
-  onHeading: (id: string) => void;
+  onHeading: (id: string | null) => void;
   still: () => boolean;
 }
 
 /** What turns the page: one for as long as the page is up, outside React, which only tells it what's been drawn (`drew`). */
 function engine() {
-  let latest: Given = { stage: null, ids: [], id: undefined, quick: () => false, onTurn: () => {}, onHeading: () => {}, still: () => false };
+  let latest: Given = { stage: null, ids: [], id: undefined, onTurn: () => {}, onHeading: () => {}, still: () => false };
   const l = {
     base: null as string | null,
     /** Who's beside it, when that isn't who's next in the row (a tap further along). */
@@ -149,8 +146,6 @@ function engine() {
     press: null as (() => void) | null,
     /** The middle is another's, by a thumb, and React hasn't heard yet. */
     ours: false,
-    /** How far the row scrolls. */
-    room: 0,
   };
 
   const root = () => latest.stage;
@@ -178,17 +173,7 @@ function engine() {
     if (p.opacity !== was?.opacity && p.opacity !== undefined) el.style.opacity = String(p.opacity);
     given.set(el, p);
   };
-  const row = () => root()?.querySelector<HTMLElement>("[data-row]") ?? null;
-  /** Where the row stands when the middle of the page is `u` along from this one. */
-  const rowAt = (x: number) => {
-    const el = row();
-    const all = latest.ids;
-    const i = all.indexOf(l.base ?? "");
-    if (!el || i < 0 || all.length < 2 || l.aside) return null;
-    return (clamp((i - x / l.w) / (all.length - 1)) * l.room) || 0;
-  };
-  /** Every part where it stands with the page `x` px from rest. (The row's own scrolling waits for the thumb to let go: moved with it, it cost
-   *  every frame a third more; its lit edge goes along.) */
+  /** Every part where it stands with the page `x` px from rest. (The row follows once the thumb's let go, by itself: row.tsx.) */
   const put = (x: number) => {
     l.x = x;
     for (const a of cast()) {
@@ -222,9 +207,7 @@ function engine() {
   /** Who comes in stands over who's there. */
   const raise = () => {
     // Everything that's read of the page is read here, once a turn, before anything's written.
-    const r = row();
     l.w = root()?.clientWidth || 390;
-    l.room = r ? r.scrollWidth - r.clientWidth : 0;
     for (const a of cast()) for (const { el, part } of a.parts) if (part === "far" || part === "flat") el.parentElement!.style.zIndex = a.slot ? "2" : "1";
     if (root()) root()!.dataset.turning = "";
   };
@@ -232,9 +215,6 @@ function engine() {
   const slide = (to: number, ms: number, done: () => void) => {
     const from = l.x;
     halt();
-    // (First: asked for once everything's been written, it has the browser lay the page out there and then.)
-    const at = rowAt(to);
-    if (at != null) row()?.scrollTo({ left: at, behavior: "smooth" });
     const anims: Animation[] = [];
     for (const a of cast()) {
       const [u0, u1] = [a.slot + from / l.w, a.slot + to / l.w];
@@ -262,6 +242,7 @@ function engine() {
     settle();
     l.ours = !!l.base && l.base !== latest.id;
     if (l.ours) latest.onTurn(l.base!);
+    else latest.onHeading(null);
   };
   const land = (slot: -1 | 1) => {
     l.base = beside(slot);
@@ -291,9 +272,9 @@ function engine() {
 
   const turner = {
     /** From the one it's on to `to`, wherever that is in the row. */
-    travel: (to: string, ms: number) => {
+    travel: (to: string) => {
       const all = latest.ids;
-      // One still on its way is there: a thumb along the row is on to the next before each has landed.
+      // One still on its way is there: another poster tapped, or a key held down, before it has landed.
       if (l.run && Math.abs(l.run.to) > l.w * 0.9) l.base = beside(l.run.to < 0 ? 1 : -1) ?? l.base;
       settle();
       if (l.base === to) return;
@@ -301,7 +282,7 @@ function engine() {
       raise();
       const slot = l.aside.slot;
       put(0);
-      slide(-slot * l.w, ms, () => {
+      slide(-slot * l.w, TAP_MS, () => {
         l.base = to;
         settle();
       });
@@ -397,7 +378,7 @@ function engine() {
     // key) makes its journey, as soon as it's there to.
     drew: (given: Given) => {
       latest = given;
-      const { ids, id, quick, still } = given;
+      const { ids, id, still } = given;
       if (!id) return;
       if (l.base == null || (l.base !== id && !ids.includes(l.base))) {
         l.base = id;
@@ -422,7 +403,7 @@ function engine() {
         for (const el of root()?.querySelectorAll<HTMLElement>(`[data-of="${CSS.escape(id)}"]:is([data-part=words], [data-part=far], [data-part=flat])`) ?? []) el.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 180, easing: "ease" });
         return;
       }
-      turner.travel(id, quick() ? ROW_MS : TAP_MS);
+      turner.travel(id);
     },
     away: () => {
       window.clearTimeout(l.timer);
@@ -433,7 +414,7 @@ function engine() {
 
 /**
  * `ids`: the row, in order. `id`: the one React is on. `onTurn`: it landed on another. `onHeading`: it's on its way to one, off the thumb: what comes
- * after it may be drawn. `quick`: the last change came from a thumb along the row.
+ * after it may be drawn, and the row goes along (null: it came back).
  */
 export function useTurn({ stage, ...given }: Omit<Given, "stage"> & { stage: RefObject<HTMLElement | null> }): Turner {
   const [turner] = useState(engine);

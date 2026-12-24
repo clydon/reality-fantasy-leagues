@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { askedAs } from "@/lib/game/show-asked.js";
+import { askedSeason } from "@/lib/game/season-name.js";
 import { buildPasteImportPrompt, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { buildQuickPrompt, buildSchedulePrompt, dueFor, episodeAirTimes, episodeMinutesOf, KINDS as BOT_KINDS, loadSeasonForJob, runJob, RUNNING_STALE_MS, SEASON_BINGO_SLOT, triedAs } from "@db/bot-research.js";
 import { castFor, buildTriviaPrompt } from "@db/trivia-research.js";
@@ -154,6 +155,7 @@ interface SeasonJob {
   show_id: string;
   slug: string;
   season_number: number;
+  called: string | null;
   status: string;
   air_tz: string | null;
   schedule: unknown;
@@ -805,7 +807,7 @@ export async function runQuestion(id: string, runId: string): Promise<{ question
     if (r.kind === "quick") return { question: buildQuickPrompt(await resolveSeasonResearchContext(pool, season.slug, season.season_number, n), airedAt, tz) };
     if (r.kind === "schedule") {
       const { rows: show } = await pool.query("SELECT name, listing FROM shows WHERE id = $1", [season.show_id]);
-      return { question: buildSchedulePrompt(show[0] ? askedAs(show[0]) : season.slug, season.season_number, n, airedAt, tz) };
+      return { question: buildSchedulePrompt(show[0] ? askedAs(show[0]) : season.slug, askedSeason(season), n, airedAt, tz) };
     }
     if (r.kind === "trivia") return { question: buildTriviaPrompt({ ...(await castFor(pool, id, n)), episode: n }) };
     if (r.kind === "facts") {

@@ -128,6 +128,10 @@ still can't start a sports game.
   still to play. Never cut only what's "being played": the watched game itself is final live for anyone far enough behind. Cut at
   `at` (final.ts gameAt over the kept plays: the sport's own walk); who may ask is moment-read.ts momentMarkOf. A live game without its
   plays can't be cut, so it's left out, never told whole.
+- **ESPN's words change where its facts don't.** The one book behind its lines is "DraftKings" one hour and "Draft Kings" the next, on every game at once. Anything of ESPN's kept in a table that moves a card (0480's triggers) is compared by what we read of it before it's written
+  (matchup.ts `storeEvents`), or every season with a game that week makes its cards again. A score still to come is 0 on a day's scoreboard and nothing on a team's schedule.
+- **A final isn't ESPN's last word.** Counts are mended for an hour or so after it (a block, a rebound), and the NFL's midweek. The hourly job reads a final again about 30 and 90 minutes after it was seen over when
+  somebody plays on it, then a day on, then before that season's next game (finals.ts). A golf, race or tennis event waits its day: dozens of calls each.
 - **ESPN can refuse the server and answer a phone** (2026-12-21): espn-fetch.ts, lib/sports/direct.ts, HOSTING.md. A new read of a game
   on the phone goes through direct.ts `espn`, never a bare fetch.
 - **A player's roster news is on the face** (CastFace.hurt, a code): say it with lineup-words.ts hurtWord. His projection is already gone
@@ -220,6 +224,13 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   (`momentsFrom`), the bell and an own-pace seat (places.ts `behindOn`, `momentsOn`). The watch along writes no place while Welcome back is up.
 - **A final for someone behind on it** is kept with `safe.wait` (its games, and 9 AM the next morning on their clock) and never pushed as it ends:
   notify-prefs.ts leaves it out till they've caught up (`waitedAt`), and game-pushes.ts `pushWaited` says it once in the morning.
+- **Whether a score waits for somebody is asked in one place** (BACKLOG 902). On the phone, scores.tsx: `useGameScore` for a game, `useHideSports(league)`
+  for what adds games up (a record, a table), and never `hideSportsScores` off the profile. On the server, sports/score-switch.ts: `seesScores` for a push,
+  `scoresFor` for a list, `scoresWait` in SQL, and never `hide_sports_scores`. A switch of somebody's own on a league, a team's season or one game
+  (`show_follows.results`) goes before the account's, the smallest first. tests/score-switch.test.js names everybody who asks and fails on a new one;
+  check-score-switch.js walks one person through all four settings.
+- **Numbers worked out from a league's games** (a season's yards, who leads) stop at the first one held: held.tsx `useHeldFrom(league)`, over the whole hold window. Asked of the games from today on, Thursday's was in them on
+  the Sunday. tests/sports-held-from.test.js draws the screens and reads what they ask for (tests/helpers/draw.js: any screen, from the answers you give it).
 - **A read a phone keeps** (kept-pages.ts) whose answer changes shape moves its number up: tests/kept-shapes.test.js fails till it does. What was kept
   goes on every phone when something is hidden again: 0493 for marks and shown scores, 0496 for a game taken to your own clock behind live.
 - **People are named, counted and listed by people-named.ts** at any size: `someNamed` in a sentence, `rowsShown` for a folded list, `SkipDots` where it

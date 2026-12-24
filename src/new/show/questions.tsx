@@ -582,6 +582,11 @@ function Question({ q, d, cast, value, onValue, others, onPlayer, titled = false
         <p data-question-later className="mt-2.5 text-sm leading-snug text-muted-foreground">
           This one is answered in Call it.
         </p>
+      ) : q.status === "open" && ((q.answer === "person" || q.answer === "confidence") && !d.cast.length) ? (
+        // A season nobody's been announced for (docs/design-round/coming-season.md): there's nobody to name yet.
+        <p data-question-nobody className="mt-2.5 text-sm leading-snug text-muted-foreground">
+          Opens when the show says who&rsquo;s in it.
+        </p>
       ) : q.status === "open" ? (
         <div className="mt-2.5">
           <Answer q={q} value={value} onValue={onValue} others={others} onPlayer={onPlayer} />
@@ -930,7 +935,7 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
  * out, their name under); the boot order a grid, positions down and people across, a Win Green disc where one landed. Sealed until
  * the lock.
  */
-export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[]; /** The boot order's board too (Final has its slots already). */ order?: boolean }) {
+export function CallsBoard({ d, cast, people, order: withOrder = true, onCast }: { d: GameQuestions; cast: CallCast[]; /** Their card. */ onCast?: (id: string) => void; people: { playerId: string; name: string; you: boolean }[]; /** The boot order's board too (Final has its slots already). */ order?: boolean }) {
   const by = new Map(cast.map((c) => [c.id, c]));
   const qs = d.questions.filter((q) => q.asked === "once" && (withOrder || q.answer !== "order"));
   // What a call paid, once it's settled ("+5"), beside whoever made it (lane 8 part 4).
@@ -947,7 +952,7 @@ export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: Ga
     <div data-calls-board className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {qs.map((q) => {
         const k = callKindOf(q);
-        if (k === "order") return <BootBoard key={q.id} q={q} cast={cast} order={order} said={(pid) => said(q, pid)} who={who} />;
+        if (k === "order") return <BootBoard key={q.id} q={q} cast={cast} order={order} said={(pid) => said(q, pid)} who={who} onCast={onCast} />;
         if (k === "winner" || k === "top") {
           // Grouped by the answer (the main session's 9:00 PM notes): "Sharonda: You, Riley · Mike: Jordan, Sam", yours first, then the
           // most said; the same final three said by three people is one row.
@@ -1016,7 +1021,7 @@ export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: Ga
  * name), then each person's column; a face that landed in place wears a Win Green ring on the face itself. A tap on any face says who
  * it is and lights it in every column, so "who did everyone put 3rd?" and "where did they all put Ori?" both read.
  */
-function BootBoard({ q, cast, order, said, who }: { q: QuestionView; cast: CallCast[]; order: { playerId: string; name: string; you: boolean }[]; said: (pid: string) => string[]; who: (p: { name: string; you: boolean }) => string }) {
+function BootBoard({ q, cast, order, said, who, onCast }: { q: QuestionView; cast: CallCast[]; onCast?: (id: string) => void; order: { playerId: string; name: string; you: boolean }[]; said: (pid: string) => string[]; who: (p: { name: string; you: boolean }) => string }) {
   const [spot, setSpot] = useState<string | null>(null);
   const by = new Map(cast.map((c) => [c.id, c]));
   const boots = bootsOf(cast);
@@ -1039,7 +1044,13 @@ function BootBoard({ q, cast, order, said, who }: { q: QuestionView; cast: CallC
       <p className="type-small mt-0.5 min-h-[2.6em] text-muted-foreground" aria-live="polite" data-boot-spot>
         {lit ? (
           <>
-            <b className="font-semibold text-foreground">{lit.name}</b>
+            {onCast ? (
+              <button type="button" data-door-cast={lit.name} onClick={() => onCast(lit.id)} className="nd-press relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3">
+                {lit.name}
+              </button>
+            ) : (
+              <b className="font-semibold text-foreground">{lit.name}</b>
+            )}
             {" · "}
             {gone(lit) ? `went home ${ordinal(boots.findIndex((b) => b.id === lit.id) + 1)}` : "still in"}
             {" · "}

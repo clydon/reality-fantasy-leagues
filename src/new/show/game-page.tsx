@@ -30,13 +30,13 @@ import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, ChartColumn, ChevronRight, KeyRound, LogOut } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, KeyRound, ListOrdered, LogOut } from "lucide-react";
 import { lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { HoldSheet } from "../ui/guards";
 import { colourOf } from "../tune-in";
 import { ActionRow, Rows, ValueRow } from "../settings/rows";
@@ -48,6 +48,8 @@ import { toast } from "../ui/toast";
 import { has } from "@/lib/game/game-page/compile";
 import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
+import { MovesRun, usePageRun } from "./moves-run";
+import { RemindSheet } from "./remind";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
@@ -62,8 +64,10 @@ import { kindOf } from "@/lib/game/spans";
 import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
-import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
+import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
 import { LeaguePage } from "./league-page";
+import { HowItWorksPage } from "./how-it-works";
+import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { Backdrop, Logos, StagesDone, Notes, Strip, OptionalLine, Stages, InPlaceQuestions, TwistChooser, SlotPicker, Label, SeasonGrid, AgainstTheBot, YouSection, TopBar } from "./game-page-parts";
 
@@ -153,10 +157,12 @@ const oneSpan = (g: GameView, sport: boolean): GameView => (sport && g.from !== 
 
 function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameView; onBack: () => void }) {
   const g = useMemo(() => oneSpan(asStored, !!show.header?.sportsLeague), [asStored, show.header?.sportsLeague]);
+  usePageRun(show, g);
   const seasonId = show.header?.seasonId ?? g.leagueId;
   const couchId = show.couch?.id ?? null;
   const nav = useNav();
   const settingsPage = useGameSettingsPage();
+  const scoring = useScoringPage();
   // Your move in this game, as the Games tab's card says it (the draft and the mid-season draft included).
   const draftsIn = (x: GameView) => (x.gameType === "classic-draft" || x.gameType === "active-roster") && !!x.you && (x.you.team.length === 0 || x.from === null || x.through < x.from);
   // A game in stages drafts in its stages: the page leads with the stage being played now, so its draft is read too (a draft that
@@ -503,7 +509,10 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // Chiefs' held page had "Reveal Bills at Chiefs" and Watch along yellow at once, over Show the score); held otherwise (your own pace),
   // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
   // The held week's one Show (lane 6 part 48): this reveal, and the card's own Show only where there's none.
-  const weekRevealHere = !!week && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
+  // And only a game's own: "Show Pistons at Thunder's results" led tonight's Pistons at Hawks, last night's game on the same team's season
+  // (the live night of 2026-12-23). A sport asks nothing of what came before (rule 2).
+  const itsOwn = !sportLeague || wg.from == null || revealEp === null || revealEp >= wg.from;
+  const weekRevealHere = !!week && itsOwn && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
   // Never the yellow (partway-spec.md: somebody who hasn't seen the week isn't offered its results as the thing to do).
   const revealTone = moveDue || (sportOne && begunOne) ? "optional" : "ink";
   const reveal =
@@ -536,7 +545,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       : null;
   // The title card's kicker and name, and the bar that stays once it's scrolled away says the same (lane 6 part 26: the bar said a
   // built name, "BRACKET · US OPEN", under a card titled "Bracket"), and so does a sport's reveal ask.
-  const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : "";
+  const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header) : "";
   const titleName = slateQ || slatePending ? `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2") : sportTitle ? sportTitle.title : g.name;
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
@@ -615,6 +624,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             draft={drafts?.find((d) => d.leagueId === wg.leagueId) ?? null}
             roles={roles}
           />
+          {/* How it works, from How to play: a show's tabs have their own (screens/show-space.tsx), and a game's page had none to open. */}
+          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} back="Back" />}
+          <ScoringPage show={show} games={wg === g ? [g] : [wg, g]} art={art} />
         </>
       ) : oneMatchup && sportLeague ? (
       <>
@@ -777,7 +789,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
           games were nowhere on its own page. */}
       {sportLeague && !singleGame && (pickemWeek ? <PickemWeek seasonId={seasonId} league={sportLeague} g={wg} words={show.words} on={onGame} /> : onGame && wg.you && <OnThisGame seasonId={seasonId} league={sportLeague} g={wg} event={onGame} />)}
       {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
-      {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
+      {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />}
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}
       {m.inPlace === "slots" && <SlotPicker g={g} seasonId={seasonId} />}
       {stage && g.you && g.from !== null && g.through >= g.from && (
@@ -850,6 +862,13 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}
+      {/* What's due in your other games, once this one's made (moves-run.tsx usePageRun), and the reminder's ask after the last. */}
+      {show.header && show.header.show.kind !== "sport" && !show.readOnly && (
+        <>
+          <MovesRun show={show} />
+          <RemindSheet show={show} />
+        </>
+      )}
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
       {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
           whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
@@ -857,7 +876,9 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         <div data-game-menu>
           <Rows flat data="game">
             {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
-            <ValueRow data="rules" icon={BookOpen} title="How it plays" value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
+            {/* A show's game: the one How to play its page's button opens, and Scoring beside it. A sport's keeps its rules. */}
+            <ValueRow data="rules" icon={BookOpen} title={league ? "How to play" : "How it plays"} value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open(league ? { kind: "league-rules", waiverNote: waiverLine(waivers?.find((w) => w.leagueId === wg.leagueId), wg, when, show.words, false) } : { kind: "rules" }))} />
+            {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
             {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>
           {show.couch && !g.solo && !g.archived && !g.over && (

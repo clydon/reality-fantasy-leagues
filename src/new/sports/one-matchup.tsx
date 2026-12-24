@@ -21,7 +21,7 @@ import type { PageModel } from "@/lib/game/game-page/model";
 import { num } from "@/lib/game/glance";
 import { startWord } from "@/lib/sports/make-game";
 import { totalWords } from "@/lib/sports/game-line";
-import { useOpenSportLive } from "./live-view";
+import { useOpenSportLive } from "./live-open";
 import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";
@@ -93,7 +93,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const qc = useQueryClient();
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(mm.couchId, league);
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   const [stats, setStats] = useState<PickStats | null>(null);
   const game = mm.game!;
   const { moment, held } = mm;
@@ -189,8 +189,8 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {squares && <SquaresBoard g={g} seasonId={seasonId} league={league} />}
 
       {named && begun && !held && <NamedStatsOf league={league} event={event} couchId={mm.couchId} g={g} onStats={setStats} />}
-      {d && !bank && <OneAsks d={d} skip={headQ?.id ?? null} g={game} view={g} league={league} moment={moment} held={held || !!reveal} me={mm.meId} mineOf={mineOf} onAnswer={answer} stats={stats} projected={projected} onPlayer={(name) => drill.open({ kind: "cast", name, lens: null })} />}
-      {bank && !begun && g.you && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
+      {d && !bank && <OneAsks d={d} skip={headQ?.id ?? null} g={game} view={g} league={league} moment={moment} held={held || !!reveal} me={mm.meId} mineOf={mineOf} onAnswer={answer} stats={stats} projected={projected} onPlayer={(name) => drill.open({ kind: "cast", name })} />}
+      {bank && !begun && g.you && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name })} />}
       {bank && begun && d && <EveryonesBets d={d} g={g} game={game} held={held || !!reveal} order={order} stats={stats} onOpen={person} />}
       {/* Several players each (Pick a few): everyone's, once they can't change. */}
       {several && several.status === "closed" && (

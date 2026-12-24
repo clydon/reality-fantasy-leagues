@@ -76,4 +76,5 @@ jobs:
         # previewing (2026-12-17). Making a preview sweeps the expired ones itself, and a stale copy is one over 26 hours old anyway.
         run: |
           if [ "$(date -u +%H)" != "09" ]; then echo "swept once a day, at 09 UTC"; exit 0; fi
-          curl -fsS -X POST "${{ vars.PREVIEW_SERVICE_URL }}/api/preview-live/sweep"
+          # The preview site is on Vercel, paused since 2026-12-17: it answers 402. Its sweep is housekeeping, never a reason for this job to fail.
+          curl -fsS -X POST "${{ vars.PREVIEW_SERVICE_URL }}/api/preview-live/sweep" || echo "the preview site did not answer: nothing swept"

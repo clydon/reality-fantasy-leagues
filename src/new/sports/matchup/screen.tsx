@@ -7,7 +7,7 @@ import { useSetWatching } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Btn } from "../../ui/parts";
-import { useOpenSportLive } from "../live-view";
+import { useOpenSportLive } from "../live-open";
 import { useHideSports } from "../scores";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { MorePicks } from "./asks";
@@ -50,7 +50,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
   const qc = useQueryClient();
   const openLive = useOpenSportLive();
   const setWatching = useSetWatching(m.couchId, league);
-  const hide = useHideSports();
+  const hide = useHideSports(league);
   const [records, setRecords] = useState(false);
   const [upFront, setUpFront] = useState<boolean | null>(null);
   const back = () => nav.back(paths.league(league, "games"));

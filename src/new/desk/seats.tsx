@@ -12,6 +12,7 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { ActSheet } from "./act";
+import { missedLine } from "@/lib/desk-seat-words";
 import { deskGet, deskSend, useAfterDesk, useDesk, type GameSeats, type HandOnCandidate, type HandOnGame, type LinkCandidate, type SeatEmpty, type SeatOut, type SeatPerson } from "./data";
 import { agoOf, dateOf, DeskRow, PersonTags, Says, Section, useChangeToast, useDebounced } from "./parts";
 
@@ -620,10 +621,15 @@ function OutSeatSheet({ g, o, onClose }: { g: SeatsGame; o: SeatOut; onClose: ()
           </p>
         ) : (
           <>
+            {o.missed.length > 0 && (
+              <p data-out-missed={o.missed.length} className="mt-3 text-detail leading-snug">
+                {missedLine(o.missed)}
+              </p>
+            )}
             <Btn
               data-out-back
               wide
-              className="mt-3.5"
+              className={o.missed.length ? "mt-3" : "mt-3.5"}
               disabled={busy}
               onClick={() => void send(o.person ? `/seats/${g.id}/${o.person.id}` : `/seats/${g.id}/player/${o.playerId}`, { putBack: true })}
             >

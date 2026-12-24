@@ -201,3 +201,15 @@ test("one: a stake uses at most `one` of the bonus bets; the rest of it is the b
   assert.deepEqual(W.night({ terms: ONE, stakes: [{ stake: 150, net: -150 }] }), { staked: 150, bonusUsed: 50, fromBank: 100, lapsed: 50, won: 0, lost: 150, covered: 50, net: -100 });
   assert.deepEqual(W.night({ terms: ONE, stakes: [{ stake: 150, net: 300 }] }).net, 300, "and right: +300");
 });
+
+test("a balance of any size has an answer: past what whole numbers can hold, halving used to go on for good, and the server with it", { timeout: 5000 }, () => {
+  for (const balance of [1e9, Number.MAX_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER, 1e18, 1e300, Number.MAX_VALUE])
+    for (const terms of [POOL, ONE, { start: 500, bonus: 100 }, { start: 500 }])
+      for (const periods of [[], [{ period: 3, staked: 40, settled: 0, covered: 0 }], [{ period: 2, staked: 70, settled: 20, covered: 20 }]]) {
+        const { most, bonus, bank } = W.roomParts({ terms, balance, period: 3, periods });
+        assert.ok(most > 0 && bonus >= 0 && bonus + bank === most, `${balance}: ${most} = ${bonus} + ${bank}`);
+      }
+  // What it says is still the limit's: 100 bonus bets and 100 of the balance.
+  assert.equal(room({ balance: Number.MAX_SAFE_INTEGER, period: 3 }), 200);
+  assert.equal(room({ balance: 1e9, period: 3 }), 200);
+});

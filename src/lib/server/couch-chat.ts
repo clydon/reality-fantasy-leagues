@@ -5,7 +5,7 @@ import type { ChatReaction } from "@/lib/game/types";
 import { isReadyQuestion } from "@/lib/hub/questions";
 import type { Gif } from "@/lib/game/watch-along";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { authorMark, authorName, messageText, withReactions } from "./chat";
+import { authorMark, authorName, editMessage, messageText, withReactions } from "./chat";
 import { requireCouch, type CouchRole } from "./couches";
 import { gifFrom, type GifSource } from "./gifs";
 import { pool, HttpError } from "./db";
@@ -222,8 +222,16 @@ export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText
   return { id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(gif ? { gif } : {}), at: new Date(m.created_at).toISOString(), edited: false, reactions: {} };
 }
 
+/** A line of this conversation's new words, by whoever may change it (`by`): held as one typed now would be, by its writer or by them, whichever is
+ *  further on. */
+export async function editInChat(by: SessionUser, scope: ChatScope, line: { user_id: string | null; asked: boolean }, messageId: string, text: unknown) {
+  const places = await Promise.all([...new Set([by.id, line.user_id ?? by.id])].map((id) => placeOf(id, scope, null)));
+  const seen = places.flatMap((p) => (p.authorSeen === null ? [] : [p.authorSeen]));
+  return editMessage(messageId, text, { episode: Math.max(...places.map((p) => p.episode)), authorSeen: seen.length ? Math.max(...seen) : null, asked: line.asked });
+}
+
 /** A message in this conversation, for reacting, editing or removing; 404 when it isn't one, or it waits for you. */
-export async function messageInScope(user: SessionUser, scope: ChatScope, messageId: string): Promise<{ user_id: string | null; type: string }> {
+export async function messageInScope(user: SessionUser, scope: ChatScope, messageId: string): Promise<{ user_id: string | null; type: string; asked: boolean }> {
   return lineToChange(await roomFor(user, scope), messageId);
 }
 

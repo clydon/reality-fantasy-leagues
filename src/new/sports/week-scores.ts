@@ -5,7 +5,7 @@
 // src/lib/sports/week-parts.ts). The schedule is who plays and when, nothing of a result. Then, once the page is on screen, the
 // results of the games you may see are asked for by their ids and laid over it:
 //   - a game that's begun and open to you (you've shown its score, it's past the shield's window, or you hide nothing);
-//   - with hiding off, the games to come too (a team's record shows beside it, and a record is a result).
+//   - where the league's scores show, the games to come too (a team's record shows beside it, and a record is a result).
 // A held game's score is never asked for, so it never reaches this phone. Until its result lands (or if it can't be read) a game
 // that's begun is only "started", as a held one is: `waiting`.
 
@@ -14,7 +14,7 @@ import { withResults } from "@/lib/sports/week-parts";
 import { begun } from "@/lib/sports/hide";
 import { useSportsSchedule, useSportsScores, type WeekGame } from "../data";
 import { useShown } from "../ui/loaded";
-import { useGameScores, useHideSports, useNow } from "./scores";
+import { useGameScores, useNow, useSumsWait } from "./scores";
 
 const NONE: WeekGame[] = [];
 const NO_IDS = new Set<string>();
@@ -25,7 +25,7 @@ export function useWeekWithScores(from: string | null, leagues: string[], enable
   const schedule = useSportsSchedule(from, leagues, enabled, o);
   const now = useNow();
   const score = useGameScores(enabled);
-  const hide = useHideSports(enabled);
+  const waits = useSumsWait(enabled);
   const shown = useShown();
   const days = schedule.data?.days;
   // Which games' results you may see, and the days they're on.
@@ -35,8 +35,8 @@ export function useWeekWithScores(from: string | null, leagues: string[], enable
       if (g.called && g.called !== "suspended") continue;
       const on = begun(g, now);
       // Begun: as it would be told if it were on (scores.tsx's rules: shown, aged out of the shield's window, or nothing hidden; never
-      // one you're watching as if live or behind in). To come: its teams' records, for someone hiding nothing.
-      const open = on ? (() => { const s = score({ ...g, state: "in" }); return s.started && s.open; })() : !hide;
+      // one you're watching as if live or behind in). To come: its teams' records, where its league's show.
+      const open = on ? (() => { const s = score({ ...g, state: "in" }); return s.started && s.open; })() : !waits(g.league);
       if (open) wanted.push({ id: g.id, day: d.day, begun: on });
     }
   const ids = wanted.map((w) => w.id);

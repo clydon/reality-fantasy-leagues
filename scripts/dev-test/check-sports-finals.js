@@ -72,7 +72,18 @@ const fact = (s) => console.log(`      ${s}`);
     await w.days(new Date(Date.parse(week.last) + 2 * DAY + 12 * HOUR).toISOString());
     const u2 = await row(U.id);
     check(JSON.stringify(u2.lines) === "{}" && !!u2.read_error, `two days on, the unreadable game is kept as none so its week can finish, flagged ("${u2.read_error}")`, u2);
-    const items = (await inbox()).items.filter((i) => i.kind === "sports");
+    // The Inbox looks back 30 days by the database's clock, and the week it plays is older than that by now: asked with the game's final where it'd be, two days ago.
+    const asked = async () => {
+      const { rows } = await w.pool.query("SELECT final_at::text AS at FROM sports_events WHERE league = $1 AND event_id = $2", [fx.LEAGUE, U.id]);
+      const put = (at) => w.pool.query("UPDATE sports_events SET final_at = $3 WHERE league = $1 AND event_id = $2", [fx.LEAGUE, U.id, at]);
+      await put((await w.pool.query("SELECT (now() - interval '2 days')::text AS at")).rows[0].at);
+      try {
+        return (await inbox()).items.filter((i) => i.kind === "sports");
+      } finally {
+        await put(rows[0].at);
+      }
+    };
+    const items = await asked();
     const uName = (await w.pool.query("SELECT name FROM sports_events WHERE league = $1 AND event_id = $2", [fx.LEAGUE, U.id])).rows[0]?.name;
     check(!!uName && items.some((i) => i.title.includes(uName) && i.href.includes(w.seasonId)), `the desk's Inbox lists it (${items.map((i) => `"${i.title}"`).join(", ") || "nothing"})`);
     const c2 = await row(C.id);
@@ -86,7 +97,7 @@ const fact = (s) => console.log(`      ${s}`);
     await w.days(new Date(Date.parse(week.last) + 3 * DAY + 12 * HOUR).toISOString());
     const u3 = await row(U.id);
     check(Object.keys(u3.lines ?? {}).length > 0 && !u3.read_error, `served again, the game is read and its flag cleared (${Object.keys(u3.lines ?? {}).length} lines)`, u3);
-    check(!(await inbox()).items.some((i) => i.kind === "sports"), "the desk's Inbox item is gone");
+    check(!(await asked()).length, "the desk's Inbox item is gone");
 
     console.log(failures ? "VERDICT (1.2): NOT YET: a final is still zeroed silently or a correction missed above" : "VERDICT (1.2): a final is never zeroed silently, and a correction reaches the table");
   } finally {

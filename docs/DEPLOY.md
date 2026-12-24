@@ -42,10 +42,20 @@ ten seconds.
 
 1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), `public/` (but the checks'
    pictures, `public/mock`), and `db/` for the migrations. Nothing on the server changes if this fails.
-2. **Deploys** (`deploy.sh`): copies the release to `/opt/gys/releases/`, runs `db/migrate.js` with the server's settings, points
-   `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
+2. **Migrates** (`deploy.sh`): copies the release to `/opt/gys/releases/` and runs `db/migrate.js` with the server's settings.
+3. **Makes its cards before it's live** (`src/lib/server/ahead.ts`): the new release started beside the live one, on port 3001 where nobody is sent,
+   for two minutes at most. It asks itself for what the people here lately ask for first, and ends. It can't change anything: Postgres
+   holds its connections read-only but for two tables of its own (`ahead_game_cards`, `ahead_season_marks`), which the release takes in and
+   drops as it starts, and it hasn't the keys that send pushes, email or the bot's work. It has the lowest priority, 380 MB, and is the
+   first to go if the machine runs short. Too little room (under 250 MB free), a failure or the two minutes up: the release goes on without
+   what's left, and the `ahead:` line says so. `AHEAD=off bash scripts/server/release.sh` leaves it out.
+   **So a migration before the switch only adds:** the release that's live runs on it for those two minutes.
+4. **Switches:** points `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
-3. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
+   Before the switch it copies the last release's own page files (`.next/static`) in beside the new one's, so a page left open across a
+   release still finds the parts of the app it hasn't fetched yet (`src/new/later.tsx`). One release back, no more: about 9 MB a release on
+   the disk, 28 for the three.
+5. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
 
 ## Caddy's own file
 
@@ -64,10 +74,12 @@ how to turn it off alone.
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
 | `bash scripts/server/watch-night.sh [minutes]` | A watch along's night: how often each of its reads goes, how slow and how big, from how many people, Reddit's reads, errors, memory. It writes nothing there |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
+| `bash scripts/server/talk-back.sh` | The same, from Talk's first part to a release before it ([RELEASE-TALK-1.md](RELEASE-TALK-1.md)): rollback.sh says when it's this one |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
 | `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
 | `ARRIVALS=off` (copy `off`, then `set-setting.ps1 ARRIVALS`) | No alert when somebody's here, and no list of the pages they open ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)) |
 | `journalctl -u gys-app \| grep play-wall` | Why the wall's replays stopped partway (Find › The wall). They're made again with a tap, and a release starts with none |
+| `journalctl -u gys-app \| grep "the first Home"` | After a release: how many cards whoever came first still waited for ("14 s on: 0 of 35 cards to make"). `journalctl -u gys-ahead` is what the new release did before it was live |
 | `journalctl -u gys-app \| grep "cards\] warmed"` | After a release: the cards it made stale made again before anyone looked, and how long it took (`CARDS_WARM=off` turns it off) |
 
 Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journalctl -u gys-app` (the app) or `journalctl -u caddy`

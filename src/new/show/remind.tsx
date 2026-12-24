@@ -5,10 +5,12 @@ import { BellRing, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { enablePushOnThisDevice, notificationPermission } from "@/lib/push-client";
 import { useProfile, useSeasonWaivers } from "../data";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { useMe } from "../session";
 import { useNow } from "../ui/bars";
 import { usePhone, type PhoneState } from "../settings/notify";
+import { sayTime } from "@/lib/game/due-words.js";
+import { showLabel } from "./react";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -40,7 +42,7 @@ interface Memory {
 const keyOf = (userId: string) => `gys.remind.${userId}`;
 let memory: { userId: string; m: Memory } | null = null;
 /** The sheet: closed, asked for after a save (`kinds`: what was saved), or opened from the row. */
-let sheet: { open: boolean; kinds: string[]; fromRow: boolean } = { open: false, kinds: [], fromRow: false };
+let sheet: { open: boolean; kinds: string[]; fromRow: boolean; /** What was just finished ("All set for Ep 6"): said first, so the question never covers it. */ done?: string | null } = { open: false, kinds: [], fromRow: false };
 /** This phone, once turned on (or blocked) from here, until the page reloads and the browser says so itself. */
 let phoneNow: PhoneState | null = null;
 let version = 0;
@@ -85,8 +87,8 @@ export function markAsked(userId: string, as: "off" | "install") {
 }
 
 /** Your moves saved: ask once, if this device hasn't (or asked only for the Home Screen and the app is installed now). */
-export function askAfterSave(kinds: string[]) {
-  sheet = { open: true, kinds, fromRow: false };
+export function askAfterSave(kinds: string[], done: string | null = null) {
+  sheet = { open: true, kinds, fromRow: false, done };
   emit();
 }
 
@@ -136,15 +138,18 @@ function lockScreen(show: ShowData, kinds: string[]) {
   // A week on by the calendar, not by the hour (a week can cross a clock change), then two hours before.
   const at = new Date(up.airAt);
   if (next) at.setDate(at.getDate() + 7);
+  const airs = at.getTime();
   at.setHours(at.getHours() - 2);
   const kind = kinds.includes("pick") ? "pick" : kinds.includes("lineup") ? "lineup" : show.play?.some((g) => g.pick) ? "pick" : "lineup";
+  const verb = kind === "pick" ? "Pick who stays" : "Set your lineup";
   const game = show.play?.find((g) => (kind === "pick" ? g.pick : g.lineup)) ?? show.play?.[0];
   return {
     clock: at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""),
     date: at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
-    title: `${game?.name ?? "Your game"}: episode ${n} airs in about 2 hours`,
-    body: kind === "pick" ? `Pick who stays in Ep ${n}` : `Set your Ep ${n} lineup`,
-    before: `${game?.name ?? "Your game"}: episode ${n} airs in about 24 hours`,
+    // As remind-moves.js says it, two hours before and a day before.
+    title: `${verb} by ${sayTime(airs, at.getTime())}`,
+    body: [showLabel(show), game?.name].filter(Boolean).join(" · "),
+    before: `${verb} by ${sayTime(airs, airs - 864e5)}`,
   };
 }
 
@@ -195,7 +200,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
   const pic = lockScreen(show, sheet.kinds);
   const install = phone === "install";
   return (
-    <Sheet open={open} onOpenChange={(o) => !o && close()} title="Want a nudge?" subtitle={install ? "On iPhone it takes one step first, about 10 seconds." : undefined}>
+    <Sheet open={open} onOpenChange={(o) => !o && close()} title={sheet.done ?? "Want a nudge?"} subtitle={install ? "On iPhone it takes one step first, about 10 seconds." : undefined}>
       <div data-remind-sheet={install ? "install" : "off"}>
         {install ? (
           <>
@@ -213,13 +218,13 @@ export function RemindSheet({ show }: { show: ShowData }) {
                 </li>
               ))}
             </ol>
-            <Btn tone="ink" wide className="mt-5" data-remind-got onClick={close}>
+            <Btn tone="ink" wide className="mt-5" data-remind-got data-toast-floor onClick={close}>
               Got it
             </Btn>
           </>
         ) : (
           <>
-            <p className="mb-4 type-body text-muted-foreground">We&rsquo;ll tap your phone before anything locks, so a move is never missed.</p>
+            <p className="mb-4 type-body text-muted-foreground">{sheet.done ? <b className="font-semibold text-foreground">Want a nudge next time? </b> : null}We&rsquo;ll tap your phone before anything locks, so a move is never missed.</p>
             {pic && (
               <div
                 data-remind-picture
@@ -233,7 +238,7 @@ export function RemindSheet({ show }: { show: ShowData }) {
                 <Notification title={pic.before} when="yesterday" dim />
               </div>
             )}
-            <Btn tone="ink" wide data-remind-on onClick={() => turnOn(close).then(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
+            <Btn tone="ink" wide data-remind-on data-toast-floor onClick={() => turnOn(close).then(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))}>
               Turn on
             </Btn>
           </>

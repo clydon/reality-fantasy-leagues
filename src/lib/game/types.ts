@@ -525,6 +525,9 @@ export interface LeagueSettings {
   benchSlots: number;
   /** Points per scoring-event type, keyed by the format's event ids. 0 switches a category off. */
   eventPoints: Record<string, number>;
+  /** Where its own points came from (lib/game/scoring-sets.ts): what something the show adds later starts at, and the saved name they're
+   *  exactly. Absent: from the show's. */
+  pointsSet?: { base: "show" | "nominus" | "clear"; id?: string; name?: string };
   // Pick'em only, defaulted for every league regardless of type (see defaultState's comment) --
   // points awarded for a correct weekly pick.
   pickemCorrectPoints: number;

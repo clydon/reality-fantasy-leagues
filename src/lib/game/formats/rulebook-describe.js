@@ -153,26 +153,43 @@ function startsFrom(eventId, compiled) {
   return Math.min(...rules.map((r) => r.fromEpisode));
 }
 
+/** Whether only the season's last episode can have a moment: the finale's own, how the last ones finish (a finalist, the winner), and a part
+ *  of the show played only then (Survivor's fire-making, won or lost). */
+function endsWith(blocks) {
+  const last = new Set(list(blocks.segments).filter((s) => s.often === 'onePhase' && s.phase === 'finale').map((s) => s.id));
+  const finish = new Set(list(blocks.waysOut).filter((w) => w.means === 'finalist' || w.means === 'winner' || (w.cause && last.has(w.cause.segment))).map((w) => w.id));
+  return (m) => !!m.from.finale || finish.has(m.from.wayOut) || last.has(m.from.segment);
+}
+
 /**
  * What scores, in groups. With `compiled` (the format data the league or season plays by) it lists that
  * catalog in its own category order with its own points; without, the moments the blocks build, grouped by
  * where they come from. `points` is a league's own values (settings.eventPoints) over the suggested ones,
  * `ownership` picks a shared-or-exclusive default, and `seen` keeps later changes out (see the header).
+ * `names`: each moment by the rulebook's own name (moment-names.ts: one name everywhere a person reads it), where a format compiled on an
+ * older one keeps its first ("Individual immunity win"); left out, the catalog's own, as whoever edits it reads it.
  * Each item: { id, label, points, auto, league }: auto = known without asking (how they left, a role),
- * league = the league answers it (ai: our AI looks it up first, the league's word over it).
+ * league = the league answers it (ai: our AI looks it up first, the league's word over it), end = only the last episode has it.
  */
-function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}) {
+function pointGroups(blocks, { compiled, aliases, points, ownership, seen, names } = {}) {
   const s = seenOf(seen);
   const moments = momentsFor(blocks);
   const legacy = (m) => (aliases && aliases.events && aliases.events[m.id]) || m.id;
   const leagueAnswers = new Set(moments.filter((m) => m.answeredBy === 'league').map(legacy));
   const aiLooks = new Set(moments.filter((m) => m.aiFrom).map(legacy));
+  const atEnd = endsWith(blocks);
+  const ends = new Set(moments.filter(atEnd).map(legacy));
   const value = (id, def) => (points && Number.isFinite(points[id]) ? points[id] : pointsOf(def, ownership));
   if (compiled && Array.isArray(compiled.events)) {
     const byId = new Map(compiled.events.map((e) => [e.id, e]));
     // The moment each event is (its first, as the compiler has it), through the rulebook's aliases.
     const momentOf = new Map();
-    for (const m of moments) if (!momentOf.has(legacy(m))) momentOf.set(legacy(m), m.id);
+    const nameOf = new Map();
+    for (const m of moments) {
+      if (momentOf.has(legacy(m))) continue;
+      momentOf.set(legacy(m), m.id);
+      nameOf.set(legacy(m), m.label);
+    }
     return list(compiled.eventCategories)
       .map((c) => ({
         id: c.id,
@@ -185,8 +202,8 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
             return from === null || from <= s;
           })
           .map((e) => ({
-            id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
-            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}),
+            id: e.id, momentId: momentOf.get(e.id) ?? e.id, label: (names && nameOf.get(e.id)) || e.label, points: value(e.id, e.defaultPoints), defaultPoints: e.defaultPoints,
+            auto: !!e.implied, league: leagueAnswers.has(e.id), ...(aiLooks.has(e.id) ? { ai: true } : {}), ...(ends.has(e.id) ? { end: true } : {}),
           })),
       }))
       .filter((g) => g.items.length);
@@ -195,7 +212,7 @@ function pointGroups(blocks, { compiled, aliases, points, ownership, seen } = {}
   const into = (id, label, m) => {
     let g = groups.find((x) => x.id === id);
     if (!g) groups.push((g = { id, label, items: [] }));
-    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}) });
+    g.items.push({ id: m.id, momentId: m.id, label: m.label, points: value(m.id, m.defaultPoints), defaultPoints: m.defaultPoints, auto: !!m.auto, league: m.answeredBy === 'league', ...(m.aiFrom ? { ai: true } : {}), ...(atEnd(m) ? { end: true } : {}) });
   };
   const segName = (id) => (list(blocks.segments).find((x) => x.id === id) || {}).name;
   const twistName = (id) => (list(blocks.twists).find((x) => x.id === id) || {}).name;
@@ -283,7 +300,7 @@ function howItWorks(blocks, opts = {}) {
   const twistsLabel = blockLabel(b, 'twists');
   const pointsLabel = blockLabel(b, 'points');
   const noPoints = kind === 'talk';
-  const groups = pointGroups(b, opts);
+  const groups = pointGroups(b, { ...opts, names: true });
 
   return {
     kind: { key: kind, name: K.name, start, line: start ? `${K.name} · ${start}` : K.name },

@@ -1,5 +1,6 @@
 "use client";
 
+import { AthleteDoor } from "../face/athlete-door";
 import { useRef, useState } from "react";
 import { ChevronDown, ChevronRight, EyeOff } from "lucide-react";
 import type { MatchupPlayer, MatchupSide, StatRow } from "../data";
@@ -255,10 +256,11 @@ const STATUS: Record<string, string> = { O: "Out", D: "Doubtful", Q: "Questionab
 const SEVERE = (code: string) => code === "O" || code === "IR" || code === "PUP" || code === "SUSP" || /^IL\d+$/.test(code);
 
 /** One player: their face, surname and number, where they play (`as`: their place in this game's lineup), and what's said of their health. */
-function PlayerRow({ p, as, going }: { p: MatchupPlayer; as?: string; going: boolean }) {
+function PlayerRow({ league, p, as, going }: { league: string; p: MatchupPlayer; as?: string; going: boolean }) {
   const code = going && p.since ? null : p.code;
   return (
-    <li data-team-player={p.id} className="flex min-h-14 items-center gap-3 border-b border-border py-2">
+    <li data-team-player={p.id} className="border-b border-border">
+      <AthleteDoor league={league} who={{ id: p.id, name: p.name, photo: p.photo, role: p.position, number: p.jersey, last: p.last, hurt: code }} className="flex min-h-14 w-full items-center gap-3 py-2">
       <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-full bg-secondary object-cover object-top text-row" />
       <span className="min-w-0 flex-1">
         <b className="block truncate text-row font-semibold">
@@ -268,6 +270,7 @@ function PlayerRow({ p, as, going }: { p: MatchupPlayer; as?: string; going: boo
         <span className="block text-detail text-muted-foreground">{as ?? p.position ?? ""}</span>
       </span>
       {code && <span className={`type-kicker flex-none rounded-[2px] px-1.5 py-0.5 ${SEVERE(code) ? "bg-live text-live-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>{STATUS[code] ?? p.status ?? code}</span>}
+      </AthleteDoor>
     </li>
   );
 }
@@ -333,7 +336,7 @@ export function TeamSheet({ league, team, side, open, going, onClose }: { league
               <ul>
                 {g.rows.map((r) => {
                   const p = people.get(r.id);
-                  return p && <PlayerRow key={r.id} p={p} as={r.as} going={going} />;
+                  return p && <PlayerRow league={league} key={r.id} p={p} as={r.as} going={going} />;
                 })}
               </ul>
             </div>

@@ -39,7 +39,7 @@ function rowsFor(who, s, words = "after") {
     // notifyNewBet.
     [who, "newBet", 2 * D + 5 * H, W("New prediction", "jordan asks: Who finds the next idol?"), W("\"Who finds the next idol?\" · Lineup League", "ZT Survivor 51 · Lineup League · Make your call"), W(`/show/${s}/games`, `/show/${s}/game/LINEUP`)],
     // notifyPlanned, in the reader's zone.
-    [who, "planned", 26 * H, "riley planned a watch along", "ZT Survivor 51 · Episode 6 · the live airing, Thu 8:00 PM. Are you in?", `/show/${s}/tonight`],
+    [who, "planned", 26 * H, "riley planned a watch along", "ZT Survivor 51 · Episode 6, as it airs, Thu 8:00 PM. Are you in?", `/show/${s}/tonight`],
     // waiver-pushes.js remindWaivers, six hours before claims are due.
     seen >= 5
       ? [who, "waiverReminder", 3 * H, W("Claims due at 8:00 PM", "Replace Carter by 8:00 PM"), W("Couch Cup: you have someone to replace.", "ZT Survivor 51 · Couch Cup · Forget, and the best one free comes in"), `/show/${s}/waivers`, null, null, `wremind:zt-notes:${who}:${Date.now() + 2 * D * 60_000}`]
@@ -50,7 +50,7 @@ function rowsFor(who, s, words = "after") {
   if (who === "alex") {
     // notifyCouchJoined, notifyJoinRequest (alex runs the games).
     out.push([who, "couchJoined", 5 * D, "casey joined ZT Survivor 51", "Say hi, and ask them what they're watching.", "/home"]);
-    out.push([who, "joinRequest", 40, "kat asked to join Lineup League", "Let them in, or not, on Manage this game.", `/show/${s}/backstage`]);
+    out.push([who, "joinRequest", 40, "kat asked to join Lineup League", "ZT Survivor 51 · Let them in, or not.", `/show/${s}/backstage`]);
   }
   return out;
 }

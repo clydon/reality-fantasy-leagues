@@ -72,6 +72,9 @@ export function mayRead(l: SaidLine, r: SaidReader): boolean {
   if (l.type === "reveal") return true;
   if (l.type !== "message") return false;
   if (l.said_in === null) return !isFolded(l, r.fold, r.me) && (l.episode === null || l.episode <= r.mark);
+  // Typed in a show's Chat it's on the last episode we reckoned out, and that may be none (its dates weren't known yet): the old lock, by when it
+  // was typed, holds it as well.
+  if (l.said_in === "show" && isFolded(l, r.fold, r.me)) return false;
   if (l.episode === FOR_EVERYBODY || (l.said_in === "couch" && r.off)) return true;
   // A line that knows where it was typed and not which episode is a mistake of ours: closed, never open.
   if (l.episode === null) return false;
@@ -112,7 +115,7 @@ export function nextHeard(lines: SaidLine[], r: SaidReader): number | null {
 
 /** What decides how far into a game its talk reaches somebody. */
 export interface GameFacts {
-  /** They hide sports scores (what everybody starts on). */
+  /** Its score waits for them, by their switches (what everybody starts on: lib/server/sports/score-switch.ts). */
   hides: boolean;
   /** It began before their league's hold window: seen by its age (lib/sports/hold.ts). */
   aged: boolean;
@@ -140,7 +143,8 @@ export function gameReached(l: SaidLine, reach: ReadonlyMap<string, number>): bo
   if (!l.sports_event) return true;
   const upTo = reach.get(l.sports_event);
   if (upTo === undefined) return false;
-  if (l.sports_event_at && new Date(l.created_at).getTime() < new Date(l.sports_event_at).getTime()) return true;
+  // (One with a moment is at that, whenever it was sent: changed since, it says something new.)
+  if (l.sports_moment == null && l.sports_event_at && new Date(l.created_at).getTime() < new Date(l.sports_event_at).getTime()) return true;
   return saidAtMoment(l) <= upTo;
 }
 

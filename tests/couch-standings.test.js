@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { placePoints, rankingsOf, headToHead, trophiesOf, yourNumbers, accoladesOf, COUCH_POINTS, joinNames, leadWorthNaming } = jiti("../src/lib/game/couch-standings.ts");
+const { placePoints, rankingsOf, headToHead, trophiesOf, yourNumbers, accoladesOf, playedOf, winsOf, gamesBetween, againstEach, againstSaid, COUCH_POINTS, joinNames, leadWorthNaming } = jiti("../src/lib/game/couch-standings.ts");
 const { resultsDue } = jiti("../src/lib/game/results-due.ts");
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const S = require("../src/lib/game/state-logic.js");
@@ -29,7 +29,7 @@ const game = (over) => ({
   artUrl: null, year: over.year ?? 2026, through: over.through ?? 5, ended: !!over.ended, rows: over.rows, before: over.before ?? null,
 });
 
-test("games over a span (step 6 of PLAN-sports-data): each plaque names its span, and winning the next span of the season runs it back", () => {
+test("games over a span (step 6 of PLAN-sports-data): each plaque names its span, and winning the next span of the season is winning it again", () => {
   const span = (from, to) => ({ from, to, name: from === to ? `Game ${from}` : `Games ${from}–${to}` });
   const games = [
     game({ leagueId: "a", seasonId: "ws", label: "World Series 2026", gameName: "Weekly Lineup", gameType: "active-roster", ended: true, span: span(1, 3), rows: rows(["bo", "ann"]) }),
@@ -98,7 +98,59 @@ test("head to head stays the games: how often you finished above each of them", 
   assert.deepEqual(h2h.map((h) => h.name), ["di", "bo", "cy"], "best record first, then by name");
 });
 
-test("the trophy shelf waits for a season to end, then titles, plaques, ran it back and the records", () => {
+test("the games behind the numbers: each opened head to head lists exactly the games its score counts, and wins are finished games only", () => {
+  const games = [
+    game({ leagueId: "now", seasonId: "s51", label: "Survivor 51", rows: rows(["ann", "bo", "cy", "di"]) }),
+    game({ leagueId: "a", seasonId: "s49", label: "Survivor 49", year: 2025, ended: true, rows: rows(["bo", "ann", "cy"]) }),
+    game({ leagueId: "b", seasonId: "s50", label: "Survivor 50", ended: true, rows: rows(["bo", "cy=ann"]) }),
+    // Two on one side never played each other.
+    game({ leagueId: "duo", seasonId: "s50", label: "Survivor 50", ended: true, rows: rows(["ann=bo", "cy=di"], { ann: { side: "x" }, bo: { side: "x" }, cy: { side: "y" }, di: { side: "y" } }) }),
+    game({ leagueId: "none", seasonId: "s52", label: "Survivor 52", through: 0, rows: rows(["ann", "bo"]) }),
+  ];
+  const played = playedOf(games, people);
+  assert.deepEqual(played.map((g) => g.leagueId), ["now", "b", "duo", "a"], "newest first, and nothing for a game that's scored nothing");
+  for (const h of headToHead(games, people, "ann")) {
+    const list = gamesBetween(played, "ann", h.userId);
+    assert.deepEqual([list.length, list.filter((g) => g.mine < g.theirs).length, list.filter((g) => g.mine > g.theirs).length], [h.games, h.won, h.lost], h.name);
+  }
+  assert.deepEqual(gamesBetween(played, "ann", "bo").map((g) => g.game.leagueId), ["now", "b", "a"], "never the one they played together");
+  // You against each of them is finished games alone; the one still going is beside it. Nothing over yet: how it stands so far.
+  const each = againstEach(played, people, "ann");
+  assert.equal(each.soFar, false);
+  assert.deepEqual(each.rows.map((r) => [r.name, r.games, r.won, r.lost, r.tied, r.going]), [["cy", 3, 2, 0, 1, 1], ["di", 1, 1, 0, 0, 1], ["bo", 2, 0, 2, 0, 1]].sort((a, b) => b[2] - b[3] - (a[2] - a[3])), "best record first, never the game that isn't over");
+  const start = againstEach(played.filter((g) => !g.ended), people, "ann");
+  assert.equal(start.soFar, true);
+  assert.deepEqual(start.rows.map((r) => [r.name, r.games, r.won, r.going]), [["bo", 1, 1, 0], ["cy", 1, 1, 0], ["di", 1, 1, 0]]);
+  const wins = winsOf(played, people);
+  assert.deepEqual(wins.map((w) => [w.name, w.place, w.won, w.of]), [["bo", 1, 3, 3], ["ann", 2, 1, 3], ["cy", 3, 0, 3], ["di", 3, 0, 1]], "the game still going counts for nobody");
+  assert.deepEqual([wins[0].usual, wins[0].best, wins[0].worst], [1, 1, 1]);
+  assert.deepEqual([wins[1].usual, wins[1].best, wins[1].worst], [2, 1, 2], "2nd twice, once alone and once level, and 1st once: usually 2nd");
+  const four = winsOf(["1", "2", "3", "4", "5"].map((id, i) => ({ leagueId: id, seasonId: id, name: "G", label: "S", span: null, ended: true, at: { ann: i === 4 ? 4 : 1, bo: i + 1 } })), people);
+  assert.equal(four[0].usual, 1, "four wins in five is usually 1st, whatever the fifth");
+  assert.deepEqual([four[1].usual, four[1].best, four[1].worst], [null, 1, 5], "a different place each time is usually nothing: from 1st to 5th");
+  assert.deepEqual(winsOf(played.filter((g) => !g.ended), people), [], "nothing over, no table");
+});
+
+test("head to head in a sentence: \"the most\" is one or two people's, and a count of them where more are level", () => {
+  const r = (name, won, lost, tied = 0) => ({ userId: name, name, games: won + lost + tied, won, lost, tied, going: 0 });
+  const said = (rows, soFar = false) => Object.values(againstSaid({ rows, soFar }));
+  assert.deepEqual(said([]), ["Nobody to beat yet", "Finish a game with somebody and it’s counted here."]);
+  assert.deepEqual(said([r("Sam", 4, 1), r("Jordan", 2, 3), r("Riley", 1, 4)]), ["You beat Sam the most", "Riley beats you the most, in 4 of 5 games. Against everybody, 7–8."]);
+  assert.deepEqual(said([r("Jordan", 2, 3), r("Riley", 1, 4)]), ["Riley beats you the most", "In 4 of 5 games. Against everybody, 3–7."]);
+  // Three people at 4 to 1: nobody of them is beaten the most.
+  assert.deepEqual(said([r("Max", 4, 1), r("Omar", 4, 1), r("Sam", 4, 1), r("Theo", 2, 1, 2), r("Riley", 1, 4)]), ["You’re ahead of 4 of 5", "Riley beats you the most, in 4 of 5 games. Against everybody, 15–8."]);
+  assert.deepEqual(said([r("Omar", 3, 1), r("Sam", 3, 1), r("Riley", 2, 2)]), ["You beat Omar and Sam the most", "Nobody beats you more than you beat them. Against everybody, 8–4."]);
+  // One friend is never "the most".
+  assert.deepEqual(said([r("Riley", 1, 4)]), ["Riley is beating you", "Ahead in 4 of the 5 games you’ve both finished."]);
+  assert.deepEqual(said([r("Riley", 3, 1)]), ["You’re beating Riley", "Ahead in 3 of the 4 games you’ve both finished."]);
+  assert.deepEqual(said([r("Riley", 2, 2)]), ["You and Riley are level", "Ahead 2 times each, of the 4 games you’ve both finished."]);
+  assert.deepEqual(said([r("Riley", 1, 1), r("Sam", 2, 2)])[0], "Nothing in it so far");
+  // Nothing over yet: how it stands.
+  assert.deepEqual(said([r("Sam", 1, 0), r("Riley", 0, 1)], true), ["You’re ahead of Sam", "Riley is ahead of you. Nothing’s finished yet."]);
+  assert.deepEqual(said([r("Sam", 1, 0), r("Riley", 1, 0)], true)[0], "You’re ahead of everybody");
+});
+
+test("the trophy shelf waits for a season to end, then titles, plaques, who won it again and the records", () => {
   const running = game({ leagueId: "r", seasonId: "s51", label: "Survivor 51", rows: rows(["ann", "bo", "cy"]) });
   assert.equal(trophiesOf([running], people, "ann"), null);
   const games = [
@@ -122,7 +174,7 @@ test("the trophy shelf waits for a season to end, then titles, plaques, ran it b
   const rec = Object.fromEntries(t.records.map((r) => [r.key, [r.who.name, r.line]]));
   assert.deepEqual(rec.titles, ["bo", "2 titles"]);
   assert.deepEqual(rec.ranItBack, ["bo", "Survivor 49 and 50"]);
-  assert.deepEqual(rec.streak, ["ann", "6 episodes · Survivor 50"]);
+  assert.deepEqual(rec.streak, ["ann", "6 in a row · Survivor 50"]);
   assert.equal(rec.average[0], "bo");
 
   const you = yourNumbers(games, rankingsOf(games, people, "ann", [{ userId: "ann", kind: "couch", all: 1, year: 1, week: 0 }], true), t, "ann");
@@ -144,7 +196,7 @@ test("couch accolades: only shared follows, only when they say something", () =>
   assert.equal(a.shows, "bo: 3 shows · 2 nobody else watches");
   assert.equal(a.watched, "surv: 3 of 4 watch it");
   assert.equal(a.called, "cy: 3 predictions right");
-  assert.equal(a.chat, "di: 5 messages this month");
+  assert.equal(a.chat, "di: On the couch, this month");
   assert.equal(a.streak, "cy: 4 in a row · Survivor 51 Survival Pool");
   assert.deepEqual(accoladesOf({ people, follows: [], messages: new Map([["di", 2]]), games: [] }), [], "nothing worth naming yet");
 
@@ -152,7 +204,7 @@ test("couch accolades: only shared follows, only when they say something", () =>
   const eight = [...people, ...["ed", "fi", "gus", "hal"].map((n) => ({ userId: n, name: n }))];
   const tie = accoladesOf({ people: eight, follows: [...follows, { userId: "ann", showId: "trt", showName: "trt" }, { userId: "ann", showId: "chl", showName: "chl" }], messages: new Map([["di", 5], ["ann", 5], ["bo", 4]]), games: [] });
   const t = Object.fromEntries(tie.map((x) => [x.key, x]));
-  assert.deepEqual([t.chat.who, t.chat.line, t.chat.tied.map((p) => p.userId)], ["ann and di", "5 messages this month", ["ann", "di"]]);
+  assert.deepEqual([t.chat.who, t.chat.line, t.chat.tied.map((p) => p.userId)], ["ann and di", "On the couch, this month", ["ann", "di"]]);
   assert.deepEqual([t.shows.who, t.shows.line], ["ann and bo", "3 shows"], "nobody else watching is one person's to say");
   const small = accoladesOf({ people, follows: [], messages: new Map([["di", 5], ["ann", 5]]), games: [] });
   assert.equal(small.find((x) => x.key === "chat"), undefined, "two of a couch of four is half of it: no accolade");

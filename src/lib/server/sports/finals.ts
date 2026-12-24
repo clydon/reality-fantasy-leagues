@@ -30,6 +30,10 @@ const LOOK_BACK_MS = 30 * DAY;
 /** A kept final is read again this long after it was kept, for a correction (step 1.2; the cache keeps a final's answer a day,
  *  so not before). */
 const RECHECK_MS = 25 * 3_600_000;
+/** ...and before that, this long after a team game was seen over, when somebody plays on it (BACKLOG 746: ESPN gave a player his second block 20
+ *  minutes after the final, and a draft stood 3 points low till the next day). The first of the hourly job's runs past each: a call or two to
+ *  ESPN a game, from GitHub's machine. A field's or a card's is dozens, so it waits its day. */
+const SOON_MS = [30 * 60_000, 90 * 60_000];
 /** ...and once more when the next game of a season linking it starts within this, so a midweek correction (the NFL's) is in
  *  before that game's lineups lock. The daily job's reach: an hourly run (step 1.1) can shorten it. */
 const BEFORE_NEXT_MS = 30 * 3_600_000;
@@ -54,7 +58,8 @@ export interface EventRef {
  * every run after RETRY_MS asks again until it reads, which then counts as a correction. An event that isn't wholly in by then (a
  * counted series' statistics never filled in) is kept as far as it is. A kept final is read again RECHECK_MS after it was kept and
  * once more when the next game of a season linking it starts within BEFORE_NEXT_MS; an answer that differs is kept with a new
- * lines_at, so every league's table follows (score.ts's stamp reads lines_at). The provider not answering stops the run with what
+ * lines_at, so every league's table follows (score.ts's stamp reads lines_at), and nobody's told of it: a final's push goes once. One somebody
+ * plays on is read again sooner too, SOON_MS after it was seen over. The provider not answering stops the run with what
  * it saved (said in `errors`). `providers` and `now` are for checks.
  */
 /** A league row (`l`) whose game has a part of the game, in either place it's kept. */
@@ -175,11 +180,19 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
         AND EXISTS (SELECT 1 FROM season_events e WHERE e.provider = f.provider AND e.league = f.league AND e.event_id = f.event_id
                      AND ($2::uuid[] IS NULL OR e.season_id = ANY($2::uuid[])))
         AND ((f.read_error IS NOT NULL AND t.last + make_interval(secs => $4) <= t.now)
+          OR (COALESCE(f.shape->>'kind', 'team') = 'team'
+              AND EXISTS (SELECT 1 FROM unnest($8::int[]) soon WHERE t.last < f.final_at + make_interval(secs => soon) AND f.final_at + make_interval(secs => soon) <= t.now)
+              AND EXISTS (SELECT 1 FROM season_events e
+                            JOIN show_seasons ss ON ss.id = e.season_id
+                            JOIN shows sh ON sh.id = ss.show_id
+                            JOIN leagues l ON l.settings->>'showId' = sh.slug AND l.settings->>'wikiSeason' = ss.season_number::text AND l.deleted_at IS NULL
+                            JOIN league_memberships m ON m.league_id = l.id
+                           WHERE e.provider = f.provider AND e.league = f.league AND e.event_id = f.event_id))
           OR (t.last < f.lines_at + make_interval(secs => $5) AND f.lines_at + make_interval(secs => $5) <= t.now)
           OR (x.next IS NOT NULL AND t.last < x.next - make_interval(secs => $6) AND x.next - make_interval(secs => $6) <= t.now))
       ORDER BY t.last
       LIMIT $7`,
-    [now - LOOK_BACK_MS, opts.seasons ?? null, now, RETRY_MS / 1000, RECHECK_MS / 1000, BEFORE_NEXT_MS / 1000, MAX_A_RUN - asked]
+    [now - LOOK_BACK_MS, opts.seasons ?? null, now, RETRY_MS / 1000, RECHECK_MS / 1000, BEFORE_NEXT_MS / 1000, MAX_A_RUN - asked, SOON_MS.map((ms) => ms / 1000)]
   );
   for (const r of due) {
     const p = providers.find((x) => x.id === r.provider);
@@ -202,7 +215,8 @@ export async function saveFinals(opts: { providers?: SportsProvider[]; only?: Ev
     // The same answer (JSON's round trip: as the row holds it), or none to read: only when it was read again.
     const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null));
     if (!kept || isDeepStrictEqual(plain({ lines: kept.lines ?? {}, people: kept.people ?? {}, shape }), plain({ lines: r.lines, people: r.people, shape: r.shape }))) {
-      await db.query(`UPDATE sports_events SET checked_at = to_timestamp($4 / 1000.0), updated_at = now() WHERE ${where}`, [r.provider, r.league, r.event_id, now]);
+      // (Not updated_at: nothing of it moved, and every table that reads it would be read again.)
+      await db.query(`UPDATE sports_events SET checked_at = to_timestamp($4 / 1000.0) WHERE ${where}`, [r.provider, r.league, r.event_id, now]);
       // The same final, kept without the plays a part reads (kept before lane 6 part 41, or the plays' read failing when it was
       // kept): kept now, so its part settles (release 1.1's checks: such a final's "1st half" stayed unsettled past its read again).
       if (kept && !kept.kind) await keepPlays(db, p, r.league, r.event_id, true);

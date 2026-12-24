@@ -99,6 +99,9 @@ export async function undoDesk(user: SessionUser, changeId: string): Promise<{ t
     case "seasonSchedule":
       await restoreSeasonSchedule(user, u);
       break;
+    case "libraryImport":
+      await (await import("./library/import")).takeBack(String(u.id));
+      break;
     case "report":
       await restoreReport(u);
       break;

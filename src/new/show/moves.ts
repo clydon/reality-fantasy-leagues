@@ -6,6 +6,7 @@ import { airTime, lockTime } from "../clock";
 import { startWords } from "./draft-words";
 import type { CastFace, GameView, Move } from "../data";
 import { paths } from "../routes";
+import { asDoing } from "@/lib/game/due-words.js";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { ownName } from "../games";
 import { surname } from "@/lib/sports/matchup-game";
@@ -92,12 +93,13 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
       // The top scorer's twist: only its chooser has it, so the line says why it's theirs.
       return { key, title: m.episode != null ? `Choose ${epAt(m.episode)}'s twist` : m.text, line: `${[m.detail, when ? `by ${when}` : null].filter(Boolean).join(" · ")}${which}`, action: "Choose", href: paths.gamePage(seasonId, m.leagueId) };
     case "calls":
+      if (m.late) return { key, title: m.text, line: `Weekly Calls · before you start watching${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
-      // "Answer 1 more (3 of 4 answered)": the title, and how many in the line.
+      // "Answer 1 more (3 of 4 answered)": the title, and how many in the line. One question by what you do ("Pick who wins": due-words.js).
       const [, title, more] = /^(.*?)\s*\((.*)\)$/.exec(m.text) ?? [null, m.text, null];
       // At your own pace nothing but starting the episode locks it: its deadline is null (answers.ts, round e3o), never "at airtime".
-      return { key, title, line: `${more ? `${more} · ` : ""}${when ? `locks ${when}` : paced ? "until you start watching" : "locks at airtime"}${which}`, action: "Fill it in", sheet: { leagueId: m.leagueId, game: m.leagueName }, leagueId: m.leagueId };
+      return { key, title: asDoing(title), line: `${more ? `${more} · ` : ""}${when ? `locks ${when}` : paced || m.late ? "until you start watching" : "locks at airtime"}${which}`, action: "Fill it in", sheet: { leagueId: m.leagueId, game: m.leagueName }, leagueId: m.leagueId };
     }
     default:
       return { key, title: m.text, line: m.leagueName, action: "Open", tab: "lineup" };

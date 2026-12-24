@@ -661,7 +661,7 @@ function YourCouch({ reduce }: { reduce: boolean }) {
             [
               ["gold", "Survivor 49", "Maya won"],
               ["", "Traitors 4", "You won"],
-              ["", "Survivor 52", "Run it back"],
+              ["", "Survivor 52", "Play it again"],
             ] as const
           ).map(([g, n, s]) => (
             <div key={n} className={`lp-tro ${g}`}>

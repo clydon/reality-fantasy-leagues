@@ -262,7 +262,7 @@ const PosterLink = ({ s, on, dim }: { s: ChatShow; on: boolean; dim: boolean }) 
 
 const Poster = ({ s, w, h, dim }: { s: ChatShow; w: number; h: number; dim?: boolean }) => (
   <span className={`relative block flex-none overflow-hidden rounded-[3px] ${dim ? "opacity-55" : ""}`} style={{ width: w, height: h }}>
-    <ShowArt seasonId={`chat-${s.seasonId}`} artUrl={s.artUrl} name={s.name} bare={!!s.artUrl} className="size-full !p-0.5 !text-[8px]" />
+    <ShowArt seasonId={`chat-${s.seasonId}`} artUrl={s.artUrl} name={s.name.split(/\s+/).map((x) => x[0]).join("").slice(0, 3).toUpperCase()} bare={!!s.artUrl} className="size-full !p-0.5 !text-body-small" />
   </span>
 );
 

@@ -9,7 +9,7 @@ import { useAfter, useServerUndo } from "../backstage/settings";
 import type { ShowData } from "../screens/show-space";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { Choice } from "./choice";
+import { Choice, Choices } from "./choice";
 
 // Settings Round 3b (A17, BACKLOG 230; docs/design-round/settings-r3b-spec.md, "When the show's rules change mid-season"; PFD R4
 // and R5): a game's say when the show gains a moment mid-season, on Manage this game (from the start, from the next episode, or the
@@ -54,7 +54,7 @@ export function NewMoments({ seasonId, couchId, g, ep, names }: { seasonId: stri
   };
   return (
     <div data-settings="moments" className="flex flex-col gap-2 pb-2">
-      <p className="text-detail leading-snug text-muted-foreground">When the show gets a moment its rules didn&apos;t have. A fix to a moment it had always counts as the results say.</p>
+      <Choices label="When the show adds a twist">
       {(["start", "next", "vote"] as const).map((k) => (
         <Choice
           key={k}
@@ -67,9 +67,10 @@ export function NewMoments({ seasonId, couchId, g, ep, names }: { seasonId: stri
           onPick={() => void set(k)}
         />
       ))}
+      </Choices>
       {/* The check's fix: Recommended says why (the show's first season here, or a format it knows). */}
-      <p data-moments-why className="text-detail leading-snug text-muted-foreground">
-        Recommended {m.rec === "start" ? "from the start: this show's rules are still settling (its first season here, or its seasons differ)" : "from the next episode: the app knows this show's format season to season"}.
+      <p data-moments-why className="type-small text-muted-foreground">
+        {m.rec === "start" ? "Recommended from the start: it’s this show’s first season here, so its rules are still a guess." : "Recommended from the next episode: this show’s rules hold from season to season."}
       </p>
       {m.added.length > 0 && (
         <div data-moments-added className="mt-2">
@@ -100,8 +101,10 @@ export function NewMoments({ seasonId, couchId, g, ep, names }: { seasonId: stri
                 {open && (
                   <div data-moment-call className="mt-2 flex flex-col gap-1.5">
                     <p className="text-detail font-semibold">{a.tally?.tie ? "The vote tied. Your call:" : "Your call, if the couch wants it different:"}</p>
+                    <Choices>
                     <Choice data="moment-start" dataset={{ "data-moment-decide": "start" }} title="Count it from the start" line={`Scores it in the ${ep}s already played too.`} chosen={false} onPick={() => !busy && void decide(a.id, "start", a.name, a.from)} />
                     <Choice data="moment-next" dataset={{ "data-moment-decide": "next" }} title={`Keep it from ${at(a.from)}`} line="Nothing already played changes." chosen={false} onPick={() => !busy && void decide(a.id, "next", a.name, a.from)} />
+                    </Choices>
                   </div>
                 )}
               </div>
@@ -114,9 +117,9 @@ export function NewMoments({ seasonId, couchId, g, ep, names }: { seasonId: stri
 }
 
 const RULES = {
-  start: { title: "Count it from the start", line: () => "Every episode is scored again with it. Suits a new show, whose first rules are a guess.", said: "count from the start", value: "From the start" },
-  next: { title: "From the next episode", line: (ep: string) => `${ep}s already played keep their points. Suits a format you know.`, said: "count from the next episode", value: "From the next episode" },
-  vote: { title: "Let the players vote", line: () => "From the next episode for now; the players vote until it airs, and the Commissioner breaks a tie.", said: "go to the players' vote", value: "The players vote" },
+  start: { title: "Count it from the start", line: () => "Every episode is scored again with it", said: "count from the start", value: "Count from the start" },
+  next: { title: "Count it from the next episode", line: (ep: string) => `${ep}s already played keep their points`, said: "count from the next episode", value: "Count from the next" },
+  vote: { title: "Let the players vote", line: () => "They have till the next episode airs. You break a tie", said: "go to the players' vote", value: "You all vote" },
 } as const;
 
 /** The line's value on How it plays. */
@@ -192,8 +195,10 @@ export function MomentVoteSheet({ seasonId, couchId, v, ep, names, onClose }: { 
     <Sheet open onOpenChange={(o) => !o && onClose()} title={`“${v.name}” is new`} subtitle={`${pts(v.points)} in ${v.gameName} · the show added it this season`}>
       <div data-moment-vote={v.id} className="flex flex-col gap-2 pb-2">
         <p className="type-body ">Should it count in the {ep}s already played, or only from {at(v.from)} on?</p>
+        <Choices>
         <Choice data="vote-start" title="From the start" line={startLine} chosen={v.mine === "start"} onPick={() => !busy && void vote("start")} />
         <Choice data="vote-next" title={`From ${at(v.from)}`} line={`Nothing already played changes. It counts from ${at(v.from)} on.`} chosen={v.mine === "next"} onPick={() => !busy && void vote("next")} />
+        </Choices>
         <p className="text-detail leading-snug text-muted-foreground" data-vote-standing>
           For now it counts from {at(v.from)}. {v.voted} of {v.of} voted{v.closes ? `; the vote closes ${airTime(Date.parse(v.closes))}` : ""}. More than half decides it; nobody voting keeps {at(v.from)}.
         </p>

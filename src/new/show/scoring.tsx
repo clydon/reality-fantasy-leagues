@@ -6,7 +6,7 @@ import { ChevronRight, Plus, RotateCw, Trophy, X } from "lucide-react";
 import { scoring, useScoring, type ScoringMoment, type ScoringPage } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow } from "../screens/show-space";
+import { isTabOf, useShow } from "./use-show";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";
@@ -108,7 +108,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
   return (
     <>
       {show.header ? (
-        <ShowBar show={{ seasonId, name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }} back={back} title="Scoring" />
+        <ShowBar show={{ seasonId, name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }} back={back} title="Scoring" />
       ) : (
         <div className="h-24 animate-pulse bg-card" aria-busy />
       )}

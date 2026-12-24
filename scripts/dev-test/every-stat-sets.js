@@ -74,8 +74,8 @@ const DOORS = [
   { name: "o-week", at: (base) => `${base}/tonight`, steps: [...board, "[data-stat-week]"] },
   { name: "o-board", at: (base) => `${base}/tonight`, steps: [...board, "[data-board] >> nth=1 >> [data-board-person] >> nth=1"] },
   { name: "o-all", at: (base) => `${base}/tonight`, steps: [...board, "[data-all-stats]"] },
-  { name: "o-numbers", at: () => "/home?page=numbers", steps: [near("[data-numbers-row]")] },
-  { name: "o-number", at: () => "/home?page=numbers", steps: [near("[data-numbers-row]"), '[data-numbers-row="votes:stayed"]', wait(1500)] },
+  { name: "o-numbers", at: () => "/home?page=numbers", steps: [near("[data-numbers-tile]")] },
+  { name: "o-number", at: () => "/home?page=numbers", steps: [near("[data-numbers-tile]"), "[data-numbers-tile]", wait(1500)] },
   { name: "o-sheet", at: (base) => `${base}/tonight`, steps: [near("[data-a2-stats]"), "[data-roster-face], [data-a2-best] button"] },
   { name: "o-person", at: (base) => `${base}/tonight`, steps: [near("[data-a2-stats]"), "[data-roster-face], [data-a2-best] button", "[data-whole-person]", wait(1200)] },
 ];

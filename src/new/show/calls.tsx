@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { called as first } from "@/lib/game/cast-name.js";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, CircleQuestionMark, X } from "lucide-react";
@@ -10,6 +11,7 @@ import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { RunBar, runClosed, runSaved } from "./moves-run-store";
 import { toast } from "../ui/toast";
 import { Face, IconBox } from "./parts";
 
@@ -41,7 +43,11 @@ export function openCall(target: CallTarget) {
 const close = () => {
   store = { ...store, target: null };
   emit();
+  // A run's step closed (moves-run-store.tsx): saved, the next one; else the run ends.
+  runClosed("calls");
 };
+/** Down without a save (a run's Skip). */
+export const closeCalls = close;
 
 /** The sheet's host, in the signed-in layout. */
 export function CallSheets() {
@@ -94,7 +100,7 @@ function CallSheet({ target, onOpenChange }: { target: CallTarget | null; onOpen
         ? `${target.label} · how the calls went`
         : target.label;
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={`Call it · Episode ${target?.episode ?? ""}`} subtitle={subtitle}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={`Call it · Episode ${target?.episode ?? ""}`} subtitle={subtitle} bar={<RunBar sheet="calls" />}>
       {c.isPending && open ? (
         <div aria-busy className="h-[260px] animate-pulse rounded-[4px] bg-secondary" />
       ) : !d || !target ? (
@@ -139,8 +145,10 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
     setSaving(true);
     try {
       after(await callsApi.call(target.seasonId, target.couchId, d.episode, Object.fromEntries(changed.map((q) => [q.key, picked[q.key] ?? null]))), target.couchId);
+      // In a run the run says "Saved" and what's next, and opens it.
+      const ran = runSaved();
       onDone();
-      toast(`Called it · change until ${until}`);
+      if (!ran) toast(`Called it · change until ${until}`);
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
@@ -158,7 +166,7 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
           {q.what && <b className="mt-0.5 block text-[17px] leading-snug">{q.what}</b>}
           <div className="mt-2.5">
             {q.kind === "cast" ? (
-              <FaceGrid options={q.options} chosen={picked[q.key] ?? null} onTap={(k) => setPicked((x) => ({ ...x, [q.key]: x[q.key] === k ? "" : k }))} />
+              <FaceGrid seasonId={target?.seasonId ?? null} options={q.options} chosen={picked[q.key] ?? null} onTap={(k) => setPicked((x) => ({ ...x, [q.key]: x[q.key] === k ? "" : k }))} />
             ) : (
               <div className="flex gap-2">
                 {q.options.map((o) => (
@@ -192,32 +200,34 @@ function OpenCalls({ target, d, onDone }: { target: CallTarget; d: EpisodeCalls;
 }
 
 /** Who goes home?'s faces: a tap calls them (again: takes it back). */
-function FaceGrid({ options, chosen, onTap }: { options: CallOption[]; chosen: string | null; onTap?: (key: string) => void }) {
+function FaceGrid({ seasonId, options, chosen, onTap }: { seasonId: string | null; options: CallOption[]; chosen: string | null; onTap?: (key: string) => void }) {
   return (
     <div className="grid grid-cols-4 gap-2" role="group">
       {options.map((o) => {
         const on = chosen === o.key;
         return (
-          <button
-            key={o.key}
-            type="button"
-            aria-pressed={on}
-            disabled={!onTap}
-            data-call-option={o.key}
-            data-call-name={o.label}
-            onClick={() => onTap?.(o.key)}
-            className={`nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
-          >
-            <Face src={o.photo} name={o.label} className="aspect-square w-full rounded-[3px] text-[24px]" />
-            {on && (
-              <span className="absolute right-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
-                <Check className="size-3" strokeWidth={3} aria-hidden />
-              </span>
-            )}
-            <b className="type-caption mt-1 block text-body-small">
-              <FitName px={14}>{first(o.label)}</FitName>
-            </b>
-          </button>
+          <div key={o.key} className="relative min-w-0">
+            <button
+              type="button"
+              aria-pressed={on}
+              disabled={!onTap}
+              data-call-option={o.key}
+              data-call-name={o.label}
+              onClick={() => onTap?.(o.key)}
+              className={`w-full nd-press relative rounded-[3px] text-left disabled:opacity-100 ${on ? "outline-2 outline-offset-1 outline-foreground" : ""}`}
+            >
+              <Face src={o.photo} name={o.label} className="aspect-square w-full rounded-[3px] text-[24px]" />
+              {on && (
+                <span className="absolute left-1 top-1 grid size-5 place-items-center rounded-full bg-foreground text-background">
+                  <Check className="size-3" strokeWidth={3} aria-hidden />
+                </span>
+              )}
+              <b className="type-caption mt-1 block text-body-small">
+                <FitName px={14}>{first(o.label)}</FitName>
+              </b>
+            </button>
+            <Peek seasonId={seasonId} who={{ name: o.label, photo: o.photo }} called={first(o.label)} choose={onTap && { label: on ? "Your call" : `Call ${first(o.label)}`, off: on, onChoose: () => onTap(o.key) }} />
+          </div>
         );
       })}
     </div>
@@ -457,6 +467,7 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
         {picked && (
           <div data-call-picker={picked.key}>
             <FaceGrid
+              seasonId={target.seasonId}
               options={picked.options}
               chosen={valueOf(picked)}
               onTap={(k) => {

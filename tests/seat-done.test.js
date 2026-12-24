@@ -199,6 +199,22 @@ test("a game that ended before its season asks nobody for the next episode, once
   night(cut, 3, ["ann"]);
   assert.equal(S.gameOver(cut), true);
   assert.deepEqual(asked(cut, "ann", 3).filter((k) => k !== "results"), []);
-  // Behind: nothing says it ended until they've seen it.
+  // Behind: nothing says it ended until they've seen it. With no lineup standing they're asked for one, ended or not.
+  for (const e of cut.episodes) delete e.lineups;
   assert.ok(asked(cut, "ann", 2).includes("lineup"));
+});
+
+test("behind, a lineup short because somebody went home isn't said: that they went home is the news", () => {
+  const s = league({ preset: "weekly-lineup" });
+  night(s, 1, ["ann"]);
+  S.setActiveRosterLineup(s, ep(s, 2).id, "ann", [s.castaways[0].id, s.castaways[1].id]);
+  night(s, 2, ["bo"]);
+  S.ensureEpisodeNumber(s, 3, false);
+  // Up to date: the places still empty are counted.
+  assert.match(actionItems(s, "ann", 2).find((i) => i.kind === "lineup")?.text ?? "", /empty slot/);
+  // An episode behind, with a lineup that carries over: nothing.
+  assert.equal(asked(s, "ann", 1).includes("lineup"), false);
+  // None ever set: asked for one, with no count.
+  for (const e of s.episodes) delete e.lineups;
+  assert.equal(actionItems(s, "ann", 1).find((i) => i.kind === "lineup")?.text, "Set your episode 3 lineup");
 });

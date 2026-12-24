@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { SeasonFace } from "../face/season-face";
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftRight, ArrowLeft, ArrowRight, Bot, Check, ChevronRight, EyeOff, Mail, Plus, Star } from "lucide-react";
-import { useGameSettingsPage } from "../backstage/game-settings";
+import { useGameSettingsPage } from "../backstage/game-settings-page";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
@@ -20,7 +21,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { StatTable } from "../stats/stat-table";
 import type { ShowData } from "../screens/show-space";
-import { episodesOf } from "../screens/show-space";
+import { episodesOf } from "./use-show";
 import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
@@ -806,6 +807,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
   // A missed week (round e3m): said once you've seen its episode, what ran and that nothing came in; the open move follows it. A
   // swap window you let pass is said the same way until the next one opens (the user, 2026-12-10: a full team, alerted it could swap).
   const swapWord = (n: number) => (n === 1 ? "add/drop" : `${n} add/drops`);
+  const upTo = (n: number) => (n === 1 ? "one add/drop" : `up to ${n} add/drops`);
   const nextWin = wk.nextWindow ? `next window after ${ep(wk.nextWindow)}` : "no more windows on the schedule";
   const missedWin = wk.missedWindow && !wk.window ? `${ep(wk.missedWindow.episode)}'s add/drop window closed: you didn't use your ${swapWord(wk.missedWindow.swaps)} · ${nextWin}` : null;
   const missedLines = (
@@ -829,7 +831,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
             </b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
               {behind
-                ? `Optional: up to ${swapWord(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
+                ? `Optional: ${upTo(wk.window.swaps)} · ${wk.revealFirst! > behind ? `catch up to ${ep(wk.revealFirst!)}` : `watch ${ep(wk.revealFirst!)}`} first: who's free depends on it`
                 : `You may swap ${wk.window.left ?? wk.window.swaps} ${(wk.window.left ?? wk.window.swaps) === 1 ? "player" : "players"} for anyone free · optional`}
             </small>
             {behind ? (
@@ -861,7 +863,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
           Waivers run <b className="font-bold text-foreground">{when(wk.closes)}</b> · {wk.revealFirst > next ? `catch up to ${ep(wk.revealFirst)}` : `watch ${ep(wk.revealFirst)}`} first: who went home decides who&apos;s free
-          {wk.window ? ` · an add/drop window too: up to ${swapWord(wk.window.swaps)}` : ""}
+          {wk.window ? ` · an add/drop window too: ${upTo(wk.window.swaps)}` : ""}
         </small>
         <button type="button" data-waiver-reveal={next} onClick={() => reveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-body font-extrabold">
           Seen {ep(next)}
@@ -1022,6 +1024,7 @@ export function ClaimSheet({ show, wg, wk, open, onClose }: { show: ShowData; wg
   const dropId = wk.replace[0] ?? null;
   const out = dropId ? wk.team.find((f) => f.id === dropId) ?? null : null;
   const saved = wk.spots.find((x) => x.dropId === dropId)?.addIds ?? [];
+  const [looking, setLooking] = useState<string | null>(null);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
@@ -1076,15 +1079,25 @@ export function ClaimSheet({ show, wg, wk, open, onClose }: { show: ShowData; wg
               return x.includes(id) ? x.filter((y) => y !== id) : wk.shared ? [id] : [...x, id].slice(0, 3);
             }),
           }}
-          onOpen={() => {}}
+          onOpen={(_, name) => setLooking(name)}
           latest={show.latestAired}
         />
+        <LookUp seasonId={show.header?.seasonId ?? ""} name={looking} game={wg.leagueId} onClose={() => setLooking(null)} />
         <button type="button" data-claim-save disabled={!now.length || busy || (chosen === null && saved.length > 0)} onClick={save} className="nd-press mt-4 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron px-3 text-body font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
           {busy ? "Saving…" : now.length ? `Bring in ${now.map(name).join(", then ")}` : "Choose who comes in"}
         </button>
       </div>
     </Sheet>
   );
+}
+
+/** Somebody in a list you pick from by their numbers: their card, from their name (the ring beside it picks). */
+function LookUp({ seasonId, name, game, onClose }: { seasonId: string; name: string | null; game?: string; onClose: () => void }) {
+  // Kept while it slides away.
+  const [last, setLast] = useState(name);
+  if (name && name !== last) setLast(name);
+  const from = useMemo(() => (game ? { game } : undefined), [game]);
+  return <SeasonFace seasonId={seasonId} who={last ? { name: last } : null} from={from} open={!!name} onOpenChange={(o) => !o && onClose()} />;
 }
 
 /** The run's moves (a sheet from the block): the week in picking order, then free agency since. */
@@ -1309,11 +1322,13 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
   // It can't start without a second player (draft-soon's needs): said where its button is, with the way in (round e2r, R5).
   const settings = useGameSettingsPage();
   const needsPlayer = d.runs && d.startNeeds === "players";
+  // Started before anybody was announced (docs/design-round/coming-season.md): there's nobody to draft, whoever runs it.
+  const nobody = !d.cast.length;
   return (
     <div data-draft-tab="waiting">
       <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
-        <b className="block text-[19px]">{d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
-        <p className="mt-1 text-detail text-muted-foreground">{needsPlayer ? "It needs a second player: someone on the couch joins it, or add a bot." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
+        <b className="block text-[19px]">{nobody ? `Waiting for the ${show.words.people.toLowerCase()}` : d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
+        <p className="mt-1 text-detail text-muted-foreground">{nobody ? "You draft once the show says who's in it. They join this game the same day." : needsPlayer ? "It needs a second player: someone on the couch joins it, or add a bot." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
         <div className="mt-3 flex gap-2">
           {d.seats.map((x) => (
             <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />
@@ -1325,7 +1340,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
             Add a bot
           </button>
         )}
-        {d.runs && (
+        {d.runs && !nobody && (
           <NavLink href={href} data-draft-start className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold ${d.startDue ? "bg-chyron text-chyron-foreground" : "bg-secondary"}`}>
             {d.startDue ? "Start the draft" : "Set up the draft"}
           </NavLink>
@@ -1481,6 +1496,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
   const seen = show.seenThrough ?? 0;
   const span: [number, number] | null = prev && prev.from ? [prev.from, Math.min(prev.to ?? seen, seen)] : seen >= 1 ? [1, seen] : null;
   const [tSpan, setTSpan] = useState<[number, number] | null | undefined>(undefined);
+  const [looking, setLooking] = useState<string | null>(null);
   if (d.phase === "waiting") return <DraftWaiting show={show} d={d} />;
   return (
     <div data-draft-tab="blind">
@@ -1551,9 +1567,10 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
               verb: "Add",
               onToggle: toggle,
             }}
-            onOpen={() => {}}
+            onOpen={(_, name) => setLooking(name)}
             latest={show.latestAired}
           />
+          <LookUp seasonId={show.header?.seasonId ?? ""} name={looking} onClose={() => setLooking(null)} />
         </>
       ) : (
       <>

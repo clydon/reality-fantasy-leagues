@@ -128,7 +128,7 @@ const show = (seasonId, o = {}) => ({ seasonId, show: { name: `Show ${seasonId}`
 
 test("the last episode you revealed on a show you play, one on now first", () => {
   const r = replayOf({ shows: [show("old", { status: "completed", latestAired: 13, seenThrough: 13 }), show("now", { seenThrough: 4 })] });
-  assert.deepEqual(r, { seasonId: "now", n: 4, name: "Show now", season: 1 });
+  assert.deepEqual(r, { seasonId: "now", n: 4, name: "Show now", season: "Season 1" });
 });
 
 test("nothing revealed, or no game on any show: nothing to replay", () => {
@@ -154,9 +154,10 @@ test("one you have is passed over", () => {
 
 test("on Channels: the same steps, in its words and on its parts; today's Home keeps its own", () => {
   const s = byId(tourSteps(at({ flip: false, channels: true })));
-  assert.deepEqual(ids(tourSteps(at({ flip: false, channels: true }))), ids(tourSteps(at({ flip: false }))));
+  assert.deepEqual(ids(tourSteps(at({ flip: false, channels: true }))), ids(tourSteps(at({ flip: false }))).filter((x) => x !== "more"), "no list of the other pages there");
+  assert.deepEqual(s.guide.targets, ["[data-guide]"]);
   assert.match(s.moves.line, /yellow bar/);
-  assert.match(s.shows.line, /Slide the posters/);
+  assert.match(s.shows.line, /^Tap a poster/);
   assert.deepEqual([s.home.targets, s.home.union], [["[data-says]", "[data-act]"], true]);
   assert.match(byId(tourSteps(at({}))).moves.line, /white plate/);
 });

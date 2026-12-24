@@ -2,12 +2,12 @@
 
 import { startTransition, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronRight, Ellipsis, Search, Users } from "lucide-react";
-import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, type GameView, type PastSeason, type SeasonStats } from "../data";
+import { ChevronDown, ChevronRight, Search, Users } from "lucide-react";
+import { useRoster, useSeasonStats, useFill, type CastStat, type GameView, type SeasonStats } from "../data";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { openWhere, type ShowData } from "../screens/show-space";
+import { openWhere, type ShowData } from "./use-show";
 import { openSports } from "../sports/sheets";
 import { TwoWay } from "../stats/stats-table";
 import { PlayerRow } from "../stats/pick-list";
@@ -15,7 +15,7 @@ import { useBrowseNumbers, type PickCandidate } from "../stats/sport-pick";
 import type { TableRow } from "@/lib/stats/table";
 import { EmptyState } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
-import { SheetCaption, plate, type Athlete } from "./cast-sheet";
+import { openFace } from "../face/open";
 import { useGameDrill } from "./game-sheets";
 import { GameTable, POSITION_ORDER, slotWord } from "./game-week";
 import { CastComing, EpisodesComing } from "./getting-ready";
@@ -23,11 +23,11 @@ import { Face } from "./parts";
 import { RecapsCard } from "./recaps";
 import { ScoringLink } from "./scoring";
 import { finishWord, goneHome } from "./finish";
-import { statValue } from "./stats";
 import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
 import { keepView, readView, sideKey, useSeat, type CastView } from "./every/pieces";
 import { useOpenReveal } from "./reveal";
+import { Crowd, isCrowd } from "./crowd";
 import { markWords } from "./tonight/words";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
@@ -37,13 +37,12 @@ import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 //   - the face wall: who's still in, by the groups people are on now (a show whose faction is a secret role groups Still in), then
 //     who's out, newest first. Names only: no numbers, no team tags.
 //   - Stats: who leads what, and every stat the rulebook records by the show's parts (every/home.tsx; docs/PLAN-every-stat.md), each with
-//     its own page under the tab, as each person has.
-//   - A tap on a face opens that person's page; before anything's counted, the castaway's sheet (cast-sheet.tsx: who they are).
+//     its own page under the tab.
+//   - A tap on a face opens that person's card (src/new/face).
 // A sport (the short check at hundreds of athletes): no wall: search and positions first, then rows by team with each one's line
 // so far from the box scores, 40 at a time; the athlete's sheet draws their games. Every number is counted on the server up to
 // where you are (GET /api/seasons/[id]/stats, /every-stat); `?view=stats` opens that side, an older link's `?rank=<stat>` that stat's page.
 
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** The games a person can be counted by on this tab: ones that count people week by week (a lineup, best ball), with results. */
 function lensGames(show: ShowData): GameView[] {
@@ -57,6 +56,13 @@ export function Cast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   if (show.header?.show.kind === "sport") return <SportCast seasonId={seasonId} show={show} />;
   return <ShowCast seasonId={seasonId} show={show} />;
 }
+
+/** The chosen plate of a switch that isn't a move (Counted by, Who has them in): raised and outlined in bone, never a fill, so it
+ *  never outshines the face or what's due (the check, 2026-11-16). */
+const plate = (on: boolean) =>
+  `h-11 flex-none whitespace-nowrap rounded-[3px] px-3.5 text-body-small font-bold outline-1 -outline-offset-1 ${on ? "bg-secondary text-foreground outline-foreground" : "text-muted-foreground outline-edge"}`;
+
+type Athlete = { name: string; role: string | null; photoUrl: string | null; team: string; line: string | null };
 
 // ---------- a competition show ----------
 
@@ -99,7 +105,6 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   }, [params, seasonId]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the link opens
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
-  // Before anything's counted a face opens who they are (the castaway's sheet); after, their whole season.
   const drill = useGameDrill(show);
   // A chip shows whoever counts as its value: Nonbinary under Man and Woman too (the user, 2026-11-16).
   const filtered = (people: CastStat[]) => {
@@ -140,7 +145,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
         <section data-explorer data-no-stats className="mx-4 mt-4 pb-4">
           <PropertyChips d={all} chosen={only} onChoose={setOnly} />
           {/* Who's in it opens who they are, before any numbers (docs/PLAN-cast-properties.md: a draft before the premiere). */}
-          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => drill.open({ kind: "cast", name: c.name, lens: null })} />
+          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => openFace(seasonId, c.name)} />
           <p className="mt-5 text-detail leading-snug text-muted-foreground">
             {all.seenThrough === 0
               ? `Their numbers fill in as you watch, up to the ${w.episode.toLowerCase()} you're on, never past it.`
@@ -178,7 +183,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
           <div className="mt-4">
             <PropertyChips d={all} chosen={only} onChoose={setOnly} />
           </div>
-          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
+          <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => openFace(seasonId, c.name)} />
         </section>
       ) : every.ctx ? (
         <StatsHome ctx={every.ctx} />
@@ -401,6 +406,9 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
               <b className="type-caption text-[19px] leading-none">{name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>
+            {isCrowd(list) ? (
+              <Crowd people={list} first={60} onOpen={bare ? undefined : onTap} line={(c) => [mainValue(c.props, d.properties) ?? c.position ?? null, goneHome(c) ? `Ep ${c.out}` : finishWord(c)].filter(Boolean).join(" · ") || null} label={`All ${list.length}`} />
+            ) : (
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">
               {list.map((c) => {
                 const out = goneHome(c);
@@ -432,167 +440,9 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
                 );
               })}
             </div>
+            )}
           </div>
         ))}
-    </div>
-  );
-}
-
-/** "+2", "−1", "0": a moment's points as the standings write them. */
-const pts = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
-
-/** A castaway's season so far, newest first (the person sheet's story; a game's page shows it with that game's points under "In
- *  this game", U1 step 2b). `points={false}`: the show's facts only (the cast tab, step 5). */
-export function StoryBody({ d, c, names, onFlag, onEpisode, group = true, photo = true, points = true, lit = null, marks = null }: { d: SeasonStats; c: CastStat; names?: Map<string, string>; onFlag?: ((episode: number, who: string) => void) | null; onEpisode?: (episode: number) => void; group?: boolean; photo?: boolean; points?: boolean; lit?: number | null; marks?: Map<string, string> | null }) {
-  names ??= new Map(d.stats.map((s) => [s.key, s.name]));
-  return (
-    <div className={`flex gap-3 pb-2 ${photo ? "mt-3" : ""}`} data-story={c.first}>
-      {photo && <Face src={c.photo} name={c.first} out={goneHome(c)} className="h-[90px] w-[72px] flex-none rounded-[3px]" />}
-      <div className="min-w-0 flex-1">
-        {group && c.group && (
-          <p className="text-sm text-muted-foreground">
-            {cap(d.groupWord)}: <b className="text-foreground">{c.group}</b>
-            {c.start && c.start !== c.group ? ` · started on ${c.start}` : ""}
-          </p>
-        )}
-        {group && d.roles && (
-          <p className="text-sm text-muted-foreground" data-role>
-            {c.role ? (
-              <>
-                <b className="text-foreground">{c.role}</b> · revealed when they left
-              </>
-            ) : (
-              "Their role stays secret until they leave"
-            )}
-          </p>
-        )}
-        {/* Before anything's counted (a draft before the premiere): say so, not an empty list. */}
-        {d.through === 0 && <p className="text-detail text-muted-foreground" data-story-empty>Nothing yet. Their story fills in as you watch.</p>}
-        {Array.from({ length: d.through }, (_, k) => d.through - k).map((e) => {
-          // Newest first (the research sheet's order): what was recorded, each with what it scored when points are shown.
-          const ev = c.events.filter(([ep]) => ep === e).map(([, k, p, units]) => ({ key: k, name: names.get(k) ?? k, points: p, units: d.stats.find((s) => s.key === k)?.unit === "" ? units : 1 }));
-          const gone = c.out !== null && e > c.out;
-          const left = c.out === e;
-          const unsure = d.unsure?.[e]?.[c.name];
-          const total = gone || !points ? null : c.perEp[e - 1];
-          // A property's change that episode (chunk 6): "Bosun from here (was Deckhand)".
-          const moved = (c.changes ?? []).filter(([ep]) => ep === e);
-          const held = (c.held ?? []).filter(([ep]) => ep === e);
-          const quiet = !gone && !ev.length && !left && !moved.length && !held.length;
-          if (!points && gone) return null;
-          return (
-            <section key={e} data-story-ep={e} className={`scroll-mt-2 border-t border-border py-2 first:border-t-0 ${gone ? "opacity-55" : ""} ${lit === e ? "nd-lit" : ""}`}>
-              <header className="flex min-h-9 items-center gap-2">
-                {onEpisode ? (
-                  // The night itself: who else left, what happened, how it went (the drill pass, 2026-11-17).
-                  <button type="button" data-story-door={e} onClick={() => onEpisode(e)} className="nd-press -my-1 inline-flex min-h-11 items-center gap-0.5 py-1">
-                    <b className="type-label text-muted-foreground">Episode {e}</b>
-                    <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
-                  </button>
-                ) : (
-                  <b className="type-label text-muted-foreground">Episode {e}</b>
-                )}
-                {unsure && (
-                  <i data-unsure={unsure} className="whitespace-nowrap rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold not-italic text-muted-foreground">
-                    {unsure === "disputed" ? "Disputed" : "1 source"}
-                  </i>
-                )}
-                <span className="flex-1" />
-                {total != null && <b className={`type-num text-num leading-none ${total > 0 ? "" : "text-muted-foreground"}`}>{pts(total)}</b>}
-                {onFlag && !gone && (ev.length > 0 || left) && (
-                  <button type="button" data-story-flag={e} aria-label={`Something wrong in Episode ${e}`} onClick={() => onFlag(e, c.name)} className="-mr-2 grid size-11 flex-none place-items-center text-muted-foreground">
-                    <Ellipsis className="size-5" aria-hidden />
-                  </button>
-                )}
-              </header>
-              {ev.map((x, i) => (
-                <div key={`${x.key}-${i}`} data-story-moment={x.key} className={`flex min-h-8 items-center gap-3 text-body-small leading-snug ${x.points || !points ? "" : "text-muted-foreground"}`}>
-                  <span className="min-w-0 flex-1">
-                    {/* The scored sheet: each moment led by its class's mark, so a chart column's colours are found in the story it opens. */}
-                    {marks?.get(x.key) && <i className="mr-2 inline-block h-3 w-1 rounded-[1px] align-[-1px]" style={{ background: marks.get(x.key) }} aria-hidden />}
-                    {x.name}
-                    {x.units !== 1 && <span className="text-muted-foreground"> · {x.units.toLocaleString()}</span>}
-                  </span>
-                  {points && <span className="type-num flex-none text-num-row">{pts(x.points)}</span>}
-                </div>
-              ))}
-              {moved.map(([, key, value, was]) => (
-                <div key={key} data-story-change={key} className="flex min-h-8 items-center text-body-small leading-snug">
-                  <span className="min-w-0 flex-1">
-                    {value} from here
-                    {was && <span className="text-muted-foreground"> · was {was}</span>}
-                  </span>
-                </div>
-              ))}
-              {held.map(([, line], i) => (
-                <div key={`h${i}`} data-story-held className="flex min-h-8 items-center text-body-small leading-snug">
-                  {line}
-                </div>
-              ))}
-              {left && <div data-story-left className={`flex min-h-8 items-center text-body-small leading-snug ${c.finish === "won" ? "text-(--nd-good)" : c.finish ? "" : "text-live"}`}>{c.how ?? "Left the game"}</div>}
-              {(quiet || gone) && <div className="flex min-h-8 items-center text-detail text-muted-foreground">{gone ? "Already out" : "Nothing recorded"}</div>}
-            </section>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-// ---------- two side by side ----------
-
-const PAIR = ["var(--foreground)", "var(--muted-foreground)"];
-
-/** Two castaways side by side in the show's lens (the sheet's Compare with…): one chart of both, an episode a pair of columns,
- *  then every stat read across, the higher number bold. A game's lens compares points instead (game-week.tsx CompareBody). */
-export function CompareCounts({ d, a, b, words }: { d: SeasonStats; a: CastStat; b: CastStat; words: ShowData["words"] }) {
-  const per = (c: CastStat) => Array.from({ length: d.through }, (_, i) => c.events.filter(([ep]) => ep === i + 1).length);
-  const [pa, pb] = [per(a), per(b)];
-  const max = Math.max(1, ...pa, ...pb);
-  const n = d.through, colW = n <= 8 ? 40 : 28, H = 64, W = Math.max(n * colW, 120);
-  const stats = d.stats.filter((s) => s.key !== "points" && (statValue(a, s.key) || statValue(b, s.key)));
-  return (
-    <div className="mt-3 pb-2" data-compare-sheet>
-      <div className="mb-2 flex justify-between">
-        {[a, b].map((c, i) => (
-          <span key={c.name} className="flex w-[45%] flex-col items-center gap-1">
-            <Face src={c.photo} name={c.first} out={goneHome(c)} className="size-16 rounded-[3px]" />
-            <b className="flex items-center gap-1.5">
-              <i className="size-2.5 rounded-[2px]" style={{ background: PAIR[i] }} aria-hidden />
-              {c.first}
-            </b>
-          </span>
-        ))}
-      </div>
-      <p className="type-label mt-3 text-muted-foreground">Each {words.episode.toLowerCase()}</p>
-      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none]" data-compare-chart>
-        <svg width={W} height={H + 18} role="img" aria-label={`Moments each ${words.episode.toLowerCase()}: ${a.first} ${pa.join(", ")}; ${b.first} ${pb.join(", ")}`} className="block">
-          <line x1={0} x2={W} y1={H} y2={H} stroke="var(--edge)" strokeWidth={1} />
-          {pa.map((_, i) => {
-            const bw = (colW - 10) / 2;
-            return (
-              <g key={i}>
-                {[pa[i], pb[i]].map((v, k) => (v ? <rect key={k} x={i * colW + 4 + k * (bw + 2)} width={bw} y={H - (v / max) * (H - 8)} height={(v / max) * (H - 8)} fill={PAIR[k]} rx={1} /> : null))}
-                <text x={i * colW + 4 + (colW - 8) / 2} y={H + 14} textAnchor="middle" fontSize={11} fill="var(--muted-foreground)">
-                  {i + 1}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-      <div className="mt-2">
-        {stats.map((s) => {
-          const [x, y] = [statValue(a, s.key), statValue(b, s.key)];
-          return (
-            <div key={s.key} className="grid min-h-10 grid-cols-[44px_1fr_44px] items-center border-b border-border text-center text-detail text-muted-foreground">
-              <b className={`type-num text-num ${x > y ? "text-foreground" : "text-muted-foreground"}`}>{x || "·"}</b>
-              <span className="px-1 leading-snug">{s.name}</span>
-              <b className={`type-num text-num ${y > x ? "text-foreground" : "text-muted-foreground"}`}>{y || "·"}</b>
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -727,7 +577,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
                         unit={!nums.single}
                         bar={best > 0 && v ? v / best : 0}
                         lead={!!v && v === best}
-                        onOpen={() => drill.open({ kind: "cast", name: p.name, lens: null })}
+                        onOpen={() => drill.open({ kind: "cast", name: p.name })}
                         data={{ "data-athlete": p.name }}
                         end={<ChevronRight className="mr-1 size-4 flex-none text-muted-foreground" aria-hidden />}
                       />
@@ -746,101 +596,5 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       </section>
       {drill.sheets}
     </>
-  );
-}
-
-/** The stat each sport's seasons are drawn by, where its lines have one: yards, points, home runs, goals. */
-const KEY_STATS = ["YDS", "PTS", "HR", "G", "SV"];
-const num = (v: string) => Number(v.replace(/,/g, ""));
-
-/**
- * An athlete's past seasons (sports/history.ts; the user, 2026-11-15: "Sports it's important to get historical stats"): the last
- * three before this one. Their main kind of stats (the provider's first category: a quarterback's passing, a back's rushing) as
- * a bar per season on its key stat, then the table, every column the provider shows, a row per season (and per team, traded);
- * other kinds a tap open under it.
- */
-export function PastSeasons({ seasonId, name, team = null }: { seasonId: string; name: string; team?: string | null }) {
-  const read = useAthleteHistory(seasonId, name, true, team);
-  const [more, setMore] = useState(false);
-  if (read.isPending) return <div aria-busy className="mt-5 h-28 animate-pulse rounded-[3px] bg-card" />;
-  const seasons = read.data?.seasons ?? [];
-  if (!seasons.length) {
-    return read.data?.unavailable ? <p className="mt-5 text-detail text-muted-foreground">Past seasons didn&apos;t load. Try again in a bit.</p> : null;
-  }
-  const cats: { key: string; name: string }[] = [];
-  for (const s of seasons) for (const l of s.lines) if (!cats.some((c) => c.key === l.category)) cats.push({ key: l.category, name: l.name });
-  const main = cats[0];
-  return (
-    <section data-past-seasons>
-      <SheetCaption right={read.data?.source ? `From ${read.data.source}` : undefined}>Past seasons</SheetCaption>
-      <SeasonTable seasons={seasons} cat={main.key} title={main.name} chart />
-      {cats.length > 1 &&
-        (more ? (
-          cats.slice(1).map((c) => <SeasonTable key={c.key} seasons={seasons} cat={c.key} title={c.name} />)
-        ) : (
-          <button type="button" data-past-more onClick={() => setMore(true)} className="mt-1 flex min-h-11 items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground">
-            {cats.slice(1).map((c) => c.name).join(", ")}
-            <ChevronDown className="size-4 flex-none" aria-hidden />
-          </button>
-        ))}
-    </section>
-  );
-}
-
-function SeasonTable({ seasons, cat, title, chart }: { seasons: PastSeason[]; cat: string; title: string; chart?: boolean }) {
-  const rows = seasons.flatMap((s) => s.lines.filter((l) => l.category === cat).map((l) => ({ s, l })));
-  if (!rows.length) return null;
-  const labels = rows[0].l.labels;
-  const key = labels.findIndex((x) => KEY_STATS.includes(x.toUpperCase()));
-  const vals = key >= 0 ? rows.map((r) => num(r.l.values[key] ?? "0")) : [];
-  const top = Math.max(1, ...vals.filter((v) => Number.isFinite(v)));
-  return (
-    <div className="mt-2" data-season-table={cat}>
-      <p className="mb-1.5 text-detail font-semibold">{title}</p>
-      {chart && key >= 0 && (
-        <div className="mb-3 flex flex-col gap-1.5" aria-label={`${labels[key]} by season`} data-season-bars>
-          {rows.map((r, i) => (
-            <div key={`${r.s.season}-${r.l.team ?? i}`} className="flex items-center gap-2.5">
-              <span className="type-num w-14 flex-none text-detail text-muted-foreground">{r.s.label}</span>
-              <span className="relative h-3 flex-1" aria-hidden>
-                <i className="absolute inset-y-0 left-0 rounded-[2px] bg-foreground" style={{ width: `${Math.max(2, ((Number.isFinite(vals[i]) ? vals[i] : 0) / top) * 100)}%` }} />
-              </span>
-              <b className="type-num w-[72px] flex-none text-right text-num-row">
-                {r.l.values[key]} <small className="text-badge font-normal text-muted-foreground">{labels[key]}</small>
-              </b>
-            </div>
-          ))}
-        </div>
-      )}
-      <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:thin]">
-        <table className="w-max min-w-full border-collapse text-detail">
-          <thead>
-            <tr className="text-badge uppercase tracking-[0.04em] text-muted-foreground">
-              <th className="sticky left-0 bg-card pr-3 text-left font-semibold">Season</th>
-              {labels.map((x, i) => (
-                <th key={i} className={`px-2 text-right font-semibold ${i === key ? "text-foreground" : ""}`}>
-                  {x}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={`${r.s.season}-${r.l.team ?? i}`} className="border-t border-border">
-                <td className="sticky left-0 whitespace-nowrap bg-card py-1.5 pr-3 font-semibold">
-                  {r.s.label}
-                  {r.l.team && rows.filter((x) => x.s.season === r.s.season).length > 1 ? <small className="ml-1 font-normal text-muted-foreground">{r.l.team}</small> : null}
-                </td>
-                {r.l.values.map((v, k) => (
-                  <td key={k} className={`type-num px-2 text-right ${k === key ? "font-bold" : ""}`}>
-                    {v}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
   );
 }

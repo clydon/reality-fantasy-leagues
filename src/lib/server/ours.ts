@@ -17,6 +17,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { checkOwn, checksOf, lookFrom, keepCheck, MAX_LOOKED, type OwnCheck } from "./own-looks";
 import type { Game } from "./show-space";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Make it ours (docs/PLAN-new-design.md step 6b part 3; the mock's rulebook.js rbBsHead / rbOursSheet): a couch's own
 // copy of its season's rulebook, from Backstage › Scoring rules. One copy for the couch's games on the season that you
@@ -100,7 +101,7 @@ export async function gamesOn(copyId: string): Promise<{ id: string; name: strin
 }
 
 async function seasonNameOf(seasonId: string): Promise<string> {
-  const { rows } = await pool.query("SELECT COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [
+  const { rows } = await pool.query(`SELECT ${SEASON_NAME_SQL} AS name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [
     seasonId,
   ]);
   return rows[0]?.name ?? "the show";

@@ -4,7 +4,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { authorName, messageText } from "./chat";
 import { chatScope, type ChatScope } from "./couch-chat";
 import { HttpError, pool } from "./db";
-import { seenThrough } from "./guard";
+import { keepsTo, seenThrough } from "./guard";
 import { minutesScored } from "./live-results";
 import { notifyCouchChat } from "./push-events";
 import { episodeLines, nightHeld, type EpisodeLine } from "./said";
@@ -41,7 +41,8 @@ export async function episodeTalk(user: SessionUser, seasonId: string, couchId: 
 }
 
 /** Say something about an episode you've seen, on its page: it's on that episode, whoever says it and however far on they are, so nobody who
- *  hasn't seen it hears it, and somebody who has seen no more than it does. The box told them so. */
+ *  hasn't seen it hears it, and somebody who has seen no more than it does. The box told them so. Watched privately, or not on their shows, it's
+ *  theirs alone, and nobody's told. */
 export async function sayOnEpisode(user: SessionUser, seasonId: string, couchId: string | null, n: number, raw: unknown): Promise<EpisodeLine> {
   const { scope, seen } = await asking(user, seasonId, couchId);
   if (scope?.role === "viewer") throw new HttpError(403, "Only people on the couch can post here");
@@ -49,7 +50,8 @@ export async function sayOnEpisode(user: SessionUser, seasonId: string, couchId:
   if (!(n <= seen)) throw new HttpError(403, `You haven't seen Episode ${n} yet`);
   const text = messageText(raw);
   const who = user as SessionUser & { name: string; username?: string | null };
-  const m = await writeLine(pool, { user: who, couchId: scope?.couchId ?? null, seasonId, saidIn: "episode", episode: n, authorSeen: n, text });
-  if (scope) notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: authorName(who), text, leagueId: scope.postTo, couchId: scope.couchId, seasonId, saidIn: "episode", episode: n });
+  const couch = scope && !(await keepsTo(user.id, seasonId)) ? scope.couchId : null;
+  const m = await writeLine(pool, { user: who, couchId: couch, seasonId, saidIn: "episode", episode: n, authorSeen: n, text });
+  if (scope && couch) notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: authorName(who), text, leagueId: scope.postTo, couchId: scope.couchId, seasonId, saidIn: "episode", episode: n });
   return { id: m.id, userId: m.user_id, name: m.author_name, at: null, text: m.text, gif: null, answers: null, from: "episode", sent: new Date(m.created_at).toISOString(), emoji: {} };
 }

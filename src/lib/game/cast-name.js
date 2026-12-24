@@ -29,8 +29,10 @@ function plainName(name) {
   return whole.replace(QUOTED, "$2 ").replace(/\(\s*\)/g, " ").replace(/\s+/g, " ").trim() || whole;
 }
 
-/** What a name says by itself: the nickname in quotes in it, else its first word. */
-const fromName = (name) => quotedName(name) ?? firstWord(name);
+/** Two who play as one ("Erin & Javi": The Amazing Race's teams): never half of them. */
+const PAIR = /^\S.* & \S/;
+/** What a name says by itself: the nickname in quotes in it, else its first word; a team of two's, both. */
+const fromName = (name) => quotedName(name) ?? (PAIR.test(String(name ?? "").trim()) ? String(name).trim() : firstWord(name));
 
 // On a phone a name often arrives alone (a poll's answer, a call, a result's people), so what each season's read says of its people is
 // noted as it arrives, by full name (SeasonHeader.called), as a game's colour is (games.ts markGames). Never on a server, where one

@@ -168,7 +168,14 @@ async function main() {
       await p.waitForTimeout(800);
       const end = (await toastText(p)).trim();
       await shot(p, "run-end");
-      ok(!(await sheetUp(p)), "after the last, no sheet");
+      // (The one question that may follow, once ever and only now: a reminder next time, under what's done. It's put away like any sheet.)
+      const nudge = p.locator("[data-remind-later]:visible");
+      if (await nudge.count()) {
+        ok(/All set/i.test(await p.locator('[role="dialog"]:visible').last().innerText()), "the reminder's question says what's done first");
+        await nudge.click();
+        await p.waitForTimeout(700);
+      }
+      ok(!(await sheetUp(p)), "after the last, no move's sheet");
       ok(/^All set for Ep 6/.test(end), `after the last: "${end}"`);
       ok(onTonight(), "after the last: on Tonight");
       ok((await p.locator('[data-strip="due"]').count()) === 0, `the strip isn't due any more (${await p.locator("[data-strip]").first().getAttribute("data-strip").catch(() => "none")})`);

@@ -229,7 +229,7 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     check(["Eric Macksoud", "Danny Kilby", "Devin Way", OUT6].every((x) => cards6.includes(x)), "who is it about: everyone with a result has a card", cards6.join());
     await shot(j.page, "wrong-who");
     await j.page.locator('[data-everyone] [data-person="Eric Macksoud"]').click();
-    await j.page.locator('[data-record-night="Eric Macksoud"] [data-moment]', { hasText: /reward/i }).first().click();
+    await j.page.locator('[data-face-card="Eric Macksoud"] [data-moment]', { hasText: /reward/i }).first().click();
     await j.page.locator('[data-moment-sheet="main"] [data-pages]').waitFor({ timeout: 20000 });
     await j.page.locator('[data-moment-sheet="main"]', { hasText: /1 source/ }).waitFor({ timeout: 20000 }).catch(() => {});
     const whatText = await j.page.locator('[role="dialog"]', { has: j.page.locator("[data-moment-sheet]") }).last().innerText();
@@ -315,10 +315,11 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await a.page.goto(`${a.BASE}/show/${sid}/backstage/results?ep=6`);
     await a.page.locator("[data-correction]").waitFor({ timeout: 20000 });
     await a.page.locator("[data-fill-state]").scrollIntoViewIfNeeded();
-    check((await a.page.locator("[data-filled='6']").innerText()).includes("2 sources agree"), "Results: Episode 6 filled in, 2 sources agree");
+    await a.page.locator('[data-row="came-from"]').click();
+    check((await a.page.locator("[data-filled='6']").innerText()).includes("2 agree"), "Results: Episode 6's came from two sources that agree");
     check(
-      (await a.page.locator("[data-question='6']").count()) === 1 && /being settled/.test(await a.page.locator("[data-question='6']").innerText()),
-      "Results: the card says Devin's idol is being settled (the tie-break run is off here: the admin decides)"
+      (await a.page.locator("[data-question='6']").count()) === 1 && /still being checked/.test(await a.page.locator("[data-question='6']").innerText()),
+      "Results: a line says Devin's idol is still being checked (the tie-break run is off here: the admin decides)"
     );
     await shot(a.page, "results-fill-state");
     await a.page.locator("[data-correction]").scrollIntoViewIfNeeded();
@@ -363,7 +364,7 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     check(!has(await ep6("lineup"), "Eric Macksoud:rewardWin") && (await pool.query("SELECT 1 FROM league_rulings WHERE decision_id = $1", [ericId])).rowCount === 0, "the correction applies in couch A's games again");
 
     // Who can fill them in, from Backstage (with the toast's Undo).
-    await a.page.locator("[data-who-fills]").click();
+    await a.page.locator('[data-row="who-fills"]').click();
     await a.page.locator("[data-anyone='false']").click();
     await toasted(a.page, /Only people who run games/);
     check((await pool.query("SELECT results_by_anyone FROM couches WHERE id = $1", [fx.couchId])).rows[0].results_by_anyone === false, "Who can fill them in: only people who run games");
@@ -406,8 +407,8 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await shot(j.page, "story-1-source");
     await j.page.locator("[data-story-flag='6']").click();
     // Where the results are: Episode 6 on the Episodes tab, his night open.
-    await j.page.locator('[data-record-night="Danny Kilby"] [data-moment]').first().waitFor({ timeout: 30000 });
-    const danny6 = await j.page.locator('[data-record-night="Danny Kilby"]').innerText();
+    await j.page.locator('[data-face-card="Danny Kilby"] [data-moment]').first().waitFor({ timeout: 30000 });
+    const danny6 = await j.page.locator('[data-face-card="Danny Kilby"]').innerText();
     check(/page=ep6/.test(j.page.url()) && danny6.toLowerCase().includes("immunity") && /Not right\? Tap it/i.test(danny6), "its flag opens Danny's results on Episode 6, to tap the one that's wrong", danny6);
     await shot(j.page, "story-flag");
 

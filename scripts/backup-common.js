@@ -19,7 +19,7 @@ const LEAGUE_TABLES = [
   "blind_draft_picks", "episode_team_notes", "league_applied_decisions", "chat_messages", "chat_reactions",
   "chat_reads", "couch_chat_reads", "wiki_proposals", "wiki_proposal_items", "league_changes", "league_rulings", "couch_answers",
   "couch_moment_checks", "couch_moment_looks",
-  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes",
+  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes", "point_sets",
   "game_answers",
   // Kept beside a game's state (every route sends the state whole, so a secret can't be in it) and read into its score: who holds a
   // secret role, each episode's twist, the host's card, the couch's word, the line an over/under plays by, the bot's own calls, the votes
@@ -48,6 +48,8 @@ const SEASON_TABLES = [
   "season_moment_suggestions", "season_game_ideas", "bot_research_episodes", "season_cast_answers", "rulebook_answers", "rulebook_notices",
   "rulebook_notice_votes", "show_setups", "season_fills", "research_asks", "season_catchups", "catchup_episodes", "catchup_holds",
   "catchup_answers", "game_word_asks", "reddit_picks", "issue_reports",
+  // What each import of a season brought in, which taking it back goes by, and where it and the site differed.
+  "library_imports",
   // The site's switches, two of which a score hangs on: whether games play by their rulebooks, and how many sources settle a result.
   "app_settings",
 ];
@@ -105,6 +107,7 @@ const NOT_KEPT = {
     sports_watching: "who has a game on right now: read for a day",
     notifications: "the bell: notices, not the game, thirty days at most (decided: step 15)",
     waiver_runs_seen: "a seen mark (decided: step 15)",
+    put_away: "what somebody tapped away in \"If you like\", a week at a time: a seen mark (0511)",
     quick_waits: "an answer nobody has trusted yet: what was asked, not what was played (decided: step 6c)",
     user_hidden_again: "a count each phone compares: a restored database starts at none and every phone forgets once (0493)",
     reminder_log: "a log of the reminders sent",
@@ -172,6 +175,8 @@ const LATER_TABLES = {
   result_opinions: { since: "0492", fill: null },
   show_cuts: { since: "0499", fill: null },
   episode_notes: { since: "0501", fill: null },
+  library_imports: { since: "0503", fill: null },
+  point_sets: { since: "0509", fill: null },
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },
 };
@@ -182,6 +187,8 @@ const REFILLS = {
   // any more (docs/PLAN-talk.md slice 2).
   "0510_lines_know_their_place.sql": ["chat_messages"],
   "0510_watch_lines.after.sql": ["chat_messages"],
+  // "What do you watch?" on, where nobody had turned it off.
+  "0512_everybodys_home.sql": ["app_settings"],
 };
 
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.

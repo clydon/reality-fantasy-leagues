@@ -19,6 +19,7 @@ import { Avatar } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
+import { onShelves, startsLine } from "@/lib/shelf";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { followsOf, listingKey, nameKeyOf, writeFirstRun, type ExtraPick, type FirstRunPicks } from "../way-in";
@@ -43,11 +44,20 @@ import { WhoForm } from "./you";
 
 const DAYS: Record<string, string> = { Mon: "Mondays", Tue: "Tuesdays", Wed: "Wednesdays", Thu: "Thursdays", Fri: "Fridays", Sat: "Saturdays", Sun: "Sundays" };
 const status = (s: CatalogSeason) =>
-  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? "Coming up" : "Finished";
+  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? startsLine(s.premiere) : "Finished";
 
-export function StartScreen({ step, way, error }: { step: number; way: WayIn; error: string | null }) {
+export function StartScreen({ step, way, error, asked = false }: { step: number; way: WayIn; error: string | null; /** A friend asked what they watch: the posters alone, then Home. */ asked?: boolean }) {
   const nav = useNav();
-  const catalog = useCatalog().data?.seasons ?? null;
+  const all = useCatalog().data?.seasons ?? null;
+  // What's theirs already isn't asked about again: picked here, it would put them back to the start of it.
+  const home = useHome(asked).data;
+  const catalog = useMemo(() => {
+    if (!asked || !all) return all;
+    const mine = new Set(home?.shows.map((s) => s.seasonId));
+    // What their couch watches is on the wall too, whatever else is on.
+    const ours = new Set(home?.couchShows.map((s) => s.seasonId));
+    return home ? all.filter((s) => !mine.has(s.seasonId)).map((s) => (ours.has(s.seasonId) ? { ...s, wall: true } : s)).sort((a, b) => Number(ours.has(b.seasonId)) - Number(ours.has(a.seasonId))) : null;
+  }, [asked, all, home]);
   const picks = useFirstRun();
   const loaded = useHydrated();
   // A change keeps the picks from the TV listings and by name (step 10) unless it says otherwise.
@@ -59,7 +69,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
   const chosen = picks.picked.filter((id) => byId.has(id) || !!picks.extra?.[id]);
   const { run } = useAction();
   // Nobody waiting to get in is asked for a game.
-  const steps = (way.me ? way.me.approved : way.signups === "open") ? START_GAME : START_STEPS;
+  const steps = asked ? 1 : (way.me ? way.me.approved : way.signups === "open") ? START_GAME : START_STEPS;
   /** From step 1: saved now for somebody signed in (they may have come back to it from Home), kept on the phone for anybody else. */
   const goOn = () => {
     if (!way.me) return nav.push(paths.start(2));
@@ -69,7 +79,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
         forgetFirstRun();
       }
       // A full load: who's here, and what's asked next, is the server's to say.
-      window.location.assign(paths.start(START_STEPS));
+      window.location.assign(asked ? paths.home : paths.start(START_STEPS));
     });
   };
   return (
@@ -94,7 +104,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
         </div>
         <span className="w-8" />
       </header>
-      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} />}
+      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} asked={asked} />}
       {step === 2 && <WhoAreYou way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
       {step === START_STEPS && way.me && <WhoWith way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
       {step === START_GAME && way.me && <FirstGame me={way.me} Heading={Heading} Foot={Foot} />}
@@ -120,6 +130,7 @@ function PickShows({
   update,
   openSearch,
   onNext,
+  asked,
 }: {
   /** There's a list to get in: said first, before anything's asked. */
   list: boolean;
@@ -128,6 +139,8 @@ function PickShows({
   update: (p: Omit<FirstRunPicks, "at">) => void;
   openSearch: boolean;
   onNext: () => void;
+  /** It's all that's asked: done, not next. */
+  asked?: boolean;
 }) {
   const [searching, setSearching] = useState(false);
   const opened = useRef(false);
@@ -176,9 +189,21 @@ function PickShows({
       update({ picked: picks.picked, where: picks.where, teams: next });
     },
   };
-  // The wall, then anything found by searching that isn't on it.
-  const shown = catalog ? [...catalog.filter((s) => s.wall), ...catalog.filter((s) => !s.wall && on.has(s.seasonId))] : null;
+  // What's on now, starting soon and just over, a shelf each; then what was found by searching that isn't on one.
+  const shelves = catalog ? onShelves(catalog) : null;
+  const found = (catalog ?? []).filter((s) => !s.shelf && on.has(s.seasonId));
   const extras = picks.picked.filter((id) => picks.extra?.[id]);
+  const poster = (s: CatalogSeason) => (
+    <button key={s.seasonId} type="button" data-pick={s.label} data-season={s.seasonId} aria-pressed={on.has(s.seasonId)} onClick={() => toggle(s.seasonId)} className="flex flex-col text-left">
+      <Poster on={on.has(s.seasonId)}>
+        <ShowArt seasonId={s.seasonId} artUrl={splitFrame(s.artUrl).src} name={s.show} className="size-full text-[20px]" />
+      </Poster>
+      <b className="mt-2 line-clamp-3 type-row font-semibold leading-tight">{s.label}</b>
+      <small className="mt-0.5 block type-small text-muted-foreground" data-pick-line>
+        {on.has(s.seasonId) && !unsaid.includes(s.seasonId) && s.aired !== 0 ? farOf(picks.where[s.seasonId] ?? 0, s.aired) : status(s)}
+      </small>
+    </button>
+  );
   const n = (catalog ? picks.picked.filter((id) => catalog.some((s) => s.seasonId === id) || picks.extra?.[id]).length : 0) + Object.keys(teams).length;
   return (
     <>
@@ -193,79 +218,71 @@ function PickShows({
         <Search className="size-[18px]" aria-hidden />
         Search shows and teams
       </button>
-      <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-4" data-show-wall>
-        {shown === null
-          ? Array.from({ length: 6 }, (_, i) => <span key={i} aria-busy className="aspect-[2/3] animate-pulse rounded-[4px] bg-card" />)
-          : shown.map((s) => (
+      <div data-show-wall>
+        {shelves === null && (
+          <div className={WALL} aria-busy>
+            {Array.from({ length: 6 }, (_, i) => (
+              <span key={i} className="aspect-[2/3] animate-pulse rounded-[4px] bg-card" />
+            ))}
+          </div>
+        )}
+        {shelves?.map((shelf) => (
+          <section key={shelf.key} data-shelf={shelf.key} className="mt-6 first-of-type:mt-5">
+            <h2 className="type-head">{shelf.title}</h2>
+            <div className={WALL}>{shelf.shows.map(poster)}</div>
+          </section>
+        ))}
+        {shelves && found.length + extras.length + Object.keys(teams).length > 0 && <h2 className="type-head mt-6">Your others</h2>}
+        <div className={WALL}>
+          {found.map(poster)}
+          {shelves &&
+            extras.map((id) => (
               <button
-                key={s.seasonId}
+                key={id}
                 type="button"
-                data-pick={s.label}
-                data-season={s.seasonId}
-                aria-pressed={on.has(s.seasonId)}
-                onClick={() => toggle(s.seasonId)}
+                data-pick={picks.extra![id].name}
+                aria-pressed
+                onClick={() => toggle(id)}
                 className="flex flex-col text-left"
               >
-                <Poster on={on.has(s.seasonId)}>
-                  <ShowArt seasonId={s.seasonId} artUrl={splitFrame(s.artUrl).src} name={s.show} className="size-full text-[20px]" />
+                <Poster on>
+                  <ShowArt seasonId={`extra-${id}`} artUrl={picks.extra![id].artUrl} name={picks.extra![id].name} className="size-full text-[20px]" />
                 </Poster>
-                <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{s.label}</b>
-                <small className="mt-0.5 block type-small text-muted-foreground" data-pick-line>
-                  {on.has(s.seasonId) && !unsaid.includes(s.seasonId) && s.aired !== 0 ? farOf(picks.where[s.seasonId] ?? 0, s.aired) : status(s)}
-                </small>
+                <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{picks.extra![id].name}</b>
+                <small className="mt-0.5 block type-small text-muted-foreground">{!unsaid.includes(id) && picks.where[id] ? `Through Episode ${picks.where[id]}` : "Not a game yet"}</small>
               </button>
             ))}
-        {shown &&
-          extras.map((id) => (
-            <button
-              key={id}
-              type="button"
-              data-pick={picks.extra![id].name}
-              aria-pressed
-              onClick={() => toggle(id)}
-              className="flex flex-col text-left"
-            >
-              <Poster on>
-                <ShowArt seasonId={`extra-${id}`} artUrl={picks.extra![id].artUrl} name={picks.extra![id].name} className="size-full text-[20px]" />
-              </Poster>
-              <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{picks.extra![id].name}</b>
-              <small className="mt-0.5 block type-small text-muted-foreground">{!unsaid.includes(id) && picks.where[id] ? `Through Episode ${picks.where[id]}` : "Not a game yet"}</small>
-            </button>
-          ))}
-        {shown &&
-          Object.entries(teams).map(([k, t]) => (
-            <button
-              key={k}
-              type="button"
-              data-pick={t.name}
-              data-pick-team={k}
-              aria-pressed
-              onClick={() => picking.toggle(t.team ? { kind: "team", league: t.league, team: t.team, name: t.name } : { kind: "league", league: t.league, leagueName: t.name })}
-              className="flex flex-col text-left"
-            >
-              <Poster on>
-                <span className="grid size-full place-items-center bg-card" style={t.color ? { background: `linear-gradient(160deg, ${teamBg(t.color)} 0%, ${teamBg(t.color)} 45%, var(--card) 100%)` } : undefined}>
-                  {t.team ? <TeamMark abbr={t.abbr ?? t.name.slice(0, 3)} color={t.color} size="lg" /> : <span className="type-caption text-[26px]">{t.name.slice(0, 4)}</span>}
-                </span>
-              </Poster>
-              <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{t.name}</b>
-              <small className="mt-0.5 block type-small text-muted-foreground">{t.team ? "Your team" : "Every game"}</small>
-            </button>
-          ))}
-        {shown && (
-          <button
-            type="button"
-            onClick={() => setSearching(true)}
-            className="flex flex-col text-left"
-          >
-            <span aria-hidden className="grid aspect-[2/3] w-full place-items-center rounded-[4px] bg-card text-muted-foreground">
-              <Search className="size-7" />
-            </span>
-            <b className="mt-2 block type-row font-semibold leading-tight">Something else</b>
-            <small className="mt-0.5 block type-small text-muted-foreground">Any show or team</small>
-          </button>
-        )}
+          {shelves &&
+            Object.entries(teams).map(([k, t]) => (
+              <button
+                key={k}
+                type="button"
+                data-pick={t.name}
+                data-pick-team={k}
+                aria-pressed
+                onClick={() => picking.toggle(t.team ? { kind: "team", league: t.league, team: t.team, name: t.name } : { kind: "league", league: t.league, leagueName: t.name })}
+                className="flex flex-col text-left"
+              >
+                <Poster on>
+                  <span className="grid size-full place-items-center bg-card" style={t.color ? { background: `linear-gradient(160deg, ${teamBg(t.color)} 0%, ${teamBg(t.color)} 45%, var(--card) 100%)` } : undefined}>
+                    {t.team ? <TeamMark abbr={t.abbr ?? t.name.slice(0, 3)} color={t.color} size="lg" /> : <span className="type-caption text-[26px]">{t.name.slice(0, 4)}</span>}
+                  </span>
+                </Poster>
+                <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{t.name}</b>
+                <small className="mt-0.5 block type-small text-muted-foreground">{t.team ? "Your team" : "Every game"}</small>
+              </button>
+            ))}
+        </div>
       </div>
+      {shelves && (
+        <button type="button" onClick={() => setSearching(true)} className="nd-press mt-7 flex min-h-14 w-full items-center gap-3 rounded-[4px] bg-card px-4 text-left">
+          <Search className="size-5 flex-none text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <b className="block type-row font-semibold leading-tight">Something else</b>
+            <small className="mt-0.5 block type-small text-muted-foreground">Any show or team</small>
+          </span>
+        </button>
+      )}
       <SearchSheet
         open={searching}
         onOpenChange={setSearching}
@@ -293,7 +310,7 @@ function PickShows({
             </Btn>
             {/* A show picked and never answered for is asked about before going on: it's what keeps it unspoiled. */}
             <Btn tone="must" wide className="h-14 text-body" disabled={!n} data-next onClick={() => (unsaid.some((id) => on.has(id)) ? setAsking(unsaid.find((id) => on.has(id))!) : onNext())}>
-              {n > 1 ? `Next, with ${n}` : "Next"}
+              {asked ? (n > 1 ? `Add all ${n}` : "Add it") : n > 1 ? `Next, with ${n}` : "Next"}
             </Btn>
           </div>
         )}
@@ -301,6 +318,9 @@ function PickShows({
     </>
   );
 }
+
+/** Three posters across. */
+const WALL = "mt-3 grid grid-cols-3 gap-x-2 gap-y-4";
 
 /** A pick's picture: the show's own poster, whole, with nothing of ours over it but the tick. */
 const Poster = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
@@ -379,7 +399,6 @@ function SearchSheet({
   const ranked = useRankedSports(teams.data);
   const hereFirst = search.rows.some((r) => r.kind === "season");
   const [more, setMore] = useState(false);
-  const wall = catalog.filter((s) => s.wall);
   const pickRow = (r: (typeof search.rows)[number]) => (r.kind === "season" ? onPick(r.season) : onPickExtra(listingKey(r.hit.tvmazeId), { name: r.hit.name, artUrl: r.hit.thumb }));
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Find a show or team" subtitle="Shows, teams and leagues." tall>
@@ -389,19 +408,23 @@ function SearchSheet({
       </label>
       {!t ? (
         <>
-          <p className="type-caption mb-1 mt-4 text-detail tracking-[0.06em] text-muted-foreground">On now and coming up</p>
           <div className="mt-1" data-search-results>
-            {wall.map((s) => (
-              <button key={s.seasonId} type="button" data-hit={s.label} onClick={() => onPick(s)} className="nd-press flex min-h-16 w-full items-center gap-3 border-b border-border text-left">
-                <ShowArt seasonId={`search-${s.seasonId}`} artUrl={s.artUrl} name={s.show[0]} position={s.artPosition} className="size-12 flex-none rounded-[3px] text-[22px]" />
-                <span className="min-w-0 flex-1">
-                  <b className="block truncate text-body">{s.label}</b>
-                  <small className="text-[12px] text-muted-foreground">
-                    {s.season} · {status(s)}
-                  </small>
-                </span>
-                {picked.has(s.seasonId) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>}
-              </button>
+            {onShelves(catalog).map((shelf) => (
+              <section key={shelf.key} data-shelf={shelf.key}>
+                <h2 className="type-head mt-5">{shelf.title}</h2>
+                {shelf.shows.map((s) => (
+                  <button key={s.seasonId} type="button" data-hit={s.label} onClick={() => onPick(s)} className="nd-press flex min-h-16 w-full items-center gap-3 border-b border-border text-left">
+                    <ShowArt seasonId={`search-${s.seasonId}`} artUrl={s.artUrl} name={s.show[0]} position={s.artPosition} className="size-12 flex-none rounded-[3px] text-[22px]" />
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate text-body">{s.label}</b>
+                      <small className="text-[12px] text-muted-foreground">
+                        {s.season} · {status(s)}
+                      </small>
+                    </span>
+                    {picked.has(s.seasonId) && <span className="type-kicker flex-none rounded-[2px] bg-chyron px-[7px] py-[3px] text-chyron-foreground">Picked</span>}
+                  </button>
+                ))}
+              </section>
             ))}
           </div>
         </>

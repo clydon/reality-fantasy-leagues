@@ -16,19 +16,22 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Gamepad2, Image as ImageIcon, ListOrdered, MessageCircle, Star, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
-import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
+import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useMySportsGames, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
 import { begun, isOn, useGameScores, useNow } from "../sports/scores";
 import { openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
+import { leagueMove } from "@/lib/sports/league-move";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
 import { GameCard, type CardCall } from "../sports/game-card";
 import { showGames } from "../sports/held";
-import { useOpenSportLive } from "../sports/live-view";
+import { useOpenSportLive } from "../sports/live-open";
 import { useWeekPicks } from "../sports/week-picks";
 import type { LeagueNow } from "@/lib/sports/league-now";
+import { dayNow } from "@/lib/sports/schedule-day";
+import { sportsGameName } from "@/lib/sports/play-name";
 import { LeagueScores } from "./league-scores";
 import { LeagueGames } from "./league-games";
 import { LeagueChat } from "./league-chat";
@@ -84,6 +87,18 @@ function useLeague(league: string): { now: LeagueNow | null; name: string; loadi
   return { now, name: now?.leagueName ?? league.split("/").pop()!.toUpperCase(), loading: !!q?.isLoading };
 }
 
+/** Where its season is, under its name: a league that's played in weeks says its week; one played by days its season, or, when nobody plays, when it's
+ *  back (the app's own count of its weeks, "Week 10", isn't anybody's); out of season, when it starts. */
+function seasonLine(now: LeagueNow, at: number): string {
+  if (now.pre) return `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`;
+  if (!now.on) return `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+  if (now.weeks.length) return [now.week, now.season].filter(Boolean).join(" · ");
+  const d = dayNow(now.days, at);
+  const away = d.day && !d.word ? Date.parse(`${d.day}T12:00:00Z`) - at : 0;
+  if (d.day && away > 0) return `Back ${away < 6 * 86_400_000 ? new Date(`${d.day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) : shortDay(d.day)}`;
+  return [now.stage === "post" ? "Playoffs" : null, now.season ? `${now.season} season` : null].filter(Boolean).join(" · ") || (now.week ?? "");
+}
+
 /** The (tabs) layout: the league's bar over the tab's content, the tab bar under it. */
 export function LeagueFrame({ league, children }: { league: string; children: ReactNode }) {
   const pathname = usePathname();
@@ -118,13 +133,8 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
       root.style.removeProperty("--league-bar");
     };
   }, []);
-  const sub = !now
-    ? null
-    : now.on
-      ? [now.week, now.season].filter(Boolean).join(" · ")
-      : now.pre
-        ? `Preseason${now.back ? ` · starts ${shortDay(now.back)}` : ""}`
-        : `Off-season${now.back ? ` · back ${shortDay(now.back)}` : ""}`;
+  const minute = useNow();
+  const sub = now && seasonLine(now, minute);
   return (
     <>
       {/* The show bar's compact form, with the league's art behind it under the show bar's own fade (league-art.ts: the app's own
@@ -372,30 +382,35 @@ export function useNextGame(league: string, teams: Team[], meId: string, lnow: L
   return g ? { g, mine: g.sides.find((s) => mine.has(s.id))! } : null;
 }
 
-/** Your move in the league, when one's due: the show strip's own form (a white plate, the chyron tag), the page's one yellow. */
+/** Your move in the league, when one's due (league-move.ts: which, and its words): the show strip's own form (a white plate, the chyron tag), the page's one
+ *  yellow. */
 export function MoveStrip({ league }: { league: string }) {
-  const { moves } = useLeagueGames(league);
+  const { moves, yours } = useLeagueGames(league);
+  const times = useMySportsGames(true).data?.times;
   const nav = useNav();
-  const m = moves[0];
-  if (!m) return null;
+  const code = league.split("/")[1]?.toUpperCase() ?? "";
+  const top = leagueMove(moves, {
+    next: (m) => times?.find((t) => t.leagueId === m.leagueId)?.next ?? null,
+    // As every list names it, less the league's own name: that's the page's.
+    name: (m) => {
+      const g = yours.find((y) => y.g.leagueId === m.leagueId)?.g;
+      return sportsGameName({ name: g?.name ?? m.leagueName, gameName: g?.gameName, on: g?.on ?? null }).replace(new RegExp(` · ${code}( .*)?$`), "");
+    },
+  });
+  if (!top) return null;
   return (
     <section className="pt-3" data-league-move>
       <button
         type="button"
-        onClick={() => nav.push(m.href)}
+        onClick={() => nav.push(top.m.href)}
         className="nd-press flex min-h-[58px] w-full items-stretch overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground shadow-plate focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <span className="type-caption -mr-[13px] flex flex-none items-center whitespace-nowrap bg-chyron py-0 pl-[11px] pr-[22px] text-row tracking-[0.04em] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">
           Your move
         </span>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-[3px] py-2 pl-5 pr-1">
-          {/* The move on its own ("Fill in your sheet"), its count on the small line with the game ("Predictions · Game 12 · 1
-              question"): a count after the move broke the line wherever it wrapped (BACKLOG 254 j). */}
-          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{m.text.replace(/ \(([^)]+)\)$/, "")}</b>
-          <small className="truncate text-body-small leading-tight text-plate-muted">
-            {/* The count first: a truncation then cuts the game's name, never how much there is to do. */}
-            {[/ \(([^)]+)\)$/.exec(m.text)?.[1], m.leagueName, moves.length > 1 ? `+${moves.length - 1} more` : null].filter(Boolean).join(" · ")}
-          </small>
+          <b className="line-clamp-2 text-row font-bold leading-tight [text-wrap:balance]">{top.title}</b>
+          <small className="text-pretty text-body-small leading-tight text-plate-muted">{top.line}</small>
         </span>
         <span className="grid flex-none place-items-center px-2.5">
           <ChevronRight className="size-5" aria-hidden />

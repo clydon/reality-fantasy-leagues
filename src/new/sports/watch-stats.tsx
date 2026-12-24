@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { GameState, Play } from "@/lib/sports/sport";
 import type { LiveGame } from "@/lib/sports/live";
 import { lineFromMatchup, onPace, playedAt, playedFromDetail, projectionOf } from "@/lib/sports/game-line";
@@ -8,6 +9,7 @@ import { seasonRows } from "@/lib/sports/season-averages";
 import { useMatchup, useMatchupGame } from "../data";
 import { Leaders } from "./matchup/leaders";
 import { panelTeams } from "./matchup/insight";
+import { useHideSports } from "./scores";
 import { StatsPanel, type PanelTeam } from "./stats-panel";
 import type { Side } from "./live-strip";
 
@@ -20,6 +22,10 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
   const [a, h] = sides;
   const box = useMatchupGame(league, event).data?.game ?? null;
   const mq = useMatchup(league, event, a?.id ?? "", h?.id ?? "", !!a && !!h).data ?? null;
+  // Going in, all it has is each team's season, which is made of results: held where the league's are, with the one Show, as on the matchup's own page
+  // (matchup/screen.tsx recordsHeld).
+  const hides = useHideSports(league);
+  const [shown, setShown] = useState(false);
   if (!a || !h) return null;
   const projection = projectionOf(league, lineFromMatchup(mq?.line, a.id, h.id));
   const season = mq ? seasonRows(league, mq.sides[0].season, mq.sides[1].season) : [];
@@ -36,7 +42,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
   if (going)
     return (
       <div data-watch-stats="pre" className="pt-3">
-        <StatsPanel league={league} moment="pre" held={null} sides={box ? panelTeams(box) : teamsOf(sides, [[], []], {})} chance={projection?.chance ?? box?.predictor ?? null} projected={projection?.score ?? null} pace={null} rows={season} rosters={rosters} yours={yours} behind={started} fold={fold} />
+        <StatsPanel league={league} moment="pre" held={hides && !shown ? "records" : null} onShow={() => setShown(true)} sides={box ? panelTeams(box) : teamsOf(sides, [[], []], {})} chance={projection?.chance ?? box?.predictor ?? null} projected={projection?.score ?? null} pace={null} rows={season} rosters={rosters} yours={yours} behind={started} fold={fold} />
       </div>
     );
   if (useBox) {
@@ -49,7 +55,7 @@ export function WatchStats({ league, event, sides, game, st, seen, live, atEnd, 
         {box.leaders.length > 0 && (
           <div className="mt-6 px-4">
             <h2 className="type-caption text-[19px]">{moment === "final" ? "Game leaders" : "Leaders so far"}</h2>
-            <Leaders rows={box.leaders} />
+            <Leaders league={league} rows={box.leaders} />
           </div>
         )}
       </div>

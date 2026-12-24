@@ -13,9 +13,11 @@ import type { LeagueNow } from "./league-now";
 const ZONE = "America/New_York";
 const DAY = 86_400_000;
 
+// Kept: a read of a season's games asks each one's day, and making a formatter for each took longer than reading them.
+const inEast = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 /** A day's date in the East, `n` days from `now`'s. */
 export function eastDay(now: number, n = 0): string {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(now));
+  const today = inEast.format(new Date(now));
   return n ? new Date(Date.parse(`${today}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10) : today;
 }
 
@@ -41,6 +43,14 @@ export function holdFrom(lnow: Pick<LeagueNow, "weeks" | "days" | "from"> | null
     return eastMidnight(eastDay(now, -2));
   }
   return eastMidnight(eastDay(now, -3));
+}
+
+/** The days (the East's) whose games can be in the window now: what a screen reads to know which are held, always back to where the window starts. Never from
+ *  today on: on the Sunday Thursday's game is still held, and past midnight last night's. */
+export function windowDays(lnow: Pick<LeagueNow, "weeks" | "days" | "from" | "to">, now: number): { from: string; to: string } {
+  const today = eastDay(now);
+  if (lnow.weeks.length) return lnow.from ? { from: lnow.from, to: lnow.to ?? today } : { from: eastDay(now, -6), to: today };
+  return { from: eastDay(now, lnow.days.length ? -2 : -3), to: today };
 }
 
 /** Whether a game is outside the window (began before it), so seen by its age. A game with no start is never aged. */

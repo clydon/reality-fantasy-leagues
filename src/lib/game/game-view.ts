@@ -218,9 +218,10 @@ export interface LineupMove {
   /**
    * Round e3n: a sport's week, each player's game in it as the lineup decides on it: the other side (`vs`, its name as the linked game
    * names it), its kickoff (`at`), whether it has kicked off (`locked`); `bye` for a player whose team has no game that week. Absent
-   * for a game whose week isn't a sport's.
+   * for a game whose week isn't a sport's. In a week of several for his team (the NBA's) that's the first listed, and `due` is the one a
+   * lineup is about now: today's once it's begun, else the next to come, else his last. `home`: whether his side's at home, when both are known.
    */
-  games?: Record<string, { vs: string | null; at: string | null; locked: boolean; bye: boolean }>;
+  games?: Record<string, { vs: string | null; at: string | null; locked: boolean; home?: boolean; bye: boolean; due?: { vs: string | null; at: string | null; locked: boolean; home?: boolean } }>;
   /** A sport's week (BACKLOG 469 f): what locks it for this seat, said whether or not its games are listed yet (a preseason draft's
    *  Week 1 has none until they're linked): `kickoff`, each player at his own game's, for everyone whatever their pace (rule 2,
    *  2026-12-20: StateLogic.GhostLogic.kicksOff); `results` only for a league going back over a season as a whole (its weeks'
@@ -301,6 +302,8 @@ export interface SheetMove {
   answered: number;
   /** The soonest of their locks, when it's known. */
   closesAt: string | null;
+  /** One still to answer is for an episode that has aired and you haven't watched: yours until you do. */
+  late?: true;
   /** A question waits until you've seen this episode (it says who's still in), or null. */
   behind: number | null;
   /** A draft's finale predictions, not a game of questions (nor, step C2 part 4c, a draft's own questions beside them). */
@@ -322,6 +325,8 @@ export interface SheetMove {
   /** A question about each game of the episode: its games still to pick from (not started, not called off) and how many of them
    *  have your pick. The sheet is done when every one has (one pick of seven isn't the week picked: the user, 2026-12-06). */
   picks?: { of: number; picked: number } | null;
+  /** One of them picked and no more, of a week of more than four: made on that game's own page, so never a move on Home or the bell (answers.ts sheetMoves). */
+  one?: true;
   /** Round e3b, a bank's bets: one move, done once any stake is placed (every bet, the ticket too, is optional): your bank and what
    *  you've staked on these. Absent for a game without a bank. */
   bank?: { balance: number; staked: number; bonus?: number; /** The bonus bets still to place (each held to the most on one bet). */ left?: number } | null;
@@ -514,6 +519,9 @@ export interface GameView extends GameRefIn {
    *  that you haven't watched: its moves are still open to you (the lineup's and pick's episode is it) until you watch it or the
    *  next one airs (`until`, its air time; null: not known). Only while you're one behind (further back, you reveal first). */
   late: { episode: number; until: string | null } | null;
+  /** Further back than one behind with that window open: the episode it's on, the one to have watched before your move for it opens, and
+   *  whether a lineup or a pick stands for it already. Absent on an older card. */
+  lateNext?: { episode: number; after: number; has: boolean } | null;
   /** The episode you've said you're watching (the episode-night strip's Lock in: StateLogic.GhostLogic.lockIn) while you're one
    *  behind it: its moves closed for you, as watching closes them (no `late` for it). Null otherwise; optional: older readers omit it. */
   watching?: number | null;
@@ -588,6 +596,9 @@ export interface GameView extends GameRefIn {
   games?: { episode: number; games: WeekGame[] } | null;
   /** Step 2c: every player's points each week at this game's scoring (week-view.ts castWeeks); null before any results. */
   castWeeks?: CastWeeks | null;
+  /** A sport's game scored by its players' stats: what each is worth there, by the sport's keys ("RYDS": 0.1), so a player's card can say
+   *  what made a game's points (src/new/face/athlete.ts). Absent for any other, and on a read kept from before it. */
+  scoring?: Record<string, number>;
   /** A game played on a card of objectives (score.only 'card': objectives, weeks won): each episode's card as it scores, the one
    *  you'd pick for next and every one played as far as you've seen (docs/design-round/objectives-page.md). Absent otherwise. */
   card?: { next: CardDay | null; days: CardDay[] } | null;
@@ -615,6 +626,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const now = own?.now ?? Date.now();
   const window = playerId !== null && seen !== null ? StateLogic.GhostLogic.lateWindow(full, playerId, seen, now) : null;
   const late = window && seen === window.episode - 1 ? { episode: window.episode, until: window.until } : null;
+  const lateNext = window && !late ? { episode: window.episode, after: window.episode - 1, has: StateLogic.activeRosterLineupFor(full, window.epId, playerId!).length > 0 || !!StateLogic.pickEmPickFor(full, window.epId, playerId!) } : null;
   // A game over a span (settings.endEpisode) as it stood at its last episode, however far past it you are. Step A11 part 2b: a game
   // of questions' walk on your copy (answer-points.ts), so it ends, and knocks anyone out, only as far as you've seen; step C2 part
   // 4c, a draft's own questions' lines on it, so its table counts them as far as you've seen.
@@ -774,6 +786,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
       return l && last != null && l.episode <= last && seen !== null && seen >= last ? { ...l, locked: true } : l;
     })(),
     ahead,
+    lateNext,
     lineupDue: due0?.needs.length && !over0 ? { episode: due0.episode, needs: due0.needs } : null,
     slotPlan: pieces.hasActiveRoster || pieces.hasBestBall ? slotsOf(view, view.castaways.map((c) => c.id)) : null,
     pick,
@@ -815,6 +828,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     weekLive: seat && pieces.hasActiveRoster ? weekLiveOf(view, me, matchups?.next ?? null, now) : null,
     weekBegun: seat && pieces.hasActiveRoster ? weekBegunOf(view, matchups?.next ?? null, now) : null,
     castWeeks: reads && people ? castWeeks(view) : null,
+    ...((s) => (s.by === "stats" && s.points ? { scoring: s.points } : {}))(StateLogic.gameOf(view).score as { by?: string; points?: Record<string, number> }),
     card: cardDays(view, pick?.episode ?? null),
     season: reads && !isPublic ? pageSeasonOf(view, me) : null,
     games: matchups && pieces.hasActiveRoster && !isPublic ? leagueWeek(view, everyone.map((r) => r.playerId), nextIn?.set ?? null, now) : null,
@@ -1587,10 +1601,17 @@ function draftingNow(state: LeagueState): boolean {
   return !!s.draftOrder?.length && s.draftPicksMade < s.draftOrder.length * StateLogic.rosterSize(state);
 }
 
+/** Of a player's games in a week, the one his lineup is about now: today's once it's begun (till its day's over), else the next to come, else his last. */
+export function dueGame(events: string[], starts: Record<string, { at: string; until?: string }>, now: number): string | null {
+  const known = events.filter((e) => starts[e]).sort((a, b) => Date.parse(starts[a].at) - Date.parse(starts[b].at));
+  const left = known.filter((e) => Date.parse(starts[e].until ?? starts[e].at) > now);
+  return left.filter((e) => Date.parse(starts[e].at) <= now).at(-1) ?? left[0] ?? known.at(-1) ?? null;
+}
+
 /** Round e3n: each of your players' game this week (LineupMove.games), from the week's stamped games (air-times.ts: gameStarts,
  *  holdingGames, gameTeams, byeTeams); null for a week with none (a show's episode). */
 function gamesOf(view: LeagueState, ep: LeagueState["episodes"][number], mine: LeagueState["castaways"], now?: number): LineupMove["games"] | null {
-  type Games = { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]>; gameTeams?: Record<string, string[]>; byeTeams?: string[] };
+  type Games = { gameStarts?: Record<string, { at: string; until?: string }>; holdingGames?: Record<string, string[]>; gameTeams?: Record<string, string[]>; byeTeams?: string[] };
   const own = ep as typeof ep & Games & { shownGames?: Games };
   // A seat catching up sees the week's games without their locks (air-times.ts stampShownGames): open until it shows the results.
   const shown = !own.gameStarts || !Object.keys(own.gameStarts).length;
@@ -1601,16 +1622,24 @@ function gamesOf(view: LeagueState, ep: LeagueState["episodes"][number], mine: L
   const t = now ?? Date.now();
   const out: NonNullable<LineupMove["games"]> = {};
   for (const c of mine) {
-    const event = (e.holdingGames?.[c.id] ?? [])[0];
+    const events = e.holdingGames?.[c.id] ?? [];
+    const event = events[0];
     const team = (c.tribeId ? teamOf.get(c.tribeId) : null) ?? null;
     if (!event) {
       out[c.id] = { vs: null, at: null, locked: false, bye: !!team && byes.has(team.toLowerCase()) };
       continue;
     }
-    const at = e.gameStarts[event]?.at ?? null;
-    const sides = e.gameTeams?.[event] ?? [];
-    const vs = sides.find((s) => !team || s.toLowerCase() !== team.toLowerCase()) ?? null;
-    out[c.id] = { vs, at, locked: !shown && !!at && Date.parse(at) <= t, bye: false };
+    const starts = e.gameStarts;
+    const said = (id: string) => {
+      const at = starts[id]?.at ?? null;
+      const sides = e.gameTeams?.[id] ?? [];
+      const mine = (s: string) => !!team && s.toLowerCase() === team.toLowerCase();
+      const vs = sides.find((s) => !mine(s)) ?? null;
+      // (A linked game keeps its home side first, as its provider lists it.)
+      return { vs, at, locked: !shown && !!at && Date.parse(at) <= t, ...(sides.length === 2 && sides.some(mine) ? { home: mine(sides[0]) } : {}) };
+    };
+    const due = events.length > 1 ? dueGame(events, starts, t) : null;
+    out[c.id] = { ...said(event), bye: false, ...(due ? { due: said(due) } : {}) };
   }
   return out;
 }

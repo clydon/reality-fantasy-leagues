@@ -8,7 +8,8 @@ import type { Gif } from "@/lib/game/watch-along";
 import { artOf } from "@/lib/sports/league-art";
 import { leagueName } from "@/lib/sports/matchup";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { authorName, messageText, withReactions } from "./chat";
+import { authorName, editMessage, messageText, withReactions } from "./chat";
+import { chatScope, editInChat } from "./couch-chat";
 import { couchMembers, requireCouch, type CouchMember, type CouchRole } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
@@ -19,7 +20,7 @@ import { markRoomRead, roomAs } from "./league-chat";
 import { minutesScored } from "./live-results";
 import { seasonMarks } from "./marks";
 import { notifyCouchChat } from "./push-events";
-import { couchRoom, couchState, couchUnread, lastOutOf, leaguesTalked, linesIn, linesOn, lineToChange, nightsOf, onGame, onNight, readerAt, roomState, schedulesKept, unreadIn, type EpisodeLine, type NightAt, type Room, type SaidRow } from "./said";
+import { couchRoom, couchState, couchUnread, lastOut, lastOutOf, leaguesTalked, linesIn, linesOn, lineToChange, nightsOf, onGame, onNight, readerAt, roomState, schedulesKept, unreadIn, type EpisodeLine, type NightAt, type Room, type SaidRow } from "./said";
 import { writeLine } from "./said-write";
 import { games, seasonHeaders, type SeasonHeader } from "./show-space";
 
@@ -423,13 +424,26 @@ export async function sayToCouch(user: SessionUser, couchId: string, body: { tex
   return { id: m.id };
 }
 
-/** One of its lines (never one on a night, which is its episode's page's), for an emoji, an edit or a delete: 404 for one that isn't there, and
+/** One of its lines (never one on a night or a game, which is its own page's), for an emoji, an edit or a delete: 404 for one that isn't there, and
  *  for one they may not read. `moderator`: they own the couch, or run a game on its show. */
-export async function lineOnChat(user: SessionUser, couchId: string, id: string, season: string | null): Promise<{ user_id: string | null; type: string; moderator: boolean }> {
+export async function lineOnChat(user: SessionUser, couchId: string, id: string, season: string | null): Promise<Awaited<ReturnType<typeof lineToChange>> & { moderator: boolean }> {
   const a = await askingOf(user, couchId, season);
   if (a.role === "viewer") throw new HttpError(403, "Only people on the couch can do that");
-  const line = await lineToChange(looseOf(roomOf(a, season), onNight), id);
-  return { ...line, moderator: a.role === "owner" || isSuperAdminUser(user) || (!!line.season_id && a.runs.has(line.season_id)) };
+  const rooms = [async () => looseOf(roomOf(a, season), onNight), ...(season ? [] : a.leagues.map((league) => async () => looseOf(await roomAs(user.id, { couchId, league }), onGame)))];
+  for (const room of rooms) {
+    const line = await lineToChange(await room(), id).catch((e) => {
+      if (e instanceof HttpError && e.status === 404) return null;
+      throw e;
+    });
+    if (line) return { ...line, moderator: a.role === "owner" || isSuperAdminUser(user) || (!!line.season_id && a.runs.has(line.season_id)) };
+  }
+  throw new HttpError(404, "Message not found");
+}
+
+/** Its new words, by whoever may change it: held as one typed now would be, on its show, or for the show it waits for. */
+export async function editOnChat(by: SessionUser, couchId: string, line: Awaited<ReturnType<typeof lineOnChat>>, id: string, text: unknown) {
+  if (line.season_id && line.said_in !== "couch") return editInChat(by, await chatScope(by, line.season_id, couchId), line, id, text);
+  return editMessage(id, text, line.season_id ? { episode: await lastOut(line.season_id), authorSeen: null } : undefined);
 }
 
 /** They've looked at the couch's Chat up to `at` (the newest thing on it): every show on it, its leagues and what was said on none. Forward

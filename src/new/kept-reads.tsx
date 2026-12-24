@@ -123,31 +123,42 @@ function heard(el: Element): () => void {
   };
 }
 
-/** Controls' places just before an answer was drawn, for a moment after it. */
-let places: { at: number; /** How far down the page was then. */ y: number; of: Map<Element, number> } | null = null;
+/** The page just before an answer was drawn, and when that was (none yet: Infinity). One for each answer, for a moment after it: a page's answers
+ *  land over a second or more, and a tap is held against the page as it was a moment before it, never as it first came up (BACKLOG 881: a link the
+ *  first answer had moved did nothing till the last had landed, two taps in three). */
+type Layout = { /** How far down the page was then. */ y: number; of: Map<Element, { r: DOMRect; /** On screen, with nothing over it. */ seen: boolean }>; drawn: number };
+let layouts: Layout[] = [];
 const JUST_MS = 350;
 const CONTROLS = "button, a, [role=button], input, label";
+
+function layoutNow(): Layout {
+  const of: Layout["of"] = new Map();
+  for (const el of document.querySelectorAll(CONTROLS)) {
+    const r = el.getBoundingClientRect();
+    if (!r.height) continue;
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    of.set(el, { r, seen: x > 0 && y > 0 && x < window.innerWidth && y < window.innerHeight && el.contains(document.elementFromPoint(x, y)) });
+  }
+  return { y: window.scrollY, of, drawn: Infinity };
+}
 
 /** An answer for a page that was the kept one has landed and is about to be drawn: what's under a thumb stays there. */
 function settle() {
   if (typeof document === "undefined") return;
   const at = performance.now();
-  // A page's answers land a few at a time: where things were before the first of them.
-  if (places && at - places.at < JUST_MS) places.at = at;
-  else {
-    const of = new Map<Element, number>();
-    for (const el of document.querySelectorAll(CONTROLS)) {
-      const r = el.getBoundingClientRect();
-      if (r.height) of.set(el, r.top);
-    }
-    places = { at, y: window.scrollY, of };
-  }
+  layouts = layouts.filter((l) => at - l.drawn < JUST_MS);
+  // Those that land together are drawn together.
+  let layout = layouts.at(-1);
+  if (layout?.drawn !== Infinity) layouts.push((layout = layoutNow()));
+  const of = layout;
   const was = tapped && !tapped.gone && tapped.el.isConnected ? tapped : null;
   // Scrolled into the page, what's being read holds its place: browsers do it themselves (overflow-anchor), Safari doesn't.
   const anchor = window.scrollY > 80 && !CSS.supports("overflow-anchor", "auto") ? (document.elementFromPoint(window.innerWidth / 2, window.innerHeight * 0.4)?.closest("[data-tab] *") ?? null) : null;
   const top = anchor?.getBoundingClientRect().top ?? 0;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
+      of.drawn = performance.now();
       if (was && !was.el.isConnected) was.gone = true;
       if (anchor?.isConnected) {
         const moved = anchor.getBoundingClientRect().top - top;
@@ -157,19 +168,41 @@ function settle() {
   );
 }
 
-/** A tap aimed before the answer was drawn, landing on something that has just moved in under it, does nothing. */
+/** When the finger last went down, and when one last scrolled. */
+let downAt = 0;
+let movedAt = 0;
+const onDown = (e: Event) => (downAt = e.timeStamp);
+const onMove = (e: Event) => (movedAt = e.timeStamp);
+
+const linkOf = (el: Element) => (el instanceof HTMLAnchorElement ? el.href : null);
+/** The same control, drawn again. */
+const same = (a: Element, b: Element) => a === b || (a.tagName === b.tagName && (linkOf(a) ? linkOf(a) === linkOf(b) : (a.getAttribute("aria-label") ?? a.textContent) === (b.getAttribute("aria-label") ?? b.textContent)));
+
+/** A tap aimed before an answer was drawn, landing on something that has just moved in under it, isn't that thing's. A link it was aimed at that's
+ *  still on the page opens (a tap that does nothing reads as broken); anything else does nothing. */
 function onTap(e: MouseEvent) {
   const el = (e.target as Element | null)?.closest?.(CONTROLS);
   if (!el) return;
-  if (e.isTrusted && places && performance.now() - places.at < JUST_MS) {
-    const was = places.of.get(el);
+  // (A key pressed on a control was aimed at nothing on screen: `detail` 0.)
+  const at = Math.min(downAt || e.timeStamp, e.timeStamp);
+  const was = e.isTrusted && e.detail ? layouts.find((l) => at - l.drawn < JUST_MS) : undefined;
+  // Scrolled by hand since: aimed since.
+  if (was && !(movedAt > was.drawn && movedAt < at)) {
+    const before = was.of.get(el)?.r;
     const top = el.getBoundingClientRect().top;
-    // Moved by the answer, not by a thumb: scrolled to, it's where it was on the page; pinned, where it was on the screen. (A page's answers land
-    // over a second, so somebody who scrolled down to Start a game and tapped it had that tap dropped.)
-    if (was === undefined || (Math.abs(top - was) > 12 && Math.abs(top + window.scrollY - was - places.y) > 12)) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
+    // Moved by the answer, not by a thumb: scrolled to, it's where it was on the page; pinned, where it was on the screen.
+    if (!before || (Math.abs(top - before.top) > 12 && Math.abs(top + window.scrollY - before.top - was.y) > 12)) {
+      const on = (r: DOMRect) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      const size = (r: DOMRect) => r.width * r.height;
+      // What was there: the innermost. Nothing was, or this was: the tap is this one's.
+      const under = [...was.of].filter(([, c]) => c.seen && on(c.r)).sort((a, b) => size(a[1].r) - size(b[1].r))[0]?.[0];
+      const scrolled = Math.abs(window.scrollY - was.y) > 1;
+      if (scrolled || (under && !same(under, el))) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!scrolled && under && linkOf(under) && under.isConnected) (under as HTMLElement).click();
+        return;
+      }
     }
   }
   tapped = updating() ? { el, at: Date.now(), gone: false } : null;
@@ -366,11 +399,15 @@ export function KeptReads({ who, hidden, children }: { who: string | null; hidde
       }
     };
     document.addEventListener("visibilitychange", away);
+    document.addEventListener("pointerdown", onDown, true);
+    for (const k of ["touchmove", "wheel"]) document.addEventListener(k, onMove, { capture: true, passive: true });
     document.addEventListener("click", onTap, true);
     return () => {
       off();
       window.removeEventListener(SIGNED_OUT, signedOut);
       document.removeEventListener("visibilitychange", away);
+      document.removeEventListener("pointerdown", onDown, true);
+      for (const k of ["touchmove", "wheel"]) document.removeEventListener(k, onMove, true);
       document.removeEventListener("click", onTap, true);
       if (homeTimer) clearTimeout(homeTimer);
       if (pageTimer) clearTimeout(pageTimer);

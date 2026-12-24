@@ -8,6 +8,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { seasonSchedules, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { notifyPoll } from "./push-events";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The couch's polls (docs/PLAN-new-design.md step 12 part 2; migration 0129 couch_polls, couch_poll_votes; the mock's
 // index.html pollSheet and banishSheet): anyone on a couch starts one for a show's next episode ("Who does the couch think
@@ -62,7 +63,7 @@ export const POLLS_OPEN_MAX = 3;
 const QUESTION_MAX = 80;
 const OPTION_MAX = 40;
 
-const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`;
 const tidy = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max + 1) : "");
 
 /** When a poll closes: its episode's air time as the schedule has it now (it follows a moved airing), else when it was started. */

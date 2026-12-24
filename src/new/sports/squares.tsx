@@ -14,7 +14,7 @@ import type { SquaresPay } from "@/lib/game/sequence/squares";
 import { FitLine } from "../ui/fit-line";
 import { takeSquares, useAfterSquares, useEpisodeGames, type GameView } from "../data";
 import { toast } from "../ui/toast";
-import { useLiveGame, useSides } from "./live-view";
+import { useLiveGame, useSides } from "./live-game";
 import { TeamMark } from "./parts";
 import { Faces } from "../ui/bars";
 import { LookProvider, PersonFill, PersonTile, usePeopleLook } from "../show/people-look";

@@ -8,6 +8,7 @@ import { logChange } from "./change-log";
 import { couchFillsResults } from "./community-results";
 import { pool, HttpError } from "./db";
 import { couchGames } from "./league-changes";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // How results get in (docs/PLAN-new-design.md step 6c; mock bot.js; db/migrations/0115). Per couch and season, three
 // ways: copy and paste (free, always: Ask an AI's question copied into your own chat), One tap ("Ask ChatGPT for me":
@@ -164,8 +165,8 @@ export async function unlockTap(user: SessionUser, seasonId: string, couchId: st
     [couchId, seasonId, user.id]
   );
   if (rowCount) {
-    const { rows } = await pool.query("SELECT s.name, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
-    const season = rows[0] ? `${rows[0].name} ${rows[0].season_number}` : "this season";
+    const { rows } = await pool.query("SELECT s.name, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+    const season = rows[0] ? `${rows[0].name}${seasonTail({ seasonNumber: rows[0].season_number, seasonCalled: rows[0].called })}` : "this season";
     const { here } = await couchGames(user, seasonId, couchId!);
     const batch = crypto.randomUUID();
     for (const g of here) await logChange(pool, g.leagueId, { userId: user.id, kind: "settings.results", tier: 1, text: `Unlocked One tap for ${season} · free during beta`, batch });

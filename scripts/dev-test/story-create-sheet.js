@@ -35,6 +35,7 @@ const BASE = process.env.BASE;
 const { open } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 const galleryFixture = require("./gallery-fixture");
+const Tab = require("./league-tab");
 
 const OUT = path.resolve(opt("out", ".ui-atlas/stories/create-sheet/after"));
 const W = Number(opt("width", 390)), H = Number(opt("height", 844));
@@ -104,10 +105,11 @@ async function sheet(p, seasonId) {
   await p.evaluate(() => localStorage.removeItem("gys_saved_games"));
   await p.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
   // The Games tab's own Start a game (Tonight's "a game for the next episode" row opens every game on one episode).
-  await p.locator("[data-start-row], [data-play-start], [data-games-every]").first().waitFor({ timeout: 90000 });
+  await p.locator("[data-start-row], [data-play-start], [data-start-a-game]").first().waitFor({ timeout: 90000 });
   const own = p.locator('[data-start-row="start"], [data-play-start]');
-  const start = (await own.count()) ? own.first() : p.locator("[data-start-row], [data-play-start], [data-games-every]").first();
-  await start.click();
+  // (A league's: Start a game, then Every kind of game.)
+  if (!(await own.count()) && (await p.locator("[data-start-a-game]").count())) await Tab.start(p, { kind: "every" });
+  else await ((await own.count()) ? own.first() : p.locator("[data-start-row], [data-play-start]").first()).click();
   await p.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
   await p.locator("[data-gallery-menu] [data-gallery-base] img").first().waitFor({ timeout: 15000 }).catch(() => {});
   await wait(p, 700);
@@ -891,7 +893,7 @@ async function main() {
       };
       await frame("bb1-games", "Today: the league's Games tab (tiles by length, Make a game a tile, Every kind of game at the end)", async () => {
         await PAGE.goto(`${BASE}/league/${S.nfl}/games`, { waitUntil: "domcontentloaded" });
-        await PAGE.locator("[data-games-every]").waitFor({ timeout: 60000 });
+        await PAGE.locator("[data-start-a-game]").waitFor({ timeout: 60000 });
         await wait(PAGE, 1200);
       });
       await frame("bb2-gamesheet", "Today: a game's sheet: Make a game on this one, and Start a game on · This game (two names for one act)", async () => {
@@ -943,8 +945,8 @@ async function main() {
       // e-week): one Start a game on a matchup, its This game squares and their setups, a sport's own scoring. ----
       const leagueSheet = async (pp, league = S.nfl) => {
         await pp.goto(`${BASE}/league/${league}/games`, { waitUntil: "domcontentloaded" });
-        await pp.locator("[data-games-every]").waitFor({ timeout: 60000 });
-        await tap(pp, "[data-games-every]");
+        await Tab.ready(pp);
+        await Tab.start(pp, { kind: "every" });
         await pp.locator("[data-gallery=gallery] [data-gallery-menu]").waitFor({ timeout: 90000 });
         await pp.locator('[data-gallery-base="make-ou-lead"]').first().waitFor({ timeout: 30000 }).catch(() => {});
         await wait(pp, 1200);

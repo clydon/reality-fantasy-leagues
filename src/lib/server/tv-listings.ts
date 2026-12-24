@@ -1,13 +1,15 @@
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
-import { hitOf, kindOf, pickSeason, sameShow, type TvSeason } from "@/lib/game/listing";
-import { easternDay, listingDays, scheduleRows, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
+import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
+import { easternDay, listingDays, scheduleRows, talkOf, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
 import { listedSeason, termsOf } from "./add-show";
+import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
 import { pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
+import { loudest, redditOn } from "./reddit";
 import { isTvmaze, ListingsUnavailable, scheduleDay, showListing, updatedShows, webScheduleDay } from "./listings";
 
 // All of TV and the daily listings job (docs/PLAN-new-design.md step 11 part 2; docs/HOSTING.md). Once a day:
@@ -64,6 +66,8 @@ export interface ListingsRun {
   /** Sport seasons looked at, episodes linked to their games, and people filled in from them (sports/season.ts linkSportSeasons);
    *  linked games' finals and lines kept (sports/matchup.ts refreshSportsEvents: scoreboards read, games kept). */
   sports?: { seasons: number; linked: number; people: number; days?: number; games?: number };
+  /** Whoever runs the site was told new shows are wanted, and why (library/fresh.ts). */
+  library?: string;
   errors?: string[];
 }
 
@@ -136,8 +140,9 @@ async function writeRows(rows: ListingRow[], read: string[], keepFrom: string): 
   }
 }
 
-/** A listing season's status by date, as seasonStatus says (listing.ts): no TVmaze call. A status set on the desk holds
- *  over the dates (status_held_at, 0422) until Setup's "Back to its listing's dates". */
+/** Every season's status by its dates and episodes, as seasonStatus says (listing.ts): no TVmaze call. A status set on the desk holds
+ *  over the dates (status_held_at, 0422) until Setup's "Back to its listing's dates". One with no listing only ever moves to finished, once its
+ *  last episode has aired: nothing else closes it (Survivor 51 read "on now" a week after its finale). */
 export async function statusesByDate(now: Date): Promise<number> {
   const status = `CASE WHEN premiere_date IS NULL OR premiere_date > $1::date THEN 'upcoming'
                        WHEN finale_date IS NOT NULL AND finale_date < $1::date THEN 'completed' ELSE 'airing' END`;
@@ -145,7 +150,14 @@ export async function statusesByDate(now: Date): Promise<number> {
     `UPDATE show_seasons SET status = ${status}, updated_at = now() WHERE listing_id IS NOT NULL AND status_held_at IS NULL AND status IS DISTINCT FROM ${status}`,
     [now.toISOString().slice(0, 10)]
   );
-  return rowCount ?? 0;
+  const { rows } = await pool.query<{ id: string; premiere: string | null; finale: string | null; last: Date }>(
+    `SELECT ss.id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere, to_char(ss.finale_date, 'YYYY-MM-DD') AS finale, e.air_at AS last
+       FROM show_seasons ss JOIN shows s ON s.id = ss.show_id JOIN season_episodes e ON e.season_id = ss.id AND e.number = ss.episode_count
+      WHERE ss.status = 'airing' AND ss.status_held_at IS NULL AND s.kind IS DISTINCT FROM 'sport' AND e.air_at IS NOT NULL`
+  );
+  const over = rows.filter((r) => seasonStatus({ premiereDate: r.premiere, endDate: r.finale, lastAt: r.last }, now) === "completed").map((r) => r.id);
+  if (over.length) await pool.query("UPDATE show_seasons SET status = 'completed', updated_at = now() WHERE id = ANY($1::uuid[])", [over]);
+  return (rowCount ?? 0) + over.length;
 }
 
 type OurSeason = { id: string; number: number; listingId: number | null; status: string; finale: string | null };
@@ -191,7 +203,10 @@ async function keepSeasons(base: string, now: Date, pace: () => Promise<void>, r
     // Its seasons come from the listings (its newest was made from one): a dated season after it is made too.
     const newest = seasons[seasons.length - 1];
     if (newest.listingId == null) continue;
-    const next = found.seasons.filter((t: TvSeason) => t.number > newest.number && !!t.premiereDate).sort((a, b) => a.number - b.number);
+    // One that's announced with no date yet too, once the one before it is over: it's coming, and its page says so.
+    const next = found.seasons
+      .filter((t: TvSeason) => t.number > newest.number && (!!t.premiereDate || (t.number === newest.number + 1 && newest.status === "completed")))
+      .sort((a, b) => a.number - b.number);
     for (const t of next) {
       await pace();
       const id = await listedSeason(show.id, found.show, t, base, now, null);
@@ -319,6 +334,11 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     note("shows by name", e);
   }
   try {
+    await lastNightsTalk(now, base);
+  } catch (e) {
+    note("last night's talk", e);
+  }
+  try {
     // Art and cast photos for a few shows and seasons nobody's looked for yet (or due TMDB's six-month re-ask): show-art.ts.
     run.art = await sweepArt(base);
   } catch (e) {
@@ -349,6 +369,11 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   } catch (e) {
     note("sports cache", e);
   }
+  try {
+    run.library = (await remindLibrary(now))?.why;
+  } catch (e) {
+    note("the library", e);
+  }
   // Where people have been, past its thirty days (visits.ts).
   try {
     await pruneSteps();
@@ -369,9 +394,24 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
   return run;
 }
 
-/** The week on TV as the guide reads it (/api/listings/week): the same for everyone, from yesterday on. */
-export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[] }> {
-  const { rows } = await pool.query(
+const TALK = "tv_talk";
+/**
+ * What everybody talked about last night, for a couch with nothing new to say (Home, "Talked about last night"): last night's shows by how many
+ * comments their episode threads had on Reddit. One ask a day, and only the show and the count are kept: no thread's title, nor a word of it.
+ * `reddit`: a check's stand-in; a run on stand-in listings never asks the real one.
+ */
+export async function lastNightsTalk(now: Date, base: string, reddit?: string): Promise<void> {
+  if ((!isTvmaze(base) && !reddit) || !redditOn(reddit)) return;
+  const night = easternDay(now, -1);
+  const { rows } = await pool.query("SELECT DISTINCT tvmaze_id AS \"tvmazeId\", name FROM tv_listings WHERE day = $1::date AND COALESCE(type, '') <> 'Sports'", [night]);
+  if (!rows.length) return;
+  const said = talkOf(await loudest(reddit), rows);
+  await pool.query("INSERT INTO app_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()", [TALK, JSON.stringify({ night, rows: said })]);
+}
+
+/** The week on TV as the guide reads it (/api/listings/week): the same for everyone, from yesterday on; and last night's talk, on the day after it. */
+export async function listingsWeek(now = new Date()): Promise<{ listings: WeekListing[]; talk?: { tvmazeId: number; comments: number }[] }> {
+  const [{ rows }, talk] = await Promise.all([pool.query(
     // A show set up here is a competition by its own kind (Below Deck is a series however its listing reads); the rest by
     // their listing's (competitionOf).
     `SELECT l.tvmaze_id AS "tvmazeId", l.name, l.network, l.country, l.type, l.art_url AS "artUrl", l.weight, l.air_at AS "airAt",
@@ -379,8 +419,9 @@ export async function listingsWeek(now = new Date()): Promise<{ listings: WeekLi
        FROM tv_listings l LEFT JOIN shows s ON s.tvmaze_id = l.tvmaze_id AND s.set_up_at IS NOT NULL
       WHERE l.day >= $1::date ORDER BY l.air_at, l.episode_id`,
     [easternDay(now, -1)]
-  );
-  return { listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() }))) };
+  ), pool.query("SELECT value FROM app_settings WHERE key = $1", [TALK])]);
+  const said = talk.rows[0]?.value as { night: string; rows: { tvmazeId: number; comments: number }[] } | undefined;
+  return { ...(said?.night === easternDay(now, -1) && said.rows.length ? { talk: said.rows } : {}), listings: weekListings(rows.map((r) => ({ ...r, airAt: (r.airAt as Date).toISOString() }))) };
 }
 
 /** What a check (or someone by hand) sees: the last run and the rows per day. */

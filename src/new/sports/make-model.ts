@@ -8,7 +8,7 @@ import { momentOf, playMoment } from "@/lib/sports/clock";
 import { keptPlays } from "@/lib/sports/final";
 import type { LiveGame } from "@/lib/sports/live";
 import * as MG from "@/lib/sports/make-game";
-import { clockKey, readClock, useLiveGame, useSides } from "./live-view";
+import { clockKey, readClock, useLiveGame, useSides } from "./live-game";
 
 // Make a game's model (docs/PLAN-make-a-game.md step 4; docs/PLAN-create-a-game.md B5): what a game can be made of at your moment, and
 // the start, for both its sheets: Make a game's own (make-game.tsx: the live view's door, the sports watch along) and Start a game's

@@ -339,8 +339,8 @@ function rulebookAnswer(prompt) {
     await page.goto(`${BASE}/show/${sid}/backstage/results?ep=6`);
     await page.locator("[data-question='6']").waitFor({ timeout: 20000 });
     check(
-      (await page.locator("[data-question='6']").getAttribute("data-settling")) === "bot" && /Our bot is checking a result again/.test(await page.locator("[data-question='6']").innerText()),
-      "Backstage: our bot is checking a result again (nothing for the couch to do)"
+      (await page.locator("[data-question='6']").getAttribute("data-settling")) === "bot" && /Our bot is checking one thing again/.test(await page.locator("[data-question='6']").innerText()),
+      "Backstage: our bot is checking one thing again (nothing for the couch to do)"
     );
     check(!(await page.locator("[data-question='6'] button").count()), "no button on it");
     await page.locator("[data-question='6']").scrollIntoViewIfNeeded();

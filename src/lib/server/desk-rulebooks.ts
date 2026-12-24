@@ -1,5 +1,7 @@
 import { howItWorks, blockSummaries, type HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import { askedAs } from "@/lib/game/show-asked.js";
+import StateLogic from "@/lib/game/state-logic.js";
+import { holdPoints } from "@/lib/game/scoring-sets";
 import { gamesFor } from "@/lib/game/formats/rulebook-fits.js";
 import type { GameFit } from "@/lib/game/formats/rulebook-fits";
 import { shapeById, shapesOf } from "@/lib/game/formats/rulebook-shapes.js";
@@ -27,6 +29,7 @@ import { seasonStats } from "./season-stats";
 import { LADDER } from "@/lib/game/formats/rulebook-scores";
 import { deskNotices } from "./show-changes";
 import { latestAired, seasonSchedules } from "./schedule";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A rulebook on the desk (docs/PLAN-new-design.md step 6b part 2; rulebooks phases 4-6; the mock's rulebook.js
 // adminRulebook): the rulebook's page is its editor. Each part (who's playing, the season, each episode, ways out,
@@ -156,7 +159,7 @@ async function seasonOf(r: Rulebook) {
   const seasonId = r.seasonId ?? (r.leagueId ? (await leagueSeason(r.leagueId)).seasonId : null);
   if (!seasonId) return null;
   const { rows } = await pool.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name, s.name AS show, s.listing, ${cardArtSql()} AS art_url, ss.episode_count, ss.rulebook_live, ss.status, ss.season_number, ss.called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
@@ -176,6 +179,7 @@ async function seasonOf(r: Rulebook) {
     everywhere: flag[0]?.value === true,
     airing: s.status === "airing",
     number: s.season_number as number,
+    asked: askedSeason({ season_number: s.season_number as number, called: s.called as string | null }),
   };
 }
 
@@ -395,7 +399,8 @@ async function libraryOf(r: Rulebook): Promise<DeskRulebook["library"]> {
   };
 }
 
-/** Every league following rulebook `id` gets its version now (or none, while its season's leagues don't play by it). */
+/** Every league following rulebook `id` gets its version now (or none, while its season's leagues don't play by it). One that's been
+ *  scored keeps the points it had: the show changing what something's worth never moves a score its own people didn't move. */
 export async function pushRulebook(id: string): Promise<{ written: number; stayed: string[] }> {
   const using = await leaguesUsing(pool, id);
   let written = 0;
@@ -404,7 +409,10 @@ export async function pushRulebook(id: string): Promise<{ written: number; staye
     try {
       let out: Awaited<ReturnType<typeof syncLeagueRulebook>> | null = null;
       await withLeagueLock(l.id, async (s, client) => {
+        // What the show gave before, for a game that's been scored: its points stay what they were (scoring-sets.ts holdPoints).
+        const was = StateLogic.piecesOf(s).scores === "moments" ? StateLogic.defaultEventPoints(s) : null;
         out = await syncLeagueRulebook(client, l.id, s.settings as never);
+        if (was) holdPoints(s, was);
       });
       const r = out as unknown as Awaited<ReturnType<typeof syncLeagueRulebook>>;
       if (r.written) written++;
@@ -583,7 +591,7 @@ export async function saveAsTemplate(user: SessionUser, id: string): Promise<{ i
 /** What a season's rulebook research knows of the season: the show, the season, whether it's airing and how far it's got. */
 async function askContext(r: Rulebook) {
   const season = await seasonOf(r);
-  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.number}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
+  return { show: season?.askedAs ?? r.name, season: season ? `season ${season.asked}` : undefined, airing: !!season?.airing, aired: season?.aired ?? 0, episodeCount: season?.episodeCount ?? null };
 }
 
 /**

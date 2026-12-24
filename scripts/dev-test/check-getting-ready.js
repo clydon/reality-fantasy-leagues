@@ -163,7 +163,7 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       await row.click();
       await page.locator('[data-setting="where-look-up"]').waitFor({ timeout: 20000 });
       const looks = await page.locator('[data-setting="where-look-up"]').textContent();
-      check(/Look up all 3 that are out/.test(looks ?? ""), "Where are you offers to look up all 3 that are out, on", looks);
+      check(/Get what happened in all 3/.test(looks ?? ""), "How far are you offers to get what happened in all 3, on", looks);
       await shot("where-look-up");
       await page.locator("[data-where-save]").click();
       await page.locator("[data-added-ready]").waitFor({ timeout: 20000 });

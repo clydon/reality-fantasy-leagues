@@ -152,7 +152,7 @@ async function say(pool, w, name) {
 /** Somebody's browser, at 390, with what an arrival or a tour would put in the way left out. */
 async function browse(who) {
   const { open } = require("./browser");
-  return open({ user: `zt_nd_${who}`, pass: nf.PASSWORD, width: 390, height: 844, motion: "off" });
+  return open({ user: `zt_nd_${who}`, pass: nf.PASSWORD, width: 390, height: 844, motion: "off", worker: false });
 }
 const BASE = process.env.BASE || "http://localhost:3000";
 
@@ -229,6 +229,35 @@ async function slow(pool, dir) {
   await b.close();
 }
 
+/** A page opened with what was said held back till `come()`, on a phone that's never had it: what was read last time is kept and drawn at once, so it's
+ *  put away first, from an address with none of the app on it to keep it again. */
+async function slowTalk(page, url, ready, look) {
+  await page.goto(`${BASE}/api/me`);
+  await page.evaluate(async () => {
+    localStorage.clear();
+    for (const d of await indexedDB.databases()) await new Promise((f) => { const r = indexedDB.deleteDatabase(d.name); r.onsuccess = r.onerror = r.onblocked = f; });
+  });
+  const TALK = /\/api\/seasons\/[^/]+\/talk/;
+  let go = false;
+  let asked = 0;
+  // A screen's reads go as one call (data.ts sendTogether): refused, each goes on its own, and this one can be held.
+  await page.route(/\/api\/screen/, (r) => r.fulfill({ status: 404, json: {} }));
+  await page.route(TALK, async (r) => {
+    asked++;
+    while (!go) await new Promise((f) => setTimeout(f, 200));
+    await r.continue().catch(() => {});
+  });
+  try {
+    await page.goto(url, { waitUntil: "load" });
+    await page.locator(ready).waitFor({ timeout: 45_000 });
+    await look(() => asked, () => (go = true));
+  } finally {
+    go = true;
+    await page.unroute(TALK);
+    await page.unroute(/\/api\/screen/);
+  }
+}
+
 async function checks(pool, dir) {
   fs.mkdirSync(dir, { recursive: true });
   const w = await found(pool);
@@ -291,13 +320,44 @@ async function checks(pool, dir) {
   await seen10("jordan", EP - 1);
   await at(EP - 1);
   const three = await warned();
-  check(/^Don.t give away Episode 11\. \w+, \w+ and \w+ haven.t seen it$/.test(three ?? "") && !/Riley/.test(three), "three behind: all three by name, and nothing of Riley, who hides where they are", three);
+  check(/^Don.t give away what comes next\. \w+, \w+ and \w+ haven.t seen Episode 11, and others may be further back$/.test(three ?? "") && !/Riley/.test(three), "three behind: all three by name, and Riley, who hides where they are, counted and not named", three);
   await p.screenshot({ path: path.join(dir, "behind-three.png") });
   await seen10("casey", EP);
   await seen10("jordan", EP);
   await seen10("sam", EP);
   await at(EP - 1);
-  check((await warned()) === null, "only Riley behind: nobody named, and nothing said", await warned());
+  const some = "Don’t give away what comes next. Some of you may not have seen it";
+  // (What was read last time is drawn first: on a slow machine the couch as it was, for a second or more.)
+  const settles = async (want) => { for (let i = 0; i < 40 && (await warned()) !== want; i++) await p.waitForTimeout(250); return (await warned()) === want; };
+  check(await settles(some), "only Riley, who hides where they are: nobody named, and it's said that somebody may be", await warned());
+  await p.screenshot({ path: path.join(dir, "behind-some.png") });
+  await seen10("riley", EP);
+  await seen10("sam", 3);
+  await at(EP - 1);
+  check(await settles(some), "Sam on 3, who'll read it on getting there: the same, to the letter", await warned());
+  await at(EP);
+  check(await settles(null), "nobody to warn of on the latest, however far back somebody is", await warned());
+  // Watching privately: nobody hears.
+  await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
+  await at(EP);
+  const hears = async () => (await p.locator("[data-who-hears]").innerText().catch(() => null));
+  check((await hears()) === "Watching privately: what you say stays yours", "watching privately, the box says it stays yours", await hears());
+  await p.screenshot({ path: path.join(dir, "private.png") });
+  await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
+  // The send that fails after the page has moved on: the words are there on coming back.
+  await at(EP);
+  await p.route(/\/talk\/11/, async (r) => (r.request().method() === "POST" ? (await new Promise((f) => setTimeout(f, 2500)), r.abort()) : r.continue()));
+  await p.locator("[data-composer] textarea").fill("Said as the signal went");
+  await p.locator('[data-composer] button[aria-label="Send"]').click();
+  await p.waitForTimeout(300);
+  await p.locator(`[data-strip-ep="${EP - 1}"]`).click();
+  await p.waitForTimeout(4000);
+  check((await p.locator("[data-composer] textarea").inputValue()) !== "Said as the signal went", "a send that failed after moving on isn't put in another episode's box");
+  await p.locator(`[data-strip-ep="${EP}"]`).click();
+  await p.waitForTimeout(1500);
+  check((await p.locator("[data-composer] textarea").inputValue()) === "Said as the signal went", "and is there on coming back", await p.locator("[data-composer] textarea").inputValue());
+  await p.locator("[data-composer] textarea").fill("");
+  await p.unroute(/\/talk\/11/);
   await seen10("sam", EP - 1);
   await seen10("riley", EP);
   await pool.query("UPDATE league_memberships SET results_seen_through = $2 WHERE user_id = ANY($1::text[])", [[w.users.jordan, w.users.riley], EP]);
@@ -323,6 +383,61 @@ async function checks(pool, dir) {
   await p.waitForTimeout(1500);
   check((await p.locator("[data-composer] textarea").inputValue()) === "Kept for ten", "back on 10: the words not sent are still there", await p.locator("[data-composer] textarea").inputValue());
 
+  // The same episode's watch along, seen again: the same warning over its bar; privately, whose it is.
+  const again = async () => {
+    await p.goto(`${S}/tonight?page=watch&ep=${EP - 1}`, { waitUntil: "load" });
+    await p.locator("[data-watch-start], [data-watch-bar] textarea, [data-watch-bar] input").first().waitFor({ timeout: 45_000 });
+    if (await p.locator("[data-watch-start]").count()) {
+      // (Its buttons move as what's read comes in, BACKLOG 859.)
+      await p.waitForTimeout(1500);
+      await p.locator("[data-watch-start] [data-start]").first().click({ timeout: 10_000 }).catch(() => {});
+    }
+    await p.locator("form[data-watch-bar]").waitFor({ timeout: 20_000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+  };
+  await again();
+  check(/Don.t give away Episode 11\. Sam hasn.t seen it/.test((await warned()) ?? ""), "Episode 10's watch along, seen again, says it over its bar", await warned());
+  const fits = await p.evaluate(() => { const [w, f] = [document.querySelector("[data-behind]"), document.querySelector("form[data-watch-bar]")].map((e) => e?.getBoundingClientRect()); return { gap: w && f ? Math.round(f.top - w.bottom) : null, foot: f ? Math.round(innerHeight - f.bottom) : null, wide: document.documentElement.scrollWidth }; });
+  check(fits.gap === 0 && fits.foot >= 0 && fits.wide === 390, "on the bar, and both on the phone", fits);
+  await p.screenshot({ path: path.join(dir, "again.png") });
+  await p.setViewportSize({ width: 320, height: 640 });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: path.join(dir, "again-320.png") });
+  await p.setViewportSize({ width: 390, height: 844 });
+
+  // Left running: the way back to it stands on the episode's box, never over it.
+  await at(EP - 1);
+  await p.locator("[data-watch-return]").waitFor({ timeout: 10_000 }).catch(() => {});
+  await p.waitForTimeout(1500);
+  const stand = await p.evaluate(() => { const [r, c] = ["[data-watch-return]", "[data-composer]"].map((s) => document.querySelector(s)?.getBoundingClientRect()); return r && c ? { gap: Math.round(c.top - r.bottom) } : null; });
+  check(!!stand && stand.gap >= 0, "with it left running, the way back stands on the box and not over it", stand);
+  await p.screenshot({ path: path.join(dir, "return.png") });
+  await p.locator("[data-watch-return-drop]").click({ timeout: 5000 }).catch(() => {});
+
+  // Where a GIF goes, said as it is.
+  const gifSheet = async () => {
+    await at(EP - 1);
+    await p.locator("[data-composer] button", { hasText: "GIF" }).first().click();
+    await p.waitForTimeout(900);
+    return (await p.locator("body").innerText()).replace(/\s+/g, " ");
+  };
+  const open = await gifSheet();
+  check(/the couch sees it once they.ve watched/.test(open), "a GIF for the couch: they see it once they've watched", open.slice(-300));
+  await pool.query("UPDATE show_follows SET private = true WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
+  const shut = await gifSheet();
+  check(/only you see it while you watch privately/.test(shut), "watching privately: only you", shut.slice(-300));
+  await p.screenshot({ path: path.join(dir, "gif-private.png") });
+  await pool.query("UPDATE show_follows SET private = false WHERE user_id = $1 AND season_id = $2", [w.users.alex, w.seasonId]);
+
+  // What was said is slow to come: Tonight's card isn't held for it past three seconds, and it's there when it comes.
+  await slowTalk(p, `${S}/tonight`, "[data-a2-on-couch]", async (asked, come) => {
+    await p.locator("[data-night-talk]").waitFor({ timeout: 8_000 }).catch(() => {});
+    check(asked() > 0 && (await p.locator('[data-night-talk="0"]').count()) === 1, "Tonight's card with the talk not come: there's a way in within a few seconds", asked());
+    come();
+    await p.locator('[data-night-talk="2"]').waitFor({ timeout: 15_000 }).catch(() => {});
+    check((await p.locator('[data-night-talk="2"]').count()) === 1, "and what was said is there when it comes");
+  });
+
   // Tonight's one card, and the way in.
   await p.goto(`${S}/tonight`, { waitUntil: "load" });
   await p.locator("[data-night-talk]").waitFor({ timeout: 45_000 });
@@ -332,7 +447,10 @@ async function checks(pool, dir) {
   await p.locator("[data-night-talk]").click();
   await p.waitForURL(/\/episodes/, { timeout: 15_000 });
   check(true, "which opens the episode");
-  check(!b.errors.length, "no page errors (alex)", b.errors.slice(0, 4));
+  // (What this failed itself, the send above and slowTalk's screen call, is said in the console.)
+  const ours = (e) => (/ERR_FAILED/.test(e) && /\/talk\/11/.test(e)) || /\/api\/screen/.test(e);
+  const wrong = b.errors.filter((e) => !ours(e));
+  check(!wrong.length, "no page errors (alex)", wrong.slice(0, 4));
   await b.close();
 
   // Sam, a night behind.
@@ -343,9 +461,59 @@ async function checks(pool, dir) {
   check(/^Alex, Riley and others talked about Episode 11|^\w+(, \w+)? and (\w+|others) talked about Episode 11/.test(row) && /when you.ve seen it/.test(row), "Sam: who talked about 11, and nothing else", row);
   const all = await s.page.locator("body").innerText();
   check(!FEW.some(([, , text]) => all.includes(text)) && (await s.page.locator("[data-composer]").count()) === 0, "none of the words, and no box");
-  check(!s.errors.length, "no page errors (sam)", s.errors.slice(0, 4));
+  // Who's still in, under it, isn't held for it either.
+  await slowTalk(s.page, `${S}/episodes?page=ep${EP}`, "[data-not-seen]", async (asked, come) => {
+    await s.page.waitForTimeout(4500);
+    check(asked() > 0 && (await s.page.locator("[data-still-in]").count()) === 1 && (await s.page.locator("[data-held-talk]").count()) === 0, "the talk not come: the page under it is there all the same", asked());
+    come();
+    await s.page.locator("[data-held-talk]").waitFor({ timeout: 15_000 }).catch(() => {});
+    check((await s.page.locator("[data-held-talk]").count()) === 1, "and who talked about it when it comes");
+  });
+  check(!s.errors.filter((e) => !ours(e)).length, "no page errors (sam)", s.errors.slice(0, 4));
   await s.page.screenshot({ path: path.join(dir, "held.png") });
   await s.close();
+
+  // A couch of one: whoever's said something is heard by whoever joins, and the box and Tonight's row both say so.
+  const { rows: others } = await pool.query("SELECT to_jsonb(m) AS row FROM couch_members m WHERE couch_id = $1 AND user_id <> $2", [w.couchId, w.users.alex]);
+  await pool.query("DELETE FROM couch_members WHERE couch_id = $1 AND user_id <> $2", [w.couchId, w.users.alex]);
+  try {
+    await say(pool, w, "empty");
+    const alone = "Just you on this couch so far: what you say waits for whoever joins";
+    const o = await browse("alex");
+    const words = async (sel) => {
+      await o.page.locator(sel).first().waitFor({ timeout: 45_000 }).catch(() => {});
+      await o.page.waitForTimeout(800);
+      return (await o.page.locator(sel).first().innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+    };
+    await o.page.goto(`${S}/tonight`, { waitUntil: "load" });
+    const row = await words('[data-night-talk="0"]');
+    check(row === `Say something about Episode ${EP} ${alone}`, "a couch of one, Tonight's row: say something, and who it waits for", row);
+    await o.page.locator('[data-night-talk="0"]').evaluate((e) => window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 300 })).catch(() => {});
+    await o.page.waitForTimeout(600);
+    await o.page.screenshot({ path: path.join(dir, "alone-tonight.png") });
+    for (const n of [EP, EP - 1]) {
+      await o.page.goto(`${S}/episodes?page=ep${n}`, { waitUntil: "load" });
+      const box = await words("[data-who-hears]");
+      check(box === alone && (await o.page.locator("[data-behind]").count()) === 0, `its box on Episode ${n} says the same, and warns of nobody`, box);
+    }
+    await o.page.locator("[data-composer] textarea").fill("Said to an empty couch");
+    await o.page.locator('[data-composer] button[aria-label="Send"]').click();
+    await o.page.locator("[data-how-was-it] [data-said]", { hasText: "Said to an empty couch" }).waitFor({ timeout: 15_000 }).catch(() => {});
+    await o.page.waitForTimeout(1200);
+    const kept = await pool.query("SELECT couch_id = $2 AS on_couch, said_in FROM chat_messages WHERE season_id = $1 AND text = 'Said to an empty couch'", [w.seasonId, w.couchId]);
+    check(kept.rows.length === 1 && kept.rows[0].on_couch === true && kept.rows[0].said_in === "episode", "what's said there is on the couch, so whoever joins has it", kept.rows);
+    await o.page.screenshot({ path: path.join(dir, "alone.png") });
+    await o.page.setViewportSize({ width: 320, height: 640 });
+    await o.page.waitForTimeout(400);
+    const at320 = await o.page.evaluate(() => ({ wide: document.documentElement.scrollWidth, box: document.querySelector("[data-composer]").getBoundingClientRect().height }));
+    check(at320.wide === 320 && at320.box < 200, "and at 320 it fits", at320);
+    await o.page.screenshot({ path: path.join(dir, "alone-320.png") });
+    check(!o.errors.length, "no page errors (alone)", o.errors.slice(0, 4));
+    await o.close();
+  } finally {
+    for (const { row } of others) await pool.query("INSERT INTO couch_members SELECT * FROM jsonb_populate_record(NULL::couch_members, $1::jsonb) ON CONFLICT DO NOTHING", [JSON.stringify(row)]);
+    await say(pool, w, "few");
+  }
   return failed;
 }
 

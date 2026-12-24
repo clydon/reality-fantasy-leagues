@@ -1,63 +1,62 @@
 "use client";
 
 import { RuleText } from "./rule-text";
-import { LeagueRulesBody, VersusBody } from "./league-sheets";
+import { HowToPlayBody, VersusBody } from "./league-sheets";
+import { hasScoring, useScoringPage } from "./scoring-page";
 import { epName } from "@/lib/game/show-words";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { Bot, Check, RotateCcw, ShieldCheck, X } from "lucide-react";
 import { moves as write, useAfterSave, useEpisodeBingo, useEpisodeCalls, useGameQuestions, useRoster, useSeasonStats, type GameView, type QuestionFace, type TableRow } from "../data";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { NavLink } from "../nav";
+import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { ordinal, ownName } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { Avatar } from "../ui/bars";
+import { usePushedPage } from "../ui/page";
 import { Sheet } from "../ui/sheet";
 import { nightKind, type NightKind, type Square } from "@/lib/game/game-plays";
 import { useWithRoles } from "../sports/faces";
-import { CompareCounts } from "./cast";
-import { AthleteSheet, CastSheet, ComparePick, StatBoard, lensGamesFor, type Athlete } from "./cast-sheet";
+import { AthleteFace, ShowFace } from "../face/face";
+import type { From } from "../face/model";
+import { FaceWall } from "./cast";
 import { LATE_SET, LateMark, LineupSheet, signed } from "./lineup-sheet";
 import { castName, faceIn, first } from "./moves";
 import { Face } from "./parts";
 import { answerWords, verdictWords } from "./questions";
-import { statValue } from "./stats";
-import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason, slotWord } from "./game-week";
+import { CompareBody, EpisodeGames, GameTable, MatchupBody, MatchupTitle, PersonSeason } from "./game-week";
 import { oneGame } from "./this-week";
 import { PriceEnd } from "./price-end";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The sheet family on a game's page and every tab (docs/PLAN-start-a-game-gpt.md U1, "Step 2 brief": the sheet family, once;
 // U0's canvas v58, boards R4 and R6, `make_person_sheet.js` and `make_hybrid.js`). Every name, square, episode, face and number is a
 // door to the next view down, keeping the episode you were on: a person's sheet (their strip of weeks in the game's own terms, the
 // chosen episode's plays in their scored state, then the season), an episode's sheet (everyone's plays that night, ‹ › through the
-// episodes), a castaway's sheet (cast-sheet.tsx: one sheet from every way in, counted by the show or a game), a stat's board
-// (everyone ranked on it), a compare, the rules. Each opens as a sheet over the last with the path back on top ("Survival Pool ›
+// episodes), a castaway's card (src/new/face: one card for a face, whatever it was tapped on), a
+// compare, the rules. Each opens as a sheet over the last with the path back on top ("Survival Pool ›
 // Joanna ›", each part a way back); the phone's back takes the top one down (sheet-history.ts), Close shuts them all. A drill may
 // have no game of its own (the Cast tab's, useGameDrill): each door then names the game it reads (`game`), and doors opened from a
 // level read that level's game unless they name another. The squares come from GameView.plays (game-plays.ts), only as far as you've
 // seen; anyone's next move says only whether it's set. A lineup's sheet is today's (lineup-sheet.tsx), kept as it is.
 
 /** `game`: the game a door reads, when it isn't the drill's own (a person from a castaway's In your games, any door on the Cast
- *  tab). A castaway: by `id` in that game or by `name`; `lens` the game their sheet counts by (null: the show; left out: the game
- *  it was opened from, when that game counts people week by week); `episode` the week it was opened from and `holder` whose lineup
- *  they were in that week (BACKLOG 251: the sheet leads with that week). A stat's board: `from` the castaway whose sheet opened it. */
+ *  tab). A castaway: by `id` in that game or by `name`; `episode` the one it was opened from, which their card opens on. */
 type In = { game?: string };
 export type Door =
   | ({ kind: "person"; playerId: string; episode: number | null } & In)
   | ({ kind: "episode"; episode: number } & In)
   | ({ kind: "night"; episode: number } & In)
-  | ({ kind: "cast"; id?: string; name?: string; lens?: string | null; episode?: number; holder?: string } & In)
+  | ({ kind: "cast"; id?: string; name?: string; episode?: number } & In)
   | ({ kind: "rules" } & In)
   | ({ kind: "matchup"; playerId: string; episode: number } & In)
   | ({ kind: "compare"; a: string; b: string; episode?: number } & In)
   | ({ kind: "table" } & In)
-  | ({ kind: "stat"; key: string; title?: string; from: string | null; lens: string | null } & In)
-  | ({ kind: "pick"; name: string; lens: string | null } & In)
-  | ({ kind: "versus"; a: string; b: string; lens: string | null; episode?: number } & In)
-  // The league page (docs/design-round/show-games-build.md): you and someone on the couch side by side, and the game's Rules.
+  | ({ kind: "pick"; name: string } & In)
+  // The league page (docs/design-round/show-games-build.md): you and someone on the couch side by side, and How to play.
   | ({ kind: "you-them"; playerId: string } & In)
   | ({ kind: "league-rules"; waiverNote?: string | null } & In);
 type Level = { key: number; door: Door; open: boolean };
@@ -97,9 +96,8 @@ export function useDrill() {
 export type DrillState = ReturnType<typeof useDrill>;
 
 /** `g`: the drill's game (null: a tab's drill, each door naming its game); `wg`: the game this week is read from (a game in stages:
- *  the stage being played now; else the game itself); `runs`: you run the game (you settle its side bets); `onFlag`: Something
- *  wrong on a story's episode. */
-type Ctx = { g: GameView | null; show: ShowData; seasonId: string; rules: string[]; wg?: GameView; runs?: boolean; onFlag?: ((episode: number, who: string) => void) | null };
+ *  the stage being played now; else the game itself); `runs`: you run the game (you settle its side bets). */
+type Ctx = { g: GameView | null; show: ShowData; seasonId: string; rules: string[]; wg?: GameView; runs?: boolean };
 /** A level that reads a game. */
 type GameCtx = Omit<Ctx, "g"> & { g: GameView };
 
@@ -150,11 +148,9 @@ function titleOf(d: Door, ctx: Ctx): string {
   if (d.kind === "matchup") return `${epName(show.words, d.episode, "short")}`;
   if (d.kind === "compare") return g ? `${castName(faceIn(g, d.a), g)} vs ${castName(faceIn(g, d.b), g)}` : "Side by side";
   if (d.kind === "table") return "Everyone";
-  if (d.kind === "stat") return d.title ?? "The ranking";
   if (d.kind === "pick") return "Compare";
-  if (d.kind === "versus") return `${first(d.a)} vs ${first(d.b)}`;
   if (d.kind === "you-them") return `You and ${first(g?.table.find((r) => r.playerId === d.playerId)?.name ?? "them")}`;
-  if (d.kind === "league-rules") return "Rules";
+  if (d.kind === "league-rules") return "How to play";
   return "How it plays";
 }
 
@@ -170,6 +166,8 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   const door = level.door;
   const d: Door = door.kind === "you-them" && !gameOf(door, ctx)?.table.some((r) => r.you) ? { ...door, kind: "person", episode: null } : door;
   const sport = ctx.show.header?.show.kind === "sport";
+  const scoring = useScoringPage();
+  const how = usePushedPage("how-it-works");
   // The game this level reads (a sport's faces carry their positions), and the doors opened from it read it too unless they name
   // another.
   const own = gameOf(d, ctx);
@@ -178,20 +176,10 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   const onOpenChange = (o: boolean) => !o && drill.close(level.key);
   const sheet: SheetBits = { open: level.open, onOpenChange, crumb, plain };
   const { show, seasonId } = ctx;
-  if (d.kind === "cast") {
-    const onFlag = ctx.onFlag
-      ? (episode: number, who: string) => {
-          drill.closeAll();
-          ctx.onFlag!(episode, who);
-        }
-      : null;
-    return <CastLevel show={show} seasonId={seasonId} g={g} d={d} sheet={sheet} go={go} onLens={(lens) => drill.swap(level.key, { ...d, lens })} onWeek={(n) => drill.swap(level.key, { ...d, episode: n })} onFlag={onFlag} />;
-  }
-  if (d.kind === "stat") return <StatLevel show={show} seasonId={seasonId} d={d} sheet={sheet} go={go} />;
-  if (d.kind === "pick") return <PickLevel show={show} seasonId={seasonId} d={d} sheet={sheet} onPick={(b) => drill.swap(level.key, { kind: "versus", a: d.name, b, lens: d.lens, game: d.game })} />;
+  if (d.kind === "cast") return <CastLevel show={show} seasonId={seasonId} g={g} d={d} sheet={sheet} go={go} />;
+  if (d.kind === "pick") return <PickLevel show={show} seasonId={seasonId} d={d} sheet={sheet} />;
   // The night itself (no game of its own): its doors read the show, not the game the path started in.
   if (d.kind === "night") return <NightLevel show={show} seasonId={seasonId} d={d} sheet={sheet} open={drill.open} onStep={(n) => drill.swap(level.key, { ...d, episode: n })} />;
-  if (d.kind === "versus") return <VersusLevel show={show} seasonId={seasonId} d={d} sheet={sheet} go={go} onEpisode={(n) => drill.swap(level.key, { ...d, episode: n })} />;
   if (!g) return null;
   // A level on the drill's own game keeps the page's week and rules; one on another game reads that game's.
   const gctx: GameCtx = { ...ctx, g, wg: own === ctx.g ? ctx.wg : undefined, rules: own === ctx.g ? ctx.rules : g.rules };
@@ -207,8 +195,9 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   if (d.kind === "league-rules") {
     const wg = gctx.wg ?? g;
     return (
-      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="Rules" subtitle={`${wg.name} · how it scores${wg.page.places.includes("move:waivers") ? ", waivers" : ""}, how it plays`}>
-        <LeagueRulesBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} />
+      <Sheet open={level.open} onOpenChange={onOpenChange} crumb={crumb} plain={plain} title="How to play" subtitle={wg.name}>
+        {/* Scoring and How it works are pages over the game: the sheets go down with the tap (as Manage this game does from its ⋯). */}
+        <HowToPlayBody g={wg} show={show} rules={gctx.rules} waiverNote={d.waiverNote ?? null} onScoring={hasScoring(wg) ? () => (drill.closeAll(), scoring.openOn(wg)) : null} onHow={() => (drill.closeAll(), how.show())} />
       </Sheet>
     );
   }
@@ -280,7 +269,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
         subtitle={t.subtitle}
         stepper={eps.length > 1 ? { prev: at > 0 ? `${epName(show.words, eps[at - 1], "tag")}` : null, next: at >= 0 && at < eps.length - 1 ? `${epName(show.words, eps[at + 1], "tag")}` : null, onStep: step } : undefined}
       >
-        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id, holder) => go.open({ kind: "cast", id, episode: d.episode, ...(holder ? { holder } : {}) })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
+        <MatchupBody key={`${d.playerId}:${d.episode}`} g={wg} pid={d.playerId} n={d.episode} words={show.words} sport={sport} league={show.header?.sportsLeague ?? null} onFace={(id) => go.open({ kind: "cast", id, episode: d.episode })} onCompare={(a, b) => go.open({ kind: "compare", a, b, episode: d.episode })} onPerson={(playerId) => go.open({ kind: "person", playerId, episode: d.episode })} />
       </Sheet>
     );
   }
@@ -313,116 +302,49 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
   );
 }
 
-// ---------- the castaway, a stat, a compare: levels that need no game of their own (cast-sheet.tsx) ----------
+// ---------- the castaway, a compare: levels that need no game of their own ----------
 
-/** A castaway's (or athlete's) sheet: the one part, at the lens its door asks for, else the game it was opened from when that
- *  game counts people week by week, else the show. The lens changes in place (the door swapped, no new step back). */
-function CastLevel({ show, seasonId, g, d, sheet, go, onLens, onWeek, onFlag }: { show: ShowData; seasonId: string; g: GameView | null; d: Extract<Door, { kind: "cast" }>; sheet: SheetBits; go: Drill; onLens: (lens: string | null) => void; onWeek: (n: number) => void; onFlag: ((episode: number, who: string) => void) | null }) {
+/** Somebody's card (src/new/face): the one a face opens everywhere, on the episode and the game it was opened from. */
+function CastLevel({ show, seasonId, g, d, sheet, go }: { show: ShowData; seasonId: string; g: GameView | null; d: Extract<Door, { kind: "cast" }>; sheet: SheetBits; go: Drill }) {
   const sport = show.header?.show.kind === "sport";
-  const stats = useSeasonStats(seasonId, show.couch?.id ?? null, null, !sport);
   const roster = useRoster(seasonId, sport);
   const face = g && d.id ? faceIn(g, d.id) : undefined;
   const name = d.name ?? face?.name ?? "";
-  const lenses = lensGamesFor(show, name);
-  const lensId = d.lens !== undefined ? d.lens : g && lenses.some((x) => x.leagueId === g.leagueId) ? g.leagueId : null;
-  const lens = lenses.find((x) => x.leagueId === lensId) ?? null;
+  const game = g?.leagueId;
+  const from = useMemo((): From => ({ ...(game ? { game } : {}), ...(d.episode != null ? { night: d.episode } : {}) }), [game, d.episode]);
+  const at = { from, go, plain: sheet.plain, open: sheet.open && !!name, onOpenChange: sheet.onOpenChange };
   if (sport) {
     // By name and, for a face, its team: two players can share a name (step 1.3), each on their own team.
     const people = (roster.data?.groups ?? []).flatMap((grp) => grp.people.map((p) => ({ p, team: grp.name })));
     const found = people.find((x) => same(x.p.name, name) && (!face?.tribe?.name || x.team === face.tribe.name)) ?? people.find((x) => same(x.p.name, name));
-    const soFar = found?.p.stats?.soFar ?? null;
-    const p: Athlete = found
-      ? { name, role: found.p.role, photoUrl: found.p.photoUrl, team: found.team, line: soFar?.length ? soFar.slice(0, 3).map((i) => `${i.value} ${i.label}`).join(" · ") : null }
-      : { name, role: face?.role ?? null, photoUrl: face?.photo ?? null, team: face?.tribe?.name ?? "", line: null };
     return (
-      <Sheet {...sheet} open={sheet.open && !!name} title={name} subtitle={[p.role ? slotWord(p.role.toUpperCase()) : null, p.team].filter(Boolean).join(" · ") || undefined}>
-        {name && (
-          <div key={name} data-sheet-cast={name}>
-            <AthleteSheet seasonId={seasonId} show={show} p={p} lens={lens} lenses={lenses} onLens={onLens} go={go} from={g?.leagueId ?? null} />
-          </div>
-        )}
-      </Sheet>
+      <AthleteFace
+        {...at}
+        key={name}
+        league={show.header?.sportsLeague ?? ""}
+        show={show}
+        seasonId={seasonId}
+        who={{ name, team: found?.team ?? face?.tribe?.name ?? null, photo: found?.p.photoUrl ?? face?.photo ?? null, role: found?.p.role ?? face?.role ?? null, number: face?.number ?? null, last: face?.last ?? null, hurt: face?.hurt ?? null }}
+      />
     );
   }
-  // By their name, else (What happened names people by first name) by a first name only one of the cast has.
-  const all = stats.data?.cast ?? [];
-  const firsts = all.filter((x) => same(x.first, name));
-  const c = all.find((x) => same(x.name, name)) ?? (firsts.length === 1 ? firsts[0] : null);
-  const through = stats.data?.through ?? g?.through ?? 0;
-  // A pool's castaway sheet ends on the move (piece 6, BACKLOG 575.2): "Pick Danny for Ep 6" while your pick is open and they're yours
-  // to pick; not when they already are.
+  // A pool's ends on the move (piece 6, BACKLOG 575.2): "Pick Danny for Ep 6" while your pick is open and they're yours to pick; not when
+  // they already are.
   const pickId = g && face ? face.id : null;
   const pool = !!(g && pickId && g.page.main === "ladder" && g.pick?.open);
   const canPick = pool && g!.pick!.available.includes(pickId!) && g!.pick!.pick !== pickId && g!.pick!.second?.id !== pickId;
-  return (
-    <Sheet {...sheet} open={sheet.open && !!name} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} title={c?.name ?? name} subtitle={through ? `${show.header?.show.name ?? ""} · up to ${epName(show.words, through, "short")}` : (show.header?.show.name ?? undefined)}>
-      {!stats.data ? (
-        <Waiting />
-      ) : c ? (
-        <div key={name} data-sheet-cast={name}>
-          <CastSheet d={stats.data} c={c} show={show} seasonId={seasonId} lens={lens} go={go} onFlag={onFlag} from={g?.leagueId ?? null} episode={d.episode ?? null} week={g && d.episode != null ? { g, episode: d.episode, holder: d.holder ?? null } : null} onWeek={onWeek} />
-        </div>
-      ) : (
-        <p className="mt-3 text-detail text-muted-foreground">Nothing recorded for {name} yet.</p>
-      )}
-    </Sheet>
-  );
+  return <ShowFace {...at} key={name} show={show} seasonId={seasonId} name={name} photo={face?.photo ?? null} foot={canPick ? <PickFoot show={show} g={g!} id={pickId!} /> : pool ? <PickedFoot show={show} g={g!} id={pickId!} /> : undefined} />;
 }
 
-const statDoor = "nd-press flex h-12 w-full items-center justify-center rounded-[6px] text-row font-bold outline-1 -outline-offset-1 outline-edge";
-
-/** A stat's board: everyone ranked on it, with who holds each in the game chosen at its head: any game you play that has teams,
- *  starting at the lens the sheet was counting by, else the game it was opened from. */
-function StatLevel({ show, seasonId, d, sheet, go }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "stat" }>; sheet: SheetBits; go: Drill }) {
-  const stats = useSeasonStats(seasonId, show.couch?.id ?? null);
-  const s = stats.data?.stats.find((x) => x.key === d.key);
-  const teams = (show.play ?? []).filter((g) => g.table.some((r) => r.team.length));
-  const [holds, setHolds] = useState<string | null>(() => [d.lens, d.game].find((id) => id && teams.some((g) => g.leagueId === id)) ?? null);
-  const lens = holds ? (teams.find((x) => x.leagueId === holds) ?? null) : null;
-  const have = stats.data ? stats.data.cast.filter((c) => statValue(c, d.key) > 0).length : 0;
-  const foot = (
-    <div className="mt-5">
-      {/* The stat's own page, on whoever you came from, by its nights: what the board can't show. */}
-      <NavLink href={paths.stat(seasonId, d.key, { who: d.from, by: "episode" })} data-stat-nights className={statDoor}>
-        See it {show.words.episode.toLowerCase()} by {show.words.episode.toLowerCase()}
-      </NavLink>
-    </div>
-  );
-  return (
-    <Sheet {...sheet} title={s?.name ?? d.title ?? ""} subtitle={stats.data ? `${show.header?.show.name ?? ""} · up to ${epName(show.words, stats.data.through, "short")} · ${have} of ${stats.data.cast.length} ${have === 1 ? "has" : "have"} it` : undefined}>
-      {stats.data ? <StatBoard d={stats.data} statKey={d.key} from={d.from} lens={lens} games={teams} onLens={setHolds} onCast={(name) => go.open({ kind: "cast", name, lens: d.lens, ...(holds ?? d.lens ? { game: (holds ?? d.lens)! } : {}) })} foot={foot} /> : <Waiting />}
-    </Sheet>
-  );
-}
-
-/** Compare with…: the face wall; a face swaps this sheet for the two side by side. */
-function PickLevel({ show, seasonId, d, sheet, onPick }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "pick" }>; sheet: SheetBits; onPick: (name: string) => void }) {
+/** Compare with…: the face wall; a face goes to the two of them side by side, their own page (every/people.tsx). */
+function PickLevel({ show, seasonId, d, sheet }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "pick" }>; sheet: SheetBits }) {
+  const nav = useNav();
   const stats = useSeasonStats(seasonId, show.couch?.id ?? null);
   return (
     <Sheet {...sheet} title={`Compare ${first(d.name)} with…`} subtitle="Tap a face">
-      {stats.data ? <ComparePick d={stats.data} from={d.name} onPick={onPick} /> : <Waiting />}
-    </Sheet>
-  );
-}
-
-/** Two side by side: in a game's lens their points at its scoring (game-week.tsx), else the show's counts. */
-function VersusLevel({ show, seasonId, d, sheet, go, onEpisode }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "versus" }>; sheet: SheetBits; go: Drill; onEpisode: (n: number) => void }) {
-  const stats = useSeasonStats(seasonId, show.couch?.id ?? null);
-  const lens = d.lens ? (show.play?.find((x) => x.leagueId === d.lens) ?? null) : null;
-  const ia = lens?.cast.find((x) => same(x.name, d.a))?.id;
-  const ib = lens?.cast.find((x) => same(x.name, d.b))?.id;
-  if (lens && ia && ib) {
-    return (
-      <Sheet {...sheet} title={`${first(d.a)} vs ${first(d.b)}`} subtitle="Points at this game's scoring">
-        <CompareBody g={lens} a={ia} b={ib} episode={d.episode ?? null} words={show.words} onEpisode={onEpisode} onFace={(id, n) => go.open({ kind: "cast", id, game: lens.leagueId, lens: lens.leagueId, ...(n != null ? { episode: n } : {}) })} />
-      </Sheet>
-    );
-  }
-  const a = stats.data?.cast.find((x) => same(x.name, d.a));
-  const b = stats.data?.cast.find((x) => same(x.name, d.b));
-  return (
-    <Sheet {...sheet} title="Side by side" subtitle={stats.data ? `${show.header?.show.name ?? ""} · ${stats.data.from === stats.data.to ? epName(show.words, stats.data.from, "tag") : `${show.words.ep} ${stats.data.from}–${stats.data.to}`}` : undefined}>
-      {stats.data && a && b ? <CompareCounts d={stats.data} a={a} b={b} words={show.words} /> : <Waiting />}
+      {stats.data ? <div className="pb-3 pt-1" data-compare-pick>
+          <FaceWall d={stats.data} people={stats.data.cast} onTap={(c) => c.name !== d.name && nav.push(paths.two(seasonId, d.name, c.name))} picking={d.name} />
+        </div> : <Waiting />}
     </Sheet>
   );
 }
@@ -434,7 +356,7 @@ function NightLevel({ show, seasonId, d, sheet, open, onStep }: { show: ShowData
   const seen = (show.episodes?.episodes ?? []).filter((x) => x.status === "seen").map((x) => x.number).sort((a, b) => a - b);
   const at = seen.indexOf(d.episode);
   const e = show.episodes?.episodes.find((x) => x.number === d.episode && x.status === "seen") ?? null;
-  const season = show.header ? `${show.header.show.name}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null;
+  const season = show.header ? `${show.header.show.name}${seasonTail(show.header)}` : null;
   const step = (dir: 1 | -1) => {
     const to = seen[at + dir];
     if (to !== undefined) onStep(to);
@@ -508,7 +430,7 @@ export function PersonBody({ g, show, seasonId, r, episode, onEpisode, go, onClo
   if (lineup)
     return (
       <>
-        <LineupSheet g={g} r={r} week={episode ?? r.weeks.at(-1)?.episode ?? null} onWeek={onEpisode} words={show.words} onClose={onClose} onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n, holder: r.playerId } : {}) })} openEpisode={(n) => go.open({ kind: "episode", episode: n })} noTeam={compact || r.weeks.length > 0} />
+        <LineupSheet g={g} r={r} week={episode ?? r.weeks.at(-1)?.episode ?? null} onWeek={onEpisode} words={show.words} onClose={onClose} onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n } : {}) })} openEpisode={(n) => go.open({ kind: "episode", episode: n })} noTeam={compact || r.weeks.length > 0} />
         {!compact && (
           <PersonSeason
             g={g}
@@ -518,7 +440,7 @@ export function PersonBody({ g, show, seasonId, r, episode, onEpisode, go, onClo
             at={episode ?? r.weeks.at(-1)?.episode ?? null}
             onMatchup={(n) => go.open({ kind: "matchup", playerId: r.playerId, episode: n })}
             onWeek={onEpisode}
-            onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n, holder: r.playerId } : {}) })}
+            onFace={(id, n) => go.open({ kind: "cast", id, ...(n != null ? { episode: n } : {}) })}
           />
         )}
       </>
@@ -859,7 +781,7 @@ function PickedFoot({ show, g, id }: { show: ShowData; g: GameView; id: string }
   );
 }
 
-function CastRow({ g, id, line, end, dim, go, at }: { g: GameView; id: string; line?: ReactNode; end?: ReactNode; dim?: boolean; go: Drill; at?: { episode: number; holder: string } }) {
+function CastRow({ g, id, line, end, dim, go, at }: { g: GameView; id: string; line?: ReactNode; end?: ReactNode; dim?: boolean; go: Drill; at?: { episode: number } }) {
   const c = faceIn(g, id);
   return (
     <button type="button" data-door-cast={id} onClick={() => go.open({ kind: "cast", id, ...(at ?? {}) })} className={`nd-press flex min-h-14 w-full items-center gap-3 border-t border-border py-1.5 text-left ${dim ? "text-muted-foreground" : ""}`}>
@@ -882,13 +804,13 @@ function PickBlock({ g, r, n, s, go }: BlockProps) {
   return (
     <>
       <Caption>{two ? "The picks" : "The pick"}</Caption>
-      <CastRow g={g} id={pk.id!} go={go} at={{ episode: n, holder: r.playerId }} line={`${two ? "Your pick · " : ""}${pk.correct === null ? "Still to be decided" : pk.correct ? (pk.leftAnyway ? `${pk.leftAnyway}, which doesn't count here` : "Stayed in") : "Went home"}`} end={pk.correct !== null ? <Tick ok={pk.correct} className="size-5 flex-none" /> : undefined} dim={pk.correct === false} />
+      <CastRow g={g} id={pk.id!} go={go} at={{ episode: n }} line={`${two ? "Your pick · " : ""}${pk.correct === null ? "Still to be decided" : pk.correct ? (pk.leftAnyway ? `${pk.leftAnyway}, which doesn't count here` : "Stayed in") : "Went home"}`} end={pk.correct !== null ? <Tick ok={pk.correct} className="size-5 flex-none" /> : undefined} dim={pk.correct === false} />
       {two && (
         <CastRow
           g={g}
           id={pk.second!.id}
           go={go}
-          at={{ episode: n, holder: r.playerId }}
+          at={{ episode: n }}
           line={pk.second!.void ? "Second pick · didn't count: one went home" : `Second pick · counted · ${pk.second!.correct === null ? "still to be decided" : pk.second!.correct ? "stayed in" : "went home"}`}
           end={!pk.second!.void && pk.second!.correct !== null ? <Tick ok={pk.second!.correct} className="size-5 flex-none" /> : undefined}
           dim={pk.second!.void || pk.second!.correct === false}
@@ -912,7 +834,7 @@ function fateLine(r: TableRow, pk: NonNullable<Square["pick"]>): { icon: ReactNo
   return null;
 }
 
-function BootsBlock({ g, r, n, s, go, show }: BlockProps) {
+function BootsBlock({ g, n, s, go, show }: BlockProps) {
   const held = s?.held ?? [];
   if (!held.length) return null;
   const left = new Set(s?.left ?? []);
@@ -920,7 +842,7 @@ function BootsBlock({ g, r, n, s, go, show }: BlockProps) {
     <>
       <Caption right={left.size ? `${left.size} left in ${epName(show.words, s!.episode, "short")}` : "Nobody left"}>The team that {show.words.episode.toLowerCase()}</Caption>
       {[...held].sort((a, b) => Number(left.has(b)) - Number(left.has(a))).map((id) => (
-        <CastRow key={id} g={g} id={id} go={go} at={{ episode: n, holder: r.playerId }} line={left.has(id) ? "Went home" : "Still in"} dim={left.has(id)} />
+        <CastRow key={id} g={g} id={id} go={go} at={{ episode: n }} line={left.has(id) ? "Went home" : "Still in"} dim={left.has(id)} />
       ))}
     </>
   );
@@ -1114,7 +1036,7 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
               </span>
             </button>
             {k === "pick" && pickId ? (
-              <button type="button" data-door-cast={pickId} onClick={() => go.open({ kind: "cast", id: pickId, episode, holder: r.playerId })} className="relative flex-none">
+              <button type="button" data-door-cast={pickId} onClick={() => go.open({ kind: "cast", id: pickId, episode })} className="relative flex-none">
                 <Face src={face?.photo ?? null} name={face?.name} className={`size-10 rounded-[3px] ${s?.pick?.correct === false ? "opacity-50 grayscale" : ""}`} />
                 {s?.pick && <PersonNight pk={s.pick} />}
               </button>
@@ -1132,16 +1054,16 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
 }
 
 /** A tab's drill (the Cast tab, the Games tab, the draft room, waivers): no game of its own, each door naming the game it reads, so
- *  a castaway, a stat's board, a compare and a person in any of your games open as levels of one path. Games are read fresh from
- *  the show each render, so a reveal under an open sheet moves it too. `onFlag` runs after the drill has closed. */
-export function useGameDrill(show: ShowData, opts: { onFlag?: ((episode: number, who: string) => void) | null } = {}) {
+ *  a castaway, a compare and a person in any of your games open as levels of one path. Games are read fresh from
+ *  the show each render, so a reveal under an open sheet moves it too. */
+export function useGameDrill(show: ShowData) {
   const drill = useDrill();
   return {
     open: drill.open,
     closeAll: drill.closeAll,
     openPerson: (row: TableRow, game: GameView, week: number | null) => drill.open({ kind: "person", playerId: row.playerId, episode: week, game: game.leagueId }),
-    /** Someone in that game (the Cast tab's game lens): their sheet, counted by that game when it counts people week by week. */
+    /** Someone in that game (the Cast tab's game lens): their card, that game's points first. */
     openCast: (game: GameView, castId: string, episode?: number) => drill.open({ kind: "cast", id: castId, game: game.leagueId, ...(episode != null ? { episode } : {}) }),
-    sheets: <DrillSheets drill={drill} g={null} show={show} seasonId={show.header?.seasonId ?? ""} rules={[]} onFlag={opts.onFlag ?? null} />,
+    sheets: <DrillSheets drill={drill} g={null} show={show} seasonId={show.header?.seasonId ?? ""} rules={[]} />,
   };
 }

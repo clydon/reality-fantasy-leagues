@@ -189,4 +189,4 @@ async function alone(pool, world) {
   return kept;
 }
 
-module.exports = { add, alone, seated, NAMES };
+module.exports = { add, alone, seated, without, NAMES };

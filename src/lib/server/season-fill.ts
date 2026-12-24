@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { showWords } from "@/lib/game/show-words";
-import { EXPECT_MS, FILL_STEPS, stepAction, stepsShown, tileIn, tileState, type FillFacts, type FillStep, type StepState, type TileState } from "@/lib/season-fill";
+import { CAST_ASKED_FROM, EXPECT_MS, FILL_STEPS, stepAction, stepsShown, tileIn, tileState, type FillFacts, type FillStep, type StepState, type TileState } from "@/lib/season-fill";
 import { askBotStatus, tellBotClock } from "./ask-bot";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { pool, HttpError } from "./db";
@@ -31,6 +31,7 @@ import { seasonHeaders } from "./show-space";
 // nobody has open. Our bot only: never the site's paid keys (docs/HOSTING.md, paid services contained).
 
 import { pasteScoresByItself, rulebookPrompt, scoreRulebookByItself } from "./desk-rulebooks";
+import { seasonTail } from "@/lib/game/season-name.js";
 const ASK_STALE_MS = 6 * 60_000;
 const BUDGET_MS = 280_000;
 /** A step that asks our bot isn't started with less than this left: the next run carries on. */
@@ -45,6 +46,10 @@ const CARRY_MS = 30_000;
 
 const AWAY = "Our bot's away right now. It carries on when it's back.";
 const NEEDS_LOOK = "ChatGPT's answer needs a look before it's a game.";
+/** A season that hasn't started, whose people nobody could find: they haven't been announced. The job's done as far as it can be, and the clock
+ *  asks again every few days until they are, or it starts. Nobody's told either time. */
+const NOT_SAID = "Who's in it hasn't been announced yet.";
+const SAID_AGAIN_DAYS = 3;
 
 interface FillRow {
   season_id: string;
@@ -80,20 +85,23 @@ async function factsOf(seasonId: string, row: Pick<FillRow, "episodes">): Promis
   const { rows } = await pool.query(
     `SELECT s.kind, s.set_up_at IS NOT NULL AS set_up, ss.rulebook_id IS NOT NULL AS has_rulebook,
             (SELECT r.provenance->>'ladderAt' FROM rulebooks r WHERE r.id = ss.rulebook_id) IS NOT NULL AS scored,
-            (SELECT count(*)::int FROM season_cast c WHERE c.season_id = ss.id) AS cast
+            (SELECT count(*)::int FROM season_cast c WHERE c.season_id = ss.id) AS cast,
+            ss.status = 'upcoming' AS coming, (ss.premiere_date - current_date)::int AS starts_in
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
   if (!rows[0]) throw new HttpError(404, "Season not found");
   const [games, missing, results, schedules] = await Promise.all([gamesOn(seasonId), recapsMissing(seasonId), resultsResearch(seasonId), seasonSchedules([seasonId])]);
   const r = rows[0];
+  const theirs = r.coming && !r.cast && games ? await gamesWithPeople(seasonId) : games;
   return {
     kind: r.kind,
     setUp: r.set_up,
     hasRulebook: r.has_rulebook,
     scored: r.scored,
     cast: r.cast,
-    games,
+    games: theirs,
+    startsIn: r.coming ? (r.starts_in ?? Infinity) : null,
     episodes: row.episodes,
     recapsMissing: missing.length,
     resultsMissing: results?.missing.length ?? 0,
@@ -112,6 +120,17 @@ async function botUp(bot: string | undefined, base: string): Promise<boolean> {
   health = { at: Date.now(), available };
   return available;
 }
+
+/** Games on a season with somebody in them already. */
+export const gamesWithPeople = async (seasonId: string): Promise<number> =>
+  (
+    await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM leagues l JOIN show_seasons ss ON ss.id = $1 JOIN shows s ON s.id = ss.show_id
+        WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text
+          AND jsonb_array_length(COALESCE(l.state->'castaways', '[]'::jsonb)) > 0`,
+      [seasonId]
+    )
+  ).rows[0].n;
 
 interface RunOpts {
   base: string;
@@ -227,6 +246,10 @@ async function run(seasonId: string, o: RunOpts): Promise<void> {
         } catch (e) {
           const message = (e instanceof Error ? e.message : "ChatGPT didn't answer").slice(0, 300);
           console.error("[season-fill]", seasonId, step, message);
+          if (step === "cast" && f.startsIn !== null && row.tries + 1 >= TRIES) {
+            await set("tries = 0, message = $2, done_at = now(), told_at = COALESCE(told_at, now())", [NOT_SAID]);
+            return;
+          }
           await set(`tries = tries + 1, message = $2, stuck_at = CASE WHEN tries + 1 >= $3 THEN now() END`, [message, TRIES]);
           return;
         }
@@ -296,7 +319,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
   if (!h) throw new HttpError(404, "Season not found");
   const w = showWords(h.show.terms);
   const show = {
-    label: `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+    label: `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${seasonTail(h)}`,
     artUrl: h.show.artUrl,
     backdropUrl: h.show.backdropUrl,
     words: { people: w.people, episode: w.episode, episodes: w.episodes },
@@ -482,9 +505,31 @@ export async function fillPaste(user: SessionUser, seasonId: string, answer: unk
 
 const openRows = async (): Promise<FillRow[]> => (await pool.query<FillRow>("SELECT * FROM season_fills WHERE done_at IS NULL AND stuck_at IS NULL ORDER BY created_at")).rows;
 
+/**
+ * Seasons that are coming and have nobody in them, to ask about again or for the first time (docs/PLAN-show-library.md): one whose people weren't
+ * announced when it was last asked, a few days on; and one somebody follows that has come within CAST_ASKED_FROM days of starting with nobody
+ * having asked. As whoever followed it first, and quietly.
+ */
+const TO_ASK = `SELECT ss.id AS season_id, f.updated_at, (SELECT x.user_id FROM show_follows x WHERE x.season_id = ss.id AND x.following ORDER BY x.created_at LIMIT 1) AS follower
+    FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
+   WHERE ss.status = 'upcoming' AND ss.premiere_date <= current_date + ${CAST_ASKED_FROM} AND s.set_up_at IS NOT NULL AND s.kind NOT IN ('sport', 'talk') AND NOT s.archived
+     AND NOT EXISTS (SELECT 1 FROM season_cast c WHERE c.season_id = ss.id)
+     AND ((f.season_id IS NULL AND EXISTS (SELECT 1 FROM show_follows x WHERE x.season_id = ss.id AND x.following)) OR f.message = '${NOT_SAID.replace(/'/g, "''")}')`;
+async function askWhoAgain(): Promise<void> {
+  await pool.query(
+    `INSERT INTO season_fills (season_id, started_by, episodes, step, told_at) SELECT a.season_id, a.follower, true, 'cast', now() FROM (${TO_ASK}) a WHERE a.updated_at IS NULL OR a.updated_at < now() - interval '${SAID_AGAIN_DAYS} days'
+     ON CONFLICT (season_id) DO UPDATE SET done_at = NULL, step = 'cast', tries = 0, message = NULL, tried_at = NULL, step_at = NULL, updated_at = now()`
+  );
+}
+async function whoAgainAt(): Promise<number | null> {
+  const { rows } = await pool.query<{ updated_at: Date | null }>(TO_ASK);
+  const at = rows.map((r) => (r.updated_at ? r.updated_at.getTime() + SAID_AGAIN_DAYS * 86_400_000 : Date.now()));
+  return at.length ? Math.min(...at) : null;
+}
+
 /** When the next job comes due (null: none), for the clock's `next`. */
 export async function fillsNextAt(): Promise<Date | null> {
-  let next: number | null = null;
+  let next: number | null = await whoAgainAt();
   for (const r of await openRows()) {
     const at = dueAt(r);
     if (at && (next === null || at.getTime() < next)) next = at.getTime();
@@ -495,6 +540,7 @@ export async function fillsNextAt(): Promise<Date | null> {
 /** One run of the earliest job that's due, within `budgetMs` (a clock call that ran no research). The season it ran, or null. */
 export async function runDueFill(o: RunOpts): Promise<string | null> {
   const now = Date.now();
+  await askWhoAgain();
   const due = (await openRows()).find((r) => {
     const at = dueAt(r);
     return !!at && at.getTime() <= now;

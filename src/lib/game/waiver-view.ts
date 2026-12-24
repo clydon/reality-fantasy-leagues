@@ -81,7 +81,7 @@ export interface WaiverWeek extends GameRefIn {
    *  runs the game's, never a result's. `left`: your swaps still unused (none claimed, none made); null behind, when who's free depends
    *  on an episode you haven't seen (the user, 2026-12-10: "even if someone's team is full, are they appropriately alerted that they
    *  could swap players?"). */
-  window: { swaps: number; left: number | null } | null;
+  window: { swaps: number; left: number | null; /** You put it away (season-waivers.ts): "If you like" doesn't say it, the game's own card does. */ away?: boolean; /** You've swapped before in this game. */ uses?: boolean } | null;
   /** The latest swap window you may see that closed with none of your swaps used, and how many it had. */
   missedWindow: { episode: number; swaps: number } | null;
   /** The next episode whose results open a window on the schedule, or null (windows by hand only, or none left). */

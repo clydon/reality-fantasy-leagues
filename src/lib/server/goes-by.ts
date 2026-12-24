@@ -1,6 +1,7 @@
 import { agreeGoesBy, buildGoesByPrompt, readGoesBy, type GoesByHeard, type GoesByLeft, type GoesByPerson } from "@/lib/game/formats/goes-by.js";
 import { quotedName } from "@/lib/game/cast-name.js";
 import { askedAs } from "@/lib/game/show-asked.js";
+import { askedSeason } from "@/lib/game/season-name.js";
 import { askBot } from "./ask-bot";
 import { pool, tx } from "./db";
 import { logDesk } from "./desk";
@@ -93,7 +94,7 @@ async function castOf(seasonId: string): Promise<GoesByPerson[]> {
 export async function goesByQuestion(seasonId: string): Promise<{ prompt: string; cast: GoesByPerson[] } | null> {
   const [{ rows }, cast] = await Promise.all([
     pool.query(
-      `SELECT s.name AS show, s.listing, ss.season_number AS number, ss.name, extract(year FROM ss.premiere_date)::int AS year
+      `SELECT s.name AS show, s.listing, ss.season_number, ss.called, ss.name, extract(year FROM ss.premiere_date)::int AS year
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
@@ -102,7 +103,7 @@ export async function goesByQuestion(seasonId: string): Promise<{ prompt: string
   const s = rows[0];
   const names = cast.filter((c) => c.ask).map((c) => c.name);
   if (!s || !names.length) return null;
-  const prompt = buildGoesByPrompt({ show: askedAs({ name: s.show, listing: s.listing }), number: s.number, name: s.name, network: s.listing?.network ?? null, year: s.year, names });
+  const prompt = buildGoesByPrompt({ show: askedAs({ name: s.show, listing: s.listing }), number: askedSeason({ season_number: s.season_number, called: s.called }), name: s.name, network: s.listing?.network ?? null, year: s.year, names });
   return { prompt, cast };
 }
 

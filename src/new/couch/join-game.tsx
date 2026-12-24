@@ -1,5 +1,6 @@
 "use client";
 
+import { Peek } from "@/new/face/peek";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, Eye, KeyRound } from "lucide-react";
 import { couches, gameAdmin, useAfterCouch, useJoinOptions, type CatchUpReveal, type GameView, type JoinGame } from "../data";
@@ -453,32 +454,34 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
             {o.pool.map((c) => {
               const on = team.includes(c.id);
               return (
-                <button
-                  key={c.id}
-                  type="button"
-                  data-castaway={c.id}
-                  aria-pressed={on}
-                  aria-label={on ? `${c.name}: on your team. Tap to take off` : c.name}
-                  onClick={() => setTeam(on ? team.filter((x) => x !== c.id) : team.length < need ? [...team, c.id] : team)}
-                  className={`nd-press relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${on ? "shadow-[0_0_0_2px_var(--card),0_0_0_4.5px_var(--foreground)]" : ""}`}
-                >
-                  <span className="relative block">
-                    <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
-                    {/* The tribe's colour along the photo's foot (DESIGN.md, the cast's photos). */}
-                    {c.tribe?.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} />}
-                  </span>
-                  {on && (
-                    <span className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-background">
-                      <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                <div key={c.id} className="relative min-w-0">
+                  <button
+                    type="button"
+                    data-castaway={c.id}
+                    aria-pressed={on}
+                    aria-label={on ? `${c.name}: on your team. Tap to take off` : c.name}
+                    onClick={() => setTeam(on ? team.filter((x) => x !== c.id) : team.length < need ? [...team, c.id] : team)}
+                    className={`w-full nd-press relative overflow-hidden rounded-[3px] bg-plate text-left text-plate-foreground ${on ? "shadow-[0_0_0_2px_var(--card),0_0_0_4.5px_var(--foreground)]" : ""}`}
+                  >
+                    <span className="relative block">
+                      <Face src={c.photo} name={c.name} className="aspect-[4/4.2] w-full text-[28px]" />
+                      {/* The tribe's colour along the photo's foot (DESIGN.md, the cast's photos). */}
+                      {c.tribe?.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} />}
                     </span>
-                  )}
-                  <span className="block px-1.5 pb-1.5 pt-1">
-                    <b className="block text-detail font-semibold">
-                      <FitName px={13}>{first(c.name)}</FitName>
-                    </b>
-                    {c.tribe && <small className="block truncate text-badge text-plate-muted">{c.tribe.name}</small>}
-                  </span>
-                </button>
+                    {on && (
+                      <span className="absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-foreground text-background">
+                        <Check className="size-3.5" strokeWidth={3} aria-hidden />
+                      </span>
+                    )}
+                    <span className="block px-1.5 pb-1.5 pt-1">
+                      <b className="block text-detail font-semibold">
+                        <FitName px={13}>{first(c.name)}</FitName>
+                      </b>
+                      {c.tribe && <small className="block truncate text-badge text-plate-muted">{c.tribe.name}</small>}
+                    </span>
+                  </button>
+                  <Peek seasonId={game.seasonId} who={c} called={first(c.name)} choose={{ label: on ? `Take ${first(c.name)} off` : `Pick ${first(c.name)}`, note: `${team.length} of ${need} picked`, quiet: on, off: !on && team.length >= need, onChoose: () => setTeam(on ? team.filter((x) => x !== c.id) : [...team, c.id]) }} />
+                </div>
               );
             })}
           </div>

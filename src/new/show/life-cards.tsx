@@ -30,6 +30,7 @@ import { OwnBefore, WhoHolds } from "./own-part";
 import type { Door } from "./game-sheets";
 import type { StageStep } from "@/lib/game/slide-rows";
 import { pageNeed } from "@/lib/game/page-parts";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 /** The panel every lifecycle card is (Night Panel, 4 px corners, a 1 px Control Edge ring, 16 px in). */
 const PANEL = "rounded-[4px] bg-card p-4 shadow-[inset_0_0_0_1px_var(--edge)]";
@@ -116,7 +117,7 @@ export function WhoIsInTab({ show, wg, gl, stages, lines, drill }: { show: ShowD
       </div>
       {show.couch && !show.solo && (
         <div className="mt-4">
-          <SendGame couchId={show.couch.id} leagueId={wg.leagueId} show={[(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ")} tone="optional" />
+          <SendGame couchId={show.couch.id} leagueId={wg.leagueId} show={`${(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(show.header)}`} tone="optional" />
         </div>
       )}
       {notIn.length > 0 && (

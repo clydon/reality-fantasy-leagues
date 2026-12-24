@@ -111,8 +111,8 @@ test("the bar says what else is due here, and when it locks once that's close", 
   const s = show("s", { games: [game(), game({ leagueId: "l2" })], upNext: { number: 8, airAt: at(1), runtimeMin: 60, live: false } });
   const two = the(make({ shows: [s], moves: [lineup(), lineup({ kind: "pick", text: "Pick who stays", leagueId: "l2", leagueName: "Pool Party", deadline: at(2) })] }), "s");
   assert.equal(two.act.title, "Set your lineup");
-  assert.equal(two.act.line, "Lineup League, then 1 more");
-  assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, before it airs");
+  assert.equal(two.act.line, "Lineup League, by 8 PM tomorrow, then 1 more");
+  assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, by 8 PM tomorrow");
   assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
 });
 
@@ -279,7 +279,6 @@ test("on the couch: two of us on one episode before one alone, each person once 
   const life = lifeOf(h);
   assert.deepEqual([life.gifs.w.id, life.gifs.n, life.gifs.who.map((x) => x.p.name)], ["s", 7, ["Riley", "Alex"]]);
   assert.deepEqual(life.said.map((x) => x.text), ["one", "three"]);
-  assert.deepEqual(life.ask.map((n) => `${n.p.name} ${n.w.id}`), ["Riley t", "Casey s"]);
   assert.deepEqual(life.ahead.map((x) => x.n), [5], "the first that opens");
   assert.equal(lifeOf(make({ shows: [show("s")], people: [member("casey", { s: 7 })] })), null);
 });
@@ -351,6 +350,9 @@ test("two seasons of one show are told apart; a finished one a friend has just f
   assert.deepEqual(h.watches.map((w) => w.name), ["The Traitors 5", "The Traitors 3", "other"]);
   const au = make({ shows: [t("us", 5), show("au", { seasonNumber: 3, show: { name: "The Traitors", country: "AU" } })] });
   assert.deepEqual(au.watches.map((w) => [w.name, w.full, w.place]), [["The Traitors", "The Traitors 5", null], ["The Traitors Australia", "The Traitors Australia 3", "Australia"]]);
+  // With what the network calls them (season-name.js): the fall's by its name, January's by its number, Australia's by where, said once.
+  const all = make({ shows: [t("nb", 5, { seasonCalled: "New Blood" }), t("jan", 6, { seasonCalled: "5" }), show("au", { seasonNumber: 3, show: { name: "The Traitors", country: "AU" } }), show("uk", { seasonNumber: 5, show: { name: "The Traitors UK", country: "GB" } })] });
+  assert.deepEqual(all.watches.map((w) => [w.name, w.full]), [["The Traitors: New Blood", "The Traitors: New Blood"], ["The Traitors 5", "The Traitors 5"], ["The Traitors Australia", "The Traitors Australia 3"], ["The Traitors UK", "The Traitors UK 5"]]);
   assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "13 episodes", "never All 13 out: out is who's gone home");
   const done = make({ shows: [show("s", over)], people: [member("casey", { s: 13 }, { s: at(0, 19) })] });
   assert.equal(the(done, "s").tag, "Finished", "how it stands for me: that Casey has just finished it is their face on it");
