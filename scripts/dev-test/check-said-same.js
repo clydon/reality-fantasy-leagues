@@ -125,7 +125,7 @@ if (process.send) {
       const was = await ask(before);
       // Twice, a moment apart: what moves by itself (a clock, a time to come) is no difference.
       const again = await ask(before);
-      await pool.query(fs.readFileSync(path.join(__dirname, "..", "..", "db", "migrations", "0510_lines_know_their_place.sql"), "utf8"));
+      await pool.query(fs.readFileSync(path.join(__dirname, "..", "..", "db", "migrations", "0510_watch_lines.after.sql"), "utf8"));
       const [{ n }] = (await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE id IN (SELECT id FROM watch_reactions)")).rows;
       console.log(`${rowCount} typed lines taken out for the code before, ${n} there for this one; ${Object.keys(was).length} answers each`);
       const now = await ask("");

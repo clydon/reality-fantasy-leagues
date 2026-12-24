@@ -181,6 +181,7 @@ const REFILLS = {
   // Where each line was typed and the episode it's on; and what was said in a watch along, copied from watch_reactions, where nothing reads it
   // any more (docs/PLAN-talk.md slice 2).
   "0510_lines_know_their_place.sql": ["chat_messages"],
+  "0510_watch_lines.after.sql": ["chat_messages"],
 };
 
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.

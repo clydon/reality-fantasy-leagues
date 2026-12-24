@@ -110,15 +110,16 @@ What was built, and decided:
   anyway. Lines *on* an episode always carry it.
 - **An old line with its writer's mark** is on that episode, never past the last one out: the last one out alone would have closed lines that are open today.
 - **An account deleted** takes what it said watching alone with it (`deleteAccount`); a line on a couch keeps its writer's name.
-- **Taken back, a line goes from both tables,** or the copy run again would bring it back.
+- **Taken back, a line goes from both tables,** or the copy would bring it back.
 - **The night's index starts with the season** (season, episode, couch, minute), so a person's own lines on an episode are counted by it too.
 - **Two checks in the database** beside the drawing's: a line in a watch along has a minute, and a line that says where it was typed says its episode (a sport's goes by its game). A mistake of ours is refused as it's written, not lost to everybody but
   its writer.
 - **The quick reactions** are refused now: no screen has sent one since the split. The old ones still count, from their own table.
 - **A backup from before 0510** has its lines filled in as it's restored (`backup-common.js` REFILLS). A `--group` backup takes lines said alone and lines on no show.
 
-**For the release:** 0510 and its code go up together. **Between the migration and the switch** (a minute) the code before shows the 13 watch along lines in Chat, by their date; and so it would if this release were put back: to people who've seen that episode,
-a private watcher's too. A line said in a watch along in that minute stays in the old table: **slice 3's migration runs 0510's last statement again, for rows since 0510 was applied** (`schema_migrations.applied_at`, less a few minutes).
+**For the release:** 0510 and its code go up together, and **the copy runs after the switch** (`0510_watch_lines.after.sql`; db/migrate.js and deploy.sh learned `*.after.sql` for it, and everywhere but a deploy it runs in its order). The code before
+would list the 13 watch along lines in Chat by their date, to people who've seen that episode (it folds them for anybody behind): so they aren't there till it's gone, and what's said in a watch along while it was still answering is copied with the
+rest. For a second or two after the switch, a watch along opened doesn't have its old lines. If this release is put back, Chat there does list them, as above.
 
 **3. The episode, with what you said.** The first thing anybody sees. The episode's page tells the night with the talk in it, "How was it?" at its end holding the GIFs, and one box. "Talk about Episode N" goes. Tonight's "on the couch" becomes the one card (the structure audit
 leaves that slot for it).

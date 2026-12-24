@@ -693,7 +693,7 @@ export async function couchOnNow(user: SessionUser, couchId: string, now = new D
 export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string): Promise<{ ok: true }> {
   const n = episodeNumber(nIn);
   if (!isUuid(seasonId) || !isUuid(reactionId)) throw new HttpError(404, "Not found");
-  // Where it was kept before 0510 too: what's still there is copied over once more by the next release's migration, and would bring it back.
+  // Where it was kept before 0510 too: that's copied over once the new code is live, and would bring back one taken back in between.
   const { rowCount } = await pool.query(
     `WITH was AS (DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2)
      DELETE FROM chat_messages WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4 AND ${inNight("chat_messages")}`,

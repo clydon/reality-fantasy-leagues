@@ -18,7 +18,7 @@ if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) throw new Error
 const into = (process.argv.find((a) => a.startsWith("--db=")) || "").slice(5);
 if (into && !/^restore_talk_\w+$/.test(into)) throw new Error("--db must be a throwaway copy named restore_talk_<name>");
 if (into) url.pathname = `/${into}`;
-const SQL = fs.readFileSync(path.join(__dirname, "..", "..", "db", "migrations", "0510_lines_know_their_place.sql"), "utf8");
+const SQL = ["0510_lines_know_their_place.sql", "0510_watch_lines.after.sql"].map((f) => fs.readFileSync(path.join(__dirname, "..", "..", "db", "migrations", f), "utf8")).join("\n");
 
 let failed = 0;
 const check = (ok, what, got) => {

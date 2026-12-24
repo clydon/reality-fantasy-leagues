@@ -19,7 +19,8 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
   up is in its header; 2 to 4 minutes). It plays every kind of game on a season and opens each one's card, and fails if one that should play is
   blank, has lost its picture or has no line. **Don't release on a failure.** `release.sh` doesn't run it: it needs a local world, not the server.
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
-  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
+  clipboard window in `.session-loop/`). A migration that only adds is run by the release itself. One named
+  `*.after.sql` waits till the new release answers (deploy.sh): for rows the release before would show wrongly.
 
 ## A release tried here
 

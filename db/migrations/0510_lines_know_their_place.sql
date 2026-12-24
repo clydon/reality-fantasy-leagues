@@ -1,7 +1,7 @@
 -- Every line knows its place (docs/PLAN-talk.md slice 2): what's said in Chat and what's said in a show's watch along are kept in one table,
 -- each with where it was typed, the episode it's on and, when there was a clock, the minute. Who may read it goes by that
 -- (src/lib/game/said.ts mayRead). Additive, and safe to run twice: a restore of a backup from before it runs it again over the restored rows
--- (scripts/backup-common.js REFILLS), and the next slice's migration runs the copy at the end again for what was said while this one went live.
+-- (scripts/backup-common.js REFILLS). What was said in watch alongs is copied in by 0510_watch_lines.after.sql, once the code that knows them is live.
 --
 --   episode   the episode it's on; for a line typed to everybody, the last one out when it was typed, which it's held to and never shown
 --             with. 0: it waits for nobody.
@@ -110,13 +110,3 @@ WITH about AS (
 )
 UPDATE chat_messages c SET episode = LEAST(c.author_seen, COALESCE((SELECT max(a.ep) FROM airs a WHERE a.season_id = c.season_id AND a.at <= c.created_at), 0))
  WHERE c.type = 'message' AND c.said_in IS NULL AND c.episode IS NULL AND c.season_id IS NOT NULL AND c.sports_league IS NULL;
-
--- ---- What was typed in a watch along, brought in with its own id, minute and time: a phone that has it open asks for what's been written since
--- it last looked, so a fresh time would hand it the whole night again. A GIF's text is "GIF", as in Chat. The quick reactions, shown to nobody
--- since the split, stay where they are, and so does this table, for two releases.
-INSERT INTO chat_messages (id, couch_id, season_id, user_id, author_name, type, text, gif, author_seen, episode, at_ms, said_in, created_at)
-SELECT r.id, r.couch_id, r.season_id, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), NULLIF(trim(u.username), ''), 'Someone'), ' ', 1), 15),
-       'message', COALESCE(r.text, 'GIF'), r.gif, r.episode, r.episode, r.runtime_ms, CASE r.kind WHEN 'note' THEN 'note' ELSE 'watch' END, r.created_at
-  FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
- WHERE r.kind IN ('text', 'note', 'gif')
-ON CONFLICT (id) DO NOTHING;
