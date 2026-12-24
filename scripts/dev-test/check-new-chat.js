@@ -78,7 +78,7 @@ const check = (ok, what, got) => {
   const letters = (text) => p.locator("[data-composer] textarea").fill(text).then(() => p.waitForTimeout(300));
   check((await wait()) === null, "nothing typed, nothing asked");
   await letters("W");
-  check(/^Sam hasn.t seen Survivor, Episode 11 Wait until they have Show it now$/.test((await wait()) ?? ""), "a letter in it, the box asks about the last to air where somebody's behind", await wait());
+  check(/^Could it spoil Survivor, Episode 11\? Sam hasn.t seen it Yes, Sam waits No, everybody now$/.test((await wait()) ?? ""), "a letter in it, the box asks about the last to air where somebody's behind", await wait());
   await pic(p, "typing");
   check((await p.locator('[data-wait-pick="wait"]').getAttribute("aria-checked")) === "true", "and it waits unless you say not");
   await type(p, "Who's bringing the sofa");
@@ -233,7 +233,7 @@ const check = (ok, what, got) => {
   const behind = await stream(s.page);
   check(behind.includes("held 11") && !behind.includes("night 11") && behind.includes("night 10"), "Sam: Episode 10's card, and a row for 11 where it aired", behind);
   const row = (await s.page.locator("[data-held]").innerText()).replace(/\s+/g, " ").trim();
-  check(row === "Alex, Riley and others talked about Survivor, Episode 11 It opens when you’ve seen it", "whose, and where it opens", row);
+  check(row === "Alex, Riley and others talked about Survivor, Episode 11 To read it, watch it or say you’ve seen it", "whose, and where it opens", row);
   check(!/POCKET|rice in|Sharonda|thinking about that vote/.test(await s.page.locator("body").innerText()), "none of the words");
   check(behind.filter((x) => x.startsWith("line")).length === 3, "what was said to the couch is Sam's, though it waits for a show Sam doesn't watch", behind);
   await s.page.locator("[data-composer] textarea").fill("x");

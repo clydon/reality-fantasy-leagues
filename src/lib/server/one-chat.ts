@@ -396,6 +396,8 @@ async function cardsOf(a: Asking, room: Room, leagues: Map<string, Room>, spots:
         })
       : // Nothing but GIFs: who sent one.
         [((l): CardLine => ({ id: l.id, userId: l.userId, name: l.name, minute: l.at, sent: l.sent, text: "Sent a GIF", answer: null, moment: null }))(lines[lines.length - 1])];
+    // (A game's lines have no minute to stand by: as they were said.)
+    if (x.kind === "game") shown.sort((p, q) => (p.sent < q.sent ? -1 : 1));
     out.set(x.key, { who: talkers(lines), lines: shown, more: Math.max(0, n - shown.reduce((k, l) => k + 1 + Number(!!l.answer), 0)) });
   };
   shows.forEach((x, i) => card(x, told[i]));

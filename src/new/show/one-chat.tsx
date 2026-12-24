@@ -345,7 +345,7 @@ function Night({ x, show, league, couch, open }: { x: NightCard | GameCard; show
           <CardLine
             key={l.id}
             line={l}
-            when={l.minute != null ? minutesIn(l.minute) : x.kind === "game" ? whenOf(l.sent) : "afterwards"}
+            when={`${l.minute != null ? minutesIn(l.minute) : x.kind === "game" ? whenOf(l.sent) : "afterwards"}${l.moment ? ` · ${l.moment.name}` : ""}`}
             photo={l.moment}
             last={i === x.lines.length - 1}
           />
@@ -353,7 +353,7 @@ function Night({ x, show, league, couch, open }: { x: NightCard | GameCard; show
       </span>
       {x.more > 0 && (
         <span data-night-more={x.more} className="block px-3 pb-3 text-body-small font-bold underline underline-offset-4">
-          {x.more} more
+          {x.more} more{x.kind === "night" ? ` on ${epName(show?.words ?? { episode: "Episode" }, x.episode)}’s page` : ""}
         </span>
       )}
     </NavLink>
@@ -386,7 +386,7 @@ function Held({ x, show, league, named }: { x: HeldRow; show?: ChatShow; league?
         <span className="type-row block text-balance">
           {x.held} talked about {ep ? (named && show ? `${show.name}, ${ep}` : ep) : (x.name ?? "a game")}
         </span>
-        <span className="type-small block text-muted-foreground">It opens when you&rsquo;ve seen it</span>
+        <span className="type-small block text-balance text-muted-foreground">{ep ? "To read it, watch it or say you’ve seen it" : "To read it, show the score"}</span>
       </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </NavLink>
@@ -409,12 +409,15 @@ function Wait({ box, show, wait, onWait }: { box: NonNullable<OneChat["box"]>; s
           ))}
         </span>
         <span className="min-w-0 flex-1 text-muted-foreground">
-          <b className="text-foreground">{whoWasIn(who.map((p) => p.name), false, Infinity)}</b> {who.length > 1 ? "haven’t" : "hasn’t"} seen {show.name}, {epName(show.words, box.episode)}
+          <b className="font-semibold text-foreground">
+            Could it spoil {show.name}, {epName(show.words, box.episode)}?
+          </b>{" "}
+          {whoWasIn(who.map((p) => p.name), false, Infinity)} {who.length > 1 ? "haven’t" : "hasn’t"} seen it
         </span>
       </p>
       <div role="radiogroup" aria-labelledby="chat-wait" className="mt-2 grid grid-cols-2 overflow-hidden rounded-[3px] bg-card">
-        {([[true, "Wait until they have"], [false, "Show it now"]] as const).map(([k, word]) => (
-          <button key={word} type="button" role="radio" aria-checked={wait === k} data-wait-pick={k ? "wait" : "now"} onClick={() => onWait(k)} className={`h-11 text-body-small font-semibold ${wait === k ? "chosen" : "text-muted-foreground"}`}>
+        {([[true, who.length > 1 ? "Yes, they wait" : `Yes, ${who[0].name} waits`], [false, "No, everybody now"]] as const).map(([k, word]) => (
+          <button key={word} type="button" role="radio" aria-checked={wait === k} data-wait-pick={k ? "wait" : "now"} onClick={() => onWait(k)} className={`h-11 truncate px-2 text-body-small font-semibold ${wait === k ? "chosen" : "text-muted-foreground"}`}>
             {word}
           </button>
         ))}
@@ -469,7 +472,7 @@ function NothingYet({ show, poster, me }: { show: ShowData; poster?: ChatShow; m
 const Quiet = ({ couch }: { couch: Couch }) => (
   <div data-chat-empty className="pb-2">
     <h2 className="type-section">Nobody&rsquo;s said a word yet</h2>
-    <p className="mt-2 text-row text-balance text-muted-foreground">What you say here, everyone on {couch.name} reads. Nobody sees a word about an episode they haven&rsquo;t watched.</p>
+    <p className="mt-2 text-row text-balance text-muted-foreground">It&rsquo;s for everyone on {couch.name}, about any show or none. What could spoil an episode waits for whoever hasn&rsquo;t seen it.</p>
   </div>
 );
 
