@@ -307,7 +307,7 @@ out 16 minutes before (a line on a game to come), after the library's import had
 - **The server makes them itself, once it's quiet** (`src/lib/server/cards-quiet.ts`; when, `cards-warm-start.ts` `passDue`). Half a minute after anything that could have moved one: a look, a
   write, an import, the hourly job's knock (`POST /api/moved`, its last step). Or as the next card's own moment comes. One card at a time after two quiet seconds each, giving way to anybody
   who's on, for whoever's been here in two weeks. What no kept card names (a mark that moved, a new game) is found by asking for that person's first screens, as after a release.
-- **Bounded:** nothing's begun after four minutes, and it rests twenty times as long as it worked, so on the busiest night it has about a twentieth of the core. Between passes it looks at a
+- **Bounded:** a pass begins nothing after four minutes, and they have three minutes' work an hour between them, so on the busiest night about a twentieth of the core. Between passes it looks at a
   clock in memory and asks the database nothing. The look at what's due is one read of versions (3 ms, 4 KB).
 - **By age too:** a mark lapses after six hours whatever happens, so a night with nobody on lapsed all of them. They're made again in their last hour.
 - **A sport's results join the first looks made ahead** (`ask-ahead.ts`), so in the step beside a release too: 19 cards had "no such part" for whoever opened the NFL's Games tab first.

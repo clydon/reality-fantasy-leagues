@@ -55,7 +55,7 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   production because the database isn't on the server; if the database ever moves onto the server itself (localhost or a Unix socket),
   set `CARDS_WARM=on`.
 - **Cards between releases** (2026-12-24, not released yet; [PLAN-speed.md](PLAN-speed.md), step 11): what the hourly job, an import, a write or the clock puts out is made again by the server once
-  it's quiet, one card at a time, for people seen in the last 14 days: about 0.5 s of the core a card, never more than a twentieth of it over a night. `CARDS_QUIET=off` (a setting and a restart) turns it off;
+  it's quiet, one card at a time, for people seen in the last 14 days: about 0.5 s of the core a card, with three minutes' work an hour between all its passes, about a twentieth of it over a night. `CARDS_QUIET=off` (a setting and a restart) turns it off;
   `CARDS_WARM=off` turns off both. The job's knock is a step of its workflow file, so it starts with the push to master.
 - **Connections kept open** (`src/lib/server/pool.ts`, 2026-12-22, PLAN-speed step 1; not released yet): the server keeps an idle database
   connection 4 minutes instead of 10 seconds (up to 10 of them), with TCP keepalive after 30 quiet seconds. Neon suspends its compute after

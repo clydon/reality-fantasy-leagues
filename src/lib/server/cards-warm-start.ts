@@ -68,9 +68,13 @@ export const keepsQuiet = (env: NodeJS.ProcessEnv = process.env): boolean => !AH
 const SETTLED_MS = 30_000;
 /** And how long after the first, while somebody goes on using the site: within two minutes of whatever moved one. */
 const AT_MOST_MS = 90_000;
-/** The least between two passes, and after one: twenty times what it worked, so on the busiest night it has about a twentieth of the core. */
+/** The least between two passes. */
 const REST_MS = 60_000;
-const REST_TIMES = 20;
+/** What passes may work in all: three minutes at a stretch, given back three minutes an hour, so on the busiest night they have about a twentieth of the
+ *  core. Never a rest after each for what that one took: fifty cards the hourly job put out were made in 59 s, and an import five minutes later waited
+ *  twenty minutes behind them for its own (the timed proof of 2026-12-24). */
+const PURSE_MS = 3 * 60_000;
+const GIVEN_BACK = 1 / 20;
 /** The least between two passes nothing stirred (a card's moment, with nobody here): each wakes a sleeping database for about five minutes. */
 const CLOCK_MS = 30 * 60_000;
 
@@ -81,6 +85,9 @@ const KNOCK_MS = 20 * 60_000;
 /** Where the keeping stands: when it may work next, when the next card's moment is, when it last woke for one, and when it last heeded a knock. */
 export interface Keeping {
   restsTill: number;
+  /** What's left of PURSE_MS, as it stood at `counted`; below nothing where the last pass took more. */
+  purse: number;
+  counted: number;
   next: number | null;
   woke: number;
   heeded: number;
@@ -95,12 +102,18 @@ export function passDue(now: number, k: Keeping, stir: Readonly<Stirred>): "stir
   return k.next !== null && now >= k.next + 5000 && now >= k.woke + CLOCK_MS ? "a moment" : null;
 }
 
-/** When the next pass may be, after one that ended `now` and worked for `worked` ms. */
-export const restsTill = (now: number, worked: number) => now + Math.max(REST_MS, worked * REST_TIMES);
+/** As it stands after a pass that ended `now` and worked for `worked` ms: the purse less that, and when the next may be. */
+export function rested<K extends Pick<Keeping, "purse" | "counted" | "restsTill">>(k: K, now: number, worked: number): K {
+  const purse = Math.min(PURSE_MS, k.purse + (now - k.counted) * GIVEN_BACK) - worked;
+  return { ...k, purse, counted: now, restsTill: now + Math.max(REST_MS, purse < 0 ? -purse / GIVEN_BACK : 0) };
+}
+
+/** As the server starts. */
+export const fromNow = (now = Date.now()): Keeping => ({ restsTill: 0, purse: PURSE_MS, counted: now, next: null, woke: 0, heeded: 0 });
 
 /** The passes, for as long as the server's up: a look at the clock every few seconds, in memory alone, and one pass at a time. */
 function keepQuiet() {
-  const k: Keeping = { restsTill: 0, next: null, woke: 0, heeded: 0 };
+  const k = fromNow();
   let busy = true;
   takeStirred();
   void (async () => {
@@ -128,7 +141,7 @@ function keepQuiet() {
       console.error("[cards] in the quiet:", e);
       k.next = null;
     }
-    k.restsTill = restsTill(Date.now(), worked);
+    Object.assign(k, rested(k, Date.now(), worked));
     busy = false;
   }, 5000).unref();
 }

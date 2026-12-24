@@ -15,8 +15,8 @@ import { seasonSchedules } from "./schedule";
 //   - what: their kept marks and cards that no longer hold, or that are about to lapse by age alone; each made again as cards-warm.ts makes one, one at a
 //     time, after two quiet seconds each, giving way to anybody who's on. What no kept card names (a mark that moved, a new game) is found by asking for
 //     that person's first screens, as after a release (ask-ahead.ts);
-//   - how much: nothing's begun after WORK_MS, and then it rests twenty times as long as it worked (restAfter), so on a night when everything keeps moving
-//     it never has more than about a twentieth of the one core.
+//   - how much: nothing's begun after WORK_MS, and the passes have three minutes' work an hour between them (cards-warm-start.ts `rested`), so on a night when
+//     everything keeps moving they have about a twentieth of the one core.
 // What's still stale after a pass (a seat's card at a mark left behind, one that can't be kept) is remembered, and isn't a reason for the next one till it
 // moves again. One line logged a pass, none where there was nothing to do. CARDS_QUIET=off turns it off (and CARDS_WARM=off with the rest).
 
