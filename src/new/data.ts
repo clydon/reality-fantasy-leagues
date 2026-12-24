@@ -20,6 +20,7 @@ import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/res
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
 import type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
+import { afterSaying } from "@/lib/after-saying";
 import type { RoomChat, RoomLine } from "@/lib/server/league-chat";
 import type { Backstage, Chosen, PasteResult } from "@/lib/server/backstage";
 import type { EpisodeResults } from "@/lib/server/episode-results";
@@ -1339,7 +1340,7 @@ export function useSayOnEpisode(seasonId: string, couchId: string | null, episod
   return {
     async say(text: string) {
       const { line } = await post<{ line: EpisodeLine }>(seasonUrl(seasonId, `/talk/${episode}`, couchQuery(couchId)), { text });
-      change((lines) => [...lines.filter((l) => l.id !== line.id), line]);
+      afterSaying<EpisodeTalk>(client, queryKey, (d) => ("lines" in d ? { ...d, lines: [...d.lines.filter((l) => l.id !== line.id), line] } : d));
       others();
       return line;
     },
