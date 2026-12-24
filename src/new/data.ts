@@ -327,6 +327,8 @@ export interface Couch {
     away?: string[];
     /** When their mark last moved on in each, this last week's (0497). */
     moved?: Record<string, string>;
+    /** What they took up this last week, and when. */
+    began?: Record<string, string>;
   }[];
   games: GameRef[];
   /** The seasons its games are on, newest first ("Survivor 51"), for its sheet and its line in the switcher (couch/where.ts playedRows). `league`: a
@@ -344,7 +346,9 @@ export interface CouchShow extends SeasonHeader {
 export interface Home {
   /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
+  /** The couches where asking "What do you watch?" would reach somebody. */
+  askable?: string[];
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -467,7 +471,7 @@ async function readHome(client: QueryClient, hub: string | null | undefined): Pr
   return home;
 }
 
-export function useHome() {
+export function useHome(enabled = true) {
   const client = useQueryClient();
   const me = useMeMaybe();
   const q = useQuery({
@@ -478,9 +482,44 @@ export function useHome() {
       return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
     },
     staleTime: 60_000,
+    enabled,
   });
   for (const s of q.data?.shows ?? []) noteCalled(s.called);
   return q;
+}
+
+/** "What do you watch?" (hub/watch-ask.tsx, lib/server/watch-ask.ts), as the kept Home has it: `answered` takes the question off it at once, so it isn't
+ *  put again by a page opened from the phone; `asked`: the couch I've just asked has nobody left to ask. */
+const ANSWERED = "gys.watchAsk:";
+/** Answered on this phone: a Home kept from before that may still say it's waiting. */
+export const answeredHere = (me: string) => {
+  try {
+    return localStorage.getItem(ANSWERED + me) === "1";
+  } catch {
+    return false;
+  }
+};
+export function useWatchAsk() {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const put = (f: (h: Home) => Home) => client.setQueryData<Home>(HOME_KEY, (h) => h && f(h));
+    return {
+      answered: (me: string) => {
+        put((h) => ({ ...h, user: { ...h.user, watchAsk: undefined } }));
+        try {
+          localStorage.setItem(ANSWERED + me, "1");
+        } catch {
+          // storage off: the server's word, a moment later
+        }
+        void fetch("/api/me/watch-ask", { method: "POST", keepalive: true }).catch(() => {});
+      },
+      ask: async (couchId: string) => {
+        const res = await fetch(`/api/couches/${couchId}/watch-ask`, { method: "POST" });
+        if (!res.ok) throw new Error("Couldn’t ask them. Try again");
+      },
+      asked: (couchId: string) => put((h) => ({ ...h, askable: h.askable?.filter((x) => x !== couchId) })),
+    };
+  }, [client]);
 }
 
 /** Home's champion plate closed for a season (l1-views-shape.md §4; /api/me/champ), at once here and kept on the account; `open`
@@ -2282,10 +2321,15 @@ export function useStepMark() {
 // ---- the TV guide (step 11; guide.ts): Hide from guide. The guide itself comes with the home read; nothing polls. ----
 
 export type { WeekListing } from "@/lib/game/tv-listings";
+/** `talk`: what was talked about most last night, by its listing and how many comments. */
+export interface ListingsWeek {
+  listings: import("@/lib/game/tv-listings").WeekListing[];
+  talk?: { tvmazeId: number; comments: number }[];
+}
 
 /** The week on TV for the guide's Also on (step 11 part 2): the same for everyone, kept at the edge an hour, read once a visit. */
 export function useListingsWeek() {
-  return useQuery({ queryKey: ["new-design", "listings-week"], queryFn: () => get<{ listings: WeekListing[] }>("/api/listings/week"), staleTime: 3600_000 });
+  return useQuery({ queryKey: ["new-design", "listings-week"], queryFn: () => get<ListingsWeek>("/api/listings/week"), staleTime: 3600_000 });
 }
 
 export const guide = {

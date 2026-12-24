@@ -203,6 +203,8 @@ export interface Hub {
   /** The channel it opens on, whatever the row's order became. */
   lead: string | null;
   row: Chan[];
+  /** What the phone has of my sport; null with none, or while it's on its way. */
+  sports: Sports | null;
   /** Each league of mine in one line, under the row. */
   leagues: LeagueLine[];
   /** Seasons everyone's done with: the shelf at the row's end. */
@@ -509,6 +511,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     watches,
     lead: row[0]?.id ?? null,
     row,
+    sports,
     leagues: sports ? leagueLines(sports, sport, now) : [],
     finished: yours.filter(done).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0)),
     dueCount: moves.length,
@@ -877,11 +880,10 @@ export const SAID_SOMETHING = "said something";
 
 // ---------- on the couch ----------
 
-/** The couch's life past the first thing: the GIFs two people sent for one episode, what was said, who I could ask, what waits for me. */
+/** The couch's life past the first thing: the GIFs two people sent for one episode, what was said, what waits for me. */
 export interface Life {
   gifs: { w: Watch; n: number; who: Said[] } | null;
   said: Said[];
-  ask: News[];
   ahead: Ahead[];
 }
 
@@ -899,11 +901,9 @@ export function lifeOf(h: Hub): Life | null {
   const life: Life = {
     gifs: gifs[0] ?? null,
     said: once(h.said.filter((x) => x.text && x.key !== first), 2),
-    // Nobody I'd have to catch up with first: the show itself says that.
-    ask: once(h.news.filter((x) => x.open && !(line?.kind === "news" && line.news.key === x.key)), 2),
     ahead: once(h.ahead.filter((x) => !(line?.kind === "ahead" && line.ahead.p.id === x.p.id && line.ahead.w.id === x.w.id && !!line.ahead.note === !!x.note)), 2),
   };
-  return life.gifs || life.said.length || life.ask.length || life.ahead.length ? life : null;
+  return life.gifs || life.said.length || life.ahead.length ? life : null;
 }
 
 // ---------- my games ----------

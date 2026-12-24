@@ -292,3 +292,26 @@ export function hitOfListing(l: Pick<WeekListing, "tvmazeId" | "name" | "type" |
     url: `https://www.tvmaze.com/shows/${l.tvmazeId}`,
   };
 }
+
+// ---------- last night's talk (Home, for a quiet couch) ----------
+
+const plainWords = (s: string) => ` ${s.toLowerCase().replace(/&/g, " and ").replace(/['’]/g, "").replace(/[^a-z0-9]+/g, " ").trim()} `;
+const joined = (s: string) => plainWords(s).replace(/ /g, "").replace(/^the/, "");
+/** A thread under this many comments is nobody's talk. */
+const TALK_LEAST = 100;
+
+/**
+ * Which of a night's shows were talked about most: episode threads anywhere on Reddit, each its show's by the show's name whole in its title, or by
+ * its subreddit's. A name of one word ("Stick") counts only as a subreddit's own: in a title it's just a word. Several threads of one show add up.
+ */
+export function talkOf(threads: { sub: string; title: string; comments: number }[], shows: { tvmazeId: number; name: string }[]): { tvmazeId: number; comments: number }[] {
+  const by = new Map<number, number>();
+  // The longest name first: "Below Deck Down Under" is never Below Deck's.
+  const named = shows.map((s) => ({ ...s, words: plainWords(s.name.replace(/\s*\([^)]*\)\s*$/, "")), sub: joined(s.name.replace(/\s*\([^)]*\)\s*$/, "")) })).sort((a, b) => b.words.length - a.words.length);
+  for (const t of threads) {
+    const [title, sub] = [plainWords(t.title), joined(t.sub)];
+    const s = named.find((x) => x.sub.length > 2 && (sub === x.sub || (x.words.trim().includes(" ") && title.includes(x.words))));
+    if (s) by.set(s.tvmazeId, (by.get(s.tvmazeId) ?? 0) + t.comments);
+  }
+  return [...by].map(([tvmazeId, comments]) => ({ tvmazeId, comments })).filter((x) => x.comments >= TALK_LEAST).sort((a, b) => b.comments - a.comments).slice(0, 5);
+}
