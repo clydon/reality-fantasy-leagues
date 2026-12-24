@@ -212,6 +212,12 @@ release, while about 19 cards were made. Two causes:
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
 
+**746. ESPN mends a box score minutes after a final, and we read it again a day later** (2026-12-23, Thunder at Pelicans on a made-up couch: a player's second block came in within 20 minutes of the final, so his draft points stood 3 low; finals.ts
+`RECHECK_MS` is 25 hours, or 30 before the season's next game). Whoever won is told at the final, so a close draft can turn over a day after. One more read about half an hour after the final would catch most of it. [S · scoring's inputs: the long checks]
+
+**747. A few checks still ask for what's gone** (2026-12-23): check-new-shell.js looks for a show's poster on a couch's Home (posters are for somebody on their own now); check-small-print.js's signed-out half looks for the new front page, which
+is switched off. [XS, with the new Home]
+
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
 - **A game with secret roles opens its Players on the first challenge's numbers** ("Shared the reward 2, Contributed to money earned 15,000"), where every other game's opens on what it counts. [XS]

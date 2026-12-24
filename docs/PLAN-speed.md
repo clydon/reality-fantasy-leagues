@@ -264,6 +264,8 @@ live has (a PC's timer makes each trip about 28):
 - **Each season's header once a request**, a league's teams and calendar together.
 - **More connections than ten:** 455 ms to 420 at twenty. Not worth the memory on the live machine.
 
+**Live, the first Home after release 5.5** (10:29 PM, every card there): Home's own 1.2 s, the whole call **1.4 s**, where it was 2.4 to 2.6 on 5.4.
+
 **The same answers:** `cards-proof.js --here` (new: no servers, one process) for every person on the copy at every mark, against release 5.4's package: the
 couch's part byte for byte (216), Home but for a field that release added and `plays` below (204), a show's Games against today's read (540).
 
