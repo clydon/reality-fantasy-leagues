@@ -6,6 +6,7 @@
 //        [--scenes=owner,held,...] [--widths=320,360,412] [--out=.ui-atlas/league-games/walk] [--port=3159] [--max-minutes=14]
 //        [--root=<another checkout>]   with --scenes=asks: what the tab asked the server for before
 //   on any couch: --scenes=leagues --who=alex --leagues=football/nfl,basketball/nba,hockey/nhl
+//   Christmas (scenes christmas, christmasnight; on a copy of friend-week-world.js's database, which they leave changed): --done=<espn-kept.cjs GYS_ESPN_DONE>
 //   on a copy of a real couch, at the real time, saying nobody's name: --scenes=copy --db=<the copy> (its pictures have real people in them: they stay here)
 //
 // The couch is friend-week-world.js's (its header says how to make it); for the scenes regulars, quiet and off, that with league-us-regulars.js on top. What it changes it puts back: the clock, the games' states, what somebody has seen,
@@ -78,7 +79,7 @@ const up = () =>
     const tool = (f) => ["--require", path.join(__dirname, f)];
     const kid = spawn(process.execPath, [...tool("fake-clock.cjs"), ...tool("espn-kept.cjs"), path.join(__dirname, "page-here.js"), `--port=${PORT}`, `--db=${arg("db")}`, ...(arg("root") ? [`--root=${arg("root")}`] : [])], {
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, PAGE_HERE: "1", ...(CLOCK ? { GYS_CLOCK_FILE: CLOCK, GYS_ESPN_KEPT: path.resolve(arg("espn")), GYS_ESPN_ON: String(ON) } : {}) },
+      env: { ...process.env, PAGE_HERE: "1", ...(CLOCK ? { GYS_CLOCK_FILE: CLOCK, GYS_ESPN_KEPT: path.resolve(arg("espn")), GYS_ESPN_ON: String(ON), ...(arg("done") ? { GYS_ESPN_DONE: arg("done") } : {}) } : {}) },
     });
     let log = "";
     const hear = (d) => {
@@ -213,7 +214,7 @@ async function sheets() {
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const all = require("./league-us-scenes")({ W, NFL, PASS, BASE, arg, api, pool, rows, pause, ok, same, none, as, tab, ready, back, words, table, lines, cut, shot, whole, newcomer });
-  const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy"].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
+  const asked = arg("scenes") ? arg("scenes").split(",") : Object.keys(all).filter((k) => !["asks", "leagues", "copy", "christmas", "christmasnight"].includes(k) && ["regulars", "quiet", "off"].includes(k) === !!W?.regulars);
   const run = Object.entries(all).filter(([k]) => asked.includes(k));
   if (!run.length) throw new Error(`no such scene; there are ${Object.keys(all).join(", ")}`);
   let kid = null;

@@ -10,6 +10,7 @@ import { A_CALL, A_PART, ASKS, JUST_PICKS, SETTINGS_ROW, WHO_WINS } from "./couc
 import { startWord } from "@/lib/sports/make-game";
 import { begun as hasBegun } from "@/lib/sports/hide";
 import { addSlate } from "./find";
+import { leagueNow } from "./league-now";
 import { startSport } from "./start";
 import type { SportsProvider } from "./types";
 
@@ -82,9 +83,11 @@ async function asking(couchId: string, league: string, userId: string, events: s
 const sheetFor = (xs: Asking[], event: string, alone: boolean): Asking | null =>
   xs.filter((x) => x.event === event && x.sheet && x.each && (alone || x.many > 1)).sort((a, b) => Number(!!b.player) - Number(!!a.player) || b.many - a.many)[0] ?? null;
 
-/** The league's own season, week by week, and which week of it each of these is in; made if nobody ever has. */
+/** The league's own season, week by week, and which week of it each of these is in; made if nobody ever has. One with a game most nights is cut by the
+ *  day: what's asked of it is Christmas Day's five, never the forty-five of that week. */
 async function weeksOf(user: SessionUser, league: string, events: string[], o: Opts): Promise<{ seasonId: string; at: Map<string, { episode: number; many: number; begun: boolean }> }> {
-  const { seasonId } = await addSlate(user.id, { league, slate: {} }, { providers: o.providers });
+  const lnow = await leagueNow(league, { providers: o.providers, now: o.now });
+  const { seasonId } = await addSlate(user.id, { league, slate: lnow && !lnow.weeks.length ? { cadence: "day" } : {} }, { providers: o.providers });
   const { rows } = await pool.query(
     `SELECT e.event_id, e.episode, (SELECT count(DISTINCT x.event_id)::int FROM season_events x WHERE x.season_id = $1 AND x.episode = e.episode) AS many,
             EXISTS (SELECT 1 FROM season_events x WHERE x.season_id = $1 AND x.episode = e.episode AND x.starts_at <= $3) AS begun

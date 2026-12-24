@@ -1416,8 +1416,9 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     ...(open.length && open.every((q) => q.asked === "once") && !finale ? { once: true } : {}),
     ...(starts.length ? { games: { first: new Date(Math.min(...starts)).toISOString(), last: new Date(Math.max(...starts)).toISOString(), next: toCome.length ? new Date(Math.min(...toCome)).toISOString() : null, due: unpicked.length ? new Date(Math.min(...unpicked)).toISOString() : null } } : {}),
     ...(picks ? { picks } : {}),
-    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves).
-    ...(open.length === 1 && open[0].each === "game" && (open[0].games?.length ?? 0) > 4 && Object.keys(mineOf(open[0])).length === 1 ? { one: true as const } : {}),
+    // One pick of a week's many, made on that game's own page: that game was all they wanted (sheetMoves). And a night's picks in a league with games most
+    // nights (its season cut by the day): a tap on one game is that game, and the rest of the night is nobody's to do.
+    ...(open.length === 1 && open[0].each === "game" && (g.word === "Day" || ((open[0].games?.length ?? 0) > 4 && Object.keys(mineOf(open[0])).length === 1)) ? { one: true as const } : {}),
   };
 }
 

@@ -25,6 +25,9 @@ import { MatchupRows } from "../sports/matchup-row";
 import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
 import { joinable } from "./join-game";
+import { someNamed } from "@/lib/game/people-named";
+import { isNamedDay } from "@/lib/sports/big-days";
+import { leagueName } from "@/lib/sports/matchup";
 import { playName } from "@/lib/sports/play-name";
 import { moveWords } from "@/lib/sports/game-glance";
 import { verbLine } from "../games";
@@ -411,10 +414,13 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
   const takes = (g: JoinGame) => joinable(g) && !g.lockedDown;
   const seasons = (cg.data?.seasons ?? []).filter((x) => x.games.some((g) => !g.sport && takes(g)));
   const longer = games.filter((g) => g.sport && !g.event && takes(g) && (!g.kickoff || Date.parse(g.kickoff) > now - 4 * 86_400_000));
+  // A day everybody knows (Christmas): the couch's picks on it stand by themselves, whoever's looking, and open where they're picked.
+  const days = longer.filter((g) => g.many && !g.played && isNamedDay(g.on?.what ?? ""));
+  const rest = longer.filter((g) => !days.includes(g));
   const yours = beside ? null : <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
   // Someone with no team and no sports game (the home's `sports`): the couch's sports fold into one closed row (Home's round: the couch
   // shielded from sports, a way in kept).
-  const shielded = noSports && (matchups.length > 0 || longer.length > 0);
+  const shielded = noSports && (matchups.length > 0 || rest.length > 0);
   if (!seasons.length && !matchups.length && !longer.length) return yours;
   const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x]));
   const who = (g: JoinGame) => (
@@ -428,12 +434,12 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
       </span>
     </>
   );
-  const row = (g: JoinGame, onClick: () => void, start?: ReactNode) => (
+  const row = (g: JoinGame, onClick: () => void, start?: ReactNode, under?: ReactNode) => (
     <button key={g.leagueId} type="button" data-play-game={g.leagueId} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       {start}
       <span className="min-w-0 flex-1">
         <b className="block truncate text-row font-semibold">{playName(g)}</b>
-        {who(g)}
+        {under ?? who(g)}
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -465,10 +471,31 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
             </div>
           </div>
         ))}
+        {days.length > 0 && (
+          <div data-play-days>
+            {days.map((g) =>
+              row(
+                g,
+                () => {
+                  close();
+                  nav.push(paths.league(g.many!.league, "games"));
+                },
+                undefined,
+                <>
+                  <span className="mt-0.5 block text-pretty text-detail text-foreground/85">{`${g.many!.games} ${leagueName(g.many!.league)} games: tap who you think wins`}</span>
+                  <span className="mt-1 flex items-center gap-1.5 text-detail text-muted-foreground">
+                    <Faces marks={g.faces.map((f) => ({ userId: f.userId, name: f.name }))} size={20} max={5} />
+                    <span className="min-w-0 truncate">{`${someNamed(g.faces.map((f) => f.name))} ${g.faces.length === 1 ? "has" : "have"} picked`}</span>
+                  </span>
+                </>
+              )
+            )}
+          </div>
+        )}
         {shielded && !sportsOpen && (
           <button type="button" data-play-sports onClick={() => setSportsOpen(true)} className="nd-press flex min-h-[52px] w-full items-center gap-3 border-y border-border text-left">
             <b className="flex-1 text-row font-semibold">Sports</b>
-            <span className="text-detail text-muted-foreground">{matchups.length + longer.length}</span>
+            <span className="text-detail text-muted-foreground">{matchups.length + rest.length}</span>
             <ChevronRight className="size-5 flex-none rotate-90 text-muted-foreground" aria-hidden />
           </button>
         )}
@@ -485,9 +512,9 @@ function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: strin
             }}
           />
         )}
-        {longer.length > 0 && (
+        {rest.length > 0 && (
           <div data-play-longer>
-            {longer.map((g) =>
+            {rest.map((g) =>
               row(
                 g,
                 () => {

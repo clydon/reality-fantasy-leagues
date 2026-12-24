@@ -9,7 +9,7 @@
 // Also a module, for a check that opens and closes it itself: `const s = await require("./page-here").serve({ port, db }); ... await s.close()` (start node
 // with fake-clock.cjs and espn-kept.cjs preloaded there; run as a program it preloads them itself).
 //
-// Which pages: ROUTES below, a line each: the league's tabs, a matchup, a game's own page. Any other address says which it was, so a tap that leaves can be
+// Which pages: ROUTES below, a line each: the league's tabs, a matchup, a game's own page, Games. Any other address says which it was, so a tap that leaves can be
 // checked by where it went, and Back from it works as the browser has it. What it isn't: the server's own first paint, the service worker, the phone's kept
 // reads (kept-reads.tsx), the edge. Those are looked at on a package (scripts/server/build.sh).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
@@ -79,11 +79,13 @@ const ENTRY = `
   import { LeagueFrame, LeagueTabScreen } from "@/new/screens/league-page";
   import { MatchupScreen } from "@/new/sports/matchup/screen";
   import { GamePageScreen } from "@/new/show/game-page";
+  import { GamesPage } from "@/new/play/games-page";
   const league = (m) => decodeURIComponent(m[1] + "/" + m[2]);
   const ROUTES = [
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/(schedule|games|players|chat)$/, (m) => <LeagueFrame key={league(m)} league={league(m)}><LeagueTabScreen league={league(m)} tab={m[3]} /></LeagueFrame>],
     [/^\\/league\\/([^/]+)\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <MatchupScreen key={m[0]} league={league(m)} event={decodeURIComponent(m[3])} />],
     [/^\\/show\\/([^/]+)\\/game\\/([^/]+)$/, (m) => <GamePageScreen key={m[0]} seasonId={m[1]} leagueId={m[2]} />],
+    [/^\\/games$/, () => <GamesPage />],
   ];
   function Page() {
     const at = usePathname();

@@ -259,6 +259,13 @@ The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src
 
 **Start a game opens on this week's first:** your team against a friend's, then your team's next, then two of your friends', then whatever's next; a later week only once nothing of this one is left (three days ahead, in a league with a game most nights).
 
+**Christmas and Thanksgiving** (`src/lib/sports/big-days.ts`, `src/new/sports/us/big-day.tsx`): from the day before, a league that plays on them has the day by its name on its Games tab, with its games picked right there, by anybody on the couch who opens the page, whether they follow it or not. The rows are the week's picks' own, and one line over them is all somebody who never does sports needs: "Tap who you think wins. Riley and Sam have picked."
+- *The NFL's* are that week's: a pick there is on the week's sheet, and the plate over it counts one less. On the day they stand right under that plate, as drawn; the day before, after How we're doing.
+- *The NBA's* are a sheet of their own, that day's five and never that week's forty-five: "Christmas picks". A league with a game most nights owes nobody a night, so it's never a move on Home, never in What's on, and nobody's reminded of the ones they left.
+- *In Play on a sport* it's a row by its name, outside the fold that keeps sports from somebody who follows none, and it opens where it's picked.
+- *Scores hidden,* a game that's over says so and nothing more, and no team's record shows (it counts last night's game).
+- Not built: the Super Bowl and a series by name; the night's card.
+
 **To look at it:** `scripts/dev-test/page-here.js` puts any of these pages up from the source in under a minute, with no build; `league-us-walk.js` walks them as each of the people in section 7.
 
 ---

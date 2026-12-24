@@ -351,6 +351,8 @@ export interface JoinGame {
   /** A game of one sports game: that game's provider id, so a league's pages put it on its matchup (docs/design-round/
    *  couch-quiet-journey.md, round 22c: games organized by the game they're on). */
   event?: string | null;
+  /** One over several of a league's games in one turn (a week's picks, a day's): how many, and which league. */
+  many?: { league: string; games: number };
   /** A game of one week or one game whose games are all final: played out, whatever you've seen (a final is the schedule's news,
    *  never its score), so a finished game keeps its row with its result until it's archived (the main session, 2026-12-20). */
   played?: boolean;
@@ -476,7 +478,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
   if (one.length) {
     const { rows } = await pool.query(
       // An episode's game may be linked once a part (a half, a quarter: Make a game's parts), so it's the distinct games that count.
-      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, count(DISTINCT e.event_id)::int AS n, bool_and(COALESCE(f.final, false)) AS played,
+      `SELECT e.season_id, e.episode, min(e.event_id) AS event_id, min(e.league) AS league, count(DISTINCT e.event_id)::int AS n, bool_and(COALESCE(f.final, false)) AS played,
               bool_and(e.teams IS NULL) AS days
          FROM season_events e
          JOIN unnest($1::uuid[], $2::int[]) AS w(season_id, episode) ON e.season_id = w.season_id AND e.episode = w.episode
@@ -487,10 +489,13 @@ async function couchGameList(viewer: SessionUser | null, couchId: string, says =
     const eventOf = new Map(rows.filter((r) => r.n === 1).map((r) => [`${r.season_id}|${r.episode}`, r.event_id as string]));
     const playedOf = new Set(rows.filter((r) => r.played).map((r) => `${r.season_id}|${r.episode}`));
     const daysOf = new Set(rows.filter((r) => r.days && r.n === 1).map((r) => `${r.season_id}|${r.episode}`));
+    const manyOf = new Map(rows.filter((r) => r.n > 1).map((r) => [`${r.season_id}|${r.episode}`, { league: r.league as string, games: r.n as number }]));
     for (const { g, n } of one) {
       g.event = eventOf.get(`${g.seasonId}|${n}`) ?? null;
       if (playedOf.has(`${g.seasonId}|${n}`)) g.played = true;
       if (daysOf.has(`${g.seasonId}|${n}`)) g.days = true;
+      const many = manyOf.get(`${g.seasonId}|${n}`);
+      if (many) g.many = many;
     }
   }
   return out;
