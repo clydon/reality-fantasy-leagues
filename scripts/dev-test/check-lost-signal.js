@@ -100,8 +100,10 @@ async function show(quiet) {
   };
   const card = (p, c) => p.locator(`[data-show-call="${c.id}"]`);
   const reach = async (p, c) => {
-    await p.getByText(c.text).first().waitFor({ timeout: 45_000 });
-    if (!(await card(p, c).count())) await p.locator(`[data-call-chat-line="${c.id}"]`).first().click();
+    const line = p.locator(`[data-call-chat-line="${c.id}"]`).first();
+    await line.waitFor({ timeout: 45_000 });
+    // Its line in the talk opens its card, in the top.
+    if (!(await card(p, c).first().isVisible().catch(() => false))) await line.click();
     await card(p, c).first().waitFor({ timeout: 15_000 });
     await wait(800);
   };
