@@ -290,7 +290,7 @@ recommendations: decisions.md). The design: [league-scores-spec.md](design-round
 - **Leftovers:** BACKLOG 254 (k)–(n).
 
 **B1's build notes, session 3: Games (2026-11-22, lane `sports-couch`, port 3019; not merged; no migration).** Story: https://claude.ai/artifact/4ncmkRanywVoPbH6N7pTjh. **Approved as built** (the user, 2026-11-22, taking both
-recommendations: decisions.md). The design: [league-games-spec.md](design-round/league-games-spec.md) (Intent), `-first-view.md` (PFD), `-shape.md`
+recommendations: decisions.md). The design: [league-games-spec-2026-11-22.md](design-round/league-games-spec-2026-11-22.md) (Intent), `-first-view.md` (PFD), `-shape.md`
 (Impeccable), `-check.md` (the check and its one batch).
 - **Where:** `src/new/screens/league-games.tsx` (`LeagueGames`), round 2's groups: **Your games here** (the show launcher's
   `LaunchRow`, due first, the move in chyron line, else "All set"; faces from the couch's games read), **With the couch** (its games

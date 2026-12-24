@@ -1,0 +1,302 @@
+# A league's Games tab: how we're doing, and what's on
+
+> **Status (2026-12-24): drawn three ways, with working mocks. Nothing is in the app.** The user picks. Story: STORY_URL · to tap through: MOCK_URL.
+> Lab: `src/new/dev/league-games-lab/` (`/home/league-games-lab` in development; `scripts/dev-test/league-games-static.js` with no server; `league-games-shots.js` its pictures and its walk).
+> Scope, as the user corrected it at 1:10 AM: the Games tab and what opens from it. Schedule, Players, Chat and the matchup's page stay as they are.
+> Before it: [the tab's first spec, November 22](league-games-spec-2026-11-22.md).
+
+**The user, 12:43 AM:** "I'm so confused how to start a game vs see old games vs see a comparison against anyone else on the couch that made a call or played that week. For instance I'm pretty sure [a friend] played some pickem but I have no clue how to find it."
+**And 12:59 AM:** "all too often I try to show off this app and get lost or have trouble explaining, it should be intuitive and easy to explain too."
+
+## 1. What's wrong (seen on what's live, 5.7, with a couch made to match theirs)
+
+| They wanted | Today |
+|---|---|
+| How a friend did last week | Nowhere. Everything over "With the couch" is only games you're in. A game nobody else joined shows to its maker alone once it's closed (`joinable`, couch/join-game.tsx); before that it's "Playing alone · 1" |
+| Themselves beside the friend | Nowhere. In a game you shared the friend is a face; what they picked is another tap in |
+| To start something | A grey line under up to twelve tiles, whose headings ("Next game", "This week", "The season") are what a list of *your* games would be called |
+| To look back | Two different lists: Results on the tab, All results in Your picks. Past weeks' come in no order (section 9) |
+
+One friend's week is seventeen things there: sixteen "Who wins" games and a week's Pick'em. **Nobody thinks in those. They think "how did Riley do".** So the thing to show is a person's week, not a game.
+
+## 2. The words
+
+| Word | Is |
+|---|---|
+| **a game** | a football game, or one we play. The tab never lists the first kind without our picks on it |
+| **a pick** | who you said wins. The same act whether it was a tap on a card, a one-game Pick'em or a week's sheet |
+| **last week · this week · all season** | how old, and how long. The same words wherever a length is said: the table's columns, the list's headings, Start a game |
+| **tonight** (or Today, Tomorrow, Thursday) | a game of ours on one real game, said by when it's played. "One night" was wrong at 1 PM on a Sunday, and "one game" means two things |
+| **what's on** | the night we watch together, and our games that are going |
+| **Who's watching? · I'm in** | the watch along, before it starts. Its own name comes with the button that opens it |
+| **16 winners to pick** | what's due. Not "16 games": a game is also what we play |
+
+Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a name), Playing alone.
+
+## 3. What each number means
+
+- **"9 of 15"** is right picks of the games that were decided. A tie counts for nobody and isn't in either number, so it says **Tie** under the pick: sixteen games and "of 15" has its reason beside it.
+- **A real game counts once**, however many of our games asked it. Riley's sixteen one at a time and the same sixteen in her sheet are sixteen.
+- **Two different picks on one game:** the week's sheet is what counts and what shows; the other stays on its own game's page. With no sheet among them, it counts as neither (as `pick-record.ts` has it).
+- **Only who wins.** An over/under, a player's yards, a bet: those stand on that game's own page and in the list of what we play. The user's "11 of 25" becomes "10 of 23": two of the 25 were a total and a passer.
+- **The order** is by last week: most right, then fewest wrong. Somebody who picked nine isn't above somebody who picked fifteen on percentage; percentages are one tap in, each with its count beside it.
+- **The bright number** is the best of that week. Not a tick: a tick only means right. **Nobody's lit over the season**, where one of you may have picked twice as many: 10 of 23 lit over 9 of 15 told both readers the wrong one was ahead.
+- **How often each of you is right** (one tap in) lights somebody only where they're clearly ahead: five picks each at least, and five points in a hundred. Two and a half more in a hundred over 22 picks is luck.
+- **A line starts where somebody started.** Riley's first picks were week 15's, so there's no line along the bottom for 12 to 14.
+- **"1 left to pick"**, under a friend who's begun on the week that's due: a count, never which. Nothing under somebody who hasn't begun.
+- Left out: *with the points*. Nobody here picks against the spread, and both readers stopped at it.
+
+## 4. What may be seen
+
+- A friend's pick once its game has started, by the clock, from the server. Until then: "picked 10", never what.
+- **A game started "Just me"** (nobody else may join, and only its maker in it) is never in anybody else's table. A game anybody could have joined is, though nobody did: that's Riley's week.
+- **Held scores** hold every number made from them: the column is the app's still hatch, no tick, nothing faded, and the season counts only what's been shown. What people picked still shows: a pick isn't a result. One button shows the lot, one eye shows one.
+- Somebody not playing isn't in the table, and isn't nagged.
+
+## 5. Three ways, one sentence each
+
+| | Us | One sheet | Three rooms |
+|---|---|---|---|
+| **The sentence** | "How we're all doing, and what's on." | "Everybody's picks on one sheet." | "Play, how we did, the season." |
+| **Made of** | people | football games | what you came to do |
+| **First** | what's due · a line a person: last week, this week, season | what's due · the week's games, a column a person | what's due · what you can play |
+| **A friend's week** | tap the friend: you and them, a side each | tap their column: the two of you, what you split on first | second room, tap the friend: both faces on the teams you took |
+| **Start a game** | one button beside What's on | the same | three doors, at the foot of the first room |
+| **An old week, and what we played in it** | Last week's games, then the arrows | a chip a week | second room, the arrows |
+| **Best at** | saying out loud; a friend's number with no tap | seeing everybody's picks at once | telling starting from looking back |
+| **Costs** | who picked what is one tap in | the longest page; on a couch of five the columns are narrow | last week is always a tap away, and tabs sit under tabs |
+
+**What opens, whichever is picked** (each a page with its own sentence):
+
+| Page | Said out loud |
+|---|---|
+| A friend | "You and Riley, game by game." |
+| A week | "Everybody's picks that week, and what else we played." |
+| The season | "Who's ahead, and what each of us gets right." |
+| Your picks | "Tap who wins." |
+| Start a game | "Tonight, this week or all season." |
+| Ask a friend | "They type four letters and they're in." |
+
+### Two cold readers (3 AM, December 24)
+
+Two AI readers, given pictures only and told what a tap brings up: **Rose**, 71, who couldn't open a PDF last week, and **Dev**, who runs an office pool from a spreadsheet. Their seconds are guesses, the project's notes were in their context, and they read the version before the fixes under the table.
+
+| | Today | Us | One sheet | Three rooms |
+|---|---|---|---|---|
+| Rose, after five seconds | "Football scores, and a report card on his guesses" | "He and Riley guess who'll win the football, and this keeps score. Riley's ahead" | "Which team each of them picked last week, with a green tick if they were right" | "It wants him to guess sixteen football games by quarter past eight tonight" |
+| Dev, after five seconds | "It's his NFL page, a log of picks he already made" | "It's their pool page: picks are due tonight, and here's the score between them" | "That's my spreadsheet: him against Riley, game by game, last week" | "It's where you put in this week's 16 picks" |
+| How did Riley do last week? | both gave up | 0 taps · 8 s, 3 s | 0 taps · 10 s, 3 s | 1 tap · 20 s, 5 s |
+| Start a game for this week | Rose gave up · Dev 35 s | 4 taps · 60 s, 14 s | 5 and 4 taps · 75 s, 14 s | 4 taps · 60 s, 18 s |
+| What did you play last week, and how did it go? | Rose wrong · Dev 35 s | 0 or 1 tap · 10 s, 12 s | 0 or 1 tap · 12 s, 15 s | 1 tap · 20 s, 12 s |
+| Where did you two differ, who was right? (Dev) | gave up | 1 tap · 8 to 30 s | 1 tap · 12 to 30 s | 1 tap · 40 s |
+| Better at underdogs, and week by week? (Dev) | weeks only | underdogs, and the weeks' shape | the same, a tap more | the same |
+
+**Both would rather have Us.** Easiest to explain: One sheet for Rose ("I can point: he said Eagles, Riley said Seahawks, Seahawks won"), Three rooms for Dev ("needs no pointing").
+
+**The pick: Us, with One sheet inside it** as the week's page ("Last week's games"). It answers the question with nothing tapped, and keeps the page that's easiest to point at one tap in.
+
+What they tripped on, and what was done: Riley's row had no arrow (it has; so have the sheet's heads) · a tie was never called one (Tie) · you were on the left on one page and the right on the next (always the left) · "16 games to pick, by 8:15" read as all sixteen due (the first game starts at 8:15) · "game" meant two things ("16 winners to pick"; Tonight for One night) · the season's bright number, its graph and its percentages said different people were ahead (section 3) · the graph fell and nobody's total can (it adds up now) · Riley's line sat at nothing for three weeks (it starts where she did) · "in what?" (Who's watching?) · a plus with a little person (Ask a friend) · two bare numbers for a fantasy matchup (words) · nowhere for a game of ours that's finished (What else we played) · Three rooms' doors all opened on the same length (each on its own) · who won each week, and who hasn't finished picking (both there now) · Pick'em in Start a game looked like a second one (says Always on).
+
+Left as it was: Following, and Week 16 said twice (the league's own bar) · names of games nobody explains (Guillotine league, Best ball): the app's own, each with its line.
+
+### The walk ("here's the NFL · here's what's on · here's how Riley did · want to play tonight's game?")
+
+From the league as it opens, on Schedule. A look is something they'd have to scroll or hunt for.
+
+| | Taps | Looks | Back leaves them |
+|---|---|---|---|
+| Today | 1, then stuck: Riley's week isn't there | 3 | |
+| Us | 1 to say all four; 1 more to open Riley | 0 | on the tab, where they were |
+| One sheet | 1, and 1 to open Riley | 1 (tonight's game is under the sheet) | on the tab, where they were |
+| Three rooms | 3 (Games, How we did, Play again) | 0 | in the room they left |
+
+## 6. Every length and kind, and where it goes
+
+Everything we play besides picks is **one line in one list**, under one of three headings, so its length is where it stands: **Tonight · This week · All season**. Each line says where it stands in words ("You're ahead of Riley, 31 to 22"), never two bare numbers.
+
+| | While it lasts | Once it's over |
+|---|---|---|
+| **Tonight:** Squares, a game-night draft, over or under, pick a few, a betting pool on one game | under the day it's on, by its game | off the list by the next morning, onto its week's page: "Squares, Bills at Packers. Sam won the half, Riley the game" |
+| **The watch along** | the night's card, over the list | one line, "Mo won, 340 points", on the tab until the week ends, then on that week's page |
+| **This week:** picks; a confidence pool; a one-week draft | picks are the plate on top; the rest a line | the week's page, under What else we played |
+| **All season:** fantasy football, a guillotine league, best ball, head-to-head picks | a line each: who you're against and how it stands | stays till the season does, then says who won it |
+
+**Picks aren't started.** A week's Pick'em is there every week for whoever follows the league: the plate opens it, and a tap on a Schedule card is the same pick. In Start a game, Pick'em is the first line of This week, says "Always on", and opens it.
+**What people can't play yet:** a pool where a wrong pick knocks you out isn't built for a sport (`sp-survivor` is "coming" in `start-gallery/sports.json`). The guillotine league stands for that kind here: it can be played.
+
+## 7. The people
+
+| Who, when | What they see first | Taps |
+|---|---|---|
+| **The owner, 12:43 AM Thursday** | 16 winners to pick, the first game at 8:15 PM tonight · Riley 9 of 15, You 5 of 9 | 0 to the number, 1 to the games |
+| **The one who forgets, Sunday 11:40** | "6 winners left to pick. The first game starts at 1 PM today" and the button | 1 |
+| **The regulars, Sunday** | that; last week, this week and the season in one table, and who hasn't finished picking; how the fantasy matchup stands | 0 |
+| **The regulars, Tuesday** | "Nothing to do. Week 16 starts Thursday at 8:15 PM." and the week's table | 0 |
+| **The data lover** | the table; then every number's games. All season: right picks added up, who won each week, favorites, underdogs, your own team | 1 |
+| **The one who drives by** | tonight's card: I'm in. A pick is a tap on Schedule as ever, and it counts | 1 |
+| **Somebody who only watches** | the same page; no plate, and not in the table | 0 |
+| **Scores hidden** | the week's column hatched, one button to show it | 1 |
+| **A couch of one** | "Nobody's picked yet" · Ask a friend | |
+| **A couch of twelve** | the best four and you; All 12 of you | 1 |
+| **Out of season** | last season's table; "The season starts September 9"; the list empty; Start a game stays off | |
+| **The NBA's forty-five games a week** | columns Last night · This week · Season; a night's page lists only the games somebody picked | |
+
+### The big days
+
+An event is big because it's big on the page: the two teams' colours at full width, the hour, who's in. Its name is plain words. No badge, picture, slogan or countdown.
+- **Super Bowl:** the card stands over everything, at the matchup's own size; "Five of you are in".
+- **Thanksgiving:** its name once, its three games in one panel. The one between two of your teams stands taller, with Sam's face by the Eagles and Mo's by the Cowboys: that's all a rivalry needs.
+- **A World Series:** tonight's game, and under it the seven squares of the series, whose each one was, how it stands in words, and who said which team.
+
+### The friend who never does sports (Casey, the Super Bowl)
+
+1. **Sent:** Riley's message and a link with the two teams on it.
+2. **Opens** on the game itself, never the league: who's in, a hundred squares, one line ("You win if the score lands on your square"), one button: **Give me ten squares**.
+3. **Done.** "These ten are yours. We'll tell you if one of them wins."
+4. **Sunday:** one notification when one does.
+5. **After:** one card on her Home, who won, Put it away. She doesn't follow the NFL, it isn't among her shows, nothing asks her for picks. Joining one game must not put its team's season on her list (today it does: section 9).
+6. **The regulars see** her face on that game's line: "Casey's in."
+
+## 8. The watch along's card, in three places
+
+One card, the same on the league, on Home and on the Games page (`parts.tsx` NightCard):
+
+| | Says | Its button |
+|---|---|---|
+| **Before** | the two teams, the hour (and the day, where it isn't today), who's in | Who's watching? I'm in · Ask a friend, with four letters |
+| **While it's on** | the score (or that it's hidden), everybody's points | Watch along, the page's one yellow; the picks plate goes quiet |
+| **Over** | one line: "Mo won, 340 points" | opens that game's page |
+
+- **On the league** it heads What's on, and leads the tab while the game's on.
+- **On Home** it stands under the row of shows, over the leagues' lines, on the day it's played, for whoever's in or follows either team. Not before, and nothing for somebody who does neither.
+- **On the Games page** it's first, over your games in a row.
+- The next morning the line stays on Home till noon, on the league till the week ends.
+
+**What's built and what isn't.** The app's own watch along has the couch's points already (`midgame.ts`; `call-points.ts` works out each bank), so "Mo won, 340 points" is there to be read for the couch. A **room friends join with four letters** is a page of its own at Cloudflare that never reaches the app (docs/RELEASE-ROOMS.md on `rooms`). For Lena to be on the card, the host's phone would have to send the room's last table to the app as it ends, and "I'm in" would have to open a room for that game. That's a step of its own, after rooms are live.
+
+## 9. What's wrong in the app today (found on the way, not touched)
+
+| Where | What |
+|---|---|
+| `src/new/sports/your-games.tsx:132, 168, 175` | **Past weeks' results come Z to A.** A game that's over is given no start (`r.t.next` is null once it's played), so every one of them sorts as "never", ties are broken by name, and the list is turned round: Vikings, Steelers, Ravens. The user's own picture shows it. The read has the start already (`mine.ts` `GameTimes.at`), so it's `r.t.next ?? r.t.at` |
+| `src/new/sports/your-games.tsx:438` | The same missing start makes "the newest game day" every past week at once, so the tab opens on all of them ("11 more results") where it means to open on one day |
+| `src/new/sports/results.tsx:126 to 137` | A game picked twice (alone, and in the week's sheet) counts twice: a friend's own page says 17 of 30 right for sixteen games. `pick-record.ts` already counts it once for Help me choose |
+| `src/lib/server/couch-joins.ts:839` with `follows.ts:19` | Joining one game on one matchup puts that team's whole season on your list of what you watch |
+| `scripts/dev-test/scoring-lab-static.js` | Since 5.7 its still page can't be built: `new.css` opens with an `@import` of its own (`new.css:3`) that isn't found from `globals.css`'s folder. `league-games-static.js` takes the line out |
+
+## 10. What the server answers
+
+One new read. The rest is what the tab asks for already.
+
+| The lab's shape (`model.ts`) | The read |
+|---|---|
+| `people`, `picks`, `games`, `rounds` | **new:** `GET /api/sports/couch/picks?couch=&league=`: each person's side on each real game this season, one a game (section 3's rule for two), and how many of the week that's due each of you has still to pick; with each game's sides, start, final, winner and closing line. Beside `couchPickRecord` (`server/sports/pick-record.ts`), whose joins it shares |
+| `due` | Home's moves (`useHome`), as the show's plate has them |
+| `nights` | the week's read, who's said they're watching (`useSetWatching`'s), and the night's banks (`midgame.ts`) |
+| `playing` | today's: your games (`useLeagueGames`), the couch's to join (`useCouchToJoin`), each one's words (`useGlances`) |
+| `ended` | today's finished games (`useLeagueGames`), each by the round it was in, with its own words for how it went |
+| `held` | the phone's own rule, as now (`useGameScores`): the read sends finals, the phone holds what's made from them |
+
+**How heavy.** Tried on this PC against the real tables, on the couch in section 1: one trip, about 25 ms once warm, 40 rows, 3.5 KB. The live server takes about 3.2 times that. Twelve people who've picked every game since September are 2,880 rows; unpacking that many
+from their sheets took 20 ms here (made-up rows, not a real couch).
+Graded by section 3's rules it gives the numbers in the drawings: Riley 9 of 15 and a tie, You 10 of 23.
+It changes only when a game starts, ends or somebody picks, so it can be kept a minute, and asked once for the tab, the week, the pair and the season. The games' own facts (sides, start, final, line) are `sports_events` rows by id, a second small read or a join.
+
+```sql
+-- $1 the couch, $2 the league, $3 now, $4 whoever's asking
+WITH said AS (
+  SELECT m.user_id, e.event_id,
+         CASE jsonb_typeof(a.answer) WHEN 'string' THEN a.answer #>> '{}'
+              WHEN 'object' THEN COALESCE(a.answer -> e.event_id ->> 'answer', a.answer ->> e.event_id) END AS side,
+         jsonb_typeof(a.answer) = 'object' AS sheet
+    FROM leagues l /* LEAGUE_SEASON_JOIN: s, ss */
+    JOIN season_events e ON e.season_id = ss.id AND e.league = $2
+    JOIN game_answers a ON a.league_id = l.id AND a.episode = e.episode AND a.question = 'winner'
+    JOIN league_memberships m ON m.league_id = a.league_id AND m.player_id = a.player_id
+    JOIN couch_members cm ON cm.couch_id = l.couch_id AND cm.user_id = m.user_id
+   WHERE l.couch_id = $1 AND l.deleted_at IS NULL
+     AND (e.starts_at <= $3 OR m.user_id = $4)                                              -- a friend's once it's started
+     AND (m.user_id = $4 OR COALESCE((l.state->'settings'->>'allowLateJoiners')::boolean, true)
+          OR (SELECT count(*) FROM league_memberships o WHERE o.league_id = l.id AND o.player_id IS NOT NULL) > 1))  -- not a game made Just me
+SELECT user_id, event_id, max(side) FILTER (WHERE sheet) AS sheet, array_agg(DISTINCT side) AS sides
+  FROM said WHERE side IS NOT NULL GROUP BY 1, 2;
+-- the pick is `sheet`, else the one side in `sides`; two sides and no sheet: neither
+```
+
+Not tried with it: a game whose own rule shows picks later than its start (a sealed sheet), computer players in a seat, and a season older than this one (`show_seasons` would bound it).
+
+**Its three rules, on the server:** a pick only once its game has started, or it's yours; nothing from a game its maker started just for themselves; nothing from a deleted game.
+
+## 11. What to build first
+
+1. **The read, and the table with a friend's page.** It answers the user's own question and changes nothing else: How we're doing goes in over today's tab.
+2. **What's on**, one list under three headings, and one Start a game button; the tiles, Rivals and Results come out.
+3. **The week's page and the season's**, taking over Your picks.
+4. **The night's card** on the league, then Home and the Games page; the line the morning after. The room's table is a step after it.
+5. **The big days**, then joining one game without its season going on her list.
+
+Everything somebody can do on the tab today keeps a place:
+
+| Today | Goes to |
+|---|---|
+| Your picks, its weeks, kinds and teams | All season, and your own line on it. *By kind* (over/unders against winners) goes to the season's page as a line each: not drawn |
+| Your move, Live now, Coming up | the plate; the list, by its night |
+| Longer games | This week · All season |
+| Results, All results | Last week's games, and the arrows: every football game with our picks on it, then What else we played |
+| With the couch, Join | the same list, Join on its line |
+| Playing alone | gone: a friend's week says it |
+| Next game, This week, The season, Make one on a live game, Every kind of game | Start a game |
+| Rivals | Start a game, Tonight: the game your two teams play comes first (not drawn) |
+| Call the season | under your team in Standings and on its page, as the league's look session has it |
+
+---
+
+# What the eye meets first (Perception-First Design, solve)
+
+**The problem.** Somebody opens the NFL to see how a friend did last week. The page gives them fourteen things of their own, none of them the friend's, and two dozen in all. Later, handing the phone to somebody at a party, they can't say what the page is.
+
+| Layer | The constraint | What breaks it today | Requirement |
+|---|---|---|---|
+| **Foundation** | three to five things held at once, and what isn't looked at still costs | six kinds of thing on one page: a record, long games, results, joins, tiles, rivals | **R1.** At most two kinds of thing on the page, four blocks in the first view, and one sentence says it |
+| **First impression** | what the page is about is settled before a word is read | grey rows of one weight; the friend is a face 24 px wide | **R2.** Faces and numbers, or the two teams, are the largest things after the title. One of each, never two of either |
+| **Ease** | the same thing said the same way is taken as true | picking a winner has five names; "game" means two things | **R3.** One word a thing, one drawing for a pick: the team's letters, faded once it lost, ticked once it won |
+| **Autopilot** | people look for a friend's result by the friend | it's filed under the games' names, and missing when nobody joined | **R4.** A person's week is under the person, an old week under last week. What can't be shown says why; it's never just absent |
+| **The next step** | the easiest thing gets done | twelve tiles and no button; a due pick is a dot | **R5.** One yellow, on what's due, with its hour. One place to start, that asks how long first |
+
+**Citations:** R1 Cowan (2001, 2010) on four things at once; Hassin et al. (2009) on what unattended clutter costs. R2 Lindgaard et al. (2006) on the 50 ms judgement; Leder et al. (2004) on taking in before sorting. R3 Reber & Schwarz (1999) and Alter & Oppenheimer (2009) on ease read as truth. R4 Clark (2013) on a prediction met or broken; Nisbett & Wilson (1977) on people not knowing why they looked there. R5 Hertwig & Erev (2009) on showing over telling.
+
+**The first view, 390 by 844, in the order the eye takes:**
+
+| | Us | One sheet | Three rooms |
+|---|---|---|---|
+| 1 | the yellow button and its hour | the same | the same |
+| 2 | Riley, 9 | the week you're on | tonight's two teams |
+| 3 | you, 5 | Riley 9, you 5, over their columns | the three ways to start |
+| 4 | tonight's two teams | the first three games | |
+| Must not be there | a second yellow; a percentage; a game with nobody's pick on it | every week's number on its chip | the season |
+
+**Where each falls short:** One sheet fails R1 for a couch of five (a column each, a row a game, before anything else). Three rooms fails R4 (last week is behind a word). Us meets all five; its gap is that who picked what is a tap away, which is what that tap is for.
+
+---
+
+# The look (Impeccable, shape)
+
+> Operate, inside the committed look (DESIGN.md, Prime Time). Nobody to interview: the brief and the user's words stand in.
+
+- **Job:** a glance on a phone at night, or held out to somebody else. Success is a sentence.
+- **The one bold thing:** the picks themselves. A team's letters on its colour, full where it won, faded where it lost: down a column, you see who had the better week before you read a number. That's DESIGN.md's own rule (a loser fades), not a new colour for right and wrong.
+- **The plate** is the show's Games tab's, the same form: the week's tag, the count and the hour, one yellow button.
+- **The table:** one panel, hairlines, a line a person at 62 px, the face 36, the name 17, the count in the app's figures at 26 with what it's out of small beside it (under it, where there are three columns), an arrow at the end. The best of a week stays bright.
+- **The night's card:** the matchup's two fields meeting, the hour on the bug between. Three sizes: a line, 104 px on a card, 176 px on a big day.
+- **Room:** 32 px over each heading, 16 under. Two headings on the page.
+- **Motion:** only what a tap changes: the sheet rises, a pick lights its half. Nothing plays on arrival.
+- **Words:** as said across a table. "You picked differently. You got 1, Riley got 3."
+- **States:** nothing due, due, some left; one person, two, five, twelve; nothing decided, some, all; held; on now; over; a tie; a name as long as Buccaneers.
+
+# How three other apps answer "how did my friends do this week"
+
+- **Splash (RunYourPool, OfficeFootballPool):** your entries, the pool, then Leaderboard instead of Picks. Everybody's picks open once the week's deadline has passed.
+- **A private pick'em's help page (NFL Pick'em, unnamed):** three boards: Season Long, Weekly, and Picks by Week, a grid with a line a person and a column a game, green, red or yellow. The Weekly one opens a person to every pick they made.
+- **Yahoo and Sleeper:** their help pages say how picks lock (at kickoff) and that a group has standings; neither says where a friend's own picks are. Read from help pages and search, not from the apps themselves.
+
+What's borrowed: a week's board and a season's kept apart, a person opening to their picks, the grid. What isn't: green and red squares, and points columns nobody at a party could explain.
