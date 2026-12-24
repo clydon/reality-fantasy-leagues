@@ -845,7 +845,7 @@ export async function askToJoin(user: SessionUser, couchId: string, leagueId: st
      ON CONFLICT (league_id, user_id) WHERE decided_at IS NULL DO NOTHING RETURNING id`,
     [leagueId, user.id]
   );
-  if (rows.length) notifyJoinRequest(leagueId, join.seasonId, nameOf(user), join.gameName);
+  if (rows.length) notifyJoinRequest(rows[0].id, leagueId, join.seasonId, nameOf(user), joinedName(join));
   return { asked: true };
 }
 
@@ -872,7 +872,7 @@ export interface JoinRequest {
 }
 
 /** The requests waiting on these games (Backstage's Needs you, for whoever runs them). */
-export async function requestsFor(games: { leagueId: string; gameName: string }[]): Promise<JoinRequest[]> {
+export async function requestsFor(games: { leagueId: string; name: string; gameName: string; on: unknown }[]): Promise<JoinRequest[]> {
   if (!games.length) return [];
   const { rows } = await pool.query(
     `SELECT r.id, r.league_id, r.user_id, r.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, l.couch_id,
@@ -885,7 +885,7 @@ export async function requestsFor(games: { leagueId: string; gameName: string }[
   return rows.map((r) => ({
     id: r.id,
     leagueId: r.league_id,
-    gameName: games.find((g) => g.leagueId === r.league_id)?.gameName ?? "the game",
+    gameName: ((g) => (g ? joinedName(g) : "the game"))(games.find((g) => g.leagueId === r.league_id)),
     userId: r.user_id,
     name: r.name,
     at: new Date(r.created_at).toISOString(),
@@ -918,8 +918,8 @@ export async function answerRequest(user: SessionUser, couchId: string, requestI
       letIn ? "let-in" : "declined",
     ]);
     if (!rowCount) throw new HttpError(404, "That request has been answered");
-    if (letIn) await recordChange(c, r.league_id, null, plainChange(user.id, "member", `Let ${r.name} into ${game?.gameName ?? r.league_name}`));
+    if (letIn) await recordChange(c, r.league_id, null, plainChange(user.id, "member", `Let ${r.name} into ${game ? joinedName(game) : r.league_name}`));
   });
-  if (letIn) notifyLetIn(r.league_id, game?.seasonId ?? null, r.user_id, nameOf(user), game?.gameName ?? r.league_name);
+  if (letIn) notifyLetIn(r.id, r.league_id, game?.seasonId ?? null, r.user_id, nameOf(user), game ? joinedName(game) : r.league_name);
   return { ok: true };
 }

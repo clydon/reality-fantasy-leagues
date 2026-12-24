@@ -16,8 +16,9 @@ export interface FoldNote {
   waited?: boolean;
   /** The one matchup it's about, over: its event, its name ("Bills at Chiefs") and where it opens. */
   on?: { event: string; name: string; link: string };
-  /** How many it stands for. */
+  /** How many it stands for, and which, where they have ids (the bell's rows: seen together). */
   folded?: number;
+  ids?: string[];
 }
 
 /** The one matchup a sports final's notice is about, off the held words every one of them keeps ("Bills at Chiefs is over", "Results ready:
@@ -58,7 +59,8 @@ export function foldNotes<N extends FoldNote>(notes: N[]): N[] {
     const words = n.held
       ? { title: `${on.name} is over`, body: !g.every((x) => x.waited) ? `${g.length} results hidden` : g.every((x) => /pick is in$/i.test(x.body)) ? "Your picks are in" : `${g.length} results are in` }
       : { title: counted ? `${on.name}: ${right.length} of ${counted} right` : `${on.name}: called off`, body: [how, off.length ? `${counted ? `${said.length - counted} called off: ` : ""}${list(off)}` : null].filter(Boolean).join(" · ") };
-    out.push({ ...n, ...words, link: on.link, unread: g.some((x) => x.unread), folded: g.length });
+    const ids = g.flatMap((x) => (x as { id?: string }).id ?? []);
+    out.push({ ...n, ...words, link: on.link, unread: g.some((x) => x.unread), folded: g.length, ...(ids.length ? { ids } : {}) });
   }
   return out;
 }

@@ -21,7 +21,7 @@
 //   In a real browser at --width (390 by default), as alex: Your settings' Notifications (piece 5, on the page itself: this phone turned on
 //   through a stand-in PushManager, a test push reaching it; three kinds and invites always; a kind off saying what's left, with
 //   Undo; Couch chat on every couch; with nothing reaching him the kinds read as off and Your settings has the plate, Turn on and
-//   Not now; Sign out's line), the hub's bell (its dot, the list, opening reads it, Notification settings at its foot, a row opens
+//   Not now; Sign out's line), the hub's bell (its dot, the list, closing it reads it, what you're told about at its foot, a row opens
 //   its page), a show's Notifications from its settings page behind the gear (Mute first: until the next episode, saying when,
 //   then a day, a week, until I turn it back on; muted, all but the reminders read off;
 //   Undo, Unmute; listed on Your settings' Notifications as a link back; its chat off for the show alone), a couch's chat row from
@@ -370,7 +370,7 @@ async function person(pool, who, role = null) {
     check(r.status === 200 && r.body.told === 3, `jordan starts ${fit?.name} and tells the couch`, JSON.stringify(r.body).slice(0, 200));
     await expect((rs) => rs.some((x) => x.who === "alex") && rs.some((x) => x.who === "sam"));
     const gs = [...got("alex"), ...got("sam")];
-    check(gs.length === 2 && gs.every((x) => x.title === "zt_nd_jordan started a game for ZT Survivor" && x.url === `/show/${sid}/games`), "alex and sam hear, to the Games tab (its own moment now: On the couch)", JSON.stringify(gs));
+    check(gs.length === 2 && gs.every((x) => /^zt_nd_jordan started \S/.test(x.title) && /^ZT Survivor 51, /.test(x.body) && x.url === `/show/${sid}/games`), "alex and sam hear, to the Games tab (its own moment now: On the couch)", JSON.stringify(gs));
     check(got("riley").length === 1 && (await notes("riley")).some((n) => n.type === "gameStarted"), "riley too, and the bell keeps it");
 
     // A watch along: jordan's phone is in Los Angeles, sam's says nothing (the season's Eastern time).
@@ -381,7 +381,8 @@ async function person(pool, who, role = null) {
     check(r.status === 200 && !!ep7, "alex plans Episode 7's live airing for riley, jordan and sam", JSON.stringify(r.body).slice(0, 160));
     const plan1 = r.body.plan;
     await expect((rs) => rs.some((x) => x.who === "jordan") && rs.some((x) => x.who === "sam"));
-    const zone = (tz) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" }).format(new Date(ep7.airAt)).replace(", ", " ");
+    // As the app says a time to come: the date with it past a week.
+    const zone = (tz) => require("../../src/lib/game/due-words.js").sayTime(Date.parse(ep7.airAt), Date.now(), tz);
     const jp = got("jordan");
     const sp = got("sam");
     check(jp.length === 1 && jp[0].title === "zt_nd_alex planned a watch along" && jp[0].body.includes(zone("America/Los_Angeles")), `jordan's says ${zone("America/Los_Angeles")}: his own time`, JSON.stringify(jp));
@@ -641,18 +642,22 @@ async function person(pool, who, role = null) {
       await pg.waitForTimeout(600);
       const rows = await pg.locator("[data-note]").count();
       const fresh = await pg.locator("[data-note][data-unread='1']").count();
-      check(rows === unread && fresh === unread, `the list: ${rows} rows, all under New`, `${rows} rows, ${fresh} new, ${unread} on the home read`);
-      // The design round's step 8: New says it once (a heading, no per-row mark); what's due is the hub's plate, not a row here.
-      check((await pg.locator('[data-notes-band="new"] [data-note]').count()) === unread, "New holds the new ones");
+      check(rows === unread && fresh === unread, `the list: ${rows} rows, every one new`, `${rows} rows, ${fresh} new, ${unread} on the home read`);
+      // What asks something of you is on top with its button, till it's done; the rest that's new is under New (look-couch-spec.md).
+      const inBand = (id) => pg.locator(`[data-notes-band="${id}"] [data-note]`).count();
+      check((await inBand("waiting")) + (await inBand("new")) === unread && (await inBand("earlier")) === 0, "each is waiting on you or new, none of them seen already", `${await inBand("waiting")} waiting, ${await inBand("new")} new`);
+      check((await pg.locator('[data-notes-band="waiting"] [data-note]:not(:has([data-note-act]))').count()) === 0, "what's waiting on you has what to do on its own row");
       check((await pg.locator("[data-notes-due]").count()) === 0, "no due row: the hub's plate says what's due");
-      check((await pg.locator("[data-notes-settings]").count()) === 1, "its foot: Notification settings");
+      check((await pg.locator('[data-row="notes-settings"]').count()) === 1, "its foot: what you're told about");
       await wide("the bell");
       await shot("bell");
-      await pg.waitForFunction(() => document.querySelector("[data-bell]")?.getAttribute("data-unread") === "0", null, { timeout: 15000 }).catch(() => {});
-      check((await pg.locator("[data-bell]").getAttribute("data-unread")) === "0" && (await home("alex")).notes.unread === 0, "opening it reads them: the dot goes");
-      await pg.locator("[data-notes-settings]").click();
+      await pg.waitForTimeout(1500);
+      check((await pg.locator("[data-bell]").getAttribute("data-unread")) === String(unread) && (await home("alex")).notes.unread === unread, "opening it marks nothing: they're new until he's looked and closed it");
+      await pg.locator('[data-row="notes-settings"]').click();
       await pg.locator(N).waitFor({ timeout: 20000 }).catch(() => {});
-      check(new URL(pg.url()).pathname === "/settings" && new URL(pg.url()).searchParams.get("page") === "notifications", "Notification settings opens his page's Notifications", pg.url());
+      check(new URL(pg.url()).pathname === "/settings" && new URL(pg.url()).searchParams.get("page") === "notifications", "what you're told about opens his page's Notifications", pg.url());
+      for (let i = 0; i < 20 && (await home("alex")).notes.unread; i++) await pg.waitForTimeout(300);
+      check((await home("alex")).notes.unread === 0, "and the bell, closed after a look, has been read");
       await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
       await pg.locator("[data-bell]").click();
       await pg.locator("[data-notes-sheet] [data-note]").first().waitFor({ timeout: 15000 });

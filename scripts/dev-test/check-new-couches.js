@@ -152,7 +152,7 @@ async function newcomer(pool, who) {
     await as.kat.call("POST", `/api/couches/${couch}/games/${L.outlast}`, { action: "ask" });
     const bs = (await as.alex.call("GET", `/api/seasons/${sid}/backstage?couch=${couch}`)).body;
     const req = bs.needs?.find((n) => n.id === "request");
-    check(req?.title === "zt_nd_kat asked to join Outlast" && /New to the couch/.test(req.detail), "alex's Needs you: kat asked to join Outlast", JSON.stringify(req));
+    check(req?.title === "zt_nd_kat asked to join Couch Cup" && /New to the couch/.test(req.detail), "alex's Needs you: kat asked to join Couch Cup, by its own name", JSON.stringify(req));
     check((await as.jordan.call("POST", `/api/couches/${couch}/requests/${req?.request?.id}`, { letIn: true })).status === 403, "a player can't answer it");
     const letIn = await as.alex.call("POST", `/api/couches/${couch}/requests/${req?.request?.id}`, { letIn: true });
     check(letIn.status === 200 && (await outlastFor("kat")).you.letIn === true, "alex lets her in", JSON.stringify(letIn.body));
@@ -385,7 +385,7 @@ async function newcomer(pool, who) {
       await page.evaluate((id) => localStorage.setItem("gys.couch", id), couch);
       await page.goto(`${BASE}/show/${sid}/backstage`);
       await page.locator('[data-runner-jobs] [data-request="zt_nd_jordan"]').waitFor({ timeout: 30_000 });
-      check(/zt_nd_jordan asked to join Outlast/.test(await page.locator('[data-request="zt_nd_jordan"]').innerText()), "Games you run's Needs you: jordan asked to join Outlast");
+      check(/zt_nd_jordan asked to join Couch Cup/.test(await page.locator('[data-request="zt_nd_jordan"]').innerText()), "Games you run's Needs you: jordan asked to join Couch Cup");
       await fits("Games you run", page);
       await shot("backstage-request", page);
       await page.locator('[data-request="zt_nd_jordan"] [data-let-in]').click();
