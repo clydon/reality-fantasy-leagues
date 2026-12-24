@@ -10,7 +10,8 @@
 //             league and matchup (the NFL's, read from ESPN as it is: a game on now can differ by itself)
 //   --deep    the pages where each sheet's own buttons are tapped too, one level in (home and tonight by default; none: --deep=)
 //
-// One button of a kind (its data- names, or its words where it has none) is tapped, not every one: a list's rows open the same thing. Numbers and times are
+// One button of a kind (its data- names, or its words where it has none) is tapped, not every one: a list's rows open the same thing, and so does a
+// button several sheets have. Numbers and times are
 // left out of what's compared. Taps are real ones on zt_nd rows, so the couch is made afresh for each package. Prints PASS/FAIL, a line for each difference
 // and every page error; exit 1 on either.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -85,9 +86,20 @@ async function walk(pool, port) {
     channels: "/home",
   };
   const got = {};
+  /** Asked of the page, and once more where the tap took it to another as it was asked. */
+  const ask = async (fn, x) => {
+    for (let i = 0; ; i++)
+      try {
+        return await p.evaluate(fn, x);
+      } catch (e) {
+        if (i > 3 || !/context was destroyed|navigation/i.test(e.message)) throw e;
+        await p.waitForLoadState("load").catch(() => {});
+        await p.waitForTimeout(500);
+      }
+  };
   const settle = async () => {
     await p.waitForTimeout(700);
-    for (let i = 0; i < 20 && (await p.evaluate(state)).waits; i++) await p.waitForTimeout(300);
+    for (let i = 0; i < 20 && (await ask(state)).waits; i++) await p.waitForTimeout(300);
   };
   try {
     for (const [name, at] of Object.entries(pages)) {
@@ -97,20 +109,21 @@ async function walk(pool, port) {
         await p.goto(base + at, { waitUntil: "load" });
         await p.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
         await settle();
-        return p.evaluate(buttons);
+        return ask(buttons);
       };
       const errors = b.errors.length;
       const doors = await go();
-      const clean = JSON.stringify(await p.evaluate(state));
+      const clean = JSON.stringify(await ask(state));
       let dirty = false;
+      const inner = new Set();
       const press = async (path) => {
         if (dirty) await go();
         for (const [i, key] of path.entries()) {
-          if (i) await p.evaluate(buttons);
-          if (!(await p.evaluate(tap, key))) return null;
+          if (i) await ask(buttons);
+          if (!(await ask(tap, key))) return null;
           await settle();
         }
-        const s = await p.evaluate(state);
+        const s = await ask(state);
         dirty = path.length > 1 || JSON.stringify(s) !== clean;
         return s;
       };
@@ -118,7 +131,8 @@ async function walk(pool, port) {
         const s = await press([d.key]);
         got[`${name}: ${d.key}`] = s && { ...s, words: d.words };
         if (!s?.sheet || !deep.includes(name)) continue;
-        for (const e of (await p.evaluate(buttons)).filter((e) => !NEVER.test(`${e.key} ${e.words}`) && !/^(close|back)/i.test(e.words))) {
+        for (const e of (await ask(buttons)).filter((e) => !NEVER.test(`${e.key} ${e.words}`) && !/^(close|back)/i.test(e.words) && !inner.has(e.key))) {
+          inner.add(e.key);
           dirty = true;
           const t = await press([d.key, e.key]);
           got[`${name}: ${d.key} > ${e.key}`] = t && { ...t, words: e.words };
