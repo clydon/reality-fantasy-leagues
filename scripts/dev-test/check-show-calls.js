@@ -285,7 +285,7 @@ const MIN = 60_000;
     check(wb?.called?.filter((c) => /^Bot \d$/.test(c.name)).length === 2 && wb.called.every((c) => ["Yes", "No"].includes(c.answer)), "closed: they're named Bot 1 and 2, each on one of its answers", JSON.stringify(wb?.called));
     await act("alex", withBots, { said: "Yes", at: 43 * MIN + 30_000 });
     r = await read("alex", 44 * MIN);
-    const botRows = r.body.tally.filter((t) => /^Bot d$/.test(t.name));
+    const botRows = r.body.tally.filter((t) => /^Bot \d$/.test(t.name));
     check(botRows.length === 2, "they're in the tally", JSON.stringify(r.body.tally));
 
     // ---------- BACKLOG 335: more calls, every one from the rulebook ----------

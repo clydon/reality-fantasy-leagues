@@ -20,6 +20,8 @@ export type Reach = { at: number; to: number; looked?: number; tape?: true }[];
 
 /** One more read of a game's plays. */
 export function reached(log: Reach, at: number, to: number, tape = false): Reach {
+  // A recording wound back: another showing of it.
+  if (tape && to < (log[log.length - 1]?.to ?? 0)) log.length = 0;
   const last = log[log.length - 1];
   if (!last || to > last.to) log.push({ at, to, ...(tape ? { tape: true as const } : {}) });
   else if (at > (last.looked ?? last.at)) last.looked = at;

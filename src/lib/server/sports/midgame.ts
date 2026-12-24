@@ -258,7 +258,7 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     const moment = opens != null && live ? Math.min(at0, opens - 1) : at0;
     // Said again, its first answer lost on the way (docs/PLAN-lost-signal.md): it's in, and that's the answer.
     const had = was?.said?.find((a) => a.who === user.id);
-    if (was && had?.answer === said && had.t != null && [at0, moment].some((t) => Math.abs(had.t! - t) < 2)) return was;
+    if (was && had?.answer === said && had.t != null && (tapped != null || had.bet === bet) && [at0, moment].some((t) => Math.abs(had.t! - t) < 2)) return was;
     // A newer one of theirs is in, from another phone.
     if (was && had && older(tapped, had.given)) return was;
     const came = await (async () => {

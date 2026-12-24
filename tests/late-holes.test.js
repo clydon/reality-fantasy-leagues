@@ -122,7 +122,9 @@ test("3: a play first read after nobody had asked for a while came when a play d
   assert.equal(hadBy(slow, AT + 110 * S), AT + 250 * S);
   // The server only just started, the game long over: nothing's only just closed.
   assert.equal(hadBy(reached([], AT + 3600 * S, AT), AT - 600 * S), AT - 540 * S);
-  // A recording's plays have no time of the wall's.
+  // A recording's plays have no time of the wall's, and wound back it's another showing.
+  const tape = reached(reached([], AT, AT, true), AT + 60 * S, AT - 900 * S, true);
+  assert.deepEqual([hadBy(tape, AT - 900 * S), hadBy(tape, AT)], [AT + 60 * S, null]);
   assert.equal(hadBy(reached([], AT + 3600 * S, AT, true), AT - 600 * S), AT + 3600 * S);
 });
 

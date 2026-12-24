@@ -102,5 +102,9 @@ test("10: an older answer of theirs, come after a newer from another phone, neve
   assert.equal(await say(c, yes, { live: true, moment: c.at + 2 * S, tapped: now - 40 * S }), "in");
   assert.equal(db.answers[0].answer, no);
   assert.equal(await say(c, yes, { live: true, moment: c.at + 9 * S, tapped: now }), "in");
+  assert.equal(db.answers[0].bet, 40);
+  // A page that doesn't say when it was tapped: the same answer with another bet is another answer.
+  assert.equal(await say(c, yes, { live: true, moment: c.at + 9 * S, bet: 10 }), "in");
+  assert.equal(db.answers[0].bet, 10);
   assert.equal(db.answers[0].answer, yes);
 });

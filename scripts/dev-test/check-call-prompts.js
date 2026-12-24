@@ -340,6 +340,11 @@ async function main() {
       // Three first answers in the same moment: one call. And what can't be one is refused.
       const z = plan.find((q) => q.id !== x.id);
       const put = async (who, more = {}) => (await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers })).call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: z.id, at: z.at, make: z.make, answer: Object.keys(z.odds)[0], moment: z.at + 9000, ...more });
+      // (Each behind there, by a clock of their own: without one they're live, and it's long shut.)
+      for (const who of ["jordan", "riley", "sam"]) {
+        const [mine, wall] = [await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers }), Date.now()];
+        await mine.call("POST", "/api/sports/places", { game: w.event, league: w.league, place: { wall, moment: z.at + 9000, words: "Q2", mode: "synced", running: false }, clock: { mode: "synced", at: z.at + 9000, wall, running: false } });
+      }
       const all = await Promise.all(["jordan", "riley", "sam"].map((who) => put(who)));
       const at = (await rows()).filter((q) => q.play === z.id);
       ok(all.every((q) => q.status === 200) && at.length === 1 && Object.keys(at[0].said).length === 3, "three first answers at once are one call", JSON.stringify(all.map((q) => q.status)));
