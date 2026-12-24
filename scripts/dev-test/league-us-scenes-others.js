@@ -97,7 +97,8 @@ module.exports = (t) => {
     const seen = [];
     page.on("request", (r) => r.url().includes("/api/") && seen.push(`${r.method()} ${decodeURIComponent(r.url().replace(BASE, ""))}`.slice(0, 150)));
     await page.goto(`${BASE}/league/${arg("leagues", NFL).split(",")[0]}/games`);
-    await page.waitForSelector("[data-league-games-tab]");
+    // (The tab with its own reads in, however long the first bundle took: counted from there till nothing more is asked for three seconds.)
+    await page.waitForSelector("[data-league-games-tab]:not([data-loading])", { timeout: 60000 });
     for (let n = -1; n !== seen.length; ) {
       n = seen.length;
       await page.waitForTimeout(3000);
@@ -132,6 +133,18 @@ module.exports = (t) => {
         await back(page);
       }
       await start(page, `${key}-4`);
+    }
+    await close();
+  }
+  /** The league's other pages beside it, as one person sees them one after another. */
+  async function beside() {
+    const { page, close } = await as(arg("who", "alex"));
+    const league = arg("leagues", NFL).split(",")[0];
+    for (const [n, at] of ["schedule", "games", "schedule?view=standings", "players", "chat"].entries()) {
+      await page.goto(`${BASE}/league/${league}/${at}`, { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => document.querySelector("nav[aria-label='League']") && !document.querySelector("main .animate-pulse, main [aria-busy=true]"), null, { timeout: 45000 }).catch(() => {});
+      await page.waitForTimeout(1800);
+      await shot(page, `beside-${n + 1}-${at.replace(/\W+/g, "-")}`);
     }
     await close();
   }
@@ -185,6 +198,7 @@ module.exports = (t) => {
     alone: { at: NIGHT, what: "somebody new, on no couch", go: alone },
     nobody: { at: NIGHT, what: "somebody new, a couch of one that's never picked", go: nobody },
     big: { at: NIGHT, what: "eleven who pick", go: big },
+    beside: { at: W ? NIGHT : null, what: "the league's other pages beside it", go: beside },
     asks: { at: W ? NIGHT : null, what: "what the tab asks the server for as it opens", go: asks },
     leagues: { at: null, what: "each of somebody's leagues", go: leagues },
     copy: { at: null, what: "a copy of a real couch, as it is now", go: copy },

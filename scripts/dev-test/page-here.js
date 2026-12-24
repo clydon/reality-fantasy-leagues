@@ -59,6 +59,8 @@ const NEXT = {
   "next/image": `export default ({ src, fill, priority, unoptimized, quality, ...p }) => <img src={typeof src === "string" ? src : src?.src} {...p} />;`,
 };
 
+/** Where the live view's opened from: its own small module since release 5.13, the view itself before. */
+const LIVE = /function SportLivePage/.test(fs.readFileSync(path.join(ROOT, "src/new/sports/live-open.tsx"), "utf8")) ? "live-open" : "live-view";
 const ENTRY = `
   import { createRoot } from "react-dom/client";
   import { Suspense } from "react";
@@ -70,7 +72,7 @@ const ENTRY = `
   import { CouchSheets } from "@/new/couch/couch-sheets";
   import { StartGameSheets } from "@/new/couch/start-game";
   import { SportsSheets } from "@/new/sports/sheets";
-  import { SportLivePage } from "@/new/sports/live-view";
+  import { SportLivePage } from "@/new/sports/${LIVE}";
   import { WatchingSheets } from "@/new/watching/sheets";
   import { ShowOptionsHost } from "@/new/settings/show-options";
   import { QuestionSheets } from "@/new/show/questions";
