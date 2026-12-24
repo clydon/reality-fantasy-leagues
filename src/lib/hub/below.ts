@@ -223,7 +223,7 @@ export function saysOf(x: Lately, now: number): { does: string; under: string } 
   const { w, n, what, at } = x;
   const ago = at == null ? "" : cap(agoOf(at, now));
   if (what === "started") return { does: `started ${w.name}`, under: `${ago}, ${w.word} ${n}` };
-  if (what === "finished") return { does: `finished ${w.name}`, under: `${ago}, all ${w.total} ${w.word.toLowerCase()}s` };
+  if (what === "finished") return { does: `finished ${w.name}`, under: ago };
   if (what === "watched") return { does: `watched ${w.name}, ${w.word} ${n}`, under: ago };
   if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} ${w.word.toLowerCase()}s` };
   return n ? { does: `is on ${w.name}`, under: `${w.word} ${n} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
