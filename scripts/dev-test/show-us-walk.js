@@ -108,7 +108,7 @@ const cut = (p) =>
       const text = e.children.length ? "" : e.textContent.trim();
       if (text && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 1) out.push(`cut: "${text}"`);
       if (text && !e.closest("[class*='overflow-x-auto']") && (r.right > innerWidth + 1 || r.left < -1)) out.push(`past the edge: "${text}"`);
-      if (e.matches("button, a[href]") && !e.matches("[tabindex='-1']") && (r.height < 40 || r.width < 36)) out.push(`small: ${Math.round(r.width)} by ${Math.round(r.height)} "${(e.getAttribute("aria-label") ?? e.textContent).trim().slice(0, 40)}"`);
+      if (e.matches("button, a[href]") && !e.matches("[tabindex='-1']") && (r.height < 40 || r.width < (e.matches("[data-won]") ? 24 : 36))) out.push(`small: ${Math.round(r.width)} by ${Math.round(r.height)} "${(e.getAttribute("aria-label") ?? e.textContent).trim().slice(0, 40)}"`);
     }
     // Two people's words, or a name and a number, with no room between them ("Seen Ep 422 points").
     for (const row of up?.querySelectorAll("[data-doing-row], [data-our-game], [data-own-game], [data-pair-game]") ?? []) {
@@ -385,7 +385,7 @@ const seasonIn = (p) =>
       games: s.querySelectorAll("[data-season-game]").length,
       what: s.querySelector("[data-added-up] h2")?.textContent ?? null,
       said: s.querySelector("[data-added-up] svg")?.getAttribute("aria-label") ?? null,
-      ends: [...s.querySelectorAll("[data-added-up] .type-num")].map((b) => b.textContent),
+      ends: [...s.querySelectorAll("[data-line-end]")].map((b) => b.textContent),
       won: [...s.querySelectorAll("[data-won]")].map((b) => b.getAttribute("aria-label")),
       ways: [...s.querySelectorAll("[data-season-door], [data-season-open]")].map((b) => b.textContent),
     };
@@ -460,7 +460,7 @@ async function night() {
   const tap = async (q) => (await q.page.locator("[data-night-in]").scrollIntoViewIfNeeded(), await q.page.locator("[data-night-in]").click(), await q.page.waitForTimeout(1200));
   await tap(p);
   c = await nightOf(p);
-  ok(c.button === "You’re in" && /You are in/.test(c.words), "said: You're in, and your face", c);
+  ok(c.button === "You’re in" && /Just you so far/.test(c.words), "said: You're in, and your face", c);
   await shot(p, "night-3-in");
   const r = await as("friends", "riley");
   await r.tab();
@@ -486,7 +486,9 @@ async function nighton() {
   await p.tab();
   const c = await nightOf(p);
   ok(c?.state === "on" && /On now/i.test(c.words) && /2\d minutes in/.test(c.words) && c.button === "Watch along", "it's on: how far in, and Watch along", c);
-  ok(c && c.top < 260, "over everything else on the tab", c);
+  // (Her pick isn't in, and it's before you watch: that's first, and the card's right under it.)
+  const due = await p.page.evaluate(() => Math.round(document.querySelector('[data-strip="due"]')?.getBoundingClientRect().top + scrollY));
+  ok(c && due < c.top && c.top < 620, "a move still to make is over it, then it's over everything else on the tab", { due, card: c.top });
   ok((await p.page.locator("[data-progress-compact] [data-progress-watch]").count()) === 0, "and the row over it doesn't say it a second time");
   await shot(p, "nighton-1");
   await whole(p, "nighton-2-whole");

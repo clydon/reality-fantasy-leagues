@@ -19,8 +19,9 @@ export interface NightPerson {
 /** Who's in: by name, or how many once their faces are three. */
 export function inWords(xs: NightPerson[]): string {
   if (!xs.length) return "Nobody’s in yet";
+  if (xs.length === 1 && xs[0].name === "You") return "Just you so far";
   if (xs.length > 2) return `${COUNT[xs.length - 3] ?? xs.length} of you are in`;
-  return `${someNamed(xs.map((x) => x.name))} ${xs.length === 1 && xs[0].name !== "You" ? "is" : "are"} in`;
+  return `${someNamed(xs.map((x) => x.name))} ${xs.length === 1 ? "is" : "are"} in`;
 }
 
 /** `big` over `small` on the hour's plate ("8 PM", "Tonight"). `people`: who's in, or once it's on who's watching. `watch`: it's on, and how to watch it. */
@@ -59,7 +60,7 @@ export function NightCard({ picture, title, big, small, on, people, mine, onOpen
         <div className="px-3.5 pb-1.5 pt-2.5">
           <div className="flex items-center gap-2">
             <b className="type-head min-w-0 flex-1">Who’s watching?</b>
-            <Btn data-night-in={mine ? "yes" : "no"} aria-pressed={mine} action={onMine} className={`h-11! flex-none gap-1.5 px-4 ${mine ? "chosen" : ""}`}>
+            <Btn data-night-in={mine ? "yes" : "no"} aria-pressed={mine} action={onMine} className={`h-11! flex-none gap-1.5 px-4 ${mine ? "chosen! outline-0!" : ""}`}>
               {mine && <Check className="size-4" aria-hidden />}
               {mine ? "You’re in" : "I’m in"}
             </Btn>

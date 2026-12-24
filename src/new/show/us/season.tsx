@@ -65,7 +65,7 @@ function Body({ show, games, me, nameOf, nameFor, onPerson, onEpisode }: SeasonI
       {all.length > 1 && (
         <div role="group" aria-label="Which game" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
           {all.map((x) => (
-            <button key={x.leagueId} type="button" data-season-game={x.leagueId} aria-pressed={x === g} onClick={() => setAt(x.leagueId)} className={`nd-press h-11 flex-none rounded-[3px] px-3.5 text-row font-semibold ${x === g ? "chosen" : "bg-card text-muted-foreground"} focus-visible:outline-2 focus-visible:outline-foreground`}>
+            <button key={x.leagueId} type="button" data-season-game={x.leagueId} aria-pressed={x === g} onClick={(e) => (setAt(x.leagueId), e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }))} className={`nd-press h-11 flex-none rounded-[3px] px-3.5 text-row font-semibold ${x === g ? "chosen" : "bg-card text-muted-foreground"} focus-visible:outline-2 focus-visible:outline-foreground`}>
               {nameOf(x)}
             </button>
           ))}

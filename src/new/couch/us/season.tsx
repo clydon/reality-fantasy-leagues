@@ -88,7 +88,7 @@ export function AddedUp({ title, turns, lines, start = null, more }: { title: st
         {ends.map(({ l, at }) => (
           <span key={l.id} className="absolute right-3 flex -translate-y-1/2 items-center gap-2" style={{ top: `${((at - up) / H) * 100}%` }}>
             <Seat id={l.id} name={l.name} you={l.you} size={FACE} />
-            <b className="type-num text-right text-body" style={{ width: wide }}>{said(end(l))}</b>
+            <b data-line-end={l.id} className="type-num text-right text-body" style={{ width: wide }}>{said(end(l))}</b>
           </span>
         ))}
       </div>
