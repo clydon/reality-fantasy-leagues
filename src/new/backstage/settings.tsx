@@ -2,16 +2,15 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Archive, CalendarDays, Check, ChevronRight, KeyRound, Lock, LockOpen, RotateCcw, Trash2 } from "lucide-react";
-import { airTime } from "../clock";
+import { Archive, Check, Lock, LockOpen, RotateCcw, Trash2 } from "lucide-react";
+import { lockTime } from "../clock";
 import { backstage, gameAdmin, gamesApi, useEndGames, type DeletePreview, type EndGame, type GameSettings, type LockState } from "../data";
-import { Choice } from "../manage/choice";
+import { Choice, Choices } from "../manage/choice";
 import { spanName } from "@/lib/game/spans";
-import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
+import { Ask } from "../settings/controls";
+import { RowBox, Rows, Under, UnderRows, ValueRow } from "../settings/rows";
 import { HoldSheet } from "../ui/guards";
-import { Recommended } from "../ui/recommended";
-import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Stepper } from "./waivers";
 import { startWord } from "@/lib/sports/make-game";
@@ -20,9 +19,8 @@ import { startWord } from "@/lib/sports/make-game";
 // people have, in plain words, each choice saying what it does, Recommended marked, a dot on anything changed from it and
 // "Reset to recommended" beside it. Every change saves at once with Undo on the toast (tier 1) and a line in Recent changes.
 // What everyone drafted is fixed once the draft starts: a Weekly Lineup's team size (more starters come off the bench) and
-// Outlast's team. Replacing people who leave is the Waivers page. Last, folded away (the mock's details.danger: a toggle): archive or
-// delete a game (step 10 part 2b: archive is tier 1 with Undo, delete tier 3 after a hold, restorable for 30 days from Recent
-// changes). A Commissioner changes these; a Game admin reads them. Competitive mode (step 15 part 4, the mock's Lock it down):
+// Outlast's team. Last: put a game away (it asks, and has Undo) or delete it (red; after a hold, restorable for 30 days from Recent
+// changes: step 10 part 2b). A Commissioner changes these; a Game admin reads them. Competitive mode (step 15 part 4, the mock's Lock it down):
 // one switch for every game you run here; while it's on, nobody new joins and the lineup sizes, Who can join and Scoring rules
 // are frozen for the season. First in each game with lineups or picks, its lock (2026-10-27): the icon and label say whether
 // this episode's are locked; Auto locks them at its start, Override (whoever runs the game: Commissioner or Game admin) does
@@ -52,8 +50,6 @@ export function useServerUndo(seasonId: string, couchId: string | null) {
         }
       : undefined;
 }
-
-export const Dot = ({ on }: { on: boolean }) => (on ? <i data-changed className="ml-1.5 inline-block size-2 rounded-full bg-chyron-line align-middle" title="Changed from recommended" /> : null);
 
 /** A setting saved at once, with Undo on the toast (tier 1) and a line in Recent changes: Backstage's Game settings and a game's own
  *  (Round 4). Only a Commissioner changes these. */
@@ -107,14 +103,9 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
     }
   };
   return (
-    <div data-settings="questions" className="mb-5">
-      <div className="mb-1 flex items-baseline justify-between">
-        <h3 className="type-label text-muted-foreground">The questions</h3>
-        <span className="text-detail text-muted-foreground">{on.length} on</span>
-      </div>
-      <small className="mb-1.5 block text-detail leading-snug text-muted-foreground">
-        {q.why ?? "The results settle every one. Switch them until the game starts: after that, answers are in."}
-      </small>
+    <div data-settings="questions">
+      <p className="type-small mb-2 text-muted-foreground">{q.why ?? "Yours to change till the game starts: after that, answers are in."}</p>
+      <div className="overflow-hidden rounded-[4px] bg-secondary">
       {q.list.map((x) => (
         <button
           key={x.id}
@@ -128,20 +119,21 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
             const ids = x.on ? on.filter((id) => id !== x.id) : [...on, x.id];
             void send(ids, x.on ? `Took off "${x.ask}"` : `Added "${x.ask}"`);
           }}
-          className="mb-1.5 flex w-full items-center gap-3 rounded-[3px] bg-background p-2.5 text-left disabled:cursor-default"
+          className="nd-press flex min-h-[54px] w-full items-center gap-3 border-t border-border px-3 py-2 text-left first:border-t-0 disabled:cursor-default"
         >
           <span
             aria-hidden
-            className={`grid size-6 flex-none place-items-center rounded-[3px] ${x.on ? (q.editable ? "bg-foreground text-background" : "bg-muted-foreground text-background") : "outline-[1.5px] -outline-offset-[1.5px] outline-input"}`}
+            className={`grid size-6 flex-none place-items-center rounded-[3px] ${x.on ? (q.editable ? "bg-foreground text-background" : "bg-muted-foreground text-background") : "outline-[1.5px] -outline-offset-[1.5px] outline-edge"}`}
           >
             {x.on && <Check className="size-4" strokeWidth={3} />}
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block text-row leading-snug">{x.ask}</b>
-            <small className="text-detail text-muted-foreground">{x.line}</small>
+            <b className="type-row block">{x.ask}</b>
+            <small className="type-small block text-muted-foreground">{x.line}</small>
           </span>
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -151,51 +143,31 @@ export function SheetQuestions({ seasonId, couchId, g, q }: { seasonId: string; 
 export function LineupControl({ g, can, write, compact, word = "Episode" }: { g: GameSettings; can: boolean; write: (g: GameSettings, body: Parameters<typeof gameAdmin.settings>[3], said: string) => Promise<void>; compact?: boolean; word?: string }) {
   const L = g.lineup!;
   const lineupChanged = L.starters !== L.rec.starters || (!g.draftStarted && L.bench !== L.rec.bench);
+  const ep = word.toLowerCase();
   return (
-    <div data-settings="lineup" className={compact ? "mb-2" : "mb-5"}>
-      <div className={`mb-2 flex items-baseline justify-between ${compact && !(lineupChanged && can) ? "hidden" : ""}`}>
-        <h3 className={`type-label text-muted-foreground ${compact ? "invisible" : ""}`}>How Weekly Lineup works</h3>
-        {lineupChanged && can && (
-          <button type="button" data-reset="lineup" onClick={() => write(g, { reset: "lineup" }, `Back to recommended: ${L.rec.starters} score each week`)} className="text-body-small font-bold">
-            Reset to recommended
-          </button>
-        )}
-      </div>
-      <p className={`mb-2 rounded-[3px] bg-card p-3 type-body ${compact ? "hidden" : ""}`}>
-        Each week, <b>{L.starters} of your {L.starters + L.bench}</b> score. You pick which before the episode.
-      </p>
-      <div className="flex flex-col gap-2">
+    <div data-settings="lineup" data-compact={compact || undefined}>
+      <div className="overflow-hidden rounded-[4px] bg-secondary [&>*+*]:border-t [&>*+*]:border-border">
         <Stepper
-          title={
-            <>
-              Who scores each week
-              <Dot on={L.starters !== L.rec.starters} />
-            </>
-          }
-          line={g.lockedDown ? "Frozen for the season" : L.starters === L.rec.starters ? "Recommended" : `Recommended: ${L.rec.starters}`}
+          title={`Who scores each ${ep}`}
+          line={g.lockedDown ? "Frozen for the season" : undefined}
           value={String(L.starters)}
           disabled={!can}
           atMin={L.starters <= 1}
           atMax={L.starters >= L.max.starters}
-          onStep={(d) => write(g, { set: { activeSlots: L.starters + d }, text: `Changed who scores each week to ${L.starters + d}` }, `${L.starters + d} score each week from Episode ${g.from ?? "next"}`)}
+          onStep={(d) => write(g, { set: { activeSlots: L.starters + d }, text: `Changed who scores each week to ${L.starters + d}` }, `${L.starters + d} score each ${ep} from ${word} ${g.from ?? "next"}`)}
         />
         {g.draftStarted ? (
-          <div className="flex items-center justify-between rounded-[3px] bg-background p-2.5">
+          <div className="flex min-h-[60px] items-center justify-between px-3 py-2">
             <span>
-              <b className="block text-row">On the bench</b>
-              <small className="text-detail text-muted-foreground">Set at the draft: more starters come off the bench</small>
+              <b className="type-row block">On the bench</b>
+              <small className="type-small block text-muted-foreground">More who score come off the bench</small>
             </span>
             <b className="type-num w-11 text-center text-num">{L.bench}</b>
           </div>
         ) : (
           <Stepper
-            title={
-              <>
-                On the bench
-                <Dot on={L.bench !== L.rec.bench} />
-              </>
-            }
-            line={g.lockedDown ? "Frozen for the season" : "Backups who don't score until you start them"}
+            title="On the bench"
+            line={g.lockedDown ? "Frozen for the season" : "They don’t score till you start them"}
             value={String(L.bench)}
             disabled={!can}
             atMin={L.bench <= 0}
@@ -204,92 +176,54 @@ export function LineupControl({ g, can, write, compact, word = "Episode" }: { g:
           />
         )}
       </div>
-      <p className="mt-2 flex items-center gap-1.5 text-detail text-muted-foreground">
-        <CalendarDays className="size-4" aria-hidden />
-        {g.from ? `Changes start with ${word} ${g.from}.` : `Changes start with the next ${word.toLowerCase()}.`} Nobody loses points already scored.
+      <p className="type-small mt-2 text-muted-foreground">
+        {g.from ? `From ${word} ${g.from}.` : `From the next ${ep}.`} Nobody loses points they have.
       </p>
+      {lineupChanged && can && (
+        <button type="button" data-reset="lineup" onClick={() => write(g, { reset: "lineup" }, `Back to recommended: ${L.rec.starters} score each week`)} className="min-h-11 text-body-small font-semibold underline underline-offset-[3px]">
+          Back to {L.rec.starters} and {L.rec.bench}, as it started
+        </button>
+      )}
     </div>
   );
 }
 
 /** Who can join: the choices, Recommended marked, or the game's own rule when it decides (Round 4 reuses it). */
-export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: boolean; write: (g: GameSettings, body: Parameters<typeof gameAdmin.settings>[3], said: string) => Promise<void>; compact?: boolean }) {
-  const joinChanged = !g.joining.fixed && g.joining.mode !== g.joining.rec;
+export function JoinControl({ g, can, write }: { g: GameSettings; can: boolean; write: (g: GameSettings, body: Parameters<typeof gameAdmin.settings>[3], said: string) => Promise<void>; compact?: boolean }) {
   return (
-  <div data-settings="joining" className={compact ? "mb-1" : "mb-5"}>
-    <div className="mb-2 flex items-baseline justify-between">
-      <h3 className={`type-label text-muted-foreground ${compact ? "invisible" : ""}`}>
-        Who can join
-        <Dot on={joinChanged} />
-      </h3>
-      {joinChanged && can && (
-        <button
-          type="button"
-          data-reset="joining"
-          onClick={() => write(g, { reset: "joining" }, `Back to recommended: ${g.joining.rec === "open" ? "anyone on the couch can join" : "they ask first"}`)}
-          className="text-body-small font-bold"
-        >
-          Reset to recommended
-        </button>
+    <div data-settings="joining">
+      {g.joining.fixed && !g.lockedDown ? (
+        // Its own teams at its own pace (BACKLOG 68): the game decides who joins, so it's said, not offered as a choice that does
+        // nothing (StateLogic.GhostLogic.joinMode: anyone until its draft starts, nobody after).
+        <p data-join-fixed={g.joining.mode} className="type-small text-muted-foreground">
+          {g.joining.mode === "open" ? "Anyone on the couch, until the draft starts. After that everyone keeps their own team." : g.draftStarted ? "Nobody new since the draft started: everyone keeps their own team." : "Closed to new players."}
+        </p>
+      ) : (
+        <Choices label="Who can join">
+          {(
+            [
+              ["open", "Anyone here", "They join by themselves, and can catch up on what they missed", "Anyone on the couch can join"],
+              ["ask", "They ask first", g.shared || g.questions || g.gameType === "pickem" ? "You say yes or no" : "Everyone’s teams are taken, so a new one needs your yes", "New players ask first"],
+              ["locked", "Nobody new", "It’s full for the season", "Closed to new players"],
+            ] as const
+          )
+            .filter(([mode]) => mode !== "open" || g.joining.rec === "open")
+            .map(([mode, t, d, line]) => (
+              <Choice
+                key={mode}
+                data={`join-${mode}`}
+                dataset={{ "data-join": mode }}
+                title={t}
+                line={d}
+                recommended={mode === g.joining.rec}
+                chosen={g.joining.mode === mode}
+                why={can ? null : "Frozen for the season"}
+                onPick={() => g.joining.mode !== mode && void write(g, { set: { joinMode: mode }, text: line }, `Saved: ${g.name || g.gameName}, ${t.toLowerCase()}`)}
+              />
+            ))}
+        </Choices>
       )}
     </div>
-    {g.joining.fixed && !g.lockedDown ? (
-      // Its own teams at its own pace (BACKLOG 68): the game decides who joins, so it's said, not offered as a choice that does
-      // nothing (StateLogic.GhostLogic.joinMode: anyone until its draft starts, nobody after).
-      <div data-join-fixed={g.joining.mode} className="rounded-[3px] bg-background p-2.5">
-        <b className="block text-row">{g.joining.mode === "open" ? "Anyone on the couch, until the draft starts" : "Nobody new"}</b>
-        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-          {g.joining.mode === "open"
-            ? "After that, nobody: everyone keeps their own team and plays at their own pace."
-            : g.draftStarted
-              ? "Since the draft started. Everyone keeps their own team and plays at their own pace."
-              : "Closed to new players."}
-        </small>
-      </div>
-    ) : (
-      <>
-    <small className="mb-2 block text-detail text-muted-foreground">
-      {g.lockedDown
-        ? "Frozen for the season: nobody new joins or catches up."
-        : g.gameType === "pickem" || g.questions
-          ? "There are no teams, so new players can jump in."
-          : g.joining.rec === "open"
-            ? "Castaways can be on several teams, so new players can jump in."
-            : "Each castaway is on one team, so new players need your OK."}
-    </small>
-    {(
-      [
-        ["open", "Anyone on the couch", "They can catch up on missed episodes", "Let anyone on the couch join"],
-        ["ask", "They ask first", "You get a request to let them in", "Asks new players to ask first"],
-        ["locked", "Nobody new", "The game is full for the season", "Closed the game to new players"],
-      ] as const
-    )
-      .filter(([mode]) => mode !== "open" || g.joining.rec === "open")
-      .map(([mode, t, d, line]) => (
-      <button
-        key={t}
-        type="button"
-        data-join={mode}
-        aria-pressed={g.joining.mode === mode}
-        disabled={!can}
-        onClick={() => g.joining.mode !== mode && write(g, { set: { joinMode: mode }, text: line }, `Saved: ${g.name || g.gameName} · ${t}`)}
-        className="mb-1.5 flex w-full items-center gap-3 rounded-[3px] bg-background p-2.5 text-left"
-      >
-        <i className={`grid size-5 flex-none place-items-center rounded-full border-2 ${g.joining.mode === mode ? "border-foreground" : "border-input"}`} aria-hidden>
-          {g.joining.mode === mode && <i className="size-2.5 rounded-full bg-foreground" />}
-        </i>
-        <span>
-          <b className="block text-row">
-            {t}
-            {mode === g.joining.rec && <Recommended className="ml-2" />}
-          </b>
-          <small className="text-detail text-muted-foreground">{d}</small>
-        </span>
-      </button>
-    ))}
-      </>
-    )}
-  </div>
   );
 }
 
@@ -301,18 +235,16 @@ export function JoinControl({ g, can, write, compact }: { g: GameSettings; can: 
  * nothing to choose. Each saves at once, with the server's Undo (backstage-games.ts lockWrite). A state that isn't the game's own rule
  * carries a quiet "By hand" tag, so a normal night reads calm and nothing competes with the yellow (PFD R2).
  */
-export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { seasonId: string; couchId: string; g: GameSettings; lock: NonNullable<GameSettings["lock"]>; word: string; sport?: boolean | string }) {
+export function LockRow({ seasonId, couchId, g, lock, word, sport = false, open, onToggle }: { seasonId: string; couchId: string; g: GameSettings; lock: NonNullable<GameSettings["lock"]>; word: string; sport?: boolean | string; open: boolean; onToggle: () => void }) {
   const after = useAfter();
   const undo = useServerUndo(seasonId, couchId);
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
   const ep = `${word} ${lock.episode}`;
-  const at = lock.airsAt ? airTime(Date.parse(lock.airsAt)) : null;
+  const at = lock.airsAt ? lockTime(Date.parse(lock.airsAt)) : null;
   const final = lock.why === "results";
   const what = lock.what;
   const states = lockStates(lock, word, at, sport);
   const now = states.find((x) => x.state === lock.state) ?? states[0];
-  const value = final ? "Locked for good: its results are in" : now.title;
   const set = async (state: LockState) => {
     if (final || busy || state === lock.state) return;
     setBusy(true);
@@ -328,68 +260,55 @@ export function LockRow({ seasonId, couchId, g, lock, word, sport = false }: { s
     }
   };
   const unusual = !final && lock.state !== "auto";
-  const Icon = lock.closed ? Lock : LockOpen;
+  const title = `${ep}’s ${what}`;
   return (
-    <div data-settings-lock={lock.closed ? "locked" : "open"} data-lock-state={final ? "final" : lock.state} className="mb-5 rounded-[10px] bg-card px-3.5">
-      <button
-        type="button"
-        aria-expanded={open}
-        disabled={final}
-        onClick={() => setOpen(!open)}
-        className="nd-press flex min-h-[64px] w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <span className="grid size-10 flex-none place-items-center rounded-[3px] bg-secondary text-foreground">
-          <Icon className="size-5" aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          {/* Changed by hand, named with the page's quiet tag (the check's fix: a tint here read as the house yellow). */}
-          <span className="flex items-center gap-2">
-            <span className="type-label text-muted-foreground">
-              {ep}&rsquo;s {what}
-            </span>
-            {unusual && <em data-lock-by-hand className="type-kicker rounded-[2px] bg-quiet-tag px-1.5 not-italic text-quiet-tag-foreground">By hand</em>}
-          </span>
-          <b className="block text-row font-semibold leading-snug">{value}</b>
-          {/* Said once: a sport's "Locked at kickoff" was its value and its line both (lane 6 part 26). */}
-          {!final && now.short.toLowerCase() !== value.toLowerCase() && <small className="block text-detail leading-snug text-muted-foreground">{now.short}</small>}
-        </span>
-        {!final && <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />}
-      </button>
+    <RowBox data-settings-lock={lock.closed ? "locked" : "open"} data-lock-state={final ? "final" : lock.state}>
+      <ValueRow
+        data="lock"
+        icon={lock.closed ? Lock : LockOpen}
+        title={title}
+        value={final ? "Shut" : now.value}
+        line={final ? "Its results are in" : unusual ? <span data-lock-by-hand>Changed by hand</span> : undefined}
+        unfolds={final ? undefined : open}
+        onClick={final ? undefined : onToggle}
+      />
       {open && !final && (
-        <div data-lock-choices className="flex flex-col gap-2 pb-3">
-          {states.map((x) => (
-            <Choice key={x.state} data={`lock-${x.state}`} title={x.title} line={x.line} tag={x.state === "auto" ? "The game's rule" : null} chosen={lock.state === x.state} onPick={() => void set(x.state)} />
-          ))}
-        </div>
+        <Under data="lock">
+          <Choices data-lock-choices="" label={title}>
+            {states.map((x) => (
+              <Choice key={x.state} data={`lock-${x.state}`} title={x.title} line={x.line} tag={x.state === "auto" ? "The game’s own rule" : null} chosen={lock.state === x.state} onPick={() => void set(x.state)} />
+            ))}
+          </Choices>
+        </Under>
       )}
-    </div>
+    </RowBox>
   );
 }
 
 /** The states a lock can take now, by their effect (BACKLOG 157): two before airtime, three after (two where late moves are off). */
-export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string, at: string | null, sport: boolean | string = false): { state: LockState; title: string; line: string; short: string; said: string }[] {
-  // A sport's week locks at its start, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings), in
+export function lockStates(lock: NonNullable<GameSettings["lock"]>, word: string, at: string | null, sport: boolean | string = false): { state: LockState; title: string; /** On its row, two or three words. */ value: string; line: string; short: string; said: string }[] {
+  // A sport's week shuts at its start, not when it airs (lane 6 part 6: "Locks itself when it airs" on an NFL game's Settings), in
   // the sport's word (`sport` its league: "at tip-off" on the NBA, release 1.1).
   if (sport) {
     const w = startWord(typeof sport === "string" ? sport : null);
-    const kick = (t: string) => t.replace(/\bwhen it starts\b/g, `at ${w}`).replace(/\bbefore it airs\b/g, `before ${w}`).replace(/\buntil it airs\b/g, `until ${w}`).replace(/\bwhen it airs\b/g, `at ${w}`).replace(/\bwhen it aired\b/g, `at ${w}`).replace(/\bairtime\b/g, w).replace(/\bairs\b/g, "starts");
+    const kick = (t: string) => t.replace(/\bwhen it starts\b/g, `at ${w}`).replace(/\bbefore it airs\b/g, `before ${w}`).replace(/\btill it airs\b/g, `till ${w}`).replace(/\bwhen it airs\b/g, `at ${w}`).replace(/\bwhen it aired\b/g, `at ${w}`).replace(/\bairtime\b/g, w).replace(/\bairs\b/g, "starts");
     // Rule 2: once it's kicked off nobody moves, watched or not, so there's no opening it again (no honor system).
     const states = lockStates(lock, word, at).filter((x) => !lock.aired || x.state !== "open");
-    return states.map((x) => ({ ...x, title: kick(x.title), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
+    return states.map((x) => ({ ...x, title: kick(x.title), value: kick(x.value), line: kick(x.line), short: kick(x.short), said: kick(x.said) }));
   }
   const next = `the next ${word.toLowerCase() === "ep" ? "episode" : word.toLowerCase()}`;
   if (!lock.aired)
     return [
-      { state: "auto", title: at ? `Open until ${at}` : "Open until it airs", line: "Moves lock themselves when it starts.", short: "Locks itself when it airs", said: "open until it airs" },
-      { state: "locked", title: "Locked early", line: "Everyone's move is set now. Open it again any time before it airs.", short: "Nobody can change their move", said: "locked early" },
+      { state: "auto", title: at ? `Open till ${at}` : "Open till it airs", value: at ? `Till ${at}` : "Till it airs", line: "Nobody has to do anything: they go in as it starts.", short: "They go in when it airs", said: "open till it airs" },
+      { state: "locked", title: "Shut early", value: "Shut", line: "Everyone’s is set now. Open it again any time before it airs.", short: "Nobody can change theirs", said: "shut early" },
     ];
   const rule = lock.late
-    ? { state: "auto" as const, title: "Open to whoever hasn't watched", line: `Anyone who's watched is locked. The rest have until they watch, or ${next} airs.`, short: "Locked for anyone who's watched", said: "open to whoever hasn't watched" }
-    : { state: "auto" as const, title: "Locked at airtime", line: "This game has no late moves: everything locked when it aired.", short: "Locked when it aired", said: "locked at airtime" };
+    ? { state: "auto" as const, title: "Open to whoever hasn't watched", value: "Till they watch", line: `Shut for anyone who’s watched. The rest have till they watch, or ${next} airs.`, short: "Shut for anyone who's watched", said: "open to whoever hasn't watched" }
+    : { state: "auto" as const, title: "Shut when it aired", value: "Shut", line: "Everyone’s went in when it aired.", short: "Shut when it aired", said: "shut when it aired" };
   return [
     rule,
-    { state: "open", title: "Open to everyone", line: "For a couch that sat down late: everyone can still move, on the honor system.", short: "Anyone can still move", said: "open to everyone" },
-    ...(lock.late ? [{ state: "locked" as const, title: "Locked for everyone", line: "Nobody moves now, watched or not.", short: "Nobody can change their move", said: "locked for everyone" }] : []),
+    { state: "open", title: "Open to everyone", value: "Open to all", line: "For a couch that sat down late: everyone can still change theirs, watched or not.", short: "Anyone can still change theirs", said: "open to everyone" },
+    ...(lock.late ? [{ state: "locked" as const, title: "Shut for everyone", value: "Shut", line: "Nobody changes theirs now, watched or not.", short: "Nobody can change theirs", said: "shut for everyone" }] : []),
   ];
 }
 
@@ -437,10 +356,9 @@ export function HowLong({
   const moveStart = open && !sp.started && (sp.starts.some((e) => e.number !== sp.from || !!sp.phase) || phases.some((p) => p.id !== sp.phase?.id));
   const startValue = sp.phase ? `phase:${sp.phase.id}` : String(sp.from);
   return (
-    <div data-settings="span" className={compact ? "mb-2" : "mb-5"}>
-      {!compact && <h3 className="type-label mb-2 text-muted-foreground">How long</h3>}
-      <div className="rounded-[3px] bg-background p-2.5">
-        <b data-span-now className="block text-row">
+    <div data-settings="span" data-compact={compact || undefined}>
+      <div className="rounded-[4px] bg-secondary p-3">
+        <b data-span-now className="type-row block">
           {sp.over ? `Final · ${now}` : now}
         </b>
         {phaseLine && sp.from !== null && (
@@ -477,7 +395,7 @@ export function HowLong({
                 const from = Number(v);
                 void write(g, { set: { startEpisode: from }, text: `Changed where ${g.gameName} starts: ${words.episode} ${from}` }, `${g.gameName} starts with ${words.episode} ${from}`);
               }}
-              className="min-w-0 flex-1 truncate rounded-[3px] bg-card px-2.5 py-2 text-row font-semibold"
+              className="h-11 min-w-0 flex-1 truncate rounded-[3px] bg-background px-2.5 text-row font-semibold"
             >
               {phases.map((p) => (
                 <option key={`phase:${p.id}`} value={`phase:${p.id}`}>
@@ -508,7 +426,7 @@ export function HowLong({
                 const to = v ? Number(v) : null;
                 void write(g, { set: { endEpisode: to }, text: `Changed how long ${g.gameName} runs: ${say(to)}` }, `${g.gameName} runs ${say(to)}`);
               }}
-              className="min-w-0 flex-1 truncate rounded-[3px] bg-card px-2.5 py-2 text-row font-semibold"
+              className="h-11 min-w-0 flex-1 truncate rounded-[3px] bg-background px-2.5 text-row font-semibold"
             >
               <option value="">{po ? `Through ${po.final}` : "At the season\u2019s end"}</option>
               {sp.endPhase && !sp.endPhases.some((p) => p.id === sp.endPhase?.id) && <option value={`phase:${sp.endPhase.id}`}>Until {sp.endPhase.name} starts</option>}
@@ -531,31 +449,15 @@ export function HowLong({
   );
 }
 
-// ---------- archive or delete a game (step 10 part 2b) ----------
+// ---------- away with a game (step 10 part 2b) ----------
 
-type EndAction = "archive" | "delete";
-
-/** The mock's "Archive or delete a game": two rows, each asking which game (when there's more than one of yours). */
-export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { seasonId: string; couchId: string; only?: string; restoreOnly?: boolean }) {
-  const data = useEndGames(seasonId, couchId);
+function useAway(seasonId: string, couchId: string) {
   const after = useAfter();
-  const [asking, setAsking] = useState<EndAction | null>(null);
-  // The picker's title stays put while it slides away.
-  const [lastAsk, setLastAsk] = useState<EndAction>("archive");
-  if (asking && asking !== lastAsk) setLastAsk(asking);
-  const [hold, setHold] = useState<DeletePreview | null | false>(false);
-  const [open, setOpen] = useState(false);
-  // `only` (Round 4: a game's own settings): that game, its Stop named for it.
-  // `restoreOnly` (Games you run, settings Round 3a): each game stops from its own page; this list only brings an archived one back.
-  const mine = (data.data?.games ?? []).filter((g) => g.yours && (!only || g.leagueId === only) && (!restoreOnly || g.archived));
-  if (!mine.length) return null;
-  const live = mine.filter((g) => !g.archived);
-
-  const archive = async (g: EndGame) => {
-    try {
+  return {
+    archive: async (g: EndGame) => {
       const r = await gamesApi.archive(seasonId, couchId, g.leagueId);
       await after();
-      toast(`${g.name || g.gameName} archived · still on the trophy shelf`, {
+      toast(`${g.name || g.gameName} put away. It stays on the trophy shelf`, {
         undo: async () => {
           try {
             await backstage.undo(seasonId, couchId, r.batch);
@@ -566,20 +468,29 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
           }
         },
       });
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    }
+    },
+    unarchive: async (g: EndGame) => {
+      try {
+        await gamesApi.unarchive(seasonId, couchId, g.leagueId);
+        await after();
+        toast(`${g.name || g.gameName} is back: it scores again`);
+      } catch (e) {
+        toast.quiet((e as Error).message);
+      }
+    },
   };
-  const unarchive = async (g: EndGame) => {
-    try {
-      await gamesApi.unarchive(seasonId, couchId, g.leagueId);
-      await after();
-      toast(`${g.name || g.gameName} is back: it scores again`);
-    } catch (e) {
-      toast.quiet((e as Error).message);
-    }
-  };
-  const askDelete = async (g: EndGame) => {
+}
+
+/** A game's own way out, last on its page: put it away (it asks where it stands, and has Undo), then delete it, red, behind a hold. */
+export function AwayRows({ seasonId, couchId, leagueId }: { seasonId: string; couchId: string; leagueId: string }) {
+  const g = (useEndGames(seasonId, couchId).data?.games ?? []).find((x) => x.yours && x.leagueId === leagueId);
+  const after = useAfter();
+  const away = useAway(seasonId, couchId);
+  const [asking, setAsking] = useState(false);
+  const [hold, setHold] = useState<DeletePreview | null | false>(false);
+  if (!g) return null;
+  const name = g.name || g.gameName;
+  const askDelete = async () => {
     setHold(null);
     try {
       setHold(await gamesApi.deletePreview(seasonId, couchId, g.leagueId));
@@ -588,90 +499,46 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
       toast.quiet((e as Error).message);
     }
   };
-  const choose = (action: EndAction) => {
-    const list = mine;
-    if (list.length === 1) {
-      const g = list[0];
-      if (action === "delete") void askDelete(g);
-      else void (g.archived ? unarchive(g) : archive(g));
-    } else setAsking(action);
-  };
-
   return (
-    <section className="mx-4 mt-8">
-      <div data-end-games className="rounded-[4px] bg-card">
-        <button
-          type="button"
-          data-end-toggle
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="flex min-h-[56px] w-full items-center gap-3 px-3 text-left text-row font-semibold"
-        >
-          {only || restoreOnly ? <Archive className="size-5 flex-none" aria-hidden /> : <KeyRound className="size-5 flex-none" aria-hidden />}
-          <span className="flex-1">{only && mine[0] ? "Stop this game" : restoreOnly ? `Archived · ${mine.length}` : "Archive or delete a game"}</span>
-          <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
-        </button>
-        {open && (
-          <div className="px-3 pb-2">
-            <button type="button" data-end="archive" onClick={() => choose("archive")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border text-left">
-              <Archive className="size-5 flex-none text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold">{only ? (live.length ? `Archive ${mine[0].name}` : `Bring ${mine[0].name} back`) : live.length ? "Archive a game" : "Bring a game back"}</b>
-                <small className="block text-detail text-muted-foreground">
-                  {live.length ? "Keeps it on the trophy shelf, stops scoring" : "It scores again, with what came in meanwhile"}
-                </small>
-              </span>
-            </button>
-            {!restoreOnly && <button type="button" data-end="delete" onClick={() => choose("delete")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border text-left">
-              <Trash2 className="size-5 flex-none text-live" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold text-live">{only ? `Delete ${mine[0].name}` : "Delete a game"}</b>
-                <small className="block text-detail text-muted-foreground">Removes it for everyone. Restorable for 30 days</small>
-              </span>
-            </button>}
-          </div>
-        )}
-      </div>
-      <Sheet open={!!asking} onOpenChange={(o) => !o && setAsking(null)} title={lastAsk === "delete" ? "Delete a game?" : "Archive a game?"} subtitle="Pick which one">
-        <div className="flex flex-col pb-2" data-end-pick={asking ?? ""}>
-          {mine.map((g) => (
-            <button
-              key={g.leagueId}
-              type="button"
-              data-end-game={g.leagueId}
-              onClick={() => {
-                const action = asking;
-                setAsking(null);
-                if (action === "delete") void askDelete(g);
-                else void (g.archived ? unarchive(g) : archive(g));
-              }}
-              className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border text-left first:border-t-0"
-            >
-              <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold">{g.name === g.gameName ? g.gameName : `${g.name} · ${g.gameName}`}</b>
-                {g.archived && <small className="block text-detail text-muted-foreground">{lastAsk === "delete" ? "Archived" : "Archived · tap to bring it back"}</small>}
-              </span>
-              {g.archived && lastAsk !== "delete" && <RotateCcw className="size-5 flex-none text-muted-foreground" aria-hidden />}
-            </button>
-          ))}
-        </div>
-      </Sheet>
+    <div data-end-games>
+      <Rows data="away">
+        <RowBox data-end="archive">
+          {g.archived ? <ValueRow icon={RotateCcw} title="Bring it back" line="It scores again, with what came in meanwhile" onClick={() => void away.unarchive(g)} /> : <ValueRow icon={Archive} title="Put it away" unfolds={asking} onClick={() => setAsking(!asking)} />}
+          {asking && !g.archived && (
+            <Under data="archive">
+              <Ask
+                data="archive"
+                title={`Put ${name} away?`}
+                line="It stops scoring. It stays on the trophy shelf, and you can bring it back."
+                keep="Keep it going"
+                go="Put it away"
+                onKeep={() => setAsking(false)}
+                action={async () => {
+                  await away.archive(g);
+                  setAsking(false);
+                }}
+              />
+            </Under>
+          )}
+        </RowBox>
+        <RowBox data-end="delete">
+          <ValueRow leave icon={Trash2} title="Delete it for everybody" onClick={() => void askDelete()} />
+        </RowBox>
+      </Rows>
       <HoldSheet
         open={hold !== false}
         onOpenChange={(o) => !o && setHold(false)}
-        title={hold ? `Delete ${hold.gameName}?` : "Delete a game?"}
+        title={`Delete ${name}?`}
         consequence={hold ? hold.consequence : null}
         cta="delete"
         alt={
-          hold && !mine.find((g) => g.leagueId === hold.leagueId)?.archived
+          !g.archived
             ? {
-                label: "Archive it instead",
-                line: "Keeps everything on the trophy shelf; just stops scoring.",
+                label: "Put it away instead",
+                line: "It keeps everything on the trophy shelf, and just stops scoring.",
                 onClick: () => {
-                  const g = mine.find((x) => x.leagueId === hold.leagueId);
                   setHold(false);
-                  if (g) void archive(g);
+                  void away.archive(g).catch((e) => toast.quiet((e as Error).message));
                 },
               }
             : undefined
@@ -680,9 +547,33 @@ export function EndGames({ seasonId, couchId, only, restoreOnly = false }: { sea
           if (!hold) return;
           await gamesApi.delete(seasonId, couchId, hold.leagueId);
           await after();
-          toast("Deleted · restore it from Recent changes for 30 days");
+          toast("Deleted. You can restore it from Recent changes for 30 days");
         }}
       />
-    </section>
+    </div>
+  );
+}
+
+/** Games you run's last row: the ones you've put away, shut under how many, each a tap from coming back. */
+export function PutAway({ seasonId, couchId }: { seasonId: string; couchId: string }) {
+  const mine = (useEndGames(seasonId, couchId).data?.games ?? []).filter((g) => g.yours && g.archived);
+  const away = useAway(seasonId, couchId);
+  const [open, setOpen] = useState(false);
+  if (!mine.length) return null;
+  return (
+    <Rows data="put-away">
+      <RowBox data-end-games="">
+        <ValueRow data="put-away" icon={Archive} title="Put away" value={`${mine.length} ${mine.length === 1 ? "game" : "games"}`} unfolds={open} onClick={() => setOpen(!open)} />
+        {open && (
+          <UnderRows>
+            {mine.map((g) => (
+              <RowBox key={g.leagueId} data-end-game={g.leagueId}>
+                <ValueRow title={g.name || g.gameName} line={g.name && g.name !== g.gameName ? g.gameName : undefined} cta="Bring back" onClick={() => void away.unarchive(g)} />
+              </RowBox>
+            ))}
+          </UnderRows>
+        )}
+      </RowBox>
+    </Rows>
   );
 }

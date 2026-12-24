@@ -382,7 +382,7 @@ const first = (name) => name.split(" ")[0];
     check((await state("lineup")).settings.activeSlots === 5 && (await more.isDisabled()), "all five start: More stops at the team");
     await shot("settings-most");
     await page.locator("[data-reset=lineup]").waitFor();
-    check((await page.locator("[data-settings=lineup] [data-changed]").count()) >= 1, "changed from recommended: a dot, and Reset to recommended");
+    check((await page.locator("[data-reset=lineup]").count()) === 1, "changed from recommended: Reset to recommended");
     await shot("settings-changed");
     await page.locator("[data-reset=lineup]").click();
     await toasted(/Back to recommended/);

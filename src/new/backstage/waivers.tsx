@@ -2,13 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronRight, Clock, Users, Zap, type LucideIcon } from "lucide-react";
 import { airTime, lockTime } from "../clock";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { inShowWords, type ShowWords } from "@/lib/game/show-words";
 import { backstage, gameAdmin, type WaiverAdminGame, type WaiverWeek } from "../data";
-import { Pictogram } from "../couch/gallery-bold/icons";
-import { Choice } from "../manage/choice";
+import { NoteLook } from "../hub/note-look";
+import { Choice, Choices } from "../manage/choice";
+import { Segmented } from "../settings/controls";
+import { Rows, ToggleRow } from "../settings/rows";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { WaiversHow } from "../show/waivers";
@@ -68,7 +70,7 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
                   data-claim-spot={id}
                   aria-pressed={spot === id}
                   onClick={() => setSpot(id)}
-                  className={`flex h-9 items-center rounded-[2px] px-3 text-sm font-semibold ${spot === id ? (week.replace.includes(id) ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background") : "bg-secondary"}`}
+                  className={`flex h-11 items-center rounded-[2px] px-3 text-sm font-semibold ${spot === id ? "chosen" : "bg-secondary"}`}
                 >
                   {week.replace.includes(id) ? "Replace" : "Drop"} {calledOf(face(id)) || "someone"}
                 </button>
@@ -83,14 +85,13 @@ export function ClaimFor({ seasonId, couchId, game, who, onClose }: { seasonId: 
                     data-claim-add={f.id}
                     aria-pressed={add === f.id}
                     onClick={() => setAdd(add === f.id ? null : f.id)}
-                    className={`flex min-h-14 w-full items-center gap-3 border-t border-border px-1 text-left ${add === f.id ? "bg-[rgba(255,197,49,.12)]" : ""}`}
+                    className={`flex min-h-14 w-full items-center gap-3 border-t border-border px-1 text-left ${add === f.id ? "chosen" : ""}`}
                   >
                     <Face src={f.photo} name={f.name} className="size-10 rounded-[3px]" />
                     <span className="min-w-0 flex-1">
                       <b className="block truncate text-row">{f.name}</b>
                       <small className="block truncate text-detail text-muted-foreground">{[f.group?.name, f.tag].filter(Boolean).join(" · ")}</small>
                     </span>
-                    {add === f.id && <Check className="size-5 text-chyron-line" strokeWidth={3} aria-hidden />}
                   </button>
                 </li>
               ))}
@@ -177,30 +178,35 @@ export function waiverRuleValue(g: WaiverAdminGame, words?: Pick<ShowWords, "epi
   return sport ? said.replace(/\bgoes home\b/g, "is out") : said;
 }
 
+/** The same in two or three words, for the row's right edge; how often is on the row it opens. */
+export function waiverRuleShort(g: WaiverAdminGame): string {
+  return { always: "Pick again", whenShort: "Pick if you’re short", windows: "At set times", never: "No replacement" }[g.settings.replaceRule];
+}
+
 /** An open waiver window as a job on Manage this game (settings Round 3a, the user's pick on the check's second choice: the week on
  *  the game, not a page of its own). Its row is the page's one yellow while it's due, and opens in place to who's picked, Pick
  *  for them and Run now. */
-export function WaiverJob({ seasonId, couchId, g }: { seasonId: string; couchId: string; g: WaiverAdminGame }) {
+export function WaiverJob({ seasonId, couchId, g, must }: { seasonId: string; couchId: string; g: WaiverAdminGame; must?: boolean }) {
   const [open, setOpen] = useState(false);
   const p = g.period;
   if (p?.phase !== "open") return null;
-  const n = g.claims.filter((c) => c.in).length;
+  const out = g.claims.filter((c) => !c.in).length;
   return (
-    <div data-job="waivers" data-bs-plate="open" data-job-open={open ? "yes" : "no"} className="border-t border-border first:border-t-0">
-      <button type="button" data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)} className={`nd-press flex min-h-[72px] w-full items-center gap-3 py-2.5 text-left ${FOCUS}`}>
-        <span className="grid size-12 flex-none place-items-center rounded-[3px] bg-chyron text-chyron-foreground">
-          <Pictogram id="swap" className="size-7" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <b className="block text-body leading-tight">{p.window ? "A waiver window is open" : "Waivers are open"}</b>
-          <small className="block text-detail leading-snug text-muted-foreground">{[p.line, p.due ? `due ${lockTime(Date.parse(p.due))}` : null].filter(Boolean).join(" · ")}</small>
-          <small className="block text-detail leading-snug text-muted-foreground">
-            {n} of {g.claims.length} have picks in
-          </small>
-        </span>
-        {!open && <span className="flex-none text-row font-semibold">See picks</span>}
-        <ChevronRight className={`size-5 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-90" : ""}`} aria-hidden />
-      </button>
+    <div data-job="waivers" data-bs-plate="open" data-job-open={open ? "yes" : "no"} className="border-t border-border px-3.5 first:border-t-0">
+      <NoteLook
+        mark={
+          <span className="grid size-10 place-items-center rounded-[3px] bg-secondary">
+            <ArrowLeftRight className="size-5" aria-hidden />
+          </span>
+        }
+        title={out ? `${out} of ${g.claims.length} still to choose a replacement` : "Everybody’s chosen a replacement"}
+        line={p.due ? `They go in ${lockTime(Date.parse(p.due))}, by themselves` : undefined}
+        end={
+          <Btn small tone={must && out && !open ? "must" : "optional"} data-job-toggle aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? "Close" : "See who"}
+          </Btn>
+        }
+      />
       {open && <WaiverWeek seasonId={seasonId} couchId={couchId} g={g} />}
     </div>
   );
@@ -234,21 +240,20 @@ function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: strin
     }
   };
   return (
-    <div data-waiver-week className="mb-3 rounded-[3px] bg-background px-3 pb-3 pt-2">
+    <div data-waiver-week className="nd-unfold mb-3.5 rounded-[4px] bg-secondary px-3 pb-3 pt-1">
       <ul className="flex flex-col">
         {g.claims.map((c) => (
           <li key={c.playerId} data-claim={c.name} className="flex min-h-[56px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
             <Avatar id={c.userId ?? c.playerId} name={c.name} size={32} />
             <span className="min-w-0 flex-1">
               <b className="flex items-center gap-2 text-body">
-                <span className="truncate">{c.name}</span>
-                {c.you && <span className="type-caption flex-none rounded-[2px] bg-foreground px-1.5 text-[12px] text-background">You</span>}
+                <span className="truncate">{c.you ? "You" : c.name}</span>
               </b>
-              <small className="block text-detail text-muted-foreground">{c.in ? "Picks in" : "No picks yet"}</small>
+              <small className="block text-detail text-muted-foreground">{c.in ? "Chosen" : "Not yet"}</small>
             </span>
             {c.you ? (
               <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} className="nd-press flex h-10 flex-none items-center rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-input">
-                Your add/drops
+                Choose yours
               </NavLink>
             ) : c.in ? (
               <span className="flex flex-none items-center gap-1 text-body-small font-bold text-good">
@@ -268,12 +273,11 @@ function WaiverWeek({ seasonId, couchId, g }: { seasonId: string; couchId: strin
           </li>
         ))}
       </ul>
-      <p className="mt-1 text-detail leading-snug text-muted-foreground">Picks stay private until they run, even from you.</p>
+      <p className="mt-1 text-detail leading-snug text-muted-foreground">Nobody sees who anyone chose till then, you too.</p>
       {/* Not yellow: the week runs on its own when it's due; this is only sooner. */}
       <Btn data-bs-run wide className="mt-3" onClick={preview}>
-        Run now
+        Do it now
       </Btn>
-      {p.due && <p className="mt-1.5 text-center text-detail text-muted-foreground">Or on its own, {airTime(Date.parse(p.due))}</p>}
       <div className="mt-2 flex justify-center gap-2">
         <button type="button" data-bs-change onClick={() => setOpening(true)} className={`nd-press h-11 rounded-[3px] px-3 text-body-small font-bold ${FOCUS}`}>
           {p.window ? "Change the window" : "Make it a window"}
@@ -475,20 +479,14 @@ function OpenWindowSheet({ open, onOpenChange, seasonId, couchId, g }: { open: b
       <div data-bs-window className="flex flex-col gap-2">
         {!custom ? (
           <>
+            <Choices label="What everyone can do">
             {PRESETS.map(([k, t, d, rep, n]) => {
               const on = replace === rep && swaps === n(R);
               return (
-                <button key={k} type="button" data-preset={k} aria-pressed={on} onClick={() => { setReplace(rep); setSwaps(n(R)); }} className={`rounded-[3px] p-3 text-left ${on ? "bg-foreground text-background" : "bg-background"}`}>
-                  <span className="flex items-center gap-2">
-                    <i className={`grid size-5 place-items-center rounded-full border-2 ${on ? "border-background" : "border-input"}`} aria-hidden>
-                      {on && <i className="size-2.5 rounded-full bg-background" />}
-                    </i>
-                    <b className="type-caption text-[18px]">{t}</b>
-                  </span>
-                  <small className={`mt-1 block pl-7 text-detail ${on ? "text-background/75" : "text-muted-foreground"}`}>{d}</small>
-                </button>
+                <Choice key={k} data={`window-${k}`} dataset={{ "data-preset": k }} title={t} line={d} chosen={on} onPick={() => { setReplace(rep); setSwaps(n(R)); }} />
               );
             })}
+            </Choices>
             <button type="button" onClick={() => setCustom(true)} className="h-11 text-body-small font-semibold text-muted-foreground">
               Something else
             </button>
@@ -537,18 +535,19 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
       `Nothing before it. ${st.phase === x.id && st.at !== null ? `Episode ${st.at}` : "Its first episode"} opens a window to replace everyone who's out, then as set below`,
     ]),
   ];
-  const seg = (on: boolean) => `h-10 rounded-[3px] text-body-small font-bold ${FOCUS} ${on ? "bg-foreground text-background" : "bg-secondary"}`;
   return (
     <div data-bs-feel-sheet className="flex flex-col gap-2">
       {(st.phases.length > 0 || st.phase) && (
         <div data-bs-start className="mb-2 flex flex-col gap-2">
           <p className="text-body-small font-semibold">When they start</p>
-          {starts.map(([k, t, d]) => (
-            <Choice key={k ?? "start"} data={`start-${k ?? "start"}`} dataset={{ "data-start": k ?? "start" }} title={t} line={d} chosen={st.phase === k} onPick={() => st.phase !== k && set("waiverStartPhase", k)} />
-          ))}
+          <Choices>
+            {starts.map(([k, t, d]) => (
+              <Choice key={k ?? "start"} data={`start-${k ?? "start"}`} dataset={{ "data-start": k ?? "start" }} title={t} line={d} chosen={st.phase === k} onPick={() => st.phase !== k && set("waiverStartPhase", k)} />
+            ))}
+          </Choices>
         </div>
       )}
-      <p className="text-detail leading-snug text-muted-foreground">Pick a feel. It sets everything under it; your players see it in How it works.</p>
+      <Choices label="How it feels">
       {g.feels.map((f) => {
         const on = g.recommended && g.feel === f.key;
         return (
@@ -572,6 +571,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           </Choice>
         );
       })}
+      </Choices>
       <button type="button" data-fine aria-expanded={fine} onClick={() => setFine(!fine)} className={`mt-1 flex min-h-12 w-full items-center gap-2 border-t border-border text-left ${FOCUS}`}>
         <b className="flex-1 text-row">Fine-tune</b>
         <small className="text-detail text-muted-foreground">{g.recommended ? "Using the feel above" : "Customized"}</small>
@@ -580,23 +580,23 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
       {fine && (
         <div data-fine-body className="flex flex-col gap-2 pb-1">
           <p className="text-body-small font-semibold">When they&apos;re replaced</p>
-          {RULES.map(([k, t, d]) => (
-            <Choice key={k} data={`rule-${k}`} dataset={{ "data-rule": k }} title={t} line={d} chosen={S.replaceRule === k} onPick={() => S.replaceRule !== k && set("replaceRule", k)} />
-          ))}
-          <p className="mt-2 text-body-small font-semibold">Waiver windows</p>
-          <div className="grid grid-cols-3 gap-1" role="group" aria-label="When windows open">
-            {(
-              [
-                ["everyEpisode", "Every episode"],
-                ["every", `Every ${S.windows.every}`],
-                ["manual", "You decide"],
-              ] as const
-            ).map(([k, l]) => (
-              <button key={k} type="button" aria-pressed={S.windows.schedule === k} onClick={() => set("waiverWindows", { schedule: k })} className={seg(S.windows.schedule === k)}>
-                {l}
-              </button>
+          <Choices>
+            {RULES.map(([k, t, d]) => (
+              <Choice key={k} data={`rule-${k}`} dataset={{ "data-rule": k }} title={t} line={d} chosen={S.replaceRule === k} onPick={() => S.replaceRule !== k && set("replaceRule", k)} />
             ))}
-          </div>
+          </Choices>
+          <p className="mt-2 text-body-small font-semibold">Waiver windows</p>
+          <Segmented
+            label="When windows open"
+            options={[
+              { id: "everyEpisode" as const, title: "Every episode" },
+              { id: "every" as const, title: `Every ${S.windows.every}` },
+              { id: "manual" as const, title: "You decide" },
+            ]}
+            value={S.windows.schedule as "everyEpisode" | "every" | "manual"}
+            attrs={(id) => ({ "data-window-schedule": id })}
+            onPick={(id) => void set("waiverWindows", { schedule: id })}
+          />
           <Stepper
             title="Optional add/drops each"
             line={S.windows.schedule === "manual" ? "Set when you open one" : "For anyone still on the team"}
@@ -623,6 +623,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           />
           {/* The round's tick cards for a pick of one from a few (the check's fix: PFD R3). */}
           <p className="mt-1 text-body-small font-semibold">Who goes first, when two claim the same one</p>
+          <Choices>
           {(
             [
               ["leastPoints", "Fewest points", "The team that's behind gets first pick"],
@@ -632,6 +633,7 @@ function WaiverSettings({ seasonId, couchId, g, onUndo }: { seasonId: string; co
           ).map(([k, t, d]) => (
             <Choice key={k} data={`order-${k}`} dataset={{ "data-order": k }} title={t} line={d} chosen={S.orderBy === k} onPick={() => S.orderBy !== k && set("replenishOrderBy", k)} />
           ))}
+          </Choices>
           <Toggle on={S.freeAgency} onClick={() => set("freeAgencyEnabled", !S.freeAgency)} title="Free agency" line={S.freeAgency ? "After the claims, anyone left is free to take until airtime" : "Off: only claims, in the windows"} />
           <Toggle on={S.autoFill} onClick={() => set("autoFill", !S.autoFill)} title="Fallback pick" line="Forget to pick? They get whoever's free with the most points." />
         </div>
@@ -644,32 +646,26 @@ const HOURS = [6, 12, 24, 48];
 
 function Toggle({ on, onClick, title, line, disabled }: { on: boolean; onClick: () => void; title: string; line: string; disabled?: boolean }) {
   return (
-    <button type="button" aria-pressed={on} disabled={disabled} onClick={onClick} className="flex items-center gap-3 rounded-[3px] bg-secondary p-2.5 text-left">
-      <span className="min-w-0 flex-1">
-        <b className="block text-row">{title}</b>
-        <small className="text-detail text-muted-foreground">{line}</small>
-      </span>
-      <span className={`relative h-6 w-10 flex-none rounded-full transition-colors ${on ? "bg-good" : "bg-secondary"}`} aria-hidden>
-        <i className={`absolute top-0.5 size-5 rounded-full bg-white transition-transform ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
-      </span>
-    </button>
+    <Rows className="!bg-secondary">
+      <ToggleRow on={on} disabled={disabled} title={title} line={line} onChange={onClick} />
+    </Rows>
   );
 }
 
 /** A setting stepped up or down. `atMin`/`atMax`: that way is as far as it goes (the button is off). */
 export function Stepper({ title, line, value, onStep, disabled, atMin, atMax }: { title: ReactNode; line?: string; value: string; onStep: (d: number) => void; disabled?: boolean; atMin?: boolean; atMax?: boolean }) {
   return (
-    <div className="flex items-center gap-3 rounded-[3px] bg-background p-2.5">
+    <div className="flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2">
       <span className="min-w-0 flex-1">
-        <b className="block text-row">{title}</b>
-        {line && <small className="text-detail text-muted-foreground">{line}</small>}
+        <b className="type-row block">{title}</b>
+        {line && <small className="type-small block text-muted-foreground">{line}</small>}
       </span>
       <span className="flex items-center gap-1">
-        <button type="button" aria-label="Fewer" disabled={disabled || atMin} onClick={() => onStep(-1)} className="grid size-11 place-items-center rounded-[3px] bg-card text-[20px] font-bold disabled:opacity-40">
+        <button type="button" aria-label="Fewer" disabled={disabled || atMin} onClick={() => onStep(-1)} className="nd-press grid size-11 place-items-center rounded-[3px] bg-background/60 text-[20px] font-bold disabled:opacity-40">
           −
         </button>
         <b className="type-num w-11 text-center text-num">{value}</b>
-        <button type="button" aria-label="More" disabled={disabled || atMax} onClick={() => onStep(1)} className="grid size-11 place-items-center rounded-[3px] bg-card text-[20px] font-bold disabled:opacity-40">
+        <button type="button" aria-label="More" disabled={disabled || atMax} onClick={() => onStep(1)} className="nd-press grid size-11 place-items-center rounded-[3px] bg-background/60 text-[20px] font-bold disabled:opacity-40">
           +
         </button>
       </span>

@@ -558,8 +558,8 @@ function applyFacts(state: LeagueState, n: number, facts: Fact[], refs: CastRef,
 }
 
 const WORDS = {
-  quick: (n: number, own: boolean) => (own ? `Applied who went home in Episode ${n} on its own` : `Entered who went home in Episode ${n}`),
-  full: (n: number, own: boolean, count: number) => (own ? `Applied Episode ${n}'s results on their own (${count})` : `Applied ${count} of Episode ${n}'s results`),
+  quick: (n: number, own: boolean) => (own ? `Who went home in Episode ${n} came in on its own` : `Put in who went home in Episode ${n}`),
+  full: (n: number, own: boolean, count: number) => (own ? `Episode ${n}'s results came in on their own (${count})` : `Put in ${count} of Episode ${n}'s results`),
 };
 
 /** A result as an answer reports it (community-results.ts). */

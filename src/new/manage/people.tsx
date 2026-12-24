@@ -1,9 +1,11 @@
 "use client";
 
 import { SendGame } from "../couch/ready/send-it";
-import { useState } from "react";
+import { Choice, Choices } from "./choice";
+import { Rows, ValueRow, FactRow } from "../settings/rows";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight } from "lucide-react";
+import { UserMinus } from "lucide-react";
 import { backstage, gameAdmin, moves, useMembers, type GameSettings, type LeagueRole, type Member, type WaiverAdminGame } from "../data";
 import { Face } from "../show/parts";
 import { Btn } from "../ui/parts";
@@ -28,9 +30,9 @@ import { toast } from "../ui/toast";
 
 export const ROLE_WORDS: Record<LeagueRole, string> = { commissioner: "Commissioner", admin: "Helper", member: "Player" };
 const ROLES: [LeagueRole, string][] = [
-  ["commissioner", "Changes how it plays, and who runs it"],
-  ["admin", "The lock, waivers, bots and who's let in"],
-  ["member", "Sets their own team; runs nothing"],
+  ["commissioner", "Runs it: how it plays, and who does what"],
+  ["admin", "Lets people in, and helps when somebody goes home"],
+  ["member", "Plays, and runs nothing"],
 ];
 
 function useAfter() {
@@ -58,6 +60,7 @@ export function WhoIsPlaying({
   missing = null,
   ep = "Ep",
   names = null,
+  joining,
 }: {
   seasonId: string;
   couchId: string;
@@ -72,7 +75,10 @@ export function WhoIsPlaying({
   ep?: string;
   /** A team's season: each game's name (show-words.ts epName), said in place of "Ep 4". */
   names?: Record<number, GameLabel> | null;
+  /** Who can join, under the people it's about (game-settings.tsx). */
+  joining?: ReactNode;
 }) {
+  const [all, setAll] = useState(false);
   const at = (n: number) => epName({ episode: ep, ep, names }, n, "short");
   const data = useMembers(seasonId, couchId);
   const [person, setPerson] = useState<string | null>(null);
@@ -86,51 +92,51 @@ export function WhoIsPlaying({
     const c = open?.claims.find((x) => x.userId === m.userId);
     return c && !c.in && !c.you ? { playerId: c.playerId, name: c.name } : null;
   };
-  if (!data.data) return <div aria-busy className="h-40 animate-pulse rounded-[10px] bg-card" />;
+  if (!data.data) return <div aria-busy className="h-[216px] animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   const game = data.data.games.find((g) => g.leagueId === leagueId);
   // Runners first (Commissioners, then Helpers), then players, each by name: who runs it is what people look for here.
   const rank = (m: Member) => ({ commissioner: 0, admin: 1, member: 2 })[m.roles[leagueId]];
   const people = data.data.members.filter((m) => m.roles[leagueId]).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   const chosen = people.find((m) => m.userId === person) ?? null;
+  // Past six, the first four and whoever still has a move to make; the rest a tap away.
+  const long = people.length > 6 && !all;
+  const shown = long ? people.filter((m, i) => i < 4 || missingFor(m)) : people;
   return (
     <div data-who-plays={leagueId}>
-      <div className="rounded-[10px] bg-card px-3.5">
-        {people.map((m) => {
+      <Rows data="people">
+        {shown.map((m) => {
           const door = commissioner || !!pickable(m) || !!missingFor(m);
-          const Tag = door ? "button" : "div";
+          const role = m.roles[leagueId];
+          const shared = {
+            mark: (
+              <span className={`rounded-[3px] ${m.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
+                <Avatar id={m.userId} name={m.name} size={28} />
+              </span>
+            ),
+            title: m.you ? "You" : m.name,
+            // Only what isn't plain: somebody who plays, as everyone here does, has nothing after their name.
+            value: role === "member" ? null : ROLE_WORDS[role],
+            line: missingFor(m) ? <span data-person-missing>{missing!.kind === "lineup" ? `No lineup for ${at(missing!.episode)} yet` : `No pick for ${at(missing!.episode)} yet`}</span> : undefined,
+            data: `person-${m.name}`,
+          };
           return (
-          <Tag
-            key={m.userId}
-            {...(door ? { type: "button" as const, onClick: () => setPerson(m.userId) } : {})}
-            data-person={m.name}
-            data-person-role={m.roles[leagueId]}
-            className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            <Avatar id={m.userId} name={m.name} size={36} />
-            <span className="min-w-0 flex-1">
-              <b className="flex items-center gap-2 text-row font-semibold">
-                <span className="truncate">{m.name}</span>
-                {m.you && <span className="type-caption flex-none rounded-[2px] bg-foreground px-1.5 text-[12px] text-background">You</span>}
-              </b>
-              <small className="block text-detail text-muted-foreground">
-                {ROLE_WORDS[m.roles[leagueId]]}
-                {missingFor(m) && <span data-person-missing> · {missing!.kind === "lineup" ? `no lineup for ${at(missing!.episode)} yet` : `no pick for ${at(missing!.episode)} yet`}</span>}
-              </small>
-            </span>
-            {door && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
-          </Tag>
+            <div key={m.userId} data-person={m.name} data-person-role={role} className="[&:not(:first-child)>*_[data-row-words]]:border-t">
+              {door ? <ValueRow {...shared} onClick={() => setPerson(m.userId)} /> : <FactRow {...shared} />}
+            </div>
           );
         })}
-      </div>
+        {long && (
+          <div data-people-more className="[&:not(:first-child)>*_[data-row-words]]:border-t">
+            <ValueRow title={`All ${people.length}`} unfolds={false} onClick={() => setAll(true)} />
+          </div>
+        )}
+        {joining}
+      </Rows>
       {/* Anyone else, by the game's own link: who may join is the game's Who can join, above. */}
       <div className="mt-3">
         <SendGame couchId={couchId} leagueId={leagueId} show={null} tone="optional" />
       </div>
-      {game && (
-        <div className="-mx-4">
-          <ComputerPlayers seasonId={seasonId} couchId={couchId} games={[game]} />
-        </div>
-      )}
+      {game && <ComputerPlayers seasonId={seasonId} couchId={couchId} games={[game]} />}
       {chosen && (
         <PersonSheet
           key={chosen.userId}
@@ -227,73 +233,54 @@ function PersonSheet({
   };
   const consequence = (o: OutOfGame) =>
     `${member.name} leaves ${gameName}. ${o.drafted ? "Their team and points stay in the standings, but nobody plays them." : "Nothing's been drafted yet, so the seat just goes."} Their other games and the couch stay.`;
-  const sub = commissioner ? `${ROLE_WORDS[role]} in ${gameName}` : `${ROLE_WORDS[role]} in ${gameName} · the Commissioner sets roles`;
+  const sub = `${ROLE_WORDS[role]} in ${gameName}`;
   return (
     <>
       <Sheet open={hold === false} onOpenChange={(o) => !o && onClose()} title={member.name} subtitle={sub}>
-        <div data-person-sheet={member.name} className="flex flex-col gap-2 pb-2">
-          {moveFor && (
-            <button type="button" data-person-move-for={member.name} onClick={() => onMoveFor?.()} className="nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2 text-left">
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold leading-tight">{moveFor.kind === "lineup" ? "Set their lineup" : "Make their pick"}</b>
-                <small className="block text-detail leading-snug text-muted-foreground">
-                  Nothing set for {moveFor.name} yet. It shows as set by you, and they can change it until the lock.
-                </small>
-              </span>
-              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-            </button>
-          )}
-          {pickFor && (
-            <button
-              type="button"
-              data-person-pick-for={member.name}
-              onClick={() => onPickFor(pickFor)}
-              className={`nd-press flex min-h-[60px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2 text-left ${commissioner ? "mb-3" : ""}`}
-            >
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold leading-tight">Pick for them</b>
-                <small className="block text-detail leading-snug text-muted-foreground">No waiver picks in yet{due ? ` · due ${airTime(Date.parse(due))}` : ""}. You won&apos;t see what they picked.</small>
-              </span>
-              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-            </button>
+        <div data-person-sheet={member.name} className="flex flex-col gap-3 pb-2">
+          {(moveFor || pickFor) && (
+            <Rows flat>
+              {moveFor && (
+                <div data-person-move-for={member.name}>
+                  <ValueRow title={moveFor.kind === "lineup" ? "Set their lineup" : "Make their pick"} line={`Nothing’s in for ${moveFor.name}. It says you did it, and they can still change it`} onClick={() => onMoveFor?.()} />
+                </div>
+              )}
+              {pickFor && (
+                <div data-person-pick-for={member.name} className="[&:not(:first-child)>*_[data-row-words]]:border-t">
+                  <ValueRow title="Choose for them" line={`Nobody chosen yet${due ? `, and it goes in ${airTime(Date.parse(due))}` : ""}. You won’t see what they had`} onClick={() => onPickFor(pickFor)} />
+                </div>
+              )}
+            </Rows>
           )}
           {commissioner ? (
             <>
-              <p className="type-caption text-detail tracking-[0.05em] text-muted-foreground">Their role in this game</p>
-              {ROLES.map(([k, line]) => {
-                const on = role === k;
-                const blocked = last && k !== "commissioner";
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    data-role={k}
-                    aria-pressed={on}
-                    aria-disabled={blocked}
-                    disabled={busy}
-                    onClick={() => (blocked ? toast.quiet("Every game needs a Commissioner. Make someone else one first.") : void set(k))}
-                    className={`nd-press flex flex-col rounded-[4px] px-3 py-2.5 text-left ${on ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : blocked ? "border border-dashed border-edge" : "bg-secondary"}`}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <b className={`text-row font-semibold ${blocked ? "text-muted-foreground" : ""}`}>{ROLE_WORDS[k]}</b>
-                      {on && <Check className="size-5 flex-none" strokeWidth={3} aria-hidden />}
-                    </span>
-                    <span className="mt-0.5 text-detail leading-snug text-muted-foreground">{blocked ? "Make someone else Commissioner first, so the game always has one" : line}</span>
-                  </button>
-                );
-              })}
+              <Choices label="Their part in this game">
+                {ROLES.map(([k, line]) => {
+                  const blocked = last && k !== "commissioner";
+                  return (
+                    <Choice
+                      key={k}
+                      data={`role-${k}`}
+                      dataset={{ "data-role": k }}
+                      title={ROLE_WORDS[k]}
+                      line={line}
+                      chosen={role === k}
+                      why={blocked ? "Make somebody else Commissioner first: a game always has one" : null}
+                      onPick={() => !busy && void set(k)}
+                    />
+                  );
+                })}
+              </Choices>
               {!member.you && (
-                <button type="button" data-remove-from-game onClick={() => void askOut()} className="nd-press mt-4 flex min-h-[56px] flex-col justify-center border-t border-border pt-2 text-left">
-                  <b className="text-row font-semibold">Remove from this game</b>
-                  <small className="text-detail text-muted-foreground">Their other games and the couch stay</small>
-                </button>
+                <Rows flat>
+                  <div data-remove-from-game>
+                    <ValueRow leave icon={UserMinus} title="Take them out of this game" line="Their other games and the couch stay" onClick={() => void askOut()} />
+                  </div>
+                </Rows>
               )}
             </>
           ) : pickFor || moveFor ? null : (
-            <p className="type-body ">
-              {member.you ? "You help run this game." : `${member.name} is ${role === "commissioner" ? "a Commissioner" : role === "admin" ? "a Helper" : "a player"} here.`} Only a Commissioner changes
-              roles or takes someone out.
-            </p>
+            <p className="type-body text-muted-foreground">Only a Commissioner changes who does what, or takes somebody out.</p>
           )}
         </div>
       </Sheet>
@@ -351,14 +338,11 @@ function MoveFor({ leagueId, missing, who, name, onClose }: { leagueId: string; 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={lineup ? `${who.name}'s lineup` : `${who.name}'s pick`} subtitle={`${name} · ${lineup ? `${need} start` : "who survives"}`}>
       <div data-move-for={who.name} className="flex flex-col gap-3 pb-2">
-        <p className="text-detail leading-snug text-muted-foreground">
-          {lineup ? `Choose ${need} of their team to start.` : "Choose who they think survives."} It goes in as theirs, and they can change it until the lock.
-        </p>
         <div className="grid grid-cols-4 gap-2">
           {who.options.map((o) => {
             const on = chosen.includes(o.id);
             return (
-              <button key={o.id} type="button" data-move-option={o.id} aria-pressed={on} onClick={() => tap(o.id)} className={`nd-press flex flex-col items-center gap-1 rounded-[4px] p-1.5 ${on ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : ""}`}>
+              <button key={o.id} type="button" data-move-option={o.id} aria-pressed={on} onClick={() => tap(o.id)} className={`nd-press flex flex-col items-center gap-1 rounded-[4px] p-1.5 ${on ? "chosen" : ""}`}>
                 <Face src={o.photo} name={o.name} className="h-[60px] w-[46px] rounded-[2px] text-row" />
                 <span className="w-full text-center text-detail font-semibold">
                   <FitName px={13}>{called(o.name)}</FitName>
