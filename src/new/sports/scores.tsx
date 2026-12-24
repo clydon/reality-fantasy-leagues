@@ -318,12 +318,20 @@ function useScoreRules(enabled = true): ScoreRules {
   return { switches: useScoreSwitch(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
 }
 
+/** Whether any of a league's games could be held from you now: its scores wait for you, or one of its games is being watched as if live, or you're behind on
+ *  one. Where none could, nothing needs its week's games to be read first. (Until your recordings are known, one could.) */
+export function useMayHold(league: string, enabled = true): boolean {
+  const waits = useHideSports(league, enabled);
+  const { data, isFetched } = useSportsRecordings(enabled);
+  const places = useLeftPlaces();
+  return waits || !isFetched || !!data?.recordings.some((r) => r.league === league) || Object.values(places).some((p) => p.mode === "synced");
+}
+
 /**
- * When the first of these games that's held for you began (ISO), or null when none is: what a stats read counts up to
- * (docs/PLAN-player-stats.md 1.5: a sport you're hiding counts through the last game you've seen). `known`: false until Hide
- * sports scores is known (then nothing should be read yet).
+ * When the first of these games that's held for you began (ISO), or null when none is. `known`: false until Hide sports scores is known
+ * (then nothing should be read yet). A league's own is held.tsx useHeldFrom, which knows which of its games to ask about.
  */
-export function useHeldFrom(games: GameMoment[]): { from: string | null; known: boolean } {
+export function useFirstHeld(games: GameMoment[]): { from: string | null; known: boolean } {
   const rules = useScoreRules();
   const known = useHideSportsKnown();
   let from: string | null = null;

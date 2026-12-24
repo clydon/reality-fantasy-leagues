@@ -25,7 +25,8 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { joinable } from "../couch/join-game";
 import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/follow";
 import { OpenRow, SportsHead, TeamMark, TeamPlate, teamBg } from "../sports/parts";
-import { begun, clockOf, dayOf, isOn, useGameScore, useGameScores, useHeldFrom, useNow } from "../sports/scores";
+import { useHeldFrom } from "../sports/held";
+import { begun, clockOf, dayOf, isOn, useGameScore, useGameScores, useNow } from "../sports/scores";
 import { openSports, startOn, useLeagueWeek } from "../sports/sheets";
 import { asRow, versus, type StartWhen } from "../sports/team";
 import { MatchupRows, PlayGameRow, teamGameMatchup, useWhoWins } from "../sports/matchup-row";
@@ -373,7 +374,7 @@ const unitOf = (b: LookBy | undefined) => b && (b.whole ?? b.say);
 /** Their best three, each at what he leads them in, whose he is here and whether he's hurt; then all of theirs (the Players tab on this team). */
 function TeamBest({ league, team }: { league: string; team: string }) {
   const leaders = sportOf(league)?.leaders ?? null;
-  const from = useHeldFrom(useLeagueWeek(league).games);
+  const from = useHeldFrom(league);
   const q = useTeamPlayers(league, team, from.from, from.known && !!leaders);
   const book = useLeagueRosters(league, !!leaders).data ?? null;
   const [open, setOpen] = useState<TableRow | null>(null);

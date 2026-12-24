@@ -9,8 +9,7 @@ import { playerMatches, ranked, sortRows, valueOf, type TableChip, type TableCol
 import { useLeaguePlayers, useLeagueRosters } from "../data";
 import { paths } from "../routes";
 import { SportsHead } from "../sports/parts";
-import { useLeagueWeek } from "../sports/sheets";
-import { useHeldFrom } from "../sports/scores";
+import { useHeldFrom } from "../sports/held";
 import { AthleteFace, playerOf } from "../face/face";
 import { HeldBy, HurtTag, PlayerLine } from "./player-line";
 import { SpanFilling, SpanPanel, spanLabel } from "./span-range";
@@ -34,8 +33,7 @@ const FEW = 5;
 const NOBODY: LookBy[] = [];
 
 export function LeaguePlayers({ league }: { league: string }) {
-  const { games } = useLeagueWeek(league);
-  const held = useHeldFrom(games);
+  const held = useHeldFrom(league);
   const [reveal, setReveal] = useState(false);
   const hide = reveal ? null : held.from;
   const [span, setSpan] = useState<string | null>(null);

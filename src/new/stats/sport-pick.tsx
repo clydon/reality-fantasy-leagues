@@ -6,8 +6,7 @@ import { chipsFor } from "@/lib/sports/leaders";
 import { leadOfMove } from "@/lib/stats/lead";
 import { sortRows, type StatsTable, type TableCol, type TableRow } from "@/lib/stats/table";
 import { useLeaguePlayers } from "../data";
-import { useLeagueWeek } from "../sports/sheets";
-import { useHeldFrom } from "../sports/scores";
+import { useHeldFrom } from "../sports/held";
 import { castName } from "../show/moves";
 import { PickNumberList, PickStatsSwitch, PlainPickList } from "./pick-list";
 import { AthleteFace, playerOf } from "../face/face";
@@ -289,8 +288,7 @@ export function headlinePoints(league: string | null): Record<string, number> {
  * their own photo and position). `table` null while it comes; `lead` null for a sport with no leaders.
  */
 export function usePlayerNumbers(league: string, cast: PickCandidate[], points: Record<string, number>, reveal = false) {
-  const { games } = useLeagueWeek(league);
-  const held = useHeldFrom(games);
+  const held = useHeldFrom(league, !!league);
   const hide = reveal ? null : held.from;
   const q = useLeaguePlayers(league, hide, held.known);
   const table = q.data ?? null;
