@@ -75,9 +75,11 @@ module.exports = (t) => {
     }
     // The page's own way back.
     await page.evaluate(() => scrollTo(0, 0));
-    await page.locator("header button, header a, [data-game-page] button").first().click().catch(() => {});
-    await page.waitForTimeout(2500);
+    const was = page.url();
+    await page.locator("a:visible, button:visible").filter({ hasText: /^Games$/ }).first().click();
+    await page.waitForFunction((u) => location.href !== u, was, { timeout: 15000 }).catch(() => {});
     await settled(page, 800);
+    ok(page.url() !== was, "its own way back goes somewhere", page.url());
     await say(page, "5. its own way back");
     await shot(page, "stranger-8-back");
     // Home, for the first time.
@@ -87,7 +89,15 @@ module.exports = (t) => {
     await settled(page, 2500);
     await say(page, `6. their first Home, ${at()}`);
     await shot(page, "stranger-10-home");
-    await whole(page, "stranger-11-home-whole");
+    // Under its first screen, a screen at a time (its picture is as tall as the phone, so a taller page is only a taller picture).
+    for (let n = 1; n <= 5; n++) {
+      const more = await page.evaluate(() => (scrollBy(0, innerHeight - 90), scrollY + innerHeight < document.documentElement.scrollHeight - 4));
+      await page.waitForTimeout(900);
+      await say(page, `6. Home, ${n} further down`);
+      await shot(page, `stranger-11-home-${n}`);
+      if (!more) break;
+    }
+    await page.evaluate(() => scrollTo(0, 0));
     console.log(`     nothing cut: ${(await cut(page).catch(() => [])).join(", ") || "yes"}`);
     // Whatever stands over it, put away.
     for (let i = 0; i < 6; i++) {
@@ -98,19 +108,43 @@ module.exports = (t) => {
       await page.waitForTimeout(1500);
       await shot(page, `stranger-12-home-${i + 1}`);
     }
-    await say(page, "7. Home, with nothing over it");
-    await whole(page, "stranger-13-home-clear");
+    // Its one button; then Games, what it has for somebody who's here for football, and the league's own page.
+    await page.locator("[data-stage] a:visible, [data-stage] button:visible").filter({ hasText: /picks/i }).first().click().catch(() => {});
+    await settled(page);
+    await say(page, "7. Home's one button");
+    await shot(page, "stranger-13-button");
     for (const [n, path] of [["14-games", "/games"], ["15-nfl", `/league/${NFL}/games`]]) {
       await page.goto(`${BASE}${path}`);
       await settled(page);
       await say(page, n);
       await shot(page, `stranger-${n}`);
     }
+    await page.goto(`${BASE}/games`);
+    await settled(page);
+    await page.click("[data-games-page] button:has-text('Start a game')").catch(() => {});
+    await page.waitForTimeout(1500);
+    await settled(page);
+    await say(page, "16. Games, Start a game");
+    await shot(page, "stranger-16-start");
+    // All of them picked, by the page's own one tap for it, then Home and their notices.
+    await page.goto(`${BASE}/show/${seasonId}/game/${leagueId}`);
+    await settled(page);
+    await page.click("[data-slate-fill]").catch(() => {});
+    await page.waitForTimeout(3500);
+    await say(page, "17. the likely winners, one tap");
+    await shot(page, "stranger-17-all");
+    await page.goto(`${BASE}/home`);
+    await settled(page, 2500);
+    await say(page, "18. Home, with all of them in");
+    await shot(page, "stranger-18-home-all");
+    await page.locator("button[aria-label*=otic], a[aria-label*=otic], button[aria-label*=Bell], button[aria-label*=new]").first().click().catch(() => {});
+    await page.waitForTimeout(2000);
+    await say(page, "19. their notices");
+    await shot(page, "stranger-19-notes");
     // What they were left with, by the database.
     const [kit] = seat;
     console.log("    ", JSON.stringify({ couches: (await rows("SELECT c.name FROM couch_members m JOIN couches c ON c.id = m.couch_id WHERE m.user_id = $1", [kit.id])).length, leagues: (await rows("SELECT league FROM league_follows WHERE user_id = $1", [kit.id])).map((r) => r.league), shows: (await rows("SELECT s.name, f.following, f.seen_through FROM show_follows f JOIN show_seasons x ON x.id = f.season_id JOIN shows s ON s.id = x.show_id WHERE f.user_id = $1", [kit.id])), told: (await rows(`SELECT u.username, n.title, n.body FROM notifications n JOIN "user" u ON u.id = n.user_id WHERE n.created_at > now() - interval '20 minutes'`)) }));
     console.log(`     went wrong on the page: ${[...new Set(wrong)].join(" / ") || "nothing"}`);
-    void seasonId;
     await close();
   }
   return { stranger: { at: TEATIME, what: "somebody new, from the link to a week's picks", go: stranger } };
