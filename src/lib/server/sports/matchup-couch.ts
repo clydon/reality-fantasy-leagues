@@ -1,6 +1,6 @@
 import { gameQuestions, type QuestionFace, type QuestionView } from "../answers";
 import type { SessionUser } from "../auth-helpers";
-import { couchGamesFor, type JoinGame } from "../couch-joins";
+import { couchGamesOnSeasons, type JoinGame } from "../couch-joins";
 import { pool } from "../db";
 import { couchAsks, providerIdsOf, type CouchAsk } from "./asks";
 import { couchPicked } from "./calls";
@@ -206,10 +206,9 @@ function countedOf(q: QuestionView | null, event: string): Record<string, number
 }
 
 export async function matchupCouch(user: SessionUser, couchId: string, league: string, event: string, now = new Date(), sports?: string | null): Promise<MatchupCouchGame[]> {
-  const [{ games }, { rows: here }] = await Promise.all([
-    couchGamesFor(user, couchId),
-    pool.query<{ season_id: string; episode: number; starts_at: Date | null }>("SELECT season_id, episode, starts_at FROM season_events WHERE league = $1 AND event_id = $2", [league, event]),
-  ]);
+  const reading = pool.query<{ season_id: string; episode: number; starts_at: Date | null }>("SELECT season_id, episode, starts_at FROM season_events WHERE league = $1 AND event_id = $2", [league, event]);
+  const games = await couchGamesOnSeasons(user, couchId, reading.then(({ rows }) => new Set(rows.map((r) => r.season_id))));
+  const { rows: here } = await reading;
   const at = new Map(here.map((r) => [r.season_id, r]));
   // The couch's games this game counts in: on a season it's in, inside the game's span, not over.
   const covering = games.filter((c) => {
