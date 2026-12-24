@@ -696,7 +696,7 @@ export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, r
   // Where it was kept before 0510 too: that's copied over once the new code is live, and would bring back one taken back in between.
   const { rowCount } = await pool.query(
     `WITH was AS (DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2)
-     DELETE FROM chat_messages WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4 AND ${inNight("chat_messages")}`,
+     DELETE FROM chat_messages WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4 AND (${inNight("chat_messages")} OR said_in = 'episode')`,
     [reactionId, user.id, seasonId, n]
   );
   if (!rowCount) throw new HttpError(404, "Not found");

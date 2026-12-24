@@ -1,0 +1,124 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
+// An episode told with what was said on it (docs/PLAN-talk.md slice 3; src/lib/game/told-night.ts): where each line goes on a page that keeps
+// its own order, with four lines on it, with four hundred, and with no minute known. Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
+const { minuteOf, threads, momentAt, tell, twoOf, threeOf, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
+
+const at = (m, s = 0) => (m * 60 + s) * 1000;
+let k = 0;
+const line = (userId, ms, text, o = {}) => ({ id: o.id ?? `l${++k}`, userId, at: ms, text, ...o });
+const texts = (said) => said.map((s) => s.line.text);
+
+// The page's own order: who left, who won, the rest. The minutes run another way.
+const LEFT = { key: "left", at: at(81, 40) };
+const WON = { key: "won", at: at(51, 5) };
+const REWARD = { key: "reward", at: at(24, 30) };
+const PAGE = [LEFT, WON, REWARD, { key: "idol", at: null }];
+
+test("a line is about the last thing that happened in the three minutes before it", () => {
+  assert.equal(momentAt(at(81, 49), PAGE), LEFT);
+  assert.equal(momentAt(at(84, 39), PAGE), LEFT);
+  assert.equal(momentAt(at(84, 40), PAGE), null, "three minutes on");
+  assert.equal(momentAt(at(51, 0), PAGE), WON, "shouted before it was scored");
+  assert.equal(momentAt(at(50, 34), PAGE), null, "too long before");
+  assert.equal(momentAt(null, PAGE), null);
+  const close = [{ key: "a", at: at(10) }, { key: "b", at: at(11) }];
+  assert.equal(momentAt(at(11, 20), close).key, "b", "the later of two");
+  assert.equal(momentAt(at(10, 40), close).key, "b", "which somebody's already shouting about");
+  assert.equal(momentAt(at(10, 20), close).key, "a");
+});
+
+test("a moment holds what was said at it, what's away from any stands at its minute, and the rest is how it was", () => {
+  const told = tell(PAGE, [
+    line("riley", at(8, 41), "every year I say I won't cry"),
+    line("alex", at(9, 3), "are you crying"),
+    line("alex", at(25, 2), "how do you not pick Devin"),
+    line("riley", at(81, 49), "no. no no no"),
+    line("riley", at(51, 22), "MIKE??"),
+    line("riley", null, "Best one since the merge"),
+  ]);
+  assert.deepEqual([...told.at.keys()].sort(), ["left", "reward", "won"]);
+  assert.deepEqual(texts(told.at.get("reward")), ["how do you not pick Devin"], "by its minute, never by the name in it");
+  assert.deepEqual(told.loose.map((b) => [b.at, texts(b.said)]), [[at(8, 41), ["every year I say I won't cry", "are you crying"]]]);
+  assert.deepEqual(texts(told.after), ["Best one since the merge"]);
+  assert.equal(howMany(told), 6);
+});
+
+test("no minute known: bursts of talk, each at its minute, in order", () => {
+  const told = tell(PAGE.map((m) => ({ ...m, at: null })), [line("a", at(81, 49), "three"), line("a", at(8), "one"), line("b", at(9, 10), "still one"), line("b", at(25), "two")]);
+  assert.equal(told.at.size, 0);
+  assert.deepEqual(told.loose.map((b) => texts(b.said)), [["one", "still one"], ["two"], ["three"]]);
+});
+
+test("people who never stop talking are more than one burst", () => {
+  const all = Array.from({ length: 40 }, (_, i) => line("a", at(20) + i * 30_000, `line ${i}`));
+  const told = tell([], all);
+  assert.ok(told.loose.length >= 4, `${told.loose.length}`);
+  assert.equal(howMany(told), 40);
+  for (const b of told.loose) assert.ok(b.said.at(-1).line.at - b.at < at(5));
+});
+
+test("an answer lives under the line it answers, whenever it was written and however long the chain", () => {
+  const lines = [line("alex", at(81, 58), "on my team since September", { id: "sep" }), line("casey", at(81, 58), "me too", { id: "too", answers: "sep" }), line("alex", at(81, 58), "we did this", { answers: "too" })];
+  const told = tell(PAGE, lines);
+  assert.deepEqual(told.at.get("left").map((s) => [s.line.id, s.answers.map((a) => a.text)]), [["sep", ["me too", "we did this"]]]);
+  assert.equal(howMany(told), 3);
+});
+
+test("an answer to a line that isn't here stands as its own, and two that answer each other can't hang it", () => {
+  assert.deepEqual(threads([line("casey", at(3), "me too", { answers: "gone" })]).length, 1);
+  const loop = threads([line("a", at(1), "x", { id: "x", answers: "y" }), line("a", at(1), "y", { id: "y", answers: "x" })]);
+  assert.ok(Array.isArray(loop));
+});
+
+test("when something happened: the first time anybody scored it, for whoever's in it", () => {
+  const known = [
+    { kind: "event", type: "immunity", people: ["Mike"], at: at(51, 30) },
+    { kind: "event", type: "immunity", people: ["Mike"], at: at(51, 5) },
+    { kind: "event", type: "reward", people: ["Jelly"], at: at(24) },
+    { kind: "elimination", type: "", people: ["Thien An"], at: at(81) },
+  ];
+  const mo = (kind, type, ...people) => ({ kind, type, units: [{ people }] });
+  assert.equal(minuteOf(mo("event", "immunity", "Mike"), known), at(51, 5));
+  assert.equal(minuteOf(mo("event", "immunity", "Sharonda"), known), null, "somebody else's, scored wrong and put right since");
+  assert.equal(minuteOf(mo("event", "reward", "Mike", "Jelly"), known), at(24), "one of the people in it");
+  assert.equal(minuteOf(mo("elimination", "out:Voted out", "Thien An"), known), at(81), "however the way out is called");
+  assert.equal(minuteOf(mo("group", "group:Hina", "Mike"), known), null);
+});
+
+test("a moment's three stand for the rest, in the order they were said, and an answer to you is never folded", () => {
+  const said = threads([
+    line("sam", at(80), "DEVIN"),
+    line("alex", at(80, 1), "ok", { id: "mine" }),
+    line("riley", at(80, 2), "!!!!"),
+    line("casey", at(80, 3), "He made up with her this morning and then burned her torch", { taps: 6 }),
+    line("nell", at(80, 4), "omg"),
+    line("theo", at(80, 5), "YES", { taps: 1 }),
+    line("sam", at(80, 1), "that's all?", { answers: "mine" }),
+  ]);
+  assert.deepEqual(texts(threeOf(said, "alex")), ["ok", "He made up with her this morning and then burned her torch", "YES"]);
+  assert.equal(threeOf(said, "nobody").length, 3);
+  assert.equal(threeOf(said.slice(0, 4), "alex").length, 4, "never one more");
+});
+
+test("a night's two: not both about one thing, two people where two spoke, never a picture alone, yours last", () => {
+  const told = tell(PAGE, [
+    line("riley", at(81, 49), "no. no no no, not her, anybody else"),
+    line("riley", at(81, 55), "I can't believe they did that to her"),
+    line("alex", at(51, 20), "mine, and nobody answered it, long as it is"),
+    line("casey", at(9), "crying already"),
+    line("casey", null, "", { gif: {} }),
+  ]);
+  const two = twoOf(told, "alex");
+  assert.deepEqual(two.map((x) => [x.said.line.userId, x.moment]), [["casey", null], ["riley", "left"]]);
+  assert.deepEqual(twoOf(tell(PAGE, [line("alex", at(9), "only me")]), "alex").map((x) => x.said.line.text), ["only me"]);
+  assert.deepEqual(twoOf(tell(PAGE, [line("casey", null, "", { gif: {} })]), "alex"), []);
+});
+
+test("who spoke, in the order they did; and a minute that can't be read as the time", () => {
+  assert.deepEqual(talkers([line("b", 1, "x"), line("a", 2, "y"), line("b", 3, "z"), line(null, 4, "gone")]), ["b", "a"]);
+  assert.deepEqual([at(0, 5), at(1), at(12), at(60), at(75), at(119, 40)].map(minutesIn), ["1 minute in", "1 minute in", "12 minutes in", "1 hr in", "1 hr 15 min in", "2 hr in"]);
+});

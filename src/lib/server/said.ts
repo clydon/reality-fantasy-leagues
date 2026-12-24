@@ -549,16 +549,74 @@ export async function nightLines(o: {
   };
 }
 
-/** Whose words wait in an episode's watch along, for somebody who hasn't started it: names, as it may be told. */
-export async function nightHeld(me: string, seasonId: string, episode: number, couchId: string): Promise<HeldBy> {
+/** Whose words wait on an episode, for somebody who hasn't seen it: names, as it may be told. `where`: in its watch along (somebody who hasn't
+ *  started that), or on it anywhere (its page). */
+export async function nightHeld(me: string, seasonId: string, episode: number, couchId: string, where: "watch" | "episode" = "watch"): Promise<HeldBy> {
   const { rows } = await pool.query(
-    `SELECT cm.user_id, ${NAME} AS name, cm.user_id <> $4 AND ${sharesSql("reactions", "cm.user_id", "$1::uuid")}
-              AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.season_id = $1 AND r.episode = $2 AND r.couch_id = $3 AND r.user_id = cm.user_id AND ${inNight("r")}) AS said
+    `SELECT cm.user_id, ${NAME} AS name, cm.user_id <> $4 AND EXISTS (
+              SELECT 1 FROM chat_messages r WHERE r.season_id = $1 AND r.episode = $2 AND r.couch_id = $3 AND r.user_id = cm.user_id AND r.type = 'message'
+                 AND ((${inNight("r")} AND ${sharesSql("reactions", "cm.user_id", "$1::uuid")})${where === "episode" ? " OR r.said_in = 'episode'" : ""})) AS said
        FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $3 ORDER BY ${COUCH_ORDER}`,
     [seasonId, episode, couchId, me]
   );
   const by = heldBy(new Set(rows.filter((r) => r.said).map((r) => r.user_id as string)), rows.map((r) => r.user_id as string));
   return { ...by, who: by.who.map((id) => rows.find((r) => r.user_id === id)!.name as string) };
+}
+
+// ---------- an episode's page ----------
+
+/** Something said on an episode, wherever it was typed: in its watch along (`at`, its minute) or on its page. */
+export interface EpisodeLine {
+  id: string;
+  userId: string | null;
+  name: string;
+  at: number | null;
+  text: string;
+  gif: Gif | null;
+  answers: string | null;
+  /** In its watch along, or on its page. */
+  from: "watch" | "episode";
+  /** When it was sent. */
+  sent: string;
+  /** Who has which emoji on it. */
+  emoji: Record<string, string[]>;
+}
+
+/** The most of a night a page is sent: its newest. */
+const EPISODE_MAX = 600;
+
+/**
+ * What's been said on an episode, for somebody who's seen it, in the order it was said. Only what says it's on it: a line typed in Chat is held
+ * to an episode we reckon, and is never shown with it. `couch`: said to it, and to nobody (null) alone. `here`: in its conversation.
+ */
+export async function episodeLines(me: string, o: { seasonId: string; episode: number; couch: string | null; here: boolean; mark: number }): Promise<EpisodeLine[]> {
+  const { rows } = await pool.query(
+    `SELECT r.id, r.at_ms, r.user_id, COALESCE(${NAME}, r.author_name) AS name, r.type, r.said_in, r.episode, r.created_at, r.couch_id, r.text, r.gif, r.answers,
+            r.said_in = 'episode' OR ${sharesSql("reactions", "r.user_id", "r.season_id")} AS shares,
+            (SELECT json_object_agg(e.emoji, e.who) FROM (SELECT c.emoji, array_agg(c.user_id ORDER BY c.created_at) AS who FROM chat_reactions c WHERE c.message_id = r.id GROUP BY c.emoji) e) AS emoji
+       FROM chat_messages r LEFT JOIN "user" u ON u.id = r.user_id
+      WHERE r.season_id = $1 AND r.episode = $2 AND r.type = 'message' AND r.sports_league IS NULL AND (r.couch_id = $4::uuid OR ($4::uuid IS NULL AND r.couch_id IS NULL AND r.user_id = $3))
+        AND (r.said_in = 'episode' OR (${inNight("r")} AND (r.user_id = $3 OR r.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = $4::uuid))))
+      ORDER BY r.created_at DESC, r.id DESC LIMIT ${EPISODE_MAX}`,
+    [o.seasonId, o.episode, me, o.couch]
+  );
+  const shares = new Set(rows.filter((r) => r.shares).map((r) => r.id as string));
+  const reader = (id: string): SaidReader => ({ me, here: o.here, mark: o.mark, fold: null, shares: () => shares.has(id) });
+  return rows
+    .filter((r) => mayRead({ user_id: r.user_id, type: r.type, created_at: r.created_at, author_seen: null, couch_id: r.couch_id, episode: r.episode, at_ms: r.at_ms, said_in: r.said_in }, reader(r.id)))
+    .reverse()
+    .map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      name: r.name,
+      at: r.at_ms,
+      text: r.gif ? "" : r.text,
+      gif: r.gif,
+      answers: r.answers,
+      from: r.said_in === "episode" ? "episode" : "watch",
+      sent: new Date(r.created_at).toISOString(),
+      emoji: r.emoji ?? {},
+    }));
 }
 
 // ---------- a call ----------
