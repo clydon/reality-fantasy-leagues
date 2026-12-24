@@ -14,6 +14,25 @@ nothing anybody uses went. Intent gave each page its order, Perception-First wha
 | R4 | **A row is one name, one number and one line.** The rest is folded, and a fold says how much is in it. |
 | R5 | **A change says what it does before it's made,** and a wait says what's next and asks for nothing. |
 
+## Said in one sentence
+
+The user, the same night: "all too often I try to show off this app and get lost or have trouble explaining, it should be intuitive and easy to explain
+too." So each page has the sentence its owner would say handing somebody the phone: under twelve words, none of them only ours. The first screen shows what
+the sentence says, or the page's order changes until it does.
+
+| Page | The sentence |
+|---|---|
+| Tonight | "What to watch next, and where my friends are up to." |
+| An episode | "Everything that happened in one episode." |
+| The cast | "Everyone on the show, and who's still in." |
+| Their stats | "Who's done the most of anything on the show." |
+| Where everyone is | "How far each of us has got, so nobody spoils it." |
+| A draft in turns | "We take turns picking, and it says whose turn it is." |
+| Getting ready | "It's still looking this up, and you don't have to wait." |
+| Finished games | "Who won each of our games, and by how much." |
+
+"Episodes you've watched" and "Where everyone is" had one sentence between them, so they're one sheet with one name.
+
 ## The screens
 
 **1. Tonight, partway, with a few games** (`show/strip.tsx` NightRow, `show/tonight/standing.ts`). A game's row is its name with your place at the end,

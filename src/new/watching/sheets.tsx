@@ -128,8 +128,9 @@ function WhereSheet({ target, onOpenChange }: { target: WhereTarget | null; onOp
   if (target && target !== shown) setShown(target);
   const t = target ?? shown;
   const yours = !!t && (t.following || t.plays);
+  // One name for one thing: with anybody else on it, it's the sheet the faces on Tonight open (couch/where-sheet.tsx).
   return (
-    <Sheet open={!!target} onOpenChange={onOpenChange} title={yours ? "Where you are" : "Add to my shows"} subtitle={t ? (yours ? t.label : `Where are you in ${t.show}?`) : undefined}>
+    <Sheet open={!!target} onOpenChange={onOpenChange} title={!yours ? "Add to my shows" : t.people?.length ? "Where everyone is" : "Where you are"} subtitle={t ? (yours ? t.label : `Where are you in ${t.show}?`) : undefined}>
       {t && (
         <WhereYouAre
           t={t}
