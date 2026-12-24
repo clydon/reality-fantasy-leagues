@@ -2305,8 +2305,12 @@ function BaseBody(p: {
   // How long and Pace, a row each opening in place: in view on a setup, under More rules on your own question (a-own).
   // Round e3x: a sport's season of one game (a game's own, made from its tile) has no length to choose: the game is the game.
   const oneGame = !!input.sport && input.total === 1;
-  // Round e3x: a sport's draft where everyone counts has nothing to lock after the draft: Pace says what it changes, the results.
+  // Round e3x: a sport's draft where everyone counts has nothing to lock after the draft: Pace says what it changes, the results. (So it does for every
+  // sport's game: its moves lock at the start at either pace, PLAIN_LOCK's lines.)
   const allCount = !!input.sport && gm.kindOf(game.spec) === "draft" && !!(game.spec.count as { all?: boolean } | undefined)?.all;
+  // (A week's picks are each due as their own game starts, a fantasy lineup's players too: its own lock, not the week's.)
+  const closes = input.sport ? (game.spec.closes ?? "start") : null;
+  const dueAs = oneGame ? `the ${input.ep}` : closes === "game" || (weekPicks && closes === "start") ? "each game" : closes === "daily" ? "each day" : `each ${input.ep}`;
   const lengthPace = (
     <>
         {!oneGame && <Row data="length" mark={iconOf("length")} label="How long" value={lengthWord} open={opened === "length"} onClick={() => toggle("length")} />}
@@ -2323,7 +2327,7 @@ function BaseBody(p: {
             </section>
           </Opened>
         )}
-        <Row data="pace" mark={iconOf("pace")} label="When you play" sub={lockWord === PLAIN_LOCK.own.title ? (allCount ? "Each of you sees the result when you've watched" : `Each of you plays as you watch`) : allCount ? "Results as each game ends" : `Moves are due as each ${input.ep} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
+        <Row data="pace" mark={iconOf("pace")} label="When you play" sub={lockWord === PLAIN_LOCK.own.title ? (!input.sport ? "Each of you plays as you watch" : oneGame ? "The result waits until you’ve watched" : "Results wait until you’ve watched") : allCount ? "Results as each game ends" : `Moves are due as ${dueAs} ${input.sport ? "starts" : "airs"}`} value={lockWord === PLAIN_LOCK.own.title ? "Your own pace" : "Together"} open={opened === "pace"} onClick={() => toggle("pace")} />
         {opened === "pace" && (
           <Opened data="pace">
             <section data-gallery-lock={lock.value}>
@@ -2416,7 +2420,11 @@ function BaseBody(p: {
       rows: [
         <Fragment key="length-pace">{lengthPace}</Fragment>,
         lineupLock && <LockRow key="lock" mark={iconOf("lock")} gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label="Lineups are due" open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} />,
-        ...details.filter((x) => !["waivers", "join"].includes(x.id) && !(x.id === "lock" && (lineupLock || weekPicks))).map(detail),
+        // Picks and answers, never a lineup; and on one game there's only its start, which When you play has said.
+        !oneGame && !weekPicks && kind !== "draft" && details.some((x) => x.id === "lock") && (
+          <LockRow key="picks-lock" mark={iconOf("lock")} gm={gm} spec={game.spec} pg={pgB} onSpec={setDetails} label={kind === "questions" ? "Answers lock" : "Picks lock"} open={opened === "lock"} onToggle={() => toggle("lock")} ep={input.ep} picks />
+        ),
+        ...details.filter((x) => !["waivers", "join"].includes(x.id) && !(x.id === "lock" && (lineupLock || oneGame || allCount || kind !== "draft"))).map(detail),
         shown("season") && setting("season"),
       ],
     },
