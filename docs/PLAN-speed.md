@@ -311,6 +311,8 @@ out 16 minutes before (a line on a game to come), after the library's import had
   clock in memory and asks the database nothing. The look at what's due is one read of versions (3 ms, 4 KB).
 - **By age too:** a mark lapses after six hours whatever happens, so a night with nobody on lapsed all of them. They're made again in their last hour.
 - **A sport's results join the first looks made ahead** (`ask-ahead.ts`), so in the step beside a release too: 19 cards had "no such part" for whoever opened the NFL's Games tab first.
+- **While a game's on** (`cards.ts` `liveFor`): a card was never kept while any game of its season was being played, so on a Thursday night every opening of the NFL's Games tab made last week's picks and all the weeks before
+  again (4 to 6 s live). One whose own games are all over is kept now, but for a game scored by its players' stats. `cards-ended-live.js` (new): 72 such cards, the same with the live feed and without.
 - **What moves nothing now** (0514): a show's pictures, a season's name and pictures, and a season added to a show that has two or more. 0482 moved every other season of the show for each.
 - `CARDS_QUIET=off` turns it off. The log, a line a pass: `[cards] in the quiet: 5 its season moved; 5 cards made (5 kept), 2 marks, 0 calls for 0 people, in 4.1 s`.
 
@@ -323,6 +325,7 @@ out 16 minutes before (a line on a game to come), after the library's import had
 | A call's first tap (it starts the couch's game on that matchup) | 110 to **42** | 3.5 s to **1.5** |
 | The couch's calls in a league | 5, but 14 MB: each game's state once for each game of its season | 0.53 s to **0.19** |
 
+- **A week's first pick** (it makes the week's sheet; 4.4 s live) is the same start: 55 trips in a row now.
 - **A write shares its reads now**, as a look does (`request-once.ts`): starting a game asked for its season five times over. As soon as it has written it says so (`wrote`), and what's asked from there is read again.
 - **What a new game takes from its season is read while the start is still being checked** (`new-game.ts` `readSeason`), so the game's own lock takes 19 trips and not 31. Every start is quicker by it, a show's too.
 - **The same games, the same calls:** `starts-same.js` (new) starts 342 games by the old code and the new, every kind on four shows and the NFL, and lays them side by side: the same but for whom two secret Traitors were dealt to, which is chance.

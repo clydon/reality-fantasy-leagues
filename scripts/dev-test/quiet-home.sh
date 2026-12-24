@@ -4,9 +4,9 @@
 # each on a copy of its own (restored and migrated by its own checkout), held to 400 MB and a third of a core (the server's is 3.2 times slower than this
 # PC's), its database 16 ms off, nothing outside reached.
 #
-#   bash scripts/dev-test/quiet-home.sh <before.tgz> <restore_db before> <after.tgz> <restore_db after> [port]
+#   bash scripts/dev-test/quiet-home.sh <before.tgz|-> <restore_db before> <after.tgz|-> <restore_db after> [port]      (-: that side isn't run)
 #
-# The two copies are written to: throwaway ones. Needs Docker, a port, and the port 2320 above it. Five minutes a side: a database connection is closed after
+# The two copies are written to: throwaway ones. Needs Docker, a port, and the port 2320 above it. Twelve minutes a side, ten of them waiting: a database connection is closed after
 # four quiet ones, so the look is a cold one, as a real first look is. Prints times and counts; nobody's name.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -53,5 +53,5 @@ side() {
   said | grep -E "\[cards\] (home|hub|in the quiet|the first)|rror" | cut -c1-260 | sed 's/^/     /'
   MSYS_NO_PATHCONV=1 docker exec gys-quiet-home sh -c 'cat /sys/fs/cgroup/memory.peak' | awk '{printf "     %d MB at most\n", $1/1048576}'
 }
-side before "$1" "$2"
-side after "$3" "$4"
+[ "$1" = - ] || side before "$1" "$2"
+[ "$3" = - ] || side after "$3" "$4"
