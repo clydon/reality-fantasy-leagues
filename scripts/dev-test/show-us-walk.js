@@ -282,7 +282,7 @@ async function one() {
   say(t);
   ok(t.length === 2 && t.every((x) => x.split("|").length === 2), "one game together: what the last episode gave each of you, then your place", t);
   await whole(p, "one-1");
-  await p.page.locator("[data-doing-open]").first().click();
+  await p.page.locator("[data-doing-row]:not([data-you]) [data-doing-open]").first().click();
   await p.page.waitForSelector("[data-pair]");
   await p.page.waitForTimeout(700);
   ok(!/Ahead in/.test(await p.words("[data-pair]")), "the two of you is that game's own numbers", (await p.words("[data-pair]")).slice(0, 200));
@@ -304,7 +304,7 @@ async function bots() {
   await shot(p, "bots-1");
   console.log(`     ${await whole(p, "bots-2-whole")} px long at 390`);
   ok(!(await cut(p)).length, "nothing cut at 390", (await cut(p)).join("; "));
-  await p.page.locator("[data-doing-open]").first().click();
+  await p.page.locator("[data-doing-row]:not([data-you]) [data-doing-open]").first().click();
   await p.page.waitForSelector("[data-pair]");
   await p.page.waitForTimeout(700);
   ok(/Your other 9 games here are against bots/.test(await p.words("[data-pair]")), "your others are said in a line on the page of two", (await p.words("[data-pair]")).slice(-200));
