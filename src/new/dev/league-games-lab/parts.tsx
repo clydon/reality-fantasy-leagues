@@ -189,21 +189,25 @@ export function Due({ w, go, quiet = false }: { w: World; go: Doing["go"]; quiet
   const round = w.rounds.find((r) => r.key === w.due!.round);
   const all = w.games.filter((g) => g.round === w.due!.round);
   const left = all.filter((g) => Date.parse(g.at) > Date.parse(w.now) && !w.picks.some((p) => p.who === w.you && p.game === g.id)).length;
-  if (!left) return <p data-quiet className="px-4 pt-5 text-row text-muted-foreground">You’ve picked them all. Change one until its game starts.</p>;
   const some = left < all.length && w.picks.some((p) => p.who === w.you && all.some((g) => g.id === p.game));
+  // "The first game", until one of them has begun.
+  const which = all.length === 1 ? "It" : all.some((g) => begun(w, g)) ? "The next game" : "The first game";
+  const [head, line] = left
+    ? [all.length === 1 ? "One winner to pick" : `${left} ${left === 1 ? "winner" : "winners"}${some ? " left" : ""} to pick`, `${which} starts at ${w.due.by}`]
+    : [all.length === 1 ? "You’ve picked it" : `All ${all.length} picked`, all.length === 1 ? "Change it until it starts" : "Change one until its game starts"];
   return (
-    <section className="px-4 pt-3" data-todo={left}>
+    <section className="px-4 pt-3" data-todo={left} data-quiet={left ? undefined : ""}>
       <div className="overflow-hidden rounded-[3px] bg-plate pb-3 text-plate-foreground shadow-plate">
         <div className="flex min-h-[44px] items-stretch">
           <span className="type-caption -mr-[13px] flex flex-none items-center whitespace-nowrap bg-background pl-[11px] pr-[22px] text-row tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">{round?.label ?? "This week"}</span>
           <span className="flex min-w-0 flex-1 flex-col justify-center py-2.5 pl-5 pr-3">
-            <b className="type-row block leading-tight">{all.length === 1 ? "One winner to pick" : `${left} ${left === 1 ? "winner" : "winners"}${some ? " left" : ""} to pick`}</b>
-            <span className="mt-0.5 block text-detail leading-tight text-plate-foreground/75">{all.length === 1 ? `It starts at ${w.due.by}` : `The first game starts at ${w.due.by}`}</span>
+            <b className="type-row block leading-tight">{head}</b>
+            <span className="mt-0.5 block text-detail leading-tight text-plate-foreground/75">{line}</span>
           </span>
         </div>
         <div className="px-3 pt-2.5">
-          <Btn tone={quiet ? "optional" : "must"} wide data-pick-now onClick={() => go({ to: "picks" })}>
-            {left === 1 ? "Pick who wins" : some ? "Finish your picks" : "Make your picks"}
+          <Btn tone={quiet || !left ? "optional" : "must"} wide {...(left ? { "data-pick-now": "" } : { "data-see-picks": "" })} onClick={() => go({ to: "picks" })}>
+            {!left ? (all.length === 1 ? "See your pick" : "See your picks") : left === 1 ? "Pick who wins" : some ? "Finish your picks" : "Make your picks"}
           </Btn>
         </div>
       </div>
@@ -306,7 +310,7 @@ export function NightCard({ w, n, doing, big, yellow }: { w: World; n: Night; do
   const mine = n.in.includes(w.you);
   const lead = [...(n.points ?? [])].sort((x, y) => y.n - x.n);
   return (
-    <article data-night={n.id} data-state={n.state} className="overflow-hidden rounded-[4px] bg-card">
+    <article data-night={n.id} data-state={n.state} className="@container overflow-hidden rounded-[4px] bg-card">
       <button type="button" onClick={() => doing.go({ to: "game", game: g.id })} className="block w-full text-left" aria-label={`${w.teams[g.away].short} at ${w.teams[g.home].short}, ${n.when}`}>
         <Fields w={w} g={g} n={n} size={big ? "big" : "card"} said={big} />
       </button>
@@ -340,7 +344,7 @@ export function NightCard({ w, n, doing, big, yellow }: { w: World; n: Night; do
           </div>
           <div className="mt-0.5 flex min-h-11 items-center gap-2">
             <Seats w={w} ids={n.in} size={24} max={5} />
-            <span className="min-w-0 flex-1 truncate text-body-small text-muted-foreground">{inWords(w, n.in)}</span>
+            <span className={`min-w-0 flex-1 truncate text-body-small text-muted-foreground ${n.in.length > 4 ? "@max-[340px]:invisible" : ""}`}>{inWords(w, n.in)}</span>
             <button type="button" data-ask={n.id} onClick={() => doing.go({ to: "ask", night: n.id })} className="nd-press -mr-1 flex h-11 flex-none items-center px-1 text-body-small font-bold underline underline-offset-[3px]">
               Ask a friend
             </button>
@@ -379,7 +383,7 @@ export function NightLine({ w, n, go }: { w: World; n: Night; go: Doing["go"] })
       {top && <Seat p={personOf(w, top.who)} size={36} />}
       <span className="min-w-0 flex-1">
         <b className="type-row block">{top ? `${top.who === w.you ? "You" : top.name} won, ${top.n} points` : "Nobody played"}</b>
-        <span className="block truncate text-detail text-muted-foreground">{`${n.when}’s watch along, ${w.teams[g.away].short} at ${w.teams[g.home].short}`}</span>
+        <span className="block text-pretty text-detail text-muted-foreground">{`${n.when}’s watch along, ${w.teams[g.away].short} at ${w.teams[g.home].short}`}</span>
       </span>
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
     </button>
@@ -399,7 +403,7 @@ export function PlayLine({ w, x, doing }: { w: World; x: Playing; doing: Doing }
           <Pictogram id={x.icon} className="size-6" />
         </span>
         <span className="min-w-0 flex-1">
-          <b className="type-row block truncate">{g ? `${x.name}, ${w.teams[g.away].short} at ${w.teams[g.home].short}` : x.name}</b>
+          <b className="type-row block text-pretty">{g ? `${x.name}, ${w.teams[g.away].short} at ${w.teams[g.home].short}` : x.name}</b>
           <span className="mt-0.5 block text-pretty text-detail text-muted-foreground">{x.says}</span>
         </span>
         {!x.join && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}

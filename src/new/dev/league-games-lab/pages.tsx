@@ -69,8 +69,8 @@ function SheetHeads({ w, round, who, doing }: { w: World; round: string; who: st
   // Nothing picked: not yet, while they still could; after that nothing at all, since a nought reads as a bad week.
   const over = gone(w, [round]);
   return (
-    <div className="flex items-end">
-      <span className="min-w-0 flex-1 pb-2.5 text-detail font-semibold text-muted-foreground">Picked right</span>
+    <div className="flex items-start">
+      <span className="min-w-0 flex-1 self-end pb-2.5 text-detail font-semibold text-muted-foreground">Picked right</span>
       {who.map((id) => {
         const p = personOf(w, id);
         const t = tally(w, id, [round]);
@@ -354,7 +354,7 @@ export function Race({ w }: { w: World }) {
   const y = (n: number) => 12 + (1 - n / hi) * (H - 42);
   // The names at the lines' ends, each with room.
   const ends = pts.map((p) => ({ p, at: y(p.ys[p.ys.length - 1]) })).sort((a, b) => a.at - b.at);
-  ends.forEach((e, i) => (e.at = i ? Math.max(e.at, ends[i - 1].at + 26) : Math.max(e.at, 14)));
+  ends.forEach((e, i) => (e.at = i ? Math.max(e.at, ends[i - 1].at + 23) : Math.max(e.at, 14)));
   // ...and the lot of them back up by half of what that moved them, so each stays near its line.
   const last = ends[ends.length - 1];
   const down = last ? (last.at - y(last.p.ys[last.p.ys.length - 1])) / 2 : 0;

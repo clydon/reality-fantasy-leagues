@@ -317,7 +317,7 @@ function thursday(s: Season, over: boolean): World {
 function hidden(s: Season): World {
   const w = sunday(s);
   const now = "2026-12-20T19:50:00-05:00";
-  const all = regulars(s, { key: "hidden", now, week: 15, sub: "Week 15 · 2026", cols: w.cols, due: null, quiet: "You’ve picked everything. Lions at Vikings is next, 8:20 PM.", nights: w.nights, playing: [{ ...w.playing[0] }, { ...FANTASY, says: "You face Riley this week" }, { ...BLADE }], ended: doneBy(15) });
+  const all = regulars(s, { key: "hidden", now, week: 15, sub: "Week 15 · 2026", cols: w.cols, due: { round: "15", by: "8:20 PM tonight" }, nights: w.nights, playing: [{ ...w.playing[0] }, { ...FANTASY, says: "You face Riley this week" }, { ...BLADE }], ended: doneBy(15) });
   return { ...all, held: all.games.filter((g) => g.round === "15" && Date.parse(g.at) <= Date.parse(now)).map((g) => g.id) };
 }
 function twelve(s: Season): World {

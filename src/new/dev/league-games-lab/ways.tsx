@@ -99,7 +99,7 @@ export function OurTable({ w, doing }: Props) {
   return (
     <section className="px-4 pt-8" data-table>
       <Head>How we’re doing</Head>
-      <div className="mt-4 overflow-hidden rounded-[4px] bg-card">
+      <div className="@container mt-4 overflow-hidden rounded-[4px] bg-card">
         <div className={`flex h-10 items-center pr-[38px] font-semibold text-muted-foreground ${tight ? "text-badge" : "text-detail"}`}>
           <span className="min-w-0 flex-1 truncate pl-3.5">Picked right</span>
           {w.cols.map((c) => (
@@ -120,7 +120,12 @@ export function OurTable({ w, doing }: Props) {
                 <Seat p={p} size={36} />
                 <span className="min-w-0">
                   <span className={`block truncate text-body ${p.you ? "font-extrabold" : "font-semibold"}`}>{p.name}</span>
-                  {left > 0 && <span className="block truncate text-badge text-muted-foreground">{`${left} left to pick`}</span>}
+                  {left > 0 && (
+                    <span className="block whitespace-nowrap text-badge text-muted-foreground">
+                      {left}
+                      <span className="@max-[340px]:hidden"> left</span> to pick
+                    </span>
+                  )}
                 </span>
               </button>
               {w.cols.map((c) => {
@@ -158,7 +163,7 @@ export function OurTable({ w, doing }: Props) {
         <ShowAll w={w} doing={doing} label="Show this week’s scores" />
         <div className="flex border-t border-border">
           {latest && (
-            <button type="button" data-game-by-game onClick={() => doing.go({ to: "week", round: keyOf(latest)! })} className="nd-press flex min-h-12 flex-1 items-center justify-between gap-1 px-3.5 text-row font-semibold">
+            <button type="button" data-game-by-game onClick={() => doing.go({ to: "week", round: keyOf(latest)! })} className="nd-press flex min-h-12 flex-[1.15] items-center justify-between gap-1 px-3.5 py-1.5 text-left text-row font-semibold leading-tight">
               {gamesWords(latest.label)}
               <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
             </button>

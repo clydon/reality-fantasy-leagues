@@ -1,6 +1,6 @@
 # A league's Games tab: how we're doing, and what's on
 
-> **Status (2026-12-24): drawn three ways, with working mocks. Nothing is in the app.** The user picks. Story: STORY_URL · to tap through: MOCK_URL.
+> **Status (2026-12-24): drawn three ways, with working mocks. Nothing is in the app.** The user picks; the round's pick is **Us, with One sheet inside it**. Story: https://claude.ai/artifact/4GJLb9zbXTtKFPBTz3Ydup · to tap through: https://claude.ai/artifact/Qv4Gfofk9ATVvWxRcTUXJn.
 > Lab: `src/new/dev/league-games-lab/` (`/home/league-games-lab` in development; `scripts/dev-test/league-games-static.js` with no server; `league-games-shots.js` its pictures and its walk).
 > Scope, as the user corrected it at 1:10 AM: the Games tab and what opens from it. Schedule, Players, Chat and the matchup's page stay as they are.
 > Before it: [the tab's first spec, November 22](league-games-spec-2026-11-22.md).
@@ -60,7 +60,7 @@ Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a na
 |---|---|---|---|
 | **The sentence** | "How we're all doing, and what's on." | "Everybody's picks on one sheet." | "Play, how we did, the season." |
 | **Made of** | people | football games | what you came to do |
-| **First** | what's due · a line a person: last week, this week, season | what's due · the week's games, a column a person | what's due · what you can play |
+| **First** | what's due · a line a person: this week, last week, season | what's due · the week's games, a column a person | what's due · what you can play |
 | **A friend's week** | tap the friend: you and them, a side each | tap their column: the two of you, what you split on first | second room, tap the friend: both faces on the teams you took |
 | **Start a game** | one button beside What's on | the same | three doors, at the foot of the first room |
 | **An old week, and what we played in it** | Last week's games, then the arrows | a chip a week | second room, the arrows |
@@ -73,7 +73,7 @@ Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a na
 |---|---|
 | A friend | "You and Riley, game by game." |
 | A week | "Everybody's picks that week, and what else we played." |
-| The season | "Who's ahead, and what each of us gets right." |
+| The season | "Who's ahead, and how often each of us is right." |
 | Your picks | "Tap who wins." |
 | Start a game | "Tonight, this week or all season." |
 | Ask a friend | "They type four letters and they're in." |
@@ -122,7 +122,7 @@ Everything we play besides picks is **one line in one list**, under one of three
 | **This week:** picks; a confidence pool; a one-week draft | picks are the plate on top; the rest a line | the week's page, under What else we played |
 | **All season:** fantasy football, a guillotine league, best ball, head-to-head picks | a line each: who you're against and how it stands | stays till the season does, then says who won it |
 
-**Picks aren't started.** A week's Pick'em is there every week for whoever follows the league: the plate opens it, and a tap on a Schedule card is the same pick. In Start a game, Pick'em is the first line of This week, says "Always on", and opens it.
+**Picks aren't started.** A week's Pick'em is there every week for whoever follows the league: the plate opens it from the day the league's own week turns, and a tap on a Schedule card is the same pick. On a Tuesday, with the week over and the next one not begun, nothing's asked for. In Start a game, Pick'em is the first line of This week, says "Always on", and opens it.
 **What people can't play yet:** a pool where a wrong pick knocks you out isn't built for a sport (`sp-survivor` is "coming" in `start-gallery/sports.json`). The guillotine league stands for that kind here: it can be played.
 
 ## 7. The people
@@ -130,13 +130,13 @@ Everything we play besides picks is **one line in one list**, under one of three
 | Who, when | What they see first | Taps |
 |---|---|---|
 | **The owner, 12:43 AM Thursday** | 16 winners to pick, the first game at 8:15 PM tonight · Riley 9 of 15, You 5 of 9 | 0 to the number, 1 to the games |
-| **The one who forgets, Sunday 11:40** | "6 winners left to pick. The first game starts at 1 PM today" and the button | 1 |
+| **The one who forgets, Sunday 11:40** | "6 winners left to pick. The next game starts at 1 PM today" and the button | 1 |
 | **The regulars, Sunday** | that; this week, last week and the season in one table, and who hasn't finished picking; how the fantasy matchup stands | 0 |
 | **The regulars, Tuesday** | "Nothing to do. Week 16 starts Thursday at 8:15 PM." and the week's table | 0 |
 | **The data lover** | the table; then every number's games. All season: right picks added up, who won each week, favorites, underdogs, your own team | 1 |
 | **The one who drives by** | tonight's card: I'm in. A pick is a tap on Schedule as ever, and it counts | 1 |
 | **Somebody who only watches** | the same page; no plate, and not in the table | 0 |
-| **Scores hidden** | the week's column hatched, one button to show it | 1 |
+| **Scores hidden** | "All 16 picked"; the week's column hatched, one button to show it | 1 |
 | **A couch of one** | "Nobody's picked yet" · Ask a friend | |
 | **A couch of twelve** | the best four and you; All 12 of you | 1 |
 | **Out of season** | last season's table; "The season starts September 9"; the list empty; Start a game stays off | |
@@ -145,7 +145,7 @@ Everything we play besides picks is **one line in one list**, under one of three
 ### The big days
 
 An event is big because it's big on the page: the two teams' colours at full width, the hour, who's in. Its name is plain words. No badge, picture, slogan or countdown.
-- **Super Bowl:** the card stands over everything, at the matchup's own size; "Five of you are in".
+- **Super Bowl:** the card stands over everything, at the matchup's own size; five faces, "Five of you".
 - **Thanksgiving:** its name once, its three games in one panel. The one between two of your teams stands taller, with Sam's face by the Eagles and Mo's by the Cowboys: that's all a rivalry needs.
 - **A World Series:** tonight's game, and under it the seven squares of the series, whose each one was, how it stands in words, and who said which team.
 
@@ -286,7 +286,7 @@ Everything somebody can do on the tab today keeps a place:
 
 - **Job:** a glance on a phone at night, or held out to somebody else. Success is a sentence.
 - **The one bold thing:** the picks themselves. A team's letters on its colour, full where it won, faded where it lost: down a column, you see who had the better week before you read a number. That's DESIGN.md's own rule (a loser fades), not a new colour for right and wrong.
-- **The plate** is the show's Games tab's, the same form: the week's tag, the count and the hour, one yellow button.
+- **The plate** is the show's Games tab's, the same form: the week's tag, how many and when the next one starts, one yellow button. All picked, it stays as the way back to them: "All 16 picked. Change one until its game starts", See your picks as an outline.
 - **The table:** one panel, hairlines, a line a person at 62 px, the face 36, the name 17, the count in the app's figures at 26 with what it's out of small beside it (under it, where there are three columns), an arrow at the end. The best of a week stays bright.
 - **The night's card:** the matchup's two fields meeting, the hour on the bug between. Three sizes: a line, 104 px on a card, 176 px on a big day.
 - **Room:** 32 px over each heading, 16 under. Two headings on the page.

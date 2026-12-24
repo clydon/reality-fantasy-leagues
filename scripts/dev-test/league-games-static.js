@@ -21,7 +21,7 @@ const TRY_DIR = path.join(base, "try");
 const FONTS = (how) => `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&display=${how}">`;
 const MAIN = `import { createRoot } from "react-dom/client"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { Lab } from "@/new/dev/league-games-lab/lab";
   document.documentElement.classList.add("dark");
-  createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><Lab season={globalThis.__SEASON} today={globalThis.__TODAY} pics={globalThis.__PICS} story={globalThis.__STORY} q={Object.fromEntries(new URLSearchParams(location.search))} /></QueryClientProvider>);`;
+  createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><Lab season={globalThis.__SEASON} today={globalThis.__TODAY} pics={globalThis.__PICS} story={globalThis.__STORY} q={globalThis.__TRY ? {} : Object.fromEntries(new URLSearchParams(location.search))} /></QueryClientProvider>);`;
 
 /** What's there of the pictures of what's live. */
 const PICS = ["home-top.webp", "home-rest.webp", "games-top.webp", "games-rest.webp"];
@@ -84,7 +84,8 @@ ${FONTS("block")}<link rel="stylesheet" href="lab.css"><style>:root{--font-archi
   const js = fs.readFileSync(path.join(TRY_DIR, "lab.js"), "utf8").replaceAll("/art/", "art/");
   put("lab.js", js);
   put("lab.css", css);
-  put("season.js", seasonJs());
+  // (Published, the address's own words are the host's, not ours.)
+  put("season.js", `${seasonJs()}globalThis.__TRY=true;`);
   const faces = [...new Set([...read("src/new/dev/league-games-lab/couch.ts").matchAll(/face: "([a-z-]+)"/g)].map((m) => m[1])), "penguin", "robot"];
   for (const f of new Set(faces)) put(`art/faces/animals-v1/${f}.svg`, fs.readFileSync(path.join(root, "public", "art", "faces", "animals-v1", `${f}.svg`)));
   for (const f of ["football-night-v1-wide.webp", "event-night-v1-wide.webp"]) put(`art/generated/league/${f}`, fs.readFileSync(path.join(root, "public", "art", "generated", "league", f)));

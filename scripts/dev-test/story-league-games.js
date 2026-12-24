@@ -82,7 +82,7 @@ ol { padding-left: 40px; } li + li { margin-top: 12px; }
 .row { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; padding: 8px 20px 12px; scrollbar-color: #2c3448 transparent; }
 @media (min-width: 1100px) { .row { width: min(1660px, 100vw - 40px); margin-left: 50%; transform: translateX(-50%); } .row:has(> :nth-child(-n+3):last-child) { justify-content: center; } }
 .shot { flex: none; width: min(390px, 86vw); margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; }
-.shot figcaption { min-height: 84px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding-bottom: 12px; }
+.shot figcaption { min-height: 70px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding-bottom: 12px; }
 .shot img { width: 100%; height: auto; display: block; border-radius: 10px; outline: 1px solid var(--line); background: var(--panel); }
 .shot .note { padding: 0; margin-top: 10px; font-size: 15px; line-height: 1.45; color: var(--muted); } .shot .note b { color: var(--ink); }
 .name { font: 800 13px/1 var(--face); letter-spacing: .02em; color: var(--muted); } .say { font: 700 19px/1.25 var(--face); text-wrap: balance; }
