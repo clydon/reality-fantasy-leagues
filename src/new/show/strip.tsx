@@ -89,7 +89,7 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
   if (n != null && (!up || (up.live ? up.number === n : up.number > n))) {
     // The episode's own moves lead (they're the ones before you start watching); anything else due (a replacement owed) after them.
     const due = [...open].sort((a, b) => Number(!!b.late) - Number(!!a.late));
-    const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
+    const replace = due.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
     const groups = nightGroups(show, n, new Set(due.filter((m) => m.kind !== "pickup").map((m) => m.leagueId)), replace);
     groups.push(...askGroups(show, n, due).map((g) => ({ ...g, go: (push: (href: string) => void) => openAsk(show, g.leagueId, push) })));
     if (!groups.length && !due.length) return null;

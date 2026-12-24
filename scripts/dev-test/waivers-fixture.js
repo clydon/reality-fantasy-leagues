@@ -1,8 +1,8 @@
 // Dev-only test bank: a league in a mid-season waiver week (docs/PLAN-midseason-waivers.md,
 // docs/PLAN-waivers-v2.md), at any point in it -- for checking the waiver routes (check-waivers.js) and
-// the Waivers page (check-waivers-ui.js).
+// the Waivers page.
 //
-//   node scripts/dev-test/waivers-fixture.js up [--phase=open|claimed|processed|idle] [--airs-in=HOURS] [--scenarios] [--ui=new]
+//   node scripts/dev-test/waivers-fixture.js up [--phase=open|claimed|processed|idle] [--airs-in=HOURS] [--scenarios]
 //   node scripts/dev-test/waivers-fixture.js dress    (up already: the cast's photos and some points, for a picture)
 //   node scripts/dev-test/waivers-fixture.js down
 //
@@ -30,8 +30,7 @@
 //   zt_wcomm    Kim, the commissioner, seen through episode 3
 //   zt_wplayer  Sam, seen through episode 3 (owed the pickup)
 //   zt_wlate    Josie, seen through episode 2 only: hasn't revealed, so waivers are gated for them
-// --ui=new opens them on the new design (the design round's step 8 shoots /show/<season>/waivers; story-waivers.js), and
-// follows the season for each of them at their mark, as the new design's show pages expect.
+// All three are on one couch, "ZT Waivers", and follow the season, each at their mark: /show/<season>/waivers.
 // Andrew and Dee are computer players (they claim when the week processes).
 //   --phase=open       waivers open, no claims yet (default)
 //   --phase=claimed    Sam's canvas claims are in (pickup Rob then Maggie; drop Kilby for Maggie then
@@ -155,6 +154,7 @@ const CLAIMS = {
 
 async function down(pool) {
   await pool.query(`DELETE FROM leagues WHERE slug LIKE 'zt-wv-%'`); // memberships and claims cascade
+  await pool.query(`DELETE FROM couches WHERE name = 'ZT Waivers'`);
   await pool.query(`DELETE FROM show_seasons WHERE season_number=$1 AND name=$2`, [SEASON, SEASON_NAME]);
   await pool.query(`DELETE FROM "user" WHERE username = ANY($1)`, [SEATS.map((s) => s[1]).filter(Boolean)]);
 }
@@ -192,9 +192,12 @@ async function up(pool, args = []) {
       `INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1,$2,'credential',$2,$3,now(),now())`,
       [id(), userId, await hashPassword(PASSWORD)]
     );
-    // A classic-design fixture: its people open on classic, which since 0155 (everyone on the new design) has to be chosen.
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, $2)`, [userId, args.includes("--ui=new") ? "new" : "classic"]);
   }
+
+  // One couch for the three of them, as every game has one.
+  const couch = (await pool.query(`INSERT INTO couches (name, created_by) VALUES ('ZT Waivers', $1) RETURNING id`, [userIds.zt_wcomm])).rows[0].id;
+  for (const [username, userId] of Object.entries(userIds))
+    await pool.query(`INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, $3)`, [couch, userId, username === "zt_wcomm" ? "owner" : "member"]);
 
   const made = [];
   const scenarios = args.includes("--scenarios");
@@ -202,8 +205,8 @@ async function up(pool, args = []) {
     const scenario = !LEAGUES.some((l) => l[0] === slug);
     const state = buildState(type, opts);
     const { rows } = await pool.query(
-      `INSERT INTO leagues (name, slug, join_code, state, created_by) VALUES ($1,$2,$3,'{}'::jsonb,$4) RETURNING id`,
-      [name, slug, ("WV" + slug.slice(6, 10)).toUpperCase().padEnd(6, "Z"), userIds.zt_wcomm]
+      `INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ($1,$2,$3,'{}'::jsonb,$4,$5) RETURNING id`,
+      [name, slug, ("WV" + slug.slice(6, 10)).toUpperCase().padEnd(6, "Z"), userIds.zt_wcomm, couch]
     );
     const leagueId = rows[0].id;
     for (const [seat, username, seen] of SEATS) {
@@ -242,13 +245,10 @@ async function up(pool, args = []) {
     const p = S.WaiverLogic.periods(state).slice(-1)[0];
     made.push({ slug, leagueId, phase: p ? p.phase : "none" });
   }
-  if (args.includes("--ui=new")) {
-    const { rows: ss } = await pool.query(`SELECT id FROM show_seasons WHERE season_number=$1 AND name=$2`, [SEASON, SEASON_NAME]);
-    for (const [, username, seen] of SEATS)
-      if (username)
-        await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [userIds[username], ss[0].id, seen]);
-    console.log(`[zt] new design: /show/${ss[0].id}/waivers`);
-  }
+  const { rows: ss } = await pool.query(`SELECT id FROM show_seasons WHERE season_number=$1 AND name=$2`, [SEASON, SEASON_NAME]);
+  for (const [, username, seen] of SEATS)
+    if (username) await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, [userIds[username], ss[0].id, seen]);
+  console.log(`[zt] /show/${ss[0].id}/waivers`);
   made.forEach((m) => console.log(`[zt] ${m.slug} ${m.leagueId}: waiver week ${m.phase}`));
   console.log(`[zt] up: --phase=${phase}, episode 4 ${phase === "idle" ? "aired" : "airs"} ${ep4.date} ${ep4.time} ${TZ}`);
   console.log(`[zt] sign in as zt_wcomm (commissioner), zt_wplayer or zt_wlate (not revealed), password ${PASSWORD}`);

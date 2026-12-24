@@ -300,9 +300,3 @@ export async function leaveGames(user: SessionUser, seasonId: string, couchId: s
   for (const g of mine) await takeOut(g.leagueId, user.id, { actor: user.id, batch, text: leagueId ? `${out.name} left ${g.name}` : `${out.name} left the games` });
   return { ...out, batch };
 }
-
-/** Classic's leave (POST /api/leagues/[id]/leave): the same guard, so a league is never left without a Commissioner. */
-export async function leaveProblem(leagueId: string, userId: string): Promise<string | null> {
-  const { rows } = await pool.query("SELECT user_id, role FROM league_memberships WHERE league_id = $1", [leagueId]);
-  return lastCommissionerProblem(rows.map((r) => ({ userId: r.user_id, role: r.role })), userId, "member");
-}

@@ -23,7 +23,7 @@
 //   on its sheet, and Make them your team on a second team's sheet (leagueFollowBrowser).
 //   A league's page (docs/PLAN-sports-couch.md B1): league-now's week dates and the couch's table read (leaguePageChecks); on screen
 //   the league card opening the page, This week's table with your team's row and your games after it, the Scores tab, the bar's
-//   Follow, and a league followed alone getting its page (leagueFollowBrowser). story-league-page.js shoots its situations.
+//   Follow, and a league followed alone getting its page (leagueFollowBrowser).
 //   Its Scores tab (B1 session 2): league-now's weeks and game days, the week read of one league alone and a longer week
 //   (leaguePageChecks); on screen the switcher on this week, the game on now as a full-width scorebug with its score, the week
 //   before (its final), and This week back. Its Games tab (B1 session 3): the couch's starts, your team's season (handing off to Start

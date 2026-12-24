@@ -40,7 +40,7 @@ yarn-error.log*
 # vercel
 .vercel
 
-# the embedding model's files, fetched at build (db/fetch-embedding-model.js)
+# the writer spike's language model (scripts/dev-test/writer-spike/embed.js fetches it)
 /.models/
 
 # typescript

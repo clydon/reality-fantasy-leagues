@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { CalendarPlus, Check, ChevronRight, Tv, UserPlus } from "lucide-react";
+import { CalendarPlus, Check, Tv, UserPlus } from "lucide-react";
 import { airTime, calm, dayDiff, dayOf } from "../clock";
 import { plansApi, useHome, usePlanOptions, useSetPlans, type PlanEpisode, type PlanHow, type PlanOptions, type WatchPlan } from "../data";
 import { NavLink } from "../nav";
@@ -24,8 +24,8 @@ import { openCouchSheet } from "./couch-sheets";
 //         couch to invite (those who watch it, by default), Send invites (one push to each).
 //   plan  One planned night: when, who's in, I'm in / Can't make it, for whoever planned it Call it off (Undo), and Open the
 //         watch along: together, one clock for everyone in it (step 13 part 3, watch-along.tsx useOpenTogether).
-// Also the plate a show's Tonight and a couch show's sheet carry for each plan (PlanPlates), and the row that plans one
-// (PlanInvite). The plans come with the home read (watch-plans.ts); a write puts the answer's list back in it.
+// Also the plate a show's Tonight and a couch show's sheet carry for each plan (PlanPlates). The plans come
+// with the home read (watch-plans.ts); a write puts the answer's list back in it.
 
 export type PlanTarget = { kind: "new"; seasonId: string; couchId: string; episode?: number } | { kind: "plan"; planId: string };
 
@@ -157,28 +157,6 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
         );
       })}
     </div>
-  );
-}
-
-/** Plan a watch along (the mock's w-inv): a quiet row, never yellow. */
-export function PlanInvite({
-  onClick,
-  title = "Plan a watch along",
-  line = "Invite the couch for the live airing, or start at the same time",
-}: {
-  onClick: () => void;
-  title?: string;
-  line?: string;
-}) {
-  return (
-    <button type="button" data-plan-invite onClick={onClick} className="nd-press flex min-h-[64px] w-full items-center gap-3 rounded-[4px] bg-card p-3.5 text-left outline-1 -outline-offset-1 outline-border">
-      <UserPlus className="size-6 flex-none text-good" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <b className="block text-body">{title}</b>
-        <small className="block text-detail leading-snug text-muted-foreground">{line}</small>
-      </span>
-      <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-    </button>
   );
 }
 

@@ -17,7 +17,6 @@ import {
   COUNTDOWN_MS,
   guessCopyMs,
   LATE_MS,
-  leftLine,
   lagAt,
   liveClock,
   moveClock,
@@ -107,7 +106,6 @@ import { Face } from "./parts";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
-import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
@@ -185,75 +183,6 @@ const POLL_MS = 5000;
 /** Your clock said to the couch again, when it didn't get through. */
 const AGAIN_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
-
-// ---------- Tonight's card ----------
-
-/** Tonight's Watch along card (the mock's wacta): which episode, and who on the couch left reactions there. While your episode's
- *  on air it leads Tonight (`place="lead"`, the mock's during phase), else it sits after the extras (`"below"`). */
-export function WatchAlongCard({ seasonId, show, place }: { seasonId: string; show: ShowData; place: "lead" | "below" }) {
-  const couchId = show.couch?.id ?? null;
-  const card = useWatchCard(seasonId, couchId, !!show.header);
-  const open = useOpenWatch();
-  const c = card.data;
-  // It leads Tonight while the episode's on, and always on a season watched at your own pace (step 14: the mock's streaming wTonight).
-  const leads = c?.status === "live" || (show.ownPace && c?.status === "aired");
-  // Before a streaming drop, Tonight's drop plate says when; there's nothing to open yet.
-  if (!show.header || !c?.episode || leads !== (place === "lead") || (show.streaming && c.status === "soon")) return null;
-  const t = c.airAt ? Date.parse(c.airAt) : null;
-  const left = leftLine(
-    c.people.map((p) => p.name),
-    c.count
-  );
-  // Who else on the couch has this episode's watch along open right now (part 2; read with the card, not polled).
-  const on = (c.now ?? []).filter((w) => w.episode === c.episode).map((w) => w.name);
-  const line =
-    c.status === "soon"
-      ? "Opens at airtime · start it when the episode starts"
-      : show.solo
-        ? "Pause, rewind, react · a GIF for it after"
-        : on.length
-          ? c.status === "live"
-            ? `${namesLine(on)} ${on.length === 1 ? "is" : "are"} watching · your bingo card comes with you`
-            : `${nowLine(on)} · join in: what they say shows up as you reach it`
-          : c.status === "live" && !c.count
-            ? `Your bingo card comes with you · ${show.plays ? "your moves are locked in" : "say something for whoever watches next"}`
-            : left;
-  return (
-    <button
-      type="button"
-      data-watch-card={c.episode}
-      data-watch-status={c.status}
-      data-watch-now={on.length}
-      onClick={() => open(c.episode)}
-      className="nd-press relative isolate mx-4 mt-[26px] flex min-h-[150px] w-[calc(100%-2rem)] flex-col justify-end gap-1 overflow-hidden rounded-[4px] p-3.5 text-left text-white shadow-[0_14px_30px_rgba(0,0,0,.4)]"
-    >
-      <ShowArt seasonId={seasonId} artUrl={show.header.show.artUrl} name={show.header.show.name} className="absolute inset-0 -z-[2] size-full" />
-      <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(16,14,21,.1),rgba(16,14,21,.9))]" />
-      <span
-        className={`type-caption mb-auto flex items-center gap-1.5 self-start py-1 pl-2 pr-4 text-xs tracking-[0.06em] [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)] ${
-          c.status === "live" ? "bg-live text-live-foreground" : "bg-good text-good-foreground"
-        }`}
-      >
-        {c.status === "live" ? (
-          <>
-            <i className="size-[7px] animate-pulse rounded-full bg-current" aria-hidden />
-            On air · Episode {c.episode}
-          </>
-        ) : c.status === "soon" && t != null ? (
-          `Live · ${airTime(t)}`
-        ) : show.ownPace ? (
-          `Episode ${c.episode} · your own pace`
-        ) : (
-          `Episode ${c.episode}`
-        )}
-      </span>
-      <b className="type-caption text-[32px]">Watch along</b>
-      <small className="block text-detail opacity-90" data-watch-line>
-        {line}
-      </small>
-    </button>
-  );
-}
 
 // ---------- the layer ----------
 

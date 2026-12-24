@@ -326,7 +326,7 @@ export function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: 
   if (!play.length) return null;
   const moves = show.moves.filter(isRequired);
   const due = new Set(moves.filter((m) => m.kind !== "pickup" && m.episode === sit.n).map((m) => m.leagueId));
-  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
+  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
   // (An answer isn't in a game's lineup or pick: asked beside them, so the plate's count is the strip's.)
   const night = [...nightGroups(show, sit.n, due, replace), ...askGroups(show, sit.n, moves).map((g) => ({ ...g, go: () => open.ask(g.leagueId) }))];
   const bingo = bingoEpisode(show);

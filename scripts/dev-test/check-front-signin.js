@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
 // Dev-only: in and out by the front page, as a person does it (docs/RELEASE-4.3.md): / signed out is the front page; Sign in there, a wrong password first,
 // then Home; / goes to Home while signed in; your picture, Sign out, and it's the front page again, the phone's back included; and a sign-in that has run out
-// is Sign in on a phone that's used the app and the front page on one that hasn't. Best on the release as the live server runs it (docs/DEPLOY.md, "A release tried here"):
+// is Sign in (a phone holds one only if somebody signed in on it). Best on the release as the live server runs it (docs/DEPLOY.md, "A release tried here"):
 //
 //   BASE=http://127.0.0.1:3142 node scripts/dev-test/check-front-signin.js [--who=zt_nd_alex] [--shots=<dir>]
 //
@@ -22,7 +22,7 @@ const ok = (is, what, saw) => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const { page: p, errors, close } = await open({ width: 390, height: 844 });
   const where = () => new URL(p.url()).pathname;
-  const front = () => p.locator("[data-football]").first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
+  const front = () => p.locator("html[data-signups]").first().waitFor({ timeout: 30_000 }).then(() => true, () => false);
   const at = (re) => p.waitForURL((u) => re.test(u.pathname), { timeout: 60_000 }).then(() => true, () => false);
   await p.goto(`${BASE}/`, { waitUntil: "load" });
   ok(await front(), "/ signed out is the front page", where());
@@ -53,15 +53,14 @@ const ok = (is, what, saw) => {
   ok(!(await p.locator("[data-you-door]").count()), "the phone's back shows nothing of yours", where());
   await p.goto(`${BASE}/`, { waitUntil: "load" });
   ok(await front(), "/ is the front page again", where());
-  // A sign-in that has run out: a phone that's used the app goes on to Sign in, as it always has; one that hasn't gets the front page.
+  // A sign-in that has run out is still a phone somebody signed in on: Sign in. Without it, the front page.
   const runOut = { name: "better-auth.session_token", value: "run-out.nothing", url: BASE };
   await p.context().addCookies([runOut]);
   await p.goto(`${BASE}/`, { waitUntil: "load" });
-  ok(await at(/^\/signin$/), "a sign-in that's run out, on a phone that's used the app: Sign in", where());
+  ok(await at(/^\/signin$/), "a sign-in that's run out: Sign in", where());
   const other = await open({ width: 390, height: 844 });
-  await other.page.context().addCookies([runOut]);
   await other.page.goto(`${BASE}/`, { waitUntil: "load" });
-  ok(await other.page.locator("[data-football]").first().waitFor({ timeout: 30_000 }).then(() => true, () => false), "on any other phone: the front page", other.page.url());
+  ok(await other.page.locator("html[data-signups]").first().waitFor({ timeout: 30_000 }).then(() => true, () => false), "a phone nobody has signed in on: the front page", other.page.url());
   await other.close();
   const real = errors.filter((e) => !/40[01]|404/.test(e));
   ok(!real.length, "no errors", real.slice(0, 3));

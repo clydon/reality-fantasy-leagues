@@ -28,7 +28,7 @@
 // Screenshots of each state go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
-//   node scripts/dev-test/check-where-everyone.js <outDir> [--width=390] [--height=844] [--theme=night|studio] [--only=strip,sheet,sport,settings,tonight] [--keep]
+//   node scripts/dev-test/check-where-everyone.js <outDir> [--width=390] [--height=844] [--only=strip,sheet,sport,settings,tonight] [--keep]
 //
 // Brings new-fixture.js up, then many-sports.js, and takes both down (--keep leaves them); touches zt-nd and zt-ms rows only; refuses a non-local database. Two
 // checks on the zt_nd_ fixture must never run at once against one database (run each lane's on its own). Prints PASS/FAIL.
@@ -50,8 +50,6 @@ const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390
 const height = Number((args.find((a) => a.startsWith("--height=")) || "--height=844").slice(9));
 const keep = args.includes("--keep");
 const only = (args.find((a) => a.startsWith("--only=")) || "--only=strip,sheet,sport,settings,tonight").slice(7).split(",");
-const theme = (args.find((a) => a.startsWith("--theme=")) || "--theme=night").slice(8);
-if (!["night", "studio"].includes(theme)) throw new Error("--theme is night or studio");
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -67,7 +65,7 @@ function check(ok, what, detail = "") {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     for (const u of Object.values(fx.users)) {
-      await pool.query(`INSERT INTO user_settings (user_id, ui, theme, hub) VALUES ($1, 'new', $2, 'channels') ON CONFLICT (user_id) DO UPDATE SET ui = 'new', theme = $2, hub = 'channels'`, [u, theme]);
+      await pool.query(`INSERT INTO user_settings (user_id, hub) VALUES ($1, 'channels') ON CONFLICT (user_id) DO UPDATE SET hub = 'channels'`, [u]);
     }
     // jordan keeps their place to themselves (What your couch sees › Where I am off).
     await pool.query(`UPDATE user_settings SET share_where = false WHERE user_id = $1`, [fx.users.jordan]);
@@ -87,13 +85,9 @@ function check(ok, what, detail = "") {
           document.head.appendChild(s);
         });
       });
-      // The home read writes this device's theme cookie (appearance.ts); one load and a reload put the page on it.
-      await page.goto(`${BASE}/home`);
-      await page.locator("[data-channels]").waitFor({ timeout: 60_000 }).catch(() => {});
-      await page.reload();
       const shot = async (name, full = false) => {
         await page.waitForTimeout(450);
-        await page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${name}-${theme}-${width}.png`), fullPage: full });
+        await page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${name}-${width}.png`), fullPage: full });
       };
       const fits = async (where) => {
         const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

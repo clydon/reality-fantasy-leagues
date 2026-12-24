@@ -9,7 +9,7 @@ import { useMe } from "../session";
 import { Faces } from "../ui/bars";
 import { useEpisodeResults, useFill, useSeasonWaivers, type EpisodeRow, type GameNight, type WaiverRunView, type WaiverWeek } from "../data";
 import { midLine, useFinalLine } from "../final-words";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { NavLink, useCameFrom, useNav } from "../nav";
 import { paths, type ShowTab } from "../routes";
 import { episodesOf, isTabOf, type ShowData } from "../screens/show-space";
@@ -528,7 +528,7 @@ export function GameLine({ l, href }: { l: GameNight; href: string }) {
     <NavLink href={href} data-game-line={l.leagueId} className="nd-press grid grid-cols-[118px_1fr_auto] gap-x-2.5 gap-y-0.5 border-t border-border py-3">
       <span
         className="type-caption row-span-2 self-center text-detail tracking-[0.04em]"
-        style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameInk(l.gameName) }}
+        style={{ color: l.gameType === "predictions" ? "var(--muted-foreground)" : gameColour(l.gameName) }}
       >
         {nameOf(l)}
       </span>

@@ -39,6 +39,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { open, api } = require("./browser");
 const fixture = require("./new-fixture");
 const G = require("../../src/lib/game/game-spec/index.js");
@@ -70,9 +71,6 @@ const first = (name) => name.split(" ")[0];
     const L = fx.leagues;
     const q = `?couch=${fx.couchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      [fx.users.alex, fx.users.riley, fx.users.jordan, fx.users.sam],
-    ]);
     const state = async (key) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [L[key]])).rows[0].state;
     const claimRow = async (key, playerId) =>
       (await pool.query("SELECT pairs FROM waiver_claims WHERE league_id = $1 AND player_id = $2", [L[key], playerId])).rows[0]?.pairs ?? null;
@@ -376,11 +374,7 @@ const first = (name) => name.split(" ")[0];
     const lineupMax = (await bs("alex", "settings")).body.games.find((g) => g.leagueId === L.lineup)?.lineup?.max;
     check(lineupMax?.starters === 5 && lineupMax?.bench === 1, "drafted, the starters go up to the team (5)", JSON.stringify(lineupMax));
     check((await bs("alex", "settings", "PATCH", { leagueId: L.lineup, set: { activeSlots: 6 } })).status === 400, "more starters than the team: refused (400)");
-    const classic = (key, field, value) => as.alex.call("PATCH", `/api/leagues/${L[key]}/settings`, { field, value });
-    const tooBig = await classic("outlast", "teamSize", 11);
-    check(tooBig.status === 400 && /1 to 10/.test(tooBig.body.error), "classic's settings route: an Outlast team past 10 is refused, with why", `${tooBig.status} ${JSON.stringify(tooBig.body)}`);
-    check((await classic("lineup", "activeSlots", 9)).status === 400, "and a lineup past 8 starters");
-    check((await state("outlast")).settings.teamSize !== 11 && (await state("lineup")).settings.activeSlots === 4, "nothing written");
+    check((await state("lineup")).settings.activeSlots === 4, "nothing written");
     const more = page.locator("[data-settings=lineup]").getByRole("button", { name: "More" }).first();
     await more.click();
     await toasted(/5 score each week/);
@@ -551,7 +545,7 @@ const first = (name) => name.split(" ")[0];
     await sheetGone();
     check((await as.alex.call("PUT", `/api/seasons/${sid}/backstage/members/${fx.users.alex}${q}`, { role: "member" })).status === 409, "the API refuses the last Commissioner stepping down (409)");
     check((await as.alex.call("POST", `/api/seasons/${sid}/leave${q}`, {})).status === 409, "and leaving (409)");
-    check((await as.alex.call("POST", `/api/leagues/${L.outlast}/leave`, {})).status === 409, "and classic's leave (409)");
+    check((await Ways.leave(as.alex, L.outlast)).status === 409, "and classic's leave (409)");
     // Tier 3: Remove from this game: a tap does nothing; a hold takes sam out of Couch Cup alone; Recent changes restores.
     await page.reload();
     await who.locator('[data-person="sam"]').click();

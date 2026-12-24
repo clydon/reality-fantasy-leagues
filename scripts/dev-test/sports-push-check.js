@@ -37,6 +37,7 @@
 // tape (SPORTS_TAPE_URL, http://127.0.0.1:3139 unless set: sports-tape.js status shows its moment), e.g.
 //   node scripts/dev-test/sports-push-check.js --run=nfl-couch-own --games=season [--send]
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+const Ways = require("./game-ways");
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -99,7 +100,7 @@ const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "
     for (const k of KEYS) {
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [WORLD.games[k]?.leagueId]);
       if (!rows[0]?.join_code) continue;
-      const j = await me.call("POST", "/api/leagues/join", { code: rows[0].join_code });
+      const j = await Ways.join(me, { code: rows[0].join_code });
       console.log(`${who} joins ${k}: ${j.status}${j.status === 200 ? "" : ` ${JSON.stringify(j.body).slice(0, 120)}`}`);
     }
   }

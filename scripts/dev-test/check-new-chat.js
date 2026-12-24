@@ -62,9 +62,6 @@ function check(ok, what, detail = "") {
     const tid = fx.traitorsSeasonId;
     const L = fx.leagues;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new'), ($3, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      fx.users.alex, fx.users.sam, fx.users.riley,
-    ]);
     const as = {};
     // `x-gys-gifs: off`: no GIFs for these, whatever .env.local says (gifs.ts); the GIF steps name the stand-in instead.
     for (const who of ["alex", "sam", "riley", "jordan", "casey"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: { "x-gys-gifs": "off" } });
@@ -108,16 +105,12 @@ function check(ok, what, detail = "") {
     check((await as.alex.call("POST", `/api/seasons/${sid}/chat/read?couch=${fx.couchId}`, { at: newest })).status === 200 && (await badge("alex")).unread === 0, "reading it clears the badge");
     const reads = (await pool.query(`SELECT count(*)::int AS n FROM chat_reads WHERE user_id = $1 AND league_id = ANY($2::uuid[]) AND last_read_at >= $3`, [fx.users.alex, [L.outlast, L.lineup, L.pool], newest])).rows[0].n;
     const couchRead = (await pool.query(`SELECT last_read_at FROM couch_chat_reads WHERE user_id = $1 AND couch_id = $2 AND season_id = $3`, [fx.users.alex, fx.couchId, sid])).rows[0];
-    check(reads === 3 && couchRead && new Date(couchRead.last_read_at).toISOString() === newest, "the couch's mark and classic's in all three leagues moved");
-    const classicUnread = (await as.alex.call("GET", `/api/leagues/${L.pool}/chat/unread`)).body.unread;
-    check(classicUnread === 0, "classic's badge agrees", `${classicUnread}`);
+    check(reads === 3 && couchRead && new Date(couchRead.last_read_at).toISOString() === newest, "the couch's mark and each of its three games' moved");
 
     // ---- posting, editing, removing ----
     const p = await as.riley.call("POST", `/api/seasons/${sid}/chat?couch=${fx.couchId}`, { text: "zt check: who's watching live?" });
     const row = (await pool.query(`SELECT league_id, couch_id, season_id FROM chat_messages WHERE id = $1`, [p.body.message && p.body.message.id])).rows[0];
     check(p.status === 200 && row && row.league_id === L.outlast && !row.couch_id, "a post goes into the couch's first game", JSON.stringify(row));
-    const classic = (await as.alex.call("GET", `/api/leagues/${L.lineup}/chat`)).body;
-    check(classic.messages.some((m) => m.id === p.body.message.id), "classic's group chat shows it");
     check((await badge("alex")).unread === 1 && (await chat("alex", sid, `&v=${a.v}`)).body.unchanged === undefined, "alex: one unread, and a new version");
     const mid = p.body.message.id;
     check((await as.sam.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 403, "sam can't edit riley's message");
@@ -133,7 +126,6 @@ function check(ok, what, detail = "") {
     check((await as.alex.call("DELETE", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`)).status === 200, "alex (runs the games here) removes anyone's");
     const elsewhere = (await pool.query(`INSERT INTO chat_messages (league_id, user_id, author_name, text) VALUES ($1, $2, 'casey', 'zt other couch') RETURNING id`, [L.extra, fx.users.casey])).rows[0].id;
     check((await as.riley.call("POST", `/api/seasons/${sid}/chat/${elsewhere}/react?couch=${fx.couchId}`, { emoji: "👍" })).status === 404, "a message from another couch's chat is refused");
-    check((await as.riley.call("POST", `/api/leagues/${L.lineup}/chat/${elsewhere}/react`, { emoji: "👍" })).status === 404, "and in classic's react route (it never checked)");
 
     // ---- a show the couch only watches ----
     const t = (await chat("riley", tid)).body;

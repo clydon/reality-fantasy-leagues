@@ -37,8 +37,8 @@ import type { YourMove } from "./your-move";
 import { bestYet } from "@/lib/game/alone";
 import { isAlone, nightsHere } from "./alone-season";
 
-// The Games tab's one card a game (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md; the lab's approved frames:
-// src/new/dev/tonight-lab/a2-games.tsx): its name with your place, your total and the one gap in words, your team as faces with whole
+// The Games tab's one card a game (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md; approved on the
+// lab's frames): its name with your place, your total and the one gap in words, your team as faces with whole
 // names, your move, and the last episode one tap open in place (the standings, everyone's plays, the way into the game). It took over
 // from two cards a game: Tonight's board (lane 1's, docs/design-round/l1-views-shape.md) and the Games tab's (game-glance.md). Every state
 // is this card: a draft, an own-pace game's moment, not started, over, archived, in stages, and the couch's games for someone who

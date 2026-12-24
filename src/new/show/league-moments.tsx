@@ -1968,13 +1968,6 @@ export function outlastTeam(wg: GameView, playerId: string): OFace[] {
 }
 /** Gone home: left the show, and not as its winner. */
 export const wentHome = (c: { left: boolean; won?: boolean }) => c.left && !c.won;
-/** The most a team can still reach: its castaways still in as the last ones standing, the best of them outlasting every boot left. */
-export function outlastReach(wg: GameView, total: number, stillIn: number): number {
-  const onShow = wg.cast.filter((c) => !c.left).length;
-  let more = 0;
-  for (let j = 0; j < stillIn; j++) more += Math.max(0, onShow - 1 - j);
-  return total + more;
-}
 
 /** One castaway in a team's strip: face over first name, gone home greyed with its episode (the name always goes with the face). */
 function OutlastChip({ c, size = 40, place = null, onTap }: { c: OFace; size?: number; /** One from each: the tribe whose place they fill. */ place?: { word: string; colour?: string | null } | null; onTap: () => void }) {

@@ -8,12 +8,6 @@ import { MEMBER_IMMEDIATE_SQL } from "./guard";
 // episode N" mark. The client trims anything later out of what it displays
 // (StateLogic.SpoilerLogic) until they tap Reveal.
 
-/** Whether this account has opted out (Account settings: show results as soon as they're in). */
-export async function showsResultsImmediately(userId: string): Promise<boolean> {
-  const { rows } = await pool.query("SELECT show_results_immediately FROM user_settings WHERE user_id=$1", [userId]);
-  return !!rows[0]?.show_results_immediately;
-}
-
 /**
  * The member's mark, or null when they see everything (opted out, or not a member -- an admin
  * looking in). First load sets it to the latest episode that already has results, so switching

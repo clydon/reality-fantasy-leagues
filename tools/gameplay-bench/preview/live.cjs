@@ -89,7 +89,7 @@ async function make(o) {
       const r = await (await as(people[0]))('POST', `/api/seasons/${made.season}/draft`, { leagueId: league(made, gameId), action: 'start' });
       if (r.status !== 200) throw Error(`The draft couldn't start (${r.status}): ${JSON.stringify(r.body).slice(0, 160)}`);
       for (const pid of couch) {
-        const x = await (await as(pid))('POST', `/api/leagues/${league(made, gameId)}/draft/blind/lock`, { playerId: pid, castawayIds: want[pid] });
+        const x = await (await as(pid))('POST', `/api/seasons/${made.season}/draft`, { leagueId: league(made, gameId), action: 'lock', playerId: pid, castawayIds: want[pid] });
         if (x.status !== 200) throw Error(`${pid} couldn't lock in (${x.status})`);
       }
     });

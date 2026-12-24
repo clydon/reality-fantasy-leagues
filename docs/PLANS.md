@@ -29,7 +29,7 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in fli
    `sports-playoffs` (2.7, 2.8) is merged (1484417a, 2026-11-21).
 7. **Design rounds from the explorer's Designs needed:** answers that settle (BACKLOG 139), waivers (140), then a game in
    stages (141, after `preview` merges).
-8. **After the finale:** remove the classic app (step C, BACKLOG 45), then S3 (177) and R3 (178).
+8. ~~After the finale: remove the classic app (step C, BACKLOG 45)~~ done 2026-12-23 (branch `old-design-out`; its database half is 802); then S3 (177) and R3 (178).
 9. **A15, live calls on the episode's clock** (BACKLOG 179), then the watch-along round (built and live 2026-12-04:
    [PLAN-watch-along-split.md](PLAN-watch-along-split.md)).
 10. **The design round's step 11 and the rest of 12:** the story-show flavor (once a story show can be added and played), then
@@ -57,6 +57,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | [PLAN-create-a-game.md](PLAN-create-a-game.md) | B0 to B5b built (2026-12-07/08, not pushed); B6 next, as PLAN-e2e-games.md's E2 to E4 | The build: the sheet, the setup, the pictures, the watch along, sports, How it plays. Replaces BACKLOG 316; closes 428. Icons: 429. |
 | [PLAN-e2e-games.md](PLAN-e2e-games.md) | E0 done (2026-12-08); E1 next | Every playable idea in ENGINE-CAPABILITIES.md made in the UI, played through a taped season, looked at mid-season and at the end. |
 | [PLAN-start-a-game-redo.md](PLAN-start-a-game-redo.md) | Active | Rounds 1–5, B1–B4, E1, E2 and E3's first slice live 2026-11-19. Next: C8, the rest of E3, then E5–E10. |
+| [PLAN-games-due.md](PLAN-games-due.md) | Part 1 done on branch `games-due` (2026-12-23), not merged; parts 2 and 3 next | What do I do, when is it due, where do I go: every place that says what's due held to one truth by a check, then the walk as Joanna and the drawing |
 | [PLAN-play.md](PLAN-play.md) | Slices 3, 4 and the moods built on branch `games-page` (2026-12-23), not merged: Games, a page of its own (your games in a row, then the wall), the replays kept for everyone (migration 0498), and Start a game opening on one game already made ([first-card-shape.md](design-round/first-card-shape.md)). Slices 1 and 2 built on branch `play` (2026-12-22), merged into release 5: a picture in every game's card and its step after a reveal; every kind's line; the wall (`/desk/wall`) and its release check | The user looks at the story; then the merge into release 5 |
 | [PLAN-game-preview.md](PLAN-game-preview.md) | Live behind the desk's switch (merged 2026-11-20) | The switch, still off (BACKLOG 155; [PLAN-preview-release.md](PLAN-preview-release.md) step 17), then A or B for the drill-ins. |
 | [PLAN-describe-anything.md](PLAN-describe-anything.md) | Active (2026-12-05, the user's go); the small ask live for shows and sports (2026-12-06), our model not first yet | Any game from anyone's words, cheapest and accurate: the blind bank (D1), today's GPT baseline (D2), GPT's small ask (D3), "Did you want this, or that?" (D4), our model hardened (D5), hosted (D6), learning from GPT (D7). |
@@ -87,8 +88,8 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | What's left |
 |---|---|
 | [PLAN-start-a-game-gpt.md](PLAN-start-a-game-gpt.md) | Its "Where this plan stands" table: A15 (179), R3 (178), S3 (177), C8 (next), C9 (172), L9's IR, FAAB, trades and other sports' slots. |
-| [PLAN-new-design.md](PLAN-new-design.md) | Step C, removing the classic app (BACKLOG 45). Everything else is live. |
-| [PLAN-rulebooks-implementation.md](PLAN-rulebooks-implementation.md) | Phase 9 (retiring show_formats, league_rulesets and season_rule_changes), with step C. |
+| [PLAN-new-design.md](PLAN-new-design.md) | Step C's database half (BACKLOG 802). The classic app itself is out (2026-12-23); everything else is live. |
+| [PLAN-rulebooks-implementation.md](PLAN-rulebooks-implementation.md) | Phase 9 (retiring show_formats, league_rulesets and season_rule_changes): BACKLOG 802. |
 | [PLAN-researched-survivor.md](PLAN-researched-survivor.md) | S3: Survivor 51 off the built-in reader (BACKLOG 177). |
 | [PLAN-cast-properties.md](PLAN-cast-properties.md) | Chunk 7 (the redo plan's E3), and BACKLOG 132 and 138. |
 
@@ -137,7 +138,7 @@ Built, then replaced, or overtaken before being built. Each Status line names wh
 ## Working references
 
 Current, and worth reading for their area:
-- **Product and design:** `README.md` (architecture and history), `PRODUCT.md`, `DESIGN.md`,
+- **Product and design:** `README.md` (the map of the code), `PRODUCT.md`, `DESIGN.md`,
   [ARCHETYPES.md](ARCHETYPES.md), [APP-REVIEW-DESIGN-BRIEF.md](APP-REVIEW-DESIGN-BRIEF.md),
   [DESIGN-PROCESS.md](DESIGN-PROCESS.md), [DESIGN-ROUND-PACKET.md](DESIGN-ROUND-PACKET.md).
 - **Hosting:** [HOSTING.md](HOSTING.md) (behind for 2026-11-16 to 11-19: BACKLOG 154).

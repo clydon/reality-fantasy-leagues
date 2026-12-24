@@ -212,12 +212,12 @@ async function make(o) {
         if (r.status !== 200) throw Error(`The draft couldn't start (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
       }
       for (const pid of couch) {
-        const r = await call(pid, 'POST', `/api/leagues/${league(gameId)}/draft/blind/lock`, { playerId: pid, castawayIds: want[pid] });
+        const r = await call(pid, 'POST', `/api/seasons/${season}/draft`, { leagueId: league(gameId), action: 'lock', playerId: pid, castawayIds: want[pid] });
         if (r.status !== 200) throw Error(`${pid} couldn't lock in (${r.status}): ${JSON.stringify(r.body).slice(0, 200)}`);
       }
       await go(room(gameId), '[data-draft]');
       await shoot('room', 'Draft room', `${label}: the draft room, the couch locked in, yours to make`, { proof: () => textBoxes(/Nobody sees until|Choose \d+/), bugs: [async () => (moment.startMissing ? { kind: 'start', text: 'App bug: Tonight says “Start the draft”, but the draft room has no Start', boxes: [] } : null)] });
-      const r = await call(viewer, 'POST', `/api/leagues/${league(gameId)}/draft/blind/lock`, { playerId: viewer, castawayIds: want[viewer] });
+      const r = await call(viewer, 'POST', `/api/seasons/${season}/draft`, { leagueId: league(gameId), action: 'lock', playerId: viewer, castawayIds: want[viewer] });
       if (r.status !== 200) throw Error(`The viewer couldn't lock in (${r.status})`);
       const real = (await Live.read(ids)).states.get(league(gameId));
       checks.push({ moment: moment.id, check: 'draft', agree: JSON.stringify(teamsOf(real)) === JSON.stringify(want) && !!real.blindDraft?.revealedAt });

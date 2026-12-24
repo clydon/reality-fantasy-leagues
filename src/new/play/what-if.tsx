@@ -5,7 +5,7 @@
 // and the one yellow way in. Dev only.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, RotateCcw } from "lucide-react";
-import { m, AnimatePresence } from "@/components/motion";
+import { m, AnimatePresence } from "@/new/ui/motion";
 import type { GameView } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { FitLine } from "../ui/fit-line";

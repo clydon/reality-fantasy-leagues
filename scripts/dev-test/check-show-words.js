@@ -85,7 +85,6 @@ function worldSeries(shows) {
   let close = async () => {};
   try {
     const fx = await fixture.up(pool);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const alex = await api({ user: "zt_nd_alex", pass: PASSWORD, headers });
     const showOf = async (tvId) => (await pool.query("SELECT * FROM shows WHERE tvmaze_id = $1", [tvId])).rows[0];
 

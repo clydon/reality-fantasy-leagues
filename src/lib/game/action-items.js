@@ -1,7 +1,6 @@
-// What's waiting on a player in one league -- the app-wide action bar (action-bar.tsx, via
-// /api/me/actions) and the hourly reminder job (db/reminders.js) both read this, so it's plain
-// CommonJS for the same reason state-logic.js and air-schedule.js are: the job requires it under bare
-// node. Types in action-items.d.ts.
+// What's waiting on a player in one league: Home's moves (due-moves.ts) and the hourly reminder job (db/reminders.js) both read this, so
+// it's plain CommonJS for the same reason state-logic.js and air-schedule.js are: the job requires it under bare node. Types in
+// action-items.d.ts. Where a move is made is the screen's to say (src/new/show/moves.ts).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("./state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -17,8 +16,7 @@ const { askedToReplace, seatDone } = require("./seat-done.js");
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
 // nobody's blocked).
 //
-// Each check mirrors the UI that resolves it, so an item disappears as soon as the thing is done:
-// draft-board/blind-draft-panel, mid-season, lineup/lineup-page, pick/pick-page (side bets' guesses went with
+// Each check mirrors the screen that resolves it, so an item disappears as soon as the thing is done (side bets' guesses went with
 // BACKLOG 607). `episode` is the episode number a weekly item is for (reminders key on it).
 //
 // `opts.commissioner`: this player runs the league, so an aired episode with no results is theirs to
@@ -41,10 +39,6 @@ function actionItems(state, playerId, seenThrough, opts = {}) {
     deadline: it.deadline ?? null,
   }));
 }
-
-// Someone is waiting on these right now (the draft, the league's results, your own start), so they
-// come before any deadline.
-const NOW_KINDS = new Set(["draftStart", "draftTurn", "blindDraft", "lateJoin", "results"]);
 
 // A game's draft as the draft room runs it (draft-view.ts draftKind is this): a turn-based draft ("snake", one owner each), a
 // blind draft (shared teams, everyone picks in private), a draw or an auction; null for a game with nothing to draft.
@@ -120,21 +114,7 @@ function draftLate(state) {
 function runnerItems(state) {
   if (!draftStartDue(state)) return [];
   const late = draftLate(state);
-  return [{ kind: "draftStart", text: late ? `Move the draft before episode ${late}` : "Start the draft", href: "/draft", draft: draftKindOf(state), who: "you", deadline: null, ...(late ? { episode: late, draftLate: true } : {}) }];
-}
-
-/** When an item is due, for sorting: -Infinity for "now", Infinity for no deadline. */
-function dueAt(item) {
-  if (NOW_KINDS.has(item.kind)) return -Infinity;
-  const t = item.deadline ? Date.parse(item.deadline) : NaN;
-  return Number.isFinite(t) ? t : Infinity;
-}
-
-/** Soonest first (Up next's order); ties keep their order, which within a league is actionItems'. */
-function byDue(a, b) {
-  const x = dueAt(a);
-  const y = dueAt(b);
-  return x < y ? -1 : x > y ? 1 : 0;
+  return [{ kind: "draftStart", text: late ? `Move the draft before episode ${late}` : "Start the draft", draft: draftKindOf(state), who: "you", deadline: null, ...(late ? { episode: late, draftLate: true } : {}) }];
 }
 
 // How long after an episode ends our bot has to bring its results before they're the commissioner's: its usual quick run at the
@@ -195,20 +175,8 @@ function resultsDueEpisode(state, now) {
   );
 }
 
-// Where a commissioner fills in an episode's results. Research asks about the league's season, so it
-// needs one; without a show and season the episode's own page is where they're entered by hand.
-function resultsHref(state, ep) {
-  const { showId, wikiSeason } = state.settings || {};
-  return showId && wikiSeason != null ? `/episodes/${ep.number}/research` : `/episodes/${ep.number}`;
-}
-
-// Where Waivers live, for every league type (Active Roster once kept them under Research).
-function waiversHref() {
-  return "/waivers";
-}
-
 function resultsItem(state, ep) {
-  return { kind: "results", text: `Fill in episode ${ep.number}'s results`, href: resultsHref(state, ep), episode: ep.number };
+  return { kind: "results", text: `Fill in episode ${ep.number}'s results`, episode: ep.number };
 }
 
 // The top scorer's twist (lane 7 part 19): nobody but its chooser can make it, and nothing said it was waiting. Due while the episode's
@@ -225,7 +193,7 @@ function twistItems(state, playerId, seenThrough, opts) {
   const who = T.chooserAt(state, n);
   if ((mine && mine.playerId === playerId) || who.playerId !== playerId) return [];
   const closes = T.closesAt(state, n);
-  return [{ kind: "twist", text: `Choose episode ${n}'s twist`, href: "", episode: n, detail: twistWhy(cfg, n - 1, null, who.tied), deadline: closes === null ? null : new Date(closes).toISOString() }];
+  return [{ kind: "twist", text: `Choose episode ${n}'s twist`, episode: n, detail: twistWhy(cfg, n - 1, null, who.tied), deadline: closes === null ? null : new Date(closes).toISOString() }];
 }
 
 // A player's own to-dos.
@@ -236,7 +204,7 @@ function playerItems(state, playerId, seenThrough, now) {
   // (viewFor), and only for the choices that week has: a lineup and a pick. Without their mark
   // (`seenThrough`, from the membership -- the reminder job has none) there's nothing to say.
   const G = StateLogic.GhostLogic;
-  if (G.needsStart(state, playerId)) return [{ kind: "lateJoin", text: "Choose where to start", href: "/late-join" }];
+  if (G.needsStart(state, playerId)) return [{ kind: "lateJoin", text: "Choose where to start" }];
   // A sport's season lineup is due by the live state, wherever this seat is (rule 2: it locks at the real starts for everyone), by the
   // reminder's own rule (lineup-due.js): never "All set" while the open week needs them.
   const sport = LineupDue.sportLineup(state) ? sportLineupItems(state, playerId, seenThrough, now) : null;
@@ -268,7 +236,6 @@ function sportLineupItems(state, playerId, seenThrough, now) {
     {
       kind: "lineup",
       text: `${empty ? "Set" : "Fix"} your episode ${episode} lineup (${why})`,
-      href: "/lineup",
       episode,
       deadline: lock === null ? null : new Date(lock).toISOString(),
       needs,
@@ -293,7 +260,6 @@ function waiverItems(state, playerId, seenThrough) {
   const text = W.fillsSpots(state, p)
     ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`}`
     : names.length > 1 ? `Replace ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : `Replace ${names[0] ?? "your castaway"}`;
-  const base = waiversHref(state);
   if (p.phase === "open") {
     if (p.claimsIn.includes(playerId)) return [];
     const shared = state.settings.ownershipMode === "shared";
@@ -301,7 +267,7 @@ function waiverItems(state, playerId, seenThrough) {
       {
         kind: "pickup",
         text,
-        href: `${base}/claim?drop=${encodeURIComponent(owed.lossIds[0])}`,
+        drop: owed.lossIds[0],
         by: p.hold ? p.closesAt : p.processAt,
         deadline: p.hold ? p.closesAt : p.processAt,
         detail: shared ? "pick who you want" : "first choice, then backups",
@@ -310,7 +276,7 @@ function waiverItems(state, playerId, seenThrough) {
     ];
   }
   if (!W.freeAgencyOn(state)) return [];
-  return [{ kind: "pickup", text, href: `${base}/free-agency?drop=${encodeURIComponent(owed.lossIds[0])}`, by: p.closesAt, deadline: p.closesAt, detail: "free agency · first come", episode: p.episode }];
+  return [{ kind: "pickup", text, drop: owed.lossIds[0], by: p.closesAt, deadline: p.closesAt, detail: "free agency · first come", episode: p.episode }];
 }
 
 // The checks themselves, on whichever copy of the league the player is playing in. A seat that can't score any more owes no lineup and
@@ -325,7 +291,7 @@ function liveItems(state, playerId, seenThrough) {
     if (StateLogic.BlindDraftLogic.on(state)) {
       const B = StateLogic.BlindDraftLogic;
       if (!B.isRevealed(state) && B.eligiblePlayers(state).some((p) => p.id === playerId) && !B.hasLocked(state, playerId)) {
-        items.push({ kind: "blindDraft", text: "Lock in your draft picks", href: "/draft" });
+        items.push({ kind: "blindDraft", text: "Lock in your draft picks" });
       }
     } else if (StateLogic.AuctionLogic.on(state)) {
       // An auction's sealed bids (lane 7 part 15: nothing said they were due, and no screen took them), a blind draft's kind of move in
@@ -336,12 +302,12 @@ function liveItems(state, playerId, seenThrough) {
         const first = StateLogic.startEpisode(state);
         const ep = first === null ? null : (state.episodes || []).find((e) => e.number === first);
         const fill = StateLogic.PriceLogic.config(state).fallback !== "short";
-        items.push({ kind: "blindDraft", draft: "auction", text: "Place your bids", remind: `Place your bids, or ${fill ? "be given whoever's left" : "start with no team"}`, href: "/draft", ...(ep ? { episode: first, deadline: ep.airsAt || null } : {}), budget: { total: StateLogic.PriceLogic.config(state).total, each: StateLogic.rosterSize(state) } });
+        items.push({ kind: "blindDraft", draft: "auction", text: "Place your bids", remind: `Place your bids, or ${fill ? "be given whoever's left" : "start with no team"}`, ...(ep ? { episode: first, deadline: ep.airsAt || null } : {}), budget: { total: StateLogic.PriceLogic.config(state).total, each: StateLogic.rosterSize(state) } });
       }
     } else {
       const turn = StateLogic.currentDraftTurn(state);
       if (turn && !turn.isComplete && turn.playerId === playerId) {
-        items.push({ kind: "draftTurn", text: "It's your turn to draft", href: "/draft" });
+        items.push({ kind: "draftTurn", text: "It's your turn to draft" });
       }
     }
   }
@@ -362,7 +328,6 @@ function liveItems(state, playerId, seenThrough) {
         items.push({
           kind: "lineup",
           text: `Set your episode ${ep.number} lineup (${open} empty slot${open === 1 ? "" : "s"})`,
-          href: "/lineup",
           episode: ep.number,
           // Lineups lock when the episode starts airing.
           deadline: ep.airsAt || null,
@@ -370,7 +335,7 @@ function liveItems(state, playerId, seenThrough) {
       } else if (fielded.length && StateLogic.ActiveRosterLogic.captainNeeded(state, ep.id, playerId)) {
         // Everyone's in but nobody counts double (lane 7 part 17): none picked yet, or the one they had went home or was benched. It read
         // "All set" while their points were the ones being lost. The lineup sheet has the captain's row, so it opens as a lineup does.
-        items.push({ kind: "lineup", captain: true, text: "Pick a captain", href: "/lineup", episode: ep.number, deadline: ep.airsAt || null });
+        items.push({ kind: "lineup", captain: true, text: "Pick a captain", episode: ep.number, deadline: ep.airsAt || null });
       }
     }
   }
@@ -386,7 +351,7 @@ function liveItems(state, playerId, seenThrough) {
       StateLogic.pickEmEligibility(state, ep.id, playerId).available.length > 0
     ) {
       // The move in the words of what the game asks (l4-shape.md A1: "Pick who stays", "Pick 2"), which every view reads.
-      items.push({ kind: "pick", text: pickAskOf(StateLogic.gameOf(state)), href: "/pick", episode: ep.number, deadline: ep.airsAt || null });
+      items.push({ kind: "pick", text: pickAskOf(StateLogic.gameOf(state)), episode: ep.number, deadline: ep.airsAt || null });
     }
   }
 
@@ -397,11 +362,11 @@ function liveItems(state, playerId, seenThrough) {
     const from = StateLogic.SquaresLogic.openFrom(state);
     const ep = from === null ? null : state.episodes.find((e) => e.number === from);
     if (p && p.take === "pick" && ep && !StateLogic.SquaresLogic.mine(state, playerId).length && [null, "Take at least one square"].includes(StateLogic.SquaresLogic.takeProblem(state, playerId, []))) {
-      items.push({ kind: "squares", text: "Take your squares", href: "", episode: ep.number, deadline: ep.airsAt || null });
+      items.push({ kind: "squares", text: "Take your squares", episode: ep.number, deadline: ep.airsAt || null });
     }
   }
 
   return items;
 }
 
-module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, playsOn, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };
+module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, playsOn, resultsDueEpisode, resultsDueBy, resultsDueAt };

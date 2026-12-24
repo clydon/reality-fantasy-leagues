@@ -43,7 +43,7 @@ const check = (ok, label, detail) => { if (!ok) bad++; console.log(`${ok ? "ok  
       const r = await me.call("POST", `/api/seasons/${season}/start?couch=${fx.couchId}`, g.body);
       if (r.status !== 200) throw new Error(`${g.id}: ${JSON.stringify(r.body)}`);
       made.push(r.body.leagueId);
-      await draftAs(me, r.body.leagueId, async () => (await pool.query("SELECT l.state, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.id = $1 AND m.user_id = $2", [r.body.leagueId, fx.users.alex])).rows[0]);
+      await draftAs(me, r.body.leagueId, async () => (await pool.query("SELECT l.state, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.id = $1 AND m.user_id = $2", [r.body.leagueId, fx.users.alex])).rows[0], season);
     }
     b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width: Number(flag("width")) || 390, height: 844 });
     const p = b.page;

@@ -47,7 +47,7 @@ let SEEN = { alex: 5, riley: 5, jordan: 5, sam: 3 };
 let FINALISTS = false;
 const id = () => Array.from(crypto.randomBytes(24), (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 
-// The cast: Survivor 51's real castaways and the mock's photos of them (public/mock/showcase), never app users.
+// The cast: Survivor 51's real castaways and the front page's photos of them (public/landing), never app users.
 // The first one listed goes home first; placement counts up from the first out, the winner last.
 const FACES = [
   "aaliyah-puglia", "alexis-levine", "ana-sani", "brady-booker", "carter-krull", "cristian-chavez", "danny-kilby", "devin-way",
@@ -104,7 +104,7 @@ const billed = () => {
   for (let i = 0; out.length < REAL.cast.length; i++) for (const t of by) if (t[i]) out.push(t[i]);
   return out;
 };
-const castOf = () => REAL ? billed().map((c) => ({ name: c.name, photo: c.photo, tribe: REAL.tribes.find((t) => t.key === c.tribe)?.name ?? null })) : [...FACES.map((slug) => ({ name: nameOf(slug), photo: `/mock/showcase/img/survivor-51/${slug}.jpg` })), ...MORE.slice(0, Math.max(0, EPISODES + 1 - FACES.length)).map((name) => ({ name, photo: null }))];
+const castOf = () => REAL ? billed().map((c) => ({ name: c.name, photo: c.photo, tribe: REAL.tribes.find((t) => t.key === c.tribe)?.name ?? null })) : [...FACES.map((slug) => ({ name: nameOf(slug), photo: `/landing/survivor-51/${slug}.jpg` })), ...MORE.slice(0, Math.max(0, EPISODES + 1 - FACES.length)).map((name) => ({ name, photo: null }))];
 const dataOf = () => {
   if (REAL) {
     const n = REAL.cast.length;

@@ -53,7 +53,6 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     const couch = fx.couchId;
     const sid = fx.seasonId;
     await pool.query("UPDATE show_seasons SET results_by = 'admin' WHERE id = $1", [sid]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const as = {};
     for (const who of [...WHO, "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
     const { seen, whoIs, decide, airs, stateOf, seatsOf, setGame, gameIn } = K.kit({ pool, fx, as, specsOn });

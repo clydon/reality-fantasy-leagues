@@ -6,7 +6,7 @@
 // in a game of theirs. Steps share one sheet, and Back keeps the choice.
 import { useState, type ReactNode } from "react";
 import { ArrowRight, ChartColumn, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
-import { m, useReducedMotion } from "@/components/motion";
+import { m, useReducedMotion } from "@/new/ui/motion";
 import { stagesOf } from "@/lib/game/score-stages";
 import { backstage, flagResult, refusal, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
 import { useNav } from "../../nav";

@@ -146,8 +146,8 @@ Checks, both local: `node scripts/dev-test/check-backup-restore.js` (a made-up g
   Paused, every deployment answers 503 until the team upgrades or support lifts it: it doesn't resume by itself, and the free Pro
   trial (14 days, 16 CPU hours, one per account) is no longer offered. Cause, fixes and the hosts compared: Changelog, 2026-12-17.
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
-  looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
-  model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.
+  looked into; a likely suspect is every retained deployment keeping its function bundles (with, until 2026-12-23, the
+  embedding model under `.models/`). Check Vercel › Usage and deployment retention.
 - **The Neon password hasn't been rotated** since it was pasted into a chat on 2026-10-18 (a precaution, not a
   known leak; the user deferred it on 2026-10-24). Steps under "Rotating the database password".
 
@@ -626,11 +626,8 @@ the same unofficial host):
   summary call a game, once: Last 4 weeks of the NFL is ~64 calls the first time anyone opens it, Last 30 days of the NBA ~210
   (four runs of 60, the phone asking again meanwhile). Nothing polled.
 
-**Rivalries (docs/PLAN-sports-couch.md C1, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. One read of ours, `GET
-/api/sports/rivalry?couch=&league=` (the couch's rivalry games in the league from ten days back to two weeks on and their picks: two
-small queries, a few rows; never edge-kept, it's the couch's), once when This week opens and after a pick. A pick (`POST`) is one
-answer written, and the first tap on a meeting also starts its game on the team's season (Play the next game's path: the team's
-schedule, cached as it is). A fan's first call sends the other fan one push (the invite kind). No migration.
+**Rivalries (docs/PLAN-sports-couch.md C1)** ask nothing any more: the card and its read (`/api/sports/rivalry`) went on 2026-12-23, unseen
+since the league page's redesign.
 
 **A fan's call and I'm watching (docs/PLAN-sports-couch.md C2, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. `GET
 /api/sports/calls?couch=&league=&teams=` (the couch's call and rivalry games this season and their winner picks: two small queries; the
@@ -1223,6 +1220,18 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
+  - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
+    (`/was/…`); an /api address with no route answers in words with no database at all.
+  - **Less to send:** 137 KB fewer of scripts (zipped) on every signed-in page; the package is 41.7 MB (the live one 97.6, the clean-up's part included).
+  - **Look the day it's released:** every kept card is made again once; `/was/` in the log says who still comes by an old address.
+- **2026-12-23 (branch `clean-up`, cut from release 5 at 2d4bc28a2, not released; no migration): code nobody uses taken out** ([DEAD-CODE.md](DEAD-CODE.md)). It goes live after release 5, never with it.
+  - **The language model is gone from the server.** After every stored episode it turned the research into vectors for one button of the old design (7 s of the one
+    core the first time, 2 to 3 s after, for nobody). Nothing fetches it at build, nothing traces it into a route, and `episode_text_chunks` gets no new rows (the old ones stay).
+  - **A release is 44.8 MB zipped and 161 MB unpacked** (release 5 as it was built the same way: 97.8 MB and 264 MB): the model 35 MB, its runtime 44, its library 19, and the old `/mock` 4.
+  - Eleven API routes, a push nobody could send (Remind everyone) and `/mock` answer 404 now. No clock, job, table or service is new; nothing polls more.
+  - **Look the day it's released:** every kept card of a game still being played is made again once (the packages and the engine's files are part of what they're kept by):
+    `[cards] warmed after the start` says how many. After the next episode is stored, its research is there and the log says nothing of `embedded`.
 - **2026-12-23 10:16 PM ET, released on the user's standing word (bfc236a7b, gys-bfc236a7b-x64, no migration): release 5.5, what's due said truly, a quicker Home, and one flick, one poster.** Answered 2 s after it started, 50 s after the upload began; no error; 105 MB, 411 MB of memory a minute later. 4,509 tests pass, 2 skipped, none failing; walked first as a built release on a copy of the couch.
   - **Home, on a copy of live's data at 16 ms a trip:** its own read 830 ms to 245 (18 trips one after another, now 2 to 4), its whole call with the couch's part 700 to 435; a show's games 550 to 430. Every answer the same but where noted in PLAN-speed.md. On live it was 2.4 s with nothing to make; the first visits after this say what it is now.
   - **What's due** is held to one truth by `due-check.js` (48 kinds of game, three paces, eight moments, four seats; about 25 minutes a pace, 450 MB, no server): a false "All set", a gap told to somebody behind that gave away who'd gone home, lock times already gone. Run it before a release that touches any of the places it lists (PLAN-games-due.md).

@@ -2,7 +2,7 @@
 
 The user, 2026-12-21: "The most important thing is ease of viewing data and corrections (add, remove, modify, maybe even an ask for a second
 opinion to change something)." The design is settled: the Episodes round's combined one ([design-round/episodes-round2.md](design-round/episodes-round2.md),
-section 8; the lab `src/new/dev/episodes-lab`, `?d=remix`; its frames in C:\Users\conor\rfl-nba\.ui-atlas\episodes2\shots). This plan builds it
+section 8; the lab `src/new/dev/episodes-lab`, `?d=remix`, in git until 2026-12-23; its frames in C:\Users\conor\rfl-nba\.ui-atlas\episodes2\shots). This plan builds it
 as a show's Episodes tab on branch `tonight-motion` (C:\Users\conor\rfl-reddit), part by part. It ships in the release after release 2 (the main session, 2026-12-22);
 nothing here is released by these sessions.
 

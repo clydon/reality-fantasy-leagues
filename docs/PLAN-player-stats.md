@@ -144,7 +144,7 @@ by" aligned to the same part.
 
 **Phase 5. The checks.** A matrix check, no screen hand-made: every library rulebook against every base game the bench knows
 ([GAMEPLAY-COVERAGE.md](GAMEPLAY-COVERAGE.md)), what the switch shows for each move (a table, a track record, or none), its lead
-stat and its words, so a new show or game shape can't fall through. The mock walk's paths (`scripts/dev-test/walks/stats-pick.js`) become walkthrough.js scenarios on the app;
+stat and its words, so a new show or game shape can't fall through. The mock walk's paths (`scripts/dev-test/walks/stats-pick.js`, in git until 2026-12-23) become walkthrough.js scenarios on the app;
 round 15's stats-* scenarios turn as expected; [UI-REVIEW-MAP.md](UI-REVIEW-MAP.md) gets the table and the pick's switch; every
 screen at 390 with real data, 30 episodes, a long name.
 

@@ -65,11 +65,6 @@ export function nextWeek(g: GameView): { episode: number; airsAt: string | null;
   return { episode: p.episode, airsAt: g.lineup?.episode === p.episode ? g.lineup.airsAt : null, done: new Map(p.people.filter((x) => !out.has(x.playerId)).map((x) => [x.playerId, x.done])) };
 }
 
-/** The week a sheet opens on when nothing asked for one: the latest with results, else the one being set. */
-export function latestWeek(g: GameView, r: TableRow): number | null {
-  return r.weeks.at(-1)?.episode ?? nextWeek(g)?.episode ?? null;
-}
-
 /** What scored, without the rulebook's aside: "Voted with the majority (voted for who went home)" is "Voted with the majority". */
 export const shortWhy = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "") || label;
 

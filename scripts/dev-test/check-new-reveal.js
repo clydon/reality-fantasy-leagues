@@ -55,7 +55,6 @@ function check(ok, what, detail = "") {
     const sid = fx.seasonId;
     const L = fx.leagues;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex, fx.users.sam]);
     const backTo = async (who, n) => {
       await pool.query("UPDATE league_memberships SET results_seen_through = $2 WHERE user_id = $1", [fx.users[who], n]);
       await pool.query("UPDATE show_follows SET seen_through = $3, early_seen = NULL WHERE user_id = $1 AND season_id = $2", [fx.users[who], sid, n]);

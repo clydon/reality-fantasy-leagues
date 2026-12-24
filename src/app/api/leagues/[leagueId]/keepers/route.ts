@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { forPlayerChange } from "@/lib/server/change-log";
 import { pool, withLeagueLock, HttpError } from "@/lib/server/db";
@@ -66,7 +66,7 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   if (!Array.isArray(body.castawayIds) || !body.castawayIds.every((id) => typeof id === "string")) throw new HttpError(400, "castawayIds is a list of castaway ids ([] keeps nobody)");
   if (membership.role !== "commissioner" && playerId !== membership.playerId) throw new HttpError(403, "You can only name your own keepers");
   const ids = body.castawayIds as string[];
-  const state = await withLeagueLock(
+  await withLeagueLock(
     leagueId,
     (s) => {
       const problem = StateLogic.KeeperLogic.choose(s, playerId, ids, user.id);
@@ -74,5 +74,5 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     },
     forPlayerChange(user.id, membership.playerId, playerId, "lineup", (name) => `Named ${name}'s keepers`)
   );
-  return stateResponse(req, state);
+  return saved(req);
 });

@@ -85,7 +85,7 @@ const CardResearch = require("./card-research.js");
 const CallResearch = require("./call-research.js");
 const BotCalls = require("./bot-calls.js");
 // The schedule's shapes and its cleaning (db/bot-schedule.js): there so a route that only reads the schedule (the hub's trivia
-// key) needn't load research and its embedding model.
+// key) needn't load research.
 const { KINDS, DEFAULT_SCHEDULE, USUAL_KEY, MAX_WAS, SLOT_RE, MAX_RUNS, MAX_AFTER, slotOf, normalizeSchedule, usualSchedule } = require("./bot-schedule.js");
 
 // A tie-break's run rows (kind 'tiebreak', 0116) carry this slot.
@@ -138,7 +138,6 @@ const ASKED_RETRY_MS = 2 * MIN;
 const WATCHED_SLOT = "watched";
 // What a full research answer's people are counted by while it's written (each person's entry has a name): its progress.
 const PEOPLE_PATTERN = '"name"\\s*:';
-
 
 /**
  * The slots whose tries count as a run's in an episode whose runs are `list`: its own, those it moved from (`was`), and our
@@ -637,7 +636,6 @@ async function settleAsk(pool, seasonId, episode, ok, message, found) {
   return rows[0] ? { userId: rows[0].asked_by, askedAt: rows[0].asked_at, ok, found: ok ? found : null, message: ok ? null : message, quiet: !!rows[0].quiet } : null;
 }
 
-
 /**
  * The runs of `after` with what they were in `before`: of each kind, the runs that went and the runs that came, in time
  * order, pair up as moved, and a moved run carries the slots it was (`was`), so an episode it already ran for isn't asked
@@ -868,11 +866,6 @@ function episodeAirTimes(season) {
     out.push(runtimes[n] ? { episode: n, at, minutes: Number(runtimes[n]) } : { episode: n, at });
   }
   return out;
-}
-
-/** Episodes of a season that have aired by `now`: [{ episode, at }]. */
-function airedEpisodes(season, now) {
-  return episodeAirTimes(season).filter((e) => e.at <= now);
 }
 
 /** How long a season's episodes run, in minutes (0066): its own setting, else an hour. */
@@ -1288,7 +1281,6 @@ module.exports = {
   parseScheduleAnswer,
   parseQuickAnswer,
   quickMessage,
-  airedEpisodes,
   episodeAirTimes,
   episodeMinutesOf,
   DEFAULT_EPISODE_MINUTES,

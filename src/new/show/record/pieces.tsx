@@ -6,7 +6,7 @@
 // yours. What moves plays only on news: an episode arriving (`ctx.play`), a fix landing (landing.ts); otherwise everything is simply there.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, Crown } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
+import { AnimatePresence, m, useReducedMotion } from "@/new/ui/motion";
 import { TOLD_LATER, TOLD_LATER_KEY } from "@/lib/game/told-later";
 import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";

@@ -3,7 +3,7 @@
 import { noteCalled } from "@/lib/game/cast-name.js";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { api, phoneTimeZone } from "@/lib/api";
+import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
@@ -33,7 +33,6 @@ import type { GameSettings, LockState, ScoringRules, WaiverAdminGame, WaiverActi
 import type { CouchMoments } from "@/lib/server/couch-answers";
 import type { ShowChange } from "@/lib/server/show-changes";
 import type { Members, OutPreview } from "@/lib/server/backstage-members";
-import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind";
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
@@ -57,7 +56,7 @@ import type { Roster } from "@/lib/server/rosters";
 import type { StepEpisode } from "@/lib/server/schedule";
 import type { ListingSeason } from "@/lib/server/listings";
 import type { MakeState } from "@/lib/server/make-game";
-import type { Started, StartOptions } from "@/lib/server/start-game";
+import type { StartOptions } from "@/lib/server/start-game";
 import type { SpecStarted, WizardOptions } from "@/lib/server/start-spec";
 import type { SavedGame } from "@/lib/server/saved-games";
 import type { GameWordsResult } from "@/lib/server/game-words";
@@ -68,7 +67,7 @@ import type { PlanAnswerOut, PlanHow, PlanOptions, WatchPlan } from "@/lib/serve
 import type { EpisodeGifs } from "@/lib/server/episode-gifs";
 import type { EpisodeCalls } from "@/lib/server/calls";
 import type { GameQuestions } from "@/lib/server/answers";
-import type { Poll, SeasonPolls, ThisWeekShow } from "@/lib/server/polls";
+import type { SeasonPolls } from "@/lib/server/polls";
 import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
@@ -105,7 +104,6 @@ export type { OurRules } from "@/lib/server/ours";
 export type { CouchMoments } from "@/lib/server/couch-answers";
 export type { ShowChange } from "@/lib/server/show-changes";
 export type { Member, MemberGame, Members, OutPreview } from "@/lib/server/backstage-members";
-export type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind";
 export type { BotSeat, GameBots } from "@/lib/server/computer-players";
 export type { AskRun, Ways } from "@/lib/server/results-ways";
 export type { DraftClock, DraftFace, DraftGame, DraftPick, DraftSeat } from "@/lib/game/draft-view";
@@ -130,7 +128,7 @@ export type { PlanAnswer, PlanEpisode, PlanHow, PlanOptions, PlanPerson, WatchPl
 export type { EpisodeGifFace, EpisodeGifLine, EpisodeGifs } from "@/lib/server/episode-gifs";
 export type { CallPerson, CallSay, EpisodeCalls } from "@/lib/server/calls";
 export type { CallOption, CallQuestion, Verdict } from "@/lib/game/calls";
-export type { Poll, PollOption, SeasonPolls, ThisWeekShow } from "@/lib/server/polls";
+export type { Poll, PollOption, SeasonPolls } from "@/lib/server/polls";
 export type { BingoDidIt, BingoMate, BingoPerson, EpisodeBingo } from "@/lib/server/bingo";
 export type { BingoSquare, LineCount, Truth } from "@/lib/game/bingo";
 export type { BingoMove } from "@/lib/game/game-view";
@@ -248,7 +246,10 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  href: string;
+  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  drop?: string;
+  /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
+  href?: string;
   leagueId: string;
   leagueName: string;
   episode?: number;
@@ -845,16 +846,6 @@ export function useRoomBadge(league: string, couchId: string | null) {
   });
 }
 
-/** The room's newest few, read once (This week's line: never polled). */
-export function useRoomLatest(league: string, couchId: string | null) {
-  return useQuery({
-    queryKey: ["new-design", "room-latest", league, couchId],
-    queryFn: () => get<{ messages: RoomLine[] }>(roomUrl(league, couchId as string, "", { latest: "1" })),
-    enabled: !!couchId,
-    staleTime: 60_000,
-  });
-}
-
 /** How many messages each game's thread in the room has had lately (Scores' link into a thread), kept a minute. */
 export function useRoomCounts(league: string, couchId: string | null) {
   return useQuery({
@@ -1100,11 +1091,10 @@ export function useHowItWorks(seasonId: string, couchId: string | null, enabled 
   });
 }
 
-// ---- the moves' writes: the league routes the classic app uses, asked for `?quiet` so the answer is { ok } rather
-// than the league's whole state (which holds results you may not have revealed: guard.ts) ----
+// ---- the moves' writes: the answer is only { ok } (api-route.ts `saved`), so what changed is read again after ----
 
 async function send(path: string, method: "PUT" | "POST" | "PATCH" | "DELETE", body?: unknown) {
-  const res = await fetch(`${path}?quiet`, {
+  const res = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -1493,8 +1483,6 @@ export const useGameSettings = (seasonId: string, couchId: string | null, enable
 export const useScoringRules = (seasonId: string, couchId: string | null) =>
   useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
 export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
-/** Backstage home's Reminders card (backstage-remind.ts): who still has a move open in the games you run here, and who heard lately. */
-export const useRemindPreview = (seasonId: string, couchId: string | null, enabled = true) => useBs<RemindPreview>("remind", seasonId, couchId, enabled);
 
 /** `keepalive`: the write outlives the page (a reload, the app swiped away), for an answer the screen shows before it's saved
  *  (BACKLOG 111: Not yet said, then the app closed at once). Only for small bodies: the browser caps keepalive at 64 KB. */
@@ -1518,8 +1506,6 @@ export const gameAdmin = {
    *  lockWrite. The batch is its typed Undo. */
   lock: (seasonId: string, couchId: string, leagueId: string, state: LockState) =>
     sendJson<{ state: LockState; closed: boolean; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, lock: state }),
-  /** Remind everyone (backstage-remind.ts): one push to each person with a move still open in a game you run here. */
-  remind: (seasonId: string, couchId: string) => sendJson<RemindResult>(seasonUrl(seasonId, "/backstage/remind", { couch: couchId }), "POST", {}),
   /** Lock it down (step 15 part 4): competitive mode for every game you run here, one batch. */
   lockDown: (seasonId: string, couchId: string, on: boolean) =>
     sendJson<{ batch: string | null; games: number }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { lockDown: on }),
@@ -1528,8 +1514,6 @@ export const gameAdmin = {
   /** The game's pace, live or strict (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): backstage-games.ts paceWrite. */
   pace: (seasonId: string, couchId: string, leagueId: string, mode: "live" | "strict") =>
     sendJson<{ mode: "live" | "strict"; batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, pace: mode }),
-  remove: (seasonId: string, couchId: string, userId: string, preview = false) =>
-    sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, `/backstage/members/${encodeURIComponent(userId)}/remove`, { couch: couchId }), "POST", { preview }),
   leave: (seasonId: string, couchId: string, preview = false, league?: string) =>
     sendJson<OutPreview & { batch: string | null }>(seasonUrl(seasonId, "/leave", { couch: couchId, ...(league ? { league } : {}) }), "POST", { preview }),
   /** A game's computer players (computer-players.ts): add one, set one's level, take one or all of them out. */
@@ -1710,13 +1694,6 @@ export function useCouchForSeason(home: Home | undefined, seasonId: string): Cou
   const playing = home.couches.filter((c) => c.games.some((g) => g.seasonId === seasonId));
   if (current && playing.includes(current)) return current;
   return busiest(playing) ?? current;
-}
-
-/** The older design's way out (its own menus still have it, till its pages go): a full load, so this one's shell starts clean. There's no way
- *  back in (the user, 2026-12-23: "definitely retire that!"). */
-export async function switchDesign(ui: "new") {
-  await api.setMySettings({ ui });
-  window.location.assign("/home");
 }
 
 // ---- couches and joining their games (step 9; couch-joins.ts). Read when a sheet or page opens; nothing polls. ----
@@ -2017,11 +1994,11 @@ export function useCatalog(enabled = true) {
 
 /** First run's shows for the account just made (or signed into), and the new design as the one it opens on. A show from the
  *  TV listings, or one added by name (step 10), is made if it has to be. */
-export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
+export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
 
 /** The animal and colour a new account was made with, waiting to be let in or not. */
-export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {
@@ -2433,13 +2410,6 @@ export function useEndGames(seasonId: string, couchId: string | null, enabled = 
 export const gamesApi = {
   /** A game at your own pace with teams (docs/PLAN-own-pace-games.md part 3a): your team, from who was in before your start. */
   team: (leagueId: string, castawayIds: string[]) => post<unknown>(`/api/leagues/${leagueId}/team`, { castawayIds }),
-  /** `to`: the last episode it plays (a span, step 6 of docs/PLAN-sports-data.md); null to the season's end. */
-  start: (
-    seasonId: string,
-    couchId: string,
-    body: { game: string; tell: boolean; again?: string | null; from?: number; phase?: string; to?: number | null; bots?: number; level?: BotLevel; late?: boolean; questions?: string[] }
-  ) =>
-    post<Started>(seasonUrl(seasonId, "/start", { couch: couchId }), body),
   archive: (seasonId: string, couchId: string, leagueId: string) => post<{ batch: string }>(seasonUrl(seasonId, "/backstage/end", { couch: couchId }), { action: "archive", leagueId }),
   unarchive: (seasonId: string, couchId: string, leagueId: string) => post<{ batch: string }>(seasonUrl(seasonId, "/backstage/end", { couch: couchId }), { action: "unarchive", leagueId }),
   /** B4: several at once (Game settings' Finished fold), one batch for one Undo. */
@@ -2544,7 +2514,7 @@ export const callsApi = {
 };
 
 /** After calls or a say: the sheet's answer put in place, and what counts them read again (the games, the home's moves, the
- *  pool, Commercial break). */
+ *  pool). */
 export function useAfterCalls() {
   const client = useQueryClient();
   return useCallback(
@@ -2552,7 +2522,6 @@ export function useAfterCalls() {
       client.setQueryData(["new-design", "calls", c.seasonId, couchId, c.episode], c);
       void client.invalidateQueries({ queryKey: ["new-design", "games", c.seasonId] });
       void client.invalidateQueries({ queryKey: ["new-design", "pool", c.seasonId] });
-      void client.invalidateQueries({ queryKey: ["new-design", "this-week"] });
       void client.invalidateQueries({ queryKey: ["new-design", "episodes", c.seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
     },
@@ -2705,16 +2674,6 @@ export function useSeasonPolls(seasonId: string | null, couchId: string | null, 
   });
 }
 
-/** Commercial break's This week only: your shows with an episode coming up (and your calls on each), the couch's polls. */
-export function useCouchThisWeek(couchId: string | null, enabled = true) {
-  return useQuery({
-    queryKey: ["new-design", "this-week", couchId],
-    queryFn: () => get<{ shows: ThisWeekShow[]; polls: Poll[] }>(`/api/couches/${couchId}/this-week`),
-    enabled: enabled && !!couchId,
-    staleTime: 30_000,
-  });
-}
-
 export const pollsApi = {
   start: (seasonId: string, couchId: string, body: { question: string; cast: true } | { question: string; options: string[] }) =>
     post<SeasonPolls & { id: string }>(seasonUrl(seasonId, "/polls", { couch: couchId }), body),
@@ -2722,13 +2681,12 @@ export const pollsApi = {
   remove: (pollId: string) => post<SeasonPolls>(`/api/polls/${pollId}`, { remove: true }),
 };
 
-/** After a poll's started, voted in or taken down: the season's polls put in place, Commercial break's read again. */
+/** After a poll's started, voted in or taken down: the season's polls put in place. */
 export function useAfterPoll() {
   const client = useQueryClient();
   return useCallback(
     (seasonId: string, couchId: string, polls: SeasonPolls) => {
       client.setQueryData(["new-design", "polls", seasonId, couchId], polls);
-      void client.invalidateQueries({ queryKey: ["new-design", "this-week"] });
     },
     [client]
   );
@@ -2779,15 +2737,14 @@ export function useRefreshBingo() {
   );
 }
 
-/** After a tick: the card put in place, and what counts it read again (the games' tables, Commercial break; on a talk show a tick
- *  is a say, so the calls too). */
+/** After a tick: the card put in place, and what counts it read again (the games' tables; on a talk show a tick is a say, so
+ *  the calls too). */
 export function useAfterBingo() {
   const client = useQueryClient();
   return useCallback(
     (b: EpisodeBingo, couchId: string | null) => {
       client.setQueryData(["new-design", "bingo", b.seasonId, couchId, b.episode], b);
       void client.invalidateQueries({ queryKey: ["new-design", "games", b.seasonId] });
-      void client.invalidateQueries({ queryKey: ["new-design", "this-week"] });
       if (b.by === "couch") void client.invalidateQueries({ queryKey: ["new-design", "calls", b.seasonId] });
     },
     [client]
@@ -2991,10 +2948,7 @@ export const togetherApi = {
 export type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 export type { SportsWeek, WeekGame, WeekSide } from "@/lib/server/sports/week";
 export type { CouchLeague, CouchTeam, FollowedTeam, YourFollows } from "@/lib/server/sports/team-follows";
-export type { RailGame } from "@/lib/sports/start-games";
 export type { SportStarted } from "@/lib/server/sports/start";
-export type { LeagueSlates } from "@/lib/server/sports/slate";
-import type { LeagueSlates } from "@/lib/server/sports/slate";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 import type { SportsWeek } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
@@ -3004,7 +2958,6 @@ import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
 import type { Situation } from "@/lib/sports/situation";
-import type { RailGame } from "@/lib/sports/start-games";
 import type { SportStarted } from "@/lib/server/sports/start";
 
 /** Teams, a matchup and leagues some words name, asked once typing pauses (the edge keeps each an hour). */
@@ -3135,16 +3088,6 @@ export function useAnswerAsk(couchId: string | null, league: string) {
   );
 }
 
-/** What a league's slate can be (its season now, its stages and cadences). */
-export function useLeagueSlates(league: string | null) {
-  return useQuery({
-    queryKey: ["new-design", "league-slates", league],
-    queryFn: () => get<LeagueSlates>(`/api/sports/league?league=${encodeURIComponent(league!)}`),
-    enabled: !!league,
-    staleTime: 10 * 60_000,
-  });
-}
-
 /** A week of games from `from` (a day in the East), the pro leagues and `also`'s. */
 /**
  * A week's schedule for these leagues alone (/api/sports/week?part=schedule; src/lib/sports/week-parts.ts): who plays and when,
@@ -3216,17 +3159,6 @@ export function useCouchTeams(couchId: string | null) {
     enabled: !!couchId,
     // Changed by your own follows and recordings, which refresh it at once (round 475: asked less on each return to the app).
     staleTime: 10 * 60_000,
-  });
-}
-
-/** The sport's standard games for `count` of a league's games (a slate's: `slate`). */
-export function useSportRail(league: string | null, count: number, slate = false) {
-  return useQuery({
-    queryKey: ["new-design", "sport-rail", league, count, slate],
-    queryFn: () => get<{ games: RailGame[] }>(`/api/sports/start?league=${encodeURIComponent(league!)}&count=${count}${slate ? "&slate=1" : ""}`),
-    enabled: !!league && count >= 1,
-    staleTime: 3600_000,
-    placeholderData: keepPreviousData,
   });
 }
 
@@ -3511,40 +3443,6 @@ export const momentVotes = {
     sendJson<{ batch: string }>(seasonUrl(seasonId, "/backstage/settings", { couch: couchId }), "PATCH", { leagueId, moment: { id, to } }),
 };
 
-// ---- a rivalry's game (docs/PLAN-sports-couch.md C1: src/lib/server/sports/rivalry.ts) ----
-
-export type { RivalryGame } from "@/lib/server/sports/rivalry";
-
-/** The couch's rivalry games in a league, with every pick (sides public; margins only once begun, yours always). */
-export function useRivalryGames(couchId: string | null, league: string) {
-  return useQuery({
-    queryKey: ["new-design", "rivalries", couchId, league],
-    queryFn: () => get<{ games: import("@/lib/server/sports/rivalry").RivalryGame[] }>(`/api/sports/rivalry?couch=${couchId}&league=${encodeURIComponent(league)}`),
-    enabled: !!couchId,
-    staleTime: 30_000,
-  });
-}
-
-/** Make, change or take back (side null) a pick on a rivalry; the read put in place, and what counts games read again. */
-export function useRivalryPick(couchId: string | null, league: string) {
-  const client = useQueryClient();
-  return useCallback(
-    async (body: { event: string; team: string; side: string | null; margin?: number | null; name?: string; rival?: string }) => {
-      const r = await post<{ game: import("@/lib/server/sports/rivalry").RivalryGame | null }>(`/api/sports/rivalry?couch=${couchId}`, { league, ...body });
-      client.setQueryData<{ games: import("@/lib/server/sports/rivalry").RivalryGame[] }>(["new-design", "rivalries", couchId, league], (old) => {
-        const rest = (old?.games ?? []).filter((g) => g.event !== body.event);
-        return { games: r.game ? [...rest, r.game] : rest };
-      });
-      void client.invalidateQueries({ queryKey: HOME_KEY });
-      void client.invalidateQueries({ queryKey: ["new-design", "mine"] });
-      // A fan's rivalry call is one of their calls (C2's record).
-      void client.invalidateQueries({ queryKey: ["new-design", "calls", couchId, league] });
-      return r.game;
-    },
-    [client, couchId, league]
-  );
-}
-
 // ---- a fan's call, and I'm watching (docs/PLAN-sports-couch.md C2: src/lib/server/sports/calls.ts, watching.ts) ----
 
 export type { CallGame } from "@/lib/sports/fan-call";
@@ -3770,35 +3668,6 @@ export function useRedditEpisode(seasonId: string | null, n: number, on: boolean
     staleTime: 15_000,
     retry: 1,
   });
-}
-
-/** Suggested's dismissals (docs/PLAN-sport-show.md slice 5; /api/sports/suggested): the keys you've dismissed, and dismissing one
- *  (put in place at once; it never shows again, on any device). */
-export function useSuggestDismissed() {
-  const client = useQueryClient();
-  const q = useQuery({
-    queryKey: ["new-design", "suggest-dismissed"],
-    queryFn: () => get<{ dismissed: string[] }>("/api/sports/suggested"),
-    staleTime: 5 * 60_000,
-  });
-  const dismiss = useCallback(
-    async (key: string) => {
-      client.setQueryData<{ dismissed: string[] }>(["new-design", "suggest-dismissed"], (d) => ({ dismissed: [...(d?.dismissed ?? []), key] }));
-      await post("/api/sports/suggested", { key }).catch(() => client.invalidateQueries({ queryKey: ["new-design", "suggest-dismissed"] }));
-    },
-    [client]
-  );
-  // The dismissal's Undo (BACKLOG 287): it's back at once, and on the server.
-  const restore = useCallback(
-    async (key: string) => {
-      client.setQueryData<{ dismissed: string[] }>(["new-design", "suggest-dismissed"], (d) => ({ dismissed: (d?.dismissed ?? []).filter((k) => k !== key) }));
-      await fetch("/api/sports/suggested", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) }).catch(() =>
-        client.invalidateQueries({ queryKey: ["new-design", "suggest-dismissed"] })
-      );
-    },
-    [client]
-  );
-  return { dismissed: new Set(q.data?.dismissed ?? []), known: q.isFetched, dismiss, restore };
 }
 
 /** A call from any game card, by anyone on the couch (docs/PLAN-sport-show.md slice 1; POST /api/sports/call): the first tap

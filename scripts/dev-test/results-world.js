@@ -32,6 +32,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const Ways = require("./game-ways");
 const pw = require("./pickem-week-world");
 const { at, D, HR, TEAMS, BUF, KC, BAL, SF, GB, LAR, CIN, PIT, C, G, L, E } = require("./league-story-world");
 
@@ -164,7 +165,7 @@ async function up(pool, o = {}) {
   if (o.due) await start("ejPick", "96250", E, { game: "pickem" });
   // Riley plays alex's Pick'em on Bills at Chiefs too, and takes the Bills.
   const { rows: code } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [games.bkPick.leagueId]);
-  const joined = await (await w.call("riley")).call("POST", "/api/leagues/join", { code: code[0].join_code });
+  const joined = await Ways.join((await w.call("riley")), { code: code[0].join_code });
   if (joined.status !== 200) throw new Error(`riley didn't join: ${joined.status} ${JSON.stringify(joined.body).slice(0, 200)}`);
   await answer("riley", games.bkPick, BUF);
   // The week's Pick'em, every one of its games picked (alex's own picks: the home side most of the way), from its own question's games.

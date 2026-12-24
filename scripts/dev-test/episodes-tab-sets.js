@@ -1,7 +1,7 @@
-// A show's real Episodes tab, for episodes-lab-shots.js (`--sets=tab`; docs/PLAN-episodes-tab.md): each shot an address on the show and the
-// taps that lead to it, named as the lab's own frames are where there's one to hold it beside (remix-ep8 there, ep8 here).
+// A show's real Episodes tab, for episodes-lab-shots.js (docs/PLAN-episodes-tab.md): each shot an address on the show and the taps that lead
+// to it, named as the design round's own frames are where there's one to hold it beside (remix-ep8 there, ep8 here).
 //
-//   BASE=http://localhost:3031 node scripts/dev-test/episodes-lab-shots.js --sets=tab --set=pages [--who=casey] [--height=667] --out=.ui-atlas/episodes-tab
+//   BASE=http://localhost:3031 node scripts/dev-test/episodes-lab-shots.js --set=pages [--who=casey] [--height=667] --out=.ui-atlas/episodes-tab
 const ep = (n) => (show) => `${show}/episodes?page=ep${n}`;
 const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
 const P = (name) => `[data-person="${name}"]`;

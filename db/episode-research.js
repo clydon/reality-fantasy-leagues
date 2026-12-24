@@ -63,7 +63,6 @@ const ShowFormats = require("./show-formats.js");
 // rules ask by the episode it's researching, not just what the show's format asks.
 const SeasonRuleChanges = require("./season-rule-changes.js");
 const Rulebooks = require("./rulebooks.js");
-const embeddings = require("./embeddings.js");
 const Air = require("../src/lib/game/air-schedule.js");
 // The format section (F2): how the game is organised at each episode's end, its vocabulary and our reading of it.
 const FormatStates = require("../src/lib/game/formats/format-state.js");
@@ -1872,7 +1871,7 @@ async function resolveResearchContext(pool, leagueId, episodeNumber) {
 // unpredictable spend. Their commissioners grade by hand.
 const MAX_BETS = 30;
 
-// How a bet's wording is matched to its answer later (the suggested-answer route): case, spacing and
+// How a bet's wording is matched to its answer later (BetLogic.settleByAI): case, spacing and
 // trailing punctuation don't make it a different question.
 // The engine's own rule (BetLogic.key), so a league's bet and its research answer always agree on it.
 function betKey(label) {
@@ -1921,21 +1920,6 @@ function betAnswersFrom(parsed, bets) {
         confidence: a.confidence || "low",
       };
     });
-}
-
-/**
- * The research answer to one side bet, looked up by its wording, or null when this episode's research
- * didn't settle that bet (no research yet, or the bet was made after it ran).
- */
-async function storedBetAnswer(pool, { showId, season, episodeNumber, label }) {
-  const { rows } = await pool.query(
-    "SELECT payload, researched_at FROM episode_research WHERE show_id=$1 AND season_number=$2 AND episode_number=$3 AND source = 'combined'",
-    [showId, season, episodeNumber]
-  );
-  if (!rows.length) return { researched: false, answer: null };
-  const key = betKey(label);
-  const found = ((rows[0].payload && rows[0].payload.betAnswers) || []).find((a) => betKey(a.question) === key) || null;
-  return { researched: true, researchedAt: rows[0].researched_at, answer: found };
 }
 
 // ---------- the cache (db/migrations/0014) ----------
@@ -3065,15 +3049,6 @@ async function pastedRun(pool, ctx, episodeNumber, trimmed, opts) {
   const stored = await storeResearch(pool, ctx, parsed, provenance, opts);
   const payload = stored.payload;
 
-  if (!opts.dry && stored.id) {
-    try {
-      const { stored: chunkCount } = await embeddings.storeChunksForEpisode(pool, ctx, payload);
-      console.log(`[research] embedded ${chunkCount} chunk(s) for semantic search`);
-    } catch (e) {
-      console.log(`[research] ! could not embed for semantic search (side-bet suggestions won't see this episode): ${e.message}`);
-    }
-  }
-
   // A second pass that contradicts the first on whether something happened: the reviewer decides.
   if (stored.merged && stored.merged.disagreements && stored.merged.disagreements.length) review.problems.push(...stored.merged.disagreements);
   // `submitted`: this paste's own answers, before they were folded into the stored ones (step 6b keeps each as a source).
@@ -3109,7 +3084,7 @@ async function runFor(pool, ctx, opts) {
     `[research] tokens: ${out.usage.input_tokens} in / ${out.usage.output_tokens} out` +
       ` (${out.passes} call${out.passes === 1 ? "" : "s"}), ${out.pagesRead.length} page(s) read`
   );
-  // Stored with the bets' own wording (the model answered by number), for the suggested-answer route.
+  // Stored with the bets' own wording (the model answered by number), for the engine that settles them.
   if (bets.length) out.parsed.betAnswers = betAnswersFrom(out.parsed, bets);
 
   const review = validateResearch(out.parsed, ctx.castNames, ctx.terms, ctx.format, { called: ctx.called, groups: ctx.castGroups, formatGoingIn: ctx.formatGoingIn, episode: episodeNumber });
@@ -3153,20 +3128,6 @@ async function runFor(pool, ctx, opts) {
     betsAsked: bets.map((b) => b.label),
   };
   const stored = await storeResearch(pool, ctx, out.parsed, provenance, opts);
-
-  // Semantic search (db/embeddings.js) over the same answer, best-effort. Deliberately not fatal to
-  // this run: the checklist itself is already stored and is the valuable part, and an embedding
-  // hiccup (the model failing to load, a transient error) shouldn't undo a successful research
-  // run over a feature that only backs side-bet suggestions. --dry skips it, same as storeResearch
-  // itself -- there is nothing durable yet to search against.
-  if (!opts.dry && stored.id) {
-    try {
-      const { stored: chunkCount } = await embeddings.storeChunksForEpisode(pool, ctx, out.parsed);
-      console.log(`[research] embedded ${chunkCount} chunk(s) for semantic search`);
-    } catch (e) {
-      console.log(`[research] ! could not embed for semantic search (side-bet suggestions won't see this episode): ${e.message}`);
-    }
-  }
 
   return { ...ctx, ...review, payload: out.parsed, provenance, cached: false, id: stored.id };
 }
@@ -3247,7 +3208,6 @@ module.exports = {
   betKey,
   openBetsFor,
   betAnswersFrom,
-  storedBetAnswer,
   validateResearch,
   researchEpisode,
   researchSeasonEpisode,

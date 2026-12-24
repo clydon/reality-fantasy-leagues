@@ -21,7 +21,7 @@ import { syncLeagueDecisions } from "./season-decisions";
 // page: its lower third and facts, Part of (its couch, its season, its rulebook), its Join code, Hand it on when nobody runs
 // it, History, and its Delete last (decision 4): Archive offered first (tier 1, Undo), then the new design's soft delete
 // (end-game.ts deleteLeague: restorable for 30 days, its players told), Restore (Undo deletes it again), and for a deleted
-// one, Delete for good, now. Classic's league delete was a hard DELETE FROM leagues with no way back, and its leagueDeleted
+// one, Delete for good, now. Classic's league delete was a hard DELETE FROM leagues with no way back, and it
 // also deleted a couch left with no games (Noticed m): the desk never does either until the 30 days are up or it's asked
 // to delete for good, and a couch stays. Seats are part 6b's (desk-seat-moves.ts). Open it (6c): as you when you've a seat,
 // else read-only (read-only.ts), a line in its History.

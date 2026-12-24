@@ -1,13 +1,13 @@
-// Dev-only: Castaways' Stats on its real pages (docs/PLAN-every-stat.md), shot by shot as the design round's lab was (episodes-lab-sets.js
-// `stats` and `stats-other`), so a frame here sits beside its approved one under the same name:
+// Dev-only: Castaways' Stats on its real pages (docs/PLAN-every-stat.md), shot by shot as the design round's lab was, so a frame here sits
+// beside its approved one (kept in .ui-atlas/every-stat/shots) under the same name:
 //
 //   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=real|real-other [--only=v-totals] [--who=casey]
 //        [--height=667] --out=.ui-atlas/every-stat/real        (--set=doors: the ways in from Tonight, the hub and a sheet)
 //   python scripts/dev-test/every-stat-sheet.py <stage> <name> [<name>...] --out=<file>     each approved frame over its real one
 //
-// Required by episodes-lab-sets.js. `real`: Survivor 51 (stage complete, after). `real-other`: any show, or another viewer.
+// Required by episodes-lab-shots.js. `real`: Survivor 51 (stage complete, after). `real-other`: any show, or another viewer.
 
-/** The lab's address (`tab=cast&page=stat&id=votes:stayed&by=episode`) as the app's. */
+/** An address said the design round's way (`tab=cast&page=stat&id=votes:stayed&by=episode`) as the app's. */
 const real = (query) => (base) => {
   const q = new URLSearchParams(query);
   const [page, id, who, b] = ["page", "id", "who", "b"].map((k) => q.get(k));

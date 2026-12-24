@@ -11,7 +11,7 @@
 // 100th look paints settled, as DESIGN.md's "nothing plays on first paint" asks of every ordinary paint. Under reduced motion, nothing
 // moves: one short fade, end states shown. Nothing here waits on a tap: every control is in place and live from the first frame.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { m, MotionConfig, motionLoaded, useInView, useReducedMotion } from "@/components/motion";
+import { m, MotionConfig, motionLoaded, useInView, useReducedMotion } from "@/new/ui/motion";
 import { decideLook, type LastLook, type Look } from "./look";
 
 export type { Look } from "./look";
@@ -204,20 +204,6 @@ export function Roll({ from, to, delay = 0, lh = 1.3 }: { from: number | null; t
             {k}
           </span>
         ))}
-      </m.span>
-    </span>
-  );
-}
-
-/** A value that changes while you look (the countdown's minutes): the new one rolls up over the old. Never on the first paint. */
-export function Ticker({ value, className = "" }: { value: string; className?: string }) {
-  const { look } = useLook();
-  // The value it painted with doesn't roll in; every later one does.
-  const [painted] = useState(value);
-  return (
-    <span className={`relative inline-block overflow-hidden align-bottom ${className}`}>
-      <m.span key={value} className="block" initial={value === painted || look !== "news" ? false : { y: "70%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: T.standard, ease: EASE }}>
-        {value}
       </m.span>
     </span>
   );

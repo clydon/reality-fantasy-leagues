@@ -12,13 +12,12 @@
 // every record wait for the page's Show records (This week) or Show the season (the team's page).
 
 import { useState } from "react";
-import { Check, Megaphone, Tv } from "lucide-react";
-import { useCallGames, useCallPick, useOwnPick, useSetWatching, useWatching, type CallGame, type Watching, type WeekGame } from "../data";
+import { Check } from "lucide-react";
+import { useCallGames, useCallPick, useOwnPick, type CallGame, type Watching } from "../data";
 import { Avatar } from "../ui/bars";
 import { TeamMark } from "./parts";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import { openSports } from "./sheets";
-import { FaceStack } from "./rivalry";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { Fan } from "@/lib/sports/couch-table";
 import { backingOf, callTicks, callsRecord, couchOnCalls, record3Words, type CallPick, type CallTick, type Record3 } from "@/lib/sports/fan-call";
@@ -26,6 +25,20 @@ import type { Team } from "../screens/league-page";
 import { startWord } from "@/lib/sports/make-game";
 
 export { useCallGames };
+
+/** One side's faces, four then a count (the backing line and the watchers). */
+function FaceStack({ xs, right, size = 22, max = 4 }: { xs: { userId: string; name: string }[]; right?: boolean; size?: number; max?: number }) {
+  return (
+    <span className={`flex items-center ${right ? "flex-row-reverse" : ""}`}>
+      {xs.slice(0, max).map((x, i) => (
+        <span key={x.userId} className={`relative rounded-[3px] ${i ? (right ? "-mr-1.5" : "-ml-1.5") : ""}`} style={{ boxShadow: "0 0 0 2px var(--card)" }}>
+          <Avatar id={x.userId} name={x.name} size={size} />
+        </span>
+      ))}
+      {xs.length > max && <span className={`text-[12px] font-semibold text-muted-foreground ${right ? "mr-1.5" : "ml-1.5"}`}>+{xs.length - max}</span>}
+    </span>
+  );
+}
 
 /** A team as a row draws it. */
 export type TeamLite = { id: string; short: string; abbreviation: string | null; color: string | null };
@@ -41,15 +54,6 @@ export interface CallMatch {
   home: TeamLite;
   score: [number, number] | null;
 }
-
-export const matchOfWeek = (g: WeekGame): CallMatch | null => {
-  const [a, h] = g.sides;
-  if (!a || !h) return null;
-  const num = (x: string | null) => (x != null && x !== "" ? Number(x) : null);
-  const sa = num(a.score);
-  const sh = num(h.score);
-  return { id: g.id, at: g.at, state: g.state, final: g.final, called: g.called, away: a, home: h, score: sa != null && sh != null ? [sa, sh] : null };
-};
 
 /** A row on This week's calls (or the team's page): the game, the fan's team, the call (null: yours to make), and its game. */
 export interface CallEntry {
@@ -102,52 +106,6 @@ const teamsOfGames = (calls: CallGame[]) => {
 /** A fan's calls record on their team this season ("7–1"), null with none settled. */
 export function fanRecord(calls: CallGame[], fan: string, team: string): Record3 {
   return callsRecord(fan, team, calls, teamsOfGames(calls));
-}
-
-/** This week's calls: the card under the rivalries. */
-export function CallsCard(p: {
-  league: string;
-  entries: CallEntry[];
-  calls: CallGame[];
-  loading: boolean;
-  failed: boolean;
-  retry: () => void;
-  hidden: boolean;
-  meId: string;
-  /** C4: null, solo: your own calls (nobody backs them). */
-  couchId: string | null;
-  /** Nothing above holds the page's one yellow: your own call may take it. */
-  yellowFree: boolean;
-  watching: Watching[];
-}) {
-  const [all, setAll] = useState(false);
-  if (!p.entries.length && !p.failed) return null;
-  const shown = all ? p.entries : p.entries.slice(0, 3);
-  const firstYellow = p.yellowFree ? p.entries.find((e) => e.act && !e.call && e.fan.id === p.meId)?.m.id ?? null : null;
-  return (
-    <section data-calls-card={p.entries.length} data-calls-solo={p.couchId ? undefined : ""} aria-label={p.couchId ? "This week's calls" : "Your calls"} className="mt-4 rounded-[4px] bg-card px-3.5 pb-1 pt-3">
-      <div className="flex items-center gap-2">
-        <Megaphone className="size-4 flex-none text-muted-foreground" aria-hidden />
-        <h2 className="type-head">{p.couchId ? <>This week&rsquo;s calls</> : "Your calls"}</h2>
-      </div>
-      {p.failed ? (
-        <button type="button" onClick={p.retry} className="nd-press my-2 flex h-11 w-full items-center justify-center rounded-[4px] text-body-small font-semibold outline-1 -outline-offset-1 outline-edge">
-          {p.couchId ? "Couldn’t load calls · Try again" : "Couldn’t load your calls · Try again"}
-        </button>
-      ) : (
-        <div className="flex flex-col">
-          {shown.map((e) => (
-            <CallRow key={e.m.id} e={e} {...p} yellow={firstYellow === e.m.id} watchers={p.watching.filter((w) => w.game === e.m.id)} />
-          ))}
-        </div>
-      )}
-      {!all && p.entries.length > 3 && (
-        <button type="button" data-calls-more onClick={() => setAll(true)} className="nd-press inline-flex h-11 items-center text-detail font-bold underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-          +{p.entries.length - 3} more {p.entries.length - 3 === 1 ? "call" : "calls"}
-        </button>
-      )}
-    </section>
-  );
 }
 
 /** One call: the fan and their side over the game, the backing, one action for you. `bare`: the team's page (no game line, no card). */
@@ -400,51 +358,6 @@ const watchWords = (xs: Watching[], meId: string) => {
   const words = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
   return `${words} ${names.length === 1 && names[0] !== "You" ? "is" : "are"} watching`;
 };
-
-/** I'm watching (a game's sheet): one tap puts your face on its rows for the couch while it's on; who's watching beside it. */
-export function WatchingRow({ league, game, couchId, meId }: { league: string; game: string; couchId: string; meId: string }) {
-  const q = useWatching(couchId, league);
-  const set = useSetWatching(couchId, league);
-  const [pending, setPending] = useState<boolean | null>(null);
-  const [failed, setFailed] = useState(false);
-  const xs = (q.data?.watching ?? []).filter((w) => w.game === game);
-  const on = pending ?? xs.some((w) => w.userId === meId);
-  const others = xs.filter((w) => w.userId !== meId);
-  const toggle = async () => {
-    setFailed(false);
-    setPending(!on);
-    try {
-      await set(game, !on);
-    } catch {
-      setFailed(true);
-    } finally {
-      setPending(null);
-    }
-  };
-  return (
-    <div data-watching={game} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <button
-        type="button"
-        data-watching-toggle
-        aria-pressed={on}
-        onClick={() => void toggle()}
-        className={`nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3.5 text-body-small font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-secondary" : "outline-1 -outline-offset-1 outline-edge"}`}
-      >
-        {on ? <Check className="size-4" strokeWidth={2.5} aria-hidden /> : <Tv className="size-4" aria-hidden />}
-        {on ? "Watching" : "I’m watching"}
-      </button>
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-detail text-muted-foreground">
-        {others.length > 0 && <FaceStack xs={others} size={22} />}
-        <span className="min-w-0">{others.length ? watchWords(on ? [...others, { game, userId: meId, name: "You" }] : others, meId) : on ? "The couch sees you're watching" : "Tells the couch you're on it"}</span>
-      </span>
-      {failed && (
-        <p role="alert" className="w-full text-detail font-semibold">
-          Didn&rsquo;t save · Try again
-        </p>
-      )}
-    </div>
-  );
-}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const sinceWords = (iso: string | undefined) => {

@@ -8,7 +8,7 @@ import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight,
 import { airTime, lockTime } from "../clock";
 import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { gameMark } from "../ui/game-mark";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -173,7 +173,7 @@ function WaiverEpisodeRowBody({ seasonId, week, run, many, plain }: { seasonId: 
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="type-caption truncate text-detail tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
+            <span className="type-caption truncate text-detail tracking-[0.04em]" style={{ color: gameColour(week.gameName) }}>
               {label} <span className="text-muted-foreground">· after Ep {run.episode}</span>
             </span>
             <small className="flex-none text-detail text-muted-foreground">
@@ -1958,7 +1958,7 @@ export function WaiverRunPage({ weeks }: { weeks: WaiverWeek[] | null }) {
     <PushedPage open={page.open && !!run} onClose={page.close} title={run ? `Waivers · after Episode ${run.episode}` : "Waivers"}>
       {week && run && (
         <div data-wv-run-page className="px-4 pb-12 pt-4">
-          <p className="type-caption text-body-small tracking-[0.04em]" style={{ color: gameInk(week.gameName) }}>
+          <p className="type-caption text-body-small tracking-[0.04em]" style={{ color: gameColour(week.gameName) }}>
             {week.name}
           </p>
           <p className="mt-1 text-detail text-muted-foreground">

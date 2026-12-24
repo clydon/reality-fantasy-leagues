@@ -15,8 +15,6 @@
 // every week, owed or not, so even being sent one gives nothing away.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("../game/state-logic.js");
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
-const { waiversHref } = require("../game/action-items.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -76,10 +74,6 @@ function clock(iso, tz, day = true) {
     timeZoneName: "short",
   }).format(new Date(iso));
   return text.replace(", ", " ");
-}
-
-function link(path, leagueId) {
-  return `${path}?league=${encodeURIComponent(leagueId)}`;
 }
 
 function andList(items) {
@@ -157,7 +151,6 @@ function justProcessed(before, state) {
 function processedMessages(state, period, name, people, label = null) {
   const n = period.episode;
   const fa = W.freeAgencyOn(state);
-  const base = waiversHref(state);
   const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
   const out = [];
   // Step 2.5 (docs/PLAN-sports-ready.md): a game day's period (waivers every game day) tells only who got someone or missed: a push a
@@ -167,7 +160,7 @@ function processedMessages(state, period, name, people, label = null) {
     if (m.done && !period.run.results.some((r) => r.playerId === m.playerId && (r.outcome === "got" || r.outcome === "missed"))) continue;
     if (m.seen < n) {
       if (daily) continue;
-      out.push({ userId: m.userId, message: { title: `${name}: waivers ran`, body: [label, `reveal Ep ${n} to see every move`].filter(Boolean).join(" · "), url: base, run: false } });
+      out.push({ userId: m.userId, message: { title: `${name}: waivers ran`, body: [label, `reveal Ep ${n} to see every move`].filter(Boolean).join(" · "), run: false } });
       continue;
     }
     const mine = period.run.results.filter((r) => r.playerId === m.playerId);
@@ -201,7 +194,7 @@ function processedMessages(state, period, name, people, label = null) {
       title = `${name}: swaps are still open`;
       body = `One of yours for a free agent, until ${until}`;
     } else continue;
-    out.push({ userId: m.userId, message: { title, body: body.trim(), url: `${base}/results/${n}`, run: true } });
+    out.push({ userId: m.userId, message: { title, body: body.trim(), run: true } });
   }
   return out;
 }
@@ -214,7 +207,7 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
     for (const { userId, message } of msgs) {
       // Someone who's seen the episode opens the run itself; anyone else the Waivers page, which asks them to reveal first.
       const { run, ...words } = message;
-      const full = { ...words, url: link(message.url, leagueId), next: run ? runNext(season.id, leagueId) : waiversNext(season.id), tag: `waivers-${leagueId}`, key: `wran:${leagueId}:${period.id}:${Date.parse(period.run.at) || 0}`, seasonId: season.id };
+      const full = { ...words, next: run ? runNext(season.id, leagueId) : waiversNext(season.id), tag: `waivers-${leagueId}`, key: `wran:${leagueId}:${period.id}:${Date.parse(period.run.at) || 0}`, seasonId: season.id };
       if (opts.log) opts.log(`${opts.dry ? "(dry) " : ""}${userId} -- ${full.title}: ${full.body}`);
       if (!opts.dry) await sendPush(db, [userId], "waivers", full, { seasonId: season.id });
     }
@@ -274,7 +267,6 @@ async function remindWaivers(db, league, now, opts = {}) {
     const message = {
       title,
       body,
-      url: link(kind === "waiverPickup" ? `${waiversHref(state)}/pickup` : waiversHref(state), league.id),
       next: waiversNext(season.id),
       tag: `waivers-${league.id}`,
       seasonId: season.id,
@@ -289,41 +281,6 @@ async function remindWaivers(db, league, now, opts = {}) {
 }
 
 // ---- Nudge ----
-
-/**
- * The commissioner's Nudge to one player, worded for what that player may know: not revealed, reveal
- * first; owed a pickup, claim it; otherwise the week's add/drop. { userIds, message }, or null when
- * the player has no account to reach.
- */
-async function nudgeMessage(db, leagueId, state, playerId, byName) {
-  const p = W.current(state);
-  if (!p) return null;
-  const m = (await members(db, leagueId, state)).filter((x) => x.playerId === playerId);
-  if (!m.length || m.every((x) => x.done)) return null;
-  const [name, season] = await Promise.all([leagueName(db, leagueId), seasonOf(db, state)]);
-  const tz = m[0].tz || season.tz;
-  const n = p.episode;
-  // A team two people share (step A10 part 4b) is told for the one who's seen least, so nobody on it is spoiled.
-  const seen = Math.min(...m.map((x) => x.seen));
-  const what =
-    seen < n
-      ? `Reveal Episode ${n} before then to make any claims.`
-      : W.replacementsOwed(state, playerId, p).count
-        ? "You have someone to replace."
-        : "A waiver window is open, if you want an add/drop.";
-  return {
-    userIds: m.map((x) => x.userId),
-    message: {
-      title: p.hold || !p.processAt ? "Waivers are open" : `Claims due ${clock(p.processAt, tz)}`,
-      body: `${where(season.label, name)} · ${byName} nudged you · ${what.replace(/\.$/, "")}`,
-      url: link(waiversHref(state), leagueId),
-      next: waiversNext(season.id),
-      tag: `waivers-${leagueId}`,
-      seasonId: season.id,
-    },
-    seasonId: season.id,
-  };
-}
 
 // ---- Open a waiver window ----
 
@@ -346,7 +303,6 @@ function windowSnapshot(state) {
  */
 function windowMessages(state, before, period, name, people, trimmed, tz, opts = {}) {
   const n = period.episode;
-  const url = waiversHref(state);
   const cut = new Set(trimmed || []);
   const timed = period.phase === "open" && !period.hold && period.processAt;
   // Each reader's own zone when their phone has said it.
@@ -377,7 +333,7 @@ function windowMessages(state, before, period, name, people, trimmed, tz, opts =
       title = "Waiver window off";
       body = `${name}: your commissioner turned it off. ${closed ? "Nothing to claim this week." : "No add/drops this week."}`;
     } else continue;
-    out.push({ userId: m.userId, message: { title, body, url } });
+    out.push({ userId: m.userId, message: { title, body } });
   }
   return out;
 }
@@ -394,7 +350,7 @@ async function sendWindow(db, leagueId, state, before, periodId, trimmed, opts =
     const [name, people, season] = await Promise.all([leagueName(db, leagueId), members(db, leagueId, state), seasonOf(db, state)]);
     const msgs = windowMessages(state, before, period, name, people, trimmed, season.tz, opts);
     for (const { userId, message } of msgs) {
-      const full = { ...message, url: link(message.url, leagueId), next: waiversNext(season.id), tag: `waivers-${leagueId}`, seasonId: season.id };
+      const full = { ...message, next: waiversNext(season.id), tag: `waivers-${leagueId}`, seasonId: season.id };
       if (opts.log) opts.log(`${opts.dry ? "(dry) " : ""}${userId} -- ${full.title}: ${full.body}`);
       if (!opts.dry) await sendPush(db, [userId], "waivers", full, { seasonId: season.id });
     }
@@ -424,7 +380,6 @@ module.exports = {
   processedMessages,
   sendProcessed,
   remindWaivers,
-  nudgeMessage,
   windowSnapshot,
   windowMessages,
   sendWindow,

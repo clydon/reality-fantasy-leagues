@@ -6,7 +6,6 @@ export interface OpenMove {
   leagueId: string;
   leagueName: string;
   text: string;
-  href: string;
   episode?: number;
   /** The action item's kind (lineup, pick, prediction...), for the push's link to its tab. */
   kind?: string;
@@ -18,18 +17,12 @@ export interface OpenMove {
   page?: boolean;
 }
 
-/** How long after a reminder from here the same person isn't reminded from here again (ms). */
-export const COOLDOWN: number;
-/** reminder_log.kind for the commissioner's own reminders. */
-export const KIND: string;
 /** The Your moves sheet's tab per move kind. */
 export const TAB: Record<string, string>;
 /** A season's short word for an episode from shows.episode_term ("Week" → "Wk", none → "Ep"). */
 export function shortEp(term: string | null | undefined): string;
 /** "in about 3 hours". */
 export function whenText(airAt: Date, now: Date): string;
-/** Who hears (due) and who already did inside the cooldown (skipped); the actor and anyone with nothing open are neither. */
-export function splitDue(moves: Map<string, OpenMove[]>, recent: Set<string>, actor: string): { due: string[]; skipped: string[] };
 /** One person's push, or null when they have nothing open. */
 export function remindMessage(
   moves: OpenMove[],
