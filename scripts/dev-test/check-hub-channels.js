@@ -317,7 +317,7 @@ const PARTS = {
       const seen = await page.evaluate(() => ({ wrote: window.__wrote, shift: window.__shift }));
       check((await channel(page)) === was, "a thumb along the row, three times there and back: the show it was on", await channel(page));
       // (But for Add's own mark, as it comes to be a card at the row's end, or stops being one.)
-      const wrote = seen.wrote.filter((w) => w !== "attributes data-card on BUTTON");
+      const wrote = seen.wrote.filter((w) => w !== "attributes data-card on DIV");
       check(!wrote.length, "and nothing on the page was written as it went", [wrote.length, ...new Set(wrote)].slice(0, 6));
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
       if (args.includes("--selectors")) {
