@@ -16,8 +16,8 @@ import { FarChoices } from "../welcome/how-far";
 // you play has none: where you are moves as you reveal each episode.
 // Partway says which episode that is: when it aired, and its title (a sport's: the matchup).
 // `pick` (Add a show): which season, when the show's listing has more than one (the user, 2026-11-05: Below Deck came up as
-// its 13th, with no way to an earlier one): a picker under the row, each season with its name or when it aired; the row,
-// the choices and the rest are the season picked, read from its listing while the picker says so.
+// its 13th, with no way to an earlier one): a picker over everything, since how far you are is of the season picked, each season with its name or when
+// it aired; the row, the choices and the rest are that season's, read from its listing while the picker says so.
 
 export type SeasonPick = { seasons: SeasonChoice[]; number: number; onPick: (n: number) => void; reading?: boolean };
 
@@ -85,6 +85,7 @@ export function WhereAsk({
   busy,
   lookUp,
   pick,
+  picking,
   onList,
   onSave,
   couch,
@@ -98,6 +99,8 @@ export function WhereAsk({
   lookUp?: boolean;
   /** Add a show's: which of the listing's seasons, when it has more than one. */
   pick?: SeasonPick;
+  /** Its seasons are still being asked for: their place is kept, so nothing moves under a finger when they come. */
+  picking?: boolean;
   /** Add a show's: this season's on your list already (the user, 2026-11-05: the row still opens, so another season can be
    *  picked here); nothing to set, and no save until a different one is. */
   onList?: boolean;
@@ -123,13 +126,14 @@ export function WhereAsk({
     );
   }
   const reading = !!pick?.reading;
+  const seasons = pick && pick.seasons.length > 1 ? <SeasonPicker pick={pick} /> : picking ? <PickerPlate /> : null;
   if (onList) {
     return (
       <div data-where-ask data-where-on-list>
+        {seasons}
         <div className={reading ? "pointer-events-none opacity-40 transition-opacity" : "transition-opacity"}>
           <WhereRow s={s} seen={start} line="On your list" />
         </div>
-        {pick && pick.seasons.length > 1 && <SeasonPicker pick={pick} />}
         <p className="mt-3 text-detail leading-normal text-muted-foreground">
           {s.label} is already on your list{pick && pick.seasons.length > 1 ? ": pick another season to add that one" : ""}. Where you are in it is on its show page.
         </p>
@@ -142,6 +146,7 @@ export function WhereAsk({
   const step = seen > 0 ? stepLine(episodes?.find((e) => e.number === seen), s) : null;
   return (
     <div data-where-ask aria-busy={reading || undefined}>
+      {seasons}
       <div className={reading ? "pointer-events-none opacity-40 transition-opacity" : "transition-opacity"}>
         {/* The show itself, so there's no doubt which; then how far, in words, as the first evening asks it (welcome/how-far.tsx). */}
         <div data-where={s.label} className="mb-4 flex items-center gap-3.5">
@@ -160,7 +165,6 @@ export function WhereAsk({
         </div>
         {s.aired !== 0 && <FarChoices key={s.seasonId} label={s.label} aired={s.aired} finished={s.status === "completed"} seen={seen} said word={s.episodeWord} onSay={setSeen} />}
       </div>
-      {pick && pick.seasons.length > 1 && <SeasonPicker pick={pick} />}
       {couch && (
         <div className="mt-2">
           <SwitchRow
@@ -191,12 +195,15 @@ export function WhereAsk({
   );
 }
 
+/** Where the season picker will be. */
+export const PickerPlate = () => <span aria-hidden data-where-picking className="mb-4 block h-12 animate-pulse rounded-[4px] bg-background" />;
+
 /** Which season: the phone's own picker (a select), each season as seasonChoiceLine says it, latest first. */
 function SeasonPicker({ pick }: { pick: SeasonPick }) {
   return (
     <label
       data-where-season={pick.number}
-      className="mt-2 flex min-h-12 items-center gap-2.5 rounded-[4px] bg-background px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-chyron"
+      className="mb-4 flex min-h-12 items-center gap-2.5 rounded-[4px] bg-background px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-chyron"
     >
       <span className="flex-none text-body-small font-semibold">Season</span>
       <select

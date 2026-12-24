@@ -23,7 +23,7 @@ import { onShelves, startsLine } from "@/lib/shelf";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { followsOf, listingKey, nameKeyOf, writeFirstRun, type ExtraPick, type FirstRunPicks } from "../way-in";
-import { AddNewBlock, ListingsCredit, SearchNote, ShowGroups, useShowSearch } from "../watching/search";
+import { AddNewBlock, ListingsCredit, OtherSeasons, SearchNote, ShowGroups, useShowSearch } from "../watching/search";
 import { pickKey, SportsCard, SportsRows, useRankedSports, useTeamSearch, type Picking, type TeamPick } from "../sports/search";
 import { TeamMark, teamBg } from "../sports/parts";
 import { CheckEmail, Field } from "./account";
@@ -440,6 +440,7 @@ function SearchSheet({
             picked={picked}
             onPick={pickRow}
           />
+          <OtherSeasons rows={search.rows} />
           <SearchNote loading={search.loading} unavailable={search.unavailable} />
           {hereFirst && <SportsCard ranked={ranked} onOpen={picking.toggle} pick={picking} />}
           {!(!hereFirst && ranked.lead) && <SportsRows ranked={ranked} onOpen={picking.toggle} pick={picking} loading={teams.loading} failed={teams.failed} retry={teams.retry} />}
