@@ -71,6 +71,14 @@ test("to everybody: held where it's been given an episode, and open where they s
   assert.equal(mayRead(line({ said_in: "couch", at_ms: null, episode: null }), reader({ mark: 12 })), false, "one we forgot to place is closed, never open");
 });
 
+test("typed in a show's Chat before the app knew its dates: held by when it was typed, since there was no episode to hold it to", () => {
+  const early = (o) => line({ said_in: "show", at_ms: null, author_seen: null, episode: FOR_EVERYBODY, ...o });
+  assert.equal(mayRead(early(), reader({ mark: 11 })), false, "typed after 12 aired, somebody on 11 waits for it");
+  assert.equal(mayRead(early(), reader({ mark: 12 })), true);
+  assert.equal(mayRead(early({ created_at: AIR(1) }), reader({ mark: 11 })), true, "typed long before");
+  assert.equal(mayRead(early({ episode: 11 }), reader({ mark: 11 })), false, "and one reckoned on an episode too early, the same");
+});
+
 test("a line from before keeps its old lock as well as its episode's: the stricter of the two", () => {
   const old = (o) => line({ said_in: null, at_ms: null, author_seen: null, ...o });
   // Typed after 12 aired, worked out as 12's.
@@ -125,6 +133,7 @@ test("a line on a game: before it began always, then as far as it reaches you, a
   const at20 = new Map([["9", start + min(20)]]);
   assert.equal(gameReached(on(), at20), false);
   assert.equal(gameReached(on({ sports_moment: String(start + min(20)) }), at20), true, "said by somebody behind, at a moment you've reached");
+  assert.equal(gameReached(on({ created_at: new Date(start - min(5)), sports_moment: String(start + min(30)) }), at20), false, "said before it began and changed at thirty: it's at thirty");
 });
 
 test("the next thing said is found, whoever's it is but not from somebody who keeps theirs to themselves", () => {

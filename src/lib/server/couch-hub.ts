@@ -26,7 +26,7 @@ import { cutRule, cutSide } from "@/lib/game/cut-stand";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
-import { couchLines, inChat, inNight, quickOf, readerAt, SPORT_SEASONS } from "./said";
+import { couchLines, inChat, inNight, LINES_COUNTED, quickOf, readerAt, SPORT_SEASONS } from "./said";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game, type SeasonHeader } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
@@ -350,7 +350,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   // the couch's standings.
   const markedBy = (of: Iterable<readonly [string, number]>, on: Awaited<typeof behindRead>) => new Map([...of].map(([id, m]) => [id, Math.min(m, on.get(id)?.before ?? EVERYTHING)] as const));
   const feedRead = keptRead ? sw.time("feed", feedFor(user, couchId, people, list, Promise.all([keptRead, behindRead]).then(([m, on]) => markedBy(m, on)), schedulesRead, headersRead)) : null;
-  const accoladesRead = sw.time("accolades", accoladesFor(user, couchId, people, list));
+  const accoladesRead = sw.time("accolades", accoladesFor(user, couchId, people));
   for (const p of [headersRead, schedulesRead, keptRead, feedRead, accoladesRead]) p?.catch(() => {}); // each awaited below
   const [headers, cold, seated, schedules, points, behind] = await Promise.all([
     headersRead,
@@ -359,7 +359,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       ? pool.query("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
       : null,
     schedulesRead,
-    couchPointCounts(couchId, people.map((p) => p.userId)),
+    couchPointCounts(couchId, people.map((p) => p.userId), user.id),
     behindRead,
   ]);
   const mine = new Map<string, string>();
@@ -537,26 +537,24 @@ export async function stillWatching(standings: GameStanding[], archived: Readonl
  * who follow it openly and share Where I am, only on seasons you've finished yourself (so it says nothing your finale's verdict
  * doesn't) and two or more of them watch. Read beside the games' standings, and made of both once those are in.
  */
-async function accoladesFor(user: SessionUser, couchId: string, people: Person[], list: Game[]): Promise<(standings: GameStanding[]) => Accolade[]> {
+async function accoladesFor(user: SessionUser, couchId: string, people: Person[]): Promise<(standings: GameStanding[]) => Accolade[]> {
   const [{ follows, headers }, { rows }, { rows: reacted }, { rows: along }, { rows: finishes }] = await Promise.all([
     followsOf(user.id, people.map((p) => p.userId)).then(async (all) => {
       const follows = all.filter((f) => f.following && !f.private);
       return { follows, headers: await seasonHeaders(follows.map((f) => f.seasonId)) };
     }),
     pool.query(
-      `SELECT user_id, count(*)::int AS n FROM chat_messages
-        WHERE type = 'message' AND ${inChat("chat_messages")} AND created_at > now() - interval '30 days'
-          AND (league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2))
-        GROUP BY user_id`,
-      [list.map((g) => g.leagueId), couchId]
+      `SELECT c.user_id, count(*)::int AS n FROM ${LINES_COUNTED("$1", "$2::uuid")} c
+        WHERE ${inChat("c")} AND c.created_at > now() - interval '30 days' GROUP BY c.user_id`,
+      [user.id, couchId]
     ),
     pool.query(
       `SELECT r.user_id, count(*)::int AS n
-         FROM (SELECT c.user_id, c.season_id, c.couch_id, c.created_at FROM chat_messages c WHERE ${inNight("c")}
-               UNION ALL SELECT w.user_id, w.season_id, w.couch_id, w.created_at FROM watch_reactions w WHERE ${quickOf("w")}) r
-        WHERE r.couch_id = $1 AND r.created_at > now() - interval '30 days' AND ${sharesSql("reactions", "r.user_id", "r.season_id")}
+         FROM (SELECT c.user_id, c.season_id, c.created_at FROM ${LINES_COUNTED("$2", "$1::uuid")} c WHERE ${inNight("c")}
+               UNION ALL SELECT w.user_id, w.season_id, w.created_at FROM watch_reactions w WHERE w.couch_id = $1 AND ${quickOf("w")}) r
+        WHERE r.created_at > now() - interval '30 days' AND ${sharesSql("reactions", "r.user_id", "r.season_id")}
         GROUP BY r.user_id`,
-      [couchId]
+      [couchId, user.id]
     ),
     // A watch along counts once its clock has run a minute (opening one and closing it isn't watching along).
     pool.query(

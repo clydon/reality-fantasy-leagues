@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { minuteOf, threads, momentAt, tell, twoOf, threeOf, bestOf, behindYou, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
+const { minuteOf, threads, momentAt, tell, twoOf, threeOf, bestOf, behindYou, whoHears, howMany, talkers, minutesIn } = jiti("../src/lib/game/told-night.ts");
 
 const at = (m, s = 0) => (m * 60 + s) * 1000;
 let k = 0;
@@ -127,11 +127,31 @@ test("a busy night: the few that stand for the rest, still in the night's order"
 
 test("who you could give something away to: somebody who'll read it and hasn't seen what you have", () => {
   const couch = [{ name: "Casey", seen: 11 }, { name: "Riley", seen: 12 }, { name: "Sam", seen: 9 }];
-  assert.deepEqual(behindYou(couch, 11, 12), { episode: 12, names: ["Casey"] });
-  assert.deepEqual(behindYou(couch, 9, 12), { episode: 10, names: ["Sam"] }, "the furthest back of them");
+  assert.deepEqual(behindYou(couch, 9, 12), { episode: 10, names: ["Sam"], others: false }, "the furthest back of them");
+  assert.deepEqual(behindYou(couch.slice(0, 2), 11, 12), { episode: 12, names: ["Casey"], others: false });
   assert.equal(behindYou(couch, 12, 12), null, "the latest: whoever hasn't seen it doesn't read it");
   assert.equal(behindYou(couch, 11, 11), null);
-  assert.deepEqual(behindYou(couch, 12, Infinity), { episode: 13, names: ["Riley"] });
+  assert.deepEqual(behindYou([{ name: "Riley", seen: 12 }], 12, Infinity), { episode: 13, names: ["Riley"], others: false });
+});
+
+test("somebody further back reads it as they get here, and somebody who hides where they are may be anywhere: both counted, neither named", () => {
+  const casey = { name: "Casey", seen: 11 };
+  assert.deepEqual(behindYou([{ name: "Sam", seen: 3 }], 9, 11), { episode: 10, names: [], others: true }, "Sam on 3 gets to 9 and reads what you say there");
+  assert.deepEqual(behindYou([{ name: "Alex", seen: null }], 9, 11), { episode: 10, names: [], others: true }, "Alex, hiding, may be on 9 now");
+  assert.deepEqual(behindYou([{ name: "Sam", seen: 3 }], 9, 11), behindYou([{ name: "Alex", seen: null }], 9, 11), "and the two say the same, so neither says which");
+  assert.deepEqual(behindYou([casey, { name: "Alex", seen: null }], 10, 12), { episode: 12, names: ["Casey"], others: true });
+  assert.equal(behindYou([{ name: "Riley", seen: 12 }], 9, 12), null, "everybody's as far as you");
+  assert.equal(behindYou([{ name: "Alex", seen: null }], 12, 12), null, "the latest gives nothing away");
+});
+
+test("who hears it, where that isn't the couch as it stands", () => {
+  const on = (o) => whoHears({ couch: { id: "c" }, solo: false, following: true, watchingPrivately: false, ...o });
+  assert.equal(on({}), null);
+  const said = [on({ watchingPrivately: true }), on({ following: false }), on({ following: false, watchingPrivately: true, solo: true }), on({ solo: true }), on({ couch: null, solo: true })];
+  assert.deepEqual(said.map((x) => x.split(":")[0]), ["Watching privately", "Not on your shows", "Not on your shows", "Just you on this couch so far", "Just you here"]);
+  // The watch along says the same, in the same words.
+  const along = require("node:fs").readFileSync(path.join(__dirname, "..", "src", "new", "show", "watch-along.tsx"), "utf8");
+  for (const x of said) assert.ok(along.includes(`"${x}"`), x);
 });
 
 test("who spoke, in the order they did; and a minute that can't be read as the time", () => {

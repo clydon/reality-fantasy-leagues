@@ -20,7 +20,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
-import { EVERYTHING, seenThrough } from "./guard";
+import { EVERYTHING, keepsTo, seenThrough } from "./guard";
 import { liveGames, type LiveGames } from "./live-games";
 import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } from "./live-results";
 import { lookAgain, type HeldBy } from "@/lib/game/said";
@@ -488,7 +488,8 @@ export async function sayAt(
   if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(429, "That's a lot for one episode");
   const line = await writeLine(pool, {
     user: user as SessionUser & { username?: string | null },
-    couchId: ctx.couch,
+    // "What you say stays yours": on no couch at all.
+    couchId: ctx.couch && !(await keepsTo(user.id, seasonId)) ? ctx.couch : null,
     seasonId,
     saidIn: kind === "note" ? "note" : "watch",
     episode: n,

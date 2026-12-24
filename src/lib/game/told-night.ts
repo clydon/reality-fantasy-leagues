@@ -181,11 +181,24 @@ export function minutesIn(ms: number): string {
   return m % 60 ? `${Math.floor(m / 60)} hr ${m % 60} min in` : `${m / 60} hr in`;
 }
 
-/** Whoever will read what you say about an episode and hasn't seen what you have: the first episode you could give away, and who to. `mark`: how
- *  far you've seen. Only somebody whose place is shared is ever in `marks`. */
-export function behindYou(marks: { name: string; seen: number }[], episode: number, mark: number): { episode: number; names: string[] } | null {
-  const here = marks.filter((m) => m.seen >= episode && m.seen < mark);
-  if (!here.length) return null;
+/** Whoever may read what you say about an episode and not have seen what you have. `names`: those who can read it now, and the first `episode` of
+ *  yours they haven't seen. `others`: anybody else it could reach, who's never named: somebody further back, who reads it as they get here, or
+ *  somebody whose place isn't shared (`seen` null), who may be anywhere, so nothing's said of where. Null: nobody, or it's the latest you've seen.
+ *  `mark`: how far that is. */
+export function behindYou(marks: { name: string; seen: number | null }[], episode: number, mark: number): { episode: number; names: string[]; others: boolean } | null {
+  if (episode >= mark) return null;
+  const here = marks.flatMap((m) => (m.seen !== null && m.seen >= episode && m.seen < mark ? [{ name: m.name, seen: m.seen }] : []));
+  const others = marks.some((m) => m.seen === null || m.seen < episode);
+  if (!here.length) return others ? { episode: episode + 1, names: [], others } : null;
   const next = Math.min(...here.map((m) => m.seen)) + 1;
-  return { episode: next, names: here.filter((m) => m.seen < next).map((m) => m.name) };
+  return { episode: next, names: here.filter((m) => m.seen < next).map((m) => m.name), others };
+}
+
+/** Who hears what's said in the box, where it isn't the couch as it stands: the watch along's own words for it (watch-along.tsx). Null: the couch
+ *  does. The server keeps to it (server/guard.ts keepsTo): what stays theirs is written on no couch. */
+export function whoHears(o: { couch: unknown; solo: boolean; following: boolean; watchingPrivately: boolean }): string | null {
+  if (o.couch && !o.following) return "Not on your shows: what you say stays yours";
+  if (o.couch && o.watchingPrivately) return "Watching privately: what you say stays yours";
+  if (!o.solo) return null;
+  return o.couch ? "Just you on this couch so far: what you say waits for whoever joins" : "Just you here: what you say stays yours";
 }

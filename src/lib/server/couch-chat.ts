@@ -5,7 +5,7 @@ import type { ChatReaction } from "@/lib/game/types";
 import { isReadyQuestion } from "@/lib/hub/questions";
 import type { Gif } from "@/lib/game/watch-along";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { authorMark, authorName, messageText, withReactions } from "./chat";
+import { authorMark, authorName, editMessage, messageText, withReactions } from "./chat";
 import { requireCouch, type CouchRole } from "./couches";
 import { gifFrom, type GifSource } from "./gifs";
 import { pool, HttpError } from "./db";
@@ -230,6 +230,11 @@ export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText
   // Everyone in the conversation hears, as it would show them it (step 15 part 2: folded, quiet or not at all).
   notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: name, text, leagueId: scope.postTo, couchId: scope.couchId, seasonId: scope.seasonId });
   return { id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(gif ? { gif } : {}), at: new Date(m.created_at).toISOString(), edited: false, reactions: {} };
+}
+
+/** A line of this conversation's new words, by whoever may change it: held as one its writer typed now would be. */
+export async function editInChat(scope: ChatScope, line: { user_id: string | null }, messageId: string, text: unknown) {
+  return editMessage(messageId, text, line.user_id ? await placeOf(line.user_id, scope, null) : { episode: await lastOut(scope.seasonId), authorSeen: null });
 }
 
 /** A message in this conversation, for reacting, editing or removing; 404 when it isn't one, or it waits for you (`unfold`: unless you've
