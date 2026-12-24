@@ -286,6 +286,38 @@ async function main() {
   await I.takeBack(step1);
   check(!(await q("SELECT 1 FROM shows WHERE tvmaze_id = 9900012")).length, "and the first takes the show with it");
 
+  // A season that came in as people where its show plays in teams of two (docs/PLAN-teams-of-two.md): made again as teams, while nobody has used it.
+  const race = (o = {}) => {
+    const f = deep({ episodes: [], ...o });
+    f.show.tv = { ...f.show.tv, id: 9900032, name: "ZT Race House" };
+    f.season.tv.id = 9900034;
+    return f;
+  };
+  out = await I.importSeason(race(), { go: true });
+  const [raceId, raceIn] = [out.seasonId, out.importId];
+  await q("UPDATE rulebooks SET blocks = jsonb_set(blocks, '{cast,unit}', '\"pairs\"') WHERE season_id = $1", [raceId]);
+  const teams = Array.from({ length: 5 }, (_, i) => [CAST[i * 2], CAST[i * 2 + 1]]);
+  const asTeams = race();
+  asTeams.cast.answer.castaways = teams.map(([a, b]) => ({ name: `${a.split(" ")[0]} & ${b.split(" ")[0]}`, two: [{ name: a, photoUrl: "https://example.com/a.jpg" }, { name: b, photoUrl: "" }], photoUrl: "https://example.com/t.jpg", bio: {} }));
+  const teamsIn = async () => (await q("SELECT name, bio->'two' AS two FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [raceId]));
+  const wasIn = JSON.stringify(await q("SELECT * FROM season_cast WHERE season_id = $1 ORDER BY id", [raceId]));
+  out = await I.importSeason(asTeams, { go: false });
+  check(!out.adds.length && out.differs.some((x) => x.what === "cast" && x.file === 5 && x.site === 10), "teams where the site has people: only said, unless the file says the site's are wrong", out);
+  asTeams.cast.again = true;
+  const follower = (await q('SELECT id FROM "user" LIMIT 1'))[0]?.id ?? (await q(`INSERT INTO "user" (id, name, email, "emailVerified", "createdAt", "updatedAt") VALUES ('zt_race', 'ZT', 'zt_race@example.com', true, now(), now()) RETURNING id`))[0].id;
+  await q("INSERT INTO show_follows (user_id, season_id, following) VALUES ($1, $2, true)", [follower, raceId]);
+  out = await I.importSeason(asTeams, { go: true });
+  check(!out.kept && /can't be made again: somebody follows it/.test(out.problems[0]) && (await teamsIn()).length === 10, "refused once somebody follows it, and nothing's changed", out);
+  await q("DELETE FROM show_follows WHERE season_id = $1", [raceId]);
+  out = await I.importSeason(asTeams, { go: true });
+  let there = await teamsIn();
+  check(out.kept && there.length === 5 && there.every((c) => c.two?.length === 2) && there[0].name === "Ada & Bea" && out.adds.includes("5 teams of two in it"), "nobody has used it: the people come out and the teams go in, each of the two by name", { out, there });
+  const same = await I.importSeason(asTeams, { go: true });
+  check(!same.adds.length && !same.problems.length && !same.differs.length, "the same file again changes nothing", same);
+  await I.takeBack(out.importId);
+  check(JSON.stringify(await q("SELECT * FROM season_cast WHERE season_id = $1 ORDER BY id", [raceId])) === wasIn, "taken back: the same people, as they were");
+  await I.takeBack(raceIn);
+
   // Somebody who leaves and comes back, on a show whose rules bring people back; and somebody who arrives partway.
   const house = structuredClone(file);
   house.show.tv = { ...house.show.tv, id: 9900022, name: "ZT Way Back House" };

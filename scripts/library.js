@@ -7,6 +7,8 @@
 //   node scripts/library.js ask <name> [rules|scores|cast|episodes|recaps]   the next questions, in <folder>/ask/, as the app would ask our bot
 //   node scripts/library.js take <name> rules|scores|recaps <answer.json>   an answer into the file, read as the app reads it
 //   node scripts/library.js take <name> cast <a.json> <b.json>  two readers' casts, only what both found kept
+//   node scripts/library.js take <name> cast <a.json> <b.json> --again   the same, for a season whose people on the site are wrong: they come out for
+//                                                              these, while nobody has used the season (a show of teams that came in as people)
 //   node scripts/library.js take <name> cast listing                  a scripted show's characters, as the TV listings have them
 //   node scripts/library.js read <name>                        the readers' answers in <folder>/answers/<a|b|c>/e01.json held together: what a
 //                                                              third reader is to be asked (<folder>/ask/third.txt), else the episodes go in
@@ -168,7 +170,7 @@ const commands = {
         a.castaways.sort((x, y) => x.name.localeCompare(y.name));
         console.log("  in order of name: the season's begun, and any other order could say who went when");
       }
-      f.cast = { from: "chat", answer: a, credits: await make().creditsOf(f) };
+      f.cast = { from: "chat", answer: a, credits: await make().creditsOf(f), ...(process.argv.includes("--again") ? { again: true } : {}) };
     } else if (what === "recaps") {
       const seen = new Map(f.episodes.map((e) => [e.n, e]));
       for (const e of a.episodes ?? []) seen.set(e.number, { ...(seen.get(e.number) ?? { n: e.number, readers: [] }), recap: { headline: e.headline || null, summary: e.summary } });

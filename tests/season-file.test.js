@@ -118,4 +118,13 @@ test("two readers' casts: the same people, and only what both found", () => {
   );
   assert.deepEqual(two.cast.castaways.map((c) => c.name), ["Gabriel Cerease", "Jonathon Robinson", "Amena Moat"]);
   assert.deepEqual(two.apart, ["Ann Hall", "Ann Moat", "Ann"], "two it could be is nobody");
+  // A team of two is its two people, however each reader put them.
+  const team = (name, xs) => ({ name, photoUrl: "", bio: { line: "" }, two: xs.map(([n, photoUrl = ""]) => ({ name: n, photoUrl })) });
+  const race = F.castOfTwo(
+    { castaways: [team("Erin & Javi", [["Erin Moat"], ["Javi Tower", "https://x/j.jpg"]]), team("Erin & Jo", [["Erin Keep"], ["Jo Gate"]])] },
+    { castaways: [team("Jo & Erin", [["Jo Gate"], ["Erin Keep"]]), team("Javi & Erin", [["Javi Tower"], ["Erin Moat", "https://x/e.jpg"]])] }
+  );
+  assert.deepEqual([race.apart, race.named], [[], []]);
+  assert.deepEqual(race.cast.castaways.map((c) => c.name), ["Erin & Javi", "Erin & Jo"]);
+  assert.deepEqual(race.cast.castaways[0].two, [{ name: "Erin Moat", photoUrl: "https://x/e.jpg" }, { name: "Javi Tower", photoUrl: "https://x/j.jpg" }]);
 });

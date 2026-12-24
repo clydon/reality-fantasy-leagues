@@ -24,7 +24,7 @@ import { pool, withLeagueLock } from "./db";
 import { cutFor, type ShowCut, type StoredCut } from "./show-cuts";
 import { episodeGuestCast, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
 import { applyApprovedCastToLeagues, seasonCastRows } from "./season-cast";
-import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Show and season art and cast photos, found on their own (docs/RESEARCH-show-art-and-cast-photos.md; migration 0139; the
 // pure half is src/lib/game/show-art.ts). When a show or season is made, its cast arrives, an admin asks, or the daily
@@ -218,9 +218,9 @@ export async function castAnchor(seasonId: string, listingsBase?: string): Promi
   try {
     const s = await linkedSeason(seasonId, listingsBase);
     if (!s) return { season: null, year: null, credits: [] };
-    const { rows } = await pool.query("SELECT name FROM show_seasons WHERE id = $1", [seasonId]);
+    const { rows } = await pool.query("SELECT name, called FROM show_seasons WHERE id = $1", [seasonId]);
     const own = (rows[0]?.name as string | null)?.trim();
-    const season = s.season_number > 1900 ? (own ?? null) : `season ${s.season_number}${own && !/^season\b/i.test(own) ? ` ("${own}")` : ""}`;
+    const season = s.season_number > 1900 ? (own ?? null) : `season ${askedSeason({ season_number: s.season_number, called: rows[0]?.called })}${own && !/^season\b/i.test(own) ? ` ("${own}")` : ""}`;
     const year = s.premiere ? Number(s.premiere.slice(0, 4)) : null;
     if (s.kind === "sport") return { season, year, credits: [] };
     let credits: Credit[] = s.tmdb_id && tmdbOn() ? await tmdbSeasonCredits(s).catch(() => []) : [];
@@ -236,7 +236,8 @@ export async function castAnchor(seasonId: string, listingsBase?: string): Promi
  *  credits to tell, six or more). Why, in a sentence, else null. */
 export function notThisSeason(names: string[], credits: Credit[]): string | null {
   if (credits.length < 6 || names.length < 3) return null;
-  const hit = names.filter((n) => matchCredit(n, credits)).length;
+  // A team of two is credited by its people: either of them says it's this season's.
+  const hit = names.filter((n) => [n, ...(n.includes(" & ") ? n.split(" & ") : [])].some((x) => matchCredit(x, credits))).length;
   if (hit * 2 >= names.length) return null;
   const them = credits.slice(0, 3).map((c) => c.names[0]).join(", ");
   return `That isn't this season's cast: only ${hit} of the ${names.length} are in its TV listing (which has ${them} and more).`;

@@ -29,7 +29,8 @@ import { inOneTx } from "./one-tx";
 // What it never does:
 //   a season somebody plays   nothing's written on it at all; where the file says otherwise is a line on the desk
 //   what's there              a rulebook, a cast, an episode anybody has answered, a write-up: left as it is. Only blanks are filled (a photo, a
-//                             bio, a name they go by), never one a person emptied
+//                             bio, a name they go by), never one a person emptied. The one exception is a cast the file says is wrong here
+//                             (`cast.again`), and only while nobody has used the season and no result names anybody (startOver)
 //   half a file               a result its readers still split on, or only one of them found, and the whole file is refused: imported results
 //                             wait for nobody, so our bot has nothing to look up again (watched-results.ts, the tie-break)
 // The same file twice changes nothing. What it added is kept with it (library_imports.added), so all of it can be taken back in one step while
@@ -67,6 +68,8 @@ interface Added {
   /** A show that was here and not a game yet, set up by the file: how it was. */
   setUp?: { show: Record<string, unknown>; season: Record<string, unknown> };
   cast?: string[];
+  /** Whoever was in it before a cast made again: their rows, which taking it back puts there again. */
+  castWas?: Record<string, unknown>[];
   filled?: { id: string; field: "photo_url" | "goes_by" | "props"; to: unknown }[];
   episodes?: number[];
   recaps?: number[];
@@ -222,6 +225,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   }
 
   // ---- who's in it ----
+  if (file.cast?.again && !added.season) await startOver(db, { showId, seasonId, number: file.season.tv.number }, file, r, added);
   if (file.cast) await castIn(db, seasonId, file, r, added, played, listed);
 
   // ---- what happened ----
@@ -273,9 +277,27 @@ async function rulesDiffer(db: PoolClient, seasonId: string, file: SeasonFile, r
   r.differs.push({ what: "rules", file: parts.size, site: parts.size, line: `How it's played differs in ${plural(parts.size, "part")}: ${[...parts].slice(0, 6).join(", ")}` });
 }
 
+/** The people a season has come out for the file's own, because the file says they're wrong. Refused once anybody has used the season, a result names
+ *  somebody, or a person on the desk has locked one. The same file again finds its own people here and leaves them. */
+async function startOver(db: PoolClient, at: { showId: string; seasonId: string; number: number }, file: SeasonFile, r: ImportReport, added: Added): Promise<void> {
+  const key = (n: unknown) => String(n ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+  const { rows: was } = await db.query<Record<string, unknown> & { id: string; name: string; locked_at: Date | null }>("SELECT * FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [at.seasonId]);
+  const theirs = new Set(((file.cast!.answer as { castaways?: { name?: string }[] }).castaways ?? []).map((c) => key(c.name)));
+  if (!was.length || (was.length === theirs.size && was.every((c) => theirs.has(key(c.name))))) return;
+  const no = (why: string) => new Refused([`Its cast can't be made again: ${why}`]);
+  for (const [sql, why] of USED) if ((await db.query(`${sql} LIMIT 1`, [at.seasonId])).rows.length) throw no(why);
+  if ((await db.query("SELECT 1 FROM season_decisions WHERE season_id = $1 LIMIT 1", [at.seasonId])).rows.length || (await db.query("SELECT 1 FROM episode_research WHERE show_id = $1 AND season_number = $2 LIMIT 1", [at.showId, at.number])).rows.length)
+    throw no("it has results, and they name the people here");
+  if (was.some((c) => c.locked_at)) throw no("somebody on the desk locked one of them");
+  await db.query("DELETE FROM season_cast WHERE season_id = $1", [at.seasonId]);
+  for (const c of was) await db.query("INSERT INTO season_cast_changes (season_id, season_cast_id, field, before, after, changed_by) VALUES ($1, $2, 'removed', $3, NULL, NULL)", [at.seasonId, c.id, c.name]);
+  added.castWas = was;
+  r.adds.push(`Its cast made again: the ${was.length} here come out`);
+}
+
 /** Who's in it: everyone, where there's nobody; else blanks filled, and who's only on one side said. */
 async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: ImportReport, added: Added, played: boolean, listed: boolean): Promise<void> {
-  type Theirs = { name?: string; photoUrl?: string; goesBy?: string; bio?: Record<string, unknown>; properties?: Record<string, unknown> };
+  type Theirs = { name?: string; two?: unknown; photoUrl?: string; goesBy?: string; bio?: Record<string, unknown>; properties?: Record<string, unknown> };
   const people = async () => (await db.query<{ id: string; name: string; photo_url: string | null; goes_by: string | null; props: Record<string, unknown>; locked: boolean }>("SELECT id, name, photo_url, goes_by, props, locked_at IS NOT NULL AS locked FROM season_cast WHERE season_id = $1", [seasonId])).rows;
   let ours = await people();
   // Games somebody started before anybody was announced have nobody in them either: they get their people with the season (sendCast), as from the desk.
@@ -291,7 +313,7 @@ async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
     else await castFromFile(seasonId, JSON.stringify(file.cast!.answer), file.cast!.credits);
     ours = await people();
     if (!added.season) added.cast = ours.map((c) => c.id);
-    r.adds.push(`${plural(ours.length, "person", "people")} in it`);
+    r.adds.push(`${theirs.some((t) => t.two) ? plural(ours.length, "team of two", "teams of two") : plural(ours.length, "person", "people")} in it`);
   }
   // What they go by was asked with the cast, and again where the readers had the season to go on: our bot needn't.
   if (!played || waiting)
@@ -490,6 +512,10 @@ export async function takeBack(id: string): Promise<{ text: string }> {
         else if (f.field === "photo_url" || f.field === "goes_by") await db.query(`UPDATE season_cast SET ${f.field} = NULL WHERE id = $1 AND ${f.field} = $2`, [f.id, String(f.to)]);
       }
       if (a.cast?.length) await db.query("DELETE FROM season_cast WHERE id = ANY($1::uuid[])", [a.cast]);
+      if (a.castWas?.length) {
+        await db.query("INSERT INTO season_cast SELECT * FROM jsonb_populate_recordset(NULL::season_cast, $1::jsonb)", [JSON.stringify(a.castWas)]);
+        await db.query("UPDATE show_seasons SET cast_size = $2, updated_at = now() WHERE id = $1", [m.season_id, a.castWas.length]);
+      }
       if (a.setUp) {
         await db.query("UPDATE rulebooks SET status = 'archived', updated_at = now() WHERE owner_kind = 'season' AND season_id = $1 AND status <> 'archived'", [m.season_id]);
         await db.query("DELETE FROM show_setups WHERE season_id = $1 AND started_by IS NULL", [m.season_id]);
@@ -497,7 +523,7 @@ export async function takeBack(id: string): Promise<{ text: string }> {
           db.query(`UPDATE ${table} SET ${keys.map((k, i) => `${k} = $${i + 2}`).join(", ")}, updated_at = now() WHERE id = $1`, [id_, ...keys.map((k) => was[k] ?? null)]);
         await put("show_seasons", SEASON_WAS, m.season_id, a.setUp.season);
         await put("shows", SHOW_WAS, m.show_id, a.setUp.show);
-      } else if (a.cast?.length) await db.query("UPDATE show_seasons SET cast_approved_at = NULL, cast_approved_by = NULL, cast_size = NULL WHERE id = $1", [m.season_id]);
+      } else if (a.cast?.length && !a.castWas?.length) await db.query("UPDATE show_seasons SET cast_approved_at = NULL, cast_approved_by = NULL, cast_size = NULL WHERE id = $1", [m.season_id]);
     }
     await db.query("UPDATE library_imports SET undone_at = now() WHERE id = $1", [id]);
     return { text: `${m.label}'s import is taken back` };

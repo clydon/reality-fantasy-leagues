@@ -51,6 +51,7 @@ const { z } = require("zod");
 const { termsFor } = require("./wiki-sync.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { askedSeason } = require("../src/lib/game/season-name.js");
 const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/game/formats/cast-listed.js");
 // The show's game rules (docs/PLAN-show-formats.md): what the checklist asks, which contradictions to
 // flag, and which answers become which results are the format's. The run, the providers, the
@@ -481,7 +482,7 @@ const BetAnswers = z
 // Provider-neutral on purpose: it says "search" and never names a tool, because the three providers
 // expose search as three different mechanisms (a server tool, a grounding flag, a search parameter)
 // and none of them needs to be told what its own search is called.
-function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
+function buildPrompt({ showName, season, seasonAsked = season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
   // The season's word for its groups when the timeline says it (F3 part 2: the context's), else the show's own.
   const group = String(groupWord || terms.tribe || "tribe").toLowerCase();
   const groupOf = (n) => (format.hasGroups && castGroups[n] ? castGroups[n] : null);
@@ -509,7 +510,7 @@ function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, 
   ].join("\n");
 
   const user = [
-    `${showName} season ${season}, episode ${episodeNumber}.`,
+    `${showName} season ${seasonAsked}, episode ${episodeNumber}.`,
     "",
     `Research what happened in this episode and fill in the checklist for each of these ${castNames.length} ${terms.castaways}:`,
     "",
@@ -1599,7 +1600,7 @@ async function catalogEntry(pool, showSlug, season, label) {
   const { rows } = await pool.query(
     `SELECT s.id AS show_id, s.name AS show_name, s.listing, s.castaway_term, s.tribe_term,
             s.research_domains, s.wiki_api_url, s.format,
-            ss.id AS season_id, ss.name AS season_name
+            ss.id AS season_id, ss.name AS season_name, ss.called AS season_called
        FROM shows s LEFT JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number = $2
       WHERE s.slug = $1`,
     [showSlug, season]
@@ -1749,6 +1750,8 @@ function contextFrom(entry, showSlug, season, episodeNumber, castNames, called, 
     showSlug,
     showName: askedAs({ name: entry.show_name, listing: entry.listing }),
     season: Number(season),
+    // How the question says it: what people call the season, which isn't always the number it's filed by.
+    seasonAsked: askedSeason({ season_number: Number(season), called: entry.season_called }),
     seasonId: entry.season_id || null,
     seasonName: entry.season_name || null,
     episodeNumber,

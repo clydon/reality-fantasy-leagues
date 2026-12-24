@@ -7,7 +7,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 import { castChanges, castPlan, changesLine, type CastChange, type CastPicks, type CastProps, type TheirCastaway } from "@/lib/desk-cast-diff";
 import type { CastBio } from "@/lib/game/formats/cast-prompt";
-import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
+import { bioOf, propertyViews, propsOf, seasonCastAsked, type CastPropertyView } from "./cast-props";
 import { propsLine } from "@/lib/cast-props-words";
 import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
@@ -77,13 +77,14 @@ type Terms = ReturnType<typeof termsOf>;
 
 /** The rules a cast is read against (the season's format, in the show's own words): whether it has groups, and its roles. */
 async function castFormat(s: SeasonRow): Promise<CastFormat> {
-  const [f, properties] = await Promise.all([seasonFormat(pool, s.id), seasonCastProperties(s.id)]);
+  const [f, { properties, pairs }] = await Promise.all([seasonFormat(pool, s.id), seasonCastAsked(s.id)]);
   return {
     name: s.show_name,
     hasGroups: !!f?.hasGroups,
     roles: f?.roles,
     // What else the show sorts its people by (the season's rulebook): asked of each person, and diffed (docs/PLAN-cast-properties.md).
     properties,
+    pairs,
     terms: { ...(f?.terms ?? {}), castaway: s.castaway_term || f?.terms?.castaway || "Castaway", tribe: s.tribe_term || f?.terms?.tribe || "Tribe" },
   } as CastFormat;
 }

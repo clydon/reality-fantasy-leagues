@@ -1,6 +1,6 @@
 # Plan: a cast of teams of two (The Amazing Race 39)
 
-> **Status (2026-12-24):** written down, nothing done. BACKLOG 903. Asked for by the main session: the season is on the site as 26 people, its own rulebook says 13 teams of two (`cast.unit: "pairs"`), and the new
+> **Status (2026-12-24):** what it needs is built on `library-next` and not released; the season itself isn't touched, and its file isn't made. BACKLOG 903. Asked for by the main session: the season is on the site as 26 people, its own rulebook says 13 teams of two (`cast.unit: "pairs"`), and the new
 > card for a face ([one-face.md](design-round/one-face.md), on `one-face`) shows two people together.
 
 ## What's there
@@ -14,30 +14,37 @@ Read on a copy of the December 22 backup, by counts:
 | Its episodes | 12, dated and titled. **No results and no write-ups** |
 | Who follows it, and games on it | **Nobody, and none** |
 
-So nothing anybody has scored, picked or marked moves, and the whole cast can simply be made again. **Ask that again on the live site just before:** the backup is two days old. If somebody has started to follow it, only their
-place in it matters, and that stays; if somebody has started a game, stop, since its teams and picks are held by person.
+So nothing anybody has scored, picked or marked moves, and the whole cast can simply be made again. The backup is two days old, so the file asks the live site again
+as it goes in, and is refused if anybody has started to follow it or play it.
 
 ## Why it happened
 
-The question our bot asks for a cast (`buildCastPrompt`, src/lib/game/formats/cast-prompt.js) says "One row per person" on every show, a show of pairs too. The rulebook knew; nothing told the question. The next show of pairs would come
+The question our bot asked for a cast (`buildCastPrompt`, src/lib/game/formats/cast-prompt.js) said "One row per person" on every show, a show of pairs too. The rulebook knew; nothing told the question. The next show of pairs would come
 in the same way.
 
-## What it takes
+## What's built (branch `library-next`, off `show-library`)
 
-1. **The question asks for a team a row where the rulebook says pairs** (cast-prompt.js): the name as the show bills them, both ("Erin & Javi"), one photo of the two where there is one, and each of them by full name with a
-   photo of their own. `parseCastImport` keeps the two as `bio.two` (`[{ name, photo }, { name, photo }]`), the shape `one-face` already reads (cast-props.ts there); a row that names one person, or an answer with twice as
-   many rows as `usualSize`, is said as a problem and doesn't go in by itself. On a show of people nothing about the question changes: hold it to today's text in a test. Small.
-2. **"Goes by" is both.** On `one-face`, cast-name.js never halves "Erin & Javi"; that branch goes first, or its few lines come with this.
-3. **The season's cast made again.** The desk has no way to start a cast over: it can take a person out, one at a time (`removeCastaway`: refused where anything has them, and here nothing does), and add from an answer. Three ways:
-   - by hand on the desk: 26 times "Remove", then the cast asked for again. Nothing new to build, a dull quarter of an hour;
-   - **"Start its cast over" on the desk's cast page (recommended):** offered only while nobody plays the season and no result names anybody, two taps, a line in History that puts the old rows back. It's
-     what any season brought in wrong needs, not this one alone. Small to medium;
-   - a one-off on the server. Not this: nobody could see it or undo it.
-4. **Its results, 12 episodes, by the library.** An import never replaces a cast: today a file with 13 teams would only say "13 only in the file, 26 only here" and leave everything. Once the cast is empty a file fills it, its 12
-   episodes and their write-ups in one go. Two readers, the name asked for being the team's; the Roadblock's "which of them did it" is already a field of its own (`<segment>Member`). About what a season this long costs any reader.
-   `cast_approved_at` stays set while the cast is empty, so check on a copy that the file's people still go in as approved.
-5. **Look at it at 390:** the season's page, Players, the card, and Start a game's lineup and pick. A name as long as "Dafina & Saran Dunmore" is the one to look at; and that a team is said to be out, not "they are".
+- **The question asks for a team a row** where the rulebook says pairs (cast-prompt.js): the team as the show bills it, each of the two by full name with a photo of their own where there is one, and one photo of both. An answer that names
+  one person has a problem on that row and doesn't go in. Every other show's question is what it was, word for word.
+- **Each of the two is kept** in `season_cast.bio.two`, the shape the new card for a face reads.
+- **A team is credited by its people.** The listings name 26 people, and 13 real teams were refused as "another season's cast" (tried on the copy): either of the two counts now.
+- **Two readers' teams are joined by who's in them,** whichever is named first.
+- **A file can have a season's cast made again:** `library.js take <name> cast a.json b.json --again`. The people there come out and the file's go in, in one step, and taking the import back puts the same rows there again. Refused once
+  anybody follows, plays, watched or talked about the season, a result names anybody, or the desk has locked somebody. Without `--again` an import still never replaces anybody.
+- Checks: tests/cast-import.test.js, tests/season-file.test.js, `check-library.js`.
 
-**The order:** `one-face` live, 1 on a branch of its own, 3, then 4 with the user's word like any season.
+## The steps, for the second batch
+
+Before: this branch's release is up, and the new card for a face (`one-face`) with it or before it; without that branch a team is called by its first word ("Erin").
+
+1. A folder of its own, on this PC: `node scripts/library.js start --tv=18 --season=39 --db=restore_library`. That copy has the season as the site has it, so the questions come in its own rulebook's words.
+2. `node scripts/library.js ask <name> cast --db=restore_library`, to two readers. Then `take <name> cast a.json b.json --again --db=restore_library`.
+3. `ask <name> episodes`, `read`, `ask <name> recaps`, as for any season ([IMPORT-A-SHOW.md](IMPORT-A-SHOW.md)): 12 episodes. The teams go in with no results if this is left for later, and a second file, without `--again`, brings them.
+4. `node scripts/library.js check <name> --db=restore_library`. It should say "Its cast made again: the 26 here come out", "13 teams of two in it" and "How it's played, as it is".
+5. On the user's word, `bash scripts/server/library.sh <name>`, which asks the live site the same and writes nothing. **If it says somebody follows it or there's a game on it, stop there.**
+6. `bash scripts/server/library.sh --go <name>`, and look at it at 390: the season's page, Players, a team's card, Start a game's lineup and a pick. The longest names are the ones to look at.
+7. To take it back: `bash scripts/server/library.sh --back <the id --go printed>`, while nobody has used it.
 
 **Only this one:** no other season on the site has a rulebook of pairs (the same copy), and none of the library's files does.
+
+**Left:** photos found in the listings for a new cast aren't looked for by each of the two, so our bot's own answer for a show of pairs has only the photos it found.

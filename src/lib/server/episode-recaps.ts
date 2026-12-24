@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { fromName } from "@/lib/game/cast-name.js";
 import { calledIn, listed, type Called } from "@/lib/game/formats/cast-listed.js";
 import { askedAs } from "@/lib/game/show-asked.js";
+import { askedSeason } from "@/lib/game/season-name.js";
 import { capRecap, HEADLINE_MAX, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { epName, showWords } from "@/lib/game/show-words";
 import { askBot, askBotStatus } from "./ask-bot";
@@ -96,7 +97,7 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
   const [schedules, { rows }, { rows: have }, marks, { rows: cast }] = await Promise.all([
     seasonSchedules([seasonId]),
     db.query(
-      `SELECT s.name, s.listing, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number, ss.name AS season_name
+      `SELECT s.name, s.listing, s.kind, s.castaway_term, s.castaway_plural, s.episode_term, ss.season_number, ss.called, ss.name AS season_name
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
@@ -114,7 +115,7 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
     show: askedAs({ name: r.name as string, listing: r.listing }),
     cast: r.kind === "sport" ? [] : cast.map((c) => c.name as string),
     called: r.kind === "sport" ? {} : calledIn(cast),
-    seasonLabel: r.season_name || (r.season_number ? `season ${r.season_number}` : "this season"),
+    seasonLabel: (!r.called && r.season_name) || (r.season_number ? `season ${askedSeason({ season_number: r.season_number, called: r.called })}` : "this season"),
     kind: r.kind,
     // A team's season names its games ("Chiefs at Bills, Week 12"): the prompt says which game each number is.
     words: { ...showWords({ castaway: r.castaway_term, people: r.castaway_plural, episode: r.episode_term }), names: r.kind === "sport" ? ((await sportsGameNames([seasonId])).get(seasonId) ?? null) : null },

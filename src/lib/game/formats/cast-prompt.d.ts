@@ -3,7 +3,7 @@ import type { GameFormat } from "./index";
 import type { RulebookCastProperty } from "./rulebook-schema";
 
 /** What the cast flow reads off a format -- a whole GameFormat, or one with the show's own terms swapped in. */
-export type CastFormat = Pick<GameFormat, "terms" | "hasGroups" | "roles"> & { name?: string; properties?: RulebookCastProperty[] };
+export type CastFormat = Pick<GameFormat, "terms" | "hasGroups" | "roles"> & { name?: string; properties?: RulebookCastProperty[]; /** Teams of two: a row a team (the rulebook's cast.unit "pairs"). */ pairs?: boolean };
 
 /** Who someone is, as the show bills them (season_cast.bio): only what's stated. */
 export interface CastBio {
