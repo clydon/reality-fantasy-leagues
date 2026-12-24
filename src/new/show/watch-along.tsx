@@ -2409,9 +2409,9 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
         </section>
   );
   // Over the ways in: what locks, then the question about ads (your own clock only: the live airing has its ads), each once what goes above
-  // it is in, so neither moves the other's buttons. Whether anything will come is known from the start: the art keeps its height.
+  // it is in, so neither moves the other's buttons. Room's kept for them till they're in; with nothing to say after all, the art takes it.
   const asked = !soon && (resume ? resume.mode !== "live" : !live) && ads;
-  const over = locking || unmade.length > 0 || !!asked;
+  const over = (locking && (!locks || locks.length > 0)) || unmade.length > 0 || !!asked;
   return (
     <StartFrame
       data-watch-start={resume ? "back" : "start"}
