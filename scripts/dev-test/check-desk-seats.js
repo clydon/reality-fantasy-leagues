@@ -322,6 +322,11 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
       const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px`);
     };
+    /** The toast's Undo, as a person taps it: it takes none in its first half second (toast.tsx UNDO_GUARD_MS: it can rise under a double tap). */
+    const tapUndo = async () => {
+      await pg.waitForTimeout(700);
+      await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    };
     const toasted = async (re) => {
       try {
         await pg.waitForFunction((src) => new RegExp(src).test(document.querySelector("[data-toast]")?.textContent || ""), re.source, { timeout: 15000 });
@@ -420,9 +425,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-link-go]").click();
     check(/zt_dt_kat is in zt_dt_fern's seat in ZT DT Outlast, as a Game admin/.test(await toasted(/is in/)), "Link: the toast");
     await pg.locator(`[data-seat='${U("kat")}']`).waitFor({ timeout: 15000 });
-    // As a person would: the toast takes no tap in its first half second (toast.tsx UNDO_GUARD_MS: it can rise under a double tap).
-    await pg.waitForTimeout(700);
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
     const undid = await toasted(/^(?!.*is in zt_dt_fern's seat).+/);
     check(/Undone/.test(undid), "the toast's Undo says so", undid);
     await pg.locator(`[data-seat='${U("fern")}']`).waitFor({ timeout: 15000 });
@@ -435,7 +438,7 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     await pg.locator("[data-link-go]").click();
     check(/zt_dt_gus is in mo's seat/.test(await toasted(/is in/)), "gus in mo's seat");
     await pg.locator(`[data-seat='${U("gus")}']`).waitFor({ timeout: 15000 });
-    await pg.locator("[data-toast] button", { hasText: "Undo" }).click();
+    await tapUndo();
     await pg.locator("[data-seat-empty='mo']").waitFor({ timeout: 15000 });
     // jo, who runs it alone, picked for mo's seat: they stay Commissioner
     await pg.locator("[data-seat-link='mo']").click();
