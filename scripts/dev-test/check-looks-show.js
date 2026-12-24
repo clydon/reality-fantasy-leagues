@@ -207,7 +207,7 @@ const go = async (page, url, ready) => {
           await page.locator(door).first().click();
           await page.locator(`${sheet} [data-ledger-here]`).waitFor({ timeout: 20000 });
           await page.waitForTimeout(700);
-          // "How far each of us has got, so nobody spoils it."
+          // "How far along each of us is, so nobody spoils it."
           check(/Where everyone is/i.test(await page.locator(sheet).innerText()), `${name} opens Where everyone is`);
           check((await page.locator(`${sheet} [data-where-group]`).count()) >= 1, `${name}: faces on the episodes they're up to`);
           // Two rounds of readers took big bare numbers for places in a league.

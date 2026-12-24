@@ -26,7 +26,7 @@ the sentence says, or the page's order changes until it does.
 | An episode | "Everything that happened in one episode." |
 | The cast | "Everyone on the show, and who's still in." |
 | Their stats | "Who's done what on the show, and who's done it most." |
-| Where everyone is | "How far each of us has got, so nobody spoils it." |
+| Where everyone is | "How far along each of us is, so nobody spoils it." |
 | A draft in turns | "We take turns picking, and it says whose turn it is." |
 | Looking it up | "It's still looking this up, and you don't have to wait." |
 | Finished games | "Who won each of our games, and by how much." |
