@@ -395,6 +395,13 @@ export async function refreshSportsEvents(opts: { providers?: SportsProvider[]; 
   } catch (e) {
     errors.push(`final pushes: ${(e as Error).message.slice(0, 160)}`);
   }
+  // The next week of a game whose last one is over, made now: what the reminders below and Home read (sport-pace-clock.ts).
+  try {
+    const { openNextWeeks } = await import("../sport-pace-clock");
+    await openNextWeeks(opts.only);
+  } catch (e) {
+    errors.push(`next weeks: ${(e as Error).message.slice(0, 160)}`);
+  }
   // And before the locks: a week's picks open, a pick left, a Call it due (pick-pushes.ts: loaded here for the same reason).
   try {
     const { pushSportsPicks } = await import("./pick-pushes");
