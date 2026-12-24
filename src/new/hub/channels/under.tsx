@@ -41,7 +41,7 @@ export const Under = memo(function Under({ home, couch, hub, h, asking }: { home
       {!hasNew(people) && <Talked h={h} home={home} />}
       <Games h={h} hub={hub} />
       <BigNumber h={h} />
-      <NextUp home={home} couch={couch} className="mx-4 mt-12" />
+      <NextUp home={home} couch={couch} className="mx-4 mt-12" quiet />
       {!couch && <PlayOnYourOwn home={home} />}
       </div>
     </Loaded>

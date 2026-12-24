@@ -138,10 +138,10 @@ export function Sheet({
             <div className="flex flex-none items-center">
               {stepper && (
                 <>
-                  <button type="button" data-sheet-prev aria-label={stepper.prev ? `Previous: ${stepper.prev}` : (stepper.ends?.[0] ?? "No one ahead")} disabled={!stepper.prev} onClick={() => step.go(-1)} className="grid h-10 w-9 place-items-center rounded-[3px] text-muted-foreground hover:bg-secondary disabled:opacity-30">
+                  <button type="button" data-sheet-prev aria-label={stepper.prev ? `Previous: ${stepper.prev}` : (stepper.ends?.[0] ?? "No one ahead")} disabled={!stepper.prev} onClick={() => step.go(-1)} className="grid h-11 w-10 place-items-center rounded-[3px] text-muted-foreground hover:bg-secondary disabled:opacity-30">
                     <ChevronLeft className="size-5" aria-hidden />
                   </button>
-                  <button type="button" data-sheet-next aria-label={stepper.next ? `Next: ${stepper.next}` : (stepper.ends?.[1] ?? "No one behind")} disabled={!stepper.next} onClick={() => step.go(1)} className="grid h-10 w-9 place-items-center rounded-[3px] text-muted-foreground hover:bg-secondary disabled:opacity-30">
+                  <button type="button" data-sheet-next aria-label={stepper.next ? `Next: ${stepper.next}` : (stepper.ends?.[1] ?? "No one behind")} disabled={!stepper.next} onClick={() => step.go(1)} className="grid h-11 w-10 place-items-center rounded-[3px] text-muted-foreground hover:bg-secondary disabled:opacity-30">
                     <ChevronRight className="size-5" aria-hidden />
                   </button>
                   <span aria-hidden className="mx-1 h-5 w-px bg-border" />

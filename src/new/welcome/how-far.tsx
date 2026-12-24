@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GROUP, ROW } from "../couch/gallery-bold/parts";
 import { Stepper } from "../ui/parts";
 import { whereCap } from "../way-in";
@@ -15,6 +15,12 @@ export const farOf = (seen: number, aired: number | null) => (seen <= 0 ? "Not s
  *  its own Done). */
 export function FarChoices({ label, aired, finished = false, seen, said, onSay, onDone, word = "Episode" }: { label: string; aired: number | null; finished?: boolean; seen: number; said: boolean; onSay: (seen: number) => void; /** None where a button of the page's own finishes it (Add a show). */ onDone?: (seen: number) => void; /** What the show calls one. */ word?: string }) {
   const [part, setPart] = useState(said && seen > 0 && (aired == null || seen < aired));
+  // Partway opens in its button's place: whoever tapped it by keyboard goes on from there.
+  const [opened, setOpened] = useState(false);
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (opened) row.current?.querySelector<HTMLElement>("button:not([disabled])")?.focus({ preventScroll: true });
+  }, [opened]);
   const top = whereCap(aired);
   const known = aired != null;
   const at = Math.max(1, seen);
@@ -30,7 +36,7 @@ export function FarChoices({ label, aired, finished = false, seen, said, onSay, 
       {choice("all", finished ? "I’ve seen it all" : "All caught up", said && !part && seen >= top, () => (setPart(false), say(top)), known ? `${aired} ${word.toLowerCase()}${aired === 1 ? "" : "s"}${finished ? "" : " so far"}` : undefined)}
       {(!known || aired > 1) &&
         (part ? (
-          <div data-far="part" className={`${ROW} min-h-[60px] py-2 text-row font-semibold`}>
+          <div ref={row} data-far="part" className={`${ROW} min-h-[60px] bg-foreground/[0.1] py-2 text-row font-semibold`}>
             <span className="min-w-0 flex-1">Through {word} {at}</span>
             <Stepper value={at} max={known ? Math.max(1, aired - 1) : top} label={label} onChange={(k) => onSay(Math.max(1, k))} />
             {onDone && (
@@ -40,7 +46,7 @@ export function FarChoices({ label, aired, finished = false, seen, said, onSay, 
             )}
           </div>
         ) : (
-          choice("some", "Partway", false, () => (setPart(true), onSay(known ? Math.max(1, Math.ceil(aired / 2)) : 1)))
+          choice("some", "Partway", false, () => (setOpened(true), setPart(true), onSay(known ? Math.max(1, Math.ceil(aired / 2)) : 1)))
         ))}
       {choice("none", "Haven’t started", said && !part && seen === 0, () => (setPart(false), say(0)))}
     </div>

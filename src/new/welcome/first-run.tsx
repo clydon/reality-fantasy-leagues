@@ -53,7 +53,9 @@ export function StartScreen({ step, way, error, asked = false }: { step: number;
   const catalog = useMemo(() => {
     if (!asked || !all) return all;
     const mine = new Set(home?.shows.map((s) => s.seasonId));
-    return home ? all.filter((s) => !mine.has(s.seasonId)) : null;
+    // What their couch watches is on the wall too, whatever else is on.
+    const ours = new Set(home?.couchShows.map((s) => s.seasonId));
+    return home ? all.filter((s) => !mine.has(s.seasonId)).map((s) => (ours.has(s.seasonId) ? { ...s, wall: true } : s)).sort((a, b) => Number(ours.has(b.seasonId)) - Number(ours.has(a.seasonId))) : null;
   }, [asked, all, home]);
   const picks = useFirstRun();
   const loaded = useHydrated();

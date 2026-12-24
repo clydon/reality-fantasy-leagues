@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { farOf, hasNew, isLeague, saysOf, weekOn, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
+import { farOf, hasNew, isLeague, saysOf, weekOn, whoSays, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
 import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "../../clock";
@@ -57,7 +57,7 @@ function Art({ src, name, id }: { src: string | null; name: string; id: string }
 }
 
 /** A poster with what's said of it under it. Add is always its bottom right corner. */
-function Card({ id, name, art, href, tag, live, faces, add, children }: { id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
+function Card({ id, name, art, href, tag, live, faces, said, add, children }: { /** For whoever hears it: its state and who's on it. */ said?: string; id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
   const poster = (
     <>
       <span className="block h-[189px] overflow-hidden rounded-[4px] bg-card">
@@ -77,7 +77,7 @@ function Card({ id, name, art, href, tag, live, faces, add, children }: { id: st
     <div data-below-card={name} className="w-[126px] flex-none snap-start">
       <span className="relative block">
         {href ? (
-          <NavLink href={href} channel aria-label={name} className="nd-press relative block">
+          <NavLink href={href} channel aria-label={[name, live ? "on now" : tag && "a season starts", said].filter(Boolean).join(", ")} className="nd-press relative block">
             {poster}
           </NavLink>
         ) : (
@@ -148,6 +148,8 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     setDay(offset);
     box.current?.scrollTo({ left: el.previousElementSibling ? el.offsetLeft + 4 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }, []);
+  /** Picked by keyboard or by ear, the day's own first thing is next. */
+  const into = (offset: number) => box.current?.querySelector<HTMLElement>(`[data-guide-day="${offset}"] a, [data-guide-day="${offset}"] button:not([aria-hidden])`)?.focus({ preventScroll: true });
   // The TV guide's old address (?page=guide&day=2) is here, at that day.
   const params = useSearchParams();
   const router = useRouter();
@@ -173,14 +175,14 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
     <section ref={top} data-below="week" data-guide aria-label="What’s on this week" className="scroll-mt-2 pt-12">
       <div className="flex items-baseline justify-between gap-3 px-4">
         <h2 className="type-section ch-head">{d.title}</h2>
-        {d.list.length > d.cards.length && <button type="button" data-week-all aria-label={`See all ${d.list.length} on ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
+        {d.list.length > d.cards.length && <button type="button" data-week-all aria-label={`See all ${d.list.length}, ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
           See all {d.list.length}
           <ChevronRight className="size-4" aria-hidden />
         </button>}
       </div>
-      <div role="group" aria-label="This week" className="mt-3 flex gap-1 px-4">
+      <div role="group" aria-label="This week" className="mt-3 flex gap-1 px-4 max-[359px]:gap-0 max-[359px]:px-2">
         {days.map((x, k) => (
-          <button key={x.offset} type="button" aria-pressed={k === at} aria-label={`${x.title}, ${x.full}`} data-below-day={x.offset} onClick={() => go(x.offset)} className={`nd-press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[3px] ${k === at ? "bg-foreground/[.14] text-foreground" : "text-muted-foreground"}`}>
+          <button key={x.offset} type="button" aria-pressed={k === at} aria-label={`${x.title}, ${x.full}`} data-below-day={x.offset} onClick={(e) => (go(x.offset), !e.detail && into(x.offset))} className={`nd-press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[3px] ${k === at ? "bg-foreground/[.14] text-foreground" : "text-muted-foreground"}`}>
             <span className="text-detail font-semibold leading-none">{x.offset ? x.short : "Today"}</span>
             <span className="type-num ch-ep leading-none">{x.date}</span>
           </button>
@@ -188,9 +190,9 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
       </div>
       <div ref={box} data-below-week data-guide-reel onScroll={onScroll} onTouchStart={byHand} onWheel={byHand} onPointerDown={byHand} onKeyDown={byHand} className="relative mt-4 flex snap-x scroll-pl-4 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
         {days.map((x, i) => (
-          <div key={x.offset} data-guide-day={x.offset} className={`flex flex-none gap-3 ${i ? "ml-3 border-l border-border pl-5" : ""}`}>
+          <div key={x.offset} data-guide-day={x.offset} role="group" aria-label={`${x.title}, ${x.full}`} className={`flex flex-none gap-3 ${i ? "ml-3 border-l border-border pl-5" : ""}`}>
             {x.cards.map((c) => (
-              <OnTv key={c.key} c={c} home={home} />
+              <OnTv key={c.key} c={c} home={home} together={couch && couch.members.length > 1 ? couch.id : null} />
             ))}
             <Rest d={x} onOpen={() => setOpen(x.offset)} />
           </div>
@@ -201,12 +203,13 @@ export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | nu
   );
 }
 
-function OnTv({ c, home }: { c: OnCard; home: Home }) {
+function OnTv({ c, home, together }: { c: OnCard; home: Home; /** The couch a night of it can be planned with. */ together: string | null }) {
   return (
     <span data-guide-card={c.key} className="contents">
-      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} add={adding(c, home)}>
+      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} said={c.who.length ? whoSays(c.who, "watches", "watch") : undefined} add={adding(c, home)}>
         <Sub>{c.line}</Sub>
-        {c.plan && <Sub><span className="font-semibold text-good">Watch along, {c.plan.going.length} going</span></Sub>}
+        {c.who.length > 0 && <Sub>{whoSays(c.who, "watches", "watch")}{c.yours ? " too" : ""}</Sub>}
+        {together && (c.plan || canPlan(c)) && <PlanIt x={c} couchId={together} small />}
       </Card>
     </span>
   );
@@ -275,7 +278,7 @@ function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: str
       <div data-day-league={x.league} className="flex items-start">
         {hour}
         <NavLink href={paths.league(x.league)} className="nd-press flex min-h-[60px] min-w-0 flex-1 items-center gap-3 border-t border-border py-2.5">
-          <Said name={names[x.league] ?? " "} who={x.who}>
+          <Said name={names[x.league] ?? " "} who={x.who} does={["follows them", "follow them"]}>
             {x.games.map((g) => (
               <span key={g} className="block">
                 {g}
@@ -287,7 +290,7 @@ function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: str
       </div>
     );
   const add = adding(x, home);
-  const said = <Said name={x.name} who={x.who}>{x.short}</Said>;
+  const said = <Said name={x.name} who={x.who} does={x.yours ? ["watches too", "watch too"] : ["watches", "watch"]}>{x.short}</Said>;
   const act = "flex min-h-[60px] min-w-0 flex-1 items-center py-2.5 text-left";
   return (
     <div data-day-row={x.key} data-yours={x.yours || undefined} className="flex items-start">
@@ -305,41 +308,45 @@ function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: str
             Add
           </button>
         ) : (
-          couch && <PlanIt x={x} couchId={couch.id} />
+          couch && couch.members.length > 1 && <PlanIt x={x} couchId={couch.id} />
         )}
       </div>
     </div>
   );
 }
 
-const Said = ({ name, who, children }: { name: string; who: Person[]; children: ReactNode }) => (
+const Said = ({ name, who, does, children }: { name: string; who: Person[]; does: [string, string]; children: ReactNode }) => (
   <>
     <span className="min-w-0 flex-1">
       <b className="block text-row font-bold leading-tight [overflow-wrap:anywhere]">{name}</b>
-      <span className="mt-0.5 block text-detail leading-snug text-muted-foreground">{children}</span>
+      <span className="mt-0.5 block text-detail leading-snug text-muted-foreground">
+        {children}
+        {who.length > 0 && <span className="block">{whoSays(who, ...does)}</span>}
+      </span>
     </span>
     {who.length > 0 && (
       <span className="ml-2 flex-none">
-        <Faces who={who} size={26} max={3} />
-        <span className="sr-only">{who.map((p) => (p.you ? "you" : p.name)).join(", ")}</span>
+        <Faces who={who} size={26} max={2} count={false} />
       </span>
     )}
   </>
 );
 
 /** A night of it with the couch, planned from its own row; one that's planned already, opened. */
-function PlanIt({ x, couchId }: { x: OnCard; couchId: string }) {
+const canPlan = (x: OnCard) => x.yours && !!x.w && x.n != null && !x.live;
+function PlanIt({ x, couchId, small }: { x: OnCard; couchId: string; /** Under its poster. */ small?: boolean }) {
+  const look = small ? "nd-press -mb-1 mt-1 flex h-11 items-center text-left text-body-small font-bold" : PILL;
   if (x.plan)
     return (
-      <button type="button" data-day-plan={x.plan.id} aria-label={`Watch along for ${x.name}, ${x.plan.going.length} going: open it`} onClick={() => openPlan({ kind: "plan", planId: x.plan!.id })} className={`${PILL} text-good`}>
+      <button type="button" data-day-plan={x.plan.id} aria-label={`Watch along for ${x.name}, ${x.plan.going.length} going: open it`} onClick={() => openPlan({ kind: "plan", planId: x.plan!.id })} className={`${look} text-good`}>
         {x.plan.going.length} going
       </button>
     );
   // One that's on now is watched along from its own page.
-  if (!x.w || x.n == null || x.live) return null;
+  if (!canPlan(x)) return null;
   return (
-    <button type="button" data-day-plan="new" aria-label={`Plan a watch along for ${x.name}`} onClick={() => openPlan({ kind: "new", seasonId: x.w!.id, couchId, episode: x.n! })} className={PILL}>
-      Plan it
+    <button type="button" data-day-plan="new" aria-label={`Watch together: plan a night of ${x.name}`} onClick={() => openPlan({ kind: "new", seasonId: x.w!.id, couchId, episode: x.n! })} className={look}>
+      Watch together
     </button>
   );
 }
@@ -380,14 +387,23 @@ const FEW = 4;
 export function People({ people, h, home, couch, asking }: { people: PersonOn[]; h: Hub; home: Home; couch: Couch; asking: Asking }) {
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [asked, setAsked] = useState(false);
+  // "7 more" opens in its own place: by keyboard, the first of them is next.
+  const after = useRef<number | null>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!all || after.current == null) return;
+    list.current?.querySelectorAll<HTMLElement>("[data-below-person] [aria-expanded]")[after.current]?.focus();
+    after.current = null;
+  }, [all]);
   const shown = all ? people : people.slice(0, FEW + (people.length === FEW + 1 ? 1 : 0));
   return (
-    <div data-below="people" className="mb-6 mt-3">
+    <div ref={list} data-below="people" className="mb-6 mt-3">
       {shown.map((x) => (
         <PersonRow key={x.p.id} x={x} h={h} home={home} couch={couch} asking={asking} open={open === x.p.id} onOpen={() => setOpen(open === x.p.id ? null : x.p.id)} />
       ))}
       {people.length > shown.length && (
-        <button type="button" data-below-all onClick={() => setAll(true)} className="nd-press flex min-h-[60px] w-full items-center gap-3.5 px-4 text-left">
+        <button type="button" data-below-all onClick={(e) => (setAll(true), !e.detail && (after.current = shown.length))} className="nd-press flex min-h-[60px] w-full items-center gap-3.5 px-4 text-left">
           <span className="grid w-12 flex-none place-items-center">
             <Faces who={people.slice(shown.length).map((x) => x.p)} size={26} max={2} count={false} />
           </span>
@@ -395,7 +411,7 @@ export function People({ people, h, home, couch, asking }: { people: PersonOn[];
           <ChevronDown className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
       )}
-      {!hasNew(people) && home.askable?.includes(couch.id) && <AskThem people={people} couch={couch} />}
+      {!hasNew(people) && (asked || home.askable?.includes(couch.id)) && <AskThem people={people} couch={couch} asked={asked} onAsked={() => setAsked(true)} />}
     </div>
   );
 }
@@ -415,10 +431,9 @@ function PersonRow({ x, h, home, couch, asking, open, onOpen }: { x: PersonOn; h
               <b className="font-bold">{p.name}</b> {does}
             </span>
             <span className="mt-0.5 block text-detail text-muted-foreground">
-              {under}
+              {under && <span className="mr-1 inline-block">{under}{more > 0 ? "." : ""}</span>}
               <span className="whitespace-nowrap font-semibold text-foreground/80">
-                {under ? ". " : ""}
-                {more > 0 ? `${more} more ${more === 1 ? "show" : "shows"}` : "See more"}
+                {more > 0 && `${more} more ${more === 1 ? "show" : "shows"}`}
                 <ChevronDown className={`ml-0.5 inline size-3.5 align-[-2px] transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
               </span>
             </span>
@@ -430,7 +445,7 @@ function PersonRow({ x, h, home, couch, asking, open, onOpen }: { x: PersonOn; h
             <span className="absolute inset-x-0 bottom-0 bg-white py-0.5 text-center text-detail font-bold leading-snug text-[#0b0e15]">Add</span>
           </button>
         ) : canAsk(p, w, n) ? (
-          <AskPill a={{ p, w, n }} short asking={asking} className={PILL} />
+          <AskPill a={{ p, w, n }} asking={asking} className={PILL} />
         ) : null}
       </div>
       {open && <PersonShelf x={x} home={home} couch={couch} />}
@@ -468,21 +483,18 @@ function PersonShelf({ x, home, couch }: { x: PersonOn; home: Home; couch: Couch
     </div>
   );
 }
-/** Where I am beside them. */
-const meTo = ({ w, n }: Lately) => (w.mine === n ? "You’re level" : `You’re ${Math.abs(w.mine! - n)} ${w.mine! > n ? "ahead" : "behind"}`);
+/** Them beside me: about them, whoever's further on. */
+const meTo = ({ w, n }: Lately) => (w.mine === n ? "Same as you" : `${Math.abs(w.mine! - n)} ${w.mine! > n ? "behind" : "ahead of"} you`);
 
 /** Nobody shares a thing I haven't got: the one way to find out is to ask, and their own Home asks them, once (hub/watch-ask.tsx). */
-function AskThem({ people, couch }: { people: PersonOn[]; couch: Couch }) {
-  const [asked, setAsked] = useState(false);
+function AskThem({ people, couch, asked, onAsked }: { people: PersonOn[]; couch: Couch; asked: boolean; onAsked: () => void }) {
   const watch = useWatchAsk();
   const one = people.length === 1 ? people[0].p.name : null;
-  // (It says so till Home's left, then it's gone: Home knows there's nobody left to ask.)
-  const done = useRef(false);
-  useEffect(() => () => void (done.current && watch.asked(couch.id)), [watch, couch.id]);
   const ask = async () => {
     await watch.ask(couch.id);
-    done.current = true;
-    setAsked(true);
+    // (Said here till Home's left; the Home that's kept knows at once there's nobody left to ask.)
+    onAsked();
+    watch.asked(couch.id);
   };
   return (
     <div data-below-ask className="mx-4 mt-3 flex min-h-[84px] items-center gap-3.5 rounded-[4px] bg-card px-4 py-3">

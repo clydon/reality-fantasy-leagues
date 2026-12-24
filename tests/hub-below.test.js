@@ -132,6 +132,7 @@ test("each of us by what's most worth knowing: a show I haven't got before one I
   assert.deepEqual(saysOf(people[1].lately, h.now), { does: "finished Old", under: "Sunday" });
   assert.deepEqual([farOf(people[0].lately), farOf(people[1].lately), people[0].all.length], ["Episode 2 of 13", "Finished", 2]);
   assert.equal(hasNew(people), true);
+  assert.deepEqual(saysOf(people[2].lately, h.now), { does: "watched Mine", under: "An hour ago, Episode 7" });
 });
 
 test("what the first screen has just said of somebody isn't said again, where they have another thing as good", () => {

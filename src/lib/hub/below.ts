@@ -11,7 +11,7 @@ import type { Couch, Home } from "@/new/data";
 import { guidePlans, guideShows } from "@/new/hub/guide-shows";
 import { lineOf, type Hub, type Person, type Watch } from "./channels";
 import { versus, type Match, type Sports } from "./sports";
-import { agoOf, cap, DAY } from "./words";
+import { agoOf, cap, DAY, names } from "./words";
 
 const NIGHTS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -71,6 +71,11 @@ export interface FollowedHere {
   league: string;
   id: string;
   followers: { id: string; name: string }[];
+}
+/** Who's on it, in words, for whoever a face alone says nothing to: "Riley watches", "You and Riley follow them". */
+export function whoSays(who: Person[], one: string, many: string): string {
+  const said = names([...who].sort((a, b) => Number(b.you) - Number(a.you)).map((p) => (p.you ? { name: "You" } : p)));
+  return `${said} ${who.length === 1 && !who[0].you ? one : many}`;
 }
 export const isLeague = (x: OnCard | OnLeague): x is OnLeague => "league" in x;
 
@@ -161,7 +166,8 @@ function leaguesOn(matches: Match[], teams: FollowedHere[], me: string): OnLeagu
   return foldSports(matches.filter((m) => theirs(m).length > 0), (m) => m.league).leagues.map(({ league, all }) => {
     const games = [...all].sort((a, b) => a.at - b.at);
     const fans = new Map(games.flatMap(theirs).flatMap((t) => t.followers).map((f) => [f.id, { id: f.id, name: f.name, you: f.id === me }]));
-    const said = games.slice(0, games.length > NAMED ? NAMED - 1 : NAMED).map((m) => `${versus(m)}, ${m.tbd ? "time to come" : hourOf(m.at)}`);
+    // (One alone has its hour beside it already.)
+    const said = games.slice(0, games.length > NAMED ? NAMED - 1 : NAMED).map((m) => (games.length === 1 && !m.tbd ? versus(m) : `${versus(m)}, ${m.tbd ? "time to come" : hourOf(m.at)}`));
     return { key: league, at: games[0].at, league, games: games.length > said.length ? [...said, `${games.length - said.length} more games`] : said, who: [...fans.values()] };
   });
 }
@@ -222,9 +228,8 @@ const seenAll = ({ w, n }: Lately) => w.over && n >= w.total;
 export function saysOf(x: Lately, now: number): { does: string; under: string } {
   const { w, n, what, at } = x;
   const ago = at == null ? "" : cap(agoOf(at, now));
-  if (what === "started") return { does: `started ${w.name}`, under: `${ago}, ${w.word} ${n}` };
+  if (what === "started" || what === "watched") return { does: `${what} ${w.name}`, under: `${ago}, ${w.word} ${n}` };
   if (what === "finished") return { does: `finished ${w.name}`, under: ago };
-  if (what === "watched") return { does: `watched ${w.name}, ${w.word} ${n}`, under: ago };
   if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} ${w.word.toLowerCase()}s` };
   return n ? { does: `is on ${w.name}`, under: `${w.word} ${n} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
 }

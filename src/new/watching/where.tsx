@@ -320,7 +320,7 @@ export function WhereAsk({
               <span className="min-w-0 flex-1">
                 <b className="line-clamp-2 text-body font-bold leading-tight">{s.label}</b>
                 <small data-where-line className="mt-1 block text-detail leading-snug text-muted-foreground">
-                  {s.aired === 0 ? whereLabel(s, seen) : "Nothing past where you are shows: results, stats, or your couch’s chat"}
+                  {s.aired === 0 ? whereLabel(s, seen) : "We hide what you haven’t seen yet: results, stats and your couch’s chat"}
                 </small>
                 {seen > 0 && stepLine(episodes?.find((e) => e.number === seen), s) && (
                   <small data-where-step className="mt-1 block text-detail font-semibold leading-snug">
@@ -350,7 +350,7 @@ export function WhereAsk({
             data="where-private"
             on={priv}
             title="Hide it from my couch"
-            line={priv ? "Only you see it. Chat and the games still work" : "Your couch sees you watch it and how far you are"}
+            line={priv ? "Only you see it. Chat and the games still work" : "Off: your friends see you watch it, and how far you are"}
             onChange={setPriv}
           />
         </div>
@@ -361,8 +361,8 @@ export function WhereAsk({
           <SwitchRow
             data="where-look-up"
             on={lookAll}
-            title={s.aired === 1 ? `Look up the ${(s.episodeWord ?? "Episode").toLowerCase()} that's out` : `Look up all ${s.aired} that are out`}
-            line={lookAll ? "What happened in each, once you've seen it" : "Off: look them up later from its Episodes"}
+            title={s.aired === 1 ? `Get what happened in the ${(s.episodeWord ?? "Episode").toLowerCase()} that’s out` : `Get what happened in all ${s.aired} ${(s.episodeWord ?? "Episode").toLowerCase()}s`}
+            line={lookAll ? "Each one shows once you’ve seen it" : "Off: look them up later from its Episodes"}
             onChange={setLookAll}
           />
         </div>

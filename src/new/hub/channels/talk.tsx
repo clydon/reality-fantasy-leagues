@@ -149,15 +149,17 @@ export function Life({ h, people }: { h: Hub; people: ReactNode }) {
         {chat && (
           <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 items-center text-body-small font-bold">
             {chatName(chat.name)}
+            <ChevronRight className="ml-0.5 size-4" aria-hidden />
           </NavLink>
         )}
       </div>
       {people}
       {gifs && (
         // (One alone is half as wide, its words beside it: blown up, it's only its dots.)
-        <NavLink href={placeOf(gifs.who[0])} data-gifs={gifs.who.length} className={`nd-press mt-4 ${gifs.who.length > 1 ? "block" : "flex items-center"}`}>
+        <NavLink href={placeOf(gifs.who[0])} data-gifs={gifs.who.length} className={`nd-press mt-4 min-h-11 ${gifs.who.length > 1 ? "block" : "flex items-center"}`}>
           {/* Side by side at one height, each as wide as its own shape asks: nothing of a joke is cut off. */}
-          <span className={`flex gap-1 ${gifs.who.length > 1 ? "" : "w-1/2 flex-none"}`}>
+          {/* (Not where motion's turned down, as every GIF here: the words say whose and of what, and a tap goes to them.) */}
+          <span className={`flex gap-1 motion-reduce:hidden ${gifs.who.length > 1 ? "" : "w-1/2 flex-none"}`}>
             {gifs.who.map((x) => (
               <span key={x.p.id} className="relative block overflow-hidden bg-card" style={{ flex: `${wideOf(x)} 1 0`, aspectRatio: String(wideOf(x)) }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a GIF from KLIPY's own hosts (gifs.ts) */}

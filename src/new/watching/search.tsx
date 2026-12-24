@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { nameKey, sameShow } from "@/lib/game/listing";
 import { useListingSearch, type CatalogSeason, type ListingHit } from "../data";
-import { Avatar } from "../ui/bars";
+import { Face } from "../hub/channels/parts";
 import { ShowArt } from "../ui/show-bar";
 
 // Searching for a show (docs/PLAN-new-design.md step 10 part 1; the mock's refine.js addShowSheet): what's here (every
@@ -175,15 +175,13 @@ export function ListingsCredit() {
  *  (hub/channels/below.tsx). Its name was written over the picture's own before. */
 export function SuggestionCard({ title, sub, art, position, who = [], on, onClick }: { title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; on: boolean; onClick: () => void }) {
   return (
-    <button type="button" data-suggest={title} aria-pressed={on} onClick={onClick} className="nd-press flex min-w-0 flex-col text-left">
+    <button type="button" data-suggest={title} aria-label={[on ? title : `Add ${title}`, on ? "on your list" : sub].join(", ")} onClick={onClick} className="nd-press flex min-w-0 flex-col text-left">
       <span className="relative block">
         <ShowArt seasonId={`suggest-${title}`} artUrl={art} name={title} position={position} className="aspect-[2/3] w-full rounded-[4px] text-row" />
         {who.length > 0 && (
           <span aria-hidden className="absolute -bottom-2 left-1.5 flex">
             {who.slice(0, 2).map((p, i) => (
-              <span key={p.id} className={`rounded-[3px] shadow-[0_0_0_2px_var(--card)] ${i ? "-ml-1.5" : ""}`}>
-                <Avatar id={p.id} name={p.name} size={26} />
-              </span>
+              <Face key={p.id} p={{ ...p, you: false }} size={26} className={i ? "-ml-2" : ""} />
             ))}
           </span>
         )}

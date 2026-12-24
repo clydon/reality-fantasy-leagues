@@ -527,11 +527,10 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
       ? "Practice run"
       : step.kind === "name"
         ? "A show nobody here has added yet"
-        : step.kind === "season"
-          ? step.s.label
-          : step.kind === "league"
-              ? "Every game, week by week"
-              : step.hit.name;
+        : step.kind === "league"
+          ? "Every game, week by week"
+          : // (Its poster and its name are the first thing under it.)
+            undefined;
   // The practice's one path (tour/practice.tsx keepToPath): the show it typed in, where you are and Add to my shows, then its finish;
   // nothing while the demo adds its shows by itself. A practice with no show typed in takes any show.
   const here = (sel: string) => document.querySelector(`[role=dialog][data-open] ${sel}`);
@@ -578,14 +577,14 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         )}
         {step?.kind === "ready" && <AddedReady seasonId={step.seasonId} onDone={() => onOpenChange(false)} />}
         {step && step.kind !== "practiced" && step.kind !== "demoed" && step.kind !== "ready" && (
-          <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-10 items-center gap-1 text-body-small font-semibold text-muted-foreground">
+          <button type="button" onClick={() => setStep(null)} className="-ml-1 mb-2 flex h-11 items-center gap-1 text-body-small font-semibold text-muted-foreground">
             <ChevronLeft className="size-4" aria-hidden /> Back to search
           </button>
         )}
         {!step && (
           <>
             <div data-search-head className="sticky top-0 z-10 -mx-4 bg-card px-4 pb-0.5">
-            <label className="flex h-[50px] items-center gap-2.5 rounded-[3px] bg-background px-3 outline-2 -outline-offset-2 outline-chyron-line">
+            <label className="flex h-[50px] items-center gap-2.5 rounded-[3px] bg-background px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-foreground/70">
               <Search className="size-[18px] text-muted-foreground" aria-hidden />
               <input
                 ref={input}
