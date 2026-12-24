@@ -7,17 +7,15 @@ import { ask } from "./ask";
 
 // Couches (db/migrations/0100): the lasting group of people a league is a game in, across seasons and shows.
 //
-// Until the couch switches to the new design, the classic app keeps them in step through the functions below,
-// by the same rule 0101 filled them in with: each linked group (league-groups.ts) is one couch, each league
-// outside a group is a couch of its own, and everyone in a couch's leagues is on the couch. A league made,
-// joined, left, linked or unlinked in classic moves its couch to match. None of it may cost the classic action
-// it follows, so each is best effort (logged on failure), and healCouches puts right whatever a failure, or a
-// league made outside the app (a fixture), left behind when its people next open the new design's home.
+// Being in a game never puts anybody on its couch (docs/PLAN-ways-in.md, slice 1). Only the couch's own code does, or somebody on it asking and
+// them saying yes; and the desk, which says so as it signs somebody in to a seat. Somebody with a seat in a couch's game and no row here is a
+// guest in that game: they have the game, and nothing else of the couch's. There's no mark of it anywhere to disagree with these rows. It was
+// the other way round till December 2026 (0101 filled couches in from who played, and every look at Home put anybody with a seat back on), so
+// code from before then puts every guest on the couch again as soon as they look: this only ever goes forward.
 //
-// Step 9 keeps leaving a game and leaving the couch apart. Someone is on a couch either because they play one of its
-// games (couch_members.via 'game') or in its own right ('couch': they started it, joined with its code, or were taken
-// out of its games in the new design, where they stay on the couch). Classic's leave takes a 'game' member off once
-// they're in none of its leagues, as it always has; a 'couch' member goes only by leaving the couch (couch-joins.ts).
+// Somebody's on a couch because they played one of its games when that put them there (couch_members.via 'game'), or in their own right
+// ('couch': they started it, joined with its code, or were taken out of its games and stayed). Either way only leaving the couch, or whoever
+// started it leaving them with just their games (just-this-game.ts), takes them off.
 
 async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
@@ -78,7 +76,8 @@ export async function newCouch(c: PoolClient, name: string, createdBy: string | 
   return rows[0].id as string;
 }
 
-/** Someone joined a league (a code, an invite, an admin): they're on its couch (never a deleted one: it comes back with its own people). */
+/** The desk signed somebody in to a seat, which says as it does that they join the couch too (desk/seats.tsx LinkSheet): they're on it (never a
+ *  deleted one: it comes back with its own people). The only way a seat puts anybody on a couch: joining a game doesn't. */
 export function joinedLeague(leagueId: string, userId: string): Promise<void> {
   return inStep(`join ${leagueId}`, () =>
     tx(async (c) => {
@@ -108,18 +107,14 @@ export function stayedOnCouch(leagueId: string, userId: string): Promise<void> {
 }
 
 /**
- * Puts right this person's couches before the new design reads them: a league of theirs with no couch gets
- * one (its group's, if the group has one; else a new one, named as 0101 names them), and they're on the couch
- * of every league they're in. A read with nothing to fix costs one query. A solo game (a public pool, a practice
- * couch: leagues.solo, step 9 part 3) is on no couch on purpose and is left alone. Answers whether anything was put right.
+ * Puts right a league of this person's that's on no couch (one made outside the app) before Home or a show reads it: it goes on its linked
+ * group's, or on a new one of its own people. Never anybody onto a couch that's there already: a seat in its game doesn't make them its
+ * people (a guest's look at Home would). A read with nothing to fix costs one query. A solo game (a public pool, a practice couch:
+ * leagues.solo, step 9 part 3) is on no couch on purpose and is left alone. Answers whether anything was put right.
  */
 export async function healCouches(userId: string): Promise<boolean> {
   const { rows } = await pool.query(
-    `SELECT l.id, l.couch_id, (cm.user_id IS NOT NULL) AS on_couch
-       FROM league_memberships m JOIN leagues l ON l.id = m.league_id
-       LEFT JOIN couch_members cm ON cm.couch_id = l.couch_id AND cm.user_id = m.user_id
-      WHERE m.user_id = $1 AND l.solo IS NULL AND (l.couch_id IS NULL OR cm.user_id IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM couches d WHERE d.id = l.couch_id AND d.deleted_at IS NOT NULL)`,
+    "SELECT l.id FROM league_memberships m JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 AND l.solo IS NULL AND l.couch_id IS NULL",
     [userId]
   );
   for (const r of rows) {
@@ -133,15 +128,17 @@ export async function healCouches(userId: string): Promise<boolean> {
         [r.id]
       );
       const league = lr[0];
-      if (!league) return;
-      let couchId = league.couch_id as string | null;
-      if (!couchId && league.group_id) {
+      // (Put on one meanwhile, by somebody else in it looking.)
+      if (!league || league.couch_id) return;
+      let couchId: string | null = null;
+      if (league.group_id) {
         const { rows: sib } = await c.query(
           "SELECT couch_id FROM leagues WHERE group_id = $1 AND couch_id IS NOT NULL ORDER BY group_position NULLS LAST, name, id LIMIT 1",
           [league.group_id]
         );
         couchId = (sib[0]?.couch_id as string | undefined) ?? null;
       }
+      const made = !couchId;
       if (!couchId) {
         const season = league.season == null ? null : Number(league.season);
         const name = league.group_id ? groupDisplayName(league.group_name, league.show_name, season) : league.name;
@@ -152,12 +149,32 @@ export async function healCouches(userId: string): Promise<boolean> {
         "UPDATE leagues SET couch_id = $1 WHERE couch_id IS NULL AND (id = $2 OR (group_id IS NOT NULL AND group_id = $3)) RETURNING id",
         [couchId, league.id, league.group_id]
       );
-      for (const m of moved) await addLeagueMembers(c, couchId, m.id);
-      await c.query("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [couchId, userId]);
+      // A couch made for it is made of the people in it; one that was there has its own.
+      if (made) for (const m of moved) await addLeagueMembers(c, couchId, m.id);
       await ensureOwner(c, couchId);
     });
   }
   return rows.length > 0;
+}
+
+/** When whoever started a couch left this person with just their games of it (just-this-game.ts), or null: never, or it was undone, or they've come
+ *  back since by a yes. A link to the couch from before then is still in their messages, and doesn't put them back on it (couch-joins.ts). */
+export async function leftWithGames(db: Pick<PoolClient, "query">, couchId: string, userId: string): Promise<Date | null> {
+  const { rows } = await db.query(
+    "SELECT max(created_at) AS at FROM admin_changes WHERE entity = 'couch' AND entity_id = $1::text AND action = 'just-games' AND after->>'userId' = $2 AND undone_at IS NULL",
+    [couchId, userId]
+  );
+  return (rows[0]?.at as Date | null) ?? null;
+}
+
+/** 403 for a guest in this game: who else comes into it is its couch's to say. */
+export async function notAGuest(user: SessionUser, leagueId: string): Promise<void> {
+  if (isSuperAdminUser(user)) return;
+  const { rows } = await pool.query(
+    "SELECT 1 FROM leagues l WHERE l.id = $1 AND l.couch_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM couch_members cm WHERE cm.couch_id = l.couch_id AND cm.user_id = $2)",
+    [leagueId, user.id]
+  );
+  if (rows.length) throw new HttpError(403, "Only whoever's hosting it can bring people in");
 }
 
 export type CouchRole = "owner" | "member";

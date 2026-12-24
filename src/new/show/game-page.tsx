@@ -161,6 +161,8 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   usePageRun(show, g);
   const seasonId = show.header?.seasonId ?? g.leagueId;
   const couchId = show.couch?.id ?? null;
+  // Theirs, and on none of their couches (docs/PLAN-ways-in.md): it isn't theirs to send on, and leaving it asks no couch.
+  const guest = !!show.games.find((x) => x.leagueId === g.leagueId)?.guest;
   const nav = useNav();
   const settingsPage = useGameSettingsPage();
   const scoring = useScoringPage();
@@ -857,7 +859,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       </>
       )}
       {/* A sport's game with nobody else in it yet: Send it, as a show's has under its move (league-page.tsx). */}
-      {show.header?.show.kind === "sport" && show.couch && !g.solo && !g.over && !g.archived && g.yourRole && g.table.filter((r) => !r.bot).length === 1 && (
+      {show.header?.show.kind === "sport" && show.couch && !guest && !g.solo && !g.over && !g.archived && g.yourRole && g.table.filter((r) => !r.bot).length === 1 && (
         <div className="px-4 pb-6 pt-4">
           <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
         </div>
@@ -883,12 +885,12 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             {league && hasScoring(wg) && <ValueRow data="scoring" icon={ListOrdered} title="Scoring" onClick={() => (setMenu(false), scoring.openOn(wg))} />}
             {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>
-          {show.couch && !g.solo && !g.archived && !g.over && (
+          {show.couch && !guest && !g.solo && !g.archived && !g.over && (
             <div className="mt-3 empty:hidden">
               <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
             </div>
           )}
-          {show.couch && g.yourRole && !g.solo && !g.archived && (
+          {(show.couch || guest) && g.yourRole && !g.solo && !g.archived && (
             <Rows flat data="leave" className="mt-3">
               <ActionRow
                 leave
@@ -896,7 +898,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
                 icon={LogOut}
                 title={<span data-leave-game>Leave this game</span>}
                 action={async () => {
-                  const out = await gameAdmin.leave(seasonId, show.couch!.id, true, g.leagueId);
+                  const out = await gameAdmin.leave(seasonId, guest ? null : show.couch!.id, true, g.leagueId);
                   setMenu(false);
                   setLeaving(out);
                 }}
@@ -912,16 +914,17 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
         title={`Leave ${g.name}?`}
         consequence={
           leaving
-            ? `You leave ${g.name}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : "Nothing's been drafted yet, so your seat just goes."} Your other games here and the couch stay. Whoever runs it can bring you back.`
+            ? `You leave ${g.name}. ${leaving.drafted ? "Your team and points stay in the standings, but nobody plays it." : "Nothing's been drafted yet, so your seat just goes."} ${guest ? "" : "Your other games here and the couch stay. "}Whoever runs it can bring you back.`
             : null
         }
         problem={leaving ? leaving.problem : null}
         cta="leave"
         onConfirm={async () => {
-          await gameAdmin.leave(seasonId, show.couch!.id, false, g.leagueId);
+          await gameAdmin.leave(seasonId, guest ? null : show.couch!.id, false, g.leagueId);
           await afterReveal();
           toast(`You've left ${g.name}`);
-          nav.push(paths.show(seasonId, "games"));
+          // (A guest has nothing else on the show to go back to: it was the game they came for.)
+          nav.push(guest ? paths.home : paths.show(seasonId, "games"));
         }}
       />
       {show.couch && <GameSettingsPage seasonId={seasonId} show={show} />}

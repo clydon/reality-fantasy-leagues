@@ -6,7 +6,7 @@ import type { LeagueState } from "@/lib/game/types";
 import type { ChangeUndo, GameUndo, MemberUndo, Tier } from "./change-log";
 import { isSuperAdminUser, type SessionUser } from "./auth-helpers";
 import { withdrawResults } from "./community-results";
-import { joinedLeague, requireCouch } from "./couches";
+import { requireCouch } from "./couches";
 import { anyLockedDown, FROZEN, FROZEN_FIELDS, setLockFlags, setQuestions } from "./backstage-games";
 import { botsIn, removeProblem, restoreBots, restoreProblem } from "@/lib/game/computer-players";
 import { pool, withLeagueLock, HttpError } from "./db";
@@ -326,7 +326,7 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
       else if (undo.type === "rulebook") await undoRulebookChange(client, r.league_id, s, undo);
       await mark(client);
     });
-    if (undo.type === "member") await joinedLeague(r.league_id, undo.userId);
+    // (Somebody back in a game is back in that game: on its couch only if they never left it. couches.ts)
     // A game's points, put back after its people had been told they'd changed (game-points.ts): they're told that too.
     if (r.kind === "rules.points") notifyPointsBack({ leagueId: r.league_id, batch: r.batch });
   }

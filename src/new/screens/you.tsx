@@ -64,7 +64,8 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
     );
   }
   const lead = inv?.seasons[0];
-  const invited = invitedGame(inv, game);
+  // Left with just their games since this link was sent (docs/PLAN-ways-in.md): it's a way to those, the one it names first, and to nothing else.
+  const invited = invitedGame(inv, game) ?? (inv?.theirs && lead?.games[0] ? { g: lead.games[0], season: lead } : null);
   // Its own place held while it's read, never the couch's page first and the game's after.
   if (game && !inv && !q.error) return <GameInviteLoading home={way.me ? paths.home : paths.welcome} />;
   if (inv && invited) return <GameInvite code={code.toUpperCase()} inv={inv} g={invited.g} season={invited.season} way={way} welcome={welcome} />;

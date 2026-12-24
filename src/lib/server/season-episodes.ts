@@ -584,7 +584,8 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
   const before = await gamesHere(user, seasonId, null);
   // A show you only watch: what happened and who went home, no games (Up next's I watched it moved where you are first).
   if (!before.here.length) return watchedReveal(user, seasonId, couchId, n);
-  if (!before.here.some((h) => !couchId || h.game.couchId === couchId)) throw new HttpError(404, "You don't play a game on this show");
+  // (A game of theirs on none of their couches is theirs here too, as every list of the season's has it: show-space.ts games `withSolo`.)
+  if (!before.here.some((h) => !couchId || h.game.couchId === couchId || h.game.guest || h.game.solo)) throw new HttpError(404, "You don't play a game on this show");
   const latest = latestIn(before.here.map((h) => h.state));
   if (!Number.isInteger(n) || n < 1 || n > latest) throw new HttpError(400, "Nothing to reveal for that episode yet");
   const again = before.seen !== EVERYTHING && n <= before.seen;

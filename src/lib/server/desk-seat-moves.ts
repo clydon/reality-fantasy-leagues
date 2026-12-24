@@ -528,8 +528,8 @@ export async function takeOutSeat(user: SessionUser, leagueId: string, userId: s
 
 /**
  * Puts someone out of the game back (tier 1, Undo): their own seat, team and points (Recent changes' restoreMember, at any
- * time), as the role they had; back on the couch if they'd left it; they're told. By account: `userId`. A seat with no
- * account (`playerId`, removed): it waits for an account again.
+ * time), as the role they had, and in that game alone: somebody who's left the couch, or never was on it, isn't put on it
+ * (couches.ts); they're told. By account: `userId`. A seat with no account (`playerId`, removed): it waits for an account again.
  */
 export async function putBack(user: SessionUser, leagueId: string, who: { userId?: string; playerId?: string }): Promise<{ changeId: string; text: string }> {
   const g = await gameOf(leagueId);
@@ -572,9 +572,9 @@ export async function putBack(user: SessionUser, leagueId: string, who: { userId
     });
     await logDesk(client, { entity: "person", entityId: userId, action: "put-back", text: `Put back in ${where(g)}`, after: { batch, leagueId }, userId: user.id });
   });
-  await joinedLeague(leagueId, userId);
   await followLeagueProgress(userId, leagueId).catch((e) => console.error("[desk-seat-moves] follow:", e));
-  notifyDeskSeat({ userId, leagueId, title: `You're back in ${g.name}`, body: `A site admin put you back${g.couch ? ` on ${g.couch.name}` : ""}, with your team and points as they were.`, key: batch });
+  const { rows: on } = await pool.query("SELECT 1 FROM couch_members WHERE couch_id = $1 AND user_id = $2", [g.couch?.id ?? null, userId]);
+  notifyDeskSeat({ userId, leagueId, title: `You're back in ${g.name}`, body: `A site admin put you back${g.couch && on.length ? ` on ${g.couch.name}` : ""}, with your team and points as they were.`, key: batch });
   return { changeId, text: `${back} is back in ${g.name}, with their team and points` };
 }
 
@@ -716,11 +716,9 @@ export async function restoreSeatMove(user: SessionUser, changeId: string, u: Re
         if (seat.name === u.newName) seat.name = String(u.oldName);
         await markBatch(client, batch, user.id);
       });
-      if (from) {
-        await joinedLeague(leagueId, from.userId);
-        if (from.couchVia === "game")
-          await pool.query("UPDATE couch_members cm SET via = 'game' FROM leagues l WHERE l.id = $1 AND cm.couch_id = l.couch_id AND cm.user_id = $2", [leagueId, from.userId]);
-      }
+      // (They stayed on the couch, if they were on it: only what they're on it by goes back.)
+      if (from?.couchVia === "game")
+        await pool.query("UPDATE couch_members cm SET via = 'game' FROM leagues l WHERE l.id = $1 AND cm.couch_id = l.couch_id AND cm.user_id = $2", [leagueId, from.userId]);
       // Off the couch again if the link brought them onto it and they've no game there now.
       if (!u.toOnCouch)
         await pool.query(
@@ -741,7 +739,6 @@ export async function restoreSeatMove(user: SessionUser, changeId: string, u: Re
         const { rowCount } = await client.query("UPDATE league_changes SET undone_at = now(), undone_by = $2 WHERE id = $1 AND undone_at IS NULL", [rows[0].id, user.id]);
         if (!rowCount) throw new HttpError(409, "They're back in already");
       });
-      await joinedLeague(leagueId, undo.userId);
       break;
     }
     case "putBack": {
