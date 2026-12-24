@@ -433,6 +433,8 @@ async function part3(pool, ids) {
     check(groups.join() === "Interior,Deck,Galley,Bridge", "3: the wall groups by department, in the rulebook's order", groups.join());
     const lines = await page.locator("[data-face-wall] [data-cast-line]").allInnerTexts();
     check(lines.includes("Chief stew") && lines.includes("Captain"), "3: each job under a name", lines.join(" | "));
+    check((await page.locator("[data-property-chips]").count()) === 0 && /Everyone/.test(await page.locator("[data-filter-word]").innerText()), "3: the faces first, their filter one word over them");
+    await page.locator("[data-filter-word]").click();
     const chips = await page.locator("[data-property-chips] [data-chip]").allInnerTexts();
     check(chips.map((c) => c.replace(/\s+/g, " ").trim()).join() === "All,Veteran 4,Rookie 2,Man 4,Woman 3,Nonbinary 1", "3: one All, then the Status and Gender chips with how many (Nonbinary counted under Man and Woman too)", chips.join(" | "));
     check((await page.locator('[data-chips-of="department"], [data-chips-of="job"]').count()) === 0, "3: no chips for the grouping or a free-text property");

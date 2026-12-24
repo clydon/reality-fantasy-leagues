@@ -7,7 +7,7 @@ import { useAthleteHistory, useRoster, useSeasonStats, useFill, type CastStat, t
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { openWhere, type ShowData } from "../screens/show-space";
+import type { ShowData } from "../screens/show-space";
 import { openSports } from "../sports/sheets";
 import { TwoWay } from "../stats/stats-table";
 import { PlayerRow } from "../stats/pick-list";
@@ -27,8 +27,6 @@ import { statValue } from "./stats";
 import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
 import { keepView, readView, sideKey, useSeat, type CastView } from "./every/pieces";
-import { useOpenReveal } from "./reveal";
-import { markWords } from "./tonight/words";
 import { mainValue } from "@/lib/cast-props-words";
 import { propertyMatches } from "@/lib/game/formats/rulebook-schema.js";
 
@@ -63,7 +61,6 @@ export function Cast({ seasonId, show }: { seasonId: string; show: ShowData }) {
 function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const params = useSearchParams();
   const nav = useNav();
-  const openReveal = useOpenReveal();
   const couchId = show.couch?.id ?? null;
   const full = useSeasonStats(seasonId, couchId);
   const every = useEvery(seasonId, show);
@@ -99,6 +96,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   }, [params, seasonId]); // eslint-disable-line react-hooks/exhaustive-deps -- once, as the link opens
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
+  const [filtering, setFiltering] = useState(false);
   // Before anything's counted a face opens who they are (the castaway's sheet); after, their whole season.
   const drill = useGameDrill(show);
   // A chip shows whoever counts as its value: Nonbinary under Man and Woman too (the user, 2026-11-16).
@@ -117,34 +115,19 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
     const people = w.people.toLowerCase();
     return <EmptyState icon={Users} title={`No ${people} yet`} line={`The ${people} show up here once the season's cast is in.`} />;
   }
-  // Where you are, in the words every tab says it in; it opens where to change it, and what's waiting to be revealed.
-  const [at, left] = (all.seenThrough === null ? "Results as they come" : markWords(all.seenThrough, show.latestAired, show.header?.episodeCount ?? 0)).split(" · ");
-  const where = (
-    <button type="button" data-cast-where onClick={() => openWhere(show, openReveal)} className="nd-press type-row -ml-1 flex min-h-11 min-w-0 flex-1 items-center gap-1 px-1 text-left">
-      {/* What's left under it, as the show's other tabs have it: its dot began the second line at 390. */}
-      <span className="min-w-0 leading-tight">
-        {at}
-        {left && <span className="block text-body-small font-normal text-muted-foreground">{left}</span>}
-      </span>
-      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-    </button>
-  );
-  const bar = "flex min-h-14 items-center justify-between gap-3 border-b border-border px-4";
+  // (Where you are is the header's: cast-header.tsx.)
   if (!all.through) {
     // Nothing counted yet (no results up to where you are): who's in it anyway, and (a show made a game that nobody plays) its
     // results to look up, or their progress (recaps.tsx).
     return (
       <>
-        <div className={bar}>{where}</div>
         {fillState?.status === "going" && fillState.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={fillState} /> : <RecapsCard seasonId={seasonId} show={show} eps={null} />}
         <section data-explorer data-no-stats className="mx-4 mt-4 pb-4">
-          <PropertyChips d={all} chosen={only} onChoose={setOnly} />
+          <Filter d={all} chosen={only} onChoose={setOnly} />
           {/* Who's in it opens who they are, before any numbers (docs/PLAN-cast-properties.md: a draft before the premiere). */}
           <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => drill.open({ kind: "cast", name: c.name, lens: null })} />
           <p className="mt-5 text-detail leading-snug text-muted-foreground">
-            {all.seenThrough === 0
-              ? `Their numbers fill in as you watch, up to the ${w.episode.toLowerCase()} you're on, never past it.`
-              : `No results are in yet for the ${w.episodes.toLowerCase()} you've seen. Their numbers fill in as they come in.`}
+            {all.seenThrough === 0 ? `Stats start with the first ${w.episode.toLowerCase()} you watch.` : `Stats start with the first ${w.episode.toLowerCase()} whose results are in.`}
           </p>
           <ScoringLink seasonId={seasonId} variant="line" />
         </section>
@@ -155,9 +138,8 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
 
   return (
     <>
-      <div className={bar}>
-        {where}
-        <span className="w-[172px] flex-none">
+      <div className="flex min-h-14 items-center justify-between gap-3 px-4 pt-2">
+        <span className="w-[188px] flex-none">
           <TwoWay
             small
             value={view}
@@ -170,14 +152,12 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
             ]}
           />
         </span>
+        {view === "faces" && <FilterWord d={all} chosen={only} open={filtering} onOpen={() => setFiltering(!filtering)} />}
       </div>
       <RecapsCard seasonId={seasonId} show={show} eps={null} />
       {view === "faces" ? (
-        <section data-explorer className="mx-4 mt-4 pb-4">
-          <MakeupStrip d={all} />
-          <div className="mt-4">
-            <PropertyChips d={all} chosen={only} onChoose={setOnly} />
-          </div>
+        <section data-explorer className="mx-4 mt-3 pb-4">
+          {filtering && <PropertyChips d={all} chosen={only} onChoose={setOnly} />}
           <FaceWall d={all} people={filtered(all.cast)} onTap={(c) => nav.open(paths.person(seasonId, c.name))} />
         </section>
       ) : every.ctx ? (
@@ -192,53 +172,6 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
       </div>
       {drill.sheets}
     </>
-  );
-}
-
-/**
- * The cast's makeup in one line (the journey's Faces: "Toka 4 · Savu 4 · Dina 5 · 5 out"): each group's size as a share of one
- * bar, then who's out; a group's name jumps to it on the wall. Only for a show in groups (or one its main property groups).
- */
-function MakeupStrip({ d }: { d: SeasonStats }) {
-  const inNow = d.cast.filter((c) => c.out === null);
-  const out = d.cast.filter(goneHome).length;
-  const by = groupingProperty(d);
-  const parts: { name: string; n: number; colour: string | null }[] = d.groups.length
-    ? d.groups.map((g) => ({ name: g.name, n: inNow.filter((c) => c.group === g.name).length, colour: g.colour }))
-    : by
-      ? by.values!.map((v) => ({ name: v, n: inNow.filter((c) => c.props?.[by.key] === v).length, colour: null }))
-      : [];
-  const shown = parts.filter((p) => p.n > 0);
-  if (shown.length < 2 && !out) return null;
-  const jump = (name: string) => document.querySelector(`[data-group="${CSS.escape(name)}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
-  // A group with no colour of its own (a property's value) wears a step of the foreground, so neighbours still part.
-  const fill = (p: { colour: string | null }, i: number) => p.colour ?? `color-mix(in oklab, var(--foreground) ${72 - i * 16}%, transparent)`;
-  return (
-    <div data-makeup className="mt-3.5">
-      <div aria-hidden className="flex h-2.5 gap-0.5 overflow-hidden rounded-[5px]">
-        {shown.map((p, i) => (
-          <i key={p.name} className="block h-full" style={{ flex: p.n, background: fill(p, i) }} />
-        ))}
-        {out > 0 && <i className="block h-full bg-secondary" style={{ flex: out }} />}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[13.5px]">
-        {shown.map((p, i) => (
-          <button key={p.name} type="button" data-makeup-group={p.name} onClick={() => jump(p.name)} className="inline-flex min-h-8 items-center gap-1.5 font-semibold">
-            <i aria-hidden className="size-2.5 rounded-[2px]" style={{ background: fill(p, i) }} />
-            {p.name} <b className="font-extrabold">{p.n}</b>
-          </button>
-        ))}
-        {out > 0 && (
-          <button type="button" data-makeup-group="Out" onClick={() => jump("Out")} className="inline-flex min-h-8 items-center gap-1.5 font-semibold text-muted-foreground">
-            <i aria-hidden className="size-2.5 rounded-[2px] bg-secondary" />
-            Out <b className="font-extrabold">{out}</b>
-          </button>
-        )}
-        <span className="ml-auto text-muted-foreground">
-          {inNow.length} of {d.cast.length} in
-        </span>
-      </div>
-    </div>
   );
 }
 
@@ -345,14 +278,45 @@ function groupingProperty(d: SeasonStats) {
   return (d.properties ?? []).find((p) => p.values && p.key !== "gender" && d.cast.some((c) => c.props?.[p.key])) ?? null;
 }
 
-/** Filter chips: each listed property the wall doesn't group by, with two or more of its values in the cast (The Challenge's
- *  Veteran and Rookie under its teams). One quiet row each: All, then each value and how many. */
-function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: { key: string; value: string } | null; onChoose: (v: { key: string; value: string } | null) => void }) {
+/** What the wall can be cut down by: each listed property it doesn't group by, with two or more of its values in the cast (The Challenge's
+ *  Veteran and Rookie under its teams), and how many are each. */
+function filtersOf(d: SeasonStats) {
   const by = groupingProperty(d);
-  const rows = (d.properties ?? [])
+  return (d.properties ?? [])
     .filter((p) => p.values && p.key !== by?.key)
     .map((p) => ({ p, values: p.values!.map((v) => [v, d.cast.filter((c) => propertyMatches(p, c.props?.[p.key], v)).length] as const).filter(([, n]) => n > 0) }))
     .filter((r) => r.values.length > 1);
+}
+type Chosen = { key: string; value: string } | null;
+
+/** Who's shown, as one word beside Faces and Stats: the faces come first, and what to cut them down by is a tap away (the looks pass: three rows
+ *  of it stood over the first face). */
+function FilterWord({ d, chosen, open, onOpen }: { d: SeasonStats; chosen: Chosen; open: boolean; onOpen: () => void }) {
+  const rows = filtersOf(d);
+  if (!rows.length) return null;
+  const n = chosen ? rows.find((r) => r.p.key === chosen.key)?.values.find(([v]) => v === chosen.value)?.[1] : null;
+  return (
+    <button type="button" data-filter-word={chosen?.value ?? ""} aria-expanded={open} aria-label={`Showing ${chosen ? chosen.value : "everyone"}. Show only some`} onClick={onOpen} className={`nd-press type-row flex min-h-11 min-w-0 items-center gap-1.5 ${chosen ? "" : "text-muted-foreground"}`}>
+      <span className="min-w-0 truncate">{chosen ? chosen.value : "Everyone"}</span>
+      {n != null && <b className="type-num flex-none text-num-row">{n}</b>}
+      <ChevronDown className={`size-4 flex-none transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
+    </button>
+  );
+}
+/** The same where there's no Faces and Stats beside it: before anything's counted. */
+function Filter({ d, chosen, onChoose }: { d: SeasonStats; chosen: Chosen; onChoose: (v: Chosen) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <FilterWord d={d} chosen={chosen} open={open} onOpen={() => setOpen(!open)} />
+      {open && <PropertyChips d={d} chosen={chosen} onChoose={onChoose} />}
+    </>
+  );
+}
+
+/** The filter's chips: All, then each value and how many. */
+function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: Chosen; onChoose: (v: Chosen) => void }) {
+  const rows = filtersOf(d);
   if (!rows.length) return null;
   const chip = (on: boolean) =>
     `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold ${on ? "chosen" : "bg-card text-foreground"}`;
@@ -397,8 +361,9 @@ export function FaceWall({ d, people, onTap, picking, bare }: { d: SeasonStats; 
         .map(([name, list, colour]) => (
           <div key={name} className="mt-4 first:mt-1" data-group={name}>
             <div className="mb-2 flex items-center gap-2">
-              {colour && <i className="size-2.5 rounded-[2px]" style={{ background: colour }} aria-hidden />}
-              <b className="type-caption text-[19px] leading-none">{name}</b>
+              {/* As Tonight's own faces are headed (tonight/sections.tsx Roster): their colour as a rule, their name, how many. */}
+              {colour && <i className="h-[3px] w-5 rounded-[1px]" style={{ background: colour }} aria-hidden />}
+              <b className="type-caption text-[19px] leading-none">{name === "Out" ? "Gone" : name}</b>
               <small className="text-detail text-muted-foreground">{list.length}</small>
             </div>
             <div className="grid grid-cols-4 gap-x-2 gap-y-2.5">

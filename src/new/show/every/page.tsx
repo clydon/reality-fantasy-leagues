@@ -83,13 +83,12 @@ const Said = ({ title, line, children }: { title: string; line: string; children
   </div>
 );
 
-/** The tab itself while its reads are out: where you are and its switch, then its rows' places. */
+/** The tab itself while its reads are out: its switch, then its rows' places. */
 export function HeldTab() {
   return (
     <div aria-busy data-held>
-      <div className="flex h-14 items-center justify-between border-b border-border px-4">
-        <span className="h-5 w-28 rounded-[3px] bg-card" />
-        <span className="h-9 w-[172px] rounded-[8px] bg-card" />
+      <div className="flex min-h-14 items-center px-4 pt-2">
+        <span className="h-9 w-[188px] rounded-[8px] bg-card" />
       </div>
       <HeldRows />
     </div>

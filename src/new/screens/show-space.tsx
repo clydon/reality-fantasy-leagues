@@ -54,6 +54,7 @@ import { markGames } from "../ui/fold";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
 import { EpisodesHeader } from "../show/record/header";
 import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
+import { CastHeader } from "../show/cast-header";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { TonightAction } from "../show/tonight/action";
@@ -339,7 +340,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // A show's Episodes is an episode at a time (docs/PLAN-episodes-tab.md): its header holds the season's strip, Tonight's own, and the
   // episode the page under it is on. A sport's keeps the bar.
   const eps = tab === "episodes" && !!show.header && show.header.show.kind !== "sport";
-  const lab = useTonightLab(show, a2 || eps);
+  const lab = useTonightLab(show, a2 || eps || (cast && !inner));
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
   // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
   const me = useMe();
@@ -378,6 +379,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           back={back}
           // On Tonight the progress control says where the show is (step 3); the chip is the other tabs' short form of it.
           // The progress control says where the show is: tall on Tonight, a line under the bar elsewhere (step 4). Read-only keeps the chip.
+      ) : cast && !inner ? (
+        <CastHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
           status={fillOn ? <ReadyChip f={f} /> : tab === "tonight" || !ro ? undefined : status}
           progress={fillOn ? <ReadyLine f={f} /> : undefined}
           menu={menu}

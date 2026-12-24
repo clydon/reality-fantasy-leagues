@@ -8,7 +8,7 @@ import { allOf, findPeople, findStats, leadWords, missingOf, numberOf, rankOf, t
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { FitLine } from "../../ui/fit-line";
-import { FaceRow, Pic, press, readLately, season, useSeat, type Ctx } from "./pieces";
+import { Pic, press, readLately, season, useSeat, type Ctx } from "./pieces";
 
 /** Every stat's standings over the season so far, once. */
 export const useRanks = (ctx: Ctx) => {
@@ -145,6 +145,8 @@ export function StatList({
   const names = findPeople(book, q);
   const recent = lately.map((k) => all.find((s) => s.key === k)).filter((s): s is Stat => !!s && !skip.includes(s) && s.key !== on).slice(0, 3);
   const row = (s: Stat) => <StatRow key={s.key} s={s} ctx={ctx} rank={ranks.get(s.key) ?? []} on={s.key === on} onOpen={() => onStat(s.key)} />;
+  const has = (s: Stat) => s.unit === "faces" || (ranks.get(s.key)?.length ?? 0) > 0;
+  const some = parts.filter((p) => p.stats.some(has));
   const jump = (el: HTMLElement, id: string) =>
     el
       .closest("[data-stat-list]")!
@@ -179,9 +181,9 @@ export function StatList({
           </button>
         )}
       </label>
-      {!q && parts.length > 1 && (
+      {!q && some.length > 1 && (
         <div data-jump role="group" aria-label="Go to" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {parts.map((p) => (
+          {some.map((p) => (
             <button key={p.id} type="button" data-jump-to={p.id} onClick={(e) => jump(e.currentTarget, p.id)} className="nd-press h-11 flex-none whitespace-nowrap rounded-[3px] bg-secondary px-3 text-body-small font-semibold">
               {p.label}
             </button>
@@ -216,50 +218,102 @@ export function StatList({
           )}
         </div>
       ) : (
-        parts.map((p) => <PartOfList key={p.id} id={p.id} label={p.label} stats={p.stats} has={(s) => s.unit === "faces" || (ranks.get(s.key)?.length ?? 0) > 0} row={row} />)
+        <>
+          {some.map((p) => (
+            <PartOfList key={p.id} id={p.id} label={p.label}>
+              {p.stats.filter(has).map(row)}
+            </PartOfList>
+          ))}
+          <NobodyYet stats={all.filter((s) => !has(s))} row={row} />
+        </>
       )}
     </div>
   );
 }
 
-/** One of the show's parts: its stats, and the ones nobody has under one line. */
-function PartOfList({ id, label, stats, has, row }: { id: string; label: string; stats: Stat[]; has: (s: Stat) => boolean; row: (s: Stat) => ReactNode }) {
-  const [all, setAll] = useState(false);
-  const none = stats.filter((s) => !has(s));
-  const fold = none.length > 1 && !all;
+/** One of the show's parts: its stats that somebody has. */
+function PartOfList({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <section data-stat-part={id} className="scroll-mt-[96px] pt-6">
-      <h3 className="type-label pb-1 text-muted-foreground">{label}</h3>
-      {(fold ? stats.filter(has) : stats).map(row)}
-      {fold && (
-        <button type="button" data-none-yet={id} aria-expanded={false} onClick={() => setAll(true)} className={`${press} -mx-4 flex min-h-[52px] w-[calc(100%+32px)] items-center gap-3 border-b border-border px-4 text-muted-foreground`}>
-          <span className="type-small min-w-0 flex-1 truncate">None recorded: {none.map((s) => s.label).join(", ")}</span>
-          <ChevronDown className="size-4 flex-none" aria-hidden />
-        </button>
-      )}
+    <section data-stat-part={id} className="scroll-mt-[96px] pt-7">
+      <h3 className="type-label pb-2 text-muted-foreground">{label}</h3>
+      {children}
     </section>
   );
 }
 
-/** A stat with whoever leads it. */
+/** What nobody has done yet, all of it under one line that says how much: it was a line at the foot of every part. */
+function NobodyYet({ stats, row }: { stats: Stat[]; row: (s: Stat) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  if (!stats.length) return null;
+  return (
+    <section className="pt-7">
+      <button type="button" data-none-yet={stats.length} aria-expanded={open} onClick={() => setOpen(!open)} className={`${press} -mx-4 flex min-h-[56px] w-[calc(100%+32px)] items-center gap-3 border-y border-border px-4`}>
+        <span className="type-row min-w-0 flex-1">Nobody has these yet</span>
+        <b className="type-num text-num text-muted-foreground">{stats.length}</b>
+        <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && stats.map(row)}
+    </section>
+  );
+}
+
+/** Whoever's next after the one in front, as far as the line has room: "Devin 3 · Jelly 2". Nobody where the front is shared. */
+function nextFew(s: Stat, rank: Standing[], room: number): string {
+  let said = "";
+  for (const r of rank.slice(topOf(s, rank).length).slice(0, 2)) {
+    const more = `${said ? `${said} · ` : ""}${r.first} ${numberOf(s, r)}`;
+    if (more.length > room) break;
+    said = more;
+  }
+  return said;
+}
+
+/** A stat with whoever's best at it, as the plates over it are drawn: the face, the stat small, their name lit, the number big; who's next beside
+ *  the name, quiet. */
 function StatRow({ s, ctx, rank, on, onOpen }: { s: Stat; ctx: Ctx; rank: Standing[]; on?: boolean; onOpen: () => void }) {
   const top = topOf(s, rank);
   const chart = s.unit === "faces";
-  const none = !rank.length && !chart;
+  const cls = `${press} -mx-4 flex w-[calc(100%+32px)] items-stretch border-b border-border ${on ? "chosen" : ""}`;
+  if (!rank.length && !chart)
+    return (
+      <button type="button" data-stat={s.key} aria-current={on ? "true" : undefined} onClick={onOpen} className={`${cls} min-h-[52px] items-center gap-3 px-4 py-2`}>
+        <span className="type-row min-w-0 flex-1 font-normal text-muted-foreground">{s.label}</span>
+        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      </button>
+    );
   // Everyone tied on one each: how many people is the news, not the one.
-  const flat = !none && !chart && top.length === rank.length && rank.length > 2;
+  const flat = !chart && top.length === rank.length && rank.length > 2;
   const faces = chart ? ctx.book.people.slice().sort((a, b) => b.last - a.last) : top;
+  const who = chart ? "Every vote" : flat ? `${rank.length} people` : top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "");
+  const next = chart || flat || top.length > 1 ? "" : nextFew(s, rank, 24 - who.length);
   return (
-    <button type="button" data-stat={s.key} aria-current={on ? "true" : undefined} onClick={onOpen} className={`${press} -mx-4 flex min-h-[60px] w-[calc(100%+32px)] items-center gap-3 border-b border-border px-4 py-1.5 ${on ? "chosen" : ""}`}>
-      <span className="flex w-[52px] flex-none items-center">
-        {none ? <span aria-hidden className="block size-11 rounded-[2px] bg-secondary" /> : <FaceRow people={faces} size={chart || top.length > 1 ? 30 : 44} max={2} grey={false} />}
+    <button type="button" data-stat={s.key} aria-current={on ? "true" : undefined} onClick={onOpen} className={`${cls} min-h-[68px]`}>
+      <span className="flex w-[68px] flex-none" aria-hidden>
+        {faces.slice(0, 2).map((r) => (
+          <span key={r.name} className="relative block min-w-0 flex-1 overflow-hidden">
+            <Pic p={r} wide className="inset-0 [&>img]:object-[50%_12%]" />
+          </span>
+        ))}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className={`type-row block leading-tight ${none ? "font-normal text-muted-foreground" : ""}`}>{s.label}</span>
-        <span className="type-small block text-muted-foreground">{none ? "None recorded" : chart ? "Every vote, by night" : `${flat ? `${rank.length} people` : leadWords(s, rank)}${upTo(s, ctx)}`}</span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
+        <span className="type-small leading-tight text-foreground/80">
+          {s.label}
+          {upTo(s, ctx)}
+        </span>
+        <span className="flex min-w-0 items-baseline gap-2">
+          <b data-lead className="type-caption min-w-0 text-num leading-none">
+            <FitLine two className="name-gap" sizes={[22, 20, 18, 16]}>{who}</FitLine>
+          </b>
+          {next && <span className="type-small flex-none whitespace-nowrap leading-none text-muted-foreground">{next}</span>}
+        </span>
       </span>
-      {!none && !chart && <b className="type-num flex-none text-num [word-spacing:.12em]">{flat && rank[0].v === 1 ? "" : numberOf(s, rank[0])}</b>}
-      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      {!chart && (
+        <b className="type-num flex flex-none items-center gap-1 pl-2 pr-1.5 text-num-lead [word-spacing:.12em]">
+          {numberOf(s, rank[0])}
+          {flat && <small className="type-small font-semibold text-muted-foreground">each</small>}
+        </b>
+      )}
+      <ChevronRight className="mr-3 size-4 flex-none self-center text-muted-foreground" aria-hidden />
     </button>
   );
 }

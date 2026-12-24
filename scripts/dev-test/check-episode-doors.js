@@ -117,7 +117,7 @@ const [DEVIN, KRISTIN] = ["Devin Way", "Kristin Flickinger"];
       // Its Add: a stat nobody has.
       await go("/cast?view=stats");
       await p.locator("[data-none-yet]").first().click();
-      const none = p.locator("[data-stat]", { hasText: "None recorded" }).first();
+      const none = p.locator("[data-none-yet] ~ [data-stat]").first();
       const key = await none.getAttribute("data-stat");
       const said = (await none.locator(".type-row").first().innerText()).trim();
       await none.click();
