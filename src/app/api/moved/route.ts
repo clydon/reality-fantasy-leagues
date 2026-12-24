@@ -3,6 +3,9 @@ import { quietFromHere, quietPass } from "@/lib/server/cards-quiet";
 import { lend } from "@/lib/server/cards-warm-start";
 import { knocked } from "@/lib/server/looks";
 
+// Never made at the build: asked for is what loads it.
+export const dynamic = "force-dynamic";
+
 lend({ warmAfterStart, quietFromHere, quietPass });
 
 // The hourly job's knock (.github/workflows/reminders-waivers.yml, its last step): it writes to the same database from a machine of GitHub's, so nothing
