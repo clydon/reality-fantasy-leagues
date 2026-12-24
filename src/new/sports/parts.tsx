@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { clockOf, ShowScore, useGameScore, type GameMoment } from "./scores";
 import { useTeamPicture } from "../ui/team-pictures";
@@ -27,12 +27,24 @@ export function TeamMark(props: { abbr: string | null | undefined; color: string
 
 const PICTURE_SIZE = { xs: "size-[26px] rounded-[3px]", sm: "size-[30px] rounded-[4px]", md: "size-10 rounded-[6px]", lg: "size-16 rounded-[10px]" } as const;
 
+/** The pictures already drawn this visit: straight there from then on, no letters first. */
+const drawn = new Set<string>();
+
 function TeamMarkOrPicture({ team, size = "md", className = "", ...rest }: Parameters<typeof TeamMark>[0] & { team: string }) {
   const picture = useTeamPicture(team);
+  const [came, setCame] = useState<string | null>(null);
   if (!picture) return <OwnMark {...rest} size={size} className={className} />;
-  // The couch's finished square (the logo on the white plate, the team's colour on its cut corner): no clip, it carries its own.
-  // eslint-disable-next-line @next/next/no-img-element -- a couch's own picture, already the size shown
-  return <img src={picture} alt="" aria-hidden className={`flex-none object-cover ${PICTURE_SIZE[size]} ${className}`} />;
+  const here = came === picture || drawn.has(picture);
+  const land = () => (drawn.add(picture), setCame(picture));
+  // The couch's finished square (the logo on the team's colour, its corner cut): no clip, it carries its own. The letters stand in its place till it's in: a
+  // tick sat on an empty square, and a wrong pick, greyed and with no tick, looked like no pick at all (BACKLOG 926).
+  return (
+    <span aria-hidden data-team-mark={here ? "picture" : "letters"} className={`relative block flex-none ${PICTURE_SIZE[size]} ${className}`}>
+      {!here && <OwnMark {...rest} size={size} className="!absolute !inset-0 !size-full" />}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a couch's own picture, already the size shown */}
+      <img ref={(el) => void (!here && el?.complete && el.naturalWidth && land())} src={picture} alt="" onLoad={land} className={`size-full rounded-[inherit] object-cover ${here ? "" : "opacity-0"}`} />
+    </span>
+  );
 }
 
 function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string }) {

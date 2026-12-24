@@ -8,6 +8,7 @@ import { leftOutOfBroadcasts } from "../push-targets";
 import { keepsAnswers } from "../answer-points";
 import { gameQuestions, summaryOf } from "../answers";
 import { callDuePush, pickLeftPush, picksOpenPush, picksWaitPush } from "@/lib/sports/game-push";
+import { turnIn } from "@/lib/sports/play-name";
 import { shortOf } from "@/lib/sports/teams";
 import { sportsProviders } from "./index";
 import type { SportsProvider } from "./types";
@@ -107,7 +108,7 @@ export async function pushSportsPicks(opts: { now?: Date; only?: string[]; provi
       );
       const firstName = (playerId: string) => String((StateLogic.getPlayer(state, playerId) as { name?: string } | null)?.name ?? "Someone").split(/\s+/)[0];
       // The week as the game names it ("Pick'em · Week 12"), never the sport's episode word ("Game 12": game-pushes.ts, part 11).
-      const week = `${(one ? /\b(?:Week|Wk)\s*\d+/i.exec(String(r.name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") : null) ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${ep}`} picks`;
+      const week = `${(one ? turnIn(String(r.name ?? "")) : null) ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${ep}`} picks`;
       // The days this game's picks left were already told on.
       const { rows: before } = await db.query(`SELECT user_id, key FROM notifications WHERE key LIKE $1`, [`spick:${r.league_id}:left:%`]);
       const toldOn = new Set(before.map((n) => `${n.user_id} ${eastDay(Number(String(n.key).split(":").pop()))}`));

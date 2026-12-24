@@ -4,6 +4,7 @@
 
 import { dueTitle, sayTime } from "../game/due-words";
 import { someNamed } from "../game/people-named";
+import { isNamedDay } from "./big-days";
 import type { CouchRound, CouchTable, RoundGame, TablePerson, Tally } from "./couch-picks";
 
 // ---------- what's due ----------
@@ -68,6 +69,15 @@ export function duePlate(o: DueIn): DuePlate | null {
     done: false,
     then: thenOf(moves.map(said)),
   };
+}
+/** The line over a day everybody knows (big-days.ts), its games to pick under it: what a pick is, for whoever's made none, and who else has; then how many
+ *  you've made. `open`: how many are still to start; none, and there's nothing to say. `others`: who else has picked any of them. */
+export function bigSays(o: { games: number; open: number; mine: number; others: string[] }): string | null {
+  if (!o.open) return null;
+  const them = o.others.length ? ` ${someNamed(o.others)} ${o.others.length === 1 ? "has" : "have"} picked.` : "";
+  if (!o.mine) return `Tap who you think wins.${them}`;
+  if (o.mine >= o.games) return `All ${o.games} picked. Change one until it starts.`;
+  return `You’ve picked ${o.mine} of ${o.games}.${them}`;
 }
 /** Nothing due at all: what's next, or null where nobody knows. */
 export const nothingDue = (o: Pick<DueIn, "next" | "now" | "tz">): string | null => (o.next ? `Nothing to do. ${o.next.label} ${starts(o.next.at, o.now, o.tz)}.` : null);
@@ -182,7 +192,7 @@ export interface OurGame {
 /** How long a game lasts, from what it's on (game-title.ts sportsOn). `weeks`: the league's own, by name. */
 export function lengthOf(o: { event: string | null; what: string | null; weeks: string[] }): Pick<OurGame, "long" | "week"> {
   const what = o.what ?? "";
-  if (o.event || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what)) return { long: "day", week: null };
+  if (o.event || /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d+$/.test(what) || isNamedDay(what)) return { long: "day", week: null };
   return o.weeks.includes(what) || /^Week \d+$/.test(what) ? { long: "week", week: what } : { long: "season", week: null };
 }
 /** A game's name on its line, from the one every list has ("Squares · Bills at Packers": play-name.ts sportsGameName): what it is and the real game it's on,
