@@ -2007,18 +2007,10 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
 - **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
   on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
-- **723. A tap is never lost** ([PLAN-lost-signal.md](PLAN-lost-signal.md), with 724 and 725; the user, 2026-12-23: "There might be a moment where the user's device gets disconnected from the Internet (dead zone on a
-  train, wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their
-  experience"): a call's answer, a Score it, a word in the talk or a reaction made with no signal is lost with an error today. It goes on the screen at once and in a
-  small queue on the phone (it survives a closed tab), sent in order when there's signal, each once however often it's tried (a key of its own; the server answers the
-  second try with the first's result). [M · after the watch along's release]
-- **724. Tapped in time counts, for five minutes after** (with 723): an answer to a call carries the moment it was tapped, by the watch's clock as the server last set it.
-  Late, it's taken if the call was open then, it's within five minutes, and that phone hadn't been heard from as it closed. The call closes on time on the phone by itself. A
-  call they never saw costs nothing and breaks no streak. [M]
-- **725. What it looks like with no signal** (with 723): the tap lands as always, with a small "No signal. It'll count."; back, "You're back, and it's sent". The show's clock
-  goes on, and what friends and Reddit said meanwhile comes in at its own moment, folded. The same five minutes for a pick before an episode's lock, only where nothing of
-  the episode is known yet: write down what that reaches, don't build it there. The check drops the phone before a tap, between the tap and the send, across a settled call, for
-  six minutes, and with the tab closed. [S · M]
+- **723 to 726. A tap made with no signal**: built on `lost-signal` ([PLAN-lost-signal.md](PLAN-lost-signal.md), "Built"), waiting for its release. What's left of it:
+  - **725** A pick before an episode's lock, tapped in time and sent late: it would be fair, and it reaches past the watch along (the plan, "A pick before an episode's lock"). Written down, not built. [M]
+  - A result scored with no signal isn't in Tonight's list until it's in: only its toast says so. [S]
+  - Your place in a game (`sports/place.ts`) is still sent at its next change, not kept. [S]
 - **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
 - **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
 - **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"
@@ -3361,7 +3353,6 @@ server `scripts/dev-test/talk-lab-static.js`.
 - **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
 - **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
 - **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
-- **856** A line typed with no signal: kept on the phone, sent at the minute it was said (the user, 2026-12-23). Drawn in the lab as "Sending" and "Sends when you're back"; it belongs with the watch along's own (723 to 725). [M]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 

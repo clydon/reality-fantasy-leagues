@@ -105,6 +105,13 @@ async function show(srv) {
     r = await say(c, yes, 2 * MIN + 5_000);
     check(r.status === 409, "show: the ninth doesn't", r.text);
 
+    // Somebody with no page open at all, asking the route by hand once it's known: whatever moment they say, it's decided.
+    c = await call();
+    await as.alex("POST", `${base}/calls/${c.id}${q}`, { said: yes, at: c.closes + 5_000 });
+    await pool.query("DELETE FROM watch_sessions WHERE season_id = $1 AND started_by = $2", [fx.seasonId, riley]);
+    r = await say(c, yes, 0);
+    check(r.status === 409 && !(await kept(c)), "show: no page of hers was ever open on it, and it's been said what happened: no, by hand", r.text);
+
     // What happened, and a result scored: they say when, and win nothing, so whenever they come is fine; twice is once.
     c = await call();
     await closed(c.closes, 20 * MIN, -MIN);

@@ -1,7 +1,7 @@
 "use client";
 
 import { called } from "@/lib/game/cast-name.js";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronRight, Lock, Pause, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";

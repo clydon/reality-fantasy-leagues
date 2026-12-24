@@ -114,7 +114,7 @@ async function up(pool, { phase = "onair", moves = "set", pace = "live", owed = 
     const home = (await jordan.call("GET", "/api/me/home")).body;
     const due = (home.moves ?? []).find((m) => m.leagueId === id && m.kind === "pickup" && m.drop);
     if (!due) return;
-    const drop = decodeURIComponent(due.href.split("drop=")[1]);
+    const { drop } = due;
     const cup = await stateOf(id);
     const meCup = await pid(id);
     const still = cup.castaways.filter((c) => c.status === "active");

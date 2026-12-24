@@ -591,6 +591,8 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   // Said late (docs/PLAN-lost-signal.md): their word for where they were counts for five minutes after the call closed on their own clock, if
   // nothing of theirs was heard from as it did. Watching privately, or on no couch, there's nobody it could matter to.
   let late = false;
+  /** Nobody's clock: no phone of theirs has ever said it's on this episode, so where they say they were is all there is. */
+  let unheard = false;
   if (at != null && couch && row.couch_id) {
     const [kept, { rows: lates }] = await Promise.all([
       clockOf(user.id, seasonId, n),
@@ -599,13 +601,16 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
     const came = cameIn({ closed: closedOn(kept?.clock ?? null, closesAtMs(call)), tapped: tapOf(body.tapped, now.getTime()), heard: kept?.heard ?? 0, now: now.getTime(), lates: lates[0].n });
     if (came !== "open" && came !== "late") throw new HttpError(409, lateWords(came));
     late = came === "late";
+    unheard = !kept;
   }
   if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
   // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
   if (at != null && !saysOf(row.ask)) {
     const d = decisionOf(call, await resultsFor(seasonId, n, couch, user.id), await researchOf(row, seasonId, n), [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
-    if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
+    // (From a phone that's never been heard from here, once it's decided at all: every real one says where it is as it starts.)
+    if (d.answer && (unheard || (d.atMs != null && at >= d.atMs))) throw new HttpError(409, "It's been decided at your point");
   }
+  if (unheard && saysOf(row.ask) && (await pool.query("SELECT 1 FROM show_call_said WHERE call_id = $1 LIMIT 1", [callId])).rows.length) throw new HttpError(409, "It's been decided at your point");
   if (body.answer === null) {
     await pool.query("UPDATE show_call_answers SET taken_back_at = now() WHERE call_id = $1 AND who = $2", [callId, user.id]);
     return { ok: true };

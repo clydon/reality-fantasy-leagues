@@ -1,8 +1,6 @@
 # Plan: a tap made with no signal
 
-> **Status (2026-12-23, evening): on paper, nothing built.** It goes to the main session first. BACKLOG 723, 724, 725. It's built on a branch cut from
-> what's live, once the watch along's release has had its first real night. Read from the code at 6091f4684 (the watch along) and 163cd532c (the
-> party's rooms).
+> **Status (2026-12-24): built on branch `lost-signal`, cut from release 5.8 (74dd4c33e).** All four slices. "Built" says where it differs from what's below. BACKLOG 723 to 726.
 
 **The user, 2026-12-23:** *"For the watch along games. There might be a moment where the user's device gets disconnected from the Internet (dead zone on a train,
 wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their experience."*
@@ -267,6 +265,30 @@ Each can go out alone, in this order.
 - **Looked at** at 390 by 844 and 667: no signal, two waiting, back, a refusal, on a show and on a game.
 - **As it was:** `check-talk.js`, `check-here.js`, `check-call-prompts.js` and `check-midgame-people.js` pass, with the same number of requests a minute with the signal good.
 - Nothing here changes a season's scoring or a rulebook, so golden, blind and the rehearsal aren't needed.
+
+## Built
+
+| What | Where |
+| --- | --- |
+| The queue's rules, pure | `src/lib/outbox.ts`, `tests/outbox.test.js` |
+| The page's side: localStorage, fetch, one tab at a time, what waits before a read | `src/new/outbox.ts` (`OutboxHost` in the signed-in layout; every read of `data.ts` goes through its `ask`) |
+| In time or late | `src/lib/sports/late.ts`, `tests/late.test.js`, and the cases the rooms are held to as well: `tests/fixtures/late-cases.json` |
+| When a game's plays reached our server | `src/lib/server/sports/reaches.ts` |
+| A line said once | `src/lib/server/said-once.ts`, migration 0508 |
+| The line on the talk's edge | `src/new/ui/signal.tsx`, in place of who's here (`ui/here.tsx`) |
+| The checks | `scripts/dev-test/check-late-answers.js` (the server and whoever tries to cheat it, no dev server), `check-lost-signal.js [--game\|--quiet]` (the signal really cut) |
+
+**Different from the paper:**
+
+- **Live or behind is the phone's word, and it wins nothing by lying.** An answer says `live`. Live, the moment it carries is only a reckoning (how long since the last play reached the phone), so the call's shut by when the
+  closing play reached us and nothing else. Saying "behind" instead leaves the rule as it was: refused once any phone of theirs has had the game live since.
+- **An answer that's in already is known before anything else is asked,** by the same answer at the same moment. Otherwise a lost reply would have marked an answer that was on time as late, and used one of the eight.
+- **Two columns with the table:** `late_at` on both tables of answers. It counts the eight, and it's what "Riley's came in late" is said from.
+- **A call a person made on a game** has the rule but not the eight, and no `late_at`: its answers are a game's (`game_answers`). There are a few a night, a point each.
+- **What's typed is in the talk as you send it,** with a signal too, where it used to wait for the answer. The box is free at once.
+- **"That's a lot for one episode" is a no** (409). As a 429 it would have been tried again all day, and held up everything behind it. For the same reason a 500 is given up after six tries.
+- **A sign-in page that answers for our server** (a hotel's wifi) isn't an answer: only our own JSON is.
+- **A tick, a call and a line of bingo** go through the queue. **A pause for everyone** with no signal pauses this phone and says so.
 
 ## To settle
 

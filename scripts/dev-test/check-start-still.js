@@ -7,7 +7,7 @@
 //   partway   left 22 minutes in, and on now: Carry on, Pick up at, and which of "From the start" and "Join the live airing" it is
 //   clock     back in from the return bar with the episode not read yet: Set, on the clock's sheet, as the question about ads comes in
 //
-//   BASE=http://localhost:3049 node scripts/dev-test/check-start-still.js [--only=aired,…] [--late=2500] [--heights=844,667] [--out=<dir>]
+//   BASE=http://localhost:3049 node scripts/dev-test/check-start-still.js [--only=aired,…] [--late=2500] [--width=390] [--heights=844,667] [--out=<dir>]
 //
 // Needs the dev server (BASE) running this checkout. Local database only; zt rows only (night-fixture.js's, up and down by itself).
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -22,6 +22,7 @@ const args = process.argv.slice(2);
 const arg = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const ONLY = arg("only", "").split(",").filter(Boolean);
 const want = (k) => !ONLY.length || ONLY.includes(k);
+const WIDTH = Number(arg("width", "390"));
 const LATE = Number(arg("late", 2500));
 const HEIGHTS = arg("heights", "844,667").split(",").map(Number);
 const OUT = arg("out", path.join(os.tmpdir(), "check-start-still"));
@@ -89,7 +90,7 @@ const wrong = (at) => {
     const bad = wrong(at);
     check(!missing.length && !bad.length, `${what}: ${Object.keys(at).length} buttons, each where it was first drawn`, missing.length ? { missing, had: Object.keys(at) } : bad);
   };
-  const page = (height) => open({ user: "zt_nd_jordan", pass: "zt-pass-12345", width: 390, height });
+  const page = (height) => open({ user: "zt_nd_jordan", pass: "zt-pass-12345", width: WIDTH, height });
   const url = (fx) => `${BASE}/show/${fx.seasonId}/tonight?page=watch&ep=${EP}`;
 
   try {

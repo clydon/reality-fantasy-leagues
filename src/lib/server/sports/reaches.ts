@@ -15,5 +15,15 @@ export function noteReach(event: string, at: number, plays: { at?: string | null
   reaches.set(event, log);
   if (reaches.size > MOST) reaches.delete(reaches.keys().next().value!);
 }
-/** When this server first had the game as far as `t`; null when it doesn't know. */
-export const hadAt = (event: string, t: number): number | null => hadBy(reaches.get(event) ?? [], t);
+/** ESPN has a play up within a minute or so of its happening; never this long after. */
+const MOST_BEHIND_MS = 3 * 60_000;
+/** Its newest play's this fresh: the game's going on, and its plays' own times are the wall's (a recording's replayed aren't). */
+const GOING_MS = 10 * 60_000;
+
+/** When this server first had the game as far as `t`; null when it doesn't know. Just started, or with nobody asking for a while, it may only
+ *  have heard long after the phones did: then it's no later than a play can take to come, so a call long shut isn't one that's only just been. */
+export function hadAt(event: string, t: number, now = Date.now()): number | null {
+  const log = reaches.get(event) ?? [];
+  const had = hadBy(log, t);
+  return had != null && now - log[log.length - 1].to < GOING_MS ? Math.min(had, t + MOST_BEHIND_MS) : had;
+}
