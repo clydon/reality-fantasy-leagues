@@ -156,7 +156,10 @@ function diff() {
   let off = 0;
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const p = paths(a[k], b[k]);
-    if (p.length) off++, console.log(`differs: ${k}: ${p.join(", ")}`);
+    if (p.length) {
+      off++;
+      console.log(`differs: ${k}: ${p.join(", ")}`);
+    }
   }
   console.log(`${Object.keys(a).length} and ${Object.keys(b).length} asked, ${off} differ`);
   process.exitCode = off ? 1 : 0;
