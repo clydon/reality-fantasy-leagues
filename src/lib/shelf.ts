@@ -26,3 +26,8 @@ export const startsLine = (premiere: string | null) => (premiere ? `Starts ${MON
 /** A list as it stands on its shelves, each with what's on it, empty ones left out. */
 export const onShelves = <T extends { shelf?: Shelf | null }>(list: T[]): { key: Shelf; title: string; shows: T[] }[] =>
   SHELVES.map((s) => ({ ...s, shows: list.filter((x) => x.shelf === s.key) })).filter((s) => s.shows.length);
+
+/** What the couch watches that I don't, for Add a show: shows alone. A team's season or one game is no show to anybody, and the couch's teams have a list
+ *  of their own under these (five football fields called "Packers, 2026 season", 2026-12-24). */
+export const couchsShows = <T extends { seasonId: string; show: { kind: string } }>(all: readonly T[], mine: { has: (id: string) => boolean }, watching: (id: string) => readonly unknown[]): T[] =>
+  all.filter((h) => h.show.kind !== "sport" && !mine.has(h.seasonId) && watching(h.seasonId).length > 0);

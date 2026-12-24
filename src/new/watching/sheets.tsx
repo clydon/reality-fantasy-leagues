@@ -29,7 +29,7 @@ import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, Sugge
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
 import { WhereAsk, type SeasonPick, type WhereSeason } from "./where";
 import { epName, episodeWordFromTitles, type GameLabel } from "@/lib/game/show-words";
-import { onShelves } from "@/lib/shelf";
+import { couchsShows, onShelves } from "@/lib/shelf";
 import { seasonTail } from "@/lib/game/season-name.js";
 
 // The watching sheets (docs/PLAN-new-design.md step 10 part 1), opened from anywhere signed in with openWatching:
@@ -329,9 +329,8 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   // Before you type: what the couch watches that you don't, six at most.
   const suggestions = useMemo(() => {
     const out: { key: string; title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; s: WhereSeason; ready: boolean }[] = [];
-    for (const h of home?.couchShows ?? []) {
+    for (const h of couchsShows(home?.couchShows ?? [], mine, watchers)) {
       const who = watchers(h.seasonId);
-      if (!who.length || mine.has(h.seasonId)) continue;
       const label = `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`;
       out.push({
         key: h.seasonId,
