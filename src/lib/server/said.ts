@@ -489,9 +489,9 @@ export async function lineToTell(id: string, couchId: string): Promise<SaidLine 
 export async function couchState(room: Room): Promise<{ v: string; held: { season: string; user: string; episode: number | null }[] }> {
   const [waits, more] = room.waits(room.params.length + 1);
   const { rows } = await pool.query(
-    `WITH said AS (SELECT id, user_id, season_id, episode, edited_at, ${waits} AS waits FROM chat_messages WHERE ${room.where})
+    `WITH said AS (SELECT id, user_id, season_id, episode, said_in, edited_at, ${waits} AS waits FROM chat_messages WHERE ${room.where})
      SELECT md5(concat_ws('|',
-              (SELECT string_agg(id::text || ':' || coalesce(edited_at::text, ''), ',' ORDER BY id) FROM said WHERE NOT waits),
+              (SELECT string_agg(id::text || ':' || coalesce(edited_at::text, '') || CASE WHEN said_in = 'couch' THEN ':' || episode ELSE '' END, ',' ORDER BY id) FROM said WHERE NOT waits),
               (SELECT string_agg(r.id::text, ',' ORDER BY r.id) FROM chat_reactions r JOIN said ON said.id = r.message_id WHERE NOT said.waits))) AS v,
             (SELECT json_agg(DISTINCT jsonb_build_object('season', season_id, 'user', user_id, 'episode', episode)) FROM said
                WHERE waits AND user_id IS NOT NULL AND ${switchOn("where", "said.user_id")}

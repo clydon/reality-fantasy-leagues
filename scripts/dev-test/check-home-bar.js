@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
-// Dev-only: Home's top bar on narrow phones. The wordmark, the couch's name, Games, the bell and your picture (the one door to your settings) each
+// Dev-only: Home's top bar on narrow phones. The wordmark (none on the narrowest, for a couch), the couch's name, Games, Chat, the bell and your picture (the one door to your settings) each
 // whole on the screen and none over another, on the new Home and the older one, for somebody on a couch and somebody on none.
 //
 //   node --env-file=.env.local scripts/dev-test/check-home-bar.js [--who=zt_nd_alex] [--alone=zt_nd_casey] [--widths=320,360,375,390] [--out=<dir>]
@@ -46,6 +46,7 @@ let bad = 0;
               wordmark: bar.querySelector('[aria-label="Game Your Show"]'),
               couch: bar.querySelector("[data-hub-couch]"),
               games: bar.querySelector("[data-top-start] > span"),
+              chat: bar.querySelector("[data-door-chat]"),
               you: bar.querySelector("[data-you-door] [data-me-face]"),
             };
             return Object.fromEntries(
@@ -61,6 +62,7 @@ let bad = 0;
             got.you?.[1] > w - 8 && "your picture is off the edge",
             got.wordmark[1] > got.games[0] - 6 && "Games is on the wordmark",
             got.couch?.[1] > got.games[0] && "Games is on the couch's name",
+            got.chat && (got.chat[0] < got.games[1] || got.chat[1] > got.you[0]) && "Chat is on Games or on you",
           ].filter(Boolean);
           if (wrong.length) bad++;
           console.log(`${wrong.length ? "FAIL" : "PASS"}  ${who}, ${hub ? "the older Home" : "the new Home"}, ${w}${wrong.length ? `: ${wrong.join(", ")} ${JSON.stringify(got)}` : ""}`);

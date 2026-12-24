@@ -364,27 +364,29 @@ function useAfresh(again: () => void) {
 // ---------- the top, over the picture ----------
 
 const Top = memo(function Top({ you, couch, many, due, yellow, said, onStart }: { you: Person; couch: Couch | null; /** Somebody's said something since I last looked at the couch's Chat. */ said: boolean; /** They're on more than one, so its name opens the switcher; else the couch itself. */ many: boolean; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onStart: () => void }) {
+  const chat = !!couch && couch.members.length > 1;
   return (
     <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-[linear-gradient(180deg,rgba(6,8,12,.78),rgba(6,8,12,.62)_58%,transparent)] px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))] text-white">
       <span className="mr-2 min-w-0">
-        <span className="block origin-left scale-[0.8] max-[374px]:scale-[0.7] max-[339px]:scale-[0.54]">
+        {/* Smaller on a phone, so Games, Chat, the bell and you have their room; on the narrowest, a couch's name stands without it. */}
+        <span className={`block origin-left scale-[0.8] max-[419px]:scale-[0.64] max-[374px]:scale-[0.52] ${chat ? "max-[339px]:hidden" : ""}`}>
           <Wordmark />
         </span>
         {couch && (
           <button type="button" data-hub-couch={couch.name} aria-label={many ? `${couch.name}: your couches` : `${couch.name}: your couch`} onClick={() => openCouchSheet(many ? { kind: "switch" } : { kind: "details", couchId: couch.id })} className="relative -mb-1 flex h-6 max-w-[min(190px,100%)] items-center gap-0.5 text-detail font-semibold text-white/90 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-['']">
             <span className="truncate">{couch.name}</span>
-            <ChevronDown className="size-4 flex-none" aria-hidden />
+            <ChevronDown className="size-4 flex-none max-[339px]:hidden" aria-hidden />
           </button>
         )}
       </span>
-      <span className="flex flex-none items-center gap-0.5">
+      <span className="flex flex-none items-center gap-0.5 max-[374px]:gap-0">
         <button type="button" data-top-start data-foot-start onClick={onStart} aria-label={due ? `Games, ${due} due` : "Games"} className="nd-press flex h-11 items-center px-1 max-[339px]:px-0">
           <span className="flex h-9 items-center gap-1.5 rounded-[3px] bg-white/[.17] px-3 text-row font-bold max-[339px]:gap-1 max-[339px]:px-2">
             Games
             {due > 0 && <span data-due className={`type-num grid h-[19px] min-w-[19px] place-items-center rounded-full px-1 text-detail text-[#0b0e15] ${yellow ? "bg-white" : "bg-chyron"}`}>{due}</span>}
           </span>
         </button>
-        {couch && couch.members.length > 1 && (
+        {chat && (
           <NavLink href={paths.chat()} data-door-chat aria-label={said ? "Chat, something new" : "Chat"} className="nd-press relative grid size-11 place-items-center max-[374px]:w-9">
             <MessageCircle className="size-5" aria-hidden />
             {said && <i data-dot aria-hidden className="absolute right-[7px] top-[7px] size-3 rounded-full border-2 border-background bg-foreground" />}
@@ -409,7 +411,7 @@ export function ChannelsLoading() {
     <section aria-busy className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end bg-[#06080c] text-white">
       <header className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))]">
         <span>
-          <span className="block origin-left scale-[0.8] max-[374px]:scale-[0.7] max-[339px]:scale-[0.54]">
+          <span className="block origin-left scale-[0.8] max-[419px]:scale-[0.64] max-[374px]:scale-[0.52] max-[339px]:hidden">
             <Wordmark />
           </span>
           {/* The couch's name comes under it. */}
