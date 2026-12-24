@@ -21,8 +21,8 @@ import type { SportsProvider } from "./types";
 //
 // What may be said is decided in two places. HERE, so it never leaves the database: whose picks these are (people on this couch now, in this
 // couch's games, the reader one of them), never a game somebody made just for themselves, never somebody who watches the league privately; and
-// which of two picks on one game counts. In src/lib/sports/couch-picks.ts, on this server's clock: a friend's pick only once its game has begun,
-// and nothing of how a game went while the reader is holding its score. tests/sports-couch-picks.test.js takes each away.
+// which of two picks on one game counts. In src/lib/sports/couch-picks.ts, on this server's clock: nothing of how a game went while the reader is
+// holding its score. A pick itself is no secret: it shows as it's made. tests/sports-couch-picks.test.js takes each away.
 
 type Queryable = { query: typeof pool.query };
 export interface PicksOpts {

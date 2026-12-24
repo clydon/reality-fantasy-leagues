@@ -58,9 +58,9 @@ export function GameWords({ g, league, team, hour = true, onLeave }: { g: RoundG
 }
 
 const CAME: Record<Came, string> = { right: "right", wrong: "wrong", tie: "a tie", held: "result hidden", waiting: "not over yet" };
-/** What somebody picked. `side` null: nothing, or nothing anybody may be told yet (`secret`: it shows once the game starts). */
-export function Said({ who, side, g, league, team, secret }: { who: string; side: string | null; g: RoundGame; league: string; team: (id: string) => TeamSaid; secret?: boolean }) {
-  if (!side) return <span role="img" aria-label={`${who}: ${secret ? "shows once it starts" : "no pick"}`} className="block h-[3px] w-3 rounded-full bg-foreground/[0.12]" />;
+/** What somebody picked; `side` null: nothing. */
+export function Said({ who, side, g, league, team }: { who: string; side: string | null; g: RoundGame; league: string; team: (id: string) => TeamSaid }) {
+  if (!side) return <span role="img" aria-label={`${who}: no pick`} className="block h-[3px] w-3 rounded-full bg-foreground/[0.12]" />;
   const came = cameOf(g, side);
   const t = side === "draw" ? null : team(side);
   return (

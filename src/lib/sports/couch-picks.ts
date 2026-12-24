@@ -3,7 +3,8 @@
 // is src/lib/server/sports/couch-picks.ts, which reads it all in one go and hands it here whole; what may be said is decided here, so a test
 // can take each rule away.
 //
-//   A friend's pick shows once its game has begun, by the server's clock. Before then: how many they've still to pick, never which.
+//   A friend's pick shows as it's made (the user, 2026-12-19: "Don't hide picks until kickoff"), a game nobody else joined's too. Never one from a game
+//   they made just for themselves: the database's side keeps those.
 //   A game whose score the reader is holding (hide.ts gameScoreFor, the phone's own rule) is `held` in every count and nothing else: not
 //   right, not wrong, not a tie, not that it's over. The season's count too, and the order people stand in.
 //   A football game counts once, a tie is in neither number, and two of somebody's picks that say different things count as neither (the
@@ -55,7 +56,7 @@ export interface TablePerson {
   cols: Tally[];
   /** One a round of `CouchTable.rounds`, in their order. */
   rounds: Tally[];
-  /** Games of the round that's due they've still to pick, once they've begun on it: how many, never which. Null: not begun, or nothing's due. */
+  /** Games of the round that's due they've still to pick, once they've begun on it. Null: not begun, or nothing's due. */
   left: number | null;
 }
 
@@ -337,9 +338,8 @@ export function tableOf(raw: RawPicks, c: Ctx): CouchTable {
     theirs.get(p.who)!.push({ p, g });
   }
   const cols = colsOf([...picked.values()], c, k);
-  // (A week a friend alone has picked ahead in isn't among them: that's nobody's news yet.)
   const mine = new Set(theirs.get(c.me)?.map((x) => x.g.id));
-  const seen = [...picked.values()].filter((g) => g.week && (g.begun || mine.has(g.id))).map((g) => g.week!);
+  const seen = [...picked.values()].filter((g) => g.week).map((g) => g.week!);
   // (A held game's over by the clock alone, here as everywhere.)
   const open = new Set([...told.values()].filter((g) => !off(g) && !isOver({ at: g.at, state: g.state ?? "pre", final: g.final }, g.held, c.now)).map((g) => g.week?.key));
   const rounds = [...new Map(seen.map((r) => [r.key, r])).values()].sort((a, b) => a.key.localeCompare(b.key)).map((r) => (open.has(r.key) ? { ...r, open: true as const } : r));
@@ -437,11 +437,10 @@ export function roundOf(raw: RawPicks, c: Ctx, key: string): CouchRound | null {
   const here = new Map([...told].filter(([, g]) => g.round?.key === key));
   if (!here.size) return null;
   const picks = raw.picks.filter((p) => here.has(p.game));
-  const [said, mine, slate] = [new Set(picks.map((p) => p.game)), new Set(picks.filter((p) => p.who === c.me).map((p) => p.game)), new Set(raw.slate ?? [])];
-  // A game begun is here for being picked. One to come is here for being the week's, or yours: never because a friend has picked it, which nobody's
-  // told before it starts.
+  const [said, slate] = [new Set(picks.map((p) => p.game)), new Set(raw.slate ?? [])];
+  // A game's here for being picked; one to come in a league by the week, for being the week's.
   const games = [...here.values()]
-    .filter((g) => g.sides.length === 2 && (g.begun ? said.has(g.id) : mine.has(g.id) || (k.unit === "week" && slate.has(g.id))))
+    .filter((g) => g.sides.length === 2 && (said.has(g.id) || (!g.begun && k.unit === "week" && slate.has(g.id))))
     .sort((a, b) => a.at!.localeCompare(b.at!) || a.id.localeCompare(b.id));
   const listed = new Set(games.map((g) => g.id));
   const people = raw.people
@@ -452,10 +451,10 @@ export function roundOf(raw: RawPicks, c: Ctx, key: string): CouchRound | null {
     })
     .filter((p) => p.you || p.count.picked)
     .sort((a, b) => Number(!!b.you) - Number(!!a.you) || better(a.count, b.count) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
-  // The arrows: this season's rounds with a pick in them that may be seen, the ones another game of ours ended in, and the week that's going.
+  // The arrows: this season's rounds with a pick in them, the ones another game of ours ended in, and the week that's going.
   const from = seasonFrom(c);
   const begunIn = (raw.lasts ?? []).filter((at) => Date.parse(at) <= c.now).map((at) => k.of(at).round?.key);
-  const pickedIn = raw.picks.map((p) => ({ p, g: told.get(p.game) })).filter(({ p, g }) => g && (g.begun || p.who === c.me)).map(({ g }) => g!.round?.key);
+  const pickedIn = raw.picks.map((p) => told.get(p.game)?.round?.key);
   const rounds = [...new Set([...begunIn, ...pickedIn, raw.slate ? k.now?.key : null])].filter((x): x is string => !!x && (!from || x >= from)).sort();
   return {
     unit: k.unit,
@@ -465,7 +464,7 @@ export function roundOf(raw: RawPicks, c: Ctx, key: string): CouchRound | null {
     people,
     teams: Object.fromEntries(games.flatMap((g) => g.sides).map((s) => [s.id, { id: s.id, name: s.name ?? "", abbr: s.abbreviation ?? "" }])),
     games: games.map(gameOf),
-    picks: picks.filter((p) => p.side !== null && listed.has(p.game) && (p.who === c.me || here.get(p.game)!.begun)).map((p) => ({ who: p.who, game: p.game, side: p.side! })),
+    picks: picks.filter((p) => p.side !== null && listed.has(p.game)).map((p) => ({ who: p.who, game: p.game, side: p.side! })),
     ours: (raw.ours ?? []).filter((o) => o.who.length).flatMap((o): RoundOurs[] => {
       const its = o.games.map((id) => told.get(id)).filter((g): g is Told => !!g);
       const over = its.length > 0 && its.every((g) => off(g) || isOver({ at: g.at, state: g.state ?? "pre", final: g.final }, g.held, c.now));

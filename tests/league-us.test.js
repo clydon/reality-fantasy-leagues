@@ -98,13 +98,13 @@ test("the table as it's said: the week that's going, who has picks left (a count
 const real = (id, state, winner = null) => ({ id, at: null, away: `${id}A`, home: `${id}B`, state, score: null, winner: winner && (winner === "tie" ? "tie" : `${id}${winner}`), fav: null });
 const round = (games, picks) => ({ games, picks: picks.map(([who, game, side]) => ({ who, game, side: side === "draw" ? side : `${game}${side}` })) });
 
-test("me and a friend: only games that have begun, split by whether we took the same team", () => {
+test("me and a friend: every game either of us has picked, split by whether we took the same team", () => {
   const w = round(
     [real("a", "final", "A"), real("b", "final", "B"), real("c", "final", "tie"), real("d", "final", "A"), real("e", "on"), real("later", "to come"), real("off", "off")],
     [["me", "a", "A"], ["riley", "a", "B"], ["me", "b", "B"], ["riley", "b", "B"], ["riley", "c", "A"], ["me", "d", "B"], ["me", "e", "A"], ["riley", "e", "B"], ["me", "later", "A"], ["me", "off", "A"], ["riley", "off", "A"]]
   );
   const x = pairOf(w, "me", "riley");
-  assert.deepEqual(Object.fromEntries(Object.entries(x).map(([k, xs]) => [k, xs.map((g) => g.id)])), { differ: ["a", "e"], same: ["b"], onlyThem: ["c"], onlyYou: ["d"] }, "mine on a game to come isn't one only I picked");
+  assert.deepEqual(Object.fromEntries(Object.entries(x).map(([k, xs]) => [k, xs.map((g) => g.id)])), { differ: ["a", "e"], same: ["b"], onlyThem: ["c"], onlyYou: ["d", "later"] }, "a game called off is nobody's");
   const riley = { id: "riley", name: "Riley" };
   assert.deepEqual(["differ", "same", "onlyThem", "onlyYou"].map((k) => pairAside(w, x, k, "me", riley)), ["You got 1, Riley got 0", "1 right", null, "0 right"], "a tie's nobody's, so there's nothing to say of it");
 });

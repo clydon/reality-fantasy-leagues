@@ -2,7 +2,8 @@
 "use strict";
 // The couch's picks on who wins (src/lib/sports/couch-picks.ts, src/lib/server/sports/couch-picks.ts; docs/design-round/league-games-spec.md, 3, 4
 // and 10): what each number means, and everything the answer may never say. Each of those is asked the same way: two couches alike but for the one
-// thing nobody's to be told, and the whole answer has to come out the same, to the letter. Take a guard away and they differ.
+// thing nobody's to be told, and the whole answer has to come out the same, to the letter. Take a guard away and they differ. A friend's pick isn't one of
+// them: it shows as it's made (the user, 2026-12-19: "Don't hide picks until kickoff").
 //
 // The first half needs nothing. The second asks the real question of a local database (a made-up couch, rolled back), for what's kept from ever
 // leaving it: skipped without one. Run with `npm test`, or `AUTH_DATABASE_URL=... node --test tests/sports-couch-picks.test.js`.
@@ -116,31 +117,20 @@ test("the game that asks for what's due: yours before one to join, then the most
   assert.deepEqual(tableOf(couch({ games, slate: ["d", "e", "f"], plain: [has("a week", ["d", "e"]), has("a season", ["d", "e", "f"], { once: false })] }), ctx(THURSDAY, 2)).justPicks, ["a week"]);
 });
 
-test("a friend's pick on a game to come: only that there's one, never which, nor who for", () => {
+test("a friend's pick on a game to come shows as it's made, and how many they've left", () => {
   const games = [...WEEK15, game("d", "2026-12-25T01:15:00Z"), game("e", "2026-12-27T18:00:00Z"), game("f", "2026-12-27T21:00:00Z")];
-  const has = (...picks) => couch({ games, slate: ["d", "e", "f"], picks: [pick("me", "a", "A"), pick("me", "d", "A"), pick("riley", "a", "B"), ...picks] });
   const c = ctx(THURSDAY, 2);
-  const [d, e, other] = [pick("riley", "d", "A"), pick("riley", "e", "A"), pick("riley", "d", "B")].map((p) => everything(has(p), c));
-  assert.deepEqual(e, d, "which game");
-  assert.deepEqual(other, d, "which side");
-  assert.equal(of(d.table, "riley").left, 2, "and how many she has left is said");
-  assert.ok(d.weeks[2].picks.some((p) => p.who === "me" && p.game === "d"), "yours always is");
-  assert.ok(!d.weeks[2].picks.some((p) => p.who === "riley"));
-  // Begun, by this clock: everybody's shows. A minute before, it doesn't.
-  assert.ok(!roundOf(has(pick("riley", "d", "B")), ctx("2026-12-25T01:14:00Z", 2), "2026-12-23").picks.some((p) => p.who === "riley"));
-  assert.ok(roundOf(has(pick("riley", "d", "B")), ctx("2026-12-25T01:15:00Z", 2), "2026-12-23").picks.some((p) => p.who === "riley" && p.side === "dB"));
-  // Put off, it hasn't begun, whatever the clock says.
-  const off = has(pick("riley", "d", "B"));
-  off.games = off.games.map((g) => (g.id === "d" ? { ...g, called: "postponed", state: "post" } : g));
-  assert.ok(!roundOf(off, ctx("2026-12-25T05:00:00Z", 2), "2026-12-23").picks.some((p) => p.who === "riley"));
-  // A week that only a friend has picked ahead in isn't among the season's yet, nor somewhere the arrows go.
-  const ahead = (n) => everything(couch({ games, picks: [pick("me", "a", "A"), ...(n ? [pick("riley", "e", "A")] : [])] }), { ...c, lnow: football(1) });
-  assert.deepEqual(ahead(1).table.rounds.map((r) => r.label), ["Week 15"]);
-  assert.equal(ahead(1).weeks[1].after, null);
-  // A game to come that only a friend has picked, in a league by the night: not listed at all.
+  const x = everything(couch({ games, slate: ["d", "e", "f"], picks: [pick("me", "d", "A"), pick("riley", "e", "B"), pick("riley", "f", null)] }), c);
+  assert.deepEqual(x.weeks[2].picks.map((p) => [p.who, p.side]), [["me", "dA"], ["riley", "eB"]], "two that say different things are still neither");
+  assert.deepEqual([of(x.table, "me").left, of(x.table, "riley").left], [2, 1]);
+  assert.deepEqual(x.weeks[2].games.map((g) => g.id), ["d", "e", "f"], "and all of the week's are there to pick");
+  // A week she's picked ahead in is one the arrows go to.
+  const ahead = everything(couch({ games, picks: [pick("me", "a", "A"), pick("riley", "e", "A")] }), { ...c, lnow: football(1) });
+  assert.equal(ahead.weeks[1].after, "2026-12-23");
+  // In a league by the night, a game to come is there for being picked, whoever by.
   const night = { league: "basketball/nba", now: at("2026-12-24T17:00:00Z"), me: "me", lnow: { ...football(2), weeks: [], days: ["2026-12-25"], from: "2026-12-21", to: "2026-12-27" }, windowFrom: null };
-  const nba = couch({ games: [game("x", "2026-12-25T17:00:00Z"), game("y", "2026-12-25T19:30:00Z")], slate: ["x", "y"], picks: [pick("riley", "x", "A"), pick("me", "y", "A")] });
-  assert.deepEqual(roundOf(nba, night, "2026-12-25").games.map((g) => g.id), ["y"]);
+  const nba = couch({ games: [game("x", "2026-12-25T17:00:00Z"), game("y", "2026-12-25T19:30:00Z")], slate: ["x", "y"], picks: [pick("riley", "x", "A")] });
+  assert.deepEqual(roundOf(nba, night, "2026-12-25").games.map((g) => g.id), ["x"]);
 });
 
 // ---------- a held score ----------
@@ -379,17 +369,16 @@ test("what never leaves the database (a made-up couch, rolled back)", { skip: !L
         await c.query("UPDATE leagues SET deleted_at = now() WHERE id = $1", [mine]);
         assert.deepEqual((await table("me")).people.map((p) => p.cols), [[]]);
       }));
-    await t.test("how many somebody has left on the week that's due, and never which", () =>
+    await t.test("a friend's pick on a game to come, from a game nobody else is in, as it's made; and how many she has left", () =>
       trying(async () => {
-        const l = await play(couchId, { riley: sheet({ d: "dA" }) }, { questions: [EACH], episode: 16 });
-        const said = async () => JSON.stringify([await table("me"), await week("me", "2026-12-23"), await week("me")]);
-        const first = await said();
+        await play(couchId, { riley: sheet({ d: "dA" }) }, { questions: [EACH], episode: 16 });
         const t0 = await table("me");
         assert.deepEqual([t0.due.games, t0.due.left, t0.people.find((p) => p.id === "zt_cp_riley").left], [3, 3, 2]);
-        for (const x of [{ d: "dB" }, { e: "eA" }, { f: "fB" }]) {
-          await c.query("UPDATE game_answers SET answer = $2 WHERE league_id = $1", [l, JSON.stringify(sheet(x).winner)]);
-          assert.equal(await said(), first, JSON.stringify(x));
-        }
+        assert.deepEqual((await week("me", "2026-12-23")).picks, [{ who: "zt_cp_riley", game: "zt-d", side: "dA" }]);
+        // Just for herself, it's nobody's to hear of, made or not.
+        await c.query("DELETE FROM leagues WHERE state->'settings'->>'startEpisode' = '16'");
+        await play(couchId, { riley: sheet({ d: "dA" }) }, { questions: [EACH], episode: 16, settings: { allowLateJoiners: false } });
+        assert.deepEqual((await week("me", "2026-12-23")).picks, []);
       }));
     await t.test("the week's own sheet, and which games are its picks and nothing more", () =>
       trying(async () => {

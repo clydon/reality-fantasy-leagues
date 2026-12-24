@@ -1,6 +1,6 @@
 # A league's Games tab: how we're doing, and what's on
 
-> **Status (2026-12-24): drawn three ways, with working mocks. Nothing is in the app.** The user picks; the round's pick is **Us, with One sheet inside it**. Story: https://claude.ai/artifact/4GJLb9zbXTtKFPBTz3Ydup · to tap through: https://claude.ai/artifact/Qv4Gfofk9ATVvWxRcTUXJn.
+> **Status (2026-12-24): the user picked Us, with One sheet inside it (7:13 AM), and it's being built, a step a commit: [section 12](#12-as-its-built).** Story: https://claude.ai/artifact/4GJLb9zbXTtKFPBTz3Ydup · to tap through: https://claude.ai/artifact/Qv4Gfofk9ATVvWxRcTUXJn.
 > Lab: `src/new/dev/league-games-lab/` (`/home/league-games-lab` in development; `scripts/dev-test/league-games-static.js` with no server; `league-games-shots.js` its pictures and its walk).
 > Scope, as the user corrected it at 1:10 AM: the Games tab and what opens from it. Schedule, Players, Chat and the matchup's page stay as they are.
 > Before it: [the tab's first spec, November 22](league-games-spec-2026-11-22.md).
@@ -44,12 +44,12 @@ Gone from the tab: Prop sheet, slate, Longer games, No result, Who wins (as a na
 - **The bright number** is the best of that week. Not a tick: a tick only means right. **Nobody's lit over the season**, where one of you may have picked twice as many: 10 of 23 lit over 9 of 15 told both readers the wrong one was ahead.
 - **How often each of you is right** (one tap in) lights somebody only where they're clearly ahead: five picks each at least, and five points in a hundred. Two and a half more in a hundred over 22 picks is luck.
 - **A line starts where somebody started.** Riley's first picks were week 15's, so there's no line along the bottom for 12 to 14.
-- **"1 left to pick"**, under a friend who's begun on the week that's due: a count, never which. Nothing under somebody who hasn't begun.
+- **"1 left to pick"**, under a friend who's begun on the week that's due. Nothing under somebody who hasn't begun.
 - Left out: *with the points*. Nobody here picks against the spread, and both readers stopped at it.
 
 ## 4. What may be seen
 
-- A friend's pick once its game has started, by the clock, from the server. Until then: "picked 10", never what.
+- **A friend's pick shows as it's made**, on every page, in a game nobody else joined too (the user, December 19: "Don't hide picks until kickoff"; settled again December 24, after this page was first drawn to hide them till each game started).
 - **A game started "Just me"** (nobody else may join, and only its maker in it) is in nobody's table, its maker's own line included, so the couch's numbers are the same on every phone. A game anybody could have joined is, though nobody did: that's Riley's week.
 - **Held scores** hold every number made from them: the column is the app's still hatch, no tick, nothing faded, and the season counts only what's been shown. What people picked still shows: a pick isn't a result. One button shows the lot, one eye shows one.
 - Somebody not playing isn't in the table, and isn't nagged.
@@ -203,11 +203,15 @@ The first two are mended on this branch (4:45 AM): one line, `matchup-order.ts` 
 
 Not in it yet: the closing line's splits (favorites, underdogs, your own team), and a series as a column.
 
-**What it never says**, each with a test that fails when its guard is taken out (39 taken out one at a time, 39 caught): a friend's pick on a game that hasn't begun by the server's clock, nor which game it's on; which ones somebody has left (how many, yes); anything of a game made Just me; anything to somebody not on the couch, or of somebody who's left it, or who watches the league privately; a right, a wrong, a tie or that it's over, on a game whose score the reader holds, in any count, the season's and the order they stand in included. Held is the phone's own rule (`hide.ts` gameScoreFor) with the league's own switch first (`show_follows.results`, as `guard.ts` has it); where two of a league's seasons disagree, the one that waits. The tests ask it one way: two couches alike but for the thing nobody's to be told, and the whole answer has to be the same to the letter.
+**What it never says**, each with a test that fails when its guard is taken out (39 taken out one at a time, 39 caught): anything of a game made Just me; anything to somebody not on the couch, or of somebody who's left it, or who watches the league privately; a right, a wrong, a tie or that it's over, on a game whose score the reader holds, in any count, the season's and the order they stand in included. Held is the phone's own rule (`hide.ts` gameScoreFor) with the league's own switch first (`show_follows.results`, as `guard.ts` has it); where two of a league's seasons disagree, the one that waits. The tests ask it one way: two couches alike but for the thing nobody's to be told, and the whole answer has to be the same to the letter.
 
 **How heavy.** One question to the database, whichever's asked; the league's calendar and hold window beside it, kept two minutes. A request is two trips in a row, the sign-in's and this one. On the user's own couch (the December 22 copy, on this PC): the table 12 to 25 ms (it was busy), a week the same, 1.2 and 7 KB. Twelve people who've picked every game since September: about 70 ms and 15 KB. The settings of a game carry its show's rulebook, 27 KB, so they're opened once a game: opening them for each thing asked was three quarters of the time.
 
 It changes only when a game starts, ends or somebody picks, and it's each reader's own (what they hold is theirs), so it's never kept at the edge.
+
+**`&season=1`** (the season's page) is how often each of us is right, on favorites, underdogs and our own teams' games: counts, never a pick or a line. **The table also says** which of the couch's games are the week's picks and nothing more (`justPicks`: they're not said again as games of their own), which one is the week's sheet (`due.sheet`), and which week isn't over yet (`rounds[].open`: nobody's won it).
+
+**`POST`, the same address,** picks: `{ league, picks: { event: side | null } }`, or `{ league, open: event }` for the sheet that game's week is on. `src/lib/server/sports/week-picks.ts`; `scripts/dev-test/check-picks-once.js` walks it through the real routes.
 
 ## 11. What to build first
 
@@ -230,6 +234,29 @@ Everything somebody can do on the tab today keeps a place:
 | Next game, This week, The season, Make one on a live game, Every kind of game | Start a game |
 | Rivals | Start a game, Tonight: the game your two teams play comes first (not drawn) |
 | Call the season | under your team in Standings and on its page, as the league's look session has it |
+
+## 12. As it's built
+
+The page is `src/new/screens/league-games.tsx`; what's a league's own is in `src/new/sports/us/`; its words, its order and its counts are `src/lib/sports/us.ts`, pure, with a test for each rule (`tests/league-us.test.js`).
+
+**The parts know nothing of sports** (`src/new/couch/us/`), so a show's Games tab can be drawn with them. Each is handed its words whole, and where a tap goes:
+
+| Part | What it takes |
+|---|---|
+| `DuePlate` | the tag (which week or episode), what there is to do, until when, the button (`onGo`, or `action` where a tap saves something first), `done` (nothing left: a way back, its button an outline), and what follows in a line |
+| `HowWereDoing` | `what` the numbers count, over the names; the columns; a line a person: name, a word under it, a cell a column (`n`, `of` what, `yet`: there could still be one, `held`, `lit`), and a tap for the person and for each number; `show`, the one button for what's held; two doors at the foot |
+| `WhatsOn`, `GameLines` | the groups by how long each lasts, each with its lines: a picture, a name, how it stands in words, the dot where something's yours to do, its page, and what stands at its end instead of the arrow (Join); what's said where there's nothing; where Start a game goes |
+| `StartByLength` | the lengths, each with what it covers now, Change, and what can be played for that long, a line each; the way to everything else |
+| `YouAndThem`, `PairGroup`, `PairSeason` | the two of you and a number each; a heading over some of it with how it went; the season as a pair of bars a turn |
+| `Everybodys` | the heads (each person, their number and what's under it, a tap) and the lines (what each is, what's said over it, a cell a person). Past four of you the columns slide under the names |
+| `Steps` | what you're on, the one before and the one after |
+| `AddedUp`, `WonEach`, `HowOften` | a line a person over the turns; who had the best of each; a question a line with each person's share and count |
+
+**One pick, wherever it's made.** A week's picks are always there with nobody starting them: the first pick makes the couch's one sheet for that week, everybody's first pick puts them on it, and every other game of yours on that couch that asks who wins the same one gets it too, whichever page you picked on. A week's Pick'em somebody already started is that week's sheet. A game ranked by how sure isn't part of it (a pick there is a rank as well), nor a bet. One tap on one game isn't a promise of the rest: Home and the bell ask for the others from your second pick on. The only one you had, taken back, takes you off the sheet again.
+
+**When one of ours leaves the list:** a night's by four the next morning, a week's as the league's week turns, a longer one a week after its last game. Till then its line says how it went; after, it's on its week's page.
+
+**To look at it:** `scripts/dev-test/page-here.js` puts any of these pages up from the source in under a minute, with no build; `league-us-walk.js` walks them as each of the people in section 7.
 
 ---
 

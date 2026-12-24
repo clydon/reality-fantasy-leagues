@@ -105,7 +105,7 @@ function Sheet({ w, league, team, onLeave, onPerson }: { w: CouchRound; league: 
     key: g.id,
     over: over(g, w.unit),
     label: <GameWords g={g} league={league} team={team} hour={false} onLeave={() => onLeave(g.id)} />,
-    cells: w.people.map((p) => <Said key={p.id} who={p.you ? "You" : p.name} side={pickOf(w, p.id, g.id)} g={g} league={league} team={team} secret={!p.you && g.state === "to come"} />),
+    cells: w.people.map((p) => <Said key={p.id} who={p.you ? "You" : p.name} side={pickOf(w, p.id, g.id)} g={g} league={league} team={team} />),
   }));
   return <Everybodys what="Picked right" heads={heads} lines={lines} data={w.round.key} />;
 }

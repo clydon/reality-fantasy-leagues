@@ -280,11 +280,11 @@ export interface PairOf {
   onlyThem: RoundGame[];
   onlyYou: RoundGame[];
 }
-/** Me and somebody, game by game, over the games that have begun: before then nobody's told what they picked, so mine alone would say they hadn't. */
+/** Me and somebody, game by game, a pick on a game to come as it's made. */
 export function pairOf(w: Pick<CouchRound, "games" | "picks">, me: string, them: string): PairOf {
   const out: PairOf = { differ: [], same: [], onlyThem: [], onlyYou: [] };
   for (const g of w.games) {
-    if (g.state === "to come" || g.state === "off") continue;
+    if (g.state === "off") continue;
     const [m, t] = [pickOf(w, me, g.id), pickOf(w, them, g.id)];
     if (m && t) (m === t ? out.same : out.differ).push(g);
     else if (t) out.onlyThem.push(g);

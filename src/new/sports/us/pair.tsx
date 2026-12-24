@@ -88,7 +88,7 @@ function Body({ league, couchId, t, them, round, at }: { league: string; couchId
       </span>
     </div>
   );
-  const none = x && !GROUPS.some(([k]) => x[k].length);
+  const none = !!x && !GROUPS.some(([k]) => x[k].length);
   return (
     <div ref={page} data-pair={them.id} data-round={on ?? ""} className="@container px-4 pb-16">
       {on && (
@@ -113,9 +113,9 @@ function Body({ league, couchId, t, them, round, at }: { league: string; couchId
               {x[k].map(row)}
             </PairGroup>
           ))}
-          {(none || open) && (
-            <p data-pair-later className="mt-6 text-pretty text-row text-muted-foreground">
-              {open ? `What ${them.name} picked shows as each game starts.` : `Neither of you picked that ${t.unit}.`}
+          {none && (
+            <p data-pair-none className="mt-6 text-pretty text-row text-muted-foreground">
+              {open ? "Neither of you has picked yet." : `Neither of you picked that ${t.unit}.`}
             </p>
           )}
         </>
