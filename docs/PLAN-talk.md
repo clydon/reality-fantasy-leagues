@@ -156,6 +156,17 @@ hear). An answer to a line that hasn't been sent yet: the lost signal's key stan
 
 **6. Notes, Ask and polls folded in.** "Leave a note" and "Ask riley" become a line with a name on it, seen by the couch as any other. **Notes already in `episode_notes` are never copied and stay between the two people;** the table's read until none waits. A poll becomes a line with answers to tap.
 
+### What an outside reader found in 1 to 3, and what it changed (2026-12-23, night)
+
+[RELEASE-TALK-1.md](RELEASE-TALK-1.md) has the eight. What stands from now on, over the table and the slices above:
+
+- **A line that stays its writer's is written on no couch** (`guard.ts` `keepsTo`: watched privately, or not on their shows), in the watch along and on an episode's page, and given back to them there on any couch. Nothing's left to a check on reading.
+- **`said_in` show keeps the old lock too,** by when it was typed: its episode is a guess, and 0 when the app didn't know the show's dates.
+- **An edit that says something new** moves the line's episode up to where one typed now would go; one that says it's on an episode stays there. On a sport's game that's begun it takes the moment of the edit.
+- **Nobody who hides where they are is named as having talked about an episode** (`nightHeld`).
+- **What's counted for somebody** (By the numbers, Couch points) leaves out what they may not read yet: `said.ts` `LINES_COUNTED`, the only way to count a couch's lines. So two people's tables can differ by a few points till they've both seen it.
+- **The box's warning** counts everybody it could reach (`told-night.ts` `behindYou`): the ones on the episodes between by name, anybody further back or hidden never.
+
 ### What's been checked of 1 and 2 (2026-12-23)
 
 Types clean; eslint clean; the unit set whole but for one test, put right since (`kept-shapes`: what phones kept of Chat and the watch along's card had changed shape, so their numbers in `kept-pages.ts` moved to 2 and the old copies are let go).

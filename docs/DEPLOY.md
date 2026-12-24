@@ -64,6 +64,7 @@ how to turn it off alone.
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
 | `bash scripts/server/watch-night.sh [minutes]` | A watch along's night: how often each of its reads goes, how slow and how big, from how many people, Reddit's reads, errors, memory. It writes nothing there |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
+| `bash scripts/server/talk-back.sh` | The same, from Talk's first part to a release before it ([RELEASE-TALK-1.md](RELEASE-TALK-1.md)): rollback.sh says when it's this one |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
 | `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
 | `ARRIVALS=off` (copy `off`, then `set-setting.ps1 ARRIVALS`) | No alert when somebody's here, and no list of the pages they open ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)) |
