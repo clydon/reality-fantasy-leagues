@@ -69,7 +69,8 @@ async function install(context, { mode, watch }) {
 const settle = (page) =>
   page.evaluate(async () => {
     for (let i = 0; i < 20; i++) {
-      const running = document.getAnimations().filter((a) => a.playState === "running");
+      // (One that never ends, a pulse while something's looked up, isn't waited for: a check hung on the desk's for good.)
+      const running = document.getAnimations().filter((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime ?? 0));
       if (!running.length) return;
       await Promise.allSettled(running.map((a) => a.finished));
     }

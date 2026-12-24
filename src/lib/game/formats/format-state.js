@@ -301,9 +301,11 @@ const tribeKey = (name) => low(name).replace(/[^a-z0-9\s]/g, ' ').replace(QUALIF
  * has is a new tribe (a swap's, the merge's), and everyone on it moves there. Pairs (and pairs with a trio, unless every
  * group is a tribe already), an unnamed group (a merged tribe the answer didn't name) and a section that doesn't say who
  * is with whom speak for nobody: the engine's groups are named tribes and teams, and The Challenge's pairs live in the
- * format's state over time (format-timeline.js). `goingIn`: name -> their group going into the episode. Pure.
+ * format's state over time (format-timeline.js). Unless the rulebook says pairs are what everyone's in by now (`pairs`: a
+ * phase's own groups, rulebook-schema.js): then each is a group by its two names, as any other. `goingIn`: name -> their group
+ * going into the episode. Pure.
  */
-function movesFromState(state, goingIn = {}) {
+function movesFromState(state, goingIn = {}, { pairs = false } = {}) {
   const out = new Map();
   if (!state || !Array.isArray(state.groups)) return out;
   const groups = state.groups.filter((g) => g && Array.isArray(g.members) && g.members.length > 1);
@@ -311,10 +313,15 @@ function movesFromState(state, goingIn = {}) {
   const tribes = new Map();
   for (const v of was.values()) if (text(v) && !tribes.has(tribeKey(v))) tribes.set(tribeKey(v), text(v));
   const known = (g) => text(g.name) && tribes.has(tribeKey(g.name));
-  if (!groups.length || (isPairs(groups) && !groups.every(known))) return out;
+  const asPairs = pairs && isPairs(groups);
+  if (!groups.length || (isPairs(groups) && !asPairs && !groups.every(known))) return out;
+  // A pair by its own name, else by both their first names (whole ones where two people here share one).
+  const firsts = groups.flatMap((g) => g.members).map((m) => low(m.split(/\s+/)[0]));
+  const called = (m) => (firsts.filter((f) => f === low(m.split(/\s+/)[0])).length > 1 ? m : m.split(/\s+/)[0]);
+  const nameOf = (g) => text(g.name) || (asPairs ? [...g.members].sort((a, b) => a.localeCompare(b)).map(called).join(' & ') : '');
   for (const g of groups) {
-    if (!text(g.name)) continue;
-    const to = tribes.get(tribeKey(g.name)) || text(g.name);
+    if (!nameOf(g)) continue;
+    const to = tribes.get(tribeKey(nameOf(g))) || nameOf(g);
     for (const m of g.members) {
       const before = was.get(low(m));
       out.set(m, before && tribeKey(before) === tribeKey(to) ? null : to);

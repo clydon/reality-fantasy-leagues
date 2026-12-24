@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import crypto from "node:crypto";
 import { diffBlocks } from "@/lib/game/formats/rulebook-patch.js";
-import { parseCastImport } from "@/lib/game/formats/cast-prompt.js";
+import { cleanBio, parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { castProperties, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { hitOf } from "@/lib/game/listing";
 import { canonical, fileLabel, fileProblems, heldTogether, saidKey, type FileEpisode, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
@@ -70,7 +70,7 @@ interface Added {
   cast?: string[];
   /** Whoever was in it before a cast made again: their rows, which taking it back puts there again. */
   castWas?: Record<string, unknown>[];
-  filled?: { id: string; field: "photo_url" | "goes_by" | "props"; to: unknown }[];
+  filled?: { id: string; field: "photo_url" | "goes_by" | "props" | "bio.partner"; to: unknown }[];
   episodes?: number[];
   recaps?: number[];
   /** What its network calls it. */
@@ -306,7 +306,7 @@ async function startOver(db: PoolClient, at: { showId: string; seasonId: string;
 
 /** Who's in it: everyone, where there's nobody; else blanks filled, and who's only on one side said. */
 async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: ImportReport, added: Added, played: boolean, listed: boolean): Promise<void> {
-  type Theirs = { name?: string; two?: unknown; photoUrl?: string; goesBy?: string; bio?: Record<string, unknown>; properties?: Record<string, unknown> };
+  type Theirs = { name?: string; two?: unknown; partner?: unknown; photoUrl?: string; goesBy?: string; bio?: Record<string, unknown>; properties?: Record<string, unknown> };
   const people = async () => (await db.query<{ id: string; name: string; photo_url: string | null; goes_by: string | null; props: Record<string, unknown>; locked: boolean }>("SELECT id, name, photo_url, goes_by, props, locked_at IS NOT NULL AS locked FROM season_cast WHERE season_id = $1", [seasonId])).rows;
   let ours = await people();
   // Games somebody started before anybody was announced have nobody in them either: they get their people with the season (sendCast), as from the desk.
@@ -365,6 +365,17 @@ async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
       );
       if (rowCount) filled.push({ id: c.id, field: "props", to: props });
     }
+  }
+  // Whoever's with each of them (a dancer's pro), where the file says and nobody here has.
+  for (const t of file.cast!.from === "chat" ? theirs : []) {
+    const c = byName.get(key(t.name));
+    const partner = t.partner && c && !c.locked ? cleanBio({ partner: t.partner }, [], "partner")?.partner : null;
+    if (!partner) continue;
+    const { rowCount } = await db.query(
+      "UPDATE season_cast SET bio = COALESCE(bio, '{}'::jsonb) || $2::jsonb WHERE id = $1 AND NOT COALESCE(bio ? 'partner', false) AND NOT EXISTS (SELECT 1 FROM season_cast_changes h WHERE h.season_cast_id = $1 AND h.field = 'bio' AND h.changed_by IS NOT NULL)",
+      [c!.id, JSON.stringify({ partner })]
+    );
+    if (rowCount) filled.push({ id: c!.id, field: "bio.partner", to: partner });
   }
   if (filled.length) {
     added.filled = filled;
@@ -518,6 +529,7 @@ export async function takeBack(id: string): Promise<{ text: string }> {
       await db.query("UPDATE season_episodes SET summary = NULL, headline = NULL, summary_at = NULL WHERE season_id = $1 AND number = ANY($2::int[])", [m.season_id, a.recaps ?? []]);
       for (const f of a.filled ?? []) {
         if (f.field === "props") await db.query("UPDATE season_cast SET props = '{}'::jsonb WHERE id = $1 AND props = $2::jsonb", [f.id, JSON.stringify(f.to)]);
+        else if (f.field === "bio.partner") await db.query("UPDATE season_cast SET bio = NULLIF(bio - 'partner', '{}'::jsonb) WHERE id = $1 AND bio->'partner' = $2::jsonb", [f.id, JSON.stringify(f.to)]);
         else if (f.field === "photo_url" || f.field === "goes_by") await db.query(`UPDATE season_cast SET ${f.field} = NULL WHERE id = $1 AND ${f.field} = $2`, [f.id, String(f.to)]);
       }
       if (a.cast?.length) await db.query("DELETE FROM season_cast WHERE id = ANY($1::uuid[])", [a.cast]);

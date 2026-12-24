@@ -8,7 +8,8 @@ import { useReadOnly, type ReadOnlyGame } from "../read-only";
 import { movesByDue } from "../hub/sections";
 import { isShowTab } from "../routes";
 import { RUNNER_JOBS } from "../manage/jobs";
-import { plainName } from "../couch/where";
+import { namesLine, plainName } from "../couch/where";
+import { ownName } from "../games";
 import { openWatching, type WhereTarget } from "../watching/sheets";
 import { ownPace } from "@/lib/game/streaming";
 import { showWords } from "@/lib/game/show-words";
@@ -150,7 +151,7 @@ function readOnlyCouch(ro: ReadOnlyGame, space: Space | undefined): Couch {
 }
 
 /** Where you are in this show, for the where sheet (step 10: watching/sheets.tsx). */
-export function whereTarget(show: ShowData): WhereTarget | null {
+export function whereTarget(show: ShowData, me: string | null = null): WhereTarget | null {
   const h = show.header;
   if (!h) return null;
   const name = plainName(h.show.name);
@@ -173,15 +174,21 @@ export function whereTarget(show: ShowData): WhereTarget | null {
     total: h.episodeCount ?? null,
     next: show.upNext && !show.upNext.live ? { number: show.upNext.number, airAt: show.upNext.airAt ?? null } : null,
     reveal: show.plays ? (show.episodes?.reveal?.episode ?? null) : null,
+    // (Every one after it whose results are in too: "hidden" is an episode out with results you haven't seen.)
+    revealTo: show.plays && show.episodes?.reveal ? Math.max(show.episodes.reveal.episode, ...show.episodes.episodes.filter((e) => e.status === "hidden").map((e) => e.number)) : null,
+    couchId: show.couch?.id ?? null,
+    people: (show.people ?? []).filter((p) => p.userId !== me && p.seen != null).map((p) => {
+      const plays = [...new Set(p.playing.flatMap((id) => show.games.filter((g) => g.leagueId === id).map((g) => ownName(g))))];
+      return { userId: p.userId, name: p.name, seen: Math.max(0, p.seen!), line: plays.length ? `Plays ${namesLine(plays, 3)}` : "Watches it" };
+    }),
     outs: Object.fromEntries((show.episodes?.episodes ?? []).filter((e) => e.status === "seen" && e.out?.length).map((e) => [e.number, e.out!.map((c) => ({ name: c.name, photo: c.photo }))])),
   };
 }
 
 /** Open where you are (or Add to my shows, on a show you don't follow). */
-/** `fromSettings`: opened from the show's settings page, so the sheet doesn't point back there. */
-export function openWhere(show: ShowData, openReveal?: (n: number) => void, fromSettings = false) {
-  const target = whereTarget(show);
-  if (target) openWatching({ kind: "where", target: { ...target, openReveal, fromSettings } });
+export function openWhere(show: ShowData, openReveal?: (n: number, o?: { through?: number }) => void) {
+  const target = whereTarget(show, show.home?.user.id ?? null);
+  if (target) openWatching({ kind: "where", target: { ...target, openReveal } });
 }
 
 /** Is this path one of this show's tabs? (Back from a page pushed over the show goes to whichever tab you left.) */

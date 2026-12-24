@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { writtenAbout, namesIn } = jiti("../src/lib/game/recap-text.ts");
-const { boxWords, boxTitle, titlePx, usuallyLeave, airedWords, stripBox, shortMoment, boxMoment, saysWhat, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
+const { boxWords, boxTitle, titlePx, usuallyLeave, airedWords, stripBox, boxMoment, saysWhat, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -21,8 +21,16 @@ const about = (headline, summary, cast = CREW, seen = [summary ?? ""]) => {
   return words ? { name: who.name, text: `${words.before}[${words.said}]${words.after}` } : null;
 };
 
+test("a box's line stops where a phrase does, never in the middle of one", () => {
+  const lines = ["Received praise from a charter guest", "Was promoted or appointed to a leadership role", "Won a luxury or reward competition prize", "Hooked up with a guest", "Walked out of the kitchen during service", "Cried"];
+  assert.deepEqual(lines.map((l) => boxMoment(l)), ["Received praise", "Was promoted", "Won a luxury", "Hooked up", "Walked out", "Cried"]);
+  // What only half of it would say is no line at all: whom, into what, whose.
+  const none = ["Accompanied charter guests on an excursion", "Got into a confrontation with a charter guest", "Received a guest complaint about their service", "Helped another department with its assigned work", "Was involved in a safety incident", "Took themself off the block with the Veto", "Made the best dish of the challenge"];
+  assert.deepEqual(none.map((l) => boxMoment(l)), none.map(() => null));
+});
+
 test("a box says what somebody got, never that they got one", () => {
-  const of = (l) => boxMoment(shortMoment(l, saysWhat(l)));
+  const of = (l) => boxMoment(saysWhat(l));
   assert.deepEqual(["Got a Shield", "Got an idol or advantage", "Got a Hidden Immunity Idol", "Played a Shield"].map(of), ["Got a Shield", "Got an idol", "Got an Idol", "Played a Shield"]);
 });
 
@@ -118,7 +126,18 @@ test("three or more out on one night: a count, no names on the plate; someone no
 test("the finale's box is the winner's, whoever else left that night", () => {
   const f = stripBox(13, [out("Ori Jean Charles", 2), { id: "s", name: "Sharonda Cox", place: 1, knocked: false }], "", null, first);
   assert.equal(f.kind, "winner");
-  assert.equal(f.winner.name, "Sharonda Cox");
+  assert.deepEqual(f.winners.map((w) => w.name), ["Sharonda Cox"]);
+});
+
+test("two who share it are both on the finale's box, and a season nobody wins has no winner's", () => {
+  const won = (name) => ({ id: name, name, place: 1, knocked: false, finish: "won" });
+  const f = stripBox(12, [out("Ori Jean Charles", 3), won("Keira Fox"), won("Lawson Lee")], "", null, first);
+  assert.deepEqual([f.kind, f.winners.length], ["winner", 2]);
+  assert.match(f.label, /Keira Fox and Lawson Lee won/);
+  const end = (name) => ({ id: name, name, place: null, knocked: false, finish: "end", method: "Finished the season" });
+  const crew = stripBox(17, [end("Ann Moss"), end("Bo Lund")], "", { name: "Ann Moss", moment: "Got praise" }, first, { leaves: true });
+  assert.equal(crew.kind, "standout");
+  assert.equal(crew.quiet, false, "nor is it a night nobody left");
 });
 
 test("mentionOrder: the episode's words first, then by place (latest out first)", () => {
@@ -128,15 +147,6 @@ test("mentionOrder: the episode's words first, then by place (latest out first)"
   const two = [out("Maggie Nestor", 6), out("Chris “CT” Tamburello", 5)];
   assert.deepEqual(mentionOrder(two, "CT and Maggie are out").map((o) => o.name), ["Chris “CT” Tamburello", "Maggie Nestor"]);
   assert.deepEqual(mentionOrder([out("Maggie Nestor", 6), out("Robert Mariano", 5)], "Boston goes, then Maggie", (n) => (n === "Robert Mariano" ? "Boston" : n.split(" ")[0])).map((o) => o.name), ["Robert Mariano", "Maggie Nestor"]);
-});
-
-test("a moment's short form: the rulebook's own short name, else the label up to its first preposition, three words at most", () => {
-  assert.equal(shortMoment("Accompanied charter guests on an excursion", "Excursion"), "Excursion");
-  assert.equal(shortMoment("Received praise from a charter guest"), "Received praise");
-  assert.equal(shortMoment("Accompanied charter guests on an excursion"), "Accompanied charter guests");
-  assert.equal(shortMoment("Was promoted or appointed to a leadership role"), "Was promoted");
-  assert.equal(shortMoment("Fired a deckhand"), "Fired a deckhand");
-  assert.equal(shortMoment("Cried"), "Cried");
 });
 
 test("a box's moment line keeps whole words that fit one line, never an ellipsis (fix 3: Below Deck's boxes)", () => {
@@ -419,4 +429,15 @@ test("the roster's marks: immunity leads for someone who won both; a mark most o
   assert.deepEqual([...rosterMarks([{ label: "Reward challenge", names: ["Ann"] }], [{ name: "Toka", people }]).marks.values()], [{ label: "Reward", tone: "quiet" }]);
   assert.equal(rosterMarks([{ label: "Reward challenge", names: people }], [{ name: "Toka", people }]).said.get("Toka"), "Reward challenge, all of them");
   assert.equal(rosterMarks([{ label: "Mission", names: ["Ann", "Bo"] }], [{ name: "—", people: ["Ann", "Bo", "Cy"] }]).marks.size, 2);
+});
+
+test("a mark too long for a face is said in words beside the group, never cut: Head of Household is HOH, a Block Buster is told", () => {
+  const people = ["Ann Lee", "Bo Diaz", "Cy Roe", "Di Ito", "Ed Poe"];
+  const { marks, said } = rosterMarks([{ label: "Head of Household", names: ["Ann Lee"] }, { label: "Block Buster", names: ["Bo Diaz"] }], [{ name: "—", people }], first);
+  assert.deepEqual([...marks], [["Ann Lee", { label: "HOH", tone: "quiet" }]]);
+  assert.equal(said.get("—"), "Bo won the Block Buster");
+  // Somebody who won both keeps the one a face can wear; each group is told its own.
+  const teams = rosterMarks([{ label: "Dinner Service", names: ["Ann Lee", "Bo Diaz", "Di Ito"] }, { label: "Daily Challenge", names: ["Ann Lee"] }], [{ name: "Red", people: people.slice(0, 3) }, { name: "Blue", people: people.slice(3) }], first);
+  assert.deepEqual([...teams.said], [["Red", "Ann and Bo won the Dinner Service"], ["Blue", "Di won the Dinner Service"]]);
+  assert.deepEqual([...teams.marks], [["Ann Lee", { label: "Daily", tone: "quiet" }]]);
 });

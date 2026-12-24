@@ -35,6 +35,21 @@ function votesOf(format) {
   return [...byKey.values()];
 }
 
+/** The cast's vote as a page reads it, whether or not anybody goes home by it: the votes that send somebody home, else the ones that only put
+ *  people up for it (The Challenge's nominations: a rulebook asks who each person voted for at any vote of the cast's). Same shape as votesOf,
+ *  whose rules the games' bounties read, so those stay the going-home ones alone. */
+function ballotsOf(format) {
+  const defs = votesOf(format);
+  if (defs.length) return defs;
+  const asked = (((format && format.data && format.data.research) || {}).checklist || []).map((f) => f && f.key).filter((k) => typeof k === 'string');
+  return asked
+    .filter((key) => /[vV]otedFor$/.test(key))
+    .map((key) => {
+      const count = key.replace(/([vV])otedFor$/, (m, v) => `${v}otesReceived`);
+      return { key, count: asked.includes(count) ? count : null, exitMethods: [] };
+    });
+}
+
 /** Every way of leaving a vote causes on the format. */
 function voteExits(format) {
   return [...new Set(votesOf(format).flatMap((v) => v.exitMethods))];
@@ -89,4 +104,4 @@ function recordOf(payload, format, resolveName) {
   return rec;
 }
 
-module.exports = { votesOf, voteExits, recordOf };
+module.exports = { votesOf, ballotsOf, voteExits, recordOf };

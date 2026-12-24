@@ -28,7 +28,8 @@ import { Block } from "./parts";
 import { oneGame } from "./this-week";
 import { useOpenWatch } from "./watch-open";
 import { useRevealStakes } from "./seen-it";
-import { AgainLine, ArchivePage, askOf, LaunchRow, People, QuickRow, RecordRowDoor, sortGames, startWords, tally } from "./whats-on";
+import { ArchivePage } from "./finished";
+import { AgainLine, askOf, LaunchRow, People, QuickRow, RecordRowDoor, sortGames, startWords, tally } from "./whats-on";
 import type { YourMove } from "./your-move";
 
 // A show's Games tab (docs/PLAN-tonight-a2.md part 3; docs/design-round/tonight-a2/games-shape.md, "The tab's order"): your games, one card

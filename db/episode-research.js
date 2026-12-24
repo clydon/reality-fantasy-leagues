@@ -1494,7 +1494,7 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
     const newcomers = (opts.formatGoingIn && opts.formatGoingIn.newcomers) || [];
     problems.push(...FormatStates.formatStateProblems(parsed.formatState, { resolve, entries: [...byName.values()], goingIn, newcomers, episode: opts.episode || null }));
     problems.push(...newGroupDisagreements(parsed.formatState, [...byName.values()]));
-    if (format.hasGroups) fromState = applyStateMoves([...byName.values()], parsed.formatState, opts.groups);
+    if (format.hasGroups) fromState = applyStateMoves([...byName.values()], parsed.formatState, opts.groups, inPairs(format, opts.episode));
     // F3 part 2: someone new isn't on the list until the next episode's research asks about them (the timeline has them), and
     // reaches a game only once a person adds them to its cast: the cue, for whoever reviews this.
     for (const x of parsed.formatState.newcomers || []) {
@@ -1506,7 +1506,7 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
   } else if (format.hasGroups && opts.storedState && Array.isArray(opts.storedState.groups)) {
     // A pass about some of the cast leaves the section out (formatForAsking): the stored one is the whole cast's, so its moves
     // speak for whoever it places among those asked again, as a full pass's would (F3 part 1's Noticed).
-    fromState = applyStateMoves([...byName.values()], opts.storedState, opts.groups);
+    fromState = applyStateMoves([...byName.values()], opts.storedState, opts.groups, inPairs(format, opts.episode));
   }
   problems.push(...tribalGroupProblems(parsed, castNames, format, opts.groups, fromState));
 
@@ -1520,14 +1520,20 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
   return { entries: answered, problems, fatal, counts };
 }
 
+// Whether the season's rulebook has everyone in pairs at an episode (rulebook-compile.js research.pairs): then a pair is a group like any other.
+function inPairs(format, episode) {
+  const spans = (format.data && format.data.research && format.data.research.pairs) || [];
+  return Number.isInteger(episode) && spans.some((s) => s.fromEpisode <= episode && (s.untilEpisode == null || episode <= s.untilEpisode));
+}
+
 // Each person's group move from the format section (F3; FormatStates.movesFromState), worked out once, here, with the same
 // groups going in the review shows (a league's own cast too), and stored as newGroup, which staging reads. The section speaks
 // for everyone it places on a named tribe or team, moved or not, over any newGroup the answer has; anyone else (someone who
 // moved and went home the same night, whom the groups at the end can't hold; a section that doesn't say) keeps what the
 // answer said. Returns { placed: who it spoke for (lower case), atEnd: whether its grouping change came at the episode's
 // end, so the groups at a vote before it were the ones going in }, for the Tribal check. In place.
-function applyStateMoves(entries, state, goingIn) {
-  const moves = FormatStates.movesFromState(state, goingIn || {});
+function applyStateMoves(entries, state, goingIn, pairs = false) {
+  const moves = FormatStates.movesFromState(state, goingIn || {}, { pairs });
   const low = (s) => String(s || "").trim().toLowerCase();
   const byName = new Map([...moves].map(([name, group]) => [low(name), group]));
   for (const e of entries) if (e && byName.has(low(e.name))) e.newGroup = byName.get(low(e.name));

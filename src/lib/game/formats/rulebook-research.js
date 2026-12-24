@@ -14,7 +14,7 @@
 //
 // Plain CommonJS, browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
-const { OPT, KINDS, SCHEMA_VERSION, TWIST_FIELDS, camelId, dropMisfitRefinements, forbiddenPropertyKind, RESERVED_PROPERTY_KEYS, NOT_STATED } = require('./rulebook-schema.js');
+const { OPT, KINDS, SCHEMA_VERSION, TWIST_FIELDS, camelId, groupKinds, dropMisfitRefinements, forbiddenPropertyKind, RESERVED_PROPERTY_KEYS, NOT_STATED } = require('./rulebook-schema.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -66,6 +66,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '- "cast.properties" are what the show sorts its people by besides its groups, as the show itself bills them or splits them by: a department and the job inside it (Below Deck: a department of Interior, Deck, Galley or Bridge, and a job such as Chief Stew or Bosun), whether someone is a veteran or a rookie (The Challenge), pro or celebrity (Dancing with the Stars), returning player or new (a returnee season), in the show\'s own terms. Gender isn\'t one to list: the cast\'s research asks it of every show. Never a secret role (that\'s a twist), never the groups again, never a sport\'s position. Never ethnicity, religion, sexuality, health or age, and nothing anyone would guess from a name or a photo. A show that sorts its people by nothing else has "properties": [].',
     '- "twists" are things that recur or last, and each is one of the four types. Similar advantages that score alike are one twist ("Idols and advantages"), with their kinds listed in its summary. Anything else goes in "leftOut".',
     '- "waysOut" lists every way someone can leave or finish on this show, even if nobody has left that way yet this season. Each segment that sends someone home causes a way out of its own ("Lost fire-making", cause: that segment). "outForOne" is only for a sport or live event, where someone misses one race and is back for the next; a reprieve (a non-elimination leg) isn\'t a way out.',
+    '- A season can change shape as it goes: in teams, then in pairs, then each on their own. Each of those is a phase of its own, with "groups" saying what they\'re in from it on. A final that runs over several episodes is a phase too, and what happens on each of its days a segment. A part that stops or starts with one of them says which with "from" and "until" (a nominations vote that\'s over by the final).',
     '- A phase "starts" at an "episode" only when the show fixes it in advance (a finale week, a scheduled playoff). A swap or a merge that comes when the show decides is "remaining" or "announced". When a season has already reached a phase, say the episode in "phaseStarts" (outside the blocks), never in a phase\'s summary.',
     '- Every answer builds its own moments, so "customMoments" must not repeat them: a segment decided by the result builds "Won the <segment>" (and 2nd and 3rd for the top three, best and worst, first and last), its group\'s win when groups take part, and what\'s on the line (an advantage, a shared reward, being put at risk); a vote by the cast builds zero votes, received votes and survived, voted with and against the majority; a pick builds picked, picked first and not picked; each way out scores on its own; a jury finale builds each jury vote; each twist builds got, played and one moment per thing it does. "customMoments" are for everything else.',
     ''
@@ -95,7 +96,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '  "show": "the show\'s name",',
     '  "tagline": "a few words on what it is, like \'Castaways voted out one by one\'",',
     '  "premise": "two or three sentences a new viewer would understand: who\'s in it, what happens each episode, how it ends",',
-    '  "parts": only if the show isn\'t made of episodes: { "singular": "race", "plural": "races" }. Add "label" for the heading of what happens in each one, if the show has its own ("Each leg", "Each race weekend").',
+    '  "parts": what one part of a sport\'s season is called: { "singular": "race", "plural": "races" }. A show made of episodes leaves those two out, whatever goes on in one (a leg, a round). Any show can give "label", its own heading for what happens in each one ("Each leg", "Each race weekend").',
     '  "cast": {',
     '    "unit": ' + choices('unit'),
     '    "singular": "what one of them is called (castaway, houseguest, driver)",',
@@ -106,6 +107,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '      "singular": "what one group is called (tribe, team, house)",',
     '      "change": ' + choices('groupChange'),
     '    },',
+    '    "partner": only when each of them has someone with them who isn\'t playing for themselves, never for two who play as one: { "singular": "what the show calls that one (pro, for a celebrity\'s dancer)" },',
     '    "properties": [ what else the show itself sorts them by, beyond the groups ([] for nothing): {',
     '      "key": camelCase, made from the name ("department"),',
     '      "name": "the show\'s own word for it (Department, Job, Status)",',
@@ -122,6 +124,7 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '      "starts": { "type": ' + choices('startType'),
     '                  "n": the episode for "episode", how many are left for "remaining"; leave it out for "announced" },',
     '      "changes": ' + choices('changes', { many: true }),
+    '      "groups": only when what they\'re in is different from this phase on: null for each on their own, else the same three answers as cast.groups ("type" couples for pairs who play as one, "singular": "pair"); leave it out where it goes on as it was,',
     '      "summary": "one sentence on how it plays"',
     '    } ],',
     '    "finale": null when the show has no finale or winner, else {',
@@ -140,8 +143,11 @@ function buildRulebookPrompt({ show, season, airing = false, through = null, tem
     '    "onTheLine": ' + choices('onTheLine'),
     '    "often": ' + choices('often'),
     '    "phase": only when often is onePhase: a phase id, or "finale"',
+    '    "from", "until": only for a part that runs through some of the phases and not all: the id of the phase it starts with, and of the one it\'s over by (either or both; never with onePhase)',
     '    "groupWin": only when groups take part and someone wins it, ' + choices('groupWin'),
     '    "places": only when decides is topThree, ' + choices('places'),
+    '      or when decides is fullOrder and recaps give everybody\'s place (a race\'s legs): "place"',
+    '    "cuts": only for something that sends people home and always sends the same number, more than one: how many, a whole number (the last two in on the final\'s first day)',
     '    "skippedBy": only for a vote by the cast that a group\'s win keeps them out of: the id of the segment that group wins (the tribe that wins immunity skips Tribal Council)',
     '    "picks": only when decidedBy is pick and it always picks the same number: how many, a whole number (Head of Household nominates 2)',
     '    "picked": only when decidedBy is pick and onTheLine is goingHome, what it means to be the one picked: ' + choices('picked'),
@@ -277,6 +283,10 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
     warnings.push({ at: 'cast.groups', message: 'No groups' });
   }
   if (isObj(blocks.cast)) tidyProperties(blocks, warnings);
+  if (isObj(blocks.cast) && typeof blocks.cast.partner === 'string' && blocks.cast.partner.trim()) blocks.cast.partner = { singular: blocks.cast.partner.trim() };
+  if (isObj(blocks.cast) && blocks.cast.partner === null) delete blocks.cast.partner;
+  // A phase's own groups given as "none" is everyone on their own.
+  for (const p of isObj(blocks.season) ? list(blocks.season.phases) : []) if (isObj(p) && isObj(p.groups) && (p.groups.type === 'none' || p.groups.type == null)) p.groups = null;
 
   // Ids, made from names where missing or not camelCase, and unique across the rulebook.
   const used = new Set();
@@ -319,6 +329,7 @@ function reviewRulebook(answer, { castNames = [], keep = [] } = {}) {
     if (isObj(s) && typeof s.skippedBy === 'string' && !segValues.has(s.skippedBy) && resolve('segments', s.skippedBy)) s.skippedBy = resolve('segments', s.skippedBy);
     if (isObj(s) && typeof s.pickedBy === 'string' && !segValues.has(s.pickedBy) && resolve('segments', s.pickedBy)) s.pickedBy = resolve('segments', s.pickedBy);
     if (isObj(s) && typeof s.phase === 'string' && s.phase !== 'finale' && !new Set(byName.phases.values()).has(s.phase) && resolve('phases', s.phase)) s.phase = resolve('phases', s.phase);
+    for (const f of ['from', 'until']) if (isObj(s) && typeof s[f] === 'string' && !new Set(byName.phases.values()).has(s[f]) && resolve('phases', s[f])) s[f] = resolve('phases', s[f]);
   }
   for (const t of list(blocks.twists)) {
     if (isObj(t) && typeof t.wonAt === 'string' && !segValues.has(t.wonAt) && resolve('segments', t.wonAt)) t.wonAt = resolve('segments', t.wonAt);
@@ -574,7 +585,7 @@ function nounsOf(blocks) {
     for (const w of wordsOf(s).keys()) out.add(w);
   };
   for (const t of list(blocks.twists)) if (isObj(t) && t.type === 'secretRole') list(t.roles).forEach(add);
-  if (isObj(blocks.cast) && isObj(blocks.cast.groups)) add(blocks.cast.groups.singular);
+  for (const g of groupKinds(blocks)) add(g.singular);
   return out;
 }
 

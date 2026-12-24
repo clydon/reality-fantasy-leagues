@@ -780,6 +780,8 @@ export function WaiverBlock(props: { show: ShowData; wg: GameView; wk: WaiverWee
 function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowData; wg: GameView; wk: WaiverWeek; onClaim: () => void; onRun: () => void; reveal: (n: number) => void }) {
   const seasonId = show.header?.seasonId ?? "";
   const ep = (n: number) => epName(show.words, n, "short");
+  // One of the show's people, in its own word ("castaway", "couple").
+  const one = show.words.person.toLowerCase();
   const when = (iso: string | null | undefined) => (iso ? lockTime(Date.parse(iso)) : null);
   const faceOf = (id: string) => wk.team.find((f) => f.id === id) ?? wk.free.find((f) => f.id === id) ?? null;
   const box = (tone: "due" | "good" | "calm", kids: ReactNode, data: string) => (
@@ -800,7 +802,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
     wk.stage === "open" && wk.swapsLeft > 0 ? (
       <NavLink href={`${paths.showPage(seasonId, "waivers")}?game=${wg.leagueId}`} data-waiver-swap className="nd-press mt-3 flex min-h-11 items-center gap-2.5 border-t border-border pt-2.5 text-body-small font-semibold text-muted-foreground">
         <ArrowLeftRight className="size-4 flex-none" aria-hidden />
-        <span className="min-w-0 flex-1">Optional · {plural(wk.swapsLeft, "add/drop", "add/drops")}: one of yours dropped for a free castaway</span>
+        <span className="min-w-0 flex-1">Optional · {plural(wk.swapsLeft, "add/drop", "add/drops")}: one of yours dropped for a free {one}</span>
         <ChevronRight className="size-4 flex-none" aria-hidden />
       </NavLink>
     ) : null;
@@ -868,7 +870,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
         <button type="button" data-waiver-reveal={next} onClick={() => reveal(next)} className="nd-press mt-3 flex h-[46px] w-full items-center justify-center rounded-[10px] bg-secondary text-body font-extrabold">
           Seen {ep(next)}
         </button>
-        <p className="mt-2 text-detail leading-snug text-muted-foreground">{wk.fallback ? "No claim by then? You get the free castaway with the most points." : wk.soFar > 1 ? "No claim by then? The spots stay empty." : "No claim by then? The spot stays empty."}</p>
+        <p className="mt-2 text-detail leading-snug text-muted-foreground">{wk.fallback ? `No claim by then? You get the free ${one} with the most points.` : wk.soFar > 1 ? "No claim by then? The spots stay empty." : "No claim by then? The spot stays empty."}</p>
       </>,
       "behind"
     );
@@ -946,7 +948,7 @@ function WaiverBlockIn({ show, wg, wk, onClaim, onRun, reveal }: { show: ShowDat
   const safetyLine = (
     <p className="mt-2.5 text-detail leading-snug text-muted-foreground">
       {safety}
-      {`${safety ? ". " : ""}No claim by then? ${wk.fallback ? (comesIn ? `${firstName(comesIn.name)} comes in.` : "You get the free castaway with the most points.") : stays}`}
+      {`${safety ? ". " : ""}No claim by then? ${wk.fallback ? (comesIn ? `${firstName(comesIn.name)} comes in.` : `You get the free ${one} with the most points.`) : stays}`}
     </p>
   );
   if (wk.spotsRule)
@@ -1423,7 +1425,7 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
           }),
         ])}
       </div>
-      <p className="mt-3 text-detail text-muted-foreground">Each round runs back the other way. Tap a castaway for their sheet.</p>
+      <p className="mt-3 text-detail text-muted-foreground">Each round runs back the other way. Tap a face for their season.</p>
     </section>
   );
 }
@@ -1967,8 +1969,8 @@ export function SlotRows({ wg, group = null }: { wg: GameView; /** The show's wo
 
 // ---------- an Outlast (score.by place): a race to the end, each team its castaways in or out ----------
 
-/** Someone who reached the end without winning it: a place, never "went home" (lib/game/exits.ts's rule). */
-const finalist = (c: { won?: boolean; left: boolean; knocked: boolean; place: number | null }) => c.left && !c.won && !c.knocked && c.place != null;
+/** Someone who reached the end without winning it: a place, never "went home" (lib/game/exits.ts's rule); or, where nobody wins, there at the end. */
+const finalist = (c: Pick<OFace, "won" | "left" | "knocked" | "place" | "finish">) => c.left && !c.won && !c.knocked && (c.place != null || c.finish === "end");
 
 /** An Outlast game: castaways score by how long they last (1 + every boot they outlast), so a team earns a point a boot for each
  *  of its castaways still in. */
@@ -1982,8 +1984,8 @@ export function outlastTeam(wg: GameView, playerId: string): OFace[] {
   // The show's winner first (they won it all: never "went home", BACKLOG 464's family), then still in, then the rest, the latest out first.
   return [...faces].sort((a, b) => Number(!!b.won) - Number(!!a.won) || Number(a.left) - Number(b.left) || (a.left ? (b.out ?? 0) - (a.out ?? 0) : (b.points ?? 0) - (a.points ?? 0)));
 }
-/** Gone home: left the show, and not as its winner. */
-export const wentHome = (c: { left: boolean; won?: boolean }) => c.left && !c.won;
+/** Gone home: left the show, and not as its winner, nor by being there when a season nobody wins ended. */
+export const wentHome = (c: Pick<OFace, "left" | "won" | "finish">) => c.left && !c.won && c.finish !== "end";
 
 /** One castaway in a team's strip: face over first name, gone home greyed with its episode (the name always goes with the face). */
 function OutlastChip({ c, size = 40, place = null, onTap }: { c: OFace; size?: number; /** One from each: the tribe whose place they fill. */ place?: { word: string; colour?: string | null } | null; onTap: () => void }) {
@@ -1995,7 +1997,7 @@ function OutlastChip({ c, size = 40, place = null, onTap }: { c: OFace; size?: n
         <FitName px={11.5}>{firstName(c.name)}</FitName>
       </b>
       {place && <GroupTag word={place.word} colour={place.colour} />}
-      {c.won ? <small className="text-[10.5px] font-bold leading-tight text-good">Won</small> : gone && <small className="text-[10.5px] leading-tight text-muted-foreground">{finalist(c) ? ord(c.place!) : `Ep ${c.out ?? "?"}`}</small>}
+      {c.won ? <small className="text-[10.5px] font-bold leading-tight text-good">Won</small> : gone && <small className="text-[10.5px] leading-tight text-muted-foreground">{finalist(c) ? (c.place ? ord(c.place) : "Finished") : `Ep ${c.out ?? "?"}`}</small>}
     </button>
   );
 }
@@ -2056,7 +2058,7 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                     <span className="w-full text-[12.5px] font-semibold">
                       <FitName px={12.5}>{firstName(c.name)}</FitName>
                     </span>
-                    <span className={`text-[10.5px] font-extrabold uppercase leading-none tracking-[0.04em] ${c.won ? "text-good" : finalist(c) ? "text-foreground" : "text-live"}`}>{c.won ? "Won it all" : finalist(c) ? `Finished ${ord(c.place!)}` : "Went home"}</span>
+                    <span className={`text-[10.5px] font-extrabold uppercase leading-none tracking-[0.04em] ${c.won ? "text-good" : finalist(c) ? "text-foreground" : "text-live"}`}>{c.won ? "Won it all" : finalist(c) ? (c.place ? `Finished ${ord(c.place)}` : "Finished") : "Went home"}</span>
                     <span className="flex min-h-[18px] items-center justify-center gap-0.5">
                       {owners.length ? owners.slice(0, 3).map((o) => <PersonTile key={o.playerId} id={o.userId ?? o.playerId} name={o.name} size={18} you={o.you} bot={o.bot} />) : <span className="text-badge text-muted-foreground">nobody&apos;s</span>}
                     </span>
@@ -2150,7 +2152,7 @@ export function OutlastNight({ show, wg, gl, ep, drill }: { show: ShowData; wg: 
               </button>
               <span className="min-w-0">
                 <b className="block text-[16.5px]">
-                  {c.won ? `${firstName(c.name)} won it all` : finalist(c) ? `${firstName(c.name)} finished ${ord(c.place!)}` : `${firstName(c.name)} went home${c.place ? ` · ${ord(c.place)}` : ""}`}
+                  {c.won ? `${firstName(c.name)} won it all` : finalist(c) ? `${firstName(c.name)} finished ${c.place ? ord(c.place) : "the season"}` : `${firstName(c.name)} went home${c.place ? ` · ${ord(c.place)}` : ""}`}
                 </b>
                 <small className="text-detail text-muted-foreground">
                   {hs.length ? `Off ${andList(hs.map((h) => (h.you ? "your" : `${h.first}'s`)))} team${hs.length > 1 ? "s" : ""}.` : "On nobody's team."} Everyone still in earned a point.
@@ -2356,7 +2358,7 @@ function BoardRow({ r, logged, seats, wg, steal, worth = null, stealWord, onCast
         const pk = x.picks[r];
         const c = pk ? castOf(wg, pk.castawayId) : null;
         if (!pk || !c) return <span key={x.id} className={x.person?.you ? "chosen" : ""} />;
-        const gone = c.left && !c.won && (pk.dropped == null || (c.out ?? 0) <= pk.dropped);
+        const gone = wentHome(c) && (pk.dropped == null || (c.out ?? 0) <= pk.dropped);
         const dropped = !gone && pk.dropped != null;
         const note = c.won ? "Won it all" : gone ? `Out ${epName(words, c.out ?? 0, "short")}` : dropped ? `Dropped ${epName(words, pk.dropped!, "short")}` : null;
         const isSteal = steal?.castawayId === c.id;

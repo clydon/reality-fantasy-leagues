@@ -1,11 +1,14 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { secretEvents } from "@/lib/game/cast-stats";
+import * as Formats from "@/lib/game/formats/index.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState } from "@/lib/game/types";
+import { sane, votesFromResults, type NightVotes } from "@/lib/stats/vote-names";
 import { toldLines } from "@/new/show/record/moments";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
+import { ballotsIn } from "./every-stat";
 import { EVERYTHING, seenThrough } from "./guard";
 import { readStates } from "./league-states";
 import { frozenForChecks } from "./request-once";
@@ -32,6 +35,8 @@ export interface RecordFact {
   /** The moment's id; "" for a way out or a new group (its name is `method`). */
   type: string;
   method: string | null;
+  /** Its number, where it has one that isn't 1: a judge's score, where they came, how many times. */
+  n?: number;
   /** The pages that reported it, as places in `pages`. */
   pages: number[];
   /** With no page: who entered it by hand ("Riley"; null: someone on another couch, or before names were kept). */
@@ -66,7 +71,12 @@ export interface ResultsRecord {
   game: { id: string; name: string; nights: Record<number, RecordNight> } | null;
   /** Episodes the results say nobody left in. */
   nobody: number[];
+  /** Who voted for whom, on the nights the pages say (every-stat.ts ballotsIn), or its results do (vote-names.ts). */
+  votes: RecordVotes[];
 }
+
+/** One night's votes by name: how many against each, each vote whose name is known, and who the vote sent home. */
+export type RecordVotes = NightVotes;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -85,6 +95,7 @@ interface Row {
   name: string;
   type: string;
   method: string | null;
+  n: number | null;
   /** The pages that reported it. */
   pages: string[];
 }
@@ -103,7 +114,7 @@ async function rowsOf(seasonId: string): Promise<Row[]> {
   if (had?.version === version) return had.rows;
   const { rows } = await pool.query<Omit<Row, "pages"> & { sources: unknown }>(
     `SELECT id, episode_number AS ep, kind, COALESCE(applied->>'castawayName', castaway_name) AS name, COALESCE(applied->>'eventType', event_type, '') AS type,
-            COALESCE(applied->>'method', method) AS method, sources
+            COALESCE(applied->>'method', method) AS method, units::float8 AS n, sources
        FROM season_decisions
       WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group', 'exiled', 'noexit')
       ORDER BY episode_number, (kind = 'elimination') DESC, created_at, id`,
@@ -154,6 +165,7 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
       name: r.name,
       type: r.kind === "exiled" ? exileType : r.kind === "event" ? r.type : "",
       method: r.method || null,
+      ...(r.kind === "event" && r.n !== null && r.n !== 1 ? { n: r.n } : {}),
       pages: r.pages.map(page),
       ...(r.pages.length ? {} : { by: hands.get(r.id) ?? null }),
     }));
@@ -173,6 +185,17 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
   const told = (type: string, name: string) => !secret.has(type) || left.has(name);
   facts = facts.filter((f) => told(f.type, f.name));
   if (game) for (const n of Object.values(game.nights)) n.lines = toldLines(n.lines, told);
+  const names = view.facts.castaways.map((c) => c.name);
+  const last = facts.reduce((n, f) => Math.max(n, f.ep), 0);
+  const ballots = await ballotsIn(seasonId, Math.min(through, last), view.facts, new Map(names.map((n, i) => [n, i])));
+  const there = (ep: number) => names.length - facts.filter((f) => f.kind === "elimination" && f.ep < ep).length;
+  const listed = ballots
+    .filter((v) => v.against.length || v.wrote.length)
+    .map((v): RecordVotes => sane({ ep: v.ep, against: v.against.map(([who, n]) => [names[who], n]), wrote: v.wrote.map(([by, to]) => [names[by], names[to]]), out: v.out.map((x) => names[x]) }, there(v.ep)));
+  const named = new Set(listed.filter((v) => v.wrote.length).map((v) => v.ep));
+  // (Voting with the majority is having voted for whoever went home only where the vote is what sends them.)
+  const sends = Formats.votesOf(StateLogic.formatOf(view.facts)).length > 0;
+  const worked = !sends ? [] : [...new Set(facts.map((f) => f.ep))].filter((ep) => !named.has(ep)).flatMap((ep) => votesFromResults(ep, facts) ?? []);
   return {
     mark: seen === EVERYTHING ? rows.reduce((n, r) => Math.max(n, r.ep), 0) : seen,
     facts,
@@ -180,6 +203,7 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
     photos: Object.fromEntries(cast.map((c) => [c.name, publicMediaSrc(c.photo_url)])),
     game,
     nobody: rows.filter((r) => r.kind === "noexit").map((r) => r.ep),
+    votes: [...listed.filter((v) => !worked.some((x) => x.ep === v.ep)), ...worked].sort((a, b) => a.ep - b.ep),
   };
 }
 

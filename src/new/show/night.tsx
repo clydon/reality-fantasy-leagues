@@ -78,7 +78,7 @@ const sqAt = (g: GameView, playerId: string, n: number): Square | null => g.play
 
 /** How each seat moved over episode `n` (up positive), by player id: the engine's places before it (GameView.was), else, for a game
  *  ranked by points the server counts (calls, bingo, answers), their totals before it ranked the same way. */
-function movesOf(g: GameView, n: number): Map<string, number> | null {
+export function movesOf(g: GameView, n: number): Map<string, number> | null {
   if (g.through !== n || !g.plays.episodes.includes(n) || (g.from !== null && n <= g.from)) return null;
   const out = new Map<string, number>();
   if (g.was) {
@@ -236,7 +236,7 @@ function nightOf(g: GameView, n: number): Night {
 
 
 /** How a place moved: a teal caret up, a bone one down, a muted dash held; nothing when it can't be said. */
-function Moved({ by, small, motion }: { by: number | null | undefined; small?: boolean; motion?: boolean }) {
+export function Moved({ by, small, motion }: { by: number | null | undefined; small?: boolean; motion?: boolean }) {
   if (by === null || by === undefined) return null;
   if (by === 0) return null;
   const up = by > 0;

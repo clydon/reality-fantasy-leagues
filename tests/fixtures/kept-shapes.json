@@ -5,23 +5,23 @@
   },
   "games": {
     "n": 3,
-    "shape": "8392c64ee159"
+    "shape": "7dfc6e2cf29e"
   },
   "game": {
     "n": 3,
-    "shape": "2b1bc2349aa5"
+    "shape": "7eff17e8a98d"
   },
   "games-others": {
     "n": 3,
-    "shape": "fc9f7441aae5"
+    "shape": "6075319dc492"
   },
   "episodes": {
     "n": 1,
-    "shape": "33b50957f05b"
+    "shape": "fabc8b5e2807"
   },
   "archive": {
     "n": 1,
-    "shape": "c20273c0b5df"
+    "shape": "14e64a5acc5e"
   },
   "answers": {
     "n": 2,
@@ -37,19 +37,19 @@
   },
   "stats": {
     "n": 1,
-    "shape": "098c1a92d38d"
+    "shape": "6375880fd734"
   },
   "every-stat": {
     "n": 1,
-    "shape": "8e61b6cfc431"
+    "shape": "de2f3503f039"
   },
   "record": {
     "n": 1,
-    "shape": "886f54f872e6"
+    "shape": "b7a4ee3dc422"
   },
   "shapes": {
     "n": 1,
-    "shape": "c3f0ad09c969"
+    "shape": "f9dc805a744b"
   },
   "episode-talk": {
     "n": 1,

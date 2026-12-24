@@ -4,7 +4,7 @@ import StateLogic from "./state-logic.js";
 import { momentNamer } from "./moment-names";
 import { telling } from "./episode-view";
 import { TOLD_LATER } from "./told-later";
-import { finishOf, publicMediaSrc } from "./selectors";
+import { finishOf, placeOf, publicMediaSrc } from "./selectors";
 import { andList, ordinal } from "./modules";
 
 // The reveal's game slide, every kind of game (lane 8, part 1; docs/design-round/l8-p1-slide-shape.md): what a slide says beside the
@@ -135,12 +135,12 @@ export function poolPicks(view: LeagueState, r: PoolRow): { c: Castaway; kept: b
 }
 
 /** People leaving, in words: "Linnea went home", "Alexis and Linnea went home"; a finalist by their place, never "went home"
- *  (lib/game/exits.ts): "Eric finished 2nd". */
+ *  (lib/game/exits.ts): "Eric finished 2nd"; and whoever was there when a season nobody wins ended finished it. */
 export function leftWords(view: LeagueState, cs: Castaway[]): string {
   const uniq = [...new Map(cs.map((c) => [c.id, c])).values()];
-  const place = (c: Castaway) => (typeof c.placementOrder === "number" ? view.castaways.length - c.placementOrder + 1 : null);
-  const home = uniq.filter((c) => !(finishOf(view, c) && place(c)));
-  const said = uniq.filter((c) => !home.includes(c)).map((c) => `${calledOf(c)} finished ${ordinal(place(c)!)}`);
+  const as = new Map(uniq.map((c) => [c, finishOf(view, c)]));
+  const home = uniq.filter((c) => as.get(c) !== "end" && !(as.get(c) && placeOf(view, c)));
+  const said = uniq.filter((c) => !home.includes(c)).map((c) => (as.get(c) === "end" ? `${calledOf(c)} finished the season` : `${calledOf(c)} finished ${ordinal(placeOf(view, c)!)}`));
   return [home.length ? `${andList(home.map((c) => calledOf(c)))} went home` : null, ...said].filter(Boolean).join(", ");
 }
 

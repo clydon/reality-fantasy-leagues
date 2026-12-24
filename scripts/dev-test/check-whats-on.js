@@ -60,7 +60,9 @@ async function main() {
       await p.locator("[data-games-record]").waitFor({ timeout: 30000 });
       check((await count(p, "[data-games-season] [data-night-row]")) === 3, "alex · Episode 20's three one-episode games are in Your games");
       check((await count(p, "[data-games-season] [data-night-move]")) === 3, "alex · each with its answer a tap away");
-      check((await p.locator("[data-games-season] > *").first().locator("[data-night-row]").count()) === 1, "alex · and lead it, the smallest step first");
+      // What's due leads, in the strip's own order (games-due-spec.md); past five games the rest are behind a row.
+      check(await p.locator("[data-games-season] > *").first().evaluate((el) => el.matches('[data-due="yes"]') || !!el.querySelector('[data-due="yes"], [data-night-move]')), "alex · and what's due leads it");
+      if (await count(p, "[data-games-fold]")) await p.locator("[data-games-fold]").click();
       check((await count(p, '[data-start-row="start"]')) === 1, "alex · one Start a game");
       check((await count(p, "[data-games-season] [data-game-card]")) === 3, "alex · the three season games, a card each");
       check((await count(p, "[data-game-card]")) === 3, "alex · no game has two cards on the tab");
@@ -71,9 +73,14 @@ async function main() {
       check(!(await wide(p)), "alex · the tab fits the screen");
       await p.locator("[data-archive-open]").click();
       await p.locator("[data-archive] [data-record]").waitFor({ timeout: 30000 });
-      check(/firsts? of 57/.test(await text(p, "[data-record]")), "alex · the archive's record: firsts of 57");
+      check(/of 57|57 finished/i.test(await text(p, "[data-archive-lead]")), "alex · how many of the 57 are won leads the page", await text(p, "[data-archive-lead]"));
+      check((await count(p, "[data-archive-winners] [data-winner]")) === 4, "alex · then who on the couch has won how many, all four");
+      await p.locator("[data-record-fold]").click();
       check((await count(p, "[data-record-person]")) === 3, "alex · a split bar for each of the three others");
-      check((await count(p, "[data-archive-kinds] button")) === 4, "alex · All and the three kinds");
+      await p.locator("[data-archive-filter]").click();
+      check((await count(p, "[data-archive-kinds] button")) === 4, "alex · one word opens All and the three kinds");
+      const lines = await p.locator("[data-archive] [data-result-row] b.type-row").allInnerTexts();
+      check(lines.length > 0 && lines.every((x) => !/\[object|undefined|null/.test(x)) && lines.some((x) => / won by \d/.test(x)), "alex · each says who won it, and by how much", lines.slice(0, 4).join(" | "));
       const first = await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep");
       const eps = await count(p, "[data-archive-ep]");
       check(first === "19", "alex · the archive's newest episode is 19", first);

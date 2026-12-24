@@ -33,14 +33,16 @@ const WIKI_DATA = ['version', 'voteSections', 'guideSections', 'contextSections'
 // time, which research reads to fill in a missed group move (db/episode-research.js tribalGroupProblems).
 // propChanges (cast properties, chunk 6): the questions research asks for a property's change, [{ key, answer, values? }].
 // holdings (chunk 6b): the advantage twists research asks who holds, [{ twist, name, oneIsCalled }].
-const RESEARCH_DATA = ['checklist', 'episodeFields', 'searchHint', 'claims', 'checks', 'groupVotes', 'propChanges', 'holdings'];
+// pairs: the episodes a rulebook's phases have everyone in pairs, [{ fromEpisode, untilEpisode }]: who's with whom is then a group's moves.
+const RESEARCH_DATA = ['checklist', 'episodeFields', 'searchHint', 'claims', 'checks', 'groupVotes', 'propChanges', 'holdings', 'pairs'];
 const RESEARCH_CODE = ['entryProblems', 'notes', 'sentences'];
 // Code a format MAY supply: episodeProblems(payload) checks answers against each other across the whole
 // cast (who attended Tribal against who won immunity, say), repairing what it must and reporting it.
 const RESEARCH_OPTIONAL_CODE = ['episodeProblems'];
 // `becomes` (optional): a recorded value that makes someone another role ("Recruited Traitor" -> "Traitor"),
 // read by a data-only format's roleFor (custom.js); a built-in's own roleFor says it in code.
-const ROLES_DATA = ['default', 'values', 'becomes'];
+// `told` (optional, 'finale'): nobody's role is told till the season's won (the Mole's), not as each of them leaves.
+const ROLES_DATA = ['default', 'values', 'becomes', 'told'];
 const ROLES_CODE = ['roleFor'];
 // Keys research's episode-level answer already has (db/episode-research.js researchSchemaFor).
 const EPISODE_RESERVED = ['episodeTitle', 'airDate', 'summary', 'rulesNote', 'castaways', 'betAnswers', 'merged', 'sourcesRead', 'formatState'];

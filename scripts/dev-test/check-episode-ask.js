@@ -9,7 +9,7 @@
 //      scores are in only after the last. A group that contradicts the first link is refused and asked again.
 //   3. The write-up: in the address's words, saved, shown once seen; never over one that's there without `again`; Undo puts it back.
 //   4. In the browser at --width: Reveal on an episode with no results opens the sheet, the parts come in, then Reveal from it plays;
-//      No recap yet at the foot of the episode's page, and the recap there after; Check the whole episode again for whoever runs a game.
+//      What happened isn't in yet, under the title of the episode's page, and the recap there after; Check the whole episode again for whoever runs a game.
 //
 //   5. The address: the question as ChatGPT reads it (/b/<code>) names this site and no other for its link home, and what the link
 //      opens sends people back to this site. On a server behind a proxy that isn't a given (2026-12-17 to 12-22 both said
@@ -224,11 +224,11 @@ function check(ok, label, detail) {
     const seen = await read(alex, HOLE);
     check(seen.recap === false && seen.gets?.recap === true && seen.gets.results === false, "seen now, with no recap: that's what there is to get", seen);
     await go(`/show/${sid}/episodes?page=ep${HOLE}`);
-    // The episode's page (show/record/foot.tsx): What happened, at its foot, is where a recap is and how to get one.
-    const story = b.page.locator("[data-foot-story]");
+    // The episode's page (show/record/what-happened.tsx): what happened, right under its title, is where a recap is and how to get one.
+    const story = b.page.locator(`[data-no-recap="${HOLE}"]`);
     await story.waitFor({ timeout: 60000 });
     await story.scrollIntoViewIfNeeded();
-    check(/No recap yet/.test(await story.innerText()), "the episode's page says there's no recap yet", await story.innerText());
+    check(/What happened isn.t in yet[\s\S]*Get it now/.test(await story.innerText()), "the episode's page says there's no recap yet, and gets it", await story.innerText());
     await shot("06-no-recap");
     await story.click();
     await ask("before");
@@ -243,12 +243,9 @@ function check(ok, label, detail) {
     const saved = (await pool.query("SELECT summary, headline FROM season_episodes WHERE season_id = $1 AND number = $2", [sid, HOLE])).rows[0];
     check(/Fay’s seat stayed empty/.test(saved?.summary ?? "") && saved.headline === "Fay was murdered overnight", "the write-up reads as words", saved);
     await b.page.locator("[data-ask='done']").click();
-    await b.page.waitForFunction(() => !/No recap yet/.test(document.querySelector("[data-foot-story]")?.textContent ?? "No recap yet"), null, { timeout: 20000 });
-    await story.click();
-    await b.page.locator("[data-episode-story]").getByText("The castle woke to an empty chair").waitFor({ timeout: 20000 });
+    await b.page.locator("[data-what-happened]").getByText("The castle woke to an empty chair").waitFor({ timeout: 20000 });
+    check((await story.count()) === 0, "and the ask is gone with it");
     await shot("09-recap-shown");
-    await b.page.keyboard.press("Escape");
-    await b.page.locator("[data-episode-story]").waitFor({ state: "detached", timeout: 10000 });
 
     // ---- 4. again, and Undo ----
     const full = await read(riley, HOLE);

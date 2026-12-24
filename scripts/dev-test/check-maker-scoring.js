@@ -375,7 +375,7 @@ async function freshSurvivor(pool) {
           await page.locator('[data-scoring-again="asking"]').click();
           await page.locator("[data-results-now]").waitFor({ timeout: 20_000 }).catch(() => {});
           const roll = (await page.locator("[data-results-again]").count()) ? await page.locator("[data-results-again]").innerText() : "";
-          check(/^The new question · /.test(roll) && (await wide(page)) <= width, "the Episodes tab's roll call: the next one's for the new question", roll);
+          check(/The new question/.test(roll) && (await wide(page)) <= width, "the Episodes tab: the next one's for the new question", roll);
           await page.waitForURL(/\/episodes/, { timeout: 10_000 }).catch(() => {});
           await page.locator("[data-results-progress]").scrollIntoViewIfNeeded();
           await page.waitForTimeout(800);

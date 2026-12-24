@@ -21,6 +21,8 @@ export interface FormatRoles {
   values: string[];
   /** A data-only format's: the role a recorded value makes someone, when not itself (custom.js). */
   becomes?: Record<string, string>;
+  /** Nobody's is told till the season's won (the Mole's), not as each of them leaves. */
+  told?: "finale";
   /** The role a recorded value makes someone ("Traitor"). */
   roleFor(value: string): string;
 }
@@ -96,7 +98,7 @@ export interface FormatData {
   recap: { label: string; events: string[]; tribeEvents?: string[] }[];
   hasMerge: boolean;
   hasGroups: boolean;
-  roles?: { default: string; values: string[]; becomes?: Record<string, string> };
+  roles?: { default: string; values: string[]; becomes?: Record<string, string>; told?: "finale" };
   wiki: {
     version?: number;
     voteSections: string[];
@@ -174,6 +176,8 @@ export function groupVotesOf(format: GameFormat): { attended: string; say: strin
 /** A14 part 3 (votes.js): the format's votes (each answer research gives as a vote, its count's key and the exits it causes), every
  *  exit a vote causes, and one episode's record of who voted for whom from its research answer. */
 export function votesOf(format: GameFormat): { key: string; count: string | null; exitMethods: string[] }[];
+/** The cast's vote as a page reads it: votesOf's, else one that only puts people up (no exit methods). */
+export function ballotsOf(format: GameFormat): { key: string; count: string | null; exitMethods: string[] }[];
 export function voteExits(format: GameFormat): string[];
 export function voteRecordOf(
   payload: { castaways?: Record<string, unknown>[] } | null | undefined,

@@ -12,7 +12,7 @@ import { plural } from "./desk-dates";
 import { hasSchedule, latestAired, seasonSchedules } from "./schedule";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { castPhotosFor } from "./show-art";
-import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
+import { bioOf, propertyViews, propsOf, seasonCastAsked, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { bioLine, propsLine } from "@/lib/cast-props-words";
 import { cleanBio, setGoesBy, type CastBio } from "@/lib/game/formats/cast-prompt.js";
 import { calledOf, fromName, quotedName } from "@/lib/game/cast-name.js";
@@ -217,6 +217,8 @@ export interface DeskCastaway {
   props: Record<string, string>;
   properties: CastPropertyView[];
   bio: CastBio | null;
+  /** What the show calls the one who's with each of them (its rulebook's cast.partner: "pro"); null where nobody is. */
+  partner: string | null;
   season: { id: string; name: string };
   terms: { person: string; people: string; group: string; groups: string };
   castSize: number;
@@ -236,7 +238,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
   const c = await castRow(id);
   const s = await seasonRow(c.season_id);
   const terms = termsOf(s);
-  const [games, use, colors, roles, { rows: changes }, { rows: groupRows }, { rows: out }, { rows: size }, lines, properties] = await Promise.all([
+  const [games, use, colors, roles, { rows: changes }, { rows: groupRows }, { rows: out }, { rows: size }, lines, { properties, partner }] = await Promise.all([
     gamesOn(s.id),
     usesOf(c, s.id),
     groupColors(s.id),
@@ -255,7 +257,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     ),
     pool.query("SELECT count(*)::int AS n FROM season_cast WHERE season_id = $1", [s.id]),
     deskLines("castaway", id),
-    seasonCastProperties(s.id),
+    seasonCastAsked(s.id),
   ]);
   const views = propertyViews(properties);
   const first = shortOf(c);
@@ -304,6 +306,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     props: propsOf(c.props),
     properties: views,
     bio: bioOf(c.bio),
+    partner,
     season: { id: s.id, name: s.name },
     terms,
     castSize: size[0].n,
@@ -538,7 +541,13 @@ async function overrideDetails(user: SessionUser, id: string, field: "props" | "
     line = `Details: ${propsLine(out, views) || "none"}`;
   } else {
     const repairs: { at: string; message: string }[] = [];
-    const bio = cleanBio(raw, repairs, "bio");
+    const given = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+    const had = bioOf(was.bio);
+    // Whoever's with them keeps their picture where it's still the same one.
+    const partner = typeof given.partner === "string" && had?.partner && had.partner.name.toLowerCase() === given.partner.trim().toLowerCase() ? had.partner : given.partner;
+    const said = cleanBio({ ...given, partner }, repairs, "bio");
+    // (The two of a team of two aren't the bio's to change: they stay.)
+    const bio = had?.two ? { ...(said ?? {}), two: had.two } : said;
     if (repairs.length) throw new HttpError(400, repairs[0].message.replace(/ --.*$/, ""));
     value = bio ? JSON.stringify(bio) : null;
     if (value === (was.bio ? JSON.stringify(bioOf(was.bio)) : null)) throw new HttpError(409, "That's their bio already");

@@ -40,7 +40,7 @@
 // Only moments that are on are recorded (momentsFor); a segment with nothing to record has no entries. Plain CommonJS,
 // browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
-const { kindOf, hasGroupWin, winsOf, cap } = require('./rulebook-schema.js');
+const { kindOf, groupKinds, hasGroupWin, winsOf, cap } = require('./rulebook-schema.js');
 const { momentsFor, the } = require('./rulebook-moments.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
@@ -57,7 +57,7 @@ function entryShapes(blocks) {
   const has = (id) => on.has(id);
   const ids = (...xs) => xs.filter(has);
   const segs = list(b.segments).filter(isObj);
-  const groupWord = (b.cast && b.cast.groups && b.cast.groups.singular) || 'group';
+  const groupWord = (groupKinds(b)[0] || {}).singular || 'group';
   const everyone = { among: 'everyone' };
   const byId = new Map(segs.map((s) => [s.id, s]));
 
@@ -127,7 +127,7 @@ function entryShapes(blocks) {
         add({ key: `${s.id}Worst`, label: `Worst at ${s.name}`, type: 'any', moments: ids(`${s.id}Worst`), who: contest });
       } else if (hasGroupWin(s, b) && (won.length || groupWon.length)) {
         add({ key: s.id, label: s.name, type: 'group', orOne: s.takesPart === 'groupsThenEach', moments: [...groupWon, ...won], who: everyone });
-      } else if (won.length) add({ key: s.id, label: s.name, type: 'one', moments: won, who: contest });
+      } else if (won.length) add({ key: s.id, label: s.name, type: s.takesPart === 'drawn' ? 'any' : 'one', moments: won, who: contest });
       // A won segment's group win of its own, when it's both (a group's win scored apart from winning alone).
       if (hasGroupWin(s, b) && groupWon.length && out[0] && out[0].type !== 'group') add({ key: `${s.id}Group`, label: `${cap(groupWord)} won ${s.name}`, type: 'group', moments: groupWon, who: everyone });
     } else if (s.decidedBy === 'vote' && s.voters === 'cast') {

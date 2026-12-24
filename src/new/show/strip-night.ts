@@ -95,13 +95,15 @@ export interface NightGroup {
   /** "ask": something to answer (a sheet of questions, bets, a round of trivia, the week's calls, a twist to choose): `note` says it. */
   kind: "lineup" | "pick" | "replace" | "ask" | "none";
   /** "none" (Tonight's Start card, start-card.tsx: a game with nothing to set for the episode, an Outlast team, a bingo card): its
-   *  line in words ("Jenna and Lewis still in"), and the way into it. */
+   *  line in words where it has one of its own ("Your card is ready"), and the way into it. */
   note?: string;
   go?: (push: (href: string) => void) => void;
   /** The move still to make here, as every other screen says it ("Pick who stays"). */
   verb?: string;
-  /** Where you stand going in ("1st" of 4, "5" in a row): the first row of each game carries it (the Start card's plate). */
-  stat?: { big: string; of: string } | null;
+  /** A later episode's lineup or pick already open while this one's is shut (you're behind): its line, whether it's still yours to do, and by when. */
+  ahead?: { words: string; must: boolean; verb: string; at: string | null };
+  /** A team with nothing to set: "still in" says something of them (somebody in the game has gone home). */
+  still?: boolean;
   /** A replacement's: whoever left, by first name (words only: the strip draws the empty place, never their face, which would
    *  read as a locked one). */
   left?: string;

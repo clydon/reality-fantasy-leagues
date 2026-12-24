@@ -8,6 +8,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ChartColumn, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
 import { m, useReducedMotion } from "@/new/ui/motion";
 import { stagesOf } from "@/lib/game/score-stages";
+import { saysLess } from "@/lib/stats/plain";
 import { backstage, flagResult, refusal, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -494,6 +495,8 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
   const about = one && !one[0].group ? one[0].name : null;
 
   const tribe = mo.units.every((u) => u.group);
+  // Its groups by the show's own word for one ("tribe", "team").
+  const group = sc.words?.group ?? "group";
   const byGroups = !!sc.groups.length && (mo.units.some((u) => u.group) || eventOf(sc, mo.type).entry?.type === "group");
   const outcome = (fix: Fix) => go({ k: "outcome", fix });
   const names = whoOf(units, call, 3);
@@ -513,9 +516,9 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
   const typesOf = (n: string) => [...new Set(facts.filter((x) => x.ep === mo.ep && x.name === n && x.kind === "event").map((x) => x.type))];
   const choices = (
     <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
-      <Choice icon={UserRound} label={tribe ? "Wrong tribe" : "Wrong person"} attr="person" onClick={() => go(one ? { k: "who", out: one, verb: "person" } : { k: "unit", verb: "person" })} />
-      <Choice icon={TagIcon} label={mo.kind === "group" ? "Another tribe" : "It was something else"} attr="moment" onClick={() => go(one ? { k: "what", units: one } : { k: "unit", verb: "moment" })} />
-      <Choice icon={UsersRound} label={tribe ? "Another tribe too" : "Someone else too"} attr="another" onClick={() => go({ k: "who", out: [], verb: "another" })} />
+      <Choice icon={UserRound} label={tribe ? `Wrong ${group}` : "Wrong person"} attr="person" onClick={() => go(one ? { k: "who", out: one, verb: "person" } : { k: "unit", verb: "person" })} />
+      <Choice icon={TagIcon} label={mo.kind === "group" ? `Another ${group}` : "It was something else"} attr="moment" onClick={() => go(one ? { k: "what", units: one } : { k: "unit", verb: "moment" })} />
+      <Choice icon={UsersRound} label={tribe ? `Another ${group} too` : "Someone else too"} attr="another" onClick={() => go({ k: "who", out: [], verb: "another" })} />
       <Choice icon={Trash2} label="It didn’t happen" attr="remove" onClick={() => (one ? outcome(removeFix(mo, one, facts, sc)) : go({ k: "unit", verb: "remove" }))} />
     </div>
   );
@@ -537,6 +540,8 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
             <div className="-mx-4 -mt-2">
               <Plate mo={{ ...mo, units }} ctx={ctx} h={168} still foot={false} />
             </div>
+            {/* What its name leaves out, as the show's own rules say it. */}
+            {mo.kind === "event" && saysLess(mo.label, eventOf(sc, mo.type).full) && <p data-moment-full className="type-small -mt-2 text-muted-foreground">{eventOf(sc, mo.type).full}</p>}
             {mine.length > 0 && mo.units.length > mine.length && <p className="type-small -mt-2 text-muted-foreground">Also {whoOf(mo.units.filter((u) => !mine.includes(u)), call)}</p>}
             {units.some((u) => u.group) && <p className="type-small -mt-2 text-muted-foreground">{units.flatMap((u) => u.people).map(call).join(", ")}</p>}
             {/* More about it first, whatever's wrong after: their night, where it was opened off the page, and everyone's of it. */}

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Check, ChevronRight, Clock, Gauge, ListChecks, Plus, Sparkles, X } from "lucide-react";
-import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
+import { OPT, QUESTIONS, TWIST_FIELDS, blockLabel, blocksProblems, camelId, cap, dropMisfitRefinements, labelOf, optionsFor, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { momentsFor, WAY_POINTS } from "@/lib/game/formats/rulebook-moments.js";
 import { pickScores } from "@/lib/game/formats/rulebook-scores.js";
 import { diffBlocks, opLines } from "@/lib/game/formats/rulebook-patch.js";
@@ -958,6 +958,8 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
   const [groupName, setGroupName] = useState(g ? str(g.singular) : "");
   const [groupChange, setGroupChange] = useState(g ? str(g.change) : "never");
   const [props, setProps] = useState<PropDraft[]>(() => lst<Obj>(c.properties).map(propDraftOf));
+  // The one who's with each of them (a dancer's pro), by what the show calls them.
+  const [partner, setPartner] = useState<string | null>(c.partner ? str((c.partner as Obj).singular) : null);
   const q = QUESTIONS.cast;
   const built = props.map(propOf);
   // The properties' own problems, as the validator says them (the rest of the rulebook is checked on Save).
@@ -972,6 +974,10 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
         <Text data="plural" label={q.plural} value={plural} onChange={setPlural} placeholder="castaways" />
       </div>
       <Stepper data="usualSize" label={q.usualSize} value={size} onChange={setSize} max={200} />
+      {unit !== "pairs" && (
+        <Choice data="partner" label={q.partner} value={partner === null ? "no" : "yes"} options={[["no", "No", ""], ["yes", "Yes", "A celebrity's pro. Each person's own is on their page under Cast."]]} onChange={(v) => setPartner(v === "yes" ? partner ?? "pro" : null)} />
+      )}
+      {unit !== "pairs" && partner !== null && <Text data="partnerSingular" label={q.partnerSingular} value={partner} onChange={setPartner} placeholder="pro" />}
       <Choice data="groups" label={q.groups} value={groupType} options={opts("groupType")} onChange={setGroupType} />
       {groupType !== "none" && (
         <>
@@ -982,7 +988,7 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
       <PropertiesEditor props={props} setProps={setProps} problems={propProblems} />
       <Footer
         onClose={onClose}
-        disabled={!singular.trim() || !plural.trim() || (groupType !== "none" && !groupName.trim()) || propProblems.length > 0}
+        disabled={!singular.trim() || !plural.trim() || (groupType !== "none" && !groupName.trim()) || (unit !== "pairs" && partner !== null && !partner.trim()) || propProblems.length > 0}
         onDone={() => {
           const b = clone(draft);
           b.cast = {
@@ -994,6 +1000,8 @@ function CastSheet({ draft, title, onDone, onClose }: { draft: RulebookBlocks; t
             groups: groupType === "none" ? null : ({ type: groupType, singular: groupName.trim(), change: groupChange } as never),
             properties: built,
           } as never;
+          if (unit !== "pairs" && partner?.trim()) (b.cast as Obj).partner = { singular: partner.trim() };
+          else delete (b.cast as Obj).partner;
           if (!size) delete (b.cast as Obj).usualSize;
           if (!built.length) delete (b.cast as Obj).properties;
           onDone(b);
@@ -1131,11 +1139,14 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
     set("voters", decidedBy === "vote" ? str(item.voters) || "cast" : undefined);
     set("pickers", decidedBy === "pick" ? str(item.pickers) || "onePerson" : undefined);
     if (decidedBy !== "pick") set("picked", undefined);
-    set("decides", ["result", "judges", "headToHead"].includes(decidedBy) ? str(item.decides) || "winner" : undefined);
-    set("takesPart", decidedBy !== "nobody" ? str(item.takesPart) || "everyone" : undefined);
+    const contest = ["result", "judges", "headToHead"].includes(decidedBy);
+    set("decides", contest ? str(item.decides) || "winner" : undefined);
+    if (!contest) set("places", undefined);
+    set("takesPart", decidedBy === "nobody" ? undefined : item.takesPart === "drawn" && !contest ? "everyone" : str(item.takesPart) || "everyone");
   };
   // What being picked means only goes with a pick that sends someone home; picked to leave builds no moments, so none is off.
   const asksPicked = d === "pick" && item.onTheLine === "goingHome";
+  const contest = ["result", "judges", "headToHead"].includes(d);
   const built = id ? momentsFor(draft, { includeOff: true }).filter((m) => m.from.segment === id && !m.custom) : [];
   const off = lst<string>(item.momentsOff);
   return (
@@ -1146,12 +1157,22 @@ function SegmentSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; i
         <Choice data="decidedBy" label={q.decidedBy} value={d} options={opts("decidedBy")} onChange={pick} />
         {d === "vote" && <Choice data="voters" label={q.voters} value={str(item.voters)} options={opts("voters")} onChange={(v) => set("voters", v)} />}
         {d === "pick" && <Choice data="pickers" label={q.pickers} value={str(item.pickers)} options={opts("pickers")} onChange={(v) => set("pickers", v)} />}
-        {d !== "nobody" && <Choice data="takesPart" label={q.takesPart} value={str(item.takesPart)} options={opts("takesPart")} onChange={(v) => set("takesPart", v)} />}
-        {["result", "judges", "headToHead"].includes(d) && <Choice data="decides" label={q.decides} value={str(item.decides)} options={opts("decides")} onChange={(v) => set("decides", v)} />}
-        {d !== "nobody" && <Choice data="onTheLine" label={q.onTheLine} value={str(item.onTheLine)} options={opts("onTheLine")} onChange={(v) => { set("onTheLine", v); if (v !== "goingHome") set("picked", undefined); }} />}
+        {d !== "nobody" && <Choice data="takesPart" label={q.takesPart} value={str(item.takesPart)} options={opts("takesPart").filter(([v]) => v !== "drawn" || contest)} onChange={(v) => set("takesPart", v)} />}
+        {contest && <Choice data="decides" label={q.decides} value={str(item.decides)} options={opts("decides")} onChange={(v) => { set("decides", v); set("places", undefined); }} />}
+        {contest && item.decides === "fullOrder" && (
+          <Choice data="places" label="Is everybody's place known?" value={item.places === "place" ? "place" : "ends"} options={[["ends", "Only first and last", ""], ["place", "Everybody's", "Where each of them came, asked every time. It scores nothing of its own."]]} onChange={(v) => set("places", v === "place" ? v : undefined)} />
+        )}
+        {d !== "nobody" && <Choice data="onTheLine" label={q.onTheLine} value={str(item.onTheLine)} options={opts("onTheLine")} onChange={(v) => { set("onTheLine", v); if (v !== "goingHome") { set("picked", undefined); set("cuts", undefined); } }} />}
+        {item.onTheLine === "goingHome" && <Stepper data="cuts" label={`${q.cuts} (0 where it varies)`} value={Number(item.cuts) || 0} min={0} max={50} onChange={(n) => set("cuts", n || undefined)} />}
         {asksPicked && <Choice data="picked" label={q.picked} value={str(item.picked)} options={opts("picked")} onChange={(v) => { set("picked", v); if (v === "leaves") set("momentsOff", undefined); }} />}
-        <Choice data="often" label={q.often} value={str(item.often)} options={opts("often")} onChange={(v) => { set("often", v); set("phase", v === "onePhase" ? str(item.phase) || "finale" : undefined); }} />
+        <Choice data="often" label={q.often} value={str(item.often)} options={opts("often")} onChange={(v) => { set("often", v); set("phase", v === "onePhase" ? str(item.phase) || "finale" : undefined); if (v === "onePhase") { set("from", undefined); set("until", undefined); } }} />
         {item.often === "onePhase" && <Choice data="phase" label={q.phase} value={str(item.phase)} options={opts("phase", draft)} onChange={(v) => set("phase", v)} />}
+        {item.often !== "onePhase" && opts("from", draft).length > 0 && (
+          <>
+            <Choice data="from" label={q.from} value={str(item.from) || "all"} options={[["all", "It's there from the start", ""], ...opts("from", draft)]} onChange={(v) => set("from", v === "all" ? undefined : v)} />
+            <Choice data="until" label={q.until} value={str(item.until) || "all"} options={[["all", "It runs to the end", ""], ...opts("until", draft)]} onChange={(v) => set("until", v === "all" ? undefined : v)} />
+          </>
+        )}
         {built.length > 0 && (
           <div className="mt-4">
             <b className="block text-row">{q.moments}</b>
@@ -1271,6 +1292,8 @@ function PhaseSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
   const { item, set, save, remove, isNew } = useItem(draft, "phases", id, () => ({ name: "", starts: { type: "episode", n: 2 }, changes: [] }));
   const q = QUESTIONS.phase;
   const starts = (item.starts ?? { type: "episode" }) as Obj;
+  // What everyone's in from it on, where that's its own.
+  const groups = (item.groups ?? null) as Obj | null;
   const only = lst<Obj>(draft.season?.phases).length <= 1;
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()} title={isNew ? "Add a phase" : str(item.name) || "Phase"} subtitle="A stretch of the season that plays differently">
@@ -1287,8 +1310,21 @@ function PhaseSheet({ draft, id, onDone, onClose }: { draft: RulebookBlocks; id:
           <Stepper data="n" label={starts.type === "episode" ? q.episode : q.remaining} value={Number(starts.n) || 1} min={1} max={60} onChange={(n) => set("starts", { ...starts, n })} />
         )}
         <Multi data="changes" label={q.changes} value={lst<string>(item.changes)} options={opts("changes")} onChange={(v) => set("changes", v)} />
+        <Choice
+          data="groups"
+          label={q.groups}
+          value={item.groups === undefined ? "same" : groups ? str(groups.type) : "none"}
+          options={[["same", "The same as before", ""], ["none", "Each on their own", "Nobody's in a group from then on."], ...opts("groupType").filter(([v]) => v !== "none").map(([v, l, h]): [string, string, string] => [v, cap(l.replace(/^Yes, into /, "")), h])]}
+          onChange={(v) => set("groups", v === "same" ? undefined : v === "none" ? null : { type: v, singular: str(groups?.singular) || (v === "couples" ? "pair" : "team"), change: str(groups?.change) || "never" })}
+        />
+        {groups && (
+          <>
+            <Text data="groupSingular" label={q.groupSingular} value={str(groups.singular)} onChange={(v) => set("groups", { ...groups, singular: v })} placeholder="pair" />
+            <Choice data="groupChange" label={QUESTIONS.cast.groupChange} value={str(groups.change)} options={opts("groupChange")} onChange={(v) => set("groups", { ...groups, change: v })} />
+          </>
+        )}
         <Text data="summary" label={q.summary} value={str(item.summary)} onChange={(v) => set("summary", v || undefined)} multiline />
-        <Footer onClose={onClose} disabled={!str(item.name).trim()} onDone={() => onDone(save())} onRemove={isNew || only ? undefined : () => onDone(remove())} />
+        <Footer onClose={onClose} disabled={!str(item.name).trim() || (!!groups && !str(groups.singular).trim())} onDone={() => onDone(save())} onRemove={isNew || only ? undefined : () => onDone(remove())} />
       </div>
     </Sheet>
   );

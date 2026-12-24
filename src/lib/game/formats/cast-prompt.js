@@ -50,6 +50,20 @@ function twoOf(raw, name, repairs, at) {
   return halves.length === 2 ? halves.map((n) => ({ name: n, photo: null })) : null;
 }
 
+/** Whoever is with them and isn't playing for themselves (a dancer's pro: a rulebook's cast.partner), by name or { name, photoUrl | photo } ->
+ *  { name, photo }, or null. */
+function partnerOf(raw, repairs, at) {
+  const x = isObj(raw) ? raw : { name: raw };
+  const name = text(x.name).replace(/\s+/g, ' ');
+  if (!name || /^(not stated|unknown|n\/a|none)$/i.test(name)) return null;
+  let photo = text(x.photoUrl) || text(x.photo);
+  if (photo && !/^(https?:\/\/|\/)/i.test(photo)) {
+    repairs.push({ at, message: `Dropped the photo "${photo}" -- it isn't a web address.` });
+    photo = '';
+  }
+  return { name: clip(name, 80), photo: photo || null };
+}
+
 // A bio's fields, as the show bills them: each field's words for the prompt, and how long it may be.
 const BIO = [
   ['hometown', 'Their hometown as billed ("Ocean City, NJ"), "" if not stated', 80],
@@ -62,7 +76,7 @@ const BIO = [
 const BIO_KEYS = BIO.map((b) => b[0]);
 const clip = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-/** A bio as answered -> { hometown?, residence?, age?, occupation?, line?, source? } with only what's stated, or null. */
+/** A bio as answered -> { hometown?, residence?, age?, occupation?, line?, source?, partner? } with only what's stated, or null. */
 function cleanBio(raw, repairs, at) {
   if (!isObj(raw)) return null;
   const out = {};
@@ -82,6 +96,8 @@ function cleanBio(raw, repairs, at) {
     }
     out[k] = clip(s, max);
   }
+  const partner = partnerOf(raw.partner, repairs, at);
+  if (partner) out.partner = partner;
   return Object.keys(out).filter((k) => k !== 'source').length ? out : null;
 }
 
@@ -158,6 +174,8 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
         goesBy: `What the show itself calls them, ${GOES_BY.ask}. ONLY when it isn't their first name (${GOES_BY.only}). ${GOES_BY.none} ${GOES_BY.strict}`,
         photoUrl: 'A direct image file URL of their official cast photo for THIS season, from the same page as everyone else\'s. An empty string "" if that page has none -- never a page URL, never a guess.',
       };
+  const partner = text(format && format.partner);
+  if (partner) row.partner = { name: `Full name of the ${partner} with them this season, as the show credits them`, photoUrl: `A direct image file URL of that ${partner} alone for THIS season, or ""` };
   if (hasGroups) row.startingGroup = `Their starting ${group.toLowerCase()} at the very start of the season, exactly as the show names it`;
   if (roles.length) row.startingRole = `Their role at the start of the season: exactly one of ${roles.map((r) => `"${r}"`).join(', ')}`;
   const props = propertiesOf(format);
@@ -195,6 +213,7 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
     pairs
       ? `  - This show is played by teams of two. One row per ${person.toLowerCase()}, never one per person: both of them in "two", by full name, as the show credits them.`
       : '  - One row per person. Use their full name as the show credits them.',
+    partner ? `  - Each of them has a ${partner} with them, who isn't one of the cast: name that one in "partner", never in a row of their own.` : null,
     `  - The photos must match: all from ONE page of this season\'s official cast photos (the network\'s or the show\'s`,
     `    "meet the cast" page for ${season}, else the wiki\'s page for it). Never a photo from an earlier season, however`,
     '    familiar the person. photoUrl must be a URL that ends in an image file (.jpg, .png, .webp...) you actually found',
@@ -283,7 +302,7 @@ function parseCastImport(raw, format) {
     const goesBy = cleanGoesBy(row.goesBy, name);
     if (goesBy) out.goesBy = goesBy;
     out.props = cleanProps(row.properties, props, repairs, at);
-    out.bio = cleanBio(row.bio, repairs, at);
+    out.bio = cleanBio(row.partner ? { ...(isObj(row.bio) ? row.bio : {}), partner: row.partner } : row.bio, repairs, at);
     if (format && format.pairs && name) {
       const two = twoOf(row.two, name, repairs, at);
       if (two) out.bio = { ...(out.bio || {}), two };

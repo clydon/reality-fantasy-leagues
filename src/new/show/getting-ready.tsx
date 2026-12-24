@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, Copy, User } from "lucide-react";
-import { etaWords, fillLine, restWords, stepShare, type FillStep, type StepState, type TileState } from "@/lib/season-fill";
+import { User } from "lucide-react";
+import { etaWords, fillLine, restWords, stepShare, type FillStep, type TileState } from "@/lib/season-fill";
 import { AskAiPasteSheet, type AnswerCheck } from "../backstage/ask-ai";
 import { fill, useFill, type FillState } from "../data";
 import { useShowColour } from "../tune-in";
@@ -12,7 +12,9 @@ import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
+import { ReadyCard } from "./coming";
 import { Face } from "./parts";
+import { Slate } from "./slate";
 import { epName } from "@/lib/game/show-words";
 
 // Getting it ready (docs/PLAN-getting-it-ready.md; season-fill.ts): a season someone adds gets its rules, its cast and its
@@ -21,7 +23,7 @@ import { epName } from "@/lib/game/show-words";
 // a strip of headshot frames, swept until the faces pop in; the episodes' a filmstrip of numbered tiles, each lit as it comes in
 // (half lit with what happened, full with its results too). It plays in Add a show once a show's added, in a sheet from the
 // show's header chip, and its pieces are the loading looks elsewhere: the Contestants tab's frames (CastComing), the Episodes
-// tab's card (EpisodesComing), Home's poster as a no-signal card (NoSignal, B's poster). Asking ChatGPT yourself is on every
+// tab's (EpisodesComing), both the call sheet itself since the looks pass (coming.tsx), Home's poster as a no-signal card (NoSignal, B's poster). Asking ChatGPT yourself is on every
 // step, the free way for everyone (the user, 2026-11-01): Ask an AI's sheet with the step's question (its short /b/ link opens
 // ChatGPT with it asked, then paste the answer back; Copy for any other AI), and it's the main button while our bot is away.
 // Reads poll while it's going (useFill); a run that stopped partway is carried on by the page that's open (useFillSync), and what
@@ -33,7 +35,7 @@ import { epName } from "@/lib/game/show-words";
 
 const TITLE: Record<FillStep, (w: FillState["words"]) => string> = {
   rules: () => "How it's played",
-  scores: () => "What scores",
+  scores: () => "What earns points",
   cast: (w) => `The ${w.people.toLowerCase()}`,
   episodes: (w) => `${w.episodes}`,
 };
@@ -85,88 +87,6 @@ export function useFillSync(seasonId: string, f: FillState | undefined) {
       .then((s) => qc.setQueryData(["new-design", "fill", seasonId], s))
       .catch(() => undefined);
   }, [f?.due, f?.v, qc, seasonId]);
-}
-
-/** The step's mark on its slate: a red tally light while it works, a check stamped when it lands. */
-function SlateMark({ state, count }: { state: StepState; count?: string | null }) {
-  if (state === "working")
-    return (
-      <span className="flex items-center gap-1.5 text-detail font-bold tabular-nums text-plate-muted">
-        {count}
-        <i className="nd-tally size-2.5 rounded-full bg-live" aria-label="Working on it" />
-      </span>
-    );
-  if (state === "done")
-    return (
-      <span className="flex items-center gap-2 text-detail font-bold tabular-nums text-plate-muted">
-        {count}
-        <span className="nd-stamp grid size-6 place-items-center rounded-[3px] bg-plate-foreground text-plate" aria-label="Done">
-          <Check className="size-4" strokeWidth={3} aria-hidden />
-        </span>
-      </span>
-    );
-  if (state === "stuck") return <span className="text-badge font-bold uppercase tracking-[0.06em] text-live">Stopped</span>;
-  return <span className="text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">Up next</span>;
-}
-
-/** A step's slate: the show's colour as the angled tag, its name on the white plate, its mark, and what it's found below. */
-function Slate({
-  step,
-  state,
-  index,
-  title,
-  count,
-  progress,
-  children,
-}: {
-  step: FillStep;
-  state: StepState;
-  index: number;
-  title: string;
-  count?: string | null;
-  /** The cue bar under the plate while it works (0 to 1); it runs out to the end as the step lands, then fades. */
-  progress?: number | null;
-  children?: ReactNode;
-}) {
-  // A step still to come is a ghost of its plate (a rundown's "up next"), not a greyed-out one.
-  if (state === "next") {
-    return (
-      <section data-slate={step} data-state={state}>
-        <div className="flex items-stretch [--tag-slant:6px]">
-          <span aria-hidden className="tag-cut w-3.5 flex-none bg-[color-mix(in_srgb,var(--show)_45%,var(--card))]" />
-          <div className="tag-tuck flex min-h-11 flex-1 items-center justify-between gap-2 bg-[color-mix(in_srgb,var(--plate)_9%,var(--card))] py-1.5 pl-3 pr-4 text-foreground/70 [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">
-            <b className="type-caption text-[19px] leading-none">{title}</b>
-            <SlateMark state={state} count={count} />
-          </div>
-        </div>
-      </section>
-    );
-  }
-  const cue = state === "working" ? (progress ?? null) : state === "done" ? 1 : null;
-  return (
-    <section
-      data-slate={step}
-      data-state={state}
-      className="nd-slate-in"
-      // Re-keyed as its turn comes, so it slams in then.
-      style={{ animationDelay: `${index * 90}ms` }}
-    >
-      <div className="flex items-stretch [--tag-slant:6px]">
-        <span aria-hidden className="tag-cut w-3.5 flex-none bg-[var(--show)]" />
-        <div className="tag-tuck relative flex min-h-11 flex-1 items-center justify-between gap-2 overflow-hidden bg-plate py-1.5 pl-3 pr-4 text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">
-          <b className="type-caption text-[19px] leading-none">{title}</b>
-          <SlateMark state={state} count={count} />
-          {/* The cue bar: along the plate's foot in the show's colour, an estimate while it works (never full until it's done). */}
-          {cue != null && (
-            <span aria-hidden data-cue={Math.round(cue * 100)} className={`absolute inset-x-0 bottom-0 h-[3px] transition-opacity duration-500 ${state === "done" ? "opacity-0 delay-500" : ""}`}>
-              <span className="absolute inset-0 origin-left bg-[var(--show)] transition-transform duration-1000 ease-linear" style={{ transform: `scaleX(${cue})` }} />
-            </span>
-          )}
-        </div>
-      </div>
-      {children && <div className="mt-2 pl-3">{children}</div>}
-    </section>
-  );
 }
 
 /** The cast's strip: their faces as they land (a few, then "+26"), else empty frames swept while they're being found. */
@@ -272,8 +192,8 @@ export function useFillProgress(f: FillState | undefined): { share: number; step
   return { share: Math.min(1, (done + step) / Math.max(1, f.steps.length)), step, words };
 }
 
-/** The call sheet: what's happening now on a line (the tally lit while it goes), then a slate a step. Copy and paste beneath. */
-export function CallSheet({ f, onPaste }: { f: FillState; onPaste?: () => void }) {
+/** The call sheet: what's happening now on a line (the tally lit while it goes), then a slate a step, that nobody has to wait, and the free way. */
+export function CallSheet({ f, onPaste, pasteData = { "data-fill-paste": "" } }: { f: FillState; onPaste?: () => void; pasteData?: Record<`data-${string}`, string> }) {
   const colour = useShowColour(f.seasonId, f.backdropUrl || f.artUrl);
   const tiles = f.episodes.map((e) => e.state);
   const going = f.status === "going";
@@ -289,12 +209,18 @@ export function CallSheet({ f, onPaste }: { f: FillState; onPaste?: () => void }
   const photos = f.cast.faces.filter((x) => x.photo).length;
   return (
     <div data-call-sheet={f.status} data-step={f.step ?? ""} style={{ "--show": colour } as CSSProperties} className="flex flex-col gap-3.5">
-      <p className="flex items-center gap-2 text-body font-semibold" aria-live="polite">
+      {going && (
+        <p data-browse={browse || undefined} className="type-body leading-snug">
+          You don&rsquo;t have to wait. We&rsquo;ll tell you when it&rsquo;s all in{browse ? `, ${restWords(f.resultsLeft, f.words, f.episodes.length)}` : ""}.
+        </p>
+      )}
+      <p className="flex items-center gap-2 text-row font-semibold" aria-live="polite">
         {going && <i className="nd-tally size-2 flex-none rounded-full bg-live" aria-hidden />}
-        <span data-call-line>
+        <span data-call-line className="min-w-0 flex-1">
           {line}
           {going && p.words && !results && <span className="font-normal text-muted-foreground"> · {p.words.charAt(0).toLowerCase() + p.words.slice(1)}</span>}
         </span>
+        {going && <span data-call-count className="type-small flex-none text-muted-foreground">{`${f.steps.filter((s) => s.state === "done").length} of ${f.steps.length} done`}</span>}
       </p>
       {f.steps.map((s, i) => (
         <Slate
@@ -303,7 +229,8 @@ export function CallSheet({ f, onPaste }: { f: FillState; onPaste?: () => void }
           state={s.state}
           index={i}
           title={TITLE[s.key](f.words)}
-          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : null}
+          // (With no number of its own, whose doing it was: a tick alone read as something you'd done.)
+          count={s.key === "cast" && f.cast.count ? String(f.cast.count) : s.key === "episodes" && s.state !== "next" && f.episodes.length ? `${litOf(f)}/${f.episodes.length}` : s.state === "done" ? "Found" : s.state === "working" ? "Looking" : null}
           progress={s.state === "working" && s.key === f.step ? p.step : null}
         >
           {s.key === "cast" && s.state !== "next" ? (
@@ -320,29 +247,12 @@ export function CallSheet({ f, onPaste }: { f: FillState; onPaste?: () => void }
           ) : null}
         </Slate>
       ))}
-      {browse && (
-        <section data-browse className="nd-slate-in flex gap-3 rounded-[4px] bg-card p-3.5 outline-1 -outline-offset-1 outline-border">
-          <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-[color-mix(in_srgb,var(--show)_28%,var(--card))]">
-            <Bell className="size-[18px]" aria-hidden />
-          </span>
-          <span className="min-w-0">
-            <b className="type-caption block text-[19px] leading-tight">
-              {first.state === "done" ? `${epName(f.words, 1, "long")} is in` : "What happened is in"}
-            </b>
-            <small className="mt-1 block text-detail leading-snug text-muted-foreground">
-              We&rsquo;ll grab the rest one at a time, {restWords(f.resultsLeft, f.words, f.episodes.length)}, and let you know when we&rsquo;re done. Have a look around meanwhile.
-            </small>
-          </span>
-        </section>
-      )}
       {f.status === "stuck" && f.message && <p className="text-detail font-semibold leading-snug text-live">{f.message}</p>}
       {pasteable && onPaste && (
-        <Btn tone={f.away ? "must" : "optional"} wide data-fill-paste onClick={onPaste}>
-          <Copy className="size-4" aria-hidden />
-          {f.away ? "Ask ChatGPT yourself, free" : "Or ask ChatGPT yourself, free"}
+        <Btn tone={f.away ? "must" : "optional"} wide {...pasteData} onClick={onPaste}>
+          {f.away ? "Look it up yourself with ChatGPT, free" : "Or look it up yourself with ChatGPT, free"}
         </Btn>
       )}
-      {pasteable && f.away && <small className="-mt-1.5 text-detail leading-snug text-muted-foreground">Free, any time: it opens ChatGPT with the question asked, and you paste its answer back here. Our bot carries on when it&rsquo;s back.</small>}
     </div>
   );
 }
@@ -415,7 +325,7 @@ export function GettingReadySheet({ seasonId }: { seasonId: string }) {
   const paste = useFillPaste(f);
   return (
     <>
-      <Sheet open={open && !!f} onOpenChange={(o) => !o && openGettingReady(null)} title="Getting it ready" subtitle={f?.label}>
+      <Sheet open={open && !!f} onOpenChange={(o) => !o && openGettingReady(null)} title="Looking it up" subtitle={f?.label}>
         {f && (
           <div data-getting-ready-sheet>
             <CallSheet f={f} onPaste={paste.open} />
@@ -454,13 +364,14 @@ export function RetryButton({ seasonId }: { seasonId: string }) {
   );
 }
 
-/** The show header's chip while it's getting ready: the tally light and the step ("Getting ready · The cast"). */
+/** The show header's chip while it's being looked up: the tally light and what's being got ("Looking up the cast"). */
 export function ReadyChip({ f }: { f: FillState }) {
-  const short = f.status === "stuck" ? "Stopped partway" : f.step === "episodes" && f.episodes.length ? `${f.words.episodes} ${litOf(f)}/${f.episodes.length}` : f.step ? TITLE[f.step](f.words) : "Almost there";
   return (
-    <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="-my-1.5 -mx-[9px] flex items-center gap-1.5 px-[9px] py-1.5">
+    <button type="button" data-ready-chip={f.status} onClick={() => openGettingReady(f.seasonId)} className="nd-press -mx-[9px] -my-1.5 flex min-h-11 items-center gap-1.5 px-[9px]">
       <i className={`size-2 rounded-full bg-live ${f.status === "going" ? "nd-tally" : ""}`} aria-hidden />
-      <span className="text-balance text-center leading-tight">Getting ready · {short}</span>
+      <span className="text-balance text-center leading-tight">
+        {f.status === "stuck" ? "Stopped partway" : f.step === "episodes" && f.episodes.length ? `Looking up ${f.words.episodes.toLowerCase()}, ${litOf(f)} of ${f.episodes.length} in` : f.step === "rules" ? "Looking up how it’s played" : f.step === "scores" ? "Working out what earns points" : f.step ? `Looking up the ${f.words.people.toLowerCase()}` : "Almost there"}
+      </span>
     </button>
   );
 }
@@ -477,103 +388,27 @@ export function ReadyLine({ f }: { f: FillState }) {
   );
 }
 
-/** The Contestants tab while the cast is coming: a wall of empty frames swept in turn, the line, and how it's going. */
+/** The cast's tab while the cast is coming: the call sheet itself, where the faces will be. */
 export function CastComing({ f }: { f: FillState }) {
-  const colour = useShowColour(f.seasonId, f.backdropUrl || f.artUrl);
-  const p = useFillProgress(f);
-  const paste = useFillPaste(f);
-  const people = f.words.people.toLowerCase();
-  if (f.status === "stuck") {
-    return (
-      <section data-cast-coming="stuck" className="px-6 py-10 text-center">
-        <b className="type-caption text-[22px]">Couldn&rsquo;t find the {people}</b>
-        <p className="mx-auto mt-2 max-w-[300px] text-sm leading-snug text-muted-foreground">{f.message ?? "It stopped partway."}</p>
-        <div className="mx-auto max-w-[300px]">
-          {!f.needsLook && <RetryButton seasonId={f.seasonId} />}
-          <button type="button" data-cast-coming-open onClick={() => openGettingReady(f.seasonId)} className="mt-3 py-1.5 text-detail font-semibold text-muted-foreground underline underline-offset-2">
-            See every step
-          </button>
-        </div>
-      </section>
-    );
-  }
-  const line = fillLine({ step: f.step, status: f.status, tiles: f.episodes.map((e) => e.state), full: litOf(f), away: f.away }, f.words) + (p.words ? ` · ${p.words.charAt(0).toLowerCase() + p.words.slice(1)}` : "");
-  return (
-    <section data-cast-coming={f.status} className="px-4 pt-6" style={{ "--show": colour } as CSSProperties}>
-      <div className="flex items-stretch [--tag-slant:6px]">
-        <span aria-hidden className="tag-cut w-3.5 flex-none bg-[var(--show)]" />
-        <div className="tag-tuck flex min-h-11 flex-1 items-center justify-between gap-2 bg-plate py-1.5 pl-3 pr-4 text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_9px)_100%,0_100%)]">
-          <b className="type-caption text-[19px] leading-none">Finding the {people}</b>
-          <i className="nd-tally size-2.5 rounded-full bg-live" aria-hidden />
-        </div>
-      </div>
-      <p className="mt-2 text-detail leading-snug text-muted-foreground" aria-live="polite">
-        {line}. They show up here the moment they&rsquo;re in; you can leave this page.
-      </p>
-      <div className="mt-4 grid grid-cols-4 gap-2" aria-hidden>
-        {Array.from({ length: 12 }, (_, i) => (
-          <span key={i} className="nd-sweep grid aspect-[3/4] place-items-center rounded-[4px] bg-card outline-1 -outline-offset-1 outline-border" style={{ "--d": `${(i % 4) * 120 + Math.floor(i / 4) * 200}ms` } as CSSProperties}>
-            <User className="size-7 text-muted-foreground/40" aria-hidden />
-          </span>
-        ))}
-      </div>
-      <div className="mt-4 flex flex-col items-start gap-1">
-        <button type="button" data-cast-coming-open onClick={() => openGettingReady(f.seasonId)} className="py-1.5 text-detail font-semibold underline underline-offset-2">
-          How it&rsquo;s going
-        </button>
-        {(f.step === "cast" || f.step === "rules" || f.step === "scores") &&
-          (f.away ? (
-            <Btn tone="must" wide data-cast-coming-paste className="mt-1" onClick={paste.open}>
-              <Copy className="size-4" aria-hidden />
-              Ask ChatGPT yourself, free
-            </Btn>
-          ) : (
-            <button type="button" data-cast-coming-paste onClick={paste.open} className="py-1.5 text-detail font-semibold text-muted-foreground underline underline-offset-2">
-              Or ask ChatGPT yourself, free
-            </button>
-          ))}
-      </div>
-      {paste.sheet}
-    </section>
-  );
+  return <Coming f={f} title={`Looking up the ${f.words.people.toLowerCase()}`} data={{ "data-cast-coming": f.status }} paste="data-cast-coming-paste" />;
 }
 
-/** The Episodes tab while they're being looked up: the filmstrip and the line, in place of Fill in what happened's card. */
+/** The Episodes tab while they're being looked up: the same. */
 export function EpisodesComing({ f }: { f: FillState }) {
-  const colour = useShowColour(f.seasonId, f.backdropUrl || f.artUrl);
+  const n = f.episodes.length;
+  return <Coming f={f} title={`Looking up ${n === 1 ? epName(f.words, 1, "long") : `${n} ${f.words.episodes.toLowerCase()}`}`} data={{ "data-episodes-coming": f.status }} paste="data-episodes-coming-paste" />;
+}
+
+function Coming({ f, title, data, paste: attr }: { f: FillState; title: string; data: Record<`data-${string}`, string>; paste: `data-${string}` }) {
   const paste = useFillPaste(f);
-  const lit = litOf(f);
-  const halves = f.episodes.filter((e) => e.state === "half").length;
-  const working = f.episodes.some((e) => e.state === "waiting" || e.state === "asking");
-  const ep = f.words.episode.toLowerCase();
   return (
-    <section className="mt-[18px] px-4" data-episodes-coming style={{ "--show": colour } as CSSProperties}>
-      <div className="flex flex-col gap-2.5 rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-border">
-        <b className="flex items-center gap-2 text-body leading-tight">
-          <i className="nd-tally size-2.5 flex-none rounded-full bg-live" aria-hidden />
-          Catching up on all {f.episodes.length} {f.words.episodes.toLowerCase()}
-        </b>
-        <small className="text-detail leading-snug text-muted-foreground" aria-live="polite">
-          {halves && !working
-            ? `What happened is in, each on its row once you've seen it. Now each ${ep}'s results, one at a time, for the ${f.words.people.toLowerCase()}' stats: ${lit} of ${f.episodes.length} so far, ${restWords(f.resultsLeft, f.words, f.episodes.length)}. We'll let you know when we're done.`
-            : `${lit} of ${f.episodes.length} in. What happened in each shows on its row once you've seen it, never before. We'll let you know when we're done.`}
-        </small>
-        <Filmstrip tiles={f.episodes} working={working && !resultsPhase(f)} now={f.now} />
-        {f.step === "episodes" &&
-          f.episodes.some((e) => e.state === "waiting") &&
-          (f.away ? (
-            <Btn tone="must" wide data-episodes-coming-paste onClick={paste.open}>
-              <Copy className="size-4" aria-hidden />
-              Ask ChatGPT yourself, free
-            </Btn>
-          ) : (
-            <button type="button" data-episodes-coming-paste onClick={paste.open} className="self-start py-1 text-detail font-semibold text-muted-foreground underline underline-offset-2">
-              Or ask ChatGPT yourself, free
-            </button>
-          ))}
-      </div>
+    <>
+      <ReadyCard title={title} seasonId={f.seasonId} art={f.backdropUrl || f.artUrl} note={null} data={data}>
+        <CallSheet f={f} onPaste={paste.open} pasteData={{ [attr]: "" }} />
+        {f.status === "stuck" && !f.needsLook && <RetryButton seasonId={f.seasonId} />}
+      </ReadyCard>
       {paste.sheet}
-    </section>
+    </>
   );
 }
 
@@ -596,7 +431,7 @@ export function NoSignal({ seasonId }: { seasonId: string }) {
       </span>
       <span data-ready-tag className="type-caption absolute left-[9px] top-[9px] flex items-center gap-1.5 bg-plate py-1 pl-[7px] pr-3 text-xs text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
         <i className="nd-tally size-2 rounded-full bg-live" aria-hidden />
-        Getting ready
+        Looking it up
       </span>
     </>
   );

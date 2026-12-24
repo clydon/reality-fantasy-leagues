@@ -191,23 +191,23 @@ function check(ok, what, detail = "") {
       await watchedRow.click();
       await sheet.locator("[data-where-ask]").waitFor({ timeout: 15_000 });
       await sheet.locator('[data-ledger-row="3"]').waitFor({ timeout: 15_000 });
-      const row3 = (await sheet.locator('[data-ledger-row="3"]').innerText()).replace(/\n+/g, " | ");
-      check(/ZT Title 3/.test(row3) && /\w{3}, \w{3} \d+/.test(row3), "the ledger names each episode he's seen and when it aired", row3);
+      const [row3, row2] = await Promise.all([3, 2].map(async (n) => (await sheet.locator(`[data-ledger-row="${n}"]`).innerText()).replace(/\n+/g, " | ")));
+      check(/ZT Title 2/.test(row2) && /\w{3}, \w{3} \d+/.test(row2), "the ledger names each episode he's seen and when it aired", row2);
+      check(/You/.test(row3) && /All caught up/.test(row3), "and his own row says how far he's got", row3);
       check((await sheet.locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch: what happens as a new one airs is the show page's");
-      const airsLine = await sheet.locator("[data-where-airs]").innerText().catch(() => "none");
-      // Opened from the show's settings page, it doesn't point back there (the check's fix).
-      check((await sheet.locator('[data-where-airs="ask"]').count()) === 1 && /Tonight asks if you've seen it/.test(airsLine) && !/on the show's/.test(airsLine), "a line says what happens as a new one airs (he's on Ask), without pointing back to the page it opened from", airsLine);
-      check((await sheet.locator("[data-where-up-to-date]").count()) === 0, "up to date: no I've watched them all to offer");
+      check((await sheet.locator("[data-where-up-to-date], [data-where-save]").count()) === 0, "up to date: nothing to offer, nothing to save");
       await sheet.locator('[data-ledger-row="2"]').click();
-      // The ledger's one shortcut sits above it: the list scrolls in its own frame under it.
-      const allBox = await sheet.locator("[data-where-up-to-date]").boundingBox();
-      const ledgerBox = await sheet.locator("[data-ledger]").boundingBox();
-      check(!!allBox && !!ledgerBox && allBox.y + allBox.height <= ledgerBox.y + 1, "stepping back to Ep 2: I've watched them all, above the ledger", JSON.stringify({ allBox, ledgerBox }));
+      // What it does is said before it's saved, and nothing's moved yet (docs/design-round/looks-show.md, 4).
+      const change = await sheet.locator("[data-where-change]").innerText();
+      check(/^Hides Episode 3 again\.$/.test(change) && (await follow(fx.users.alex, tsid)).seen_through === 3, "stepping back to Ep 2: it says what that hides, and nothing's saved", change);
+      await sheet.locator("[data-where-back]").click();
+      check((await sheet.locator("[data-ledger-here]").getAttribute("data-ledger-here")) === "3" && (await sheet.locator("[data-where-save]").count()) === 0, "Cancel: back on 3, nothing to save");
+      await sheet.locator('[data-ledger-row="2"]').click();
       await shot("where-behind");
       await fits("the where sheet");
       await sheet.locator("[data-where-save]").click();
       const saved = await toasted(/Through Ep 2 on/);
-      check(/Through Ep 2 on ZT Traitors/.test(saved) && /Undo/.test(saved), "Save: \"Through Ep 2 on\" the show, with Undo", saved);
+      check(/Through Ep 2 on ZT Traitors/.test(saved) && /Undo/.test(saved), "I'm on Episode 2: \"Through Ep 2 on\" the show, with Undo", saved);
       check(await until(async () => (await follow(fx.users.alex, tsid)).seen_through === 2), "saved on Ep 2");
       await page.waitForTimeout(800); // its Undo takes no tap in its first half second
       await page.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
@@ -237,12 +237,6 @@ function check(ok, what, detail = "") {
       check(/marked watched as each one airs/.test(await toasted(/marked watched/)), "and the toast says so");
       await reads("new-episode", "Marked");
       check((await valueOf("new-episode")) === "Marked watched", "the row says so", await valueOf("new-episode"));
-      // Where you are says so too, with nothing about it to set there.
-      await watchedRow.click();
-      await sheet.locator('[data-where-airs="auto"]').waitFor({ timeout: 15_000 }).catch(() => {});
-      check(/counts as watched as it airs/.test(await sheet.locator("[data-where-airs]").innerText().catch(() => "")) && (await sheet.locator('[data-setting="where-live"]').count()) === 0, "Where you are says each new one counts as watched as it airs");
-      await page.keyboard.press("Escape");
-      await sheet.waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
       await openSettings();
       await fold.click();
       await page.locator(`${O} [data-choice="keep-off"]`).click();
@@ -252,12 +246,17 @@ function check(ok, what, detail = "") {
       // I've watched them all only moves the mark now (it used to turn Live on too).
       await watchedRow.click();
       await sheet.locator('[data-ledger-row="2"]').waitFor({ timeout: 15_000 });
-      // The show's read comes back after the save: the sheet may open on the last value a moment first.
-      await sheet.locator('[data-where-airs="off"]').waitFor({ timeout: 10_000 }).catch(() => {});
-      check(/nothing changes here until you move it/.test(await sheet.locator('[data-where-airs="off"]').innerText().catch(() => "")), "Where you are: nothing changes as a new one airs until he moves it");
       await sheet.locator('[data-ledger-row="2"]').click();
+      await sheet.locator("[data-where-save]").click();
+      await toasted(/Through Ep 2 on/);
+      await sheet.waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
+      await openSettings();
+      await reads("watched", "Episode 2");
+      await watchedRow.click();
+      await sheet.locator("[data-where-up-to-date]").waitFor({ timeout: 15_000 });
+      check(/I.ve seen Episode 3/.test(await sheet.locator("[data-where-up-to-date]").innerText()), "behind by one: one tap says so", await sheet.locator("[data-where-up-to-date]").innerText());
       await sheet.locator("[data-where-up-to-date]").click();
-      check((await sheet.locator("[data-ledger-here]").getAttribute("data-ledger-here")) === "3" && (await sheet.locator("[data-where-up-to-date]").count()) === 0, "I've watched them all: the latest, and it goes");
+      check((await sheet.locator("[data-ledger-here]").getAttribute("data-ledger-here")) === "3" && (await sheet.locator("[data-where-up-to-date]").count()) === 0, "it goes to the latest, and what it shows is said");
       await sheet.locator("[data-where-save]").click();
       await toasted(/Through Ep 3 on/);
       await sheet.waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
