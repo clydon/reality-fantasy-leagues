@@ -1,6 +1,7 @@
 import { foldFor, revealedBy, type AirTime } from "@/lib/game/chat-fold";
 import { gameReach, gameReached, heardBy, heldBy, mayRead, nextHeard, type HeldBy, type SaidIn, type SaidLine, type SaidReader } from "@/lib/game/said";
 import type { Gif, ReactionKind } from "@/lib/game/watch-along";
+import { isReadyQuestion } from "@/lib/hub/questions";
 import { agedOut } from "@/lib/sports/hold";
 import { seenAt } from "@/lib/sports/moment-read";
 import { behindAt, ownMoment } from "@/lib/sports/moment-table";
@@ -321,11 +322,13 @@ async function judged(room: Room, id: string): Promise<JudgedRow | null> {
   return rows[0] && mayRead(lineOf(rows[0], room.couchId), room.reader) ? rows[0] : null;
 }
 
-/** A line of this conversation for an emoji, an edit or a delete: 404 for one that isn't there, and for one they may not read. */
-export async function lineToChange(room: Room, id: string): Promise<{ user_id: string | null; type: string }> {
+/** A line of this conversation for an emoji, an edit or a delete: 404 for one that isn't there, and for one they may not read. `asked`: one of
+ *  Home's ready questions, about its episode as it stands and in no other words. */
+export async function lineToChange(room: Room, id: string): Promise<{ user_id: string | null; type: string; asked: boolean }> {
   const row = isUuid(id) ? await judged(room, id) : null;
   if (!row) throw new HttpError(404, "Message not found");
-  return { user_id: row.user_id, type: row.type };
+  const { rows } = row.said_in === "episode" && mayRead(lineOf(row, room.couchId), room.reader) ? await pool.query<{ text: string }>("SELECT text FROM chat_messages WHERE id = $1", [id]) : { rows: [] };
+  return { user_id: row.user_id, type: row.type, asked: !!rows[0] && isReadyQuestion(rows[0].text) };
 }
 
 /** The newest `need` lines they may read, from `from` on or before `before`, oldest first; and whether there are more behind them. */
@@ -622,15 +625,22 @@ export async function episodeLines(me: string, o: { seasonId: string; episode: n
 
 // ---------- counted, for somebody ----------
 
+/** Past any episode: a mark of everything as it comes, as a number the database keeps. */
+const EVERY = 1_000_000;
+/** LINES_COUNTED's `at`, from marks by season. */
+export const marksAt = (marks: ReadonlyMap<string, number>): [string[], number[]] => [[...marks.keys()], [...marks.values()].map((m) => Math.min(m, EVERY))];
+
 /**
  * SQL: a couch's lines as they may be counted for somebody (By the numbers, Couch points): who said each, where and when, and never one on an episode
  * they've still to see, or on a sport's game that may be keeping its score from them. A count that moved with those would say more has come. On a
- * show they don't watch, all of them; one that knows no episode at all, only its writer's. `me` and `couch`: parameters.
+ * show they don't watch, all of them; one that knows no episode at all, only its writer's. `me` and `couch`: parameters. `at`: how far they are on
+ * seasons somebody's worked that out for already (seenThrough's answer, marksAt), two parameters: a game at their own pace can be behind the show.
  */
-export const LINES_COUNTED = (me: string, couch: string) => `(
+export const LINES_COUNTED = (me: string, couch: string, at: [string, string]) => `(
   SELECT c.user_id, c.season_id, c.episode, c.said_in, c.created_at FROM chat_messages c
     LEFT JOIN (
-      SELECT s_.id, CASE WHEN ${resultsNow(me, "s_.id")} THEN 1000000 ELSE COALESCE(f_.seen_through, 0) END AS mark
+      SELECT s_.id, LEAST(CASE WHEN ${resultsNow(me, "s_.id")} THEN ${EVERY} ELSE COALESCE(f_.seen_through, 0) END,
+                          (SELECT k_.mark FROM unnest(${at[0]}::uuid[], ${at[1]}::int[]) AS k_(season, mark) WHERE k_.season = s_.id)) AS mark
         FROM (SELECT DISTINCT season_id AS id FROM chat_messages WHERE couch_id = ${couch} AND season_id IS NOT NULL) s_
         LEFT JOIN show_follows f_ ON f_.user_id = ${me} AND f_.season_id = s_.id
        WHERE f_.user_id IS NOT NULL OR EXISTS (SELECT 1 FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN} WHERE m.user_id = ${me} AND ss.id = s_.id)
@@ -638,6 +648,8 @@ export const LINES_COUNTED = (me: string, couch: string) => `(
    WHERE c.type = 'message' AND (c.couch_id = ${couch} OR (c.couch_id IS NULL AND c.league_id IN (SELECT l_.id FROM leagues l_ WHERE l_.couch_id = ${couch})))
      AND (c.user_id = ${me} OR ((c.sports_league IS NOT NULL OR c.episode IS NOT NULL) AND COALESCE(c.episode <= mine.mark, true)
        AND (c.sports_event IS NULL OR c.sports_event_at < now() - interval '8 days'
+         OR (EXISTS (SELECT 1 FROM sports_shown w_ WHERE w_.user_id = ${me} AND w_.event_id = c.sports_event)
+             AND NOT EXISTS (SELECT 1 FROM sports_recordings r_ WHERE r_.user_id = ${me} AND r_.game_id = c.sports_event))
          OR NOT ${scoresWait(me, "c.sports_league", "c.sports_event")}))))`;
 
 // ---------- a call ----------

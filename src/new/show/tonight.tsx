@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, EyeOff, MessageCircle, Plus, Tv, Users } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import { airTime, calm, dayDiff, justAired, ticks } from "../clock";
 import { openEpisodeAsk } from "./episode-ask";
 import { NoRecap } from "./episodes";
@@ -503,7 +504,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
   if (!n || !show.header) return null;
   const e = show.episodes?.episodes.find((x) => x.number === n);
   const ep = show.words.ep;
-  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
+  const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show), name: show.words.names?.[n]?.short };
   const outs = (e?.out ?? []).map((c) => c.name);
   return (
     // Inside You last watched (chapters.tsx), whose heading names the episode.

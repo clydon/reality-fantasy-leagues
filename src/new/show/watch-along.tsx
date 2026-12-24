@@ -1,5 +1,6 @@
 "use client";
 
+import { gifGoes } from "@/lib/game/told-night";
 import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronRight, Lock, Pause, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
@@ -98,6 +99,7 @@ import { useShowColour } from "../tune-in";
 import { colourField } from "../sports/team-field";
 import { Backdrop } from "./game-page-parts";
 import { Face } from "./parts";
+import { WhoItReaches } from "./record/talk";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -1976,6 +1978,8 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
       {/* The bar (W1): Score it at the thumb (the screen's one yellow), the chat's input with its GIF chip that turns into send as
           you type, and the game button. A show with nothing to score has the chat's filter at its left, as on sports. The start and
           the end are panels of their own. */}
+      {/* One you're past, said to friends who may not be: the same warning its page gives. (That nobody hears you is said on the talk's edge.) */}
+      {phase === "on" && !toYourself && !scopeLine && show.seenThrough != null && show.seenThrough > n && <WhoItReaches show={show} n={n} mark={show.seenThrough} className="relative z-20 flex-none border-t border-border bg-background px-4 pt-2" />}
       {phase === "on" && (
       <form
         data-toast-floor
@@ -1984,7 +1988,7 @@ export function WatchAlong({ show, episode: n, planId: planAsked, make: makeAske
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
+        className="relative z-20 flex flex-none items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2 [[data-behind]+&]:border-t-0"
       >
         {sc || preAir ? (
           <ScorePill
@@ -2640,7 +2644,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         await watching.follow(header.seasonId, { seenThrough: n });
         await afterWatching();
       }
-      openGif({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, just: !seen });
+      openGif({ seasonId: header.seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show), just: !seen });
     } catch (e) {
       toast.quiet((e as Error).message);
     } finally {
@@ -2722,8 +2726,8 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
                 : toReveal
                   ? "Results are in. Reveal your scores, then react with a GIF."
                   : seen
-                    ? show.solo
-                      ? "Any GIF you like, just for you."
+                    ? show.solo || !show.following || show.watchingPrivately
+                      ? `Any GIF you like: ${gifGoes(show)}.`
                       : "Any GIF you like, then see the couch's."
                     : `Any GIF you like. It marks Episode ${n} watched.`}
           </p>
