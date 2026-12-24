@@ -1,7 +1,7 @@
 "use client";
 
 // Where you are on a season among everybody else (docs/design-round/looks-show.md, 4): the ladder, and under it what moving does before it's saved.
-// Both of a show's sheets are this: Where you are (sheets.tsx) and Where everyone is (couch/where-sheet.tsx). Moving on shows you things and moving
+// Both of a show's sheets are this: Where you are (sheets.tsx) and Who's seen what (couch/where-sheet.tsx). Moving on shows you things and moving
 // back hides them again, so the foot says which, and the one button says where you'll be. On a season you play, moving on is its reveal, and there's
 // no going back.
 import { useState } from "react";

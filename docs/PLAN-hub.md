@@ -24,7 +24,7 @@ It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/
 
 | | What ships | What it needs from the server |
 |---|---|---|
-| **1. The page** | The row, the picture and the name (in front of it), what each show says, the one thing to do, where everyone is, its sheet, Where everyone is under the fold, More, the switch. Shows only; the scores strip stays under the row for now. Someone on no couch, and the tour's steps | The home read, plus when each mark last moved, and when mine started and finished. **`show_follows.seen_at`, a new column:** `updated_at` also moves when someone follows or hides. Backfilled from `updated_at` |
+| **1. The page** | The row, the picture and the name (in front of it), what each show says, the one thing to do, where everyone is, its sheet, Who's seen what under the fold, More, the switch. Shows only; the scores strip stays under the row for now. Someone on no couch, and the tour's steps | The home read, plus when each mark last moved, and when mine started and finished. **`show_follows.seen_at`, a new column:** `updated_at` also moves when someone follows or hides. Backfilled from `updated_at` |
 | **2. The living line** | Who just watched and Ask, the last word or GIF, who's in it now, My place in the game. The feed's page goes; On the couch takes its place | From the 40 rows the feed reads: the last one a show, up to my mark, and who has something waiting where. One query beside it for each show's GIFs. Ask posts to the show's chat with the episode on it, as the chat does |
 | **3. I've seen it, from Home** | The bar's second part, my face stepping, Undo | The follows route as it is. **To settle first:** what a mark moved from Home does to a game I play there (its results are waiting: the reveal should be what follows, not a jump past it). A show I play on sends me to the reveal; one I only watch steps on the spot |
 | **4. My team, and the league** | The team's channel before, during and after, held by default; the league's line, taller while games are on. The scores strip and league cards go | Today's strip's reads, asked only by someone who follows a sport; the live game's own light poll while it's the channel on screen |
@@ -140,7 +140,7 @@ Decided while building:
 
 - **On a show I only watch** the bar's second part steps my mark at once (`data.ts useStepMark`): my face steps along, the words over the bar
   settle, Undo for five seconds; one that doesn't save goes back and says so. A second tap within 0.6 s does nothing: the next episode's own
-  I've seen it comes up in the same place. Also on my own row in Where everyone is.
+  I've seen it comes up in the same place. Also on my own row in Who's seen what.
 - **On a show I play** it goes to its reveal, whether the results are in or not. The reveal asks ("Watched all of Episode 8?") and moves
   nothing till then; with no results yet, the Yes opens Get Episode 8's results and the reveal follows. Any seat counts, an archived game's
   too, since the follows route refuses those.
@@ -368,7 +368,7 @@ More's pages is where somebody would look for it: [design-round/home-below.md](d
   Someone who keeps where they are to themselves, or watches that show privately, can neither leave one nor be left one, and the refusal doesn't say which; one they left before opens still, and says nothing till then.
 - **It comes with the couch's own read** (one query more, beside the feed's; nothing with none). Leaving one makes no chat line, no notice, no push. `api/couches/[couchId]/notes` leaves one, takes back one not read, and says one's been shown.
 - **On the page:** a sealed envelope on their face on the line, "Riley left you a note, It opens at Episode 9"; I've seen it, and it opens there. One I've reached is on whichever channel Home opens on until it's been read, then a day and a half on its
-  own. Where everyone is has Leave a note for whoever's behind me (Ask for whoever's level), and the notes between us on that show, mine to take back till it's read. A finished show a friend starts has it as its bar.
+  own. Who's seen what has Leave a note for whoever's behind me (Ask for whoever's level), and the notes between us on that show, mine to take back till it's read. A finished show a friend starts has it as its bar.
 - **Checks:** the unit test (first), `check-episode-notes.js` (both people, a third, an admin as one of them, hidden, private and off the couch, over every read that returns the couch's words, and what's refused), `check-hub-channels.js --only=notes`.
 
 ## The swipe, and what a first look asked for (2026-12-23, branch `hub-finish`)
@@ -396,7 +396,7 @@ The user, on their phone with it on: "The hub should have some swiping between s
   ("Mon 8 PM"). **Finished:** none are, and it's over: its listing says so, or its last one's out with nothing to come (`watchOf` `over`). Gone: "Ep 8 out", "Ep 5 next", "Casey's done", "4 down, 3 to go", "to catch up on".
 - **The shelf:** one finished season is that show: its poster, Finished, and a tap opens it. Two or more are a fanned pile, "3 finished shows", and a tap has them all. Somebody who had seen nothing was shown all of it
   and told each apart.
-- **An edition** ("Australia") is in the name on the page, in Your games, in Where everyone is and across the top of its poster.
+- **An edition** ("Australia") is in the name on the page, in Your games, in Who's seen what and across the top of its poster.
 - **The cut-outs never run the model on production.** One picture peaks at 6.7 GB (measured), a minute and a half, whatever its size. So `show-cuts.js` keeps only what's made on this machine already; `--make`, on a copy,
   makes them one picture a process, held to 7.5 GB in all and 2 of real memory, and doesn't start without twice both free.
 - **Checks:** `tests/hub-turn.test.js`; `check-hub-channels.js --only=swipe`, real touches.
@@ -421,15 +421,19 @@ the bar." **Slide to look, tap to go.** (Until then a thumb along it went throug
 
 ## Go to show (2026-12-24, branch `go-to-show`)
 
-How to get into a show from Home wasn't clear: a line of words with a small arrow, and a picture nobody would know to tap. Three ways were drawn on the built page; the user picked one button under the name.
+How to get into a show from Home wasn't clear: a line of words with a small arrow, and a picture that doesn't say it can be tapped. Three ways were drawn on the built page; the user picked one button under the name.
 
-- **What it is** (`enter.tsx` `GoTo`, `stage.tsx` `Door`): "Go to show", 14 px under the name on every channel, in the pale fill of the top's Games. A team's says "Go to Patriots" and opens the team's schedule, which is the page a team
+- **What it is** (`enter.tsx` `GoTo`, `stage.tsx` `Door`): "Go to show", 14 px under the name on every channel, 38 tall and 46 to a thumb, in the fill of the top's Games as that comes out over the top's shade (white alone, as it was drawn, left the
+  words 1.7 to 1 on The Amazing Race's pale sky: this is 4.6 there, and more everywhere else). A team's says "Go to Patriots" and opens the team's schedule, which is the page a team
   has; a league's "Go to NFL". The picture opens what it did (a team's, its game), and so does the lit poster's second tap. The line that says how it stands ("5 episodes to watch") is words now: no arrow, no link. The button is the
   one way in that's in the tab order, and a screen reader hears which show.
 - **It goes with the name** as the page turns, a part of its own that moves as the name does, over whoever stands in front of it. The name is there a second time, unseen, above it: so the button is under it at any size, from the
   first paint, with nothing measured.
 - **Nothing's ever over it** (`shares.ts`, `tests/hub-shares.test.js`: every phone from 320 by 553 to 430 by 931, a run of names). What a name may take is worked out from the phone's height and how much its channel says under it; the words, the
-  bar, the fifth line and the row stay where they were. ROOM
-- **A sport's picture gives the button its room:** ROOM2
+  bar, the fifth line and the row stay where they were.
+  On a phone 785 px tall or more, its browser's bars showing, every name is the size it was. On a shorter one the name starts 70 px down, not 88, the button is 10 under it, and the name takes what's left: on an iPhone in Safari (390 by 664)
+  Survivor is 86 px where it was 92, and The Traitors 60 (89 where nothing's under what it says). Two lines are one where that's larger, and the small "The" comes down beside a name it would cost a fifth of its size.
+- **The pictures give the button its room.** A crowd starts under it, so it's on nobody's face (on a short phone the two at the left are behind it). A team's two marks stand between it and the number, 226 px at the most where they were 238; where
+  that leaves them no size (a short phone, or a name on two lines under a notch) they're small, on the button's own line. A league's games start under it: three of 59 px where they were 84, two of 44 on a short phone.
 - **Text at twice its size** is the one case the stage is taller than the first view for: the words take what they need, and the row is under them.
 - **Checks:** `check-hub-channels.js --only=door` (nine phones, the text at twice its size among them), `check-hub-sport.js --only=doors`.

@@ -706,7 +706,7 @@ function ShowNumbers({ x }: { x: Numbers }) {
  * season-stats.ts). A show with no cast data gets the same frame, its last episode as large type.
  */
 function PreviouslyOn({ shows, couch }: { shows: HomeShow[]; couch: Couch | null }) {
-  // Come to from a show (Where everyone is on it): that one.
+  // Come to from a show (Who's seen what on it): that one.
   const [pick, setPick] = useState<string | null>(useSearchParams().get("show"));
   const s = shows.find((x) => x.seasonId === pick) ?? shows[0];
   if (!s) return <Empty icon={Tv} title="Nothing to recap yet" line="Add a show and say where you are; its story so far shows up here." />;

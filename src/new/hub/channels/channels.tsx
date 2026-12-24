@@ -508,7 +508,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
+      aria-label={`Who’s seen what of ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}

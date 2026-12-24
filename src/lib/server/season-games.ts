@@ -313,7 +313,7 @@ export async function gamesHere(
   const listed = await listHere(user, seasonId, couchId, only);
   // E2: a game over as far as you've seen, left out before it's read in full (its state says so: overByMark). B3: only a game with an
   // end of its own (a span: a night's game, Episodes 4 to 6), never a season-long game or a stage: those are few, and Tonight's own-pace
-  // plate (See how you finished), a game's stages and Run it back on the next season read them once they're over.
+  // plate (See how you finished), a game's stages and Play it again on the next season read them once they're over.
   const stages = new Set(listed.list.filter((g) => g.stageOf).map((g) => g.leagueId));
   const skip = (state: LeagueState, mark: number | null, id: string) => o.over === "skip" && !stages.has(id) && StateLogic.endEpisode(state) !== null && overByMark(state, mark) === true;
   const unread: string[] = [];

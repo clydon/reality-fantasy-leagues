@@ -29,7 +29,7 @@ const game = (over) => ({
   artUrl: null, year: over.year ?? 2026, through: over.through ?? 5, ended: !!over.ended, rows: over.rows, before: over.before ?? null,
 });
 
-test("games over a span (step 6 of PLAN-sports-data): each plaque names its span, and winning the next span of the season runs it back", () => {
+test("games over a span (step 6 of PLAN-sports-data): each plaque names its span, and winning the next span of the season is winning it again", () => {
   const span = (from, to) => ({ from, to, name: from === to ? `Game ${from}` : `Games ${from}–${to}` });
   const games = [
     game({ leagueId: "a", seasonId: "ws", label: "World Series 2026", gameName: "Weekly Lineup", gameType: "active-roster", ended: true, span: span(1, 3), rows: rows(["bo", "ann"]) }),
@@ -150,7 +150,7 @@ test("head to head in a sentence: \"the most\" is one or two people's, and a cou
   assert.deepEqual(said([r("Sam", 1, 0), r("Riley", 1, 0)], true)[0], "You’re ahead of everybody");
 });
 
-test("the trophy shelf waits for a season to end, then titles, plaques, ran it back and the records", () => {
+test("the trophy shelf waits for a season to end, then titles, plaques, who won it again and the records", () => {
   const running = game({ leagueId: "r", seasonId: "s51", label: "Survivor 51", rows: rows(["ann", "bo", "cy"]) });
   assert.equal(trophiesOf([running], people, "ann"), null);
   const games = [

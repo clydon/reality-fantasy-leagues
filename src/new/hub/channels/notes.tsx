@@ -106,7 +106,7 @@ export const ReadSheet = memo(function ReadSheet({ x, now, onClose }: { x: Note 
   );
 });
 
-/** The notes between us on one show, in Where everyone is: what I've been left and reached, and mine, one not read yet mine to take back. */
+/** The notes between us on one show, in Who's seen what: what I've been left and reached, and mine, one not read yet mine to take back. */
 export function Between({ h, w, couchId, read }: { h: Hub; w: Watch; couchId: string | null; read: (x: Note) => void }) {
   const notes = useEpisodeNotes(couchId);
   const all = h.notes.filter((x) => x.w.id === w.id);

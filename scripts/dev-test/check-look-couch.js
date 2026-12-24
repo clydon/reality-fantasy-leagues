@@ -201,6 +201,15 @@ const until = async (fn, ms = 9000) => {
     await a.locator('[data-settings-choice="lock-auto"]').click();
     check(await until(async () => (await lock.getAttribute("data-lock-state")) === "auto"), "and opened again");
     await fits(a, "Manage this game", "[data-game-settings]");
+    // What this game's points are is its own Scoring page (docs/design-round/scoring-spec.md); what every game here plays by is another row, by its own name.
+    check(/This season.s rules/.test(await rule("rulebook").innerText()), "the rules every game here shares go by their own name", await rule("rulebook").innerText());
+    await rule("scoring").locator("a").click();
+    await a.locator(`[data-scoring="${L.W1}"]`).waitFor();
+    await a.waitForTimeout(700);
+    check((await a.locator("[data-scoring] [data-moment]").count()) > 3 && (await a.locator("[data-pick-set]").count()) === 1, "Scoring, from Manage this game, is that game's own, and it's changed there");
+    await shot(a, "manage-scoring");
+    await a.goBack();
+    check(await until(async () => (await a.locator("[data-scoring]").count()) === 0 && (await a.locator("[data-game-settings]").first().isVisible())), "and Back is Manage this game again");
     await go(a, `/show/${S}/backstage/results`, "[data-quick]");
     const results = await said(a, "[data-results-page]");
     check(/^Episode 5.s results are in/i.test(results) && !/Carter/.test(results), "Results: in, and nobody named", results);

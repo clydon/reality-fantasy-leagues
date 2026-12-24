@@ -567,7 +567,7 @@ export function trophiesOf(games: GameStanding[], people: Person[], me: string):
     const prev = plaques.find((p) => before(p, winner.userId));
     // "Survivor 49 and 50"; two spans of one season, "Survivor 51 · Episodes 6–7 and Episodes 8–9".
     const line = !prev ? back.label : prev.seasonId === back.seasonId ? `${back.label} · ${prev.span} and ${back.span}` : `${prev.label} and ${back.label.replace(/^.*?(\d+)$/, "$1")}`;
-    records.push({ key: "ranItBack", title: "Ran it back", line, game: back.name || back.gameName, who: member.get(winner.userId!)! });
+    records.push({ key: "ranItBack", title: "Won it again", line, game: back.name || back.gameName, who: member.get(winner.userId!)! });
   }
   let streak: { who: string; n: number; label: string } | null = null;
   for (const g of games.filter(counts)) for (const r of g.rows) if (r.userId && member.has(r.userId) && (r.best ?? 0) > (streak?.n ?? 1)) streak = { who: r.userId, n: r.best!, label: g.label };

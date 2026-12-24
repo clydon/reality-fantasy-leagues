@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeftRight, CalendarRange, ClipboardList, History, Lock, PencilLine, Sparkles, Star, Timer, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BookOpen, CalendarRange, ClipboardList, History, Lock, PencilLine, Sparkles, Star, Timer, UserPlus, Users, type LucideIcon } from "lucide-react";
 import { lockTime } from "../clock";
 import { backstage, gameAdmin, gamesApi, useBackstage, useChanges, useGameSettings, useHome, useLeaguesNow, useMembers, useWaiversAdmin, type GameSettings, type WaiverAdminGame } from "../data";
 import { DidntLoad } from "../couch/people-table";
@@ -323,6 +323,8 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
               <SheetQuestions seasonId={seasonId} couchId={couchId} g={g} q={g.questions} />
             </SettingLine>
           )}
+          {/* What everything's worth in this one, and changing it: its own Scoring page, the one place its points are changed. */}
+          {g.scoring && <SettingLine id="scoring" icon={Star} label="Scoring" href={paths.scoring(seasonId, g.leagueId)} />}
           {oneGame ? (
             <SettingLine id="length" icon={CalendarRange} label="How long" value="One game" fixed={sp.over ? "It’s over" : "It ends at the final"} />
           ) : (
@@ -380,7 +382,8 @@ function GameSettingsBody({ seasonId, couchId, show, g, write, line, siblings }:
           {siblings.length > 1 ? (sport ? `For all ${siblings.length} of the couch’s ${leagueName ?? "league"} games` : `For all ${siblings.length} games on ${(show.header?.show.name ?? "this show").replace(/^The /, "")} here`) : "The rules"}
         </RowsHead>
         <Rows data="shared">
-          <SettingLine id="rulebook" icon={Star} label="Scoring" href={paths.backstage(seasonId, "rules")} />
+          {/* A show's: what counts, for every game here (each one's own points are its Scoring page's). A sport's: what each stat is worth. */}
+          <SettingLine id="rulebook" icon={sport ? Star : BookOpen} label={sport ? "Scoring" : "This season’s rules"} href={paths.backstage(seasonId, "rules")} />
           <Freeze seasonId={seasonId} couchId={couchId} g={g} games={siblings} />
           <SettingLine id="changes" icon={History} label="Recent changes" value={changes ? [changes.who?.userId === me ? "You" : (changes.who?.name ?? null), dayWord(Date.parse(changes.at)).replace(/^(Today|Yesterday)$/, (d) => (changes.who ? d.toLowerCase() : d))].filter(Boolean).join(", ") : "None yet"} href={paths.backstage(seasonId, "history")} />
         </Rows>

@@ -9,7 +9,7 @@ import type { SportChannel } from "@/lib/hub/sports";
 import { colourField } from "../../sports/team-field";
 import { GoTo } from "./enter";
 import { Fit, measureAhead, phoneSize, sized } from "./parts";
-import { DOOR, named, nameLines, nameOf, shares, shortOf, sportNameOf, tallOf, type Named } from "./shares";
+import { DOOR, named, nameLines, nameOf, shares, shortOf, sportNameOf, stopsShort, tallOf, type Named } from "./shares";
 import { Bands, Fields, SportLight } from "./team-picture";
 
 /** The picture's height, under the phone's own bar. */
@@ -117,20 +117,23 @@ type Pictured = Pick<Watch, "id" | "name" | "full" | "old" | "art" | "poster" | 
 
 export const Picture = memo(function Picture({ w, most, on }: { w: Pictured; /** How tall its name may stand. */ most?: number; on: boolean }) {
   const phone = phoneSize();
-  const { name: starts, gap, most: usual } = shares("show", phone);
-  const [short, set] = [shortOf(phone), nameOf(w, most ?? usual, phone)];
+  const { name: starts, gap, clear, most: usual } = shares("show", phone);
+  const [short, room] = [shortOf(phone), most ?? usual];
+  const set = nameOf(w, room, phone);
   const wide = !w.old && !!w.art;
   // A crowd: set smaller, for more of them, their heads just under the name, and clear of what's said below.
   const crowd = wide && !!w.cut && !w.cut.near;
   const zoom = (short ? 0.92 : 1.2) * (crowd ? 1 / 1.2 : 1);
   const top = starts + (set.the ? 24 : 0);
   const tall = tallOf({ ...set, the: null }, phone);
+  /** Down to the button's foot, and to the words. */
+  const [door, words] = [top + tall + gap + DOOR, starts + room + gap + DOOR + clear];
   const cut = useCut(wide ? w.cut : null);
   // One person, a name on one line, most of it still in sight: their head comes up over the lower part of its letters. Anyone else's faces start
   // under it. The place is the same before their pictures are here: nothing moves when they come.
-  const front = wide && !behindIt(w.cut, w.name);
-  // (A crowd's start under the button too, where there's the height: it's on nobody's face.)
-  const y = (front ? top + HEAD * tall : crowd ? top + tall + (short ? 4 : gap + DOOR + 4) : Math.min(170 + (w.cut?.top ?? FACES) * H * zoom, top + tall - 8)) - (w.cut?.top ?? FACES) * H * zoom;
+  const front = wide && !behindIt(w.cut, w.name) && !stopsShort(set, phone);
+  // (A crowd's start under the button too, so it's on nobody's face, where that leaves them clear of the words.)
+  const y = (front ? top + HEAD * tall : crowd ? Math.max(top + tall + 4, Math.min(door + 4, words - 90)) : Math.min(170 + (w.cut?.top ?? FACES) * H * zoom, top + tall - 8)) - (w.cut?.top ?? FACES) * H * zoom;
   const name = <Name {...set} />;
   // (Above a crowd its own picture goes on, turned over: it starts lower than anyone's, and a fade there was an empty band.)
   const edge = y > 0 && !crowd ? { maskImage: `linear-gradient(180deg, transparent ${y}px, #000 ${y + 64}px)` } : undefined;
@@ -157,9 +160,9 @@ export const Picture = memo(function Picture({ w, most, on }: { w: Pictured; /**
         </span>
       ) : w.poster ? (
         <>
-          {/* A season long over (the show's banner is this year's), or a show with no banner: its poster is its picture. */}
+          {/* A season long over (the show's banner is this year's), or a show with no banner: its poster is its picture, its faces (a little way down it) under the button. */}
           {/* eslint-disable-next-line @next/next/no-img-element -- the season's own poster, any host */}
-          <img src={w.poster} alt="" draggable={false} decoding="async" data-art={w.id} className="absolute inset-x-0 top-[94px] h-[540px] w-full object-cover object-[50%_10%] [mask-image:linear-gradient(180deg,transparent,#000_70px,#000_38%,transparent_60%)]" />
+          <img src={w.poster} alt="" draggable={false} decoding="async" data-art={w.id} className="absolute inset-x-0 h-[540px] w-full object-cover object-[50%_10%] [mask-image:linear-gradient(180deg,transparent,#000_70px,#000_38%,transparent_60%)]" style={{ top: Math.min(156, door - 40) }} />
           <span aria-hidden className="absolute inset-x-0 top-0 h-[230px] bg-[linear-gradient(180deg,rgba(6,8,12,.5)_50%,transparent)]" />
         </>
       ) : (
@@ -202,8 +205,9 @@ function placed(x: number, zoom: number, y: number): CSSProperties {
 const Lines = ({ the, lines, max }: Named) => (
   <>
     {the && <span className="type-title ch-the block">{the}</span>}
+    {/* (flex: a line as tall as its letters; as text it's never less than type-title's own 48px has.) */}
     {lines.map((l) => (
-      <span key={l} className="type-title ch-name block">
+      <span key={l} className="type-title ch-name flex">
         <Fit max={max}>{l}</Fit>
       </span>
     ))}

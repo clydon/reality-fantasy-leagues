@@ -23,7 +23,7 @@ Anything else is somewhere a person would look for it, and More is gone:
 | Couch points, Trophies | the couch's name |
 | Previously on | who's on a show (a tap on its faces): "The story so far", that show's |
 | By the numbers | the same sheet's "The season in numbers", and the show's cast |
-| Where everyone is, on every show | **gone:** each channel says it already, and a tap there has everyone. By person is what was missing |
+| Who's seen what, on every show | **gone:** each channel says it already, and a tap there has everyone. By person is what was missing |
 | Two to ask, in On the couch | the person's own row |
 | Hide from guide | **gone:** what's hidden stays out, and a day's list has one tap to bring it back |
 

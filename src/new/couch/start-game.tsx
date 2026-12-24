@@ -38,7 +38,7 @@ import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 //     own pace), a sport's, the episode on now;
 //   - without one (the hub's foot, Commercial break, Get the couch going with nothing to suggest): Pick the show first, from your
 //     shows still airing; one that isn't a game yet goes to Make it a game;
-//   - `again` (Run it back): the same game, its rules and name, reopened on its screen for the show's next season;
+//   - `again` (Play it again): the same game, its rules and name, reopened on its screen for the show's next season;
 //   - `practice` (the first-time tour's): the same sheet with a Practice strip, the show the tour practice-added first in Pick the
 //     show, and Start ending in the practice finish: nothing is started.
 // Starting it opens the game's own page.
@@ -129,7 +129,7 @@ export function StartGameSheets() {
 
 /**
  * Which Start a game a season gets: the gallery (docs/PLAN-start-a-game-redo.md B1; gallery-bold/) for every start: a season with
- * episodes still to air, one that's aired (at your own pace: where you are, or from the top), Run it back (the old game reopened on
+ * episodes still to air, one that's aired (at your own pace: where you are, or from the top), Play it again (the old game reopened on
  * its base's screen), a sport's season, the episode on now (Include it), and the first-time tour's practice. A show that isn't a
  * game yet says so, with Make it a game.
  */
@@ -143,7 +143,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   // Include it: from the episode on now (its results not in yet).
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
-  // A show's opens where you are (your own next episode, when you're behind); Run it back and the practice, where the options say.
+  // A show's opens where you are (your own next episode, when you're behind); Play it again and the practice, where the options say.
   const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || asked?.practice || plainStart() ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;

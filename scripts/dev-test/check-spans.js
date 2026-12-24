@@ -14,7 +14,7 @@
 //   - Game settings' How long (the follow-up): the lineup game's end moves to Episode 8 and back (Undo), never to an episode
 //     before it starts or that isn't a number, never while it's locked down, by nobody but its Commissioner, and not at all
 //     once it's over.
-//   - Once both are over: their plaques on the trophy shelf name their spans (Episode 6, Episodes 6–7); Run it back offers each
+//   - Once both are over: their plaques on the trophy shelf name their spans (Episode 6, Episodes 6–7); Play it again offers each
 //     on its season's next span from Episode 8 (the pool's one episode, the lineup's two: Episodes 8–9), the start sheet's
 //     again preselects it, and running the lineup game back on Episodes 8–9 takes it off the list (the pool's stays).
 //   In a real browser at --width (390 by default), as jordan: the Games tab's Start a game shows How long (the rest of the season
@@ -191,7 +191,7 @@ function check(ok, what, detail = "") {
       const length = await page.locator("[data-gallery-length]").innerText();
       check(/Weekly Lineup/i.test(await page.locator("[data-gallery-title]").innerText()) && /Episode 8 to Episode 9/.test(length), "  Again: the same Weekly Lineup on its screen, Episode 8 to Episode 9", `${await page.locator("[data-gallery-title]").innerText()} · ${length.split("\n").slice(0, 3).join(" · ")}`);
       await shot("run-it-back-sheet");
-      await wide("Run it back");
+      await wide("Play it again");
       await page.locator("[data-gallery-start]").click();
       await page.locator("text=Weekly Lineup started").first().waitFor({ timeout: 20000 });
       const { rows: again } = await pool.query("SELECT id, state FROM leagues WHERE created_by = $1 AND state->'settings'->>'endEpisode' = '9' AND deleted_at IS NULL", [fx.users.jordan]);
@@ -218,7 +218,7 @@ function check(ok, what, detail = "") {
       const spans = await shelf.locator("[data-plaque-span]").allTextContents();
       check(spans.includes("Episode 6") && spans.includes("Episodes 6–7"), "the trophy shelf: plaques say Episode 6 and Episodes 6–7", JSON.stringify(spans));
       const backs = await shelf.locator("[data-run-it-back]").innerText().catch(() => "");
-      check(/ZT Survivor 51 · Episode 8/.test(backs) && !/Episodes 8–9/.test(backs), "  Run it back lists the pool's next (Episode 8), not the lineup's (run back already)", backs);
+      check(/ZT Survivor 51 · Episode 8/.test(backs) && !/Episodes 8–9/.test(backs), "  Play it again lists the pool's next (Episode 8), not the lineup's (played again already)", backs);
       await shelf.locator("[data-plaque-span]").first().scrollIntoViewIfNeeded();
       await shot("trophy-shelf");
       await wide("the trophy shelf");

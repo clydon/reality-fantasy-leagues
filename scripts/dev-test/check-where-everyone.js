@@ -1,4 +1,4 @@
-// Dev-only check for Where everyone is (the user's picks F, C and B of the 2026-11-01 mocks; src/new/couch/where.ts), in a real
+// Dev-only check for Who's seen what (the user's picks F, C and B of the 2026-11-01 mocks; src/new/couch/where.ts), in a real
 // browser against the dev server, on new-fixture.js's couch (alex, riley, jordan, sam on ZT Survivor 51: alex, riley and jordan
 // up to Episode 5, sam up to 3; riley follows the ZT Traitors openly, which alex doesn't). Here jordan turns Where I am off.
 //   A friend's sheet, from the couch's name on Home and then its people, as alex:
@@ -17,7 +17,7 @@
 //   Your own pages, the same (settings): Your shows counts and lists the NFL once, opening its page; Notifications names it once; Who sees what I
 //   watch has one switch for it: one write for all of its seasons, and one Undo that opens just those again (one hidden by hand stays hidden).
 //   While it's off riley's sheet of alex has no NFL, and the couch's read doesn't say alex follows it or its teams; with Where I am off, nor then;
-//   Survivor's Tonight: the couch's line opens where everyone is (Caught up · Episode 5, Up to Episode 3 of 5, Place not shown: jordan),
+//   Survivor's Tonight: the couch's line opens who's seen what (Caught up · Episode 5, Up to Episode 3 of 5, Place not shown: jordan),
 //   whose rows say what each plays, and riley's row opens riley's sheet, whose back arrow returns to it;
 //   each person on their episode, in the season strip of Survivor's Tonight (it was Episodes' rows till docs/PLAN-episodes-tab.md):
 //   - as alex (caught up): Episode 5 carries you and riley, Episode 3 sam, no face on an episode nobody's up to; the words under it say
@@ -349,12 +349,12 @@ function check(ok, what, detail = "") {
     }
 
     if (only.includes("tonight")) {
-      // ---- Survivor's Tonight: the couch's line opens where everyone is ----
+      // ---- Survivor's Tonight: the couch's line opens who's seen what ----
       await alex.page.goto(`${alex.BASE}/show/${sid}/tonight`);
       await alex.page.locator("[data-a2-couch]").first().waitFor({ timeout: 30_000 });
       await tap(alex, "[data-a2-couch]");
       const ws = alex.page.locator("[data-where-sheet='true']");
-      check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "the couch's line opens where everyone is");
+      check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "the couch's line opens who's seen what");
       const groups = await ws.locator("[data-where-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-where-group")));
       check(JSON.stringify(groups) === JSON.stringify(["5", "3", "quiet"]), "everybody's face on the episode they're up to, the furthest first, 5 and 3, then whose place isn't shown", groups.join(", "));
       const wsText = ((await ws.textContent()) ?? "").replace(/\s+/g, " ");
@@ -365,12 +365,12 @@ function check(ok, what, detail = "") {
       }, name("riley"));
       await tap(alex, `[data-where-sheet='true'] [data-where-group="${rileyAt}"]`);
       check(/Plays /.test((await ws.textContent()) ?? ""), "a tap on the faces says who they are, and what they play here");
-      await alex.fits("where everyone is");
+      await alex.fits("who's seen what");
       await alex.shot("where-sheet");
       await tap(alex, `[data-where-person="${name("riley")}"]`);
       check(await sheet("riley").waitFor({ timeout: 15_000 }).then(() => true, () => false), "their row opens that person's own sheet");
       await tap(alex, "[data-sheet-back]");
-      check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "and its back arrow returns to where everyone is");
+      check(await ws.waitFor({ timeout: 15_000 }).then(() => true, () => false), "and its back arrow returns to who's seen what");
     }
 
     for (const p of Object.values(phones)) check(p.errors.length === 0, "no page errors", p.errors.join(" | "));

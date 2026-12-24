@@ -6995,3 +6995,10 @@ under it; Start a game on a couch of one shows half its kinds faded ("With a com
 - **Decided while planning, for the user to overrule:** a night you haven't seen says who and nothing else, not even that more has come; a line to everybody asks whether to wait for whoever's behind, only when somebody who shares where they are is; the app's guess at which show a line
   is about locks it and is never shown; "Show them anyway" goes, since a held night opens its episode.
 - The build: [PLAN-talk.md](../PLAN-talk.md).
+
+## 2026-12-24 · Two names: Play it again, Who's seen what
+
+- **"Run it back" is "Play it again"** (a finished game started again on the next season or the next stretch of this one: "Play it again on Survivor 52"), and **"Where everyone is" is "Who's seen what"** (the sheet with everybody on the
+  couch and how far each has watched). The looks pass proposed both; they go in with the user's yes to its four sets of pages (Dec 24, 9:13 AM), as the main session relayed it.
+- Changed everywhere they were said: the screens, what a screen reader says, the checks and tests, and the docs that say what the app has now. Files, functions and data attributes keep their names (`where-sheet.tsx`, `ranItBack`), and so do dated
+  records and the user's own words, so an older note may still use the first ones.

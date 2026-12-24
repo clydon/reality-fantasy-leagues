@@ -23,7 +23,7 @@ import { nextAfter, onAgain, resultWords, tally, WinnerFaces } from "./whats-on"
 
 // Finished games (docs/design-round/looks-show.md, 8): a season's games as something won, a page pushed over the Games tab. How many you
 // won leads, then who on the couch won the rest. Each game sits under the episode it ended with: one that ran longer than an episode is a
-// card in its winner's colour (who won, by how much, your place, Run it back where there's something to run it on); an episode's own game
+// card in its winner's colour (who won, by how much, your place, Play it again where there's something to play it on); an episode's own game
 // is a line. A page at a time, as far as you've seen. The words are the game's own (server/season-games.ts archivedOf).
 
 /** An episode named in full on this page: "Episode 8", never "Ep 8". */
@@ -140,7 +140,7 @@ function Kinds({ kinds, chosen, onChoose }: { kinds: { kind: string; n: number }
   );
 }
 
-/** Where a finished game can be run again: the show's next season once this one's over, else the season's next episode while the same
+/** Where a finished game can be played again: the show's next season once this one's over, else the season's next episode while the same
  *  kind of game isn't on already. */
 type Again = { seasonId: string; on: string };
 
@@ -203,13 +203,13 @@ function WonCard({ a, show, again }: { a: ArchivedGame; show: ShowData; again: A
             <button
               type="button"
               data-archive-again={a.leagueId}
-              aria-label={`Run ${a.name} back ${again.on}`}
+              aria-label={`Play ${a.name} again ${again.on}`}
               onClick={() => openStartGame({ seasonId: again.seasonId, couchId: show.couch?.id ?? null, again: a.leagueId })}
               className="nd-press type-row pointer-events-auto relative flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-2.5"
             >
               <RotateCcw className="size-4 flex-none" aria-hidden />
               <span className="text-left leading-tight">
-                Run it back
+                Play it again
                 <small className="type-small block font-normal text-muted-foreground">{again.on}</small>
               </span>
             </button>

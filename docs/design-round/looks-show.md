@@ -26,12 +26,12 @@ the sentence says, or the page's order changes until it does.
 | An episode | "Everything that happened in one episode." |
 | The cast | "Everyone on the show, and who's still in." |
 | Their stats | "Who's done what on the show, and who's done it most." |
-| Where everyone is | "How far along each of us is, so nobody spoils it." |
+| Who's seen what | "How far along each of us is, so nobody spoils it." |
 | A draft in turns | "We take turns picking, and it says whose turn it is." |
 | Looking it up | "It's still looking this up, and you don't have to wait." |
 | Finished games | "Who won each of our games, and by how much." |
 
-"Episodes you've watched" and "Where everyone is" had one sentence between them, so they're one sheet with one name.
+"Episodes you've watched" and "Who's seen what" had one sentence between them, so they're one sheet with one name.
 
 ## The screens
 
@@ -55,8 +55,8 @@ stat's row is the leader's face, the stat in plain words, their name lit,
 the number big, whoever's next beside it. A rulebook's sentence becomes what a person says by rules about English, never about a show; the whole sentence is
 on the stat's own page. What nobody has done yet is one line at the end that says how many.
 
-**4. Where everybody is** (`watching/ladder.tsx`, `where-you-are.tsx`, `where-save.ts`, `where-words.ts`). One sheet for "Episodes you've watched", "Where
-everyone is" and "Seen up to which?": the season strip stood up, an episode a row, the latest first, everybody's name and face on the one they're up to with how
+**4. Where everybody is** (`watching/ladder.tsx`, `where-you-are.tsx`, `where-save.ts`, `where-words.ts`). One sheet for "Episodes you've watched", "Who's seen
+what" and "Seen up to which?": the season strip stood up, an episode a row, the latest first, everybody's name and face on the one they're up to with how
 many they've still to watch ("2 to watch", as the show's own top says it). An episode is "Ep 4", never a bare number (two rounds of cold readers took those for places in a league), and in a long season the runs
 nobody's on are one row each; on a season you play, where there's no going back, one nobody's on isn't listed. A tap moves your face there and the foot says what that shows or hides before the button that saves it. On a season you play, going on is its reveal, and there's no going back.
 
@@ -70,7 +70,7 @@ write-up. That nobody has to wait comes first, with when it's usually in ("by to
 our bot's away, looking it up with ChatGPT is the button instead.
 
 **8. Finished games** (`finished.tsx`, `finished-words.ts`). How many you won leads, then who on the couch won the rest. A game that ran longer than an episode
-is a card in its winner's colour: their face, "Riley won", by how much, your place and points, and Run it back where there's a next season or episodes left.
+is a card in its winner's colour: their face, "Riley won", by how much, your place and points, and Play it again where there's a next season or episodes left.
 An episode's own game is a line. You against each of them, after the games, and the kinds are folded.
 
 ## Checks

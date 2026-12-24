@@ -59,7 +59,7 @@ const FLOWS = [
   { id: "compare", tap: "[data-week-card] [data-open-last]", wait: "[data-matchup-pairs]", then: "[data-matchup-pairs] [data-pair]:not([disabled])", thenWait: "[data-compare]" },
 ];
 
-// A show tab's flow steps (--tab with --flows): Tonight's strip, its ruler (where everyone is), a game's ledger opened in place,
+// A show tab's flow steps (--tab with --flows): Tonight's strip, its ruler (who's seen what), a game's ledger opened in place,
 // and the reveal's ask. Missing selectors are skipped, as above.
 const TAB_FLOWS = [
   { id: "strip", tap: "[data-strip] button", wait: '[role="dialog"]' },

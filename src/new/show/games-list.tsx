@@ -40,7 +40,7 @@ import type { YourMove } from "./your-move";
 /** A one-episode game's row, in the cards' own frame. */
 const InCard = ({ children }: { children: ReactNode }) => <div className="rounded-[4px] bg-card px-3.5 py-1 outline-1 -outline-offset-1 outline-border">{children}</div>;
 
-/** Start a game, Run it back, Make a game on an episode: one row each, a plus (or its own sign) on the raised fill. */
+/** Start a game, Play it again, Make a game on an episode: one row each, a plus (or its own sign) on the raised fill. */
 function StartLine({ icon: Icon = Plus, data, title, sub, onClick }: { icon?: LucideIcon; data: string; title: string; sub: string; onClick: () => void }) {
   return (
     <button type="button" data-start-row={data} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 py-1.5 text-left">
@@ -57,7 +57,7 @@ function StartLine({ icon: Icon = Plus, data, title, sub, onClick }: { icon?: Lu
 }
 
 /** The ways to start one here: any length from one row (the wizard asks), an episode that's out and not seen (Make a game on it), and once
- *  the season's out, at your own pace and Run it back on the next. */
+ *  the season's out, at your own pace and Play it again on the next. */
 function Starts({ show }: { show: ShowData }) {
   const openWatch = useOpenWatch();
   const h = show.header;
@@ -80,7 +80,7 @@ function Starts({ show }: { show: ShowData }) {
         sub={over ? "Pick before each episode, reveal after. Anyone on the couch joins from wherever they are" : `For one ${show.words.episode.toLowerCase()}, a run of them, or the season`}
         onClick={() => openStartGame({ seasonId, couchId })}
       />
-      {next && <StartLine icon={RotateCcw} data="again" title={`Run it back · ${next.label}`} sub={`${finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it`} onClick={() => openStartGame({ seasonId: next.seasonId, couchId, again: finished?.leagueId ?? null })} />}
+      {next && <StartLine icon={RotateCcw} data="again" title={`Play it again on ${next.label}`} sub={`${finished ? ownName(finished) : "The same game"}, from its first episode. The couch hears about it`} onClick={() => openStartGame({ seasonId: next.seasonId, couchId, again: finished?.leagueId ?? null })} />}
     </section>
   );
 }
