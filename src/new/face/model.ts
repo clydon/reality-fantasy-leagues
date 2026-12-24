@@ -363,6 +363,8 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
     .filter((g) => g.rows.length);
   const count = groups.reduce((t, g) => t + g.rows.length, 0);
   const been = nights.filter((n) => n.state === "in").length;
+  // What the show sorts them by changing that night: a promotion ("Lead deckhand from here, was Deckhand").
+  const turned = (n: number) => (c.changes ?? []).filter(([at]) => at === n).map(([, , to, was]) => `${to} from here${was ? `, was ${was}` : ""}`);
 
   return {
     id: c.name,
@@ -387,7 +389,7 @@ export function castCard({ stats: d, every, games, name, from = {}, words = { ep
       about: [whoTheyAre ? `${cap(whoTheyAre)}.` : "", c.start && c.group && c.start !== c.group ? `Started on ${c.start}.` : "", ...(c.holds ?? [])].filter(Boolean),
       nights: nights
         .filter((n) => n.state !== "gone")
-        .map((n) => ({ n: n.n, title: n.title, words: n.state === "off" ? (n.why ?? "") : n.moments.map((m) => `${m.label}${m.times > 1 ? ` ×${m.times}` : ""}`).join(", ") || "Nothing recorded" }))
+        .map((n) => ({ n: n.n, title: n.title, words: n.state === "off" ? (n.why ?? "") : [...turned(n.n), ...n.moments.map((m) => `${m.label}${m.times > 1 ? ` ×${m.times}` : ""}`)].join(", ") || "Nothing recorded" }))
         .reverse(),
     },
   };

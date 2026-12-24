@@ -61,7 +61,9 @@ async function main() {
       check((await count(p, "[data-games-season] [data-night-row]")) === 3, "alex · Episode 20's three one-episode games are in Your games");
       check((await count(p, "[data-games-season] [data-night-move]")) === 3, "alex · each with its answer a tap away");
       // What's due leads, in the strip's own order (games-due-spec.md); past five games the rest are behind a row.
-      check(await p.locator("[data-games-season] > *").first().evaluate((el) => el.matches('[data-due="yes"]') || !!el.querySelector('[data-due="yes"], [data-night-move]')), "alex · and what's due leads it");
+      const asked = (await text(p, "[data-strip-title]")).split(" · ")[0].trim();
+      const leads = (await text(p, "[data-games-season] > *")).replace(/\s+/g, " ");
+      check(!!asked && leads.startsWith(asked), "alex · and the game the strip asks about leads it", `${asked} | ${leads.slice(0, 60)}`);
       if (await count(p, "[data-games-fold]")) await p.locator("[data-games-fold]").click();
       check((await count(p, '[data-start-row="start"]')) === 1, "alex · one Start a game");
       check((await count(p, "[data-games-season] [data-game-card]")) === 3, "alex · the three season games, a card each");
