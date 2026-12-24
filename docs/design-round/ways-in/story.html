@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A party, a game, a couch</title>
+<meta name="claude:search" content="A short picture story about being invited to things in a phone app for playing along with TV shows and sports: a party for one night with a four-letter code, a single game, or a couch of friends for good. Phone screens side by side, today and after, with a line under each, then three questions. Dark, made to be read on a phone in three minutes. Also called: invites, guests, who sees what.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,400..900;1,62..125,400..900&display=swap">
+<style>
+/* The app's own night, its one yellow kept for the thing to tap. Each part is a line to read, then phones to swipe: today first where there is a today. */
+:root {
+  color-scheme: dark;
+  --ground: #06080c;
+  --panel: #131824;
+  --line: #2c3448;
+  --ink: #f3f6fb;
+  --quiet: #aab3c6;
+  --yellow: #ffc531;
+  --face: Archivo, "Arial Narrow", Arial, sans-serif;
+  --phone: min(78vw, 300px);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 17px/1.5 var(--face); }
+main { max-width: 1240px; margin: 0 auto; padding: 36px 0 72px; display: grid; gap: 60px; }
+main > * { min-width: 0; }
+.in { padding-inline: 16px; }
+h1, h2 { font-family: var(--face); font-style: italic; font-weight: 900; font-stretch: 62%; text-transform: uppercase; letter-spacing: .01em; word-spacing: .1em; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(50px, 15vw, 88px); line-height: .88; }
+h2 { font-size: clamp(33px, 9vw, 44px); line-height: .94; }
+p { margin: 0; max-width: 60ch; }
+.lead { font-size: 20px; font-weight: 600; line-height: 1.38; margin-top: 18px; }
+.sub { margin-top: 10px; color: var(--quiet); }
+.sub b, .lead b { color: var(--ink); font-weight: 700; }
+
+/* The three */
+.three { display: grid; gap: 10px; margin-top: 26px; }
+.one { display: grid; grid-template-columns: 118px 1fr; min-height: 104px; border-radius: 4px; overflow: hidden; background: var(--panel); }
+.one > span:first-child { position: relative; display: grid; place-items: center; overflow: hidden; font: italic 900 30px/1 var(--face); font-stretch: 125%; letter-spacing: 0; }
+.one > div { padding: 14px 16px; align-self: center; }
+.one h3 { margin: 0; font: 800 20px/1.15 var(--face); }
+.one p { font-size: 16px; line-height: 1.4; color: var(--quiet); margin-top: 3px; }
+.party { background: linear-gradient(100deg, #8f1a06 0 52%, #1d2023 52.6%); }
+.game img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.game b { position: relative; font: italic 900 22px/.9 var(--face); font-stretch: 62%; text-transform: uppercase; text-align: center; }
+.seats { display: grid !important; grid-template-columns: 38px 38px; gap: 6px; align-content: center; justify-content: center; background: #1a2030; }
+.seats i { width: 38px; height: 38px; border-radius: 3px; overflow: hidden; }
+.seats img { display: block; width: 100%; height: 100%; }
+
+/* Phones in a row */
+.row { display: flex; gap: 14px; margin-top: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; padding: 2px 16px 6px; scrollbar-width: none; }
+.row::-webkit-scrollbar { display: none; }
+.row:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+figure { flex: 0 0 var(--phone); min-width: 0; margin: 0; scroll-snap-align: start; display: flex; flex-direction: column; gap: 9px; }
+figure > b { font-size: 15px; line-height: 1.2; color: var(--quiet); font-weight: 700; }
+figure > b.new { color: var(--ink); }
+figure img { display: block; width: 100%; height: auto; aspect-ratio: 1 / 2; border-radius: 14px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+figure.was img { opacity: .72; }
+figcaption { font-size: 16px; line-height: 1.42; color: var(--quiet); padding-right: 6px; }
+
+/* Asked of you */
+.asks { display: grid; gap: 10px; margin: 22px 0 0; padding: 0; list-style: none; counter-reset: ask; }
+.asks li { counter-increment: ask; display: grid; grid-template-columns: 34px 1fr; padding: 16px; border-radius: 4px; background: var(--panel); }
+.asks li::before { content: counter(ask); font: italic 800 26px/1 var(--face); font-stretch: 62%; color: var(--quiet); }
+.asks b { display: block; font-size: 18px; line-height: 1.32; }
+.asks span { display: block; margin-top: 5px; color: var(--quiet); }
+.end { color: var(--quiet); font-size: 15px; }
+@media (min-width: 760px) {
+  .in { padding-inline: 28px; }
+  .three { grid-template-columns: repeat(3, 1fr); }
+  .one { grid-template-columns: 1fr; }
+  .one > span:first-child { min-height: 116px; }
+  .row { flex-wrap: wrap; gap: 26px 20px; padding-inline: 28px; }
+  figure { flex-basis: 270px; }
+}
+@media (prefers-reduced-motion: no-preference) { .row { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<main>
+
+<header class="in">
+  <h1>A party, a game, a couch</h1>
+  <p class="lead">You sent somebody a week of football picks, and it put them on your couch too. Here&rsquo;s how it&rsquo;s just the picks.</p>
+  <div class="three">
+    <div class="one"><span class="party" aria-hidden="true">KQRM</span><div><h3>A party is tonight</h3><p>Four letters and a name. No account.</p></div></div>
+    <div class="one"><span class="game" aria-hidden="true"><img src="art/stadium.webp" alt=""><b>Week 16<br>picks</b></span><div><h3>A game is as long as it&rsquo;s played</h3><p>A link. That game, and nothing else of yours.</p></div></div>
+    <div class="one"><span class="seats" aria-hidden="true"><i style="background:#5089c9"><img src="faces/panda.svg" alt=""></i><i style="background:#a76bb0"><img src="faces/owl.svg" alt=""></i><i style="background:#8db85e"><img src="faces/fox.svg" alt=""></i><i style="background:#cfc8bb"><img src="faces/bear.svg" alt=""></i></span><div><h3>A couch is for good</h3><p>Your friends, your shows, all of it.</p></div></div>
+  </div>
+  <p class="sub" style="margin-top:18px"><b>Nobody has to choose one.</b> You invite from where you are: a game, the couch, or a watch along.</p>
+</header>
+
+<section>
+  <div class="in"><h2>Riley sends the picks to Dad</h2></div>
+  <div class="row" tabindex="0" role="group" aria-label="Sending a week's picks, today and after">
+    <figure class="was"><b>Today</b><img src="shots/send-today.webp" alt="A game's menu. Send it to someone, and under it: Whoever joins is on your couch too, The Sunday Couch." loading="lazy"><figcaption>The link is the couch&rsquo;s own.</figcaption></figure>
+    <figure><b class="new">After</b><img src="shots/send-after.webp" alt="Send it. Invite to the couch too? No, just these picks, with its switch off. A yellow Send it button." loading="lazy"><figcaption>The couch is a switch, and it&rsquo;s off.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="in"><h2>What Dad opens</h2></div>
+  <div class="row" tabindex="0" role="group" aria-label="What Dad opens, today and after">
+    <figure class="was"><b>Today</b><img src="shots/link-today.webp" alt="Riley wants you in this one. Pick'em, Week 16. Play it. You'll join The Sunday Couch, the group playing it." loading="lazy"><figcaption>Then a name, a password, and he&rsquo;s on the couch.</figcaption></figure>
+    <figure><b class="new">After</b><img src="shots/link-after.webp" alt="Riley wants you in this one. Week 16 picks. Riley, Jo and Sam are playing. Who wins tonight? The Texans or the Eagles." loading="lazy"><figcaption>He taps who wins. Nothing here says you have a couch.</figcaption></figure>
+    <figure><b class="new">Then</b><img src="shots/name-after.webp" alt="His pick, the Eagles, is marked. Who are you? An animal, a name, and That's me." loading="lazy"><figcaption>One thing asked: his name.</figcaption></figure>
+    <figure><b class="new">And he&rsquo;s in</b><img src="shots/in-after.webp" alt="Week 16 picks, 1 of 16 picked, with the Eagles as his. You're in." loading="lazy"><figcaption>With his first pick made.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="in"><h2>Dad&rsquo;s Home</h2></div>
+  <div class="row" tabindex="0" role="group" aria-label="Dad's Home, today, on his first day and the next Tuesday">
+    <figure class="was"><b>Today</b><img src="shots/home-today.webp" alt="Dad's Home under The Sunday Couch's name, with four shows its people watch." loading="lazy"><figcaption>Your couch, your shows, who&rsquo;s seen what.</figcaption></figure>
+    <figure><b class="new">After, his first day</b><img src="shots/home-day1.webp" alt="Week 16 picks. He said Eagles tonight, 15 more to pick. Riley, Jo and Sam are in it." loading="lazy"><figcaption>The picks, and who&rsquo;s in them.</figcaption></figure>
+    <figure><b class="new">The next Tuesday</b><img src="shots/home-next.webp" alt="Week 17 picks. 11 of 16 last week, first of 4. Start a couch of your own." loading="lazy"><figcaption>He stays in every week till he leaves. You send it once.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="in"><h2>Lou&rsquo;s on your couch by mistake</h2><p class="sub">Today there&rsquo;s no way to take somebody off.</p></div>
+  <div class="row" tabindex="0" role="group" aria-label="Taking somebody off the couch and keeping them in the game">
+    <figure><b class="new">Tap Lou</b><img src="shots/lou-sheet.webp" alt="Lou, on the couch since this afternoon. Just this game: keeps the picks, and comes off the couch." loading="lazy"><figcaption>It&rsquo;s there if you started the couch.</figcaption></figure>
+    <figure><b class="new">Before you do it</b><img src="shots/lou-ask.webp" alt="Lou keeps the weekly picks, and stops seeing the couch's Chat, what you all watch, and your 6 other games. Nobody's sent a message about it." loading="lazy"><figcaption>No message goes to Lou, or to anybody.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="in"><h2>A coworker in your Survivor league</h2></div>
+  <div class="row" tabindex="0" role="group" aria-label="The coworker's page, and what the couch sees of him">
+    <figure><b class="new">Theo&rsquo;s phone</b><img src="shots/theo-game.webp" alt="Lineup League, Survivor 51. Set your lineup for Episode 6. The table: Riley, Jo, him, Sam. No Chat tab." loading="lazy"><figcaption>Your league, at his own pace. No Chat, and no other games.</figcaption></figure>
+    <figure><b class="new">What you see of him</b><img src="shots/theo-seen.webp" alt="Theo: 18 points, third of 4, his points an episode, his five people, and Invite to the couch." loading="lazy"><figcaption>His team and his points. Not what else he watches.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="in"><h2>Asked once</h2></div>
+  <div class="row" tabindex="0" role="group" aria-label="Inviting Dad to the couch, and his answer">
+    <figure><b class="new">When his first week&rsquo;s over</b><img src="shots/ask-riley.webp" alt="Dad won with 11 of 16. Dad picked all 16. Invite him to the couch? Invite him, or Not now." loading="lazy"><figcaption>Say not now and it never asks again.</figcaption></figure>
+    <figure><b class="new">Dad&rsquo;s phone</b><img src="shots/dad-seat.webp" alt="Riley saved you a seat: Riley, Jo, Sam and him, and the shows they're watching. Join them, or Just the picks, thanks." loading="lazy"><figcaption>He gets a say too.</figcaption></figure>
+  </div>
+</section>
+
+<section>
+  <div class="in"><h2>Throw a party</h2><p class="sub">One clock for everybody: the game as it airs, or an episode when you press play.</p></div>
+  <div class="row" tabindex="0" role="group" aria-label="A party, from a watch along to the first question">
+    <figure><b class="new">From your watch along</b><img src="shots/wa-party.webp" alt="Broncos at Raiders in 12 minutes. Three here, and Throw a party." loading="lazy"><figcaption>Mo and Gran aren&rsquo;t on your couch.</figcaption></figure>
+    <figure><b class="new">While they come in</b><img src="shots/party-lobby.webp" alt="Riley's party. The letters KQRM, eight people's animals, and the first of three picks: Who wins? Send code, and Start it." loading="lazy"><figcaption>Letters to read out, and three picks to make.</figcaption></figure>
+    <figure><b class="new">Jo, from your couch</b><img src="shots/ask-couch.webp" alt="The first question, with Jo's own games in a row over it." loading="lazy"><figcaption>Her own games are there, for her alone.</figcaption></figure>
+    <figure><b class="new">Mo, with the letters</b><img src="shots/ask-guest.webp" alt="The same question at the same moment, with nothing of the couch's." loading="lazy"><figcaption>The same question, and nothing of yours.</figcaption></figure>
+  </div>
+  <div class="in"><p class="sub" style="margin-top:18px">The party&rsquo;s page is built, for football, and not live yet. At first it opens beside your watch along, not in it.</p></div>
+</section>
+
+<section class="in">
+  <h2>And talking?</h2>
+  <p class="lead">A game has no chat of its own today. It&rsquo;s the couch&rsquo;s.</p>
+  <p class="sub">So on the night, Dad can come into your watch along while it&rsquo;s on. You see he&rsquo;s there, and he hears only what&rsquo;s said while he is. If you miss more than that, a game like his could have a thread, which you&rsquo;d find inside your one Chat.</p>
+</section>
+
+<section class="in">
+  <h2>Three to answer</h2>
+  <ol class="asks">
+    <li><div><b>Is Dad&rsquo;s name enough to start?</b><span>I&rsquo;d say yes. A password can wait till he wants it on another phone.</span></div></li>
+    <li><div><b>Can Dad come into your watch along on the night?</b><span>I&rsquo;d say yes, while he&rsquo;s there and you can see him.</span></div></li>
+    <li><div><b>Can a party open on its own page first?</b><span>I&rsquo;d say yes. Getting Gran in with four letters matters more.</span></div></li>
+  </ol>
+  <p class="sub" style="margin-top:22px"><b>First up:</b> just the game, and the way off the couch.</p>
+</section>
+
+<p class="in end">Everybody here is made up, and so are next week&rsquo;s games. Nothing in the app has changed.</p>
+
+</main>
+</body>
+</html>
