@@ -99,24 +99,25 @@ module.exports = (t) => {
     let come;
     const held = new Promise((r) => (come = r));
     await page.route(/\/api\/couches\/[^/]+\/pictures\?/, async (route) => (await held, await route.continue().catch(() => {})));
-    /** Every pick on what's up: how it came, and what its team's mark is drawn with. */
-    const marks = () => page.evaluate(() => [...[...document.querySelectorAll("[role=dialog]")].pop().querySelectorAll("[data-said]")].map((s) => ((m) => ({ came: s.dataset.said, is: m?.dataset.teamMark ?? "none", says: m?.innerText.trim() ?? "" }))(s.querySelector("[data-team-mark]"))));
+    /** Every pick on a page: how it came, and what its team's mark is drawn with. */
+    const marks = (on) => page.evaluate((s) => [...document.querySelectorAll(`${s} [data-said]`)].map((x) => ((m) => ({ came: x.dataset.said, is: m?.dataset.teamMark ?? "none", says: m?.innerText.trim() ?? "" }))(x.querySelector("[data-team-mark]"))), on);
+    const all = (xs, is) => xs.length > 10 && xs.every((m) => m.is === is && (is === "letters" ? /^[A-Z]{2,4}$/.test(m.says) : !m.says));
     await tab(page);
     await openWeek(page);
-    await page.waitForFunction(() => document.querySelector("[data-week] [data-team-mark]"));
-    const before = await marks();
-    ok(before.length > 10 && before.every((m) => m.is === "letters" && /^[A-Z]{2,4}$/.test(m.says)) && ["right", "wrong"].every((c) => before.some((m) => m.came === c)), "a logo on its way: the team's letters in its place, right or wrong", JSON.stringify(before.slice(0, 6)));
+    await page.waitForSelector("[data-week] [data-team-mark]");
+    const before = await marks("[data-week]");
+    ok(all(before, "letters") && ["right", "wrong"].every((c) => before.some((m) => m.came === c)), "a logo on its way: the team's letters in its place, right or wrong", JSON.stringify(before.slice(0, 6)));
     await shot(page, "logos-1-coming");
     await back(page);
     await openFriend(page, riley);
-    ok((await marks()).every((m) => m.is === "letters" && m.says), "and beside a friend", JSON.stringify((await marks()).slice(0, 6)));
+    ok(all(await marks("[data-pair]"), "letters"), "and beside a friend", JSON.stringify((await marks("[data-pair]")).slice(0, 6)));
     come();
-    await page.waitForFunction(() => !document.querySelector('[role=dialog] [data-team-mark="letters"]'), null, { timeout: 60000 });
-    ok((await marks()).every((m) => m.is === "picture" && !m.says), "the logo once it's in, and no letters under it", JSON.stringify((await marks()).slice(0, 6)));
+    await page.waitForFunction(() => !document.querySelector('[data-pair] [data-team-mark="letters"]'), null, { timeout: 60000 });
+    ok(all(await marks("[data-pair]"), "picture"), "the logo once it's in, and no letters under it", JSON.stringify((await marks("[data-pair]")).slice(0, 6)));
     await shot(page, "logos-2-pair");
     await back(page);
     await openWeek(page);
-    await page.waitForFunction(() => !document.querySelector('[role=dialog] [data-team-mark="letters"]'), null, { timeout: 60000 });
+    ok(all(await marks("[data-week]"), "picture"), "and from then on it's there at once", JSON.stringify((await marks("[data-week]")).slice(0, 6)));
     await shot(page, "logos-3-come");
     await close();
   }

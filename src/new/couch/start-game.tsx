@@ -832,8 +832,11 @@ const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
  *  the tour's practice, the show it practice-added comes first. Round e3y: "What's it on?", the teams you follow first (their next
  *  games), then your shows, then the sports leagues; a team's own seasons (one game, their games) fold into its rows. */
-function PickShowSheet({ open, couchId, practice, beside = false, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
+function PickShowSheet({ open, couchId: asked, practice, beside = false, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
+  // (Tapped before the page knew which couch, it's the one you're on, once that's in: it opened on nobody's, with nothing of the couch's to join.)
+  const current = useCurrentCouch(home);
+  const couchId = asked ?? current?.id ?? null;
   const couch = home?.couches.find((c) => c.id === couchId) ?? null;
   const nav = useNav();
   const followed = useYourTeams(open && !practice).data?.teams ?? [];
