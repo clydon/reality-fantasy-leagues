@@ -1,13 +1,12 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the tests */
-// Tonight's episode on a show's Games tab: when there's a card for it, and its words (src/new/show/us/night.tsx, couch/us/night-card.tsx;
-// docs/design-round/show-games-tab-spec.md, piece 5). Run with `npm test`.
+// Tonight's episode on a show's Games tab: when there's a card for it (src/new/show/us/night.tsx; docs/design-round/show-games-tab-spec.md,
+// piece 5). Its words are the league's (lib/sports/us.ts nightSays: tests/league-us.test.js). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 globalThis.React = require("react");
 const jiti = require("jiti")(__filename, { interopDefault: true, jsx: true, alias: { "@": path.join(__dirname, "..", "src"), "@db": path.join(__dirname, "..", "db") } });
 const { nightNow } = jiti("../src/new/show/us/night.tsx");
-const { inWords } = jiti("../src/new/couch/us/night-card.tsx");
 
 // Local times: the card's day is the reader's own.
 const at = (h, d = 23) => new Date(2026, 11, d, h, 0).getTime();
@@ -43,13 +42,4 @@ test("only where there's somebody to watch it with", () => {
   assert.equal(nightNow(show({ header: { show: { kind: "sport" } } }), at(9)), null, "a sport's games have their own");
   assert.equal(nightNow(show({ upNext: null }), at(9)), null);
   assert.equal(nightNow(show({ upNext: { number: 6, airAt: null, live: false } }), at(9)), null, "no hour known");
-});
-
-test("who's in, in words", () => {
-  const p = (...names) => names.map((name) => ({ id: name, name }));
-  assert.equal(inWords([]), "Nobody’s in yet");
-  assert.equal(inWords(p("You")), "Just you so far");
-  assert.equal(inWords(p("Riley")), "Riley is in");
-  assert.equal(inWords(p("You", "Riley")), "You and Riley are in");
-  assert.equal(inWords(p("You", "Riley", "Sam")), "Three of you are in");
 });

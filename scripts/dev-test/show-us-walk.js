@@ -439,9 +439,9 @@ async function seasonWalk(p, name, on) {
 }
 const nightOf = (p) =>
   p.page.evaluate(() => {
-    const c = document.querySelector("[data-night-card]");
+    const c = document.querySelector("article[data-night]");
     if (!c) return null;
-    return { state: c.dataset.nightCard, words: c.innerText.replace(/\s+/g, " ").trim(), top: Math.round(c.getBoundingClientRect().top + scrollY), button: c.querySelector("[data-night-in], [data-night-watch]")?.innerText.trim() ?? null, faces: c.querySelectorAll("article > div [aria-hidden] > *").length, yellow: document.querySelectorAll("[data-show-us] .bg-chyron-line, main .bg-chyron-line").length };
+    return { state: c.dataset.state, words: c.innerText.replace(/\s+/g, " ").trim(), top: Math.round(c.getBoundingClientRect().top + scrollY), button: c.querySelector("[data-night-in], [data-night-watch]")?.innerText.trim() ?? null, says: c.querySelector("[data-night-says]")?.innerText.trim() ?? "" };
   });
 /** Nobody's planned Episode 6 on this couch's database. */
 async function unplanned() {
@@ -461,19 +461,19 @@ async function night() {
   const tap = async (q) => (await q.page.locator("[data-night-in]").scrollIntoViewIfNeeded(), await q.page.locator("[data-night-in]").click(), await q.page.waitForTimeout(1200));
   await tap(p);
   c = await nightOf(p);
-  ok(c.button === "You’re in" && /Just you so far/.test(c.words), "said: You're in, and your face", c);
+  ok(c.button === "You’re in" && c.says === "Just you so far", "said: You're in, and your face", c);
   await shot(p, "night-3-in");
   const r = await as("friends", "riley");
   await r.tab();
   c = await nightOf(r);
-  ok(/Jo is in/.test(c.words) && c.button === "I’m in", "a friend's phone says who's in", c);
+  ok(c.says === "Jo’s in" && c.button === "I’m in", "a friend's phone says who's in", c);
   await tap(r);
-  ok(/You and Jo are in/.test((await nightOf(r)).words), "and she's in the same night", await nightOf(r));
+  ok((await nightOf(r)).says === "You and Jo are in", "and she's in the same night", await nightOf(r));
   await shot(r, "night-4-friend");
   await r.close();
   await tap(p);
   c = await nightOf(p);
-  ok(c.button === "I’m in" && /Riley is in/.test(c.words), "taken back: it's as if you'd never said, and the night is hers", c);
+  ok(c.button === "I’m in" && c.says === "Riley’s in", "taken back: it's as if you'd never said, and the night is hers", c);
   await p.close();
   // An episode behind, what's next is the one before it.
   const s = await as("friends", "alex");
