@@ -87,6 +87,8 @@ package is a development one now).
 
 Not on the list that was decided, so not taken. All small; the same kind as 6a.
 
+- **The old "catch-up" mode of a game** (`settings.revealedThroughEpisode` in `state-logic.js` and seven files beside it): only the old design's reveal-next route moved it, so a
+  game in it would never get another result. None is: of the 80 games on the December 22 backup, put away ones too, none has it set. The engine's half can go.
 - **What releases 5.1 to 5.3 left** (found on the join, December 23): `live-chat.tsx` `CouchPlate` 17, `MyBubble` 16, `rise` 4 (labs only, since the watch along's own talk);
   `watch-along.ts` `nowLine` 4 (its test); `game-threads.ts` `liveThreads` 8 and `reddit.ts` `likelyThreads` 5 (checks); the first front page, `src/front`, with its check
   and test (`front2` is live; `scripts/play/build.js` still makes it with `--front`), and the two directions not picked, `src/front2/cast`, `couch` and `compare`. Small, and
