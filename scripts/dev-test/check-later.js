@@ -7,7 +7,8 @@
 //
 //   pages      Home, a show's Tonight and Games and a game's page: the script fetched by the load, and how long till there's something to tap
 //   start, watch, live, make, settings      from the tap to the part itself on screen: tapped the moment the page can be, and once it has settled (nothing fetched
-//              then: its code was there). Medians of --times, each on a new phone; before beside after, where a slower one by more than a fifth and 150 ms fails
+//              then: its code was there). Medians of --times, each on a new phone; before beside after. Settled, slower by more than a fifth and 150 ms fails; at once,
+//              so does a sheet up later, or a part that's itself later counted from asking for the page (its code comes after the page now, not before it)
 //   lost       (after alone) no signal once the page is there: each says it couldn't load, with Try again and a way back; signal back, Try again opens it
 //   sparing    (after alone) a phone that's saving data fetches nothing by itself, and still opens Start a game
 //
@@ -63,12 +64,12 @@ function partsOf(w) {
   const push = (q) => `history.pushState(null, "", location.pathname + "?${q}")`;
   return {
     start: { page: `${show}/games`, can: '[data-start-row="start"]', tap: `document.querySelector('[data-start-row="start"]').click()`, up: "[data-gallery]", is: "[data-gallery]:not([data-gallery=loading]):not([data-gallery=failed])" },
-    watch: { page: `${show}/tonight`, can: "nav[aria-label='Show'] a", tap: push("page=watch&ep=6"), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
+    watch: { page: `${show}/tonight`, can: "[data-tab] button, [data-tab] a[href]", tap: push("page=watch&ep=6"), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
     settings: { page: `${show}/game/${w.leagues.lineup}`, can: "[data-options]", tap: push(`page=game-settings&game=${w.leagues.lineup}`), up: '[role=dialog][aria-hidden="false"]', is: "[data-setting-line], [data-settings-game]" },
     ...(EVENT
       ? {
-          live: { page: `/league/${LEAGUE}/schedule`, can: "nav a", tap: push(`page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
-          make: { page: `/league/${LEAGUE}/game/${EVENT}?page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`, can: "[data-make-door]", tap: `document.querySelector("[data-make-door]").click()`, up: "[role=dialog]:has([data-make-game], [data-make-held], .animate-pulse)", is: "[data-make-game], [data-make-held]" },
+          live: { page: `/league/${LEAGUE}/game/${EVENT}`, can: "[data-stats-more], [data-matchup-more]", tap: push(`page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`), up: "[data-watch-along]", is: "[data-watch-along]:not(:has([data-later-back], [aria-busy]))" },
+          make: { page: `/league/${LEAGUE}/game/${EVENT}?page=live&league=${encodeURIComponent(LEAGUE)}&event=${EVENT}`, first: "[data-watch-other], [data-play]", can: "[data-make-door]", tap: `document.querySelector("[data-make-door]").click()`, up: "[role=dialog]:has([data-make-game], [data-make-held], .animate-pulse)", is: "[data-make-game], [data-make-held]" },
         }
       : {}),
   };
@@ -87,7 +88,12 @@ const till = ({ tap, sel, most }) =>
     };
     look();
   });
-const canTap = (p, x) => p.locator(`${x.can}:visible`).first().waitFor({ timeout: 60_000 });
+/** What opens it is on screen, and alive: React has it (a page's own markup is there before it can be tapped). */
+const canTap = async (p, x) => {
+  // (Make a game's door is past the live view's own first question, asked once: the answer is kept.)
+  if (x.first && (await p.locator(`${x.first}, ${x.can}`).first().waitFor({ timeout: 60_000 }), !(await p.locator(x.can).count()))) await p.locator(x.first).first().click({ timeout: 60_000 });
+  return p.waitForFunction((sel) => [...document.querySelectorAll(sel)].some((el) => el.getBoundingClientRect().height > 0 && Object.keys(el).some((k) => k.startsWith("__reactProps"))), x.can, { timeout: 60_000, polling: 16 });
+};
 const shot = async (p, name) => {
   if (!SHOTS) return;
   fs.mkdirSync(SHOTS, { recursive: true });
@@ -101,7 +107,7 @@ const shot = async (p, name) => {
   const w = mine ? await fixture.up(pool) : null;
   if (!w) {
     const [s] = (await pool.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'zt-nd-survivor'")).rows;
-    const [l] = (await pool.query("SELECT id FROM leagues WHERE settings->>'showId' = 'zt-nd-survivor' AND settings->>'gameType' = 'weeklyLineup' LIMIT 1")).rows;
+    const [l] = (await pool.query("SELECT id FROM leagues WHERE settings->>'showId' = 'zt-nd-survivor' AND name = 'Lineup League' AND deleted_at IS NULL LIMIT 1")).rows;
     Object.assign((global.W = {}), { seasonId: s.id, leagues: { lineup: l?.id } });
   }
   const W = w ?? global.W;
@@ -139,17 +145,20 @@ const shot = async (p, name) => {
         for (let i = 0; i < TIMES; i++)
           for (const port of i % 2 ? [...PORTS].reverse() : PORTS) {
             const b = await phone(port);
+            const t = Date.now();
             await b.p.goto(b.base + x.page, { waitUntil: "load" });
             await canTap(b.p, x);
+            const can = Date.now() - t;
             if (settled) {
-              // Till nothing's fetched for four seconds: every part there, one after another.
-              for (let n = -1; n !== b.js.files; await b.p.waitForTimeout(4000)) n = b.js.files;
+              // Till nothing's fetched for eight seconds (a slow phone's own answers land first, then two quiet seconds): every part there.
+              for (let n = -1; n !== b.js.files; await b.p.waitForTimeout(8000)) n = b.js.files;
             }
             const files = b.js.files;
             const up = b.p.evaluate(till, { tap: x.tap, sel: x.up, most: 30_000 });
             const is = b.p.evaluate(till, { tap: "0", sel: x.is, most: 30_000 });
-            (got[port] ??= { up: [], is: [] }).up.push((await up) ?? 30_000);
+            (got[port] ??= { up: [], is: [], all: [] }).up.push((await up) ?? 30_000);
             got[port].is.push((await is) ?? 30_000);
+            got[port].all.push(can + got[port].is.at(-1));
             if (settled && port === AFTER) late += b.js.files - files;
             if (i === 0 && port === AFTER) await shot(b.p, `${name}${settled ? "-settled" : ""}`);
             await b.close();
@@ -157,9 +166,10 @@ const shot = async (p, name) => {
         const [a, z] = [got[PORTS[0]], got[AFTER]];
         const slower = settled && median(z.is) > median(a.is) * 1.2 && median(z.is) - median(a.is) > 150;
         const never = z.is.some((ms) => ms >= 30_000);
-        // At once after the load its code may still be on its way: the sheet is up as soon as it was, and what's in it comes after.
+        // At once after the load its code may still be on its way: the sheet is up as soon as it was, and it's itself no later from the page being asked for.
         const slowUp = median(z.up) > median(a.up) * 1.2 && median(z.up) - median(a.up) > 150;
-        say(!slower && !slowUp && !never, `${name}, ${settled ? "once the page has settled" : "the moment it can be tapped"}: up in ${median(a.up)} ms to ${median(z.up)}, itself in ${median(a.is)} to ${median(z.is)}${settled ? `, ${late} files fetched for it` : ""}`, JSON.stringify(got));
+        const slowAll = !settled && median(z.all) > median(a.all) * 1.05;
+        say(!slower && !slowUp && !slowAll && !never, `${name}, ${settled ? "once the page has settled" : "the moment it can be tapped"}: up in ${median(a.up)} ms to ${median(z.up)}, itself in ${median(a.is)} to ${median(z.is)}${settled ? `, ${late} files fetched for it` : `; from asking for the page, ${median(a.all)} to ${median(z.all)}`}`, JSON.stringify(got));
       }
 
     if (on("lost"))
@@ -168,8 +178,8 @@ const shot = async (p, name) => {
         let lost = false;
         await b.p.route("**/_next/static/chunks/**", (r) => (lost ? r.abort() : r.continue()));
         await b.p.goto(b.base + x.page, { waitUntil: "load" });
-        lost = true;
         await canTap(b.p, x);
+        lost = true;
         await b.p.evaluate((t) => void (0, eval)(t), x.tap);
         const told = await b.p.locator("[data-later-failed]").first().waitFor({ timeout: 20_000 }).then(() => true, () => false);
         const words = told ? await b.p.locator("[data-later-failed]").first().innerText() : "";
