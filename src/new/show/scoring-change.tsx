@@ -336,7 +336,10 @@ export function CountList({ c, bar }: { c: Change; bar: (m: Placed) => ReactNode
                   <b>
                     <Plus className="size-7" strokeWidth={2.6} aria-hidden />
                   </b>
-                  <span className="type-row">{m.label}</span>
+                  <span className="type-row">
+                    {m.label}
+                    {m.rare && <small data-moment-rare className="type-small block text-muted-foreground">Recaps rarely mention this</small>}
+                  </span>
                   <em className="type-num self-center pr-6 text-num not-italic text-muted-foreground">{pts(showOf(m) || 1)}</em>
                 </button>
               </li>
