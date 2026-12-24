@@ -77,6 +77,13 @@ const shut = async (page) => {
 };
 const ids = Object.fromEntries(Object.entries(WORLD.seasons).map(([k, s]) => [k, s.seasonId]));
 
+/** A thumb on a poster, slid into sight first and the row at rest: Add stands over one that's at its edge, and a tap on a moving row only stops it. */
+const tapTile = async (page, id) => {
+  const tile = page.locator(`[data-tile="${id}"]`);
+  await tile.evaluate((e) => ((r, w) => (r.left < w.left || r.right > w.right - 62) && e.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" }))(e.getBoundingClientRect(), e.parentElement.getBoundingClientRect()));
+  await page.waitForTimeout(300);
+  await tile.tap();
+};
 const PARTS = {
   kept: async () => {
     const { page, close } = await phone("alex");
@@ -112,12 +119,12 @@ const PARTS = {
       const was = await order(page);
       check((await channel(page)) === ids.survivor && was[0] === ids.survivor, "it opens on the soonest move due");
       check((await page.locator("[data-act]").evaluate((e) => getComputedStyle(e.firstElementChild).backgroundColor)) !== "" && (await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) === "rgb(255, 255, 255)", "the bar has the yellow, so Games' count is white");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(700);
       check((await channel(page)) === ids["the-traitors"], "a tap on another poster tunes to it");
       check((await page.locator("[data-due]").evaluate((e) => getComputedStyle(e).backgroundColor)) !== "rgb(255, 255, 255)", "nothing's due here: Games' count is the yellow");
       check(JSON.stringify(await order(page)) === JSON.stringify(was), "the row holds its order");
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForURL(/\/show\//, { timeout: 60000 });
       check(page.url().includes(ids["the-traitors"]), "a second tap on the lit poster goes in");
       const fold = page.locator(".nd-showbar").first();
@@ -313,7 +320,7 @@ const PARTS = {
       check(/\/home/.test(page.url()) && (await on()) === row[1], "a swipe that begins on the bar turns the show, and isn't a tap on it", page.url());
 
       // A poster further along, the keys, and a team's own channel.
-      await page.locator(`[data-tile="${row[3]}"]`).tap();
+      await tapTile(page, row[3]);
       await page.waitForTimeout(140);
       const mid = await stands(row[1]);
       check(mid.name[0] < -4 && mid.name[0] >= -390, "a tap on a poster further along makes the same journey", mid.name);
@@ -837,7 +844,7 @@ const PARTS = {
     try {
       await home(page);
       await page.waitForTimeout(900);
-      await page.locator(`[data-tile="${ids["the-traitors"]}"]`).tap();
+      await tapTile(page, ids["the-traitors"]);
       await page.waitForTimeout(600);
       const put = (state, min) => page.evaluate(([s, m]) => {
         const at = Date.now() + m * 60_000;

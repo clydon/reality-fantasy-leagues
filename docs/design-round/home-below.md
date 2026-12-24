@@ -1,6 +1,7 @@
 # Home, below its first screen
 
-> **Status (2026-12-23, evening): built on `home-below`, for everybody on the new Home; the user sees it finished before it goes live.** They agreed
+> **Status (2026-12-24, 6 AM): finished on `home-below`, joined with release 5.9; the story is with the user:
+> https://claude.ai/artifact/76qFWeK6RZ79S5KZdZe7u3 (private).** Built 2026-12-23, for everybody on the new Home; the user sees it finished before it goes live. They agreed
 > the TV guide folds into Home ("7. TV guide: its own page → part of Home"), so it's way 1 with way 2's shelf: the week open under the posters, then
 > each of us, and a tap on one of us opens everything they're on. The two ways as drawn: https://claude.ai/artifact/95Cte6RsFoxVtHE8hwGk7Y (private).
 > The first screen is [hub-channels.md](hub-channels.md)'s, untouched but for Add, which never scrolls away.

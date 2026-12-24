@@ -1772,6 +1772,7 @@ everyone starts with the points of those already out. Done when each DN entry is
 - **763** Getting it ready as the show's own page (the audit's 7, its last line): a show added opens at once and each part says so until it's in, where
   today a sheet steps through it. Not begun.
 - **764** Wrestling is listed as a sport on TVmaze, so WWE and AEW are on neither a day's list nor a league's line. Searching finds them.
+- **765** On a 320 px phone Home's yellow button reads "WATCH E…" beside "I've seen it" (the stage, as it's live; the work under the posters left it alone).
 
 ## Next: worth doing, about a session each
 

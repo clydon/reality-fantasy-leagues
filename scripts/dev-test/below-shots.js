@@ -36,6 +36,11 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url)) throw new Error("a local
     await page.goto(`${BASE}/home?${arg("q", "")}`, { waitUntil: "load", timeout: 180000 });
     await page.locator(args.includes("--off") ? "[data-hub]" : "[data-channels]").first().waitFor({ timeout: 120000 });
     await page.waitForLoadState("networkidle", { timeout: 12000 }).catch(() => {});
+    // What's under the first screen comes in at once, when its reads are in (a busy PC: some seconds later).
+    const t0 = Date.now();
+    await page.locator("[data-under] .animate-pulse").first().waitFor({ state: "detached", timeout: 20000 }).catch(() => console.log("  STILL LOADING after 20 s"));
+    const late = Date.now() - t0;
+    if (late > 1500) console.log(`  px, ${late} ms more until it was in`);
     await page.waitForTimeout(1200);
     const name = `${WORLD.stage}-${who}-${arg("name", "now")}`;
     await page.screenshot({ path: path.join(OUT, `${name}-0.png`) });
