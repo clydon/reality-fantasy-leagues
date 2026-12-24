@@ -22,11 +22,11 @@ import { channels, stats as statsOf } from "../yours/watch.js";
 import { H, set, stage, world } from "../yours/world.js";
 import { DEALS, FIRSTS, filled, games as fiveOf, way } from "./games.js";
 import { once } from "./sport.js";
-import { company, moment, tonight } from "./bots.js";
-import { ahead, press, years } from "./pace.js";
+import { night as party1, round, thread } from "./party.js";
+import { ahead, board, press, years } from "./pace.js";
 import { nextGame } from "./tonight.js";
 import { clutch } from "./clutch.js";
-import { dress as choose, letters, now as WAY } from "./pick.js";
+import { dress as choose, letters, now as WAY, rooms } from "./pick.js";
 
 choose();
 /** A part, as it is right now: one of its ways has the screen, the rest are put away. */
@@ -374,8 +374,8 @@ const playing = partyOf(way0("party"));
 const sportNew = once(way0("sport", "a"), SPORTS);
 /** Each way a part can be, by its letter: what runs it. */
 const HELD = {
-  party: { a: moment(way0("party", "a")), b: company(way0("party", "b")), c: tonight(way0("party", "c"), nextGame(Date.now())) },
-  pace: { a: ahead(way0("pace", "a")), b: years(way0("pace", "b")), c: press(way0("pace", "c")) },
+  party: { a: party1(way0("party", "a"), rooms), b: round(way0("party", "b"), rooms), c: thread(way0("party", "c"), rooms, nextGame(Date.now())) },
+  pace: { a: ahead(way0("pace", "a")), b: years(way0("pace", "b")), c: press(way0("pace", "c")), d: board(way0("pace", "d")) },
 };
 const runs = (id) => Object.entries(HELD[id]).map(([v, x]) => ({ el: way0(id, v), run: (_, px) => x.run(px, stepOf(way0(id, v))) }));
 const scene = $(".g-scene");
@@ -486,7 +486,7 @@ lay();
 let barAt;
 /** Every part by the name it goes by, and how far into it there's the most to see. */
 const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "It scores itself", 0.02], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", ROOMS ? "Call the game together" : "Beat the bots", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
-const NEW = { party: ROOMS ? "Call the game together" : "Call what happens next", pace: "At your own pace" };
+const NEW = { party: "Throw a watch party", pace: "At your own pace" };
 const where = steps(PARTS.flatMap(([id, name, to]) => (id === "hero" ? [{ el: $("#hero"), name, to }] : ways(id).map((el) => ({ el, name: el.dataset.v && el.dataset.v !== "0" ? (NEW[id] ?? name) : name, to: el.classList.contains("y-held") ? 0 : to })))));
 const grip = clutch(() => [...document.querySelectorAll(".y-held:not([hidden])")].filter(lastOf).map((el) => ({ el, top: el.getBoundingClientRect().top + scrollY, hold: holdOf(el), n: lastOf(el) })));
 const asIs = (l) => l.map((x) => ({ ...x, run: (...a) => x.el.hidden || x.run(...a) }));
@@ -692,7 +692,7 @@ const measure = () => {
   chat?.measure();
   playing.measure();
   deal2?.measure();
-  Object.values(HELD.pace).forEach((x) => x.measure());
+  for (const k of ["pace", "party"]) Object.entries(HELD[k]).forEach(([v, x]) => way0(k, v).hidden || x.measure());
   home?.measure();
   counted.measure();
 };
@@ -702,7 +702,8 @@ const again = () => {
   measure();
   sized();
 };
-pickOf = letters($(".y-pick"), (id) => {
+pickOf = letters($(".y-pick"), (id, opened) => {
+  if (opened) Object.values(HELD.party).forEach((x) => x.again());
   if (id === "games") way(WAY.games);
   quiet(id);
   grip.jump();

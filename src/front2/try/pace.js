@@ -1,5 +1,5 @@
-// One game, everybody at their own pace: the page's strongest claim, seen and not told, three ways. a: the same game on two phones, four episodes apart, and
-// yours opening as you watch; b: a season that ended years ago, starting tonight; c: a pick that stays open till you press play.
+// One game, everybody at their own pace: the page's strongest claim, seen and not told, four ways. a: the same game on two phones, four episodes apart, and
+// yours opening as you watch; d: everybody along the same season, and one scoreboard that stops where you have; b: a season that ended years ago, starting tonight; c: a pick that stays open till you press play.
 import { $, $$, between, mix, out, put } from "../kit/kit.js";
 import { PEOPLE, face } from "../kit/shows.js";
 import { timed } from "./timed.js";
@@ -81,6 +81,73 @@ export function ahead(el) {
   };
 }
 
+/** d: the same, on one scoreboard: a reader who'd never seen it took a's two for a mistake, one person with two different scores. */
+export function board(el) {
+  const pin = $(".pin", el);
+  pin.innerHTML = `<div class="y-say"><h2 class="cap">Maya’s four<br>episodes ahead.<br>You can still win.</h2><h2 class="cap">Nobody waited.<br>Nobody got spoiled.</h2>${SAYS.map((x) => `<p>${x}</p>`).join("")}</div>
+    <div class="p4-one"><div class="p4-road"><i class="p4-track">${"<i></i>".repeat(EPISODES)}</i>${["dev", "maya", "you"].map((k) => `<span class="p4-here" data-who="${k}">${face(k, 40)}<b class="num"></b></span>`).join("")}</div>
+      <p class="p4-upto"><b class="cap"></b><small>Example</small></p>
+      <div class="p4-rows">${ALL.map((w) => `<div class="p4-row${w === "you" ? " me" : ""}">${face(w, 40)}<b>${PEOPLE[w].name}</b><i class="num"></i></div>`).join("")}</div>
+      <p class="p4-shut"></p></div>`;
+  const [first, last] = $$("h2", pin);
+  const says = $$(".y-say p", pin);
+  const card = $(".p4-one", pin);
+  const [ticks, here, rows, box, shut, upto] = [$$(".p4-track > i", card), $$(".p4-here", card), $$(".p4-row", card), $(".p4-rows", card), $(".p4-shut", card), $(".p4-upto b", card)];
+  let state = -1;
+  let high = 56;
+  function set(s) {
+    if (s === state) return;
+    const was = state;
+    state = s;
+    const on = ON[s];
+    const e = on.you;
+    // Everybody stands where they've got to; two on the same one, one behind the other.
+    const wide = $(".p4-track", card).clientWidth;
+    here.forEach((x) => {
+      const k = x.dataset.who;
+      const beside = ["you", "maya", "dev"].filter((w) => on[w] === on[k]).indexOf(k);
+      x.style.transform = `translate3d(${((on[k] - 0.5) / EPISODES) * wide - 20 - beside * 27}px, 0, 0)`;
+      x.style.zIndex = 5 - beside;
+      $("b", x).textContent = beside ? "" : `Ep ${on[k]}`;
+    });
+    ticks.forEach((t, i) => t.classList.toggle("seen", i < e));
+    upto.textContent = e < EPISODES ? `Your scores, up to Episode ${e}` : "The final scores";
+    const order = [...ALL].sort((a, b) => POINTS[b][e - 1] - POINTS[a][e - 1]);
+    rows.forEach((r, i) => {
+      const w = ALL[i];
+      r.style.transform = `translate3d(0, ${order.indexOf(w) * high}px, 0)`;
+      r.classList.toggle("first", !order.indexOf(w));
+      $(".num", r).textContent = POINTS[w][e - 1];
+    });
+    shut.innerHTML = e < EPISODES ? `${LOCK}<span>Episode ${e + 1} opens when you’ve watched it</span>` : "<span>Everybody’s seen it all</span>";
+    if (was < 0) return;
+    card.classList.remove("opens");
+    // (Asked how wide it is, the browser starts the light over.)
+    card.getBoundingClientRect();
+    card.classList.add("opens");
+  }
+  /** You catch up in one swipe, and it's seen: an episode, and the next, each opening its scores. */
+  const clock = timed([2600], () => set(Math.min(ON.length - 1, Math.floor(clock.is[0] * (ON.length - 1) + 0.96))));
+  let told = -1;
+  return {
+    measure() {
+      high = box.clientHeight / ALL.length;
+      box.style.setProperty("--row", `${high}px`);
+      const s = state;
+      state = -1;
+      set(Math.max(0, s));
+    },
+    run(px, size) {
+      const s = Number(px > size * 0.5);
+      clock.to(0, s);
+      if (s === told) return;
+      told = s;
+      [first, last].forEach((h, i) => h.classList.toggle("on", i === s));
+      says.forEach((p, i) => p.classList.toggle("on", i === s));
+    },
+  };
+}
+
 /** b: a season that ended years ago, and everybody at its first episode tonight; a swipe later it's Sunday, and nobody's where anybody else is. */
 const LONG = 12;
 const SUNDAY = { you: 4, maya: 9, dev: 6, riley: 2 };
@@ -125,9 +192,9 @@ export function years(el) {
 /** c: the pick that stays open till you press play, and the button to press. A tap presses it; so does the next swipe. */
 export function press(el) {
   const pin = $(".pin", el);
-  pin.innerHTML = `<div class="y-say"><h2 class="cap on">Nothing closes<br>till you<br>press play.</h2><p>Pick any time before you watch. Wednesday at 8, or Sunday at midnight.</p><p>Now it’s locked. What your friends got stays shut till you’ve watched it too.</p></div>
-    <div class="p2-press"><p class="p2-what"><b class="cap">Episode 5</b><small>Who lasts the longest?</small></p>
-      ${[["maya", "Pressed play on Wednesday"], ["dev", "Pressed play on Thursday"]].map(([k, t]) => `<div class="p2-friend">${face(k, 40)}<span><b>${PEOPLE[k].name}</b><small>${t}</small></span><em>${LOCK}Shut for you</em></div>`).join("")}
+  pin.innerHTML = `<div class="y-say"><h2 class="cap on">Nothing closes<br>till you<br>press play.</h2><p>Pick any time before you watch. Wednesday at 8, or Sunday at midnight.</p><p>Now it’s locked. Your friends’ picks open once you’ve watched it too.</p></div>
+    <div class="p2-press"><p class="p2-what"><b class="cap">Episode 5</b><small>Who’s safe this week?</small></p>
+      ${[["maya", "Pressed play on Wednesday"], ["dev", "Pressed play on Thursday"]].map(([k, t]) => `<div class="p2-friend">${face(k, 40)}<span><b>${PEOPLE[k].name}</b><small>${t}</small></span><em>${LOCK}Pick hidden</em></div>`).join("")}
       <div class="p2-mine"><span class="p2-photo"></span><span class="p2-you"><b>Your pick</b><small class="p2-when"></small></span><button type="button" class="p2-play" aria-pressed="false" aria-label="Press play"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M7 4.500v15l12.500-7.500z"/><path class="ok" d="M4.500 12.500l5 5L19.500 7"/></svg></button></div></div>`;
   const [says, box, play, when] = [$$(".y-say p", pin), $(".p2-mine", pin), $(".p2-play", pin), $(".p2-when", pin)];
   let state = -1;

@@ -150,53 +150,17 @@
       <div class="g-doors"><a class="k-go g-start" href="https://gameyourshow.com/play#start" data-door="room">Start a room</a><a class="k-go g-go" href="https://gameyourshow.com/play#bots" data-door="play">Play the bots</a></div>
     </div>
   </section>
-  <section class="y-part y-held b2 b2-a" data-part="party" data-v="a" style="--n:1">
+  <section class="y-part y-held b2 pl pl-a" data-part="party" data-v="a" style="--n:2">
     <i class="y-stop a"></i><i class="y-stop m"></i><i class="y-stop z"></i>
-    <div class="pin">
-      <div class="y-say g-alone">
-        <h2 class="cap">Call what happens next.</h2>
-        <p>A real football game, one question at a time. No account, and you’re in within ten seconds.</p>
-      </div>
-      <div class="y-say g-rooms">
-        <h2 class="cap">Call the game together.</h2>
-        <p>Send your friends four letters and they’re in, each on their own phone. No accounts. Nobody free? Play against bots.</p>
-        <p class="g-code" aria-label="A room’s letters"><b class="cap">K</b><b class="cap">Q</b><b class="cap">R</b><b class="cap">M</b></p>
-      </div>
-      <div class="b2-scene"></div>
-      <div class="g-doors"><a class="k-go g-start" href="https://gameyourshow.com/play#start" data-door="room">Start a room</a><a class="k-go g-go" href="https://gameyourshow.com/play#bots" data-door="play"><span class="g-alone">Play now</span><span class="g-rooms">Play the bots</span></a></div>
-    </div>
+    <div class="pin"></div>
   </section>
-  <section class="y-part y-held b2 b2-b" data-part="party" data-v="b" style="--n:1" hidden>
+  <section class="y-part y-held b2 pl pl-b" data-part="party" data-v="b" style="--n:1" hidden>
     <i class="y-stop a"></i><i class="y-stop m"></i><i class="y-stop z"></i>
-    <div class="pin">
-      <div class="y-say g-alone">
-        <h2 class="cap on">Rex bets big.<br>Gus loves a<br>long shot.</h2><h2 class="cap">A touchdown<br>before<br>halftime?</h2>
-        <p class="on">They’re bots, and they’re always up for it: a real football game, one question at a time. No account.</p><p>Real game, two minutes to go. They’ve all said what they think. What do you say?</p>
-      </div>
-      <div class="y-say g-rooms">
-        <h2 class="cap">Call the game together.</h2>
-        <p>Send your friends four letters and they’re in, each on their own phone. No accounts. Nobody free? Play against bots.</p>
-        <p class="g-code" aria-label="A room’s letters"><b class="cap">K</b><b class="cap">Q</b><b class="cap">R</b><b class="cap">M</b></p>
-      </div>
-      <div class="b2-scene"></div>
-      <div class="g-doors"><a class="k-go g-start" href="https://gameyourshow.com/play#start" data-door="room">Start a room</a><a class="k-go g-go" href="https://gameyourshow.com/play#bots" data-door="play"><span class="g-alone">Play now</span><span class="g-rooms">Play the bots</span></a></div>
-    </div>
+    <div class="pin"></div>
   </section>
-  <section class="y-part y-held b2 b2-c" data-part="party" data-v="c" style="--n:0" hidden>
+  <section class="y-part y-held b2 pl pl-c" data-part="party" data-v="c" style="--n:1" hidden>
     <i class="y-stop a"></i><i class="y-stop m"></i><i class="y-stop z"></i>
-    <div class="pin">
-      <div class="y-say g-alone">
-        <h2 class="cap" data-tonight></h2>
-        <p>Your phone asks what happens next. You call it before it does. No account.</p>
-      </div>
-      <div class="y-say g-rooms">
-        <h2 class="cap">Call the game together.</h2>
-        <p>Send your friends four letters and they’re in, each on their own phone. No accounts. Nobody free? Play against bots.</p>
-        <p class="g-code" aria-label="A room’s letters"><b class="cap">K</b><b class="cap">Q</b><b class="cap">R</b><b class="cap">M</b></p>
-      </div>
-      <div class="b2-scene"></div>
-      <div class="g-doors"><a class="k-go g-start" href="https://gameyourshow.com/play#start" data-door="room">Start a room</a><a class="k-go g-go" href="https://gameyourshow.com/play#bots" data-door="play"><span class="g-alone">Play along</span><span class="g-rooms">Play the bots</span></a></div>
-    </div>
+    <div class="pin"></div>
   </section>
 
   <!-- Your own pace: four friends, four strips of one picture. It's whole when everybody's seen it. -->
@@ -212,6 +176,10 @@
     </div>
   </section>
   <section class="y-part y-held p2 p2-a" data-part="pace" data-v="a" style="--n:1">
+    <i class="y-stop a"></i><i class="y-stop m"></i><i class="y-stop z"></i>
+    <div class="pin"></div>
+  </section>
+  <section class="y-part y-held p2 p2-d" data-part="pace" data-v="d" style="--n:1" hidden>
     <i class="y-stop a"></i><i class="y-stop m"></i><i class="y-stop z"></i>
     <div class="pin"></div>
   </section>
@@ -304,7 +272,7 @@
 <div class="y-bar">
   <div class="y-strip" role="group" aria-label="Make this page another show’s"></div>
   <div class="y-barrow">
-    <div class="y-pick" hidden></div>
+    <div class="y-pick" role="group" hidden></div>
     <button type="button" class="y-now" aria-expanded="false"><small>Pick your show</small><b class="cap" data-showing>Any show</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg></button>
     <a class="k-go" href="https://gameyourshow.com/start/1" data-door="start">{{start}}</a>
   </div>

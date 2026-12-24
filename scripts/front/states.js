@@ -5,6 +5,7 @@
 //   node scripts/front/states.js stills <folder> [part+letter[:states] ...]     games0:0,0.1,0.5  gamesb  sporta  partya  pacec ... (none: all of them)
 //        A part gone through a state at a time is swiped through, a still after each swipe; any other, at the shares of the way through it you give.
 //   node scripts/front/states.js swipes [--a=1a,3a,4a,5a]                       how many flicks from the top of each part to the next one's
+//        --bots             the party as it is till friends' rooms open
 //        --plain            each way as the page would be, with no letters in the bar (?plain), for showing beside one another
 //        --size=412x826 --port=3035 --page=try --reduce --settle=1900 --sheet=5 --flick=300x170    a flick: so many px of thumb in so many ms
 // Writes .ui-atlas/front2/look/<folder>/<part><letter>-<n>.png, and <folder>.jpg, the lot on one sheet. Prints whatever the page complains of.
@@ -19,9 +20,9 @@ const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}
 const [what, ...rest] = args.filter((a) => !a.startsWith("--"));
 const [width, height] = arg("size", "412x826").split("x").map(Number);
 const plain = args.includes("--plain");
-const url = (a) => `http://localhost:${arg("port", 3035)}/${arg("page", "try")}/${a ? `?a=${a}${plain ? "&plain" : ""}` : ""}`;
+const url = (a) => `http://localhost:${arg("port", 3035)}/${arg("page", "try")}/${a ? `?a=${a}${plain ? "&plain" : ""}` : ""}${args.includes("--bots") ? "#see-bots" : ""}`;
 const NUMBER = { games: 1, sport: 3, party: 4, pace: 5 };
-const ALL = ["games0:0,0.03,0.2,0.3,0.5,0.6,0.8,0.98", "gamesa", "gamesb", "gamesc", "sport0:0.02,0.37,0.7,1", "sporta:0.5", "party0:0.1,0.5,0.95", "partya", "partyb", "partyc", "pace0:0.02,0.32,0.53,0.75,1", "pacea", "paceb", "pacec"];
+const ALL = ["games0:0,0.03,0.2,0.3,0.5,0.6,0.8,0.98", "gamesa", "gamesb", "gamesc", "sport0:0.02,0.37,0.7,1", "sporta:0.5", "party0:0.1,0.5,0.95", "partya", "partyb", "partyc", "pace0:0.02,0.32,0.53,0.75,1", "pacea", "paceb", "pacec", "paced"];
 const PYTHON = path.join(os.homedir(), ".gys", "cuts-venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
 const SHEET = `
 import glob, sys, os
@@ -73,7 +74,7 @@ s.save(sys.argv[1] + ".jpg", quality=88)
       await page.waitForTimeout(2500);
       const thumb = await page.evaluate(() => matchMedia("(pointer: coarse)").matches && innerWidth < 900);
       for (const ask of asks) {
-        const [, part, way, said] = /^([a-z]+)([0abc])(?::([\d.,]+))?$/.exec(ask);
+        const [, part, way, said] = /^([a-z]+)([0abcd])(?::([\d.,]+))?$/.exec(ask);
         // Its own letter, tapped as somebody would: the bar has it once the part's on the screen.
         const there = async () => page.evaluate((p) => { const e = document.querySelector(`[data-part="${p}"]:not([hidden])`); scrollTo(0, e.getBoundingClientRect().top + scrollY + 2); }, part);
         if (plain) {

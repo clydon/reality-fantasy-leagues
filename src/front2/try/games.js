@@ -9,10 +9,13 @@ import { timed } from "./timed.js";
 const S = (v) => v / 100;
 const away = (i, w, h) => ({ x: w * (i % 2 ? 1.28 : -0.28), y: h * (0.12 + (i % 5) * 0.17), s: 0.5, o: 0 });
 const heart = `<svg viewBox="0 0 24 22" aria-hidden="true"><path class="full" d="M12 21C5 15.4 1 11.7 1 7.1 1 3.7 3.6 1 6.9 1 9 1 10.9 2 12 3.7 13.1 2 15 1 17.1 1 20.4 1 23 3.7 23 7.1c0 4.6-4 8.3-11 13.9z"/><path class="line" d="M12 19.700C5.500 14.500 2 11.100 2 7.200 2 4.200 4.200 2 6.900 2c1.800 0 3.500 1 4.400 2.600l.7 1.200.7-1.200C13.600 3 15.300 2 17.100 2 19.800 2 22 4.200 22 7.200c0 3.900-3.500 7.300-10 12.500z"/></svg>`;
-const chip = (c) => `<svg viewBox="0 0 60 26" aria-hidden="true"><path fill="${c}" d="M2 10v7c0 4.400 12.500 8 28 8s28-3.600 28-8v-7z"/><ellipse cx="30" cy="10" rx="28" ry="9" fill="${c}"/><path fill="#fff" opacity=".9" d="M9 17.500l6 2.200v5l-6-2.200zM26 20h8v5h-8zM45 19.700l6-2.200v5l-6 2.200z"/><ellipse cx="30" cy="10" rx="17" ry="5" fill="none" stroke="#fff" stroke-width="2" opacity=".85"/></svg>`;
 const NAMES = { you: "You", maya: "Maya", dev: "Dev", riley: "Riley" };
 const who = (k, n = "", size = 44) => `<span class="v2-who${k === "you" ? " you" : ""}">${face(k, size)}<small>${NAMES[k]}</small>${n === "" ? "" : `<b class="num">${n}</b>`}</span>`;
 
+/** A phone with little height has less for the picture: everybody in it a bit smaller, so nothing's on anything. */
+const teamSize = (w, h) => S(Math.min(w * 0.31, h * (h < 380 ? 0.247 : 0.29)));
+const pickSize = (w, h) => S(Math.min(w * 0.5, h * (h < 380 ? 0.43 : 0.47)));
+const palSize = (w, h) => S(Math.min(w * 0.255, h * (h < 380 ? 0.205 : 0.225)));
 let mode = "a";
 export const way = (m) => (mode = m);
 
@@ -26,28 +29,28 @@ export const DEALS = [
   {
     id: "teams", set: 0,
     at(i, w, h, [on = 0]) {
-      const s = S(Math.min(w * 0.31, h * 0.29));
+      const s = teamSize(w, h);
       const two = mode === "b" ? both(on) : 0;
       const cap = mode === "b" ? 0 : out(on);
-      const five = [0, 1, 2, 3, 7].indexOf(i);
+      const real = [0, 1, 2, 3, 7].indexOf(i);
       const twin = [4, 5, 6, 8, 9].indexOf(i);
-      if (five < 0 && twin < 0) return away(i, w, h);
-      const n = five < 0 ? twin : five;
+      if (real < 0 && twin < 0) return away(i, w, h);
+      const n = real < 0 ? twin : real;
       const y = 59 * s + 15;
       const alone = n < 3 ? { x: w * (0.165 + n * 0.335), y, s } : { x: w * (n === 3 ? 0.3325 : 0.6675), y: y + 118 * s + 12, s };
       // Side by side: the same five in both, two and two and one, theirs on the right with a captain.
       const t = S(Math.min(w * 0.215, h * 0.165));
-      const lead = five < 0 && n === 1;
-      const small = { x: (five < 0 ? w * 0.765 : w * 0.235) + (n === 4 ? 0 : (n % 2 ? 1 : -1) * 54 * t), y: h * 0.13 + 59 * t + Math.floor(n / 2) * 125 * t, s: t * (lead ? 1.24 : 1) };
+      const lead = real < 0 && n === 1;
+      const small = { x: (real < 0 ? w * 0.765 : w * 0.235) + (n === 4 ? 0 : (n % 2 ? 1 : -1) * 54 * t), y: h * 0.13 + 59 * t + Math.floor(n / 2) * 125 * t, s: t * (lead ? 1.24 : 1) };
       const at = { x: mix(alone.x, small.x, two), y: mix(alone.y, small.y, two) , s: mix(alone.s, small.s, two) * (n === 1 ? 1 + cap * 0.17 : 1 - cap * 0.06) };
-      return { ...at, z: n === 1 ? 14 : n < 3 ? 8 : 10, o: five < 0 ? Number(two > 0) : 1, tag: n === 1 && (cap > 0.4 || (lead && two > 0.6)) ? (two ? "Captain" : "Captain, counts twice") : null };
+      return { ...at, z: n === 1 ? 14 : n < 3 ? 8 : 10, o: real < 0 ? Number(two > 0) : 1, tag: n === 1 && (cap > 0.4 || (lead && two > 0.6)) ? (two ? "Captain" : "Captain, counts twice") : null };
     },
     over: `<em class="v2-tag cap">Your team</em><span class="v2-row">${[["maya", 36], ["you", 31], ["dev", 24], ["riley", 19]].map(([k, n]) => who(k, n)).join("")}</span>
       <span class="v2-heads"><b class="cap">No captain</b><b class="cap on">A captain</b></span><span class="v2-sum"><span><b class="num">31</b><small>points this week</small></span><span><b class="num">40</b><small>points this week</small></span></span>`,
     moved(el, w, h, [on = 0]) {
       const [tag, row, heads, sum] = el.children;
       const b = mode === "b";
-      const s = S(Math.min(w * 0.31, h * 0.29));
+      const s = teamSize(w, h);
       put(tag, { x: w / 2, y: 118 * s * 2 + 25, o: 1 - clamp(on * 4) });
       // Your points go up by what the captain made, and past Maya's.
       const up = b ? 0 : between(on, 0.42, 0.78);
@@ -122,40 +125,38 @@ export const DEALS = [
       if (row >= 0) return { x: w * (0.165 + row * 0.335), y: h * 0.13 + 68 * s, s: s * (row === 1 ? 1.1 : 0.96), dim: row === 1 ? 0 : 0.5, tag: row === 1 ? "Your bet" : null, z: row === 1 ? 20 : 10 };
       return away(i, w, h);
     },
-    over: `<b class="v2-ask cap">Who goes home?</b><span class="v2-bet"><span class="v2-chips">${["#c25fd0", "#3a63e0", "#d8404f", "#3a63e0", "#c25fd0"].map(chip).join("")}</span><span><b class="num">50</b><small>points on it</small></span><svg class="v2-to" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h16M13 5l7 7-7 7"/></svg><span class="win"><b class="num">150</b><small>if you’re right</small></span></span>`,
+    over: `<b class="v2-ask cap">Who goes home?</b><span class="v2-bet"><span><b class="num">50</b><small>points on it</small></span><svg class="v2-to" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h16M13 5l7 7-7 7"/></svg><span class="win"><b class="num">150</b><small>if you’re right</small></span></span>`,
     moved(el, w, h, [on = 1]) {
       const s = S(Math.min(w * 0.31, h * 0.3));
       const bet = el.children[1];
       put(bet, { y: h * 0.13 + 68 * s + 65 * s + 40 });
-      [...bet.firstElementChild.children].forEach((c, i) => {
-        const t = out(between(on, i * 0.09, 0.32 + i * 0.09));
-        put(c, { y: -i * 9 - (1 - t) * 70, o: clamp(t * 3) });
-      });
-      const t = out(between(on, 0.6, 1));
-      put(bet.children[2], { x: (1 - t) * -16, o: t });
-      put(bet.children[3], { x: (1 - t) * -26, o: t });
+      const down = out(between(on, 0, 0.4));
+      put(bet.children[0], { y: (1 - down) * -40, o: clamp(down * 2) });
+      const t = out(between(on, 0.5, 1));
+      put(bet.children[1], { x: (1 - t) * -16, o: t });
+      put(bet.children[2], { x: (1 - t) * -26, o: t });
     },
   },
   {
     id: "pool", set: 4,
     at(i, w, h, [on = 0]) {
       const two = mode === "b" ? both(on) : 0;
-      const big = S(Math.min(w * 0.5, h * 0.47));
+      const big = pickSize(w, h);
       const half = S(Math.min(w * 0.45, h * 0.46));
       const y = mix(h * 0.095 + 59 * big, h * 0.13 + 59 * half, two);
       // The same pick, in both: one card that turns out to be two.
       if (i === 4) return { x: mix(w / 2, w * 0.235, two), y, s: mix(big, half, two), tag: two > 0.5 ? "You’re out" : "Your pick", z: 20, dim: two * 0.62 };
       if (i === 8) return { x: mix(w / 2, w * 0.765, two), y, s: mix(big, half, two), tag: two > 0.5 ? "You’re still in" : null, z: 19, o: two > 0 ? 1 : 0 };
       const past = [1, 7, 9].indexOf(i);
-      const s = S(Math.min(w * 0.255, h * 0.225));
+      const s = palSize(w, h);
       return past < 0 ? away(i, w, h) : { x: w * (0.165 + past * 0.335), y: h * 0.095 + 118 * big + 30 + 59 * s + two * h * 0.3, s, tag: ["Maya’s pick", "Dev’s pick", "Riley’s pick"][past], z: 10, o: 1 - clamp(two * 2) };
     },
     over: `<span class="v2-pals">${["maya", "dev", "riley"].map((k) => face(k, 32)).join("")}</span><span class="v2-lives">${heart.repeat(3)}</span><span class="v2-heads"><b class="cap">One life</b><b class="cap on">Three lives</b></span><span class="v2-left"><span>${heart}</span><span>${heart.repeat(3)}</span></span>`,
     moved(el, w, h, [on = 0]) {
       const [pals, lives, heads, left] = el.children;
       const b = mode === "b";
-      const big = S(Math.min(w * 0.5, h * 0.47));
-      const s = S(Math.min(w * 0.255, h * 0.225));
+      const big = pickSize(w, h);
+      const s = palSize(w, h);
       const y = h * 0.095 + 118 * big + 30;
       [...pals.children].forEach((f, i) => put(f, { x: w * (0.165 + i * 0.335) - 50 * s - 9, y: y - 11, o: b ? 1 - clamp(on * 3) : 1 }));
       fade(lives, b ? 0 : 1);
@@ -180,7 +181,7 @@ export const DEALS = [
 const SAYS = [
   { name: "Fantasy league", does: "Pick a team of five from the cast.", wins: "What they do on the show scores you points. Best team wins.", sport: ["Pick a team of five players.", "What they do in the game scores you points. Best team wins."] },
   { name: "Pick’em", does: "Two at a time: who lasts longer?", wins: "Most right wins.", sport: ["Two at a time: who wins?", "Most right wins."] },
-  { name: "Bracket", does: "Pick who wins every game, right up to the last one.", wins: "Most right wins. Later games pay more." },
+  { name: "Bracket", does: "Pick who wins every game, right up to the last one.", wins: "Most right wins. Later games count more." },
   { name: "Bet your points", does: "Everybody gets the same points, never money. Bet some on who goes home.", wins: "Right pays triple. Most points wins.", sport: ["Everybody gets the same points, never money. Bet some on who wins.", "Right pays triple. Most points wins."] },
   { name: "Survival pool", does: "Each week, pick somebody who won’t go home.", wins: "If they do, you’re out. Last one in wins.", sport: ["Each week, pick a team that’ll win.", "If they lose, you’re out. Last one in wins."] },
 ];
