@@ -214,7 +214,9 @@ release, while about 19 cards were made. Two causes:
   release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
   both an hour after the release and mend the step they name.** [S, once it's named]
 
-  **After 5.3 it stopped:** the first Homes after two hourly jobs (6:52 and 7:05 PM) made none of 35, and the job said "seasons and games moved: none". Why isn't known, so read the first Home of a morning once more.
+  **Found (2026-12-24, `after-5.5`): ESPN calls the one book "DraftKings" one hour and "Draft Kings" the next,** on every game at once. The job at 9:17 and 11:17 PM said `slates 17`, the ones between `none`; on a copy of production the kept lines go back and forth between the two all season, three times in four hours on December 6.
+  Each change was a change to every game still to play, so to every season with one that week and every card on it. It never showed on a copy because ESPN hadn't happened to change while anyone watched. **Mended:** a line whose numbers haven't moved stays as it was kept (sports/matchup.ts `storeEvents`; check-finals.js proves it by the
+  season's version). The hourly job needs it as much as the server: it goes live there with the push to master. **Close this once a morning's first Home and the night's `moved` lines are clean.**
 
 **745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
 `plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]

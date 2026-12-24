@@ -16,6 +16,7 @@
 // An answer the sport's reader throws on is said and, two days on, kept as none (it never holds up the rest).
 // And a final mended after it was kept (BACKLOG 746): on a game somebody plays on, read again by the hourly job's first run past half an hour and
 // past an hour and a half, the mended count kept; on one nobody plays on, a day later as ever.
+// And a game's line kept again under the book's other spelling (BACKLOG 742): its season's cards stand; with its numbers moved, they don't.
 // Every row it makes is keyed "zt-" (the show's slug; its season, episodes and people go with it) or provider "zt-espn"; it
 // removes them at the end (--keep leaves them; the next run removes them first). Refuses a non-local database. Prints PASS/FAIL.
 //
@@ -35,6 +36,7 @@ const USER = "zt-finals-user";
 const { pool } = jiti("../../src/lib/server/db.ts");
 const { saveFinals } = jiti("../../src/lib/server/sports/finals.ts");
 const { leagueGames, sidesFor } = jiti("../../src/lib/server/sports/score.ts");
+const { storeEvents } = jiti("../../src/lib/server/sports/matchup.ts");
 const { bracketOf } = require("../../src/lib/game/sequence/bracket.js");
 const { sportOf, storedGame, storedField, storedCard, statePoints, defaultsFor, groupOf } = jiti("../../src/lib/sports/index.ts");
 const { statMoments } = require("../../src/lib/game/sequence/stats.js");
@@ -227,6 +229,18 @@ async function down() {
     check((await run(190)).asked.length === 0, "then no more that night");
     const day = await run(10 + 25 * 60 + 5);
     check(day.asked.includes("zt-alone") && (await kept("zt-alone")).lines[who].PTS === was + 1, "the one nobody plays on: a day later, as ever", day.asked.join());
+
+    // The same line under the book's two names, on the game still to play.
+    const line = (book, spread) => storeEvents(P, "basketball/nba", [{ id: "zt-next", name: "ZT next", at: iso(DAY), state: "pre", final: false, competitors: [["20", true], ["5", false]].map(([id, home]) => ({ team: { id, name: `ZT ${id}`, abbreviation: id }, home, score: "0", winner: null })), odds: { provider: book, details: `ZT ${spread}`, overUnder: 220.5, spread } }]);
+    const at742 = async () => (await pool.query("SELECT v::text FROM season_versions WHERE season_id = $1", [seasonId])).rows[0]?.v;
+    await line("DraftKings", -3);
+    const v1 = await at742();
+    await line("Draft Kings", -3);
+    const v2 = await at742();
+    check(!!v1 && v1 === v2, "the same line by the book's other name: the season's cards stand", `${v1} to ${v2}`);
+    await line("Draft Kings", -3.5);
+    const moved = (await pool.query("SELECT odds FROM sports_events WHERE provider = $1 AND event_id = 'zt-next'", [P])).rows[0].odds;
+    check((await at742()) !== v2 && moved.spread === -3.5, "the line moved: kept, and they're made again", JSON.stringify(moved));
   } finally {
     if (!keep) await down();
     await pool.end();
