@@ -32,7 +32,8 @@
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
 //                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
-//   the switch    Settings turns it on and off, with Undo, and Home is the one it says from the first paint
+//   the switch    whoever has never touched it, or has no settings at all, has the new Home from the first paint, and from what the phone kept; Settings puts
+//                 the older one back and takes it off again, with Undo, and Home is the one it says from the first paint
 // Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
 // it changes. Exit 1 on a failure.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -1044,42 +1045,71 @@ const PARTS = {
   },
 
   "the switch": async () => {
-    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [WORLD.users.alex]);
+    const me = WORLD.users.alex;
+    const kept = async () => (await q("SELECT hub FROM user_settings WHERE user_id = $1", [me]))[0]?.hub;
+    const [{ was }] = await q("SELECT to_jsonb(s) AS was FROM user_settings s WHERE user_id = $1", [me]);
+    /** Their settings as they were, but for this. */
+    const back = async (hub) => (await q("DELETE FROM user_settings WHERE user_id = $1", [me]), await q("INSERT INTO user_settings SELECT * FROM jsonb_populate_record(NULL::user_settings, $1::jsonb)", [JSON.stringify({ ...was, hub })]));
     // On its own clock: Undo lets a tap go in its first moment (ui/toast.tsx), which on a stopped one never passes.
     const { page, close } = await phone("alex", { clock: false });
     try {
-      await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
-      await page.locator("[data-upnext]").waitFor({ timeout: 60000 });
-      check((await page.locator("[data-channels]").count()) === 0 && (await page.locator('[data-hub="focus"], [data-hub="grow"]').count()) === 1, "off for everybody: today's Home");
+      // Which of the two was ever on the page, from its first paint.
+      const seen = new Set();
+      await page.exposeFunction("__saw", (x) => seen.add(x));
+      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "older" : "new") : document.querySelector("[data-upnext]") ? "older" : "-")).observe(document, { childList: true, subtree: true }));
+      // The next page opens with nothing of Home kept on the phone. (The app keeps it once more as a page goes.)
+      await page.addInitScript(() => sessionStorage.getItem("zt-fresh") && (sessionStorage.removeItem("zt-fresh"), localStorage.removeItem("gys.kept-reads")));
+      const forget = () => page.evaluate(() => sessionStorage.setItem("zt-fresh", "1")).catch(() => {});
+      const first = async (which) => {
+        seen.clear();
+        await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
+        await page.locator(which === "new" ? "[data-channels]" : "[data-upnext]").waitFor({ timeout: 60000 });
+        await page.waitForTimeout(1500);
+        return [...seen].filter((x) => x !== "-").join() === which;
+      };
+      for (const [who, sql] of [["somebody who has never touched the switch", "UPDATE user_settings SET hub = NULL WHERE user_id = $1"], ["somebody with no settings at all", "DELETE FROM user_settings WHERE user_id = $1"]]) {
+        await q(sql, [me]);
+        await forget();
+        check(await first("new"), `${who}: the new Home from the first paint, and never the older one`, [...seen]);
+        check(await first("new"), "and again, from what the phone kept", [...seen]);
+      }
+      await back(null);
+
       await page.goto(`${BASE}/settings`, { waitUntil: "load", timeout: 180000 });
       const row = page.locator('[data-setting="hub"]');
-      await row.waitFor({ timeout: 60000 });
-      await row.scrollIntoViewIfNeeded();
-      check((await row.getAttribute("aria-checked")) === "false", "The new hub, on your page: off");
+      const ready = async () => (await row.waitFor({ timeout: 60000 }), await row.scrollIntoViewIfNeeded(), await page.waitForTimeout(500));
+      const on = () => row.getAttribute("aria-checked");
+      await ready();
+      check((await on()) === "true" && /Turn it off to get the old one back/.test(await row.innerText()), "The new Home, on their page: on, and how to get the old one", await row.innerText());
+      await shot(page, "settings");
       await row.tap();
       await page.waitForTimeout(900);
-      await shot(page, "settings");
-      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "on, and kept on the account");
-      const seen = [];
-      await page.exposeFunction("__saw", (x) => seen.push(x));
-      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "today" : "channels") : document.querySelector("[data-upnext]") ? "today" : "-")).observe(document, { childList: true, subtree: true }));
-      await home(page);
-      await page.waitForTimeout(1500);
-      check(!seen.includes("today") && !seen.includes("both"), "Home is Channels from the first paint", [...new Set(seen)]);
+      check((await on()) === "false" && (await kept()) === "today" && /You have the old one/.test(await row.innerText()), "off, and kept on the account", [await kept(), await row.innerText()]);
+      await shot(page, "settings-off");
+      check(await first("older"), "Home is the older one, from the first paint", [...seen]);
+      await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+      check(await first("new"), "turned on from another phone: the new one here from the first paint, whatever this one kept", [...seen]);
+      await q("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [me]);
       await page.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await row.waitFor();
-      await row.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
+      await ready();
+      await row.tap();
+      await page.waitForTimeout(900);
+      check((await on()) === "true" && (await kept()) === "channels", "on again", await kept());
+      check(await first("new"), "and Home is the new one from the first paint", [...seen]);
+      await page.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await ready();
       await row.tap();
       await page.getByRole("button", { name: "Undo" }).waitFor();
       await page.waitForTimeout(500);
       await page.getByRole("button", { name: "Undo" }).tap();
-      await page.waitForTimeout(300);
-      await page.waitForTimeout(1500);
-      check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "off, and Undo puts it back");
+      await page.waitForTimeout(1800);
+      check((await on()) === "true" && (await kept()) === "channels", "off, and Undo puts it back", await kept());
+      // An app that's been open since before everybody had it says off as null.
+      const put = async (hub) => (await page.request.put(`${BASE}/api/me/profile`, { data: { hub }, headers: { origin: BASE } })).status();
+      check((await put(null)) === 200 && (await kept()) === "today" && (await put("other")) === 400, "off from an app opened before the release is off; a word it doesn't know isn't kept", await kept());
     } finally {
       await close();
-      await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [WORLD.users.alex]);
+      await back("channels");
     }
   },
 };

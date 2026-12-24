@@ -186,6 +186,8 @@ const REFILLS = {
   // any more (docs/PLAN-talk.md slice 2).
   "0510_lines_know_their_place.sql": ["chat_messages"],
   "0510_watch_lines.after.sql": ["chat_messages"],
+  // "What do you watch?" on, where nobody had turned it off.
+  "0512_everybodys_home.sql": ["app_settings"],
 };
 
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.

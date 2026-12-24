@@ -31,6 +31,7 @@ import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
 import { seasonTail } from "@/lib/game/season-name.js";
 import { ownOf, ownSwitches } from "@/lib/server/sports/score-switch";
+import { onNewHome } from "@/lib/hub/whose";
 import { leagueOf } from "@/new/couch/where";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
@@ -52,7 +53,7 @@ import { leagueOf } from "@/new/couch/where";
 //
 // Channels' first visit (docs/PLAN-hub.md): `?first=<the phone's couch, or 1>` from a phone on Channels that has none of its sport yet, and the
 // answer carries `first` (sports/first.ts: my teams and their leagues' days as they're kept, never a score), read beside the steps below so it
-// adds no wait. Someone with nothing of theirs a sport, or on today's Home, is answered as ever.
+// adds no wait. Someone with nothing of theirs a sport, or on the older Home, is answered as ever.
 //
 // Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
 // (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
@@ -160,7 +161,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const query = new URL(req.url).searchParams;
   const asked = query.get("first");
   const first =
-    asked && face.rows[0]?.hub === "channels" && (fan || myGames.some((g) => g.on && !g.archived)) && sportsFor(req) === (sportsTape() ?? undefined)
+    asked && onNewHome(face.rows[0]?.hub) && (fan || myGames.some((g) => g.on && !g.archived)) && sportsFor(req) === (sportsTape() ?? undefined)
       ? sw.time("first", firstSport({
           userId: user.id,
           // The couch the phone will open on (data.ts useCurrentCouch).
@@ -341,14 +342,14 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       shareWhere: face.rows[0]?.share_where !== false,
       // Which couch the hub shows, for your account (settings Round 2, C25): a new phone opens on it.
       hubCouch: (face.rows[0]?.hub_couch as string | null) ?? null,
-      // Which hub is yours (0497): "channels", or null for today's Home.
+      // Which Home they've asked for (lib/hub/whose.ts).
       hub: (face.rows[0]?.hub as string | null) ?? null,
       // Home's champion plates you closed (0484), by season: closed on every device.
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
       // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
       hidden: Number(face.rows[0]?.hidden ?? 0),
-      // Somebody on a couch asked what they watch, and it isn't answered yet: who (watch-ask.ts).
-      ...(face.rows[0]?.asked_by == null ? {} : { watchAsk: face.rows[0].asked_by as string }),
+      // Somebody on a couch asked what they watch, and it isn't answered yet: who (watch-ask.ts). Theirs alone to be told: not an admin looking as them.
+      ...(face.rows[0]?.asked_by == null || isImpersonating(session) ? {} : { watchAsk: face.rows[0].asked_by as string }),
     },
     couches: couchRows.map((c) => ({
       id: c.id,

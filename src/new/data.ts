@@ -5,7 +5,8 @@ import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery,
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
-import { useMeMaybe } from "./session";
+import { keptAs, onNewHome, type HomeChoice } from "@/lib/hub/whose";
+import { useMeMaybe, type Me } from "./session";
 import { resolveFaces } from "@/lib/faces";
 import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
@@ -455,13 +456,13 @@ const FIRST_SPORT = ["new-design", "first-sport"] as const;
 export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "scores">>(FIRST_SPORT);
 
 /**
- * The home read. On Channels, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
+ * The home read. On the new Home, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
  * (lib/server/sports/first.ts): each part is put where its own hook looks, so the page goes up on this one read. What the phone has already
  * stays, and days that weren't all in their time are asked for again behind the page.
  */
-async function readHome(client: QueryClient, hub: string | null | undefined): Promise<Home> {
+async function readHome(client: QueryClient, newHome: boolean): Promise<Home> {
   const has = client.getQueryCache().findAll({ queryKey: ["new-design", "sports-schedule"] }).some((q) => q.queryKey.length > 4 && q.state.data !== undefined);
-  const { first, ...home } = await get<Home & { first?: FirstSport }>(`${homeUrl()}${hub === "channels" && !has ? `&first=${readCouch() ?? 1}` : ""}`);
+  const { first, ...home } = await get<Home & { first?: FirstSport }>(`${homeUrl()}${newHome && !has ? `&first=${readCouch() ?? 1}` : ""}`);
   if (first) {
     const put = (key: unknown[], data: unknown, fresh = true) => {
       if (client.getQueryData(["new-design", ...key]) === undefined) client.setQueryData(["new-design", ...key], data, fresh ? undefined : { updatedAt: 0 });
@@ -475,16 +476,22 @@ async function readHome(client: QueryClient, hub: string | null | undefined): Pr
   return home;
 }
 
+/** Which Home is theirs, as last heard: from a home read, or the switch in Settings, since the page opened; till then from the page itself, which knows
+ *  better than a Home this phone kept. */
+const theirHome = (was: { data: Home | undefined; dataUpdatedAt: number } | undefined, me: Me | null) => onNewHome(was?.data && was.dataUpdatedAt >= performance.timeOrigin ? was.data.user.hub : me?.hub);
+export function useNewHome(): boolean {
+  const me = useMeMaybe();
+  const { data, dataUpdatedAt } = useHome();
+  return theirHome({ data, dataUpdatedAt }, me);
+}
+
 export function useHome(enabled = true) {
   const client = useQueryClient();
   const me = useMeMaybe();
   const q = useQuery({
     queryKey: HOME_KEY,
-    queryFn: () => {
-      // The switch as it was last heard: from a home read (or Settings) since the page opened, else from the page itself.
-      const was = client.getQueryState<Home>(HOME_KEY);
-      return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
-    },
+    // (Off the signed-in pages, where nobody has been told whose it is, there's no Home to open: `me` null.)
+    queryFn: () => readHome(client, !!me && theirHome(client.getQueryState<Home>(HOME_KEY), me)),
     staleTime: 60_000,
     enabled,
   });
@@ -1759,7 +1766,7 @@ function useStoredCouch(): string | null {
  * before the home is in, and almost always the one the hub opens on. While the home is still coming, its hub, On now and teams are
  * asked for at once, under the keys the hub's sections read, so they wait on one round trip, not two. Once the home is in, nothing.
  */
-export function useEarlyCouchReads(home: Home | undefined, /** On Channels my teams come with the home read (readHome). */ channels = false) {
+export function useEarlyCouchReads(home: Home | undefined, /** There my teams come with the home read (readHome). */ newHome: boolean) {
   const stored = useStoredCouch();
   const early = home ? null : stored;
   useCouchHub(early);
@@ -1767,7 +1774,7 @@ export function useEarlyCouchReads(home: Home | undefined, /** On Channels my te
   // The sports reads the strip's week waits on (the couch's teams, your games), unless this phone knows nothing of yours is a sport
   // (the last home's `sports`, kept as a hint: someone with no sports asks neither).
   const maybeSports = sportsHint() !== false;
-  useCouchTeams(maybeSports && !channels ? early : null);
+  useCouchTeams(maybeSports && !newHome ? early : null);
   useMySportsGames(!!early && maybeSports);
   const sports = home?.sports;
   useEffect(() => {
@@ -1996,14 +2003,14 @@ function faceIn(h: Home, userId: string): PersonFace | null {
   return null;
 }
 
-/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what Channels opens on is asked for
+/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what the new one opens on is asked for
  *  there and then, so it's on the phone by the time they're back on Home. */
 export function useAfterHub() {
   const qc = useQueryClient();
   return useCallback(
-    (hub: "channels" | null, saved = false) => {
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub } } : h));
-      if (saved && hub) void qc.fetchQuery({ queryKey: HOME_KEY, queryFn: () => readHome(qc, hub) }).catch(() => {});
+    (newHome: boolean, saved = false) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub: keptAs(newHome) } } : h));
+      if (saved && newHome) void qc.fetchQuery({ queryKey: HOME_KEY, queryFn: () => readHome(qc, true) }).catch(() => {});
     },
     [qc]
   );
@@ -2022,7 +2029,7 @@ export const profileApi = {
     redditNamesHidden?: boolean;
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode } | { pause: boolean };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
-    hub?: "channels" | null;
+    hub?: HomeChoice;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
   /** Your picture, already made small (256 by 256). Answers its version. */
   picture: async (image: Blob): Promise<{ picture: number }> => {

@@ -95,7 +95,7 @@ const PHONE = "http://127.0.0.1:9/zt-one-door";
         await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [PHONE]);
         await pool.query("DELETE FROM notification_prefs WHERE user_id = $1", [world.users.alex]);
       }
-      if (name === "channels") await pool.query("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [world.users.alex]);
+      if (name === "channels") await pool.query("UPDATE user_settings SET hub = 'today' WHERE user_id = $1", [world.users.alex]);
     }
     if (FILMS) {
       await go("/settings");

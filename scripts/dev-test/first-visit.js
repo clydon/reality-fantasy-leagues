@@ -3,7 +3,7 @@
 // everything that changes in its first view after, and what the visit cost: calls and how many deep they wait on one another, bytes, queries,
 // the server's CPU. The processor slowed and a phone's network, both by CDP, so two builds can be told apart on this PC.
 //
-//   node scripts/dev-test/hub-i-world.js up --stage=G3 --teams=alex:football/nfl:17,alex:hockey/nhl:1,riley:football/nfl:17   (then user_settings.hub)
+//   node scripts/dev-test/hub-i-world.js up --stage=G3 --teams=alex:football/nfl:17,alex:hockey/nhl:1,riley:football/nfl:17
 //   (a production build on the world's clock, its database through db-far.js and its sports from espn-at.js, node --inspect=9346: one server at a time)
 //   BASE=http://localhost:3036 node scripts/dev-test/first-visit.js [--who=alex,casey] [--times=3] [--slow=4] [--rtt=60] [--down=8] [--up=3]
 //        [--inspect=9346] [--far=5444] [--said] (every change in the first view, in words) [--shots=<dir>] (as it's first there, and a moment after)

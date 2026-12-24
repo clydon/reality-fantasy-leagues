@@ -30,6 +30,7 @@ const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { buildDemoState } = jiti("../../src/lib/game/demo-season-builder.ts");
 const S = require("../../src/lib/game/state-logic.js");
+const { olderHome } = require("./older-home");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 const PASSWORD = "zt-pass-12345";
@@ -265,6 +266,7 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
       id(), users[who], hash,
     ]);
   }
+  await olderHome(pool, Object.values(users));
 
   // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere. A real
   // season with no premiere of its own (the snapshot) keeps its day: the next episode airs on the coming Wednesday (today's, before
