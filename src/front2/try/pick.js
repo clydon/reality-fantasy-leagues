@@ -11,6 +11,10 @@ export const CHOICES = [
   { n: "3", id: "sport", name: "Sports", ways: { 0: 5, a: 2 }, pick: "a" },
   { n: "4", id: "party", name: "The party", ways: { 0: 4, a: 4, b: 3, c: 3 }, pick: "a" },
   { n: "5", id: "pace", name: "Own pace", ways: { 0: 5, a: 3, b: 3, c: 3, d: 3 }, pick: "d", says: { d: "one scoreboard" } },
+  // Three that could be shorter, as they are and as they'd be: the same part, less of it.
+  { n: "6", id: "wall", name: "The posters", ways: { 0: 4, s: 3 }, pick: "s", says: { s: "let go sooner" } },
+  { n: "7", id: "made", name: "Every moment scores itself", ways: { 0: 6, s: 5 }, pick: "s", says: { 0: "seven shows", s: "four shows" } },
+  { n: "8", id: "watch", name: "Or just watch", ways: { 0: 5, s: 4 }, pick: "s", says: { 0: "four shows", s: "three shows" } },
 ];
 const asked = Object.fromEntries((/[?&]a=([\w,]+)/.exec(location.search)?.[1] ?? "").split(",").filter(Boolean).map((x) => [x.slice(0, -1), x.at(-1)]));
 /** What each part is right now, by its id. */
@@ -23,7 +27,11 @@ export const rooms = () => open;
 const sections = (id) => $$(`[data-part="${id}"]`);
 /** Shows the one that's picked of each part, and hides its others. */
 export function dress() {
-  for (const { id } of CHOICES) sections(id).forEach((s) => (s.hidden = !s.dataset.v.includes(now[id])));
+  for (const { id } of CHOICES)
+    sections(id).forEach((s) => {
+      if (s.dataset.v) s.hidden = !s.dataset.v.includes(now[id]);
+      else s.classList.toggle("short", now[id] === "s");
+    });
 }
 /** `picked(id)`: a part's become another; `el`: where the letters go. */
 export function letters(el, picked) {
@@ -34,7 +42,7 @@ export function letters(el, picked) {
     const all = Object.keys(on.ways);
     el.setAttribute("aria-label", on.name);
     const party = on.id === "party" && w0 !== "0";
-    el.innerHTML = `<small>${on.ways[w0]} swipes${on.says?.[w0] ? `, ${on.says[w0]}` : ""}${party ? ` <button type="button" data-rooms>${open ? "Rooms open" : "Till rooms open"}</button>` : ""}</small><span>${all.map((w) => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}"${w === on.pick ? ' data-mine title="Suggested"' : ""}>${w === "0" ? "Now" : all.length > 2 ? w.toUpperCase() : "New"}</button>`).join("")}</span>`;
+    el.innerHTML = `<small>${on.ways[w0]} swipes${on.says?.[w0] ? `, ${on.says[w0]}` : ""}${party ? ` <button type="button" data-rooms>${open ? "Rooms open" : "Till rooms open"}</button>` : ""}</small><span>${all.map((w) => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}"${w === on.pick ? ' data-mine title="Suggested"' : ""}>${w === "0" ? "Now" : w === "s" ? "Shorter" : all.length > 2 ? w.toUpperCase() : "New"}</button>`).join("")}</span>`;
   };
   el.addEventListener("click", (e) => {
     if (e.target.closest("[data-rooms]")) {

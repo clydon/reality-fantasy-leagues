@@ -5,27 +5,28 @@
 // the list beside the page (docs/FRONT-SHOWS.md, lead.js). Somebody's own, typed or picked, is all of it from then on.
 import { $, $$, between, both, clamp, during, fade, go, make, mix, out, put, reduce, scroller, src, view, whileSeen, wideScreen } from "../kit/kit.js";
 import { deal } from "../kit/deal.js";
-import { PLAYS, changing } from "../yours/games.js";
-import { ROOMS, party as partyOf } from "../kit/party.js";
+import { PLAYS, changing } from "./was/games.js";
+import { ROOMS, party as partyOf } from "./was/party.js";
 import { doors, follow, night, talk, typed } from "../kit/pieces.js";
 import { sports } from "../kit/seasons.js";
 import { KINDS, anyShow, face, ours } from "../kit/shows.js";
 import { LEAGUES, SPOKEN } from "../kit/sports.js";
 import { SIDES, cityOf, lightOf, own, side } from "../kit/marks.js";
-import { codeOf, doorOf } from "../yours/codes.js";
-import { castOf, lineup, standing } from "../yours/lead.js";
-import { IDEAS, dealt as inTurn } from "../yours/ideas.js";
-import { line } from "../yours/line.js";
-import { lift, steps } from "../yours/steps.js";
-import { BOOKS, ROUND, scoring } from "../yours/scores.js";
-import { channels, stats as statsOf } from "../yours/watch.js";
-import { H, set, stage, world } from "../yours/world.js";
+import { codeOf, doorOf } from "./was/codes.js";
+import { castOf, lineup, standing } from "./was/lead.js";
+import { IDEAS, dealt as inTurn } from "./was/ideas.js";
+import { line } from "./was/line.js";
+import { lift, steps } from "./was/steps.js";
+import { BOOKS, ROUND, scoring } from "./was/scores.js";
+import { channels, stats as statsOf } from "./was/watch.js";
+import { H, set, stage, world } from "./was/world.js";
 import { DEALS, FIRSTS, filled, games as fiveOf, way } from "./games.js";
 import { once } from "./sport.js";
 import { night as party1, round, thread } from "./party.js";
 import { ahead, board, press, years } from "./pace.js";
 import { nextGame } from "./tonight.js";
 import { clutch } from "./clutch.js";
+import { timed } from "./timed.js";
 import { dress as choose, letters, now as WAY, rooms } from "./pick.js";
 
 choose();
@@ -84,8 +85,10 @@ function plan() {
   // What's just been typed, then one after another, the last with a place for a moment of your own (so never a sport: nobody looks a play up).
   const by = (k) => SPORTS.find((x) => x.key === k) ?? list.find((x) => x.key === k);
   used.add(TYPED.key);
-  show.made = [...new Set([mine ?? TYPED, ...ROUND.map(by).filter(Boolean)])].slice(0, 7);
-  if (mine && mine.kind !== "sport") show.made = [...show.made.slice(1, 6), mine];
+  // (Shorter, the last of the four's Survivor: the moment you add is about its rice.)
+  const [round, many] = WAY.made === "s" ? [["bigbrother", "nfl", "survivor"], 4] : [ROUND, 7];
+  show.made = [...new Set([mine ?? TYPED, ...round.map(by).filter(Boolean)])].slice(0, many);
+  if (mine && mine.kind !== "sport") show.made = [...show.made.slice(1, many - 1), mine];
   show.along = only(next(has("drama")));
   // The big ones again where a part's one show long (the user, 2026-12-23: "I want more popular shows shown first").
   const big = (k) => list.find((x) => x.key === k);
@@ -96,7 +99,7 @@ function plan() {
   show.soon = mine ? (mine.at?.is === "soon" ? mine : null) : (soon ?? null);
   // Four that anybody might have on: two everybody knows, one that's coming, and one you'd never heard of.
   const watched = [big("bigbrother") ?? next((s) => s.at.is === "on" && s.kind !== "sport"), number, soon ?? lead.find((s) => s.kind === "drama"), list.find((s) => s.key === "taskmaster")].filter(Boolean);
-  show.watch = mine ? [mine, ...watched.filter((s) => s.key !== mine.key)].slice(0, 4) : watched;
+  show.watch = (mine ? [mine, ...watched.filter((s) => s.key !== mine.key)] : watched).slice(0, WAY.watch === "s" ? 3 : 4);
   show.end = mine;
 }
 
@@ -219,10 +222,16 @@ const hang = () => {
 const box = $("[data-name-one] span");
 /** What's come to rest still gives a little under a thumb: a held picture goes by a few pixels with it, whatever else it's doing. */
 const give = (el, real) => put(el, { y: mix(17, -17, real) });
+/** The name that isn't on the wall, typed: by the clock where the part's short, else as far as you've scrolled. */
+const write = (t) => {
+  const n = Math.round(t * TYPED.name.length);
+  if (box.textContent.length !== n) box.textContent = TYPED.name.slice(0, n);
+};
+const typing = timed([TYPED.name.length * 75], () => write(typing.is[0]));
 const wall = (p) => {
   lanes.forEach((l, i) => put(l, { x: (i % 2 ? -1 : 1) * (p - 0.5) * view.w * (0.7 + (i % 3) * 0.16) }));
-  const n = Math.round(between(p, 0.4, 0.7) * TYPED.name.length);
-  if (box.textContent.length !== n) box.textContent = TYPED.name.slice(0, n);
+  if (WAY.wall === "s") typing.to(0, Number(p > 0.36));
+  else write(between(p, 0.4, 0.7));
   put($(".y-notin"), { y: mix(90, 0, out(between(p, 0.14, 0.32))), o: between(p, 0.14, 0.24) });
   fade($(".y-wall .y-say p"), 1 - between(p, 0.2, 0.32));
 };
@@ -384,7 +393,10 @@ const party = (p, _, __, real) => {
   playing.run(p);
 };
 let home;
-const watch = (p) => home?.run(p);
+/** How many times it goes on to the next show, and a bit to rest on the last. */
+const rests = () => show.watch.length - 0.75;
+// (It's written for four, watch.js: three of them are the first of its way.)
+const watch = (p) => home?.run(Math.min(p * rests(), show.watch.length - 0.85) / 3.25);
 const counted = statsOf(part("stats"));
 const numbers = $(".q-box");
 const stats = (p, _, __, real) => {
@@ -457,7 +469,7 @@ function lay() {
   add("pace", show.pace, (p, _, stands) => (WAY.pace === "0" ? { x: wide ? -view.w * 0.06 : 0, y: under("pace", stands, 0.9), s: wide ? mix(1, 1.07, p) : 0.9, foot: 0.8 } : { x: view.w * 0.2, o: 0.24, veil: 0.66 }));
   add("along", show.along, (p) => ({ x: wide ? 0 : view.w * 0.1, s: mix(1.02, 1.14, p), veil: 0.22 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
-  show.watch.forEach((s, i) => add(`watch${i}`, s, (p, _, stands) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: under("watch", stands, 0.84), s: wide ? mix(1, 1.05, p) : 0.84, veil: 0.06 }), i ? () => within("watch", (i + 0.03) / 3.25, 1)()[0] : top("watch"), i ? within("watch", (i - 0.65) / 3.25, (i + 0.03) / 3.25) : null));
+  show.watch.forEach((s, i) => add(`watch${i}`, s, (p, _, stands) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: under("watch", stands, 0.84), s: wide ? mix(1, 1.05, p) : 0.84, veil: 0.06 }), i ? () => within("watch", (i + 0.03) / rests(), 1)()[0] : top("watch"), i ? () => within("watch", (i - 0.65) / rests(), (i + 0.03) / rests())() : null));
   add("stats", { ...lead[0], c: "#23315c", deep: "#080c18", glow: "#ffb45a", kind: "sport", lines: [], art: null, when: "", name: "Survivor" }, () => ({ veil: 0 }));
   if (show.soon) add("soon", show.soon, (p) => ({ x: wide ? 0 : view.w * 0.16, s: mix(1, 1.05, p), veil: 0.12 }));
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : view.w * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
@@ -523,7 +535,7 @@ const clock = scroller(asIs([
     ...(WAY.sport === "0" ? of("sport", ...Array.from({ length: n - 1 }, (_, i) => [(i + 0.34) / (n - 0.72), (i + 1) / (n - 0.72)])) : []),
     ...(WAY.party === "0" ? of("party", [0, 0.185], [0.195, 0.55], [0.65, 0.91]) : []),
     ...(WAY.pace === "0" ? of("pace", [0.05, 0.12], [0.12, 0.31], [0.33, 0.53], [0.55, 0.75], [0.76, 0.93]) : []),
-    ...of("watch", ...[0, 1, 2].map((i) => [(i + 0.35) / 3.25, (i + 1.03) / 3.25])),
+    ...of("watch", ...show.watch.slice(1).map((_, i) => [(i + 0.35) / rests(), (i + 1.03) / rests()])),
     ...of("soon", [0, 0.55]),
   ];
 }, () => [...document.querySelectorAll(".y-held:not([hidden])")].map((el) => {
@@ -704,6 +716,13 @@ const again = () => {
 };
 pickOf = letters($(".y-pick"), (id, opened) => {
   if (opened) Object.values(HELD.party).forEach((x) => x.again());
+  // One with fewer shows in it is laid out again, as when somebody names their own.
+  if (id === "made" || id === "watch") {
+    plan();
+    lay();
+    say();
+    page.again();
+  }
   if (id === "games") way(WAY.games);
   quiet(id);
   grip.jump();

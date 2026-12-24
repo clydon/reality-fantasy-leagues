@@ -5,7 +5,7 @@
 // Only what a room does (docs/RELEASE-ROOMS.md, branch rooms): four letters and no account, animals standing on each other, trivia with a paper crown, chat, one
 // question to everybody at the same moment, football. `open`: rooms are. Till they are it's the same picture with bots in it, and nothing's said of friends.
 import { $, $$, between, both, clamp, fade, mix, out, put, shortScreen, view, wideScreen } from "../kit/kit.js";
-import { COMPUTERS } from "../kit/party.js";
+import { COMPUTERS } from "./was/party.js";
 import { PEOPLE, face } from "../kit/shows.js";
 import { timed } from "./timed.js";
 
