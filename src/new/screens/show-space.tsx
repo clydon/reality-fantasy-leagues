@@ -55,7 +55,6 @@ import { EpisodeFocus } from "../show/tonight/strip";
 import { useShow, openWhere, seasonOver, allOut, couchPeople, type ShowData } from "../show/use-show";
 import { TonightAction } from "../show/tonight/action";
 import { comingNow, ComingHeader } from "../show/tonight/coming";
-import { seasonTail } from "@/lib/game/season-name.js";
 
 export type { ShowData };
 
