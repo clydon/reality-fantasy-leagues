@@ -583,7 +583,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
       {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"); which one is the button's to say. */}
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
         <b className="text-row">{left} to watch</b>
-        <small className="text-detail text-muted-foreground">{reveal.early ? "Early results are in" : "Results wait until you've seen it"}</small>
+        <small className="text-detail text-muted-foreground">{reveal.early ? "Early results are in" : left > 1 ? "Results wait until you watch" : "Results wait until you've seen it"}</small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
           until you start watching), then watching it; once the move's in, watching it is the yellow, with the move's line. */}

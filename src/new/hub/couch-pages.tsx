@@ -885,10 +885,13 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
 const RECORD_ICON: Record<CouchRecord["key"], LucideIcon> = { titles: Crown, ranItBack: Repeat, streak: Shield, average: Zap };
 
 function plaqueLine(p: Plaque, me: string) {
+  // A game you play together has nobody over the rest: won or lost by everyone ("undefined won", where it was lost).
+  if (p.coop) return p.coop.result === "won" ? "You all won it together" : p.coop.result === "lost" ? "You all lost it together" : "It ended undecided";
+  if (!p.winners.length) return "Nobody won it";
   const names = p.winners.map((w) => (w.userId === me ? "You" : w.name));
-  if (names.length === 1 && names[0] === "You") return `You won ${p.name || p.gameName}${p.by ? ` by ${p.by}` : ""}`;
+  if (names.length === 1 && names[0] === "You") return `You won${p.by ? ` by ${p.by}` : ""}`;
   const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-  return `${who} won ${p.name || p.gameName}${p.by ? ` by ${p.by}` : ""}${names.length > 1 ? " together" : ""}`;
+  return `${who} won${p.by ? ` by ${p.by}` : ""}${names.length > 1 ? " together" : ""}`;
 }
 
 /** Your titles as the big number, a plaque per finished game, the couch's records (only once a season has ended). */
@@ -901,7 +904,8 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
     <>
       <BigHero big={t.titles} label={`${t.titles === 1 ? "Title" : "Titles"} · ${t.seasons} ${t.seasons === 1 ? "season" : "seasons"} played`} line={line || "Every season the couch finishes stays here."} />
       <section className="mt-6 px-3">
-        <SectionHead title="Recent seasons" flush />
+        {/* Each by its game, the season under it: five of one season's read "Survivor 51" five times. */}
+        <SectionHead title="Finished games" flush />
         <div className="grid grid-cols-2 gap-2.5">
           {t.plaques.map((p) => {
             const won = !!p.you && p.you.place === 1;
@@ -913,7 +917,8 @@ function TrophyShelf({ hub, me, couchId }: { hub: CouchHub | undefined; me: stri
               >
                 <ShowArt seasonId={p.seasonId} artUrl={p.artUrl} name={p.label} className={`mb-1.5 h-[74px] w-full rounded-[3px] ${won ? "" : "[filter:saturate(.6)_brightness(.8)]"}`} />
                 <span className={`type-num text-[40px] leading-[.9] ${won ? "text-accent-2" : ""}`}>{p.you ? placeWord(p.you.rank, p.you.place) : "–"}</span>
-                <b className="type-caption text-base">{p.label}</b>
+                <b className="type-caption text-base">{p.name || p.gameName}</b>
+                <span className="text-detail font-semibold">{p.label}</span>
                 {/* A game over a span says which (step 6 of docs/PLAN-sports-data.md). */}
                 {p.span && (
                   <b data-plaque-span className="text-detail font-semibold">

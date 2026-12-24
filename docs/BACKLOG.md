@@ -214,14 +214,21 @@ release, while about 19 cards were made. Two causes:
   release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
   both an hour after the release and mend the step they name.** [S, once it's named]
 
+  **After 5.3 it stopped:** the first Homes after two hourly jobs (6:52 and 7:05 PM) made none of 35, and the job said "seasons and games moved: none". Why isn't known, so read the first Home of a morning once more.
+
+**745. Home by cards and Home read in full disagree about a finished own-pace game** (2026-12-23, found by cards-proof.js). Watched to its end, the cards say you play on no more; the full read says you do (me/home/route.ts `gameOut`'s
+`plays`, from the stored state). The cards are what's served, and are right, so it's met only when they fall back. [XS]
+
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
 - **A game with secret roles opens its Players on the first challenge's numbers** ("Shared the reward 2, Contributed to money earned 15,000"), where every other game's opens on what it counts. [XS]
 - **A Survival pool's Players says "Picked 1"** and nothing of who or when: "Picked by 1 of you" would. [XS]
-- **"5 to watch · Results wait until you've seen it"**: it's five, so what's "it"? "each result waits until you've seen its episode". [XS · words]
+
+**744. A game's own page takes 0.65 s longer than on 4.4, on a phone that's kept nothing** (2026-12-23, page-speed.js: 5.3 against 4.4, turn about, half this PC's core, 16 ms a trip, medians of six). Game 2.9 to 3.6 s.
+Level: Home 4.2 to 4.5, Tonight 4.5 to 4.6, a show's Games 3.6 to 3.3, the Games page 2.6 to 2.9. The server's big read is the same; the page has 156 KB more script (2,029 KB sent, from 1,873) and starts 0.36 s later, and its last call
+now brings the couch's games and an invite link too. Ask for the link when somebody goes to send it. The old design's code going should take the script down. A matchup and the Schedule weren't measured (they go on asking, so never stood still). [S]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
-- **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
   one-week game as a week's picks while it waits. The game's own read already says which it is (`page.questions`, the two teams). Live. [XS]
 - **An episode behind, a pool's Picks opens on the wrong night:** My pick is about Ep 6, still to watch, and Picks opens on Ep 7 with "You: Not yet" (league-page.tsx ResultsTab, `ahead`). [S]
@@ -2179,7 +2186,18 @@ couch GIFs in step-fixture.js so the recap's GIF slot can be seen filled. [S–M
 "Who has them in" hidden when nobody does; more than one holder line on Outlast's row. The Compare flow and the next pass's order
 are under Waiting on you (169). [M · game page]
 
-**136. One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
+**860. Nobody is reminded about questions, bets, trivia or Weekly Calls** (found by the due check, 2026-12-23: PLAN-games-due.md). The hourly job's
+REMINDABLE is a lineup, a pick and a blind draft; answers aren't in a game's state, so it never sees them. Somebody who forgets every week and plays a
+Prediction Sheet hears nothing. One push with the rest of their moves (reminders.js `enqueue`), from game_answers by the engine's own questions and locks. [M · games-due]
+**861. Weekly Calls past the season's last episode, behind:** open until it's watched, and Home doesn't list them (calls.ts callsMade reads the next to air). [S]
+**862. An optional swap is a push** ("Add/drops close at 8 PM · optional": waiver-pushes.js `waiverSwap`), and everybody behind gets "waivers close at 8 PM · Reveal Ep 7 first" whether
+or not they owe one. The user, 2026-12-23: optional things mustn't be noise. Decided with the "if you like" line (PLAN-games-due.md). [S · games-due]
+**863. A draft in turns at your own pace isn't on Home** for whoever starts it: the show's strip and the Games tab say "Draft together" (pace-plate.tsx), Home lists nothing (runnerItems leaves own pace out). [S]
+**864. Replacements at your own pace with people episodes apart** (the due check's guillotine): Home says "Replace …" to somebody whose Games tab says "Everyone's here, see", and the other way round. [M]
+**865. Out of a pool without having seen it:** the strip offers the next pick, Home has stopped asking, and the app takes it. One of them tells; both should go on asking till they've watched it. [S]
+**866. The due check plays shows only.** A sport's lineups are held by sports-lineup-due.test.js; its Pick'ems, drafts and weeks aren't in it: a season from sports-proof.cjs in due-check.js's list. [M · games-due]
+
+**136. (Built 2026-12-23 as scripts/dev-test/due-check.js, by the engine's own answer; the waits below are part of it.) One count of what's due, everywhere it's shown.** Add a step to a night-fixture check: for one seat at one time, compare
 /api/me/home's due moves with each show's moves on Tonight's strip and the Games tab's rows. Cover a waiver owed before airtime,
 a draft turn, a late lineup and two games of one kind. Done when a mismatch fails the check. [S · tonight]
 
@@ -3307,6 +3325,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **810** An iPhone may buzz each time an arrival's alert grows (Safari has no quiet replacement). If a busy Wednesday is too much, hold the first one for half a minute too (`src/lib/server/visits.ts` gather).
 - **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
 - **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
+
+### The row of posters on Home (880)
+
+- **880** A slide of the thumb along the row makes the page work about twice as long on its styles as it did (0.9 s to 1.7 in the thumb drill, the processor four times slower; 19 in 20 frames in 117 to 131 ms, 82 to 105 before).
+  The browser moves the row, so the row itself doesn't wait, but turn.ts's rule is that nothing may cost a frame under a thumb. A leaner version was begun and made the row jump back a show
+  (`.ui-atlas/poster-row/leaner-not-ready.patch` in the folder that made it, not in git). Also there: the finished poster can be cut at the edge when come to with Tab. [S · feel it on a real phone first]
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 

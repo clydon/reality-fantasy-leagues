@@ -447,7 +447,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
     const held = !res.ready || !(g || fin) ? { when: "Final" } : sc.started && !sc.open ? { when: sc.when } : null;
     return (
       <div key={m.event} data-matchup={m.event} data-matchup-over className="flex flex-col">
-        <MatchupHead m={m} league={league} final={<FinalScore g={fin} held={held} league={league} />} />
+        <MatchupHead m={m} league={league} final={res.ready || res.error ? <FinalScore g={fin} held={held} league={league} /> : /* Not in yet: no word for it ("Hidden" stood beside finals anybody could see). */ <span aria-busy className="block h-4 w-20 flex-none animate-pulse rounded-[3px] bg-secondary motion-reduce:animate-none" />} />
         {/* One row a pick (a week's Pick'em's pick on this game too), each game the same order everywhere; any game of yours the
             results haven't read yet keeps its plain row. */}
         {rowsOn(res, m.event).map((x) => (

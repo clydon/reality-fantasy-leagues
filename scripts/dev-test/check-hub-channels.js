@@ -463,11 +463,16 @@ const PARTS = {
       const week = page.locator('[data-below="week"]');
       check(/\/home$/.test(page.url()) && Math.abs((await week.boundingBox())?.y ?? 999) < 60 && /^Tomorrow/i.test(await week.locator("h2").innerText()), "the TV guide's old address is the week on Home, at the day it asked for", [page.url(), await week.locator("h2").innerText()]);
       await page.evaluate(() => scrollTo(0, 0));
-      for (const [what, sel] of [["Games", "[data-top-start]"], ["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
+      for (const [what, sel] of [["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();
         check(await sheet(page).waitFor({ timeout: 10000 }).then(() => true, () => false), `${what} opens`);
         await shut(page);
       }
+      // Games is a page of its own (release 5), and so is yours.
+      await page.locator("[data-top-start]").first().tap();
+      check(await page.waitForURL(/\/games$/, { timeout: 20000 }).then(() => true, () => false), "Games opens its page");
+      await page.goBack();
+      await page.locator("[data-channels]").waitFor({ timeout: 20000 });
       // Your picture is a door, not a sheet: your page, and back to the channel it was left on.
       await page.locator("[data-you-door]").tap();
       check(await page.locator("[data-me-card]").waitFor({ timeout: 30000 }).then(() => true, () => false), "your picture opens your page");

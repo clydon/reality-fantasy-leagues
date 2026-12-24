@@ -254,13 +254,6 @@ function waiverItems(state, playerId, seenThrough) {
   if (!p || (Number.isInteger(seenThrough) && seenThrough < p.episode)) return [];
   const owed = askedToReplace(state, playerId, p, seenThrough);
   if (!owed.count) return [];
-  // A market or a cap nobody free fits (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player
-  // at 17 or more): no move Home can't let you make. The claim route refuses the same pairs (BudgetLogic.moveProblem).
-  if (StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null) {
-    const prices = StateLogic.PriceLogic.prices(state);
-    const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
-    if (!free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, owed.lossIds[0], typeof c === "string" ? c : c.id, prices))) return [];
-  }
   const names = owed.lossIds.map((id) => calledOf(StateLogic.getCastaway(state, id))).filter(Boolean);
   // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
   // news ("Replace Ana", out in Ep 2) while someone else had just gone.
@@ -326,7 +319,11 @@ function liveItems(state, playerId, seenThrough) {
       const available = state.castaways.filter((c) => c.ownerIds.includes(playerId) && c.status !== "eliminated");
       const fielded = StateLogic.activeRosterLineupFor(state, ep.id, playerId).filter((id) => available.some((c) => c.id === id));
       const need = Math.min(StateLogic.ActiveRosterLogic.activeSlots(state), available.length);
-      if (fielded.length < need) {
+      // Behind, a gap is news: someone of theirs went home in an episode they haven't watched. So only whether a lineup stands at all is
+      // said, as the show's strip says it (game-view.ts aheadOf's `has`), never how many places are empty (the due check, 2026-12-23).
+      if (Number.isInteger(seenThrough) && seenThrough < StateLogic.SpoilerLogic.latestWithResults(state)) {
+        if (need && !StateLogic.activeRosterLineupFor(state, ep.id, playerId).length) items.push({ kind: "lineup", text: `Set your episode ${ep.number} lineup`, episode: ep.number, deadline: ep.airsAt || null });
+      } else if (fielded.length < need) {
         const open = need - fielded.length;
         items.push({
           kind: "lineup",

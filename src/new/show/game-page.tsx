@@ -503,7 +503,10 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
   // Chiefs' held page had "Reveal Bills at Chiefs" and Watch along yellow at once, over Show the score); held otherwise (your own pace),
   // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
   // The held week's one Show (lane 6 part 48): this reveal, and the card's own Show only where there's none.
-  const weekRevealHere = !!week && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
+  // And only a game's own: "Show Pistons at Thunder's results" led tonight's Pistons at Hawks, last night's game on the same team's season
+  // (the live night of 2026-12-23). A sport asks nothing of what came before (rule 2).
+  const itsOwn = !sportLeague || wg.from == null || revealEp === null || revealEp >= wg.from;
+  const weekRevealHere = !!week && itsOwn && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
   // Never the yellow (partway-spec.md: somebody who hasn't seen the week isn't offered its results as the thing to do).
   const revealTone = moveDue || (sportOne && begunOne) ? "optional" : "ink";
   const reveal =
