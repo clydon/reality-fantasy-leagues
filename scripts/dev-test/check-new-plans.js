@@ -281,7 +281,7 @@ function check(ok, what, detail = "") {
       await plate.waitFor({ timeout: 30_000 });
       await pg.waitForTimeout(800);
       const plateText = await plate.innerText();
-      check(/Episode 6/.test(plateText) && /live airing/i.test(plateText) && (await plate.getAttribute("data-plan-you")) === "host", "Tonight: his plan's plate (Episode 6, the live airing)", plateText);
+      check(/Episode 6/.test(plateText) && /as it airs/i.test(plateText) && (await plate.getAttribute("data-plan-you")) === "host", "Tonight: his plan's row (Episode 6, as it airs)", plateText);
       check((await plate.locator("[data-plan-together]").count()) === 1 && (await pg.locator("[data-preview='show.watch-together']").count()) === 0, "its Open is the night's watch along, together (step 13 part 3: no Preview)");
       check((await pg.locator("[data-plan-invite]").count()) === 0, "no Plan a watch along row: Episode 6 has one");
       await plate.scrollIntoViewIfNeeded();
