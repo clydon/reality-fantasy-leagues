@@ -77,7 +77,8 @@ module.exports = (t) => {
     // The page's own way back.
     await page.evaluate(() => scrollTo(0, 0));
     const was = page.url();
-    await page.locator("a:visible, button:visible").filter({ hasText: /^Games$/ }).first().click();
+    // (Its bar is there twice: the one that comes down once the top's scrolled away is out of reach till then.)
+    await page.locator("[data-game-back]:not([inert] *)").first().click();
     await page.waitForFunction((u) => location.href !== u, was, { timeout: 15000 }).catch(() => {});
     await settled(page, 800);
     ok(page.url() !== was, "its own way back goes somewhere", page.url());
@@ -144,6 +145,7 @@ module.exports = (t) => {
     await settled(page);
     await say(page, "16. Games, Start a game");
     await shot(page, "stranger-16-start");
+    ok(/Tonight[^]*Texans at Eagles/.test(await words(page, "[data-start-by-length]")), "Start a game there opens on the game it stands under", await words(page, "[data-start-by-length]"));
     await page.locator("[data-start-by-length] [data-start-kind]").first().click().catch(() => {});
     await settled(page, 2500);
     await say(page, "16. and the first kind there");
@@ -159,7 +161,7 @@ module.exports = (t) => {
     await settled(page, 2500);
     await say(page, "18. Home, with all of them in");
     await shot(page, "stranger-18-home-all");
-    await page.locator("button[aria-label*=otic], a[aria-label*=otic], button[aria-label*=Bell], button[aria-label*=new]").first().click().catch(() => {});
+    await page.locator("[aria-label^=Notifications]").first().click().catch(() => {});
     await page.waitForTimeout(2000);
     await say(page, "19. their notices");
     await shot(page, "stranger-19-notes");
