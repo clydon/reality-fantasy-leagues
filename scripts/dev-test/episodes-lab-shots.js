@@ -5,7 +5,7 @@
 //
 //   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=pages|fix|fix-other|around|open|next|real|real-other|doors
 //        [--only=ep6,ep8] [--who=alex] [--world=.ui-atlas/ti/world.json] [--out=.ui-atlas/episodes-tab] [--width=390] [--height=844] [--slow]
-//        [--as=zt_dr_] (whose people: a world written by draft-fixture.js --world=)
+//        [--clock=.ui-atlas/ti/clock.json] [--as=zt_dr_] (whose people: a world written by draft-fixture.js --world=)
 //
 // Each frame's overlapping words are listed (overlaps.js). --slow: the slow filmstrip instead (docs/DESIGN-PROCESS.md): the set's first
 // shot loaded with every read held 12 s, its screen at 1, 4 and 10 s and loaded (slow-<s>.png).
@@ -36,7 +36,7 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
   const { page, close } = await open({ user: `${arg("as", "zt_nd_")}${arg("who", "alex")}`, pass: "zt-pass-12345", width: W, height: H, motion: "reduce", keep: true });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));
+  const clock = JSON.parse(fs.readFileSync(arg("clock", path.join(".ui-atlas", "ti", "clock.json")), "utf8"));
   // The date alone moved to the world's (Playwright's clock also holds the frames an animation steps by from the second page on, so the
   // lower third never came in and a fixed chip never left).
   await page.addInitScript((by) => {

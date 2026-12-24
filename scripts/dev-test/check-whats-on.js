@@ -77,6 +77,8 @@ async function main() {
       check((await count(p, "[data-record-person]")) === 3, "alex · a split bar for each of the three others");
       await p.locator("[data-archive-filter]").click();
       check((await count(p, "[data-archive-kinds] button")) === 4, "alex · one word opens All and the three kinds");
+      const lines = await p.locator("[data-archive] [data-result-row] b.type-row").allInnerTexts();
+      check(lines.length > 0 && lines.every((x) => !/\[object|undefined|null/.test(x)) && lines.some((x) => / won by \d/.test(x)), "alex · each says who won it, and by how much", lines.slice(0, 4).join(" | "));
       const first = await p.locator("[data-archive-ep]").first().getAttribute("data-archive-ep");
       const eps = await count(p, "[data-archive-ep]");
       check(first === "19", "alex · the archive's newest episode is 19", first);

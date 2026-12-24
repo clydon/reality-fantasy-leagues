@@ -36,8 +36,8 @@ const youWon = (a: ArchivedGame) => !!a.you && a.you.place === 1 && !a.level && 
 /** Your number at the end: nothing where the game isn't won on one (a win on 0 points is won some other way). */
 const yours = (a: ArchivedGame) => (a.you && !a.nobody && (a.you.total !== 0 || a.you.place !== 1) ? pts(a.you.total) : null);
 /** What became of it: who won; together, the whole line; nobody else in it, what you ended on. */
-const saidOf = (a: ArchivedGame) => a.together ?? (a.players === 1 && a.you && !a.nobody ? pts(a.you.total) : resultWords(a));
-const howOf = (a: ArchivedGame) => (a.together || a.players === 1 ? null : byWords(a.how));
+const saidOf = (a: ArchivedGame) => a.wonTogether ?? (a.players === 1 && a.you && !a.nobody ? pts(a.you.total) : resultWords(a));
+const howOf = (a: ArchivedGame) => (a.wonTogether || a.players === 1 ? null : byWords(a.wonBy));
 
 /** The next page's episodes, from the record (the server pages the same way: 20 games, ending on a whole episode). */
 function nextRange(rec: SeasonRecord | undefined, before: number, size = 20): [number, number] | null {

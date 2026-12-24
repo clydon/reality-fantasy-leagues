@@ -552,26 +552,26 @@ export interface ArchivedGame {
   nobody: boolean;
   /** How it was won, where something says more than the winner's name (modules.ts glanceHow: "won by 6 points", "reached 50 first",
    *  "won · last one standing"), and a game won or lost together said whole ("The couch won with 1 life left"). Null: nothing does. */
-  how: string | null;
-  together: string | null;
+  wonBy: string | null;
+  wonTogether: string | null;
   /** Your place and total, or null when you didn't play it (read-only). */
   you: { rank: string; place: number; total: number } | null;
 }
 
 /** How a finished game was won and, one won together, the whole line: from its view, or as its card kept them. A game whose words can't
  *  be made is still a finished game, only without them. */
-function wonBy(g: GameView): Pick<ArchivedGame, "how" | "together"> {
-  const kept = g as GameView & Partial<Pick<ArchivedGame, "how" | "together">>;
-  if (kept.how !== undefined) return { how: kept.how, together: kept.together ?? null };
-  if (!g.over || !g.page) return { how: null, together: null };
+function howWon(g: GameView): Pick<ArchivedGame, "wonBy" | "wonTogether"> {
+  const kept = g as GameView & Partial<Pick<ArchivedGame, "wonBy" | "wonTogether">>;
+  if (kept.wonBy !== undefined) return { wonBy: kept.wonBy, wonTogether: kept.wonTogether ?? null };
+  if (!g.over || !g.page) return { wonBy: null, wonTogether: null };
   try {
     const gl = glanceOf(g);
     const how = glanceHow(gl, g);
     const sideOf = (id: string) => g.teams?.teams.find((t) => t.members.includes(id))?.id ?? null;
-    return { how, together: togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null }) };
+    return { wonBy: how, wonTogether: togetherWords({ how, alone: g.table.length === 1, coop: g.coop, teams: g.teams?.set ? gl.byPlace.map((p) => ({ name: p.name, place: p.place, side: sideOf(p.playerId), you: p.you })) : null }) };
   } catch (e) {
     console.error(`[season-games] how league ${g.leagueId} was won:`, e);
-    return { how: null, together: null };
+    return { wonBy: null, wonTogether: null };
   }
 }
 
@@ -591,7 +591,7 @@ export function archivedOf(g: GameView, ended: number): ArchivedGame {
     winners: top.map((r) => ({ name: r.name, you: r.you, id: r.userId ?? r.playerId, bot: !!r.bot })),
     level: g.table.length > 1 && top.length === g.table.length,
     nobody: g.table.every((r) => r.total === 0 && !r.record?.wins),
-    ...wonBy(g),
+    ...howWon(g),
     you: mine ? { rank: mine.rank, place: mine.place, total: mine.total } : null,
   };
 }
@@ -927,8 +927,8 @@ export interface SeenView {
   table: { place: number; rank: string; total: number; you: boolean; name: string; userId: string | null; playerId: string; bot: boolean; wins: number }[];
   you: { rank: string; place: number; total: number } | null;
   /** How it was won (archivedOf's), once it's over. */
-  how: string | null;
-  together: string | null;
+  wonBy: string | null;
+  wonTogether: string | null;
 }
 
 /** Why a game is read today's way on the Games tab and the archive, from its state (GamesPart `today`); null: it's carded. */
@@ -1012,7 +1012,7 @@ export async function gamesCard(
     ended: endedOf(walked.state),
     table: view.table.map((r) => ({ place: r.place, rank: r.rank, total: r.total, you: r.you, name: r.name, userId: r.userId ?? null, playerId: r.playerId, bot: !!r.bot, wins: r.record?.wins ?? 0 })),
     you: view.you ? { rank: view.you.rank, place: view.you.place, total: view.you.total } : null,
-    ...wonBy(view),
+    ...howWon(view),
   };
   const rest = Object.fromEntries(Object.entries(view).filter(([k]) => !REF_KEYS.has(k)));
   return { part: { today: null, made, ...stored, seen, waits }, view: JSON.stringify(rest), caught };
@@ -1216,8 +1216,8 @@ export async function seasonArchiveViaCards(user: SessionUser, seasonId: string,
       over: c.part.seen.over,
       table: c.part.seen.table.map(({ wins, ...r }) => ({ ...r, record: { wins } })),
       you: c.part.seen.you,
-      how: c.part.seen.how ?? null,
-      together: c.part.seen.together ?? null,
+      wonBy: c.part.seen.wonBy ?? null,
+      wonTogether: c.part.seen.wonTogether ?? null,
     }) as unknown as GameView;
   return archiveFrom(
     {
