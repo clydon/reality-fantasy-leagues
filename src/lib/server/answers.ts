@@ -1356,6 +1356,9 @@ export async function homeSheetOf(user: SessionUser, seasonId: string, h: GameHe
 const finaleIds = (state: LeagueState): Set<string> => finaleSkip(finaleOn(state));
 const finaleSkip = (on: boolean): Set<string> => new Set(on ? ["top3", "winner"] : []);
 
+/** Answers that are somebody in it, or their group. */
+const PERSON_ANSWERS = new Set<string>(["person", "confidence", "group"]);
+
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
 export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
@@ -1373,7 +1376,8 @@ export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> =
     const first = Math.min(...locks, Infinity);
     return { episode: g.episode, of: 1, answered: staked > 0 ? 1 : 0, closesAt: Number.isFinite(first) ? new Date(first).toISOString() : null, behind: behindB, finale, ask: null, points: null, called: null, ...(bets.some((q) => q.late) ? { late: true as const } : {}), bank: { balance: g.bank.balance, staked, ...(g.bank.bonus ? { bonus: g.bank.bonus.each, left: g.bank.bonus.left } : {}) } };
   }
-  const questions = g.questions.filter((q) => !skip.has(q.id));
+  // Nobody's been announced yet: a question whose answer is one of them can't be answered, so it isn't owed (docs/PLAN-show-library.md).
+  const questions = g.questions.filter((q) => !skip.has(q.id) && !(PERSON_ANSWERS.has(q.answer) && !(q.answer === "group" ? g.groups : g.cast).length));
   // A13: a trivia round with nothing you can answer yet (no questions, or every one played in the trivia sheet) asks nothing of you.
   // A14 part 6: nor do the lines of a card you chose and sit out.
   const all = questions.filter((q) => q.status === "open" && !q.card?.sitOut && !(q.trivia && !q.trivia.some((t) => !t.played)));

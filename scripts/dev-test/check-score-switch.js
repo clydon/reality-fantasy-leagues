@@ -191,9 +191,9 @@ const where = (a, b, at = "") => {
     );
     const L = `/league/${LEAGUE}`;
     const pages = [
-      ["home", "/home", { hub: null }],
+      ["home", "/home", { hub: "today" }],
       ["channels", "/home", { hub: "channels" }],
-      ["on tv", "/home?page=guide", { hub: null }],
+      ["on tv", "/home?page=guide", { hub: "today" }],
       ["schedule", `${L}/schedule`],
       ["standings", `${L}/schedule?view=standings`],
       ["playoffs", `${L}/schedule?view=playoffs`],

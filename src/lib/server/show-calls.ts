@@ -30,7 +30,7 @@ import { fnvUnit } from "@/lib/game/fnv.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
-import { keepsTo, seenThrough } from "./guard";
+import { followsOpenly, keepsTo, seenThrough } from "./guard";
 import { LATE_MS } from "@/lib/game/watch-along";
 import { couchResults, groupsAt, researchEarly, researchFinalAt, scoreBook } from "./live-results";
 import { firstAfter, type NightNext } from "./night";
@@ -328,10 +328,13 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   const ids = rows.map((r) => r.id);
   const [quote, answers, said, carried] = await Promise.all([
     rows.some((r) => r.ask.form === "quote") ? quoteFact(seasonId, n, people) : null,
+    // (An answer from somebody watching privately, or who has it off their shows, is theirs to see alone: named, or only counted, it would tell the
+    // couch they're watching.)
     pool.query<{ call_id: string; who: string; user_id: string | null; name: string | null; answer: string; taken_back_at: string | null }>(
       `SELECT a.call_id, a.who, a.user_id, COALESCE(NULLIF(u.name, ''), u.username) AS name, a.answer, a.taken_back_at
-         FROM show_call_answers a LEFT JOIN "user" u ON u.id = a.user_id WHERE a.call_id = ANY($1::uuid[])`,
-      [ids]
+         FROM show_call_answers a LEFT JOIN "user" u ON u.id = a.user_id
+        WHERE a.call_id = ANY($1::uuid[]) AND (a.user_id IS NULL OR a.user_id = $2 OR ${followsOpenly("a.user_id", "$3::uuid")})`,
+      [ids, user.id, seasonId]
     ),
     pool.query<{ call_id: string; user_id: string; answer: string; at_ms: number; confirmed_at: string }>("SELECT * FROM show_call_said WHERE call_id = ANY($1::uuid[])", [ids]),
     pool.query<{ id: string; carried_from: string; created_at: string }>("SELECT id, carried_from, created_at FROM show_calls WHERE carried_from = ANY($1::uuid[])", [ids]),

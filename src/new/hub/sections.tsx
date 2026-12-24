@@ -39,7 +39,7 @@ import { lineupDueLine } from "@/lib/sports/lineup-words";
 import { LeagueCard, useLeagueCards } from "./league-cards";
 import { GamesMark } from "./games-mark";
 import { openWatching } from "../watching/sheets";
-import { useOpenTogether } from "../show/watch-along";
+import { useOpenTogether } from "../show/watch-open";
 import { usePracticeShows } from "../tour/practice-shows";
 import { epName, showWords, type GameLabel } from "@/lib/game/show-words";
 import { moveCard } from "../show/moves";
@@ -51,6 +51,7 @@ import { someNamed } from "@/lib/game/people-named";
 import { moveHref } from "./move-href";
 import { missedHere } from "@/lib/hub/missed";
 import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 export { movesByDue, nextShow, showOfMove };
 
@@ -391,7 +392,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   }
   const head = game ? null : mineNext != null ? tagOf(mineNext) : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").
-  const season = game ? "" : show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName && show.seasonName !== show.show.name ? show.seasonName : "";
+  const season = game ? "" : show.seasonNumber ? seasonWord(show) : show.seasonName && show.seasonName !== show.show.name ? show.seasonName : "";
   // More moves: the show's own (Tonight's strip lists them) and other shows' (the first one's move, or that show).
   const more = moreHere + elsewhere.length;
   const moreTo = moreHere
@@ -748,7 +749,7 @@ function Poster({ show, due, places }: { show: HomeShow; due: boolean; places: P
             <b className="type-caption text-[28px] leading-[.92]">{showName(show)}</b>
             {/* The games' chips left the front in the design round's step 7: the corner turns it over to each game and your place. */}
             <span className={`mt-1 text-xs font-semibold opacity-90 ${places.length ? "pr-8" : ""}`}>
-              {show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName}
+              {show.seasonNumber ? seasonWord(show) : show.seasonName}
               {night ? ` · ${night}` : ""}
             </span>
           </NavLink>
@@ -1192,7 +1193,7 @@ export function startShow(home: Home, couch: Couch | null): HomeShow | null {
 
 /** "Survival Pool needs no draft: Survivor 51 can start with Episode 6 on Wednesday." */
 function startLineOf(s: HomeShow): string {
-  const label = `${plainName(s.show.name).replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+  const label = `${plainName(s.show.name).replace(/^The /, "")}${seasonTail(s)}`;
   const when = s.upNext ? ` with ${epName({ episode: "Episode", names: s.gameNames }, s.upNext.number)}${s.upNext.airAt ? ` on ${new Date(s.upNext.airAt).toLocaleDateString("en-US", { weekday: "long" })}` : ""}` : " with the next episode";
   if (s.show.kind === "series") return `Weekly Lineup on ${label}: draft the cast, and it can start${when}.`;
   if (s.show.kind === "sport") return `Weekly Lineup on ${label}: draft from the whole field, and it can start with the next event.`;

@@ -16,7 +16,7 @@ import { toast } from "../../ui/toast";
 import { Face } from "./parts";
 
 export const askKey = (a: Asked) => `${a.p.id}|${a.w.id}|${a.n}`;
-/** What's asked here, whoever of it shows it: the fifth line, On the couch, Where everyone is. */
+/** What's asked here, whoever of it shows it: the fifth line, On the couch, Who's seen what. */
 export interface Asking {
   ask: (a: Asked) => void;
   /** Asked already, while the app's open: the way in is the answer's now. */

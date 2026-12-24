@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { nameKey, sameShow } from "@/lib/game/listing";
+import { startsLine } from "@/lib/shelf";
 import { useListingSearch, type CatalogSeason, type ListingHit } from "../data";
 import { Face } from "../hub/channels/parts";
 import { ShowArt } from "../ui/show-bar";
@@ -25,9 +26,11 @@ const country = (code: string | null) => (code && code !== "US" ? (code === "GB"
 
 /** "Season 51 · Wednesdays", "Season 9 · Coming up", "Season 1 · Finished · ZT Two · UK" (a listing's network told apart). */
 export function seasonLine(s: CatalogSeason) {
-  const when = s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? "Coming up" : "Finished";
-  return [s.season, when, s.network, country(s.country)].filter(Boolean).join(" · ");
+  return [s.season, whenLine(s), s.network, country(s.country)].filter(Boolean).join(" · ");
 }
+/** When it's on: all a card says under a name that has the season in it. */
+export const whenLine = (s: CatalogSeason) =>
+  s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? startsLine(s.premiere) : "Finished";
 
 /** "2019 · Peacock", "2015 · ITV2 · UK": enough to tell shows with one name apart. */
 export function listingLine(h: ListingHit) {

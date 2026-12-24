@@ -12,6 +12,7 @@
 //
 // Real schedules, teams and athletes stay on this machine: the folder is one git ignores (.ui-atlas). Never in production: it does nothing without
 // GYS_ESPN_KEPT, and nothing outside scripts/dev-test loads it.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS: preloaded by node */
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");

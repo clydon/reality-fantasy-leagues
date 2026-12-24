@@ -36,7 +36,7 @@ import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { isTabOf, useShow, type ShowData } from "../screens/show-space";
+import { isTabOf, useShow, type ShowData } from "./use-show";
 import { HoldSheet } from "../ui/guards";
 import { colourOf } from "../tune-in";
 import { ActionRow, Rows, ValueRow } from "../settings/rows";
@@ -64,7 +64,7 @@ import { kindOf } from "@/lib/game/spans";
 import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
-import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
+import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings-page";
 import { LeaguePage } from "./league-page";
 import { HowItWorksPage } from "./how-it-works";
 import { ScoringPage, hasScoring, useScoringPage } from "./scoring-page";
@@ -545,7 +545,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
       : null;
   // The title card's kicker and name, and the bar that stays once it's scrolled away says the same (lane 6 part 26: the bar said a
   // built name, "BRACKET · US OPEN", under a card titled "Bracket"), and so does a sport's reveal ask.
-  const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : "";
+  const titleKicker = slateQ || slatePending ? (leagueNow?.leagueName ?? sportLeague?.split("/").pop()?.toUpperCase() ?? "") : sportTitle ? sportTitle.kicker : show.header ? kickerOf(show.header.show.name, show.header) : "";
   const titleName = slateQ || slatePending ? `${g.name.match(/(Week|Wk)\s*\d+/i)?.[0] ?? "The week"}'s picks`.replace(/^(Week|Wk) (\d+)'s/i, "Week $2") : sportTitle ? sportTitle.title : g.name;
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
@@ -625,7 +625,7 @@ function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameVi
             roles={roles}
           />
           {/* How it works, from How to play: a show's tabs have their own (screens/show-space.tsx), and a game's page had none to open. */}
-          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} back="Back" />}
+          {show.header && <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} back="Back" />}
           <ScoringPage show={show} games={wg === g ? [g] : [wg, g]} art={art} />
         </>
       ) : oneMatchup && sportLeague ? (

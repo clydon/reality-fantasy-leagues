@@ -40,6 +40,7 @@ import { oneGame } from "./this-week";
 import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Games (the mock's show.js tabStandings, gamestab.js, rulebook.js rbHowRow): the way into games since 2026-11-21
 // (docs/design-round/games-launcher-spec.md; whats-on.tsx WhatsOn lays it out, LongRow below is a longer game's row). Before that,
@@ -703,7 +704,8 @@ const MAKE_LINE: Record<string, string> = {
 
 /** What a set-up show of each kind plays (the mock's rbPlate in play mode): its recommended game first. */
 const PLAY_LINE: Record<string, string> = {
-  competition: "Survival Pool starts from the next episode, no draft. Or draft a team from this cast.",
+  // (Never a kind by name: which games fit is the show's rules to say, and a Survival Pool fits one where somebody goes home most episodes.)
+  competition: "One episode or the whole season. Start a game offers the ones that fit this show.",
   series: "Weekly Lineup: draft the cast, start three each week, and score what they get up to.",
   talk: "Weekly Bingo and Weekly Calls: a card and two calls every show, all season. Coming with episode games.",
   sport: "Weekly Lineup: draft from the whole field, start some each event. Or Survival Pool: one pick to score each event.",
@@ -718,7 +720,7 @@ export function PlayIt({ show }: { show: ShowData }) {
   const openMake = useOpenMake();
   const h = show.header;
   const name = (h?.show.name ?? "This show").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "");
-  const label = `${name}${h?.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const label = `${name}${seasonTail(h)}`;
   const watchers = (show.people ?? []).filter((p) => p.watching).length;
   const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate";
   return (
@@ -749,7 +751,7 @@ export function PlayIt({ show }: { show: ShowData }) {
 
 /**
  * Start a game, under the Games tab's games (the mock's cp-start): any game that fits this show, for anyone on the couch.
- * Once every episode has aired it's Run it back: the same game on the show's next season, when there's one to play.
+ * Once every episode has aired it's Play it again: the same game on the show's next season, when there's one to play.
  */
 function StartRow({ show }: { show: ShowData }) {
   const h = show.header;
@@ -757,7 +759,7 @@ function StartRow({ show }: { show: ShowData }) {
   const opts = useStartOptions(h?.seasonId ?? null, show.couch?.id ?? null, null, over);
   const finished = (show.play ?? []).find((g) => !g.solo);
   const next = opts.data?.nextSeason ?? null;
-  // A season that's over is still a game at your own pace (docs/PLAN-own-pace-games.md), and its next season Run it back.
+  // A season that's over is still a game at your own pace (docs/PLAN-own-pace-games.md), and its next season Play it again.
   if (over) {
     return (
       <>
@@ -782,8 +784,8 @@ function StartRow({ show }: { show: ShowData }) {
           >
             <RotateCcw className="size-6 flex-none" aria-hidden />
             <span>
-              <b className="block text-base">Run it back · {next.label}</b>
-              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"} again, from its first episode. The couch hears about it.</small>
+              <b className="block text-base">Play it again on {next.label}</b>
+              <small className="block text-detail leading-snug text-muted-foreground">{finished ? ownName(finished) : "The same game"}, from its first episode. The couch hears about it.</small>
             </span>
           </button>
         )}
@@ -850,7 +852,7 @@ function Archived({ g, scope: show }: { g: GameView; scope: Scope }) {
 
 // ---------- How it works, this week ----------
 
-function HowRow({ show, name }: { show: ShowData; name: string }) {
+export function HowRow({ show, name }: { show: ShowData; name: string }) {
   const how = usePushedPage("how-it-works");
   const page = useHowItWorks(show.header?.seasonId ?? "", show.couch?.id ?? null, !!show.header);
   const parts = (page.data?.how.jump ?? [])

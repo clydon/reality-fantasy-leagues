@@ -10,7 +10,8 @@
 //     sam     the Cowboys, the Celtics; jordan the Giants, the Knicks (and a hockey and a baseball team each)
 //     casey   on the couch, plays nothing, follows nothing: somebody who only watches
 //   the NFL   the week's Pick'em (alex 10 of 16 picked), a season league drafted by the four, every Patriots game; on Texans at Eagles (tomorrow) a Pick'em, an over/under and a draft on alex's turn; Squares on Packers at Bears to join
-//   the NBA   Nuggets at Lakers (on): who wins and the total; Trail Blazers at Celtics (over, in overtime): who wins; a Pick'em on Christmas to join
+//   the NBA   Nuggets at Lakers (on): who wins and the total; Trail Blazers at Celtics (over, in overtime): who wins; a Pick'em on Christmas to join; a
+//             season league drafted by the four, so a lineup has players on now, done and still to come
 //   the NHL   Maple Leafs at Canadiens (Saturday): who wins, jordan and sam, to join
 //
 //   A release runs beside it (try-release.sh, its header has TRY_CLOCK and TRY_ESPN), listening on this folder's database:
@@ -21,7 +22,7 @@
 //     node scripts/dev-test/league-looks-world.js down
 //   --night=<iso>      the moment the pages are looked at (2026-12-23T23:50:00-05:00: when the kept answers were asked for)
 //   --before=<iso>     the moment the couch makes its games (five that afternoon)
-//   --no-draft         the season league isn't drafted (its 60 picks are most of the time this takes)
+//   --no-draft         the season leagues aren't drafted (their hundred picks are most of the time this takes)
 //
 // A module too: `const { up, down, clockScript, setClock } = require("./league-looks-world")`; `clockScript(file)` is an init script that puts a page's Date
 // at the same moment. zt_nd people only, a database on this machine only; `down` takes the couch and everything on it.
@@ -50,6 +51,8 @@ const FOLLOWS = {
 };
 const NIGHT = "2026-12-23T23:50:00-05:00";
 const BEFORE = "2026-12-23T17:00:00-05:00";
+/** Before the week the night is in, for a season league whose week is on by then. */
+const SUNDAY = "2026-12-20T12:00:00-05:00";
 const CLOCK = ".ui-atlas/league/clock.json";
 
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -81,7 +84,7 @@ async function up(pool, o = {}) {
   const notes = [];
   const games = {};
   const clock = o.clock ?? CLOCK;
-  setClock(o.before ?? BEFORE, clock);
+  setClock(o.sunday ?? SUNDAY, clock);
   await fixture.up(pool);
   const couch = (await pool.query("SELECT id FROM couches WHERE name = 'ZT Survivor 51' ORDER BY created_at DESC LIMIT 1")).rows[0].id;
   await pool.query("UPDATE couches SET name = 'The Tuesday Couch' WHERE id = $1", [couch]);
@@ -151,6 +154,20 @@ async function up(pool, o = {}) {
   const homeOf = (g) => g.sides.find((s) => s.home)?.id ?? g.sides[1].id;
   const awayOf = (g) => g.sides.find((s) => s.id !== homeOf(g)).id;
 
+  // ---- the NBA's season league, from the Sunday before, so its week is on that night ----
+  const hoops = await start("nbaSeason", "jordan", { league: NBA, slate: {}, game: "season" }, "Season league");
+  if (hoops) {
+    await join("nbaSeason", hoops.leagueId, ["alex", "riley", "sam"]);
+    if (!o.noDraft) {
+      await draftOut(pool, hoops, as, notes, couch, NBA, as.jordan);
+      // Lineups before the week begins, as somebody who means to win sets one: the night has them with players on, done and still to come.
+      await setLineups(hoops, as, notes, couch);
+    }
+  }
+  setClock(o.before ?? BEFORE, clock);
+  await forget(pool);
+  await pause(1500);
+
   // ---- the NBA, that afternoon ----
   await call("nbaLive", NBA, "401910184", [["alex", "7"], ["riley", "13"], ["sam", "13"], ["jordan", "7"]]);
   await total("nbaLiveTotal", NBA, "401910184", "13", [["alex", "over"], ["riley", "under"], ["sam", "over"]]);
@@ -175,7 +192,7 @@ async function up(pool, o = {}) {
   const season = await start("nflSeason", "alex", { league: NFL, slate: {}, game: "season" }, "Season league");
   if (season) {
     await join("nflSeason", season.leagueId, ["riley", "jordan", "sam"]);
-    if (!o.noDraft) await draftOut(pool, season, as, notes, couch);
+    if (!o.noDraft) await draftOut(pool, season, as, notes, couch, NFL);
   }
   await start("nflPatriots", "alex", { league: NFL, team: "17", whole: "season", game: "pickem" }, "Pick'em · Every Patriots game");
   // ---- one of its games, tomorrow night ----
@@ -193,7 +210,7 @@ async function up(pool, o = {}) {
       if (!g || g.phase !== "live") break;
       const who = await nameOfSeat(pool, night.leagueId, g.turns[g.made]);
       if (who === "alex" && g.made >= 2) break;
-      const free = [...g.cast].filter((f) => !(g.owners?.[f.id] ?? []).length).sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999))[0];
+      const free = [...g.cast].filter((f) => !(g.owners?.[f.id] ?? []).length).sort((a, b) => (b.projected ?? 0) - (a.projected ?? 0) || (a.rank ?? 999) - (b.rank ?? 999))[0];
       const pk = await as[who].call("POST", `/api/seasons/${night.seasonId}/draft`, { leagueId: night.leagueId, action: "pick", castawayId: free.id, n: g.made + 1 });
       if (pk.status !== 200) {
         notes.push(`${who}'s draft pick ${g.made + 1}: ${short(pk)}`);
@@ -225,23 +242,38 @@ async function up(pool, o = {}) {
 const nameOfSeat = async (pool, leagueId, playerId) =>
   (await pool.query(`SELECT u.username FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND m.player_id = $2`, [leagueId, playerId])).rows[0]?.username.replace(/^zt_nd_/, "");
 
-/** The season league's draft, played out by its own rules (sports-draft-fill.js's way): each turn the best left by the season's points, at a place still open,
- *  then the bench. */
-async function draftOut(pool, g, as, notes, couch) {
+/** What a player's season is worth, roughly, by his sport (nobody's rules: an order the stars lead, so the couch's teams are ones somebody would draft). */
+const WORTH = {
+  [NFL]: (s) => (s.PYDS ?? 0) / 25 + 4 * (s.PTD ?? 0) - 2 * (s.INT ?? 0) + ((s.RYDS ?? 0) + (s.RECYDS ?? 0)) / 10 + 6 * ((s.RTD ?? 0) + (s.RECTD ?? 0)) + (s.REC ?? 0) / 2 + 3 * (s.FGM ?? 0) + (s.XPM ?? 0),
+  [NBA]: (s) => (s.PTS ?? 0) + 1.2 * (s.REB ?? 0) + 1.5 * (s.AST ?? 0) + 3 * ((s.STL ?? 0) + (s.BLK ?? 0)) - (s.TO ?? 0),
+};
+/** A position's own kind, as a sport's slots can ask for one ("guards"). */
+const KIND = { PG: "guards", SG: "guards", G: "guards", GF: "guards", SF: "forwards", PF: "forwards", F: "forwards", FC: "forwards", C: "centers" };
+/** The most of a position worth having on one team. */
+const MOST = { QB: 2, TE: 2, PK: 1, K: 1, DEF: 1, "D/ST": 1, C: 3 };
+
+/** A season league's draft, played out by its own rules (sports-draft-fill.js's way): each turn the best left by his season, at a place still open, then the
+ *  bench. `runner`: who made it. */
+async function draftOut(pool, g, as, notes, couch, league, runner = as.alex) {
   const stateNow = async () => (await pool.query("SELECT state FROM leagues WHERE id = $1", [g.leagueId])).rows[0].state;
   // (A league's players come in a moment after its season is made: "Add the cast first" till then.)
-  let started;
-  for (let i = 0; i < 30; i++) {
-    started = await Ways.startDraft(as.alex, g.leagueId);
+  let started = { status: 200 };
+  const begun = (s) => !!s.draftForceStarted || (s.draftPicksMade ?? 0) > 0;
+  for (let i = 0; i < 30 && !begun(await stateNow()); i++) {
+    started = await Ways.startDraft(runner, g.leagueId);
     if (started.status !== 409) break;
-    await as.alex.call("GET", `/api/seasons/${g.seasonId}/games`);
+    await runner.call("GET", `/api/seasons/${g.seasonId}/games`);
     await pause(2000);
   }
   if (started.status !== 200) return notes.push(`the season league's draft didn't open: ${short(started)}`);
   const { rows: cast } = await pool.query("SELECT name, role FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [g.seasonId]);
   const role = new Map(cast.map((c) => [c.name.toLowerCase(), c.role]));
-  const room = (await as.alex.call("GET", `/api/seasons/${g.seasonId}/draft?couch=${couch}`)).body.games?.find((x) => x.leagueId === g.leagueId);
+  const room = (await runner.call("GET", `/api/seasons/${g.seasonId}/draft?couch=${couch}`)).body.games?.find((x) => x.leagueId === g.leagueId);
   const rank = new Map((room?.cast ?? []).map((f) => [f.id, f.rank ?? 9999]));
+  const table = (await runner.call("GET", `/api/sports/league/players?league=${encodeURIComponent(league)}`)).body;
+  const worth = new Map((table.rows ?? []).map((r) => [r.name.toLowerCase(), WORTH[league](r.stats)]));
+  const worthOf = (c) => worth.get(c.name.toLowerCase()) ?? 0;
+  const takes = (v, c) => !v || v.includes(role.get(c.name.toLowerCase())) || v.includes(KIND[role.get(c.name.toLowerCase())]);
   let s = await stateNow();
   const slots = (s.settings.lineupSlots ?? []).flatMap((x) => Array.from({ length: x.n }, () => x.values ?? null));
   const total = Math.max(s.settings.teamSize, slots.length + Number(s.settings.benchSlots ?? 0)) * s.players.length;
@@ -250,17 +282,37 @@ async function draftOut(pool, g, as, notes, couch) {
     const at = n % order.length;
     const turn = order[Math.floor(n / order.length) % 2 ? order.length - 1 - at : at];
     const open = [...slots];
+    const has = new Map();
     for (const c of s.castaways.filter((x) => (x.ownerIds ?? []).includes(turn))) {
-      const i = open.findIndex((v) => !v || v.includes(role.get(c.name.toLowerCase())));
+      has.set(role.get(c.name.toLowerCase()), (has.get(role.get(c.name.toLowerCase())) ?? 0) + 1);
+      const i = open.findIndex((v) => takes(v, c));
       if (i >= 0) open.splice(i, 1);
     }
-    const free = s.castaways.filter((c) => !(c.ownerIds ?? []).length).sort((a, b) => (rank.get(a.id) ?? 9999) - (rank.get(b.id) ?? 9999));
-    const plays = (vs) => free.find((c) => vs.some((v) => !v || v.includes(role.get(c.name.toLowerCase()))));
-    const pick = plays(open.length ? open : slots);
+    const free = s.castaways.filter((c) => !(c.ownerIds ?? []).length).sort((a, b) => worthOf(b) - worthOf(a) || (rank.get(a.id) ?? 9999) - (rank.get(b.id) ?? 9999));
+    const plays = (vs, few = true) => free.find((c) => vs.some((v) => takes(v, c)) && !(few && (has.get(role.get(c.name.toLowerCase())) ?? 0) >= (MOST[role.get(c.name.toLowerCase())] ?? 9)));
+    const pick = plays(open.length ? open : slots) ?? plays(open.length ? open : slots, false);
     const who = await nameOfSeat(pool, g.leagueId, turn);
     const r = pick && (await Ways.pick(as[who], g.leagueId, pick.id));
     if (!r || r.status !== 200) return notes.push(`the season league's pick ${n + 1} (${who}): ${r ? short(r) : "nobody free"}`);
     s = await stateNow();
+  }
+}
+
+/** Each of the four's lineup, set through its own route: their picks in the order they made them, each at a place that still takes him. */
+async function setLineups(g, as, notes, couch) {
+  const jiti = require("jiti")(__filename);
+  const { fitsWith } = jiti("../../src/lib/lineup-slots.ts");
+  for (const who of PEOPLE.filter((p) => p !== "casey")) {
+    const r = await as[who].call("GET", `/api/seasons/${g.seasonId}/games?couch=${couch}`);
+    const v = (r.body.games ?? []).find((x) => x.leagueId === g.leagueId);
+    const l = v?.lineup;
+    if (!l?.lineupSlots) {
+      notes.push(`${who} has no lineup to set: ${l ? "no slots" : short(r)}`);
+      continue;
+    }
+    const start = l.roster.reduce((xs, id) => (fitsWith(xs, id, l.lineupSlots.fits, l.lineupSlots.widths) ? [...xs, id] : xs), []);
+    const s = await as[who].call("PUT", `/api/leagues/${g.leagueId}/episodes/${encodeURIComponent(l.epId)}/lineups/${encodeURIComponent(v.playerId)}`, { castawayIds: start });
+    if (s.status !== 200) notes.push(`${who}'s lineup (${start.length} of ${l.lineupSlots.labels.length}): ${short(s)}`);
   }
 }
 
@@ -270,7 +322,7 @@ async function down(pool) {
   await forget(pool);
 }
 
-module.exports = { up, down, setClock, clockScript, draftOut, FOLLOWS, NIGHT, BEFORE, CLOCK };
+module.exports = { up, down, setClock, clockScript, FOLLOWS, NIGHT, BEFORE, CLOCK, draftOut };
 
 if (require.main === module) {
   const [mode, ...rest] = process.argv.slice(2);
@@ -279,7 +331,17 @@ if (require.main === module) {
   (async () => {
     if (mode === "clock") return setClock(arg("at", NIGHT), arg("clock", CLOCK));
     if (mode === "down") return down(pool);
-    if (mode !== "up") throw new Error("up, clock or down");
+    if (mode === "draft") {
+      // A season league's draft that stopped short, played out (`--game=nbaSeason`).
+      const w = JSON.parse(fs.readFileSync(arg("out", ".ui-atlas/league/world.json"), "utf8"));
+      const g = w.games[arg("game", "nbaSeason")];
+      const as = {};
+      for (const who of PEOPLE) as[who] = await signIn({ user: fixture.username(who), pass: fixture.PASSWORD, keep: true });
+      const notes = [];
+      await draftOut(pool, g, as, notes, w.couch, arg("game", "nbaSeason").startsWith("nba") ? NBA : NFL);
+      return console.log(notes.join("\n") || "drafted");
+    }
+    if (mode !== "up") throw new Error("up, clock, draft or down");
     const w = await up(pool, { night: arg("night"), before: arg("before"), clock: arg("clock"), noDraft: rest.includes("--no-draft") });
     const out = arg("out", ".ui-atlas/league/world.json");
     fs.mkdirSync(path.dirname(out), { recursive: true });

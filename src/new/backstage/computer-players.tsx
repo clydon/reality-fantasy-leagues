@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Ellipsis, Plus } from "lucide-react";
+import { Bot, UserMinus } from "lucide-react";
 import { LEVEL_WORDS, type BotLevel } from "@/lib/game/computer-players";
 import { gameAdmin, type BotSeat, type GameBots, type MemberGame } from "../data";
 import { gameColour } from "../games";
+import { Segmented } from "../settings/controls";
+import { FactRow, RowBox, Rows, ValueRow } from "../settings/rows";
+import { Avatar } from "../ui/bars";
 import { HoldSheet } from "../ui/guards";
-import { Btn, SectionHead } from "../ui/parts";
+import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useServerUndo } from "./settings";
@@ -49,9 +52,8 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
     return `${who} ${leaves} ${game.gameName}. Nothing's been drafted yet, so the ${n === 1 ? "seat just goes" : "seats just go"}, and you can add more until the draft starts.`;
   };
   return (
-    <section data-computer-players className="mt-[26px] px-4">
-      <SectionHead title="Bots" flush />
-      <div className="flex flex-col gap-4">
+    <section data-computer-players className="mt-3.5">
+      <div className="flex flex-col gap-3">
         {mine.map((g) => (
           <div key={g.leagueId} data-bots-game={g.gameName}>
             {many && (
@@ -60,53 +62,24 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
                 {g.gameName}
               </b>
             )}
-            <ul className="flex flex-col">
+            <Rows data="bots">
               {g.computer.bots.map((b) => (
-                <li key={b.playerId} data-bot={b.name} className="flex min-h-[60px] items-center gap-3 border-t border-border py-2 first:border-t-0">
-                  <span className="grid size-[34px] flex-none place-items-center rounded-[3px] bg-secondary text-muted-foreground" aria-hidden>
-                    <Bot className="size-5" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <b className="block truncate text-body">{b.name}</b>
-                    <small className="block text-detail text-muted-foreground">
-                      Computer · {LEVEL_WORDS[b.level]}
-                      {many ? "" : ` · ${g.gameName}`}
-                    </small>
-                  </span>
-                  <button
-                    type="button"
-                    data-bot-menu={b.name}
-                    aria-label={`${b.name}: level or take out`}
-                    onClick={() => setSeat({ game: g, bot: b })}
-                    className="grid size-11 flex-none place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-input"
-                  >
-                    <Ellipsis className="size-5" aria-hidden />
-                  </button>
-                </li>
+                <RowBox key={b.playerId} data-bot={b.name}>
+                  <ValueRow data={`bot-${b.name}`} mark={<Avatar id={b.playerId} name={b.name} size={28} bot />} title={b.name} value={LEVEL_WORDS[b.level]} onClick={() => setSeat({ game: g, bot: b })} />
+                </RowBox>
               ))}
-            </ul>
-            {!g.computer.bots.length && <p className="text-detail text-muted-foreground">None in {g.gameName}.</p>}
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-              {g.computer.add ? (
-                <small className="text-detail leading-snug text-muted-foreground">{g.computer.add}.</small>
-              ) : (
-                <Btn data-bot-add={g.gameName} onClick={() => setAdding(g)} className="h-11">
-                  <Plus className="size-4" aria-hidden />
-                  Add a bot
-                </Btn>
-              )}
+              <RowBox data-bot-add={g.gameName}>
+                {g.computer.add ? <FactRow icon={Bot} title={g.computer.bots.length ? "No more bots" : "No bots"} line={`${g.computer.add}`} /> : <ValueRow icon={Bot} title="Add a bot" line="It takes a seat and makes its own moves" onClick={() => setAdding(g)} />}
+              </RowBox>
               {g.computer.bots.length > 1 && !g.computer.remove && (
-                <button type="button" data-bots-out={g.gameName} onClick={() => setOut({ game: g, bot: null })} className="h-11 text-row font-bold text-live">
-                  Take them all out
-                </button>
+                <RowBox data-bots-out={g.gameName}>
+                  <ValueRow leave icon={UserMinus} title="Take them all out" onClick={() => setOut({ game: g, bot: null })} />
+                </RowBox>
               )}
-            </div>
+            </Rows>
           </div>
         ))}
       </div>
-      <p className="pt-3 text-detail leading-snug text-muted-foreground">
-        They make their own moves: draft picks, lineups, pool picks and waiver claims. They take places in the tables, but only people are ranked on the couch.
-      </p>
 
       {adding && <AddSheet seasonId={seasonId} couchId={couchId} game={adding} onClose={() => setAdding(null)} />}
       {seat && (
@@ -143,23 +116,7 @@ export function ComputerPlayers({ seasonId, couchId, games }: { seasonId: string
 }
 
 function LevelChoice({ value, onChange, data }: { value: BotLevel; onChange: (l: BotLevel) => void; data: string }) {
-  return (
-    <div className="grid grid-cols-3 gap-1 rounded-[3px] bg-background p-1" role="radiogroup" aria-label="How sharp it plays">
-      {LEVELS.map((l) => (
-        <button
-          key={l}
-          type="button"
-          role="radio"
-          aria-checked={value === l}
-          onClick={() => onChange(l)}
-          {...{ [data]: l }}
-          className={`h-11 rounded-[2px] text-row font-semibold ${value === l ? "bg-foreground text-background" : ""}`}
-        >
-          {LEVEL_WORDS[l]}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented<BotLevel> label="How sharp it plays" options={LEVELS.map((id) => ({ id, title: LEVEL_WORDS[id] }))} value={value} onPick={onChange} attrs={(id) => ({ [data]: id })} />;
 }
 
 function AddSheet({ seasonId, couchId, game, onClose }: { seasonId: string; couchId: string; game: Game; onClose: () => void }) {

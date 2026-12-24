@@ -103,7 +103,7 @@ Everything moves by transform and opacity, under half a second a move; only what
 | On TV and the guide | every poster's word says when; the guide is under More | moved down |
 | Scores strip | my team is a channel (built: slice 4); the league is one line, two rows taller while games are on (scores only if asked for) | replaced |
 | Your games on a sport | the team's channel | not drawn past a match-up |
-| Your shows (bands, the faces' ruler) | the row, and Where everyone is under it | replaced |
+| Your shows (bands, the faces' ruler) | the row, and Who's seen what under it | replaced |
 | Start a game on a show's band | Games | moved |
 | League cards, their art | the league's line | dropped as a card |
 | Finished fold | the shelf at the row's end | kept |

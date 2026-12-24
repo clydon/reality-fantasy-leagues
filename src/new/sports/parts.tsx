@@ -16,6 +16,7 @@ export { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { teamField } from "./team-field";
+import { FitLine } from "../ui/fit-line";
 
 /** A team's mark: its abbreviation on its colour. */
 export function TeamMark(props: { abbr: string | null | undefined; color: string | null | undefined; size?: "xs" | "sm" | "md" | "lg"; className?: string; team?: string | null }) {
@@ -56,11 +57,15 @@ function OwnMark({ abbr, color, size = "md", className = "" }: { abbr: string | 
  */
 export function TeamPlate({ league, id, name, abbr, color, sub, action }: { league: string; id: string; name: string; abbr: string | null | undefined; color: string | null | undefined; sub?: string | null; action?: ReactNode }) {
   return (
-    <div data-team-plate className="flex h-14 items-center gap-3 rounded-[3px] pl-2 pr-1.5" style={{ background: teamField(color, "rest") }}>
+    <div data-team-plate className="flex min-h-14 items-center gap-3 rounded-[3px] py-1.5 pl-2 pr-1.5" style={{ background: teamField(color, "rest") }}>
       <TeamMark abbr={abbr ?? name.slice(0, 3)} color={color} size="md" team={teamKeyOf(league, id)} />
       <span className="min-w-0 flex-1">
-        <h2 className="type-caption truncate text-[26px] leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">{name}</h2>
-        {sub && <span className="type-num mt-1 block truncate text-detail text-white/75">{sub}</span>}
+        <h2 className="type-caption leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,.5)]">
+          <FitLine sizes={[26, 24, 22, 20, 18]} two>
+            {name}
+          </FitLine>
+        </h2>
+        {sub && <span className="type-num mt-1 block text-pretty text-detail leading-tight text-white/75 [word-spacing:0.1em]">{sub}</span>}
       </span>
       {action}
     </div>
@@ -105,6 +110,17 @@ export function SportsLabel({ children, aside }: { children: ReactNode; aside?: 
     <div className="mb-2.5 mt-6 flex items-baseline justify-between gap-3">
       <span className="type-label text-foreground/85">{children}</span>
       {aside}
+    </div>
+  );
+}
+
+/** A stretch of a league's Standings, Playoffs, Players or a team's page, headed as the app's other pages are (ui/parts.tsx SectionHead): the italic caps, with
+ *  one thing at its end. */
+export function SportsHead({ children, aside, className = "" }: { children: ReactNode; aside?: ReactNode; className?: string }) {
+  return (
+    <div className={`mb-2.5 mt-7 flex items-baseline justify-between gap-3 ${className}`}>
+      <h2 className="type-section min-w-0">{children}</h2>
+      {aside != null && <span className="flex-none text-detail text-muted-foreground">{aside}</span>}
     </div>
   );
 }

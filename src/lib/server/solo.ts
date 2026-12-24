@@ -1,6 +1,6 @@
 import { personName } from "./person-name";
 import StateLogic from "@/lib/game/state-logic.js";
-import type { GameView } from "@/lib/game/game-view";
+import { tableOf, type GameView } from "@/lib/game/game-view";
 import type { BotLevel } from "@/lib/game/computer-players";
 import type { LeagueState } from "@/lib/game/types";
 import type { SessionUser } from "./auth-helpers";
@@ -131,6 +131,25 @@ export interface PoolInfo {
   joined: boolean;
   /** Yours, as you may see it (game-view.ts at your mark: its table is the top ten and you). */
   game: GameView | null;
+  /** Not in it: how it stands at your mark, so you see what you'd be joining (the season's own read only, never a list's). Null: nobody's in it. */
+  look?: { through: number; top: { userId: string | null; name: string; place: number; total: number }[] } | null;
+}
+
+/** The pool as far as `user` has watched, everybody in a small one, a big one's top ten (as many as whoever's in it is sent: game-view.ts poolTop):
+ *  nothing past it, and nothing of anybody's pick. */
+async function lookAt(user: SessionUser, seasonId: string, leagueId: string): Promise<PoolInfo["look"]> {
+  const [states, seen, seats] = await Promise.all([
+    leagueStates([leagueId]),
+    pool.query<{ n: number }>("SELECT seen_through AS n FROM show_follows WHERE user_id = $1 AND season_id = $2", [user.id, seasonId]),
+    pool.query<{ player_id: string; user_id: string }>("SELECT player_id, user_id FROM league_memberships WHERE league_id = $1", [leagueId]),
+  ]);
+  const raw = states.get(leagueId);
+  if (!raw || !seats.rows.length) return null;
+  const view = StateLogic.spanView(StateLogic.GhostLogic.viewFor(await readyLeague(leagueId, raw), null, Number(seen.rows[0]?.n ?? 0)));
+  const who = new Map(seats.rows.map((r) => [r.player_id, r.user_id]));
+  const table = tableOf(view, "", (id) => who.get(id) ?? null);
+  const top = table.length > 20 ? table.slice(0, 10) : table;
+  return { through: StateLogic.SpoilerLogic.latestWithResults(view), top: top.map((r) => ({ userId: r.userId, name: r.name, place: r.place, total: r.total })) };
 }
 
 async function poolPlayers(leagueId: string | null): Promise<number> {
@@ -160,6 +179,7 @@ export async function poolFor(user: SessionUser, seasonId: string, now = new Dat
     full: players >= POOL_CAP,
     joined: !!mine,
     game: mine,
+    ...(!mine && !here && leagueId ? { look: await lookAt(user, seasonId, leagueId) } : {}),
   };
 }
 

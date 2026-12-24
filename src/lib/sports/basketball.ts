@@ -58,11 +58,17 @@ export const BASKETBALL_LEADERS: SportLeaders = {
     },
     gameLog: { REB: "totalRebounds" },
   },
+  // (`lead`: the NBA's own bars for its leaders, seven of its team's games in ten; a three made a game.)
   chips: [
-    { key: "scoring", label: "Scoring", cols: [perGame(STATS, "PTS"), perGame(STATS, "3PM"), rateCol(STATS, "FG%")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
-    { key: "rebounds", label: "Rebounds", cols: [perGame(STATS, "REB"), perGame(STATS, "BLK"), total(STATS, "DD")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
-    { key: "assists", label: "Assists", cols: [perGame(STATS, "AST"), perGame(STATS, "STL"), perGame(STATS, "TO")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` } },
-    { key: "shooting", label: "Shooting", cols: [rateCol(STATS, "3P%"), perGame(STATS, "3PA"), rateCol(STATS, "FT%")], qualify: { of: { "3PA": 1 }, n: 25, words: "at least 25 threes tried" } },
+    { key: "scoring", label: "Scoring", cols: [perGame(STATS, "PTS"), perGame(STATS, "3PM"), rateCol(STATS, "FG%")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` }, lead: { of: { GP: 1 }, a: 0.7 } },
+    { key: "rebounds", label: "Rebounds", cols: [perGame(STATS, "REB"), perGame(STATS, "BLK"), total(STATS, "DD")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` }, lead: { of: { GP: 1 }, a: 0.7 } },
+    { key: "assists", label: "Assists", cols: [perGame(STATS, "AST"), perGame(STATS, "STL"), perGame(STATS, "TO")], qualify: { of: { GP: 1 }, n: RATE_GAMES, words: `at least ${RATE_GAMES} games` }, lead: { of: { GP: 1 }, a: 0.7 } },
+    { key: "shooting", label: "Shooting", cols: [rateCol(STATS, "3P%"), perGame(STATS, "3PA"), rateCol(STATS, "FT%")], qualify: { of: { "3PA": 1 }, n: 25, words: "at least 25 threes tried" }, lead: { of: { "3PM": 1 }, a: 1 } },
+  ],
+  by: [
+    { key: "G", label: "Guards", is: ["PG", "SG", "G", "GF"], chip: "scoring", say: "points a game" },
+    { key: "F", label: "Forwards", is: ["SF", "PF", "F", "FC"], chip: "scoring", say: "points a game" },
+    { key: "C", label: "Centers", is: ["C"], chip: "rebounds", say: "rebounds a game" },
   ],
 };
 

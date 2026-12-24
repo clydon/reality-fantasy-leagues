@@ -310,7 +310,7 @@ function check(ok, what, detail = "") {
     const LATE = r.body.leagueId;
     check(r.status === 200 && r.body.from === 9 && G.sameValue((await span(LATE)).game, { from: { phase: "merged", at: 9 }, to: null }), "  a Weekly Lineup when Merged starts: settled at Start a game, from Episode 9", JSON.stringify(r.body));
     const again = (await as.jordan.call("GET", `/api/seasons/${sid}/start${q}&again=${LINEUP}`)).body;
-    check(again.again?.phase === "merged", "Run it back keeps the phase start where the season has it still to come", JSON.stringify(again.again));
+    check(again.again?.phase === "merged", "Play it again keeps the phase start where the season has it still to come", JSON.stringify(again.again));
 
     // ---------- The flag ----------
     const waiting = (await start({ game: "outlast", tell: false, phase: "merged" })).body.leagueId;

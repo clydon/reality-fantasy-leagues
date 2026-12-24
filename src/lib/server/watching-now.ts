@@ -6,6 +6,7 @@ import { keptPrefix, sportsProviders } from "./sports";
 import { keptDay } from "./sports/cache";
 import { SportsUnavailable, type SportsProvider } from "./sports/types";
 import { couchOnNow } from "./watch-along";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Who on the couch is watching something right now (docs/design-round/couch-quiet-journey.md; the user, 2026-12-06: "we can always
 // mention 'User_X is currently watching' if they are watching live (or at own pace) any show or sport"). The one piece of sports
@@ -88,7 +89,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
       userId: s.userId,
       name: s.name,
       kind: "show",
-      what: `${plain(h.show.name)}${h.seasonNumber ? ` ${h.seasonNumber}` : ""} · Ep ${s.episode}`,
+      what: `${plain(h.show.name)}${seasonTail(h)} · Ep ${s.episode}`,
       // The live airing, watched live; a stream or a recording is their own pace.
       live: s.live && s.mode === "live",
       seasonId: s.seasonId,

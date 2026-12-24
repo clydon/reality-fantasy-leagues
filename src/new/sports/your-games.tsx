@@ -199,18 +199,20 @@ export function StakeHead({ m }: { m: Matchup }) {
       <span className="min-w-0 flex-1 leading-snug">
         <span className="text-muted-foreground">You&rsquo;re playing </span>
         {m.mine.map((r, i) => (
-          <span key={r.leagueId} className="whitespace-nowrap">
+          <Fragment key={r.leagueId}>
             {i > 0 && <span className="text-muted-foreground"> · </span>}
-            <NavLink href={r.href} data-stake-game={r.leagueId} className="font-semibold underline decoration-foreground/30 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
-              {stakeWords(r, m.g)}
-            </NavLink>
-            {markOf(r.leagueId) && (
-              <span className="ml-1.5 inline-flex translate-y-[3px]">
-                <Mark outcome={markOf(r.leagueId)!} size={13} />
-              </span>
-            )}
-            {r.move && <span className="font-semibold text-chyron-line"> to do</span>}
-          </span>
+            <span className="whitespace-nowrap">
+              <NavLink href={r.href} data-stake-game={r.leagueId} className="relative z-[1] -my-3.5 py-3.5 font-semibold underline decoration-foreground/30 underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-foreground">
+                {stakeWords(r, m.g)}
+              </NavLink>
+              {markOf(r.leagueId) && (
+                <span className="ml-1.5 inline-flex translate-y-[3px]">
+                  <Mark outcome={markOf(r.leagueId)!} size={13} />
+                </span>
+              )}
+              {r.move && <span className="font-semibold text-chyron-line"> to do</span>}
+            </span>
+          </Fragment>
         ))}
       </span>
     </div>

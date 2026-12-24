@@ -239,7 +239,8 @@ export function useNow(): number {
 // one rule (lib/sports/hide.ts scoreWaits), read here and nowhere else on the phone. What a screen asks:
 //   one game's score        useGameScore, useGameScores (whether it's held now: shown, aged out, as if live and your own clock too), or, where only
 //                           the switches count, useScoreWaits
-//   what adds games up      useHideSports(league), useSumsWait: a record, a table, a season's numbers; a team's own page, useTeamWaits
+//   what adds games up      useHideSports(league), useSumsWait: a record, a table, a season's numbers. A team's own page counts the games it may tell
+//                           (each by useGameScores) and covers the rest, so it asks nothing more
 //   a season alone          useSeasonWaits (the guide's cards, which don't know their game)
 //   the switch in Settings  useAccountHides, for the row that says it
 // tests/score-switch.test.js lists who asks which: a screen that draws a score, or a sum of them, belongs on it.
@@ -260,9 +261,6 @@ export function useScoreWaits(enabled = true): (g: { id: string | null; league: 
   const s = useScoreSwitch(enabled);
   return useCallback((g) => scoreWaits(s, g), [s]);
 }
-
-/** Whether a team's own page waits for you (hide.ts teamWaits). */
-export const useTeamWaits = (league: string, games: { id: string; at: string | null }[]): boolean => teamWaits(useScoreSwitch(), league, games);
 
 /** Whether a sport's season's scores wait for you, where the season is all that's known. */
 export function useSeasonWaits(enabled = true): (x: { seasonId: string; league: string | null }) => boolean {
@@ -299,7 +297,7 @@ export function useShownScores(enabled = true): Set<string> {
 }
 
 export { begun, clockOf, dayOf, gameWords, isOn, isOver, type GameMoment } from "@/lib/sports/hide";
-import { gameScoreFor, NO_OWN, scoreWaits, seasonWaits, sumsWait, teamWaits, type GameMoment, type GameScore as Score, type ScoreSwitch } from "@/lib/sports/hide";
+import { gameScoreFor, NO_OWN, scoreWaits, seasonWaits, sumsWait, type GameMoment, type GameScore as Score, type ScoreSwitch } from "@/lib/sports/hide";
 
 /**
  * A game's words for you, with its Show the score. Held (not `open`) when: you hide sports scores; you're watching it as if live
@@ -336,12 +334,20 @@ function useScoreRules(enabled = true): ScoreRules {
   return { switches: useScoreSwitch(enabled), shownSet: useShownScores(enabled), places: useLeftPlaces(), recordings: useSportsRecordings(enabled).data?.recordings, windows: held.data?.windows ?? null };
 }
 
+/** Whether any of a league's games could be held from you now: its scores wait for you, or one of its games is being watched as if live, or you're behind on
+ *  one. Where none could, nothing needs its week's games to be read first. (Until your recordings are known, one could.) */
+export function useMayHold(league: string, enabled = true): boolean {
+  const waits = useHideSports(league, enabled);
+  const { data, isFetched } = useSportsRecordings(enabled);
+  const places = useLeftPlaces();
+  return waits || !isFetched || !!data?.recordings.some((r) => r.league === league) || Object.values(places).some((p) => p.mode === "synced");
+}
+
 /**
- * When the first of these games that's held for you began (ISO), or null when none is: what a stats read counts up to
- * (docs/PLAN-player-stats.md 1.5: a sport you're hiding counts through the last game you've seen). `known`: false until Hide
- * sports scores is known (then nothing should be read yet).
+ * When the first of these games that's held for you began (ISO), or null when none is. `known`: false until Hide sports scores is known
+ * (then nothing should be read yet). A league's own is held.tsx useHeldFrom, which knows which of its games to ask about.
  */
-export function useHeldFrom(games: GameMoment[]): { from: string | null; known: boolean } {
+export function useFirstHeld(games: GameMoment[]): { from: string | null; known: boolean } {
   const rules = useScoreRules();
   const known = useHideSportsKnown();
   let from: string | null = null;

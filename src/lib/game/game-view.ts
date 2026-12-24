@@ -218,9 +218,10 @@ export interface LineupMove {
   /**
    * Round e3n: a sport's week, each player's game in it as the lineup decides on it: the other side (`vs`, its name as the linked game
    * names it), its kickoff (`at`), whether it has kicked off (`locked`); `bye` for a player whose team has no game that week. Absent
-   * for a game whose week isn't a sport's.
+   * for a game whose week isn't a sport's. In a week of several for his team (the NBA's) that's the first listed, and `due` is the one a
+   * lineup is about now: today's once it's begun, else the next to come, else his last. `home`: whether his side's at home, when both are known.
    */
-  games?: Record<string, { vs: string | null; at: string | null; locked: boolean; bye: boolean }>;
+  games?: Record<string, { vs: string | null; at: string | null; locked: boolean; home?: boolean; bye: boolean; due?: { vs: string | null; at: string | null; locked: boolean; home?: boolean } }>;
   /** A sport's week (BACKLOG 469 f): what locks it for this seat, said whether or not its games are listed yet (a preseason draft's
    *  Week 1 has none until they're linked): `kickoff`, each player at his own game's, for everyone whatever their pace (rule 2,
    *  2026-12-20: StateLogic.GhostLogic.kicksOff); `results` only for a league going back over a season as a whole (its weeks'
@@ -1600,10 +1601,17 @@ function draftingNow(state: LeagueState): boolean {
   return !!s.draftOrder?.length && s.draftPicksMade < s.draftOrder.length * StateLogic.rosterSize(state);
 }
 
+/** Of a player's games in a week, the one his lineup is about now: today's once it's begun (till its day's over), else the next to come, else his last. */
+export function dueGame(events: string[], starts: Record<string, { at: string; until?: string }>, now: number): string | null {
+  const known = events.filter((e) => starts[e]).sort((a, b) => Date.parse(starts[a].at) - Date.parse(starts[b].at));
+  const left = known.filter((e) => Date.parse(starts[e].until ?? starts[e].at) > now);
+  return left.filter((e) => Date.parse(starts[e].at) <= now).at(-1) ?? left[0] ?? known.at(-1) ?? null;
+}
+
 /** Round e3n: each of your players' game this week (LineupMove.games), from the week's stamped games (air-times.ts: gameStarts,
  *  holdingGames, gameTeams, byeTeams); null for a week with none (a show's episode). */
 function gamesOf(view: LeagueState, ep: LeagueState["episodes"][number], mine: LeagueState["castaways"], now?: number): LineupMove["games"] | null {
-  type Games = { gameStarts?: Record<string, { at: string }>; holdingGames?: Record<string, string[]>; gameTeams?: Record<string, string[]>; byeTeams?: string[] };
+  type Games = { gameStarts?: Record<string, { at: string; until?: string }>; holdingGames?: Record<string, string[]>; gameTeams?: Record<string, string[]>; byeTeams?: string[] };
   const own = ep as typeof ep & Games & { shownGames?: Games };
   // A seat catching up sees the week's games without their locks (air-times.ts stampShownGames): open until it shows the results.
   const shown = !own.gameStarts || !Object.keys(own.gameStarts).length;
@@ -1614,16 +1622,24 @@ function gamesOf(view: LeagueState, ep: LeagueState["episodes"][number], mine: L
   const t = now ?? Date.now();
   const out: NonNullable<LineupMove["games"]> = {};
   for (const c of mine) {
-    const event = (e.holdingGames?.[c.id] ?? [])[0];
+    const events = e.holdingGames?.[c.id] ?? [];
+    const event = events[0];
     const team = (c.tribeId ? teamOf.get(c.tribeId) : null) ?? null;
     if (!event) {
       out[c.id] = { vs: null, at: null, locked: false, bye: !!team && byes.has(team.toLowerCase()) };
       continue;
     }
-    const at = e.gameStarts[event]?.at ?? null;
-    const sides = e.gameTeams?.[event] ?? [];
-    const vs = sides.find((s) => !team || s.toLowerCase() !== team.toLowerCase()) ?? null;
-    out[c.id] = { vs, at, locked: !shown && !!at && Date.parse(at) <= t, bye: false };
+    const starts = e.gameStarts;
+    const said = (id: string) => {
+      const at = starts[id]?.at ?? null;
+      const sides = e.gameTeams?.[id] ?? [];
+      const mine = (s: string) => !!team && s.toLowerCase() === team.toLowerCase();
+      const vs = sides.find((s) => !mine(s)) ?? null;
+      // (A linked game keeps its home side first, as its provider lists it.)
+      return { vs, at, locked: !shown && !!at && Date.parse(at) <= t, ...(sides.length === 2 && sides.some(mine) ? { home: mine(sides[0]) } : {}) };
+    };
+    const due = events.length > 1 ? dueGame(events, starts, t) : null;
+    out[c.id] = { ...said(event), bye: false, ...(due ? { due: said(due) } : {}) };
   }
   return out;
 }

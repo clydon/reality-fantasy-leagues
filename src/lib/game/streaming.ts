@@ -19,6 +19,8 @@ export interface StreamShow {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   release?: "weekly" | "nightly" | "binge";
   status: string | null;
@@ -78,6 +80,8 @@ export interface RailItem {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   /** 0 yours in progress, 1 a new drop, 2 a planned night, 3 the couch's, 4 an upcoming drop. */
   rank: 0 | 1 | 2 | 3 | 4;
@@ -157,7 +161,7 @@ export function railItems(
     out.push({
       seasonId: s.seasonId,
       name: s.name,
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.artUrl,
       rank,
       yours: s.yours,

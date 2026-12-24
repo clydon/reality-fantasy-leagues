@@ -70,6 +70,8 @@ const faults = () => {
       await b.quiet(700, 45000);
       // Until nothing on it is still a shape.
       await b.page.waitForFunction(() => ![...document.querySelectorAll("main [aria-busy=true], main [data-loading]")].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 25000 }).catch(() => console.log(`${name}: still loading after 25 s`));
+      // (What comes after the shapes: whose pick is whose, faces.)
+      await b.quiet(1200, 20000);
       await b.page.waitForTimeout(700);
       await shot();
       const f = await b.page.evaluate(faults);

@@ -2,10 +2,11 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Pencil } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
-import { ordered, type Receipt, type ReceiptGroup, type ReceiptLine, type ReceiptPerson, type ScoringMoment, type ScoringRead } from "@/lib/game/scoring-page";
-import { folded, moreWords, noteWords, pts, whyWords } from "@/lib/game/scoring-words";
+import type { Receipt, ReceiptGroup, ReceiptLine, ReceiptPerson, ScoringMoment, ScoringRead } from "@/lib/game/scoring-page";
+import { folded, moreWords, noteWords, ordered, pts, whyWords } from "@/lib/game/scoring-words";
+import { seasonTail } from "@/lib/game/season-name.js";
 import { epName } from "@/lib/game/show-words";
 import { useGameScoring } from "../data";
 import { NavLink } from "../nav";
@@ -16,12 +17,12 @@ import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { castName, faceIn } from "./moves";
 import { Face } from "./parts";
+import { ChangedRow, CountList, EffectBox, NameSheet, ResetRow, SaveBar, SetsSheet, Steps, pointsName, useChange, useEffectOfDraft, type Change, type Placed } from "./scoring-change";
 
 // Scoring (docs/design-round/scoring-spec.md, "Big numbers, as it's built"; the user, 2026-12-23: "Scoring I pick Big Numbers"): what's
 // worth how many points in this game, a bar a moment, the number on its slanted plate, best at the top and what costs you under it. A
 // bar opens where it is, on who's done it. See why adds one of your episodes up, a line a moment. For everybody in a game scored by
-// moments, and whoever's watching it on the couch; it changes nothing (release 1): whoever runs the game keeps today's way, Change the
-// points. A page pushed over the game (?page=scoring&game=&ep=); the sums are lib/game/scoring-page.ts, read at your own mark.
+// moments, and whoever's watching it on the couch; whoever runs the game changes them here (scoring-change.tsx). A page pushed over the game (?page=scoring&game=&ep=); the sums are lib/game/scoring-page.ts, read at your own mark.
 
 /** Whether a game has a Scoring page: a show's, scored by what people do. */
 export const hasScoring = (g: GameView) => g.page.facts.scoreBy === "moments";
@@ -39,7 +40,7 @@ export function ScoringPage({ show, games, art }: { show: ShowData; games: GameV
   const asked = params.get("game");
   const g = games.find((x) => x.leagueId === asked) ?? games.find(hasScoring) ?? games[0];
   const ep = Number(params.get("ep")) || null;
-  const name = [(show.header?.show.name ?? "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
+  const name = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
   return (
     <PushedPage
       open={page.open}
@@ -104,7 +105,23 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
   const [why, setWhy] = useState(ep !== null && last !== null);
   const [at, setAt] = useState(ep !== null && d.receipts.some((r) => r.ep === ep) ? ep : last);
   const [open, setOpen] = useState<string | null>(null);
+  const [sheet, setSheet] = useState<"sets" | "name" | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  const change = useChange(g, d);
+  // Another set to start from: what was open shuts, and the page comes back to its top, where what it would do is.
+  const c: Change | null = change && {
+    ...change,
+    pick(key, saved) {
+      setOpen(null);
+      change.pick(key, saved);
+      document.querySelector(`[data-scoring="${g.leagueId}"]`)?.closest("[role=dialog]")?.scrollTo({ top: 0 });
+    },
+  };
+  const answer = useEffectOfDraft(g.leagueId, c);
+  const trying = !!c?.dirty && c.draft.set !== null;
+  // A set's is at the top for as long as it's being tried. After Clear all it's along the bottom instead, or each thing counted would move
+  // the list under a thumb; a number here and there says it on its own bar.
+  const boxed = trying && c!.draft.set !== "clear";
   const nameOf = (id: string) => castName(faceIn(g, id), g);
   // A line of the receipt opens its moment, wherever it's folded away.
   const toMoment = (id: string) => {
@@ -115,44 +132,83 @@ function Board({ show, g, d, ep }: { show: ShowData; g: GameView; d: ScoringRead
       bar?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
     });
   };
+  const yours = at === null ? null : { when: epName(show.words, at, "long"), of: (m: Placed) => (m.did.find(([n]) => n === at)?.[1] ?? []).filter((id) => d.yours[at]?.includes(id)) };
+  const face = (id: string) => <Who g={g} id={id} size={26} yours />;
+  const opened = (p: Placed) => {
+    const m = d.moments.find((x) => x.id === p.id) ?? p;
+    return (
+      <Opened show={show} g={g} d={d} m={m} nameOf={nameOf}>
+        {c && !m.out && (
+          <>
+            <Steps d={d} c={c} m={m} />
+            {c.dirty && !c.none && (
+              <div className="pb-5">
+                <EffectBox show={show} g={g} {...answer} />
+              </div>
+            )}
+          </>
+        )}
+      </Opened>
+    );
+  };
   return (
     <div className="scp" data-scoring={g.leagueId} data-through={d.through} ref={list}>
       <section className="scp-card" aria-label="This game’s points">
-        <WhoseRow show={show} g={g} d={d} />
-        {at !== null && last !== null ? <WhyRow show={show} d={d} at={at} onAt={setAt} open={why} onOpen={setWhy} /> : <NotYet show={show} g={g} d={d} />}
-        {why && at !== null && <ReceiptBody key={at} show={show} g={g} d={d} r={d.receipts.find((r) => r.ep === at)!} nameOf={nameOf} onLine={toMoment} />}
+        <WhoseRow g={g} d={d} c={c} onSets={() => setSheet("sets")} />
+        {c && <ResetRow d={d} c={c} />}
+        {d.changed && !trying && <ChangedRow g={g} d={d} x={d.changed} />}
+        {trying ? null : at !== null && last !== null ? <WhyRow show={show} d={d} at={at} onAt={setAt} open={why} onOpen={setWhy} /> : <NotYet show={show} g={g} d={d} />}
+        {!trying && why && at !== null && <ReceiptBody key={at} show={show} g={g} d={d} r={d.receipts.find((r) => r.ep === at)!} nameOf={nameOf} onLine={toMoment} />}
       </section>
-      <MomentBars moments={d.moments} open={open} onOpen={setOpen} yours={at === null ? null : { when: epName(show.words, at, "long"), of: (m) => (m.did.find(([n]) => n === at)?.[1] ?? []).filter((id) => d.yours[at]?.includes(id)) }} faceOf={(id) => <Who g={g} id={id} size={26} yours />}>
-        {(m) => <Opened show={show} g={g} d={d} m={m} nameOf={nameOf} />}
+      {boxed && (
+        <div className="px-4 pt-3">
+          <EffectBox show={show} g={g} {...answer} />
+        </div>
+      )}
+      <MomentBars<Placed> key={c?.draft.set ?? "own"} moments={c?.placed ?? d.moments} giving={!!c} open={open} onOpen={setOpen} yours={yours} faceOf={face}>
+        {opened}
       </MomentBars>
+      {c && <CountList c={c} bar={(m) => <BarRow m={m} open={open === m.id} onOpen={() => setOpen(open === m.id ? null : m.id)} faces={null} wasToo giving>{opened(m)}</BarRow>} />}
       <p className="type-small px-4 pb-10 pt-6 text-muted-foreground">
         {d.through ? "Our AI reads the recaps after each episode and finds who did what. If it’s got something wrong, say so on the episode’s page." : "After each episode our AI reads the recaps and finds who did what. Nobody has to keep score."}
       </p>
+      {c && (
+        <>
+          <SaveBar show={show} g={g} d={d} c={c} answer={answer} said={c.draft.set !== "clear" && (boxed || open !== null)} onName={() => setSheet("name")} />
+          <SetsSheet g={g} d={d} c={c} open={sheet === "sets"} onClose={() => setSheet(null)} onName={() => setSheet("name")} />
+          <NameSheet key={sheet === "sets" ? "sets" : "name"} show={show} g={g} d={d} c={c} open={sheet === "name"} onClose={() => setSheet(null)} />
+        </>
+      )}
     </div>
   );
 }
 
 // ---------- the card at the top: whose points these are, and yours ----------
 
+/** How many of the numbers here differ from the show's: never "changed", where nobody may have changed them. */
+export const differ = (n: number) => `${n} ${n === 1 ? "differs" : "differ"} from the show’s`;
 /** Which points this game plays by, and who can change them. */
-function WhoseRow({ show, g, d }: { show: ShowData; g: GameView; d: ScoringRead }) {
+function WhoseRow({ g, d, c, onSets }: { g: GameView; d: ScoringRead; c: Change | null; onSets: () => void }) {
   const n = d.moments.filter((m) => m.was !== undefined).length;
   const counting = d.moments.filter((m) => m.points !== 0).length;
-  const few = d.some && counting <= 8;
-  const runs = g.yourRole === "commissioner" && !g.archived && !d.frozen;
+  const few = d.some && counting <= 8 && !c?.dirty;
   const runner = (g.runnerIds ?? []).map((id) => g.table.find((r) => r.playerId === id)).find((r) => !!r);
+  const named = !!d.set || (!!c && c.draft.set !== null);
+  const trying = !!c?.dirty && c.draft.set !== null;
   return (
     <div className="scp-row" data-scoring-whose>
       <span className="min-w-0 flex-1">
-        <b className="type-row block">{few ? `Only ${counting} ${counting === 1 ? "thing scores" : "things score"} here` : n ? "This game’s own points" : "Using the show’s points"}</b>
+        <b className="type-row block">{few ? `Only ${counting} ${counting === 1 ? "thing scores" : "things score"} here` : `${trying && c?.draft.set !== "clear" ? "Trying: " : ""}${pointsName(d, c)}`}</b>
         {/* How many aren't the show's, never "changed": an older game holds the numbers it was made with, and nobody changed those. */}
-        {n > 0 && <small className="type-small mt-0.5 block text-muted-foreground" data-scoring-apart={n}>{n === 1 ? "1 isn’t the show’s" : `${n} aren’t the show’s`}</small>}
-        {!runs && <small className="type-small mt-0.5 block text-muted-foreground">{d.frozen ? "Locked for the season" : runner?.you ? "You run this game" : `Only ${runner ? runner.name.split(" ")[0] : "whoever runs it"} can change these`}</small>}
+        {n > 0 && !named && <small className="type-small mt-0.5 block text-muted-foreground" data-scoring-apart={n}>{differ(n)}</small>}
+        <small className="type-small mt-0.5 block text-muted-foreground">
+          {c ? (c.draft.set !== null && c.dirty ? "Not saved yet" : "You run this game") : d.frozen ? "Locked for the season" : d.over ? "The game’s finished, so they stay as they are" : d.fixed ? "Everything here is worth one" : runner?.you || g.yourRole === "commissioner" ? "You run this game" : `Only ${runner ? runner.name.split(" ")[0] : "whoever runs it"} can change these`}
+        </small>
       </span>
-      {runs && show.header && (
-        <NavLink href={paths.backstage(show.header.seasonId, "rules")} data-change-points className="scp-small nd-press">
-          Change the points
-        </NavLink>
+      {c && (
+        <button type="button" data-pick-set onClick={onSets} className="scp-small nd-press">
+          Use other points
+        </button>
       )}
     </div>
   );
@@ -352,14 +408,15 @@ function Who({ g, id, size, yours }: { g: GameView; id: string; size: number; yo
 // ---------- the bars ----------
 
 const band = (n: number) => (n < 0 ? "cost" : n >= 3 ? "great" : n >= 1 ? "good" : n > 0 ? "small" : "nil");
-type Barred = Pick<ScoringMoment, "id" | "label" | "points" | "did" | "end" | "was">;
+/** `now`: what it's worth while it's being changed; it keeps its place by `points` until that's saved. */
+type Barred = Pick<ScoringMoment, "id" | "label" | "points" | "did" | "end" | "was" | "out"> & { now?: number; saved?: number };
 
 /**
  * Every moment as a bar: what pays, best first, then what costs, each with its smallest folded together; the season's end apart; what
  * scores nothing last. `children`: what a bar opens on (none: How it works, where a bar is only its number). Bars of one worth sit
  * close, with a step where the number changes.
  */
-export function MomentBars<T extends Barred>({ moments, open = null, onOpen, yours = null, faceOf, children, inset = true }: { moments: T[]; open?: string | null; onOpen?: (id: string | null) => void; /** Who of yours did a thing in the episode the page is on, and which that is. */ yours?: { when: string; of: (m: T) => string[] } | null; faceOf?: (id: string) => ReactNode; children?: (m: T) => ReactNode; /** On a page with its own gutter. */ inset?: boolean }) {
+export function MomentBars<T extends Barred>({ moments, open = null, onOpen, yours = null, faceOf, children, inset = true, giving = false }: { moments: T[]; /** Whoever's looking can give points to what has none. */ giving?: boolean; open?: string | null; onOpen?: (id: string | null) => void; /** Who of yours did a thing in the episode the page is on, and which that is. */ yours?: { when: string; of: (m: T) => string[] } | null; faceOf?: (id: string) => ReactNode; children?: (m: T) => ReactNode; /** On a page with its own gutter. */ inset?: boolean }) {
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const all = ordered(moments);
   const apart = moments.filter((m) => m.was !== undefined).length;
@@ -377,7 +434,7 @@ export function MomentBars<T extends Barred>({ moments, open = null, onOpen, you
   // What a fold hides that somebody would miss: yours in it, and what this game doesn't score as the show does.
   const inFold = (list: T[], words: string) => {
     const n = list.filter((m) => m.was !== undefined).length;
-    return n ? `${n === 1 ? "1 isn’t the show’s" : `${n} aren’t the show’s`}: ${list.filter((m) => m.was !== undefined).map((m) => m.label).join(", ")}` : words;
+    return n ? `${differ(n)}: ${list.filter((m) => m.was !== undefined).map((m) => m.label).join(", ")}` : words;
   };
   const toggle = (key: string, list: T[]) => {
     setUnfolded((u) => ({ ...u, [key]: !u[key] }));
@@ -386,10 +443,9 @@ export function MomentBars<T extends Barred>({ moments, open = null, onOpen, you
   const bars = (list: T[], within = false) => (
     <ul className={`scp-bars ${within || !inset ? "scp-bars-in" : ""}`}>
       {list.map((m, i) => (
-        <li key={m.id} data-step={i > 0 && list[i - 1].points !== m.points ? "" : undefined}>
-          <Bar m={m} open={open === m.id} onOpen={children && onOpen ? () => onOpen(open === m.id ? null : m.id) : undefined} faces={facesOf(yours?.of(m) ?? [])} wasToo={apart <= 5} />
-          {open === m.id && children && <div className="scp-opened">{children(m)}</div>}
-        </li>
+        <BarRow key={m.id} m={m} step={i > 0 && list[i - 1].points !== m.points} open={open === m.id} onOpen={children && onOpen ? () => onOpen(open === m.id ? null : m.id) : undefined} faces={facesOf(yours?.of(m) ?? [])} wasToo={apart <= 5} giving={giving}>
+          {open === m.id && children?.(m)}
+        </BarRow>
       ))}
     </ul>
   );
@@ -397,6 +453,12 @@ export function MomentBars<T extends Barred>({ moments, open = null, onOpen, you
     x.shown.length > 0 && (
       <section data-scoring-side={key}>
         <h2 className={`type-section scp-h ${inset ? "" : "px-0!"}`}>{title}</h2>
+        {/* What whoever runs the game does here, said where the numbers are. */}
+        {giving && key === (pays.shown.length ? "pays" : "costs") && (
+          <p className="type-row -mt-1 px-4 pb-3" data-points-how>
+            Tap one to change what it’s worth
+          </p>
+        )}
         {bars(has(key) ? [...x.shown, ...x.small] : x.shown)}
         {x.small.length > 0 && (
           <div className={inset ? "px-4" : ""}>
@@ -413,7 +475,7 @@ export function MomentBars<T extends Barred>({ moments, open = null, onOpen, you
         <div className={`mt-6 ${inset ? "px-4" : ""}`}>
           {end.length > 0 && <Fold data="end" title="At the end of the season" line={inFold(end, `${end.length} more, for whoever gets that far`)} open={has("end")} onOpen={() => toggle("end", end)} />}
           {has("end") && end.length > 0 && bars(end, true)}
-          {nil.length > 0 && <Fold data="nil" title={`${nil.length} that ${nil.length === 1 ? "scores" : "score"} nothing here`} line={inFold(nil, nil.length === 1 ? "It happens, and nobody gets points" : "They happen, and nobody gets points")} open={has("nil")} onOpen={() => toggle("nil", nil)} />}
+          {nil.length > 0 && <Fold data="nil" title={`${nil.length} that ${nil.length === 1 ? "scores" : "score"} nothing here`} line={inFold(nil, giving ? "Give any of them points" : nil.length === 1 ? "It happens, and nobody gets points" : "They happen, and nobody gets points")} open={has("nil")} onOpen={() => toggle("nil", nil)} />}
           {has("nil") && nil.length > 0 && bars(nil, true)}
         </div>
       )}
@@ -421,24 +483,43 @@ export function MomentBars<T extends Barred>({ moments, open = null, onOpen, you
   );
 }
 
-function Bar<T extends Barred>({ m, open, onOpen, faces, wasToo }: { m: T; open: boolean; onOpen?: () => void; faces: ReactNode; /** Say what the show gives where this game doesn't: only while a few differ (a game with its own number on every bar says it in each, opened). */ wasToo: boolean }) {
+/** A bar in its list, and what it opens on under it. */
+function BarRow<T extends Barred>({ step, children, ...bar }: { step?: boolean; children?: ReactNode } & Parameters<typeof Bar<T>>[0]) {
+  return (
+    <li data-step={step ? "" : undefined}>
+      <Bar {...bar} />
+      {bar.open && children && <div className="scp-opened">{children}</div>}
+    </li>
+  );
+}
+
+function Bar<T extends Barred>({ m, open, onOpen, faces, wasToo, giving }: { m: T; open: boolean; /** A tap changes it. */ giving?: boolean; onOpen?: () => void; faces: ReactNode; /** Say what the show gives where this game doesn't: only while a few differ (a game with its own number on every bar says it in each, opened). */ wasToo: boolean }) {
+  const v = m.now ?? m.points;
+  const moved = m.saved !== undefined && m.saved !== v;
   const body = (
     <>
-      <b className="type-num">{pts(m.points)}</b>
+      <b className="type-num">{pts(v)}</b>
       <span className="type-row">
         {m.label}
-        {wasToo && m.was !== undefined && <small className="type-small block text-muted-foreground">The show gives {pts(m.was)}</small>}
+        {/* Open, the number itself is under it and says so: nothing's added over − and + while they're being tapped. */}
+        {moved && !open && (
+          <small className="type-small block text-muted-foreground" data-moment-was={m.saved}>
+            It was {pts(m.saved!)}
+          </small>
+        )}
+        {!moved && wasToo && m.was !== undefined && <small className="type-small block text-muted-foreground">The show gives {pts(m.was)}</small>}
       </span>
       {faces}
-      {onOpen && <ChevronDown className={`mr-5 size-4 flex-none self-center text-muted-foreground transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />}
+      {onOpen && giving && !open && <Pencil className="mr-5 size-4 flex-none self-center text-muted-foreground" aria-hidden />}
+      {onOpen && (!giving || open) && <ChevronDown className={`mr-5 size-4 flex-none self-center text-muted-foreground transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />}
     </>
   );
   return onOpen ? (
-    <button type="button" aria-expanded={open} data-moment={m.id} data-points={m.points} data-band={band(m.points)} onClick={onOpen} className="scp-bar nd-press">
+    <button type="button" aria-expanded={open} data-moment={m.id} data-points={v} data-band={band(v)} onClick={onOpen} className="scp-bar nd-press">
       {body}
     </button>
   ) : (
-    <div data-moment={m.id} data-points={m.points} data-band={band(m.points)} className="scp-bar">
+    <div data-moment={m.id} data-points={v} data-band={band(v)} className="scp-bar">
       {body}
     </div>
   );
@@ -473,7 +554,7 @@ function Fold({ title, line, faces, open, onOpen, plain, data }: { title: string
 // ---------- one moment, opened ----------
 
 /** Who's done it, as far as you've watched, the newest episode first, yours first and ringed. A row goes to that episode, where Fix it is. */
-function Opened({ show, g, d, m, nameOf }: { show: ShowData; g: GameView; d: ScoringRead; m: ScoringMoment; nameOf: (id: string) => string }) {
+function Opened({ show, g, d, m, nameOf, children }: { show: ShowData; g: GameView; d: ScoringRead; m: ScoringMoment; nameOf: (id: string) => string; children?: ReactNode }) {
   const [all, setAll] = useState(false);
   const seasonId = show.header?.seasonId ?? "";
   const mine = (ep: number, id: string) => !!d.yours[ep]?.includes(id);
@@ -481,6 +562,8 @@ function Opened({ show, g, d, m, nameOf }: { show: ShowData; g: GameView; d: Sco
   const rows = useRef<HTMLUListElement>(null);
   return (
     <div data-moment-open={m.id}>
+      {children}
+      {m.out && <p className="type-small mb-3 text-muted-foreground">This game doesn’t count it</p>}
       {m.own && <p className="type-small mb-3 text-muted-foreground">{m.own === "ai" ? "One of your own. Our AI looks for it each episode" : "One of your own. Somebody says who did it on each episode’s page"}</p>}
       {m.was !== undefined && <p className="type-small mb-3 text-muted-foreground">The show gives {pts(m.was)}</p>}
       <p className="type-label text-muted-foreground">Who’s done it</p>

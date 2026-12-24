@@ -118,3 +118,10 @@ test("sports: Formula 1 by name, Wikipedia titles from links, a search hit is th
   assert.equal(A.wikiHitIs("George Russell", "George Russell (racing driver)"), true);
   assert.equal(A.wikiHitIs("George Russell", "Russell Crowe"), false);
 });
+
+test("a scripted season's people are that season's regulars, in the credits' own order", () => {
+  const p = (name, character, n, order) => ({ name, profile_path: `/${order}.jpg`, total_episode_count: n, order, roles: [{ character }] });
+  const cast = A.seasonCharacters([p("Bo Actor", "Nurse Vale", 9, 3), p("Al Player", "Dr. Moss", 15, 1), p("Cy Guest", "Patient", 2, 0), p("Di Host", "Self - Host", 15, 2), p("Ed Voice", "The Stranger (voice)", 8, 4), p("Fi Two", "Dr. Moss", 15, 5)]);
+  assert.deepEqual(cast.map((c) => [c.name, c.note]), [["Dr. Moss", "Al Player"], ["Nurse Vale", "Bo Actor"], ["The Stranger", "Ed Voice"]]);
+  assert.deepEqual(A.seasonCharacters([]), []);
+});

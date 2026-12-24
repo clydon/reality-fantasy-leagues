@@ -61,6 +61,7 @@ const { numbered, tourSteps } = jiti("../../src/new/tour/steps.ts");
 const { demoOf, practiceShowOf, replayOf } = jiti("../../src/new/tour/plan.ts");
 const { open, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
+const { olderHome } = require("./older-home");
 const listings = require("./fake-listings");
 
 const args = process.argv.slice(2);
@@ -97,6 +98,7 @@ async function makeUser(pool, who, role = "user") {
     userId,
     await hashPassword(fixture.PASSWORD),
   ]);
+  await olderHome(pool, [userId]);
   return userId;
 }
 

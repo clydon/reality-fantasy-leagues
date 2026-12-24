@@ -78,7 +78,7 @@ async function up() {
   const season = await start("season", "alex", { slate: {}, game: "season" }, "Season league");
   if (season) {
     await join("the season league", season.leagueId, ["riley", "jordan", "sam"]);
-    await draftOut(pool, season, as, notes, couch);
+    await draftOut(pool, season, as, notes, couch, "football/nfl");
   }
   const patriots = await start("patriots", "alex", { team: "17", whole: "season", game: "pickem" }, "Every Patriots game");
   if (patriots) await join("every Patriots game", patriots.leagueId, ["jordan"]);

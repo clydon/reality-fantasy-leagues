@@ -5,7 +5,7 @@ import { Radio } from "lucide-react";
 import { useAfterWatching, useAiredEpisodes, useSeasonWaivers, watching } from "../data";
 import { lockTime } from "../clock";
 import { knownMark } from "../couch/where";
-import { type ShowData } from "../screens/show-space";
+import { type ShowData } from "./use-show";
 import { epName } from "@/lib/game/show-words";
 import { useWakeLock } from "../ui/keep-awake";
 import { Btn } from "../ui/parts";

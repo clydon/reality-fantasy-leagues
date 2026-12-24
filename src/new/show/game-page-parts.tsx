@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { chooseTwist, setGroupSlot, useAfterSave, useGameQuestions, type GameView, type LeagueTwist } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { type ShowData } from "../screens/show-space";
+import { type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
 import { ordinal } from "../games";
 // A true minus, quarter points exact and thousands grouped, as everywhere on the page.

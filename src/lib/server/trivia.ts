@@ -11,6 +11,7 @@ import { latestAired, seasonSchedules } from "./schedule";
 import { seasonFactsFor } from "./season-stats";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { heldFromSheet, TRIVIA_PULLED } from "./trivia-key";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Trivia (docs/PLAN-new-design.md step 12 part 3; migrations 0130 trivia_plays, 0140 trivia_questions; the questions are trivia.ts's):
 //   GET  /api/seasons/[id]/trivia?couch=   the round on the season's show: three questions, your score once you've played, and
@@ -67,7 +68,7 @@ export interface TriviaRound {
   tally: { label: string; people: { userId: string; name: string; right: number; of: number; rounds: number; you: boolean }[] } | null;
 }
 
-const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`;
 
 /** A season researched questions can be about, and the last episode of it you've seen (Infinity: all of it). */
 interface Subject {

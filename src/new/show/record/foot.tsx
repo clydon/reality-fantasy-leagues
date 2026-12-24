@@ -5,6 +5,7 @@
 // isn't there.
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ChevronRight, FileText, Gamepad2, History, Play, RotateCcw } from "lucide-react";
+import { gifGoes } from "@/lib/game/told-night";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { useCouchMoments, useEpisodeResults, useSeasonWaivers, useShowChange } from "../../data";
 import { paths } from "../../routes";
@@ -28,6 +29,7 @@ import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
 import type { Ctx } from "./pieces";
 import { movesIn, playsWaivers, WaiverEpisodeRow } from "../waivers";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 function FootRow({ icon: Icon, small, children, ...rest }: { icon: typeof Play; small?: string | null; children: ReactNode } & ComponentProps<"button">) {
   return (
@@ -95,7 +97,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
   const calls = useCallsBefore(seasonId, couchId, n);
   const moves = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro);
   const waivers = moves.data?.games ?? [];
-  const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo };
+  const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, goes: gifGoes(show) };
   const sheets = show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived);
   const lines = e.lines ?? [];
   const weeks = waivers.flatMap((w) => [
@@ -129,7 +131,7 @@ function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
       {plays && (
         <div className="px-4">
           <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
-          <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name} ${show.header!.seasonNumber ?? ""}`.trim()} />
+          <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name}${seasonTail(show.header)}`} />
         </div>
       )}
       <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">

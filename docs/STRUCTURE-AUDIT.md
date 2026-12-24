@@ -40,7 +40,7 @@ show opens on Tonight, which is part of why Tonight leads.
 |---|---|---|---|---|
 | 1 | **Tonight stops at last time** | Fold its lower half | Faces, who's gone, best on the night, stats, trivia, calls: each is whole on its own tab | a night |
 | 2 | **A show's Games tab is a line a game** | Keep, collapsed | The open cards; the fold of small games nobody opens; "How it works" at the foot | a night |
-| 3 | **An episode is told in one place** | Fold | The older episode page, Previously on, Episodes you've watched, Where everyone is, Results | a night |
+| 3 | **An episode is told in one place** | Fold | The older episode page, Previously on, Episodes you've watched, Who's seen what, Results | a night |
 | 4 | **A face opens the same card everywhere** | Fold | Four sheets and a page become one; a sport's two player sheets become that one too | a round: one night drawn, two built |
 | 5 | **A sport's week holds your games** | Fold the Games tab in, split Standings out | The league's Games tab | a round: one night drawn, two built |
 | 6 | **Who's the best of us is one page** | Fold | Power rankings, Trophy shelf, By the numbers, Your record, the bars on Finished games | a night drawn, a night built |
@@ -114,7 +114,7 @@ show opens on Tonight, which is part of why Tonight leads.
 - **Today:** Power rankings (who joins in most, with a price list) · Trophy shelf (yours) · By the numbers (the cast's stats again, then five lines about us) · Your record, behind your picture · Head to head, a third tab · bars on a show's Finished games · Against the couch, on a
   league. **Not one says who's best: on the made-up couch, Riley won four of the five games of a season and Power rankings puts Riley fourth, under "You lead the couch".**
 - **Proposed:** tap the couch's name. One table: each of you, games won, usual finish, points for joining in; tap a heading to sort. Before anything's finished it's who's ahead now. Tap a person: you against them, game by game. Under it every season you've
-  finished, with Run it back.
+  finished, with Play it again.
 - **Joining in** (Couch points) is a column, its price list a tap away. The user picked engagement as the ranking on October 31; this makes winning the first answer and joining in the second.
 - **The cast's stats** go: Castaways has every one.
 

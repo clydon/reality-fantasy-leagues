@@ -55,7 +55,7 @@ The screens with no design pass since the Prime Time look, and not among the 25 
 |---|---|---|
 | 1 | Episodes you've watched | `watching/where.tsx` |
 | 2 | A game's Rules | `show/league-sheets.tsx`, `show/game-sheets.tsx` |
-| 3 | Where everyone is, and a person | A person's sheet had its sports put right on Dec 23 |
+| 3 | Who's seen what, and a person | A person's sheet had its sports put right on Dec 23 |
 | 4 | How it works | `show/how-it-works.tsx` |
 | 5 | Add a show or team | `watching/search.tsx` |
 | 6 | The GIF sheet | `ui/gif-sheet.tsx` |

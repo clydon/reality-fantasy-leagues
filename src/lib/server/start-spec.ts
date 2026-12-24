@@ -80,7 +80,7 @@ export interface WizardPage {
 
 export type WizardOptions = StartOptions & {
   wizard: WizardPage | null;
-  /** Run it back: the game it plays again, as its rules (its spec, its dates left out: the sheet sets them on this season). */
+  /** Play it again: the game it plays again, as its rules (its spec, its dates left out: the sheet sets them on this season). */
   againSpec: Record<string, unknown> | null;
 };
 
@@ -100,14 +100,14 @@ export async function wizardOptions(user: SessionUser, seasonId: string, couchId
   return { ...opts, wizard: { page: { ctx, pack }, last, asksLeft: asks.left, tells: tells.length, made, scope, suggested }, againSpec: opts.again ? await againSpecOf(opts.again.leagueId, opts.again.questions) : null };
 }
 
-/** Run it back's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
+/** Play it again's game as its rules: the league's spec (StateLogic.gameOf), its span left for the sheet to set on this season. */
 async function againSpecOf(leagueId: string, canAsk: string[] | null): Promise<Record<string, unknown> | null> {
   const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1 AND deleted_at IS NULL", [leagueId]);
   const state = rows[0]?.state as LeagueState | undefined;
   if (!state) return null;
   const spec = structuredClone(StateLogic.gameOf(state)) as unknown as Record<string, unknown>;
   delete spec.span;
-  // A draft held to today's limits, as Run it back always did (start-game.ts againParts): starters, bench, a team's size.
+  // A draft held to today's limits, as Play it again always did (start-game.ts againParts): starters, bench, a team's size.
   const get = spec.get as { by?: string; each?: number } | undefined;
   const count = spec.count as { start?: number } | undefined;
   if (get?.by === "draft" && typeof get.each === "number") {
@@ -439,7 +439,6 @@ export async function startFromSpec(
     seasonId,
     leagueId,
     starter,
-    show: opts.show,
     gameName: name,
     label: opts.label,
     from: fromPhase ? `when ${opts.phases.find((p) => p.id === fromPhase)?.name ?? "it"} starts` : `${P} ${span.from}`,

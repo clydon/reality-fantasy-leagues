@@ -1,38 +1,41 @@
 "use client";
 
-// A team's page (docs/PLAN-sports-couch.md B2; the design: docs/design-round/team-page-spec.md (Intent), -first-view.md (PFD),
-// -shape.md (Impeccable)): a full page instead of the old sheet, at /league/<sport>/<code>/team/<id>, a level under its league.
-// In the first-view order the redesign's piece 3 set (docs/design-round/piece3-intent.md 3b, piece3-pfd.md R8): who (the team's
-// plate in its own field with Follow, the couch's faces), play (On now, Next game as the one matchup form, the couch's longer games on
-// it, Start a new game), then the schedule: one list of the season by month, results and games to come together, each row the
-// scorebug's one-side form; Against (the old rival chips) filters it, the season (a bar a game by margin, the bye a gap; held, a
-// covered strip) under its head; a daily sport groups its homestands and road trips, and has a Month view.
+// A team's page (docs/design-round/look-league-spec.md, "A team's page"; the history: docs/PLAN-sports-couch.md B2, team-page-spec.md, piece3-intent.md 3b),
+// inside its league's Schedule tab at `?team=`. In the order a fan asks: who and how they're doing (the plate, Follow, who here follows them), the game on
+// now or the next and the last in the one matchup form, where they stand, their best players, the games you play on them and ways to start one, then the
+// season: a bar a game, and the whole schedule by month, each row the scorebug's one-side form; Against filters it, a daily sport groups its homestands
+// and road trips, and has a Month view.
 //
-// Every result here (the record and place, the bug's score, the bars, a row's result) goes through Hide sports scores: with it on,
-// none shows, and one Show the season shows them for the visit (a key of its own in showScore's set: it moves no season's mark).
+// Every result here (the record and place, a game's score, the bars, a row's result) goes through Hide sports scores one game at a time: the ones held from
+// you are covered, the rest of the season shows, and the standings wait while anything in the league is held (league-standings.tsx).
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, ChevronRight, Gamepad2, House, MessageCircle, Plane } from "lucide-react";
-import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useHome, useLeaguesNow, useLeagueStandings, useMySportsGames, useRoomCounts, useSportsRecordings, useTeamSchedule, useWatching, useOwnCalls, type TeamSchedule } from "../data";
+import { ChevronDown, ChevronLeft, ChevronRight, Gamepad2, House, MessageCircle, Plane, Plus } from "lucide-react";
+import { sportOf } from "@/lib/sports";
+import { bestOf, seasonBar, type LookBy } from "@/lib/sports/leaders";
+import type { TableRow } from "@/lib/stats/table";
+import { sportsApi, useCouchGames, useCouchTeams, useCurrentCouch, useHome, useLeagueRosters, useLeaguesNow, useMySportsGames, useRoomCounts, useTeamPlayers, useTeamSchedule, type TeamSchedule } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { toast } from "../ui/toast";
 import { Avatar } from "../ui/bars";
 import { ShowArt } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
-import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/follow";
-import { OpenRow, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
-import { CallRow, FanCard, callEntries, useCallGames, type CallMatch } from "../sports/fan-call";
 import { joinable } from "../couch/join-game";
-import { begun, clockOf, dayOf, isOn, showScore, useGameScore, useGameScores, useHideSportsKnown, useNow, useShownScores, useTeamWaits } from "../sports/scores";
-import { openSports, startOn } from "../sports/sheets";
-import { SeasonCallRow } from "../sports/season-call";
+import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/follow";
+import { OpenRow, SportsHead, TeamMark, TeamPlate, teamBg } from "../sports/parts";
+import { useHeldFrom } from "../sports/held";
+import { begun, clockOf, dayOf, isOn, useGameScore, useGameScores, useNow } from "../sports/scores";
+import { openSports, startOn, useLeagueWeek } from "../sports/sheets";
 import { asRow, versus, type StartWhen } from "../sports/team";
-import { MatchupRows, PlayGameRow, teamGameMatchup, useWhoWins, type FindMatchup } from "../sports/matchup-row";
+import { MatchupRows, PlayGameRow, teamGameMatchup, useWhoWins } from "../sports/matchup-row";
 import { recordWords } from "../sports/team-field";
+import { AthleteFace, playerOf } from "../face/face";
+import { PlayerLine } from "../stats/player-line";
+import { Finish, TeamStanding, useTeamPlace } from "./league-standings";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { byesOf, eastDay, eastMonth, focusMonth, ordinal, recordOf, runsOf, seriesPlaces, streakOf, stripOf, stripWords, type Run, type StripItem } from "@/lib/sports/team-season";
+import { byesOf, eastDay, eastMonth, focusMonth, recordOf, runsOf, seriesPlaces, streakOf, stripOf, stripWords, type Run, type StripItem } from "@/lib/sports/team-season";
 
 type Game = TeamSchedule["games"][number];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -45,105 +48,86 @@ const shortDate = (iso: string) => {
   return `${SHORT[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
 };
 const weekday = (iso: string) => new Date(iso).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" });
-const seasonKey = (league: string, team: string) => `season:${league}/${team}`;
 /** Its time, or "TBD": ESPN lists a game whose time isn't set yet at midnight in the East (real MLB's road games, an NFL flex game). */
 // A time not set: ESPN's flag (tbd), else midnight Eastern, the time it gives one (an answer cached before the flag was kept has none).
 const timeOf = (iso: string, tbd?: boolean) => (tbd || new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) === "12:00 AM" ? "TBD" : clockOf(iso));
 const RIVALS = 3;
 
 /**
- * One team's schedule, inside the league's Schedule tab (docs/PLAN-sport-show.md slice 3b; casual-r1-spec.md: "No team pages. Tapping
- * a team opens its schedule"): the team's head (its plate, record and standing in words, Follow and its fans), the season, and the
- * schedule (football by week with the bye; a daily sport's list and its month calendar, a series a band). The team page's other
- * parts move: its game sheet's Start a game on (slice 4), Call the season and the fan's call as Suggested (slice 5).
+ * One team's page, inside the league's Schedule tab (docs/design-round/look-league-spec.md; the history: docs/PLAN-sport-show.md slice 3b, piece3-intent.md):
+ * who they are, their game on now or their next and their last in the one matchup form, where they stand, their best players, the games you play on them,
+ * then their season and its schedule. Follow is the plate's (one a screen: the league's leaves the bar while a team is open, league-page.tsx).
  */
 export function TeamSchedulePane({ league, team, against, onAll }: { league: string; team: string; against: string | null; onAll: () => void }) {
   const sched = useTeamSchedule(league, team);
   const s = sched.data;
-  // Follow is the plate's (one a screen: the league's leaves the bar while a team is open, league-page.tsx).
   return (
     <div data-team-schedule={team}>
-      <div className="mt-3 flex items-center">
-        <button type="button" data-schedule-all onClick={onAll} className="nd-press -ml-1 flex h-11 items-center gap-0.5 rounded-[3px] px-1 text-body-small font-semibold">
-          <ChevronLeft className="size-4" aria-hidden />
-          Every team
-        </button>
-      </div>
-      {sched.isLoading ? (
-        // The page's shape, wordless (the plate, the couch's line, the next game, a row), until its season is in.
-        <div aria-busy data-team-page-loading className="mt-2 flex flex-col">
-          <div className="h-14 animate-pulse rounded-[3px] bg-card" />
-          <div className="mt-2.5 h-5 w-44 rounded-[2px] bg-card" />
-          <div className="mt-6 h-[18px] w-24 rounded-[2px] bg-card" />
-          <div className="mt-2 h-[100px] animate-pulse rounded-[2px] bg-card" />
-          <div className="mt-2 h-[60px] animate-pulse rounded-[2px] bg-card" />
-        </div>
-      ) : !s ? (
-        <p className="mt-6 text-row text-muted-foreground">{sched.error ? "Their season didn’t load." : "No such team here."}</p>
-      ) : (
-        <TeamPageBody league={league} team={team} s={s} against={against} pane />
-      )}
+      <button type="button" data-schedule-all onClick={onAll} className="nd-press -ml-1 mt-1.5 flex h-11 items-center gap-0.5 rounded-[3px] px-1 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-foreground">
+        <ChevronLeft className="size-4" aria-hidden />
+        Every team
+      </button>
+      {sched.isLoading ? <TeamLoading plate /> : !s ? <p className="type-body mt-6 text-muted-foreground">{sched.error ? "Their season didn’t load." : "No such team here."}</p> : <TeamPageBody league={league} team={team} s={s} against={against} />}
     </div>
   );
 }
 
-function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: { league: string; team: string; s: TeamSchedule; against: string | null; pane?: boolean }) {
+/** The page's shape, wordless, until its season (`plate`) and what the couch has on it are in. */
+function TeamLoading({ plate = false }: { plate?: boolean }) {
+  return (
+    <div aria-busy data-team-page-loading className="animate-pulse motion-reduce:animate-none">
+      {plate && (
+        <>
+          <div className="mt-1.5 h-16 rounded-[3px] bg-card" />
+          <div className="mt-2 h-8 w-44 rounded-[3px] bg-card" />
+        </>
+      )}
+      {[140, 56, 194].map((h) => (
+        <div key={h}>
+          <div className="mb-2.5 mt-6 h-6 w-32 rounded-[3px] bg-secondary" />
+          <div className="rounded-[3px] bg-card" style={{ height: h }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TeamPageBody({ league, team, s, against: firstAgainst }: { league: string; team: string; s: TeamSchedule; against: string | null }) {
   const now = useNow();
   const f = useTeamFollow(league, team, s && { short: s.team.short, leagueName: s.leagueName });
   const qc = useQueryClient();
-  const hide = useTeamWaits(league, s.games);
-  const known = useHideSportsKnown();
-  const shown = useShownScores();
-  const recordings = useSportsRecordings().data?.recordings;
   const sport = league.split("/")[0];
   const daily = DAILY.has(sport);
   const lnow = useLeaguesNow([league])[0]?.data ?? null;
-  // The results on this page are told unless their scores wait for you (or before that's known) and you haven't asked for the season.
-  const told = known && (!hide || shown.has(seasonKey(league, team)));
-  const standings = useLeagueStandings(league, told).data?.standings ?? null;
   const [against, setAgainst] = useState<string | null>(firstAgainst);
-  // What's below the play part waits for it (the slow filmstrip: drawn first, the season and schedule were pushed out of view as it came).
-  const [playReady, setPlayReady] = useState(false);
-  const playDone = useCallback(() => setPlayReady(true), []);
 
   // A game held from you (scores hidden, watched as if live, or you're behind on your own clock) is here as one begun with nothing to tell: its
-  // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23). Asked for, the season tells it all
-  // but those last two.
+  // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23). Only that one: the season round it
+  // shows, as it does on every other page (the graph said "Results are hidden" over a list that had them all).
   const scores = useGameScores();
-  const heldGame = (g: Game) => {
-    const x = scores(asRow(g, league));
-    return x.started && !x.open && (x.recording || !!x.place || !known || !shown.has(seasonKey(league, team)));
-  };
-  const heldIds = s.games.filter(heldGame).map((g) => g.id).join();
-  const games = useMemo(() => {
-    const held = new Set(heldIds.split(","));
-    return s.games.filter((g) => g.stage !== "pre").map((g): Game => (held.has(g.id) ? { ...g, state: "in", final: false, result: null, score: null } : g));
-  }, [s.games, heldIds]);
+  const heldIds = s.games
+    .filter((g) => {
+      const x = scores(asRow(g, league));
+      return x.started && !x.open;
+    })
+    .map((g) => g.id)
+    .join();
+  const held = useMemo(() => new Set(heldIds ? heldIds.split(",") : []), [heldIds]);
+  const games = useMemo(() => s.games.filter((g) => g.stage !== "pre").map((g): Game => (held.has(g.id) ? { ...g, state: "in", final: false, result: null, score: null } : g)), [s.games, held]);
   // On now: by its own state, or, held, by the clock (giving its place up as it ended said it had).
-  const live = games.find((g) => !g.calledOff && (heldGame(g) ? isOn(g, true, now) : g.state === "in")) ?? null;
+  const live = games.find((g) => !g.calledOff && (held.has(g.id) ? isOn(g, true, now) : g.state === "in")) ?? null;
   const next = games.find((g) => !g.calledOff && !begun(g, now)) ?? null;
-  const nowGame = live ?? next;
+  const last = [...games].reverse().find((g) => !g.calledOff && g.id !== live?.id && begun(g, now)) ?? null;
   const left = games.filter((g) => !g.calledOff && !begun(g, now)).length;
-  const record = recordOf(games);
-  const streak = streakOf(games);
   const byes = useMemo(() => (lnow?.weeks?.length ? byesOf(games, lnow.weeks) : []), [games, lnow]);
   const strip = useMemo(() => stripOf(games, byes), [games, byes]);
-  const lastGame = [...games].reverse().find((g) => !g.calledOff && g.final) ?? null;
-
-  // The place in its group, where the standings read has the team ("1st in ZTN East").
-  const place = useMemo(() => {
-    for (const g of standings?.groups ?? []) {
-      const ordered = [...g.entries].sort((a, b) => (a.seed != null && b.seed != null ? a.seed - b.seed : a.rank != null && b.rank != null ? a.rank - b.rank : 0));
-      const i = ordered.findIndex((e) => e.team === team);
-      if (i >= 0 && ordered.length > 1) return `${ordinal(ordered[i].rank ?? i + 1)} in ${g.name}`;
-    }
-    return null;
-  }, [standings, team]);
-
-  // The place is the standings' now: before this season's first final it's last season's, so it's left out.
+  // The place is the standings' now: before this season's first final it's last season's, so it's left out of the plate.
   const playedAny = games.some((g) => g.final && !!g.result);
-  // The plate's line: the record in words and the place, only where results may be told (the league is the bar's: named once).
-  const sub = told ? [record ? recordWords(record.replace(/–/g, "-"), league) : null, playedAny ? place : null].filter(Boolean).join(" · ") || null : null;
+  const stands = useTeamPlace(league, lnow, team);
+  // Their record from the games you may see; the league's own words for it where its table shows (hockey's third number is overtime losses).
+  const own = recordOf(games)?.replace(/–/g, "-") ?? null;
+  const record = playedAny ? (stands?.record ?? (sport === "hockey" ? null : own)) : null;
+  const sub = [record ? recordWords(record, league) : null, playedAny ? stands?.place : null].filter(Boolean).join(" · ") || null;
   const others = f.followers.filter((x) => x.id !== f.me);
   const here = (f.mine.data?.teams ?? []).filter((t) => t.league === league);
   const choice = f.on && here.length > 1 && here.some((t) => t.id === team);
@@ -159,7 +143,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
       : f.on
         ? others.length
           ? `You and ${others.length === 1 ? others[0].name : `${others.length} others`} follow them`
-          : "You follow them"
+          : null
         : others.length
           ? `${others.slice(0, 2).map((x) => x.name).join(" and ")}${others.length > 2 ? ` and ${others.length - 2} more` : ""} ${others.length === 1 ? "follows" : "follow"} them`
           : f.couch
@@ -174,86 +158,12 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
       toast.quiet((e as Error).message);
     }
   };
-  const onStart = (when: StartWhen) => openSports(startOn(league, team, s.team.short, when));
-
-  // C2, the lone fan: the couch's calls in the league (this team's fans' record, the next game's call), who's watching.
-  const couchId = f.couch?.id ?? null;
-  const couchTeamsHere = (useCouchTeams(couchId).data?.teams ?? []).filter((t) => t.league === league && t.followers.length);
-  const callsQ = useCallGames(couchId, league);
-  const calls = callsQ.data?.games ?? [];
-  const watching = useWatching(couchId, league).data?.watching ?? [];
-  const fans = couchTeamsHere.find((t) => t.id === team)?.followers ?? [];
-  const meId = f.me ?? "";
   const lite = { id: s.team.id, short: s.team.short, abbreviation: s.team.abbreviation ?? null, color: s.team.color ?? null };
-  // C4, solo: a fan on no couch calls their games into their own calls (no backing), and anyone following them calls the season.
-  const solo = !f.couch;
-  const ownQ = useOwnCalls(league, [team], f.on && !!meId);
-  const ownCalls = ownQ.data?.calls ?? [];
-  const seasonCall = ownQ.data?.seasons.find((c) => c.team === team) ?? null;
-  const since = here.find((t) => t.id === team) as { since?: string } | undefined;
-  const soloFans = [{ id: meId, name: "You", since: since?.since }];
-  const callEntry = (() => {
-    if ((!couchId && !(solo && f.on)) || !nowGame?.opponent) return null;
-    const opp = { id: nowGame.opponent.id, short: nowGame.opponent.short, abbreviation: nowGame.opponent.abbreviation, color: couchTeamsHere.find((t) => t.id === nowGame.opponent!.id)?.color ?? null };
-    const away = nowGame.home === false ? lite : opp;
-    const home = nowGame.home === false ? opp : lite;
-    const score = nowGame.score ? (nowGame.home === false ? nowGame.score : ([nowGame.score[1], nowGame.score[0]] as [number, number])) : null;
-    const m: CallMatch = { id: nowGame.id, at: nowGame.at, state: nowGame.state, final: nowGame.final, called: nowGame.calledOff ? "postponed" : null, away, home, score };
-    // A rivalry (each side has a fan the other hasn't) is This week's rivalry card's, not a call.
-    const us = couchTeamsHere.find((t) => t.id === team)?.followers ?? [];
-    const them = couchTeamsHere.find((t) => t.id === opp.id)?.followers ?? [];
-    const rivalry = us.some((x) => !them.some((y) => y.id === x.id)) && them.some((x) => !us.some((y) => y.id === x.id));
-    if (solo) return callEntries({ matches: [m], teams: [{ ...lite, followers: soloFans }] as never, calls: ownCalls, meId, rivalryIds: new Set(), now })[0] ?? null;
-    return callEntries({ matches: [m], teams: couchTeamsHere as never, calls, meId, rivalryIds: new Set(rivalry ? [m.id] : []), now })[0] ?? null;
-  })();
-  // Your own call to make is the page's one yellow; Play the next game steps down (the call is a Pick'em on that same game).
-  const callYellow = !!callEntry && !callEntry.call && callEntry.fan.id === meId;
-  const onGame = (g: Game) => openSports({ kind: "game", league, team, game: g.id });
-  // The season, graphed: a bar a game by margin (the team's record by week: Standings' note), held while results are hidden. Below the
-  // schedule's head (the redesign's piece 3: out of the first view, which is the play part's). Held, the graph is drawn covered (the
-  // held hatch: still, never a shimmer) with its line and Show the season under it, so no sentence sits at the first view's edge.
-  const heldSeason = known && playedAny && !told;
-  const season = (
-    <section data-team-season className={heldSeason ? "mt-6" : undefined}>
-        {!heldSeason && <SportsLabel aside={told && record ? <span className="type-num text-num-row font-bold">{[record, streak].filter(Boolean).join(" · ")}</span> : null}>The season</SportsLabel>}
-        {!known ? (
-          <div className="h-24 animate-pulse rounded-[4px] bg-card" />
-        ) : !playedAny ? (
-          <p data-season-ahead className="text-detail text-muted-foreground">
-            {(() => {
-              const first = games.find((g) => !g.calledOff && g.at);
-              const n = games.filter((g) => !g.calledOff && g.stage !== "post").length;
-              return first?.at ? `${n} games, from ${weekday(first.at)}, ${shortDate(first.at)}. Nothing played yet.` : "Nothing played yet.";
-            })()}
-          </p>
-        ) : told ? (
-          <SeasonStrip items={strip} streak={streak} daily={daily} liveId={live?.id ?? null} />
-        ) : (
-          <div data-season-hidden>
-            <span aria-hidden className="held-hatch block h-16 rounded-[4px]" />
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="min-w-0 text-detail text-muted-foreground">
-                {strip.filter((i) => i.kind === "game" && i.result).length || "No"} games played. Results are hidden.
-              </p>
-              <button
-                type="button"
-                data-show-season
-                onClick={() => showScore(seasonKey(league, team))}
-                className="nd-press inline-flex h-11 flex-none items-center rounded-[3px] px-3.5 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge focus-visible:outline-2 focus-visible:outline-foreground"
-              >
-                Show the season
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
-  );
+  const onStart = (when: StartWhen) => openSports(startOn(league, team, s.team.short, when));
 
   return (
     <div data-team-page={`${league}/${team}`}>
-      {/* Who (the redesign's piece 3, PFD R8): the plate in the team's own field, its mark and name once, Follow beside it (the one
-          Follow on the screen); the couch's faces and who follows them (the league is named once, in the bar); the fan card under (C2). */}
-      <div data-team-head className="pt-2">
+      <div data-team-head className="pt-1.5">
         <TeamPlate
           league={league}
           id={team}
@@ -268,230 +178,239 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
             </span>
           }
         />
-        <div className="mt-1.5 flex min-h-8 items-center gap-2" data-team-follow data-my-team={isMine || undefined}>
-          {/* Who follows them is the couch's read: until it's in, a wordless plate (never "Nobody follows them" as a guess). */}
-          {!f.ready ? (
-            <span aria-hidden className="h-5 w-44 rounded-[2px] bg-secondary" />
-          ) : (
-            <>
-          <FollowFaces who={f.followers} />
-          <span className="min-w-0 flex-1 text-detail leading-snug text-muted-foreground">
-            {/* Short when it's only you: the bar's Following already says it (the critique); the line names the others. */}
-            {followLine && (
-              <span data-team-follow-line className={isMine ? "font-semibold text-foreground" : undefined}>
-                {followLine}
-              </span>
-            )}
-            {choice && !isMine && (
-              <button
-                type="button"
-                data-make-my-team
-                onClick={() => void makeMine()}
-                className="nd-press -my-1 flex min-h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
-              >
-                Make the {s.team.short} your team
-              </button>
-            )}
-          </span>
-            </>
-          )}
-        </div>
-        {!pane && solo && f.on && known && (
-          <FanCard
-            league={league}
-            team={lite}
-            fans={soloFans}
-            meId={meId}
-            season={games.filter((g) => !g.calledOff).map((g) => ({ id: g.id, at: g.at }))}
-            calls={ownCalls}
-            told={told}
-            onShow={() => showScore(seasonKey(league, team))}
-            solo
-          />
-        )}
-        {!pane && couchId && fans.length > 0 && known && (
-          <FanCard
-            league={league}
-            team={lite}
-            fans={fans}
-            meId={meId}
-            season={games.filter((g) => !g.calledOff).map((g) => ({ id: g.id, at: g.at }))}
-            calls={calls}
-            told={told}
-            onShow={() => showScore(seasonKey(league, team))}
-          />
+        {/* Who else follows them (the couch's read: nothing's said till it's in). Only you: the plate's Following has said it. */}
+        {f.ready && (others.length > 0 || !f.on || choice) && (
+          <div className="mt-1.5 flex min-h-8 items-center gap-2" data-team-follow data-my-team={isMine || undefined}>
+            <FollowFaces who={f.followers} />
+            <span className="min-w-0 flex-1 text-detail leading-snug text-muted-foreground">
+              {followLine && (
+                <span data-team-follow-line className={isMine ? "font-semibold text-foreground" : undefined}>
+                  {followLine}
+                </span>
+              )}
+              {choice && !isMine && (
+                <button
+                  type="button"
+                  data-make-my-team
+                  onClick={() => void makeMine()}
+                  className="nd-press -my-1 flex min-h-11 items-center text-detail font-bold text-foreground underline underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+                >
+                  Make the {s.team.short} your team
+                </button>
+              )}
+            </span>
+          </div>
         )}
       </div>
 
-      {/* Play (the redesign's piece 3): On now, Next game, the couch's longer games on it, Start a new game; or the season's over. */}
-      {live || next ? (
-        <TeamPlay league={league} s={s} live={live} next={next} left={left} onStart={onStart} onReady={playDone} />
-      ) : (
-        <p data-team-over className="mt-5 text-detail text-muted-foreground">
-          {lastGame?.at ? `Season over · their last game ${weekday(lastGame.at)}, ${shortDate(lastGame.at)}` : "No games listed for them yet."}
-        </p>
-      )}
+      <TeamPlay league={league} s={s} held={held} live={live} next={next} last={last} left={left} now={now} onStart={onStart}>
+        <TeamStanding league={league} lnow={lnow} team={team} />
+        {f.on && lnow?.on && playedAny && <Finish league={league} team={lite} told={!held.size} />}
+        <TeamBest league={league} team={team} />
+      </TeamPlay>
 
-      {/* The team page (not the Schedule's pane): a follower's own call on the game on now or next (C2), and the season call (C4). */}
-      {!pane && (callEntry || (f.on && known)) && (
-        <section data-team-now className="mt-4">
-          {callEntry && (couchId || solo) && (
-            <CallRow
-              e={callEntry}
-              league={league}
-              calls={solo ? ownCalls : calls}
-              loading={solo ? ownQ.isLoading : callsQ.isLoading}
-              hidden={!told}
-              meId={meId}
-              couchId={couchId}
-              yellow={callYellow}
-              watchers={watching.filter((w) => w.game === callEntry.m.id)}
-              bare
-            />
-          )}
-          {f.on && known && <SeasonCallRow league={league} team={lite} season={ownQ.data?.schedules[team] ?? []} call={seasonCall} told={told} now={now} loading={ownQ.isLoading} />}
-        </section>
+      {games.length > 0 && (
+        <Schedule
+          league={league}
+          team={team}
+          s={s}
+          games={games}
+          byes={byes.map((b) => ({ label: b.label, from: b.from }))}
+          weeks={daily ? [] : (lnow?.weeks ?? [])}
+          daily={daily}
+          now={now}
+          nextId={(live ?? next)?.id ?? null}
+          against={against}
+          onAgainst={setAgainst}
+          onGame={(g) => openSports({ kind: "game", league, team, game: g.id })}
+          onStart={onStart}
+          canStart={!!f.couch}
+          // The season, graphed: a bar a game by margin, one held from you covered, one to come a tick; before it starts, how long it is and from when.
+          season={
+            playedAny || held.size ? (
+              <SeasonStrip items={strip} streak={held.size ? null : streakOf(games)} daily={daily} liveId={live && !held.has(live.id) ? live.id : null} held={held} />
+            ) : (
+              <p data-season-ahead className="type-body mb-3 text-muted-foreground">
+                {(() => {
+                  const first = games.find((g) => !g.calledOff && g.at);
+                  const n = games.filter((g) => !g.calledOff && g.stage !== "post").length;
+                  return first?.at ? `${n} games, from ${weekday(first.at)}, ${shortDate(first.at)}` : "Nothing played yet";
+                })()}
+              </p>
+            )
+          }
+        />
       )}
-
-      {games.length > 0 && (playReady || !(live || next)) && (
-        <>
-      {/* C4, solo: more on the team, your own games (a draft against computer players, or any game on their season); the couch last. */}
-      {!pane && solo && next && (
-        <section data-team-more>
-          <SportsLabel>{`More on the ${s.team.short}`}</SportsLabel>
-          <OpenRow
-            data="solo-draft"
-            title={`A draft of ${s.team.short} players`}
-            line="You and bots · the rest of the season"
-            onClick={() => openSports({ kind: "start", target: { kind: "team", league, team, teamName: s.team.short, when: { kind: "season" }, base: SOLO_DRAFT, bots: SOLO_BOTS } })}
-          />
-          <CouchLine />
-        </section>
-      )}
-
-      <Schedule
-        league={league}
-        team={team}
-        s={s}
-        games={games}
-        byes={byes.map((b) => ({ label: b.label, from: b.from }))}
-        weeks={daily ? [] : (lnow?.weeks ?? [])}
-        daily={daily}
-        now={now}
-        told={told}
-        recorded={new Set((recordings ?? []).map((r) => r.game))}
-        nextId={nowGame?.id ?? null}
-        against={against}
-        onAgainst={setAgainst}
-        onGame={onGame}
-        onStart={onStart}
-        canStart={!!f.couch}
-        season={season}
-      />
-        </>
-      )}
-      <p className="mt-6 text-[12px] text-muted-foreground">From ESPN</p>
+      <p className="type-small mt-6 text-muted-foreground">From ESPN</p>
     </div>
   );
 }
 
-
-/** A heading in the team's play part: condensed caps, quiet (the rows carry it: PFD R7). */
-const PlayHead = ({ children, first = false }: { children: string; first?: boolean }) => (
-  <h3 className={`type-label mb-2 text-muted-foreground ${first ? "mt-4" : "mt-6"}`}>{children}</h3>
-);
-
 /**
- * The team's play part (the redesign's piece 3: docs/design-round/piece3-intent.md 3b, piece3-pfd.md R8, piece3-shape.md "The team
- * pane"), the same on the team page and the Schedule's team pane: On now while one of theirs is on; Next game, the first not started,
- * as the one matchup form (the couch's faces under the side each took in its Who wins), opening the matchup, where a team is the
- * pick; the couch's longer games on that game (Play's rows: those that take you, faces and "N playing", then yours with your pick),
- * opening their pages; then Start a new game on their next game or their games left. Nothing here picks or joins, nothing is yellow,
- * and until the couch's reads are in the rows' places hold wordless plates (never "No picks yet" as a guess).
+ * Their game on now, their next and their last, each as the app draws a matchup (sports/matchup-row.tsx: the couch's faces under the side each took),
+ * opening it; then `children` (where they stand, their best); then the games over several of theirs that you play or could join, and the ways to start one
+ * on them. Until the couch's reads are in, the page's shape (never "No picks yet" as a guess).
  */
-function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: string; s: TeamSchedule; live: Game | null; next: Game | null; left: number; onStart: (w: StartWhen) => void; onReady: () => void }) {
+function TeamPlay({ league, s, held, live, next, last, left, now, onStart, children }: { league: string; s: TeamSchedule; held: Set<string>; live: Game | null; next: Game | null; last: Game | null; left: number; now: number; onStart: (w: StartWhen) => void; children: ReactNode }) {
   const nav = useNav();
   const homeQ = useHome();
   const couch = useCurrentCouch(homeQ.data);
   const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
   const liveWho = useWhoWins(live ? league : null, live?.id ?? null);
-  const liveScore = useGameScore(live ? asRow(live, league) : null);
+  const lastWho = useWhoWins(last ? league : null, last?.id ?? null);
+  // Who shows the next one, where the listing says.
+  const nextDay = next?.at ? eastDay(next.at) : null;
+  const channel = useLeagueWeek(league, nextDay, nextDay, !!nextDay).games.find((g) => g.id === next?.id)?.network ?? null;
   // The longer games' art: the couch's games read (Play's own; one read, kept a minute).
   const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
+  if (!homeQ.data || !nextWho.ready || !liveWho.ready || !lastWho.ready || (!!couch && !!next && cg.isLoading)) return <TeamLoading />;
   const team = { id: s.team.id, short: s.team.short };
-  const open = (m: FindMatchup) => nav.push(paths.matchup(m.league, m.event));
-  // Which couch you're on is Home's read: until it's in, nothing here is known (the slow filmstrip: ready too early, then the rows came).
-  const loading = !homeQ.data || !nextWho.ready || !liveWho.ready || (!!couch && !!next && cg.isLoading);
-  useEffect(() => {
-    if (!loading) onReady();
-  }, [loading, onReady]);
-  if (loading)
-    return (
-      <section aria-busy data-team-play="loading" className="flex flex-col">
-        <span aria-hidden className="mt-4 block h-[18px] w-24 rounded-[2px] bg-secondary" />
-        <span aria-hidden className="mt-2 block h-[100px] animate-pulse rounded-[2px] bg-secondary" />
-        <span aria-hidden className="mt-2 block h-[60px] animate-pulse rounded-[2px] bg-secondary" />
-      </section>
+  // Who picked whom as the Schedule's card says it: your week's sheet where it asks about the game, else its own Who wins. Yours still to say: any of
+  // yours on it that asks who wins.
+  const toSay = (x: (typeof nextWho.games)[number]) => x.kind !== "other" && x.you.playing && x.you.open && !x.you.pick;
+  const row = (data: string, g: Game, who: typeof nextWho, o: { started?: boolean; held?: boolean; result?: string | null } = {}) =>
+    g.opponent ? (
+      <MatchupRows
+        data={data}
+        items={[teamGameMatchup(league, team, g, who.games.find((x) => x.kind === "week" && x.you.playing)?.picks ?? who.picks, { ...o, todo: !o.started && who.games.some(toSay) })]}
+        onOpen={(m) => nav.push(paths.matchup(m.league, m.event))}
+      />
+    ) : (
+      // A game whose opponent isn't set yet (a playoff to be decided): its day, and nothing to open.
+      <p className="type-body text-muted-foreground">Opponent to be decided</p>
     );
+  const where = (g: Game) => (g.home === null ? null : g.home ? "At home" : "Away");
   // The couch's games over several real games that hold the next one: those that take you first, then yours; closed ones aren't offered.
   const longer = (next ? nextWho.games : []).filter((x) => x.games > 1 && !x.join.ended);
   const rows = [...longer.filter((x) => joinable(x.join) && !x.join.lockedDown), ...longer.filter((x) => x.you.playing)];
   const art = new Map((cg.data?.seasons ?? []).map((x) => [x.seasonId, x.artUrl]));
   const shortOf = (id: string) => (id === s.team.id ? s.team.short : next?.opponent?.id === id ? next.opponent.short : null);
   return (
-    <section data-team-play>
-      {live && (
-        <div data-team-on-now>
-          <PlayHead first>{liveScore.when}</PlayHead>
-          <MatchupRows data="team-now" items={[teamGameMatchup(league, team, live, liveWho.picks, { started: true, held: !liveScore.open })]} onOpen={open} />
-        </div>
-      )}
+    <>
+      <section data-team-play>
+        {live && (
+          <div data-team-on-now>
+            <SportsHead className="!mt-5" aside={where(live)}>
+              {held.has(live.id) ? "Started" : "On now"}
+            </SportsHead>
+            {row("team-now", live, liveWho, { started: true, held: held.has(live.id) })}
+          </div>
+        )}
+        {next && (
+          <div data-team-play-next>
+            <SportsHead className={live ? "" : "!mt-5"} aside={[where(next), channel].filter(Boolean).join(" · ")}>
+              Next game
+            </SportsHead>
+            {row("team-next", next, nextWho)}
+          </div>
+        )}
+        {last && (
+          <div data-team-play-last>
+            {/* (The next one's row says its day.) */}
+            <SportsHead className={live || next ? "" : "!mt-5"} aside={[last.at ? dayOf(last.at, now) : null, where(last)].filter(Boolean).join(" · ")}>
+              Last game
+            </SportsHead>
+            {row("team-last", last, lastWho, { started: true, held: held.has(last.id), result: last.result === "W" ? s.team.id : last.result === "L" ? (last.opponent?.id ?? null) : last.result === "T" ? "void" : null })}
+          </div>
+        )}
+        {!live && !next && !last && (
+          <p data-team-over className="type-body mt-6 text-muted-foreground">
+            {`The ${s.team.short}’s games show here once they’re set.`}
+          </p>
+        )}
+      </section>
+      {children}
       {next && (
-        <div data-team-play-next>
-          <PlayHead first={!live}>Next game</PlayHead>
-          {next.opponent ? (
-            <MatchupRows data="team-next" items={[teamGameMatchup(league, team, next, nextWho.picks)]} onOpen={open} />
-          ) : (
-            // A game whose opponent isn't set yet (a playoff to be decided): its day, and nothing to open.
-            <p className="text-detail text-muted-foreground">{next.at ? `${dayOf(next.at)} · opponent to be decided` : "Opponent to be decided"}</p>
-          )}
-        </div>
+        <section data-team-games>
+          <SportsHead>Play with friends</SportsHead>
+          <div className="overflow-hidden rounded-[4px] bg-card px-3">
+            {rows.length > 0 && (
+              <div data-team-longer>
+                {rows.map((x) => (
+                  <PlayGameRow
+                    key={x.leagueId}
+                    g={x.join}
+                    onClick={() => nav.push(paths.gamePage(x.seasonId, x.leagueId))}
+                    start={<ShowArt seasonId={`team-play-${x.leagueId}`} artUrl={art.get(x.seasonId) ?? null} name={x.join.on?.what ?? x.join.name} bare className="size-11 flex-none rounded-[3px]" />}
+                    under={
+                      x.you.playing && x.you.pick && shortOf(x.you.pick) ? (
+                        <span className="mt-0.5 flex items-center gap-1.5 text-detail font-semibold">
+                          <TeamMark abbr={shortOf(x.you.pick)!.slice(0, 3)} color={x.you.pick === s.team.id ? s.team.color : next?.opponent?.color} size="xs" team={teamKeyOf(league, x.you.pick)} />
+                          <span className="type-kicker">Your pick</span>
+                          <span className="truncate">{shortOf(x.you.pick)}</span>
+                        </span>
+                      ) : toSay(x) ? (
+                        <span data-team-to-say className="mt-0.5 block text-detail font-bold text-chyron-line">Pick who wins</span>
+                      ) : undefined
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            <div data-team-start className={rows.length ? "border-t border-border" : ""}>
+              <StartRow data="team-next" title="On their next game" onClick={() => onStart({ kind: "games", games: [next.id] })} />
+              {left > 1 && <StartRow data="team-left" title={`On all ${left} they have left`} onClick={() => onStart({ kind: "season" })} />}
+            </div>
+          </div>
+        </section>
       )}
-      {rows.length > 0 && (
-        <div data-team-longer className="mt-2">
-          {rows.map((x) => (
-            <PlayGameRow
-              key={x.leagueId}
-              g={x.join}
-              onClick={() => nav.push(paths.gamePage(x.seasonId, x.leagueId))}
-              start={<ShowArt seasonId={`team-play-${x.leagueId}`} artUrl={art.get(x.seasonId) ?? null} name={x.join.on?.what ?? x.join.name} bare className="size-11 flex-none rounded-[3px]" />}
-              under={
-                x.you.playing && x.you.pick && shortOf(x.you.pick) ? (
-                  <span className="mt-0.5 flex items-center gap-1.5 text-[13.5px] font-semibold">
-                    <TeamMark abbr={shortOf(x.you.pick)!.slice(0, 3)} color={x.you.pick === s.team.id ? s.team.color : next?.opponent?.color} size="xs" team={teamKeyOf(league, x.you.pick)} />
-                    <span className="type-kicker ">Your pick</span>
-                    <span className="truncate">{shortOf(x.you.pick)}</span>
-                  </span>
-                ) : undefined
-              }
-            />
+    </>
+  );
+}
+
+/** A way to start a game on them: a plus where the other rows have their game's picture. */
+const StartRow = ({ data, title, onClick }: { data: string; title: string; onClick: () => void }) => (
+  <button type="button" data-open-row={data} onClick={onClick} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground">
+    <span aria-hidden className="grid size-11 flex-none place-items-center rounded-[3px] bg-secondary">
+      <Plus className="size-5" />
+    </span>
+    <span className="type-row min-w-0 flex-1">{title}</span>
+    <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+  </button>
+);
+
+const unitOf = (b: LookBy | undefined) => b && (b.whole ?? b.say);
+
+/** Their best three, each at what he leads them in, whose he is here and whether he's hurt; then all of theirs (the Players tab on this team). */
+function TeamBest({ league, team }: { league: string; team: string }) {
+  const leaders = sportOf(league)?.leaders ?? null;
+  const from = useHeldFrom(league);
+  const q = useTeamPlayers(league, team, from.from, from.known && !!leaders);
+  const book = useLeagueRosters(league, !!leaders).data ?? null;
+  const [open, setOpen] = useState<TableRow | null>(null);
+  const [sheet, setSheet] = useState(false);
+  // (Never what was read when nothing was held, before it's known that nothing is.)
+  const t = from.known ? (q.data ?? null) : null;
+  const best = useMemo(() => (t && leaders ? bestOf(leaders.by, seasonBar(t.chips, t.rows), t.rows) : []), [t, leaders]);
+  if (!leaders || q.isError || (t && !best.length)) return null;
+  return (
+    <section data-team-best={best.length}>
+      <SportsHead
+        aside={
+          <NavLink href={`${paths.league(league, "players")}?team=${encodeURIComponent(team)}`} data-team-players className="nd-press -my-3 inline-flex h-11 items-center gap-0.5 text-body-small font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-foreground">
+            All of them <ChevronRight className="size-4" aria-hidden />
+          </NavLink>
+        }
+      >
+        {t?.lastSeason ? `Their best in ${t.lastSeason}` : "Their best"}
+      </SportsHead>
+      {!t ? (
+        <div aria-busy className="h-[180px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />
+      ) : (
+        <div className="overflow-hidden rounded-[4px] bg-card">
+          {best.map((x) => (
+            <PlayerLine key={x.row.id} row={x.row} col={x.col} value={x.value} unit={unitOf(leaders.by.find((b) => b.chip === x.chip.key)) ?? x.col.label.toLowerCase()} tag={false} book={book} onOpen={() => (setOpen(x.row), setSheet(true))} />
           ))}
         </div>
       )}
-      {next && (
-        <div data-team-start>
-          <PlayHead>Start a new game</PlayHead>
-          <OpenRow data="team-next" title="Their next game" onClick={() => onStart({ kind: "games", games: [next.id] })} />
-          {left > 1 && <OpenRow data="team-left" title={`Their ${left} games left`} onClick={() => onStart({ kind: "season" })} />}
-        </div>
-      )}
+      {open && <AthleteFace key={open.id} league={league} who={playerOf(open)} open={sheet} onOpenChange={setSheet} />}
     </section>
   );
 }
 
-/** The season as a bar a game: up for a win, down for a loss, its height the margin; a tie a tick; to come a faint tick; the bye a
- *  gap; the playoffs' start a dashed rule. Read, not tapped (the schedule is the way into a game). */
-function SeasonStrip({ items, streak, daily, liveId }: { items: StripItem[]; streak: string | null; daily: boolean; liveId: string | null }) {
+/** The season as a bar a game: up for a win, down for a loss, its height the margin; a tie a tick; to come a faint tick; one held from you covered;
+ *  the bye a gap; the playoffs' start a rule. Read, not tapped (the schedule is the way into a game). */
+function SeasonStrip({ items, streak, daily, liveId, held }: { items: StripItem[]; streak: string | null; daily: boolean; liveId: string | null; held: Set<string> }) {
   const W = 358;
   const mid = 40;
   const half = 34;
@@ -516,14 +435,14 @@ function SeasonStrip({ items, streak, daily, liveId }: { items: StripItem[]; str
   const pct = (x: number) => `${(x / W) * 100}%`;
   const liveAt = liveId ? items.findIndex((i) => i.kind === "game" && i.id === liveId) : -1;
   return (
-    <div data-season-strip role="img" aria-label={stripWords(items, streak)} className="relative h-24">
+    <div data-season-strip role="img" aria-label={stripWords(items, streak)} className="relative mb-3 h-24">
     <svg viewBox={`0 0 ${W} 80`} className="block h-20 w-full" aria-hidden preserveAspectRatio="none">
       <line x1="0" x2={W} y1={mid} y2={mid} className="stroke-border" strokeWidth="1" />
       {items.map((it, k) => {
         const cx = k * slot + slot / 2;
         if (it.kind === "bye") return null;
         const x = cx - bar / 2;
-        const rule = it.playoffStart ? <line key={`po-${k}`} x1={k * slot} x2={k * slot} y1={2} y2={mid + half} className="stroke-muted-foreground" strokeWidth="1" strokeDasharray="2 2" /> : null;
+        const rule = it.playoffStart ? <line key={`po-${k}`} x1={k * slot} x2={k * slot} y1={2} y2={mid + half} className="stroke-muted-foreground" strokeWidth="1" /> : null;
         if (!it.result) return [rule, <rect key={it.id} x={x} y={mid - 3} width={bar} height={6} rx={1} className="fill-muted-foreground" opacity={0.28} />];
         if (it.result === "T") return [rule, <rect key={it.id} x={x} y={mid - 1.5} width={bar} height={3} className="fill-foreground" opacity={0.7} />];
         const h = Math.max(3, (it.margin / maxMargin) * half);
@@ -542,11 +461,12 @@ function SeasonStrip({ items, streak, daily, liveId }: { items: StripItem[]; str
         ];
       })}
     </svg>
-      {/* The game on now: a live dot over its slot (no score: the bug above says what may be told). */}
+      {items.map((it, k) => (it.kind === "game" && held.has(it.id) ? <i key={`held-${it.id}`} aria-hidden data-strip-held className="held-hatch absolute top-1.5 h-[68px] -translate-x-1/2 rounded-[2px]" style={{ left: pct(k * slot + slot / 2), width: `max(${pct(bar)}, 6px)` }} /> : null))}
+      {/* The game on now: a live dot over its slot (no score: its card says what may be told). */}
       {liveAt >= 0 && <i aria-hidden className="absolute top-[30px] size-2 -translate-x-1/2 rounded-full bg-live" style={{ left: pct(liveAt * slot + slot / 2) }} />}
       {items.map((it, k) =>
         it.kind === "bye" ? (
-          <span key={`bye-${k}`} aria-hidden className="absolute top-[44px] -translate-x-1/2 text-[9px] font-extrabold tracking-[0.04em] text-muted-foreground" style={{ left: pct(k * slot + slot / 2) }}>
+          <span key={`bye-${k}`} aria-hidden className="absolute top-[44px] -translate-x-1/2 type-kicker text-muted-foreground" style={{ left: pct(k * slot + slot / 2) }}>
             BYE
           </span>
         ) : null,
@@ -573,15 +493,13 @@ function Schedule(props: {
   weeks: { label: string; from: string; to: string }[];
   daily: boolean;
   now: number;
-  told: boolean;
-  recorded: Set<string>;
   nextId: string | null;
   against: string | null;
   onAgainst: (id: string | null) => void;
   onGame: (g: Game) => void;
   onStart: (w: StartWhen) => void;
   canStart: boolean;
-  /** The season (its graph, or the held line with Show the season), under the schedule's head. */
+  /** The season's graph (or how long it is, before it starts), under the head. */
   season?: ReactNode;
 }) {
   const { league, s, games, byes, daily, now, against, onAgainst, onGame, onStart, canStart } = props;
@@ -705,8 +623,6 @@ function Schedule(props: {
                   league={league}
                   next={it.g.id === props.nextId}
                   place={against ? null : (series.get(it.g.id) ?? null)}
-                  told={props.told}
-                  recorded={props.recorded.has(it.g.id)}
                   rivals={rivalsOf(it.g)}
                   played={playedBy.has(it.g.id)}
                   due={dueOf(it.g.id)}
@@ -722,10 +638,10 @@ function Schedule(props: {
 
   return (
     <section data-team-schedule>
-      <SportsLabel
+      <SportsHead
         aside={
           daily ? (
-            <span role="group" aria-label="Schedule view" className="flex h-9 overflow-hidden rounded-[4px] outline-1 -outline-offset-1 outline-edge">
+            <span role="group" aria-label="Schedule view" className="-my-3 inline-grid h-[50px] grid-flow-col rounded-[3px] bg-card p-[3px]">
               {(["list", "month"] as const).map((v) => (
                 <button
                   key={v}
@@ -733,7 +649,7 @@ function Schedule(props: {
                   aria-pressed={view === v}
                   data-sched-view={v}
                   onClick={() => setView(v)}
-                  className={`nd-press px-3.5 text-detail font-semibold ${view === v ? "bg-secondary text-foreground shadow-[inset_0_0_0_1px_var(--foreground)]" : "text-muted-foreground"}`}
+                  className={`nd-press rounded-[2px] px-3.5 text-detail font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${view === v ? "chosen" : "text-muted-foreground"}`}
                 >
                   {v === "list" ? "List" : "Month"}
                 </button>
@@ -742,8 +658,9 @@ function Schedule(props: {
           ) : null
         }
       >
-        Schedule
-      </SportsLabel>
+        The season
+      </SportsHead>
+      {!against && props.season}
       {/* Against: the old rival chips, now a filter of this list (the spec: a filter isn't a start). */}
       {opps.length > 1 && (
         <div data-against className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
@@ -769,9 +686,8 @@ function Schedule(props: {
           <OpenRow data="scope-rival" title={`Every ${chosen.short} game`} line={`${chosen.left} left · ${chosen.short} and ${s.team.short} players`} onClick={() => onStart({ kind: "meetings", against: chosen.id })} />
         </div>
       )}
-      {!against && props.season}
       {view === "month" && daily ? (
-        <MonthView games={shownGames} series={props.s.series} league={league} focus={focus} now={now} told={props.told} recorded={props.recorded} onGame={onGame} under={(m) => (months.has(m) ? monthBlock(m, false) : null)} />
+        <MonthView games={shownGames} series={props.s.series} league={league} focus={focus} now={now} onGame={onGame} under={(m) => (months.has(m) ? monthBlock(m, false) : null)} />
       ) : (
         <>
           {before.length > 0 && (
@@ -816,7 +732,7 @@ function RunLine({ run, now, games, canStart, onStart }: { run: Run; now: number
         {run.home ? "Homestand" : "Road trip"} · {run.games.length} games · {shortDate(run.from)}–{eastMonth(run.from) === eastMonth(run.to) ? Number(eastDay(run.to).slice(8, 10)) : shortDate(run.to)}
       </span>
       {canStart && left.length >= 2 && (
-        <button type="button" data-run-start onClick={() => onStart(left.slice(0, 30))} className="nd-press flex h-10 flex-none items-center gap-0.5 font-semibold text-foreground">
+        <button type="button" data-run-start onClick={() => onStart(left.slice(0, 30))} className="nd-press flex h-11 flex-none items-center gap-0.5 font-semibold text-foreground">
           Start a game on it
           <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </button>
@@ -832,8 +748,6 @@ function SchedRow({
   league,
   next,
   place,
-  told,
-  recorded,
   rivals,
   played,
   due,
@@ -846,8 +760,6 @@ function SchedRow({
   league: string;
   next: boolean;
   place: { i: number; n: number } | null;
-  told: boolean;
-  recorded: boolean;
   rivals: { id: string; name: string }[];
   played: boolean;
   due: boolean;
@@ -856,9 +768,7 @@ function SchedRow({
 }) {
   const sc = useGameScore(asRow(g, league));
   const live = g.state === "in" && !g.calledOff;
-  // Shown when the game may be told: its own Show, or, once it's over, the season's (a game on now keeps its own ask, as the bug
-  // above it does; never a game being watched as if live).
-  const open = !recorded && (sc.open || (told && !live));
+  const open = sc.open;
   const status = g.calledOff ? (
     <span className="text-detail font-semibold text-muted-foreground">Postponed</span>
   ) : !sc.started ? (
@@ -953,7 +863,7 @@ function SchedRow({
  * game day a cell with the opponent's mark, home filled, away outlined, and each series drawn as one band across its days in the
  * opponent's colour (MLB.com shows a series only by colour; the list under the calendar names it).
  */
-function MonthView({ games, series, league, focus, now, told, recorded, onGame, under }: { games: Game[]; series: TeamSchedule["series"]; league: string; focus: string; now: number; told: boolean; recorded: Set<string>; onGame: (g: Game) => void; under?: (month: string) => ReactNode }) {
+function MonthView({ games, series, league, focus, now, onGame, under }: { games: Game[]; series: TeamSchedule["series"]; league: string; focus: string; now: number; onGame: (g: Game) => void; under?: (month: string) => ReactNode }) {
   const months = [...new Set(games.filter((g) => g.at).map((g) => eastMonth(g.at!)))].sort();
   const [m, setM] = useState(months.includes(focus) ? focus : (months[0] ?? focus));
   const i = months.indexOf(m);
@@ -1004,7 +914,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
           // A series (two games or more against one opponent in a row) as a band: its ends rounded, the gap between days bridged.
           const run = series.find((x) => x.games.length >= 2 && x.games.includes(g.id));
           const band = run ? { first: run.games[0] === g.id, last: run.games[run.games.length - 1] === g.id, color: g.opponent?.color ?? null } : null;
-          return <MonthCell key={d} g={g} d={d} league={league} today={isToday} told={told} recorded={recorded.has(g.id)} band={band} onOpen={() => onGame(g)} />;
+          return <MonthCell key={d} g={g} d={d} league={league} today={isToday} band={band} onOpen={() => onGame(g)} />;
         })}
       </div>
       {under?.(m)}
@@ -1012,9 +922,9 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
   );
 }
 
-function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: Game; d: number; league: string; today: boolean; told: boolean; recorded: boolean; band: { first: boolean; last: boolean; color: string | null } | null; onOpen: () => void }) {
+function MonthCell({ g, d, league, today, band, onOpen }: { g: Game; d: number; league: string; today: boolean; band: { first: boolean; last: boolean; color: string | null } | null; onOpen: () => void }) {
   const sc = useGameScore(asRow(g, league));
-  const open = !recorded && (sc.open || told) && g.final && !!g.result;
+  const open = sc.open && g.final && !!g.result;
   const away = g.home === false;
   return (
     <button
@@ -1038,10 +948,6 @@ function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: G
     </button>
   );
 }
-
-/** C4: the solo draft (the gallery's draft on a team's season) and its computer players. */
-const SOLO_DRAFT = "sp-game-draft";
-const SOLO_BOTS = 3;
 
 /** C4: a solo fan's way to friends, last and quiet (the solo play is the page, not a consolation). */
 export function CouchLine() {

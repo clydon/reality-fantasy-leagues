@@ -31,6 +31,7 @@ const MAY = {
   "src/lib/server/profile.ts": "counts, for What your couch sees; and a new name on their old lines",
   "src/lib/game/chat-fold.ts": "names it in words only",
   "src/new/dev/hub-lab/read.ts": "a lab's own read, on a local server alone (its page isn't there in production)",
+  "src/lib/server/library/import.ts": "whether anybody has said anything on a season, before an import touches its cast: that there is, never what",
 };
 /** Reads words without the reader: a lab nobody but us can open, on a local database. */
 const LAB = "src/new/dev/hub-lab/read.ts";

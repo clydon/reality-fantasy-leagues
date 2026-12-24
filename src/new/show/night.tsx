@@ -12,7 +12,7 @@ import { useCouchGames, useCouchOthers, useEpisodeBingo, useSeasonArchive, useSe
 import { gameColour, ordinal, ownName } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { Avatar } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";

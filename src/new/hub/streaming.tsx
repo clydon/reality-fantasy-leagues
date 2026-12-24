@@ -14,6 +14,7 @@ import { openWatching } from "../watching/sheets";
 import { plainName as plain } from "../couch/where";
 import { useMinute } from "./guide";
 import { hides } from "./guide-shows";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Streaming on the couch (docs/PLAN-new-design.md step 14 part 1; the mock's streaming.js railHTML / railChip / allStreamingSheet,
 // streaming.css): the rail under the guide, streaming's home on the hub, since a drop passes but the show stays. The pure
@@ -33,7 +34,7 @@ export function streamShows(home: Home, couch: Couch | null): StreamShow[] {
     .map((s) => ({
       seasonId: s.seasonId,
       name: plain(s.show.name),
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.show.artUrl,
       release: s.release,
       status: s.status,
@@ -51,7 +52,7 @@ export function streamShows(home: Home, couch: Couch | null): StreamShow[] {
     .map((s) => ({
       seasonId: s.seasonId,
       name: plain(s.show.name),
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.show.artUrl,
       release: s.release,
       status: s.status,
@@ -179,7 +180,7 @@ function addFrom(home: Home, item: RailItem) {
     kind: "where",
     target: {
       seasonId: s.seasonId,
-      label: `${name}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`,
+      label: `${name}${seasonTail(s)}`,
       show: name,
       artUrl: s.show.artUrl,
       artPosition: "center",

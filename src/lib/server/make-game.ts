@@ -31,11 +31,12 @@ import { pool, HttpError } from "./db";
 import { logDesk } from "./desk";
 import { seenThrough } from "./guard";
 import { ListingsUnavailable, showCast } from "./listings";
-import { castAnchor, castPhotosFor, findArtLater, notThisSeason } from "./show-art";
+import { castAnchor, castPhotosFor, charactersOf, findArtLater, notThisSeason } from "./show-art";
 import { followSeason } from "./sports/season";
 import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { libraryTemplates, otherSeasonRulebook } from "./templates";
+import { askedSeason, seasonTail } from "@/lib/game/season-name.js";
 
 // Make it a game (docs/PLAN-new-design.md step 10 part 2a; the mock's rulebook.js makeGame; GET/POST
 // /api/seasons/[id]/make). A show someone added to follow ("Not a game yet", shows.set_up_at NULL) becomes a game for
@@ -167,8 +168,16 @@ async function showOf(seasonId: string): Promise<Show> {
 }
 
 /** "The Traitors (US)" as people say it, with its season: "The Traitors 5". */
-const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
-const seasonWords = (h: SeasonHeader) => h.seasonName?.trim() || `season ${h.seasonNumber}`;
+const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${seasonTail(h)}`;
+/** A season as it's asked about: "season 19", its own name beside it where it has one that doesn't say the number ("season 3, "November 12""),
+ *  and by the number its network gives where that isn't the listings'. */
+const seasonWords = (h: SeasonHeader) => {
+  const [name, called] = [h.seasonName?.trim(), h.seasonCalled?.trim()];
+  if (called && h.seasonNumber != null) return `season ${askedSeason({ season_number: h.seasonNumber, called })}`;
+  if (h.seasonNumber == null) return name || "this season";
+  if (name && new RegExp(`(^|\\D)${h.seasonNumber}(\\D|$)`).test(name)) return name;
+  return `season ${h.seasonNumber}${name ? `, "${name}"` : ""}`;
+};
 
 // ---- the questions ----
 
@@ -198,7 +207,7 @@ function episodeWordOf(blocks: RulebookBlocks): string | null {
 }
 
 /** The rules a cast is read against: the answer's terms, groups and roles, and the properties its blocks declare. */
-const castFormatOf = (data: FormatData, blocks?: RulebookBlocks | null) => ({ ...formatForRulebook(data, "research"), properties: withGender(castProperties(blocks ?? null)) });
+const castFormatOf = (data: FormatData, blocks?: RulebookBlocks | null) => ({ ...formatForRulebook(data, "research"), properties: withGender(castProperties(blocks ?? null)), pairs: blocks?.cast?.unit === "pairs" });
 
 // ---- the review ----
 
@@ -304,9 +313,19 @@ function workOut(row: SetupRow, show: Show, seen: number): Worked | null {
  * to this season (castAnchor), and its photos from the season's credits (withPhotos: TMDB's, else TVmaze's).
  */
 async function listingCast(show: Show, kind: RulebookKind, start: SeriesStart | null, base: string): Promise<MadeCastRow[]> {
+  // Somebody's in it already (a season the show library listed with its people: library/import.ts): that's who's in it, and nobody's asked again.
+  if (kind !== "sport") {
+    const { rows } = await pool.query('SELECT name, tribe_name AS "group", photo_url AS "photoUrl", props, bio, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order, lower(name)', [show.header.seasonId]);
+    if (rows.length) return rows.map((r) => ({ ...r, note: null }));
+  }
   if (kind === "sport") return sportsCast(show.header.seasonId);
   if ((kind !== "series" && kind !== "talk") || !show.tvmazeId) return [];
   if (kind === "series" && start !== "scripted") return [];
+  // A scripted season's own people, where TMDB has them; TVmaze's are the whole show's, right for a first season and the best there is for another.
+  if (start === "scripted") {
+    const own = await charactersOf(show.header.seasonId, base).catch((e) => (console.error("[make-game] characters:", e), []));
+    if (own.length >= 3) return own;
+  }
   try {
     return castFromListing(await showCast(show.tvmazeId, base), start);
   } catch (e) {
@@ -701,20 +720,48 @@ const startedFrom = (blocks: RulebookBlocks): TemplateRef | null => {
 /** Looks right: the season's rulebook and cast (with the photos the review showed), and the show set up for every couch.
  *  `auto`: nobody tapped it (Getting it ready, autoMake): so its History line and the rulebook's provenance say. */
 export async function confirmMake(user: SessionUser, seasonId: string, couchId: string | null, base?: string, o: { auto?: boolean } = {}): Promise<MakeState> {
+  await setUp(user, seasonId, couchId, base, o);
+  return makeState(user, seasonId, couchId, undefined, base);
+}
+
+/**
+ * A season's file from the show library (library/import.ts): how it works and who's in it as they came in the file, set up as Looks right sets
+ * them up, as the desk's own (they were checked before the file was made). A season that hasn't said who's in it yet is set up without a cast,
+ * as a game's next season is. Nothing outside is asked: the file has the photos.
+ */
+export async function makeFromFile(seasonId: string, file: { rules: string; cast: string | null; castFrom: "chat" | "listing" | null }): Promise<void> {
+  await pool.query("INSERT INTO show_setups (season_id, started_by, via, stage, rules_answer, cast_answer, cast_from) VALUES ($1, NULL, 'paste', 'ready', $2, $3, $4)", [
+    seasonId,
+    file.rules,
+    file.cast,
+    file.cast ? file.castFrom : null,
+  ]);
+  await setUp({ id: null as unknown as string } as SessionUser, seasonId, null, undefined, { library: true, castLater: !file.cast });
+}
+
+/** What a file's answers make, nothing written: why they can't be used, or their blocks (to hold beside a rulebook that's there). */
+export async function readFileRules(seasonId: string, rules: string, cast: string | null): Promise<{ blocks: RulebookBlocks; problems: string[]; dropped: string[]; leftOut: string[] } | null> {
+  const row = { rules_answer: rules, cast_answer: cast, cast_from: cast ? "chat" : null, kind: null, start: null } as SetupRow;
+  const worked = workOut(row, await showOf(seasonId), Infinity);
+  return worked && { blocks: worked.blocks, problems: worked.review.problems, dropped: worked.review.dropped, leftOut: worked.review.leftOut };
+}
+
+async function setUp(user: SessionUser, seasonId: string, couchId: string | null, base: string | undefined, o: { auto?: boolean; library?: boolean; castLater?: boolean }): Promise<void> {
   const show = await notReady(seasonId);
   const h = show.header;
   const row = await openRow(seasonId);
   if (!row) throw new HttpError(409, "Nothing to set up yet");
   if (askingNow(row)) throw new HttpError(409, "Our bot is asking right now. It'll be ready in a minute or two.");
   const worked = workOut(row, show, Infinity);
-  if (!worked || !worked.review.approvable || !worked.data) throw new HttpError(409, worked?.review.needsCast ? "Who's in it is still missing" : "That answer can't be used. Ask again.");
-  await withPhotos(seasonId, worked, base);
+  const usable = !!worked && (worked.review.approvable || (!!o.castLater && !worked.review.problems.length));
+  if (!worked || !usable || !worked.data) throw new HttpError(409, worked?.review.needsCast ? "Who's in it is still missing" : "That answer can't be used. Ask again.");
+  if (!o.library) await withPhotos(seasonId, worked, base);
   const { blocks, data, phaseStarts, cast } = worked;
   const { key } = worked.review.kind;
   const formatId = data.id;
   const template = row.via === "template" ? startedFrom(blocks) : ((await templateOf(show))?.ref ?? null);
   // The desk's own (a site admin made it): it's checked as it's made. Anyone else's is new until another couch checks it.
-  const desk = isSuperAdminUser(user);
+  const desk = !!o.library || isSuperAdminUser(user);
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
@@ -740,7 +787,7 @@ export async function confirmMake(user: SessionUser, seasonId: string, couchId: 
       base: null,
       aliases: { events: {}, exits: {} },
       phaseStarts,
-      provenance: { from: "made", via: row.via, by: user.id, couch: row.couch_id, setup: row.id, template, dropped: worked.review.dropped, leftOut: worked.review.leftOut, ...(o.auto ? { auto: true } : {}) },
+      provenance: { from: "made", via: row.via, by: user.id, couch: row.couch_id, setup: row.id, template, dropped: worked.review.dropped, leftOut: worked.review.leftOut, ...(o.auto ? { auto: true } : {}), ...(o.library ? { library: true } : {}) },
       reviewStatus: desk ? "reviewed" : "unreviewed",
       createdBy: user.id,
       ...(desk ? { approvedBy: user.id, approvedAt: new Date().toISOString() } : {}),
@@ -761,7 +808,7 @@ export async function confirmMake(user: SessionUser, seasonId: string, couchId: 
               cast_approved_by = CASE WHEN $3 > 0 THEN $4 END, cast_locked_at = CASE WHEN $3 > 0 THEN now() END, cast_tribes_confirmed = true,
               tribes_from_episode = NULL, updated_at = now()
         WHERE id = $1`,
-      [seasonId, book.id, cast.length, user.id]
+      [seasonId, book.id, o.castLater ? null : cast.length, user.id]
     );
     // The compiled rules as the show's stored format too, so whatever still reads a show's format reads these rules.
     await c.query(
@@ -781,7 +828,7 @@ export async function confirmMake(user: SessionUser, seasonId: string, couchId: 
       entity: "rulebook",
       entityId: book.id,
       action: "made",
-      text: `${labelOf(h)} made a game (${o.auto ? "by itself, as it was added" : row.via === "bot" ? "Ask ChatGPT for me" : row.via === "template" ? "from a template" : "copy and paste"}): ${kindName(key, worked.review.kind.start).toLowerCase()}, ${cast.length} in the cast`,
+      text: `${labelOf(h)} made a game (${o.library ? "from the show library" : o.auto ? "by itself, as it was added" : row.via === "bot" ? "Ask ChatGPT for me" : row.via === "template" ? "from a template" : "copy and paste"}): ${kindName(key, worked.review.kind.start).toLowerCase()}, ${cast.length} in the cast`,
       userId: user.id,
     });
     await c.query("COMMIT");
@@ -792,6 +839,5 @@ export async function confirmMake(user: SessionUser, seasonId: string, couchId: 
     c.release();
   }
   // The show's art, the season's poster and the cast's photos (anyone still without one), found after the answer (show-art.ts).
-  findArtLater({ showId: h.show.id, seasonId }, base);
-  return makeState(user, seasonId, couchId, undefined, base);
+  if (!o.library) findArtLater({ showId: h.show.id, seasonId }, base);
 }

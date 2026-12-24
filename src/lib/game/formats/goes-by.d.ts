@@ -20,6 +20,6 @@ export interface GoesByLeft {
   said: string;
   why: string;
 }
-export function buildGoesByPrompt(q: { show: string; number: number; name?: string | null; network?: string | null; year?: number | null; names: string[] }): string;
+export function buildGoesByPrompt(q: { show: string; number: number | string; name?: string | null; network?: string | null; year?: number | null; names: string[] }): string;
 export function readGoesBy(answer: string, cast: GoesByPerson[]): { heard: GoesByHeard[]; left: GoesByLeft[] };
 export function agreeGoesBy(first: GoesByHeard[], second: GoesByHeard[], cast: GoesByPerson[]): { fills: GoesByHeard[]; left: GoesByLeft[] };

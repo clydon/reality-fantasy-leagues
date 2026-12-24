@@ -12,6 +12,7 @@ import { toast } from "../ui/toast";
 import { CheckEmail } from "./account";
 import { WhoForm } from "./you";
 import { FarChoices } from "./how-far";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // An invite for someone new (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js joinRoute, joinAccount and
 // joinWhereSheet): the couch is on the page first (JoinScreen), then joining asks for an account (a sheet: Google when
@@ -123,12 +124,12 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
       <Sheet
         open={phase === "where"}
         onOpenChange={(o) => !o && setPhase("idle")}
-        title={inv.seasons.length === 1 ? `How far are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "How far are you in its shows?"}
+        title={inv.seasons.length === 1 ? `How far are you in ${inv.seasons[0].name.replace(/^The /, "")}${seasonTail(inv.seasons[0])}?` : "How far are you in its shows?"}
         subtitle={game ? (game.from && (where[inv.seasons[0]?.seasonId] ?? 0) < game.from - 1 ? `The game starts with Episode ${game.from}: you join in once you've watched up to it` : "Nothing past it shows") : "So nothing on the couch spoils it"}
       >
         <div data-invite-where>
           {asks.map((s) => {
-            const label = `${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+            const label = `${s.name.replace(/^The /, "")}${seasonTail(s)}`;
             return (
               <div key={s.seasonId} data-where={label} className="mt-4 first:mt-1">
                 {asks.length > 1 && <h3 className="mb-2 type-head">{label}</h3>}

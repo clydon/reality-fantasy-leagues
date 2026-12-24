@@ -6,6 +6,7 @@ import type { SessionUser } from "./auth-helpers";
 import { tellBotClock } from "./ask-bot";
 import { pool, tx, HttpError } from "./db";
 import { logDesk } from "./desk";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // The bot on the desk (docs/PLAN-new-design.md step 6c part 2; the mock's community.js admSettings): each season's
 // schedule, which is Autopilot's trial (the runs an admin switches on for a season are what Autopilot will be: Backstage
@@ -73,7 +74,7 @@ export async function seasonBot(seasonId: string): Promise<SeasonBot> {
 export async function autopilotSeasons(): Promise<{ id: string; name: string; line: string }[]> {
   const [{ rows }, usual] = await Promise.all([
     pool.query(
-      `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, ss.bot_research_schedule
+      `SELECT ss.id, ${SEASON_NAME_SQL} AS name, ss.bot_research_schedule
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.bot_research_on ORDER BY s.name, ss.season_number`
     ),
     usualSchedule(pool),
@@ -87,7 +88,7 @@ export async function autopilotSeasons(): Promise<{ id: string; name: string; li
  */
 export async function usualReach(exceptId: string): Promise<{ follow: string[]; own: string[] }> {
   const { rows } = await pool.query(
-    `SELECT COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, ss.bot_research_schedule IS NULL AS follows
+    `SELECT ${SEASON_NAME_SQL} AS name, ss.bot_research_schedule IS NULL AS follows
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.bot_research_on AND ss.id <> $1 ORDER BY s.name, ss.season_number`,
     [exceptId]
   );
@@ -97,7 +98,7 @@ export async function usualReach(exceptId: string): Promise<{ follow: string[]; 
 /** The seasons a tie-break run could reach today: every airing season (results are shared on all of them). */
 export async function tiebreakReach(): Promise<string[]> {
   const { rows } = await pool.query(
-    `SELECT COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
+    `SELECT ${SEASON_NAME_SQL} AS name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
       WHERE ss.status = 'airing' ORDER BY s.name, ss.season_number`
   );
   return rows.map((r) => r.name);
@@ -404,7 +405,7 @@ export async function restoreUsual(seasonId: string, usual: unknown, schedule: B
 export async function lackingUsual(usual: BotScheduleRun[]): Promise<{ id: string; name: string; kind: RunKind; usual: BotScheduleRun[]; bank: boolean }[]> {
   const [{ rows }] = await Promise.all([
     pool.query(
-      `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, ss.bot_research_schedule AS schedule,
+      `SELECT ss.id, ${SEASON_NAME_SQL} AS name, ss.bot_research_schedule AS schedule,
               EXISTS (SELECT 1 FROM bingo_squares b WHERE b.season_id = ss.id AND b.episode IS NULL AND b.status = 'live') AS bank
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
         WHERE ss.status = 'airing' AND ss.bot_research_on AND ss.bot_research_schedule IS NOT NULL AND s.archived = false

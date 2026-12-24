@@ -24,7 +24,7 @@ import { NightPlate, openAsk, type StripState } from "./strip";
 import { askGroups, nightGroups, verbed, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
 import { resultsAsk, SeenItCard } from "./seen-it";
-import { useOpenWatch } from "./watch-along";
+import { useOpenWatch } from "./watch-open";
 import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { Tv } from "lucide-react";

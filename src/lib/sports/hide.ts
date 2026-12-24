@@ -54,13 +54,6 @@ export function sumsWait(s: ScoreSwitch, league: string | null, o: { shown: Read
   return Object.entries(games).some(([id, g]) => g.waits && !!g.at && Date.parse(g.at) <= now && !o.shown.has(id) && !agedOut(g.at, o.windowFrom));
 }
 
-/** Whether a team's own page waits for you, by its games from now on (and the last ten days'): where they all say one thing, that; where one differs (the
- *  other side's switch, or that game's), as its league's do. */
-export function teamWaits(s: ScoreSwitch, league: string, games: { id: string; at: string | null }[], now = Date.now()): boolean {
-  const said = new Set(games.filter((g) => !!g.at && Date.parse(g.at) > now - 10 * 86_400_000).map((g) => scoreWaits(s, { id: g.id, league })));
-  return said.size === 1 ? [...said][0] : scoreWaits(s, { id: null, league });
-}
-
 /** Whether a game has begun (by the provider, or by the clock). */
 export const begun = (g: Pick<GameMoment, "state" | "at">, now = Date.now()) => g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
 

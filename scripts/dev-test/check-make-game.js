@@ -55,13 +55,25 @@ const sheet = (p) => p.locator("[data-make-game]");
   );
   const week = `${BASE}/league/${FB}/week`;
   const openWeek = () => p.goto(week, { waitUntil: "load" }).then(() => p.locator("[data-game-card]").first().waitFor({ timeout: 30000 }));
+  // A game's page has its door last, once the score isn't held: Start a game on this one.
+  const door = p.locator("[data-matchup-start]").first();
+  const unheld = async () => {
+    const show = p.locator("[data-matchup-show-open]");
+    await show.or(door).first().waitFor({ timeout: 20000 });
+    if (!(await show.count())) return;
+    await show.click();
+    await p.waitForTimeout(600);
+    await p.locator("[data-matchup-show]").click();
+    await door.waitFor({ timeout: 20000 });
+  };
   try {
-    // 1. The live game's sheet: the door.
+    // 1. The live game's page: the door.
     await openWeek();
     await p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 });
-    await p.locator("[data-make-door]").first().waitFor({ timeout: 10000 });
-    await shot(p, "door-live", "The live game's sheet: Make a game on the rest of it, under Watch along");
-    await p.locator("[data-make-door]").first().click();
+    await unheld();
+    await door.scrollIntoViewIfNeeded();
+    await shot(p, "door-live", "The live game's page, its score shown: Start a game on this one, last");
+    await door.click();
     await sheet(p).waitFor({ timeout: 10000 });
     await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
     await shot(p, "menu-now", "Make a game: For now's squares, at the 3rd quarter");
@@ -91,8 +103,7 @@ const sheet = (p) => p.locator("[data-make-game]");
     notes.push({ file: "-", what: `Escape on the setup: ${stillOpen ? "still open" : "closed"}`, text: "" });
     // 3. An over/under: its player and line, the When timeline.
     if (!stillOpen) {
-      await p.locator('[data-game-card="93202"] [data-card-open]').click({ timeout: 8000 }).catch(() => {});
-      await p.locator("[data-make-door]").first().click();
+      await door.click();
       await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
     } else await p.getByRole("button", { name: "Back" }).first().click();
     const ou = p.locator('[data-make-square="ou-score"] button').first();
@@ -107,7 +118,7 @@ const sheet = (p) => p.locator("[data-make-game]");
       await shot(p, "ou-players", "A player's slot: whose number, the stat's positions first");
       await p.locator("[data-make-players] [data-ring]").nth(1).click();
       await shot(p, "ou-player", "Another player chosen: the line from their average over the part");
-    }
+    } else await ou.click();
     if (args.includes("--start")) {
       await p.locator("[data-make-start]").click();
       await p.locator('[data-make-view="started"]').waitFor({ timeout: 20000 });
@@ -144,13 +155,13 @@ const sheet = (p) => p.locator("[data-make-game]");
     // 5. Before kickoff: Cowboys at Eagles.
     await openWeek();
     await p.locator('[data-game-card="93203"] [data-card-open]').click({ timeout: 8000 });
-    await p.locator("[data-make-door]").first().waitFor({ timeout: 10000 });
-    await shot(p, "door-pre", "Before kickoff: Make a game on this one");
-    await p.locator("[data-make-door]").first().click();
-    await p.locator("[data-make-square]").first().waitFor({ timeout: 15000 });
-    await shot(p, "menu-pre", "Before kickoff: the whole game by default");
-    await p.locator('[data-make-square^="pool-"]').first().locator("button").first().click();
-    await shot(p, "pool-pre", "Before kickoff: a fumble allowed (the whole game), parts to come");
+    await door.waitFor({ timeout: 20000 });
+    await door.scrollIntoViewIfNeeded();
+    await shot(p, "door-pre", "Before kickoff: the same door");
+    await door.click();
+    await p.locator('[role=dialog][aria-hidden="false"]').first().waitFor({ timeout: 15000 });
+    await p.waitForTimeout(1200);
+    await shot(p, "start-pre", "Before kickoff it opens Start a game, on this one");
     await p.keyboard.press("Escape").catch(() => {});
     // 6. The Games tab: On now.
     await p.goto(`${BASE}/league/${FB}/games`, { waitUntil: "load" });

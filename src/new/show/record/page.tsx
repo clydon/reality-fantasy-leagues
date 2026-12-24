@@ -16,7 +16,7 @@ import { airedAt, dayDiff, lockTime } from "../../clock";
 import { useAfterResults, useEpisodeShapes, useEpisodeTalk, useFill, useSayOnEpisode, useSeasonStats, type EpisodeTalk, type FixesRead, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
-import { openWhere, type ShowData } from "../../screens/show-space";
+import { openWhere, type ShowData } from "../use-show";
 import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
 import { useShown } from "../../ui/loaded";
@@ -34,7 +34,7 @@ import { rowReveal } from "../reveal-route";
 import type { Lab } from "../tonight/data";
 import { useTonightLab } from "../tonight/header";
 import { T } from "../tonight/motion";
-import { useOpenWatch } from "../watch-along";
+import { useOpenWatch } from "../watch-open";
 import { WatchOrSeen } from "../next-watch";
 import { stripState } from "../strip";
 import { Foot } from "./foot";
@@ -55,6 +55,7 @@ import { MomentSheet } from "./moment-sheet";
 import { useLinkAsk } from "./pick";
 import { StillIn } from "./still-in";
 import { EpisodeBox, HeldTalk, HowWasIt, OnTheWay, useTold, WithTalk } from "./talk";
+import { useWaitsFor } from "./waits-for";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
@@ -197,20 +198,6 @@ function EpisodePage({ seen, ...now }: Omit<PageProps, "beside"> & { seen: boole
   return seen ? <SeenEpisode {...page} beside={beside} /> : <NotSeen {...page} beside={beside} />;
 }
 
-/** How long the page is held for what was said on it, once it's asked for. */
-const TALK_WAIT_MS = 3000;
-/** Whether a read is still worth holding the page for: on its way, and not for long. With no signal it's paused, and won't come. */
-function useWaitsFor(read: { isPending: boolean; fetchStatus: string }): boolean {
-  const [late, setLate] = useState(false);
-  const { isPending } = read;
-  useEffect(() => {
-    if (!isPending) return;
-    const t = setTimeout(() => setLate(true), TALK_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [isPending]);
-  return isPending && !late && read.fetchStatus !== "paused";
-}
-
 const SeenEpisode = memo(function SeenEpisode({ seasonId, show, n, last, row, lab: { mark, short }, season, beside }: PageProps) {
   // (Asked for by the tab, for the one on screen, or beside.tsx, for the next.)
   const shapes = useEpisodeShapes(seasonId, n, false);
@@ -289,6 +276,7 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   const asked = (ctx.fix?.opinions ?? []).filter((o) => o.ep === ep && o.who.you && !o.answer && about(o)).at(-1) ?? null;
   // A notice's link to one (?asked=): its moment open, on the question while it's still yours to answer. Followed once, when it's here.
   const [followed, setFollowed] = useState(false);
+  const [allOf, setAllOf] = useState(false);
   const linkedAsk = !followed && !ro && link?.asked ? (ctx.fix?.opinions.find((o) => o.id === link.asked) ?? null) : null;
   if (linkedAsk) {
     setFollowed(true);
@@ -308,6 +296,8 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
   const card = (name: string, i: number) => <FaceCard key={name} i={i} name={name} night={read.nightBy(name)} ctx={ctx} onOpen={() => setPerson(name)} />;
   // Two rows of faces are as far down as any phone's first screen goes: the rest is drawn after it, where the page was drawn beside another.
   const top = Math.max(0, 6 - yours.length);
+  // A night dozens had something happen to (Beast Games: everybody put at risk at once): the first few, and the rest when asked for.
+  const many = others.length > SOME + 6;
   const roGame = ro ? show.play?.find((g) => g.leagueId === show.readOnly!.leagueId) : undefined;
   const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
   return (
@@ -372,8 +362,13 @@ function Record({ ctx: read0, e, turn, mark, last, beside, talk }: { ctx: Ctx; e
           <h2 className={`type-section mb-3 ${read.yours.length ? "mt-7" : ""}`}>{read.yours.length ? "Everyone else" : "Everyone"}</h2>
           <div className={board}>
             {others.slice(0, top).map(card)}
-            <UnderTheFold>{others.slice(top).map((name, i) => card(name, i + top))}</UnderTheFold>
+            <UnderTheFold>{others.slice(top, many && !allOf ? SOME : undefined).map((name, i) => card(name, i + top))}</UnderTheFold>
           </div>
+          {many && !allOf && (
+            <Btn wide className="mt-3 h-11" data-everyone-all onClick={() => setAllOf(true)}>
+              All {others.length}
+            </Btn>
+          )}
         </section>
       )}
       {votes.length > 0 && (
@@ -547,7 +542,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   const here = useOnScreen();
   const waits = out && !ro && !show.solo && !!show.couch;
   const held = useEpisodeTalk(seasonId, show.couch?.id ?? null, n, waits && here, false);
-  const told = !waits || !held.isPending;
+  const told = !useWaitsFor(held, waits && here);
   return (
     <>
     <div data-not-seen={hidden ? "hidden" : (row?.status ?? (out ? "aired" : "next"))} className="px-4 pt-8">
@@ -577,6 +572,8 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab 
   );
 });
 /** "In 3 days", "Tomorrow", "In 9 hours", "In 40 minutes": how long until it's on. */
+/** How many people a night shows before "All 90". */
+const SOME = 24;
 const soon = (at: number, now: number) => {
   const d = dayDiff(at, now);
   if (d) return d === 1 ? "Tomorrow" : `In ${d} days`;

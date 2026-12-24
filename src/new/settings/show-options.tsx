@@ -7,7 +7,7 @@ import { openCouchSheet } from "../couch/couch-sheets";
 import { openPlan, PlanIcon } from "../couch/watch-plans";
 import { useNav } from "../nav";
 import { paths } from "../routes";
-import { draftNeedsYou, openWhere, useBackstageNeeds, useShow, type ShowData } from "../screens/show-space";
+import { draftNeedsYou, openWhere, useBackstageNeeds, useShow, type ShowData } from "../show/use-show";
 import { useMe } from "../session";
 import { useReach } from "../show/remind";
 import { ShowNotifySheet } from "../show/notify-sheet";
@@ -22,6 +22,7 @@ import { muteEnd } from "./api";
 import { Ask, Segmented } from "./controls";
 import { ActionRow, BellMark, EyeMark, Rows, ToggleRow, Under, ValueRow } from "./rows";
 import { epName } from "@/lib/game/show-words";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // A show's options (docs/design-round/settings-one-door.md): what its ⋯ opens, on the show and from Your shows alike. Before it, the
 // show's bar had a gear beside the ⋯: the gear a page headed "Your settings", the same words as your own, and the ⋯ a menu whose last
@@ -88,7 +89,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
 
   const close = () => set(null);
   const plain = h.show.name.replace(/\s*\([^)]*\)\s*$/, "");
-  const name = `${plain}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const name = `${plain}${seasonTail(h)}`;
   const short = plain.replace(/^The /, "");
   const sport = h.show.kind === "sport";
   const finished = h.status === "completed";
@@ -156,7 +157,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
               label="Invite"
               onClick={() => {
                 close();
-                openCouchSheet({ kind: "invite", couchId: show.couch!.id, show: [short, h.seasonNumber].filter(Boolean).join(" ") });
+                openCouchSheet({ kind: "invite", couchId: show.couch!.id, show: `${short}${seasonTail(h)}` });
               }}
             />
           )}

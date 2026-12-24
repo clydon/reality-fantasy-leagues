@@ -5,8 +5,8 @@
 //               &span=w4 counts Weeks 8-11 from the league's kept finals, read after the first answer (`filling` while they come),
 //               each player's sums equal to the box scores added up by hand; &span=w1 is Week 11 alone; hiding Week 11's game moves
 //               Last week back to Week 10; a span of one's own, &span=w9-11 (the range lists the weeks that are over), by hand too
-//   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles (the calm top's Team panel, W7); When's Last 4 weeks
-//               counts their three games; its From thumb a week on (by keyboard) says Weeks 9-11 and the table follows; All teams
+//   the page    at --width (390): the Eagles' schedule (?team=), then Players opens on the Eagles (its one button for which team and which games,
+//               2026-12-24); Last 4 weeks counts their three games; its From thumb a week on (by keyboard) says Weeks 9-11 and the table follows; All teams
 //               shows everyone; finding "giants" finds the Giants' players; Schedule keeps the team; then a touchdown pool made on
 //               the live Eagles game: its Stats side on Last 4 weeks (this game's players and the whole league's), Pick on the season
 //
@@ -111,17 +111,24 @@ async function main() {
     browsers.push(b);
     const p = b.page;
     const shoot = (name) => (OUT ? p.screenshot({ path: path.join(OUT, `${name}.png`) }) : null);
-    // The calm top (docs/PLAN-watch-along-split.md W7): Team and When are buttons, each opening its panel under them.
-    const panel = async (which, scope = "") => {
+    // The Players tab has which team and which games behind one button; a pick's Stats side has the calm top's two (docs/PLAN-watch-along-split.md W7), each
+    // opening its panel under them.
+    const filters = async (open) => {
+      if (((await p.locator("[data-player-filters]").count()) > 0) !== open) await p.locator("[data-filter-toggle]").click();
+      await p.locator("[data-player-filters]").waitFor({ state: open ? "visible" : "detached", timeout: 6000 });
+    };
+    const panel = async (which, scope) => {
       if ((await p.locator(`${scope} [data-calm-panel="${which}"]`).count()) === 0) await p.locator(`${scope} [data-calm-button="${which}"]`).click();
       await p.locator(`${scope} [data-calm-panel="${which}"]`).waitFor({ timeout: 6000 });
     };
     const pickTeam = async (id) => {
-      await panel("who");
+      await filters(true);
       await p.locator(`[data-team-filter="${id}"]`).click();
-      await p.locator('[data-calm-button="who"]').click();
+      await filters(false);
     };
-    const whenSays = (scope = "") => p.locator(`${scope} [data-calm-button="when"]`).innerText();
+    const whenSays = (scope) => p.locator(`${scope} [data-calm-button="when"]`).innerText();
+    // What the Players tab says it's narrowed to, its filters shut.
+    const only = async () => (await filters(false), p.locator("[data-players-only]").innerText());
     const schedule = '[data-team-schedule]:not([data-team-schedule="true"])';
     if (OUT) fs.mkdirSync(OUT, { recursive: true });
     await p.goto(`${BASE}/league/${FB}/schedule?team=9311`, { waitUntil: "load" });
@@ -130,16 +137,19 @@ async function main() {
     await p.locator("[data-league-players]").waitFor({ timeout: 30000 });
     await p.waitForTimeout(800);
     ok(/\/players\?team=9311$/.test(p.url()), "from the Eagles' schedule, Players opens on the Eagles", p.url());
-    await panel("who");
-    ok((await p.locator('[data-team-filter="9311"][aria-checked="true"]').count()) === 1, "...its Team panel says the Eagles", await p.locator('[data-calm-button="who"]').innerText());
+    ok(/Eagles/.test(await only()), "...and says so", await only());
+    await filters(true);
+    ok((await p.locator('[data-team-filter="9311"][aria-checked="true"]').count()) === 1, "...its Team choice is the Eagles");
     await shoot("1a-team-panel");
-    await p.locator('[data-calm-button="who"]').click();
-    const tagsOf = () => p.locator("[data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
+    await filters(false);
+    // From the leaders' first few to the whole list.
+    await p.locator("[data-leaders-all], [data-table-chip^='p:']").first().click();
+    const tagsOf = () => p.locator("[data-league-players] [data-row], [data-league-players] [data-player-line]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row") ?? e.getAttribute("data-player-line")));
     const ids = await tagsOf();
     ok(ids.length > 0 && ids.every((id) => id.startsWith("93110")), "...and lists only the Eagles' players", ids.join(","));
     await shoot("1-eagles-season");
 
-    await panel("when");
+    await filters(true);
     await p.locator("[data-span-panel]").waitFor({ timeout: 6000 });
     await shoot("1b-span-panel");
     await p.locator('[data-span-chip="w4"]').click();
@@ -155,12 +165,12 @@ async function main() {
     await p.waitForFunction(() => !document.querySelector("[data-filling]"), null, { timeout: 60000 });
     await p.waitForTimeout(800);
     ok((await p.locator("[data-span-words]").innerText()) === "Weeks 9–11", "the From thumb a week on says Weeks 9–11", await p.locator("[data-span-words]").innerText());
-    ok((await p.locator("[data-through]").innerText()).includes("Weeks 9–11") && (await whenSays()).includes("Weeks 9–11"), "...and the table and its button follow", await p.locator("[data-through]").innerText());
+    ok((await p.locator("[data-through]").innerText()).includes("Weeks 9–11") && (await only()).includes("Weeks 9–11"), "...and the table and its line follow", await p.locator("[data-through]").innerText());
     await shoot("2b-eagles-9-11");
+    await filters(true);
     await p.locator('[data-span-chip="w4"]').click();
     await p.waitForTimeout(1200);
-    ok((await p.locator('[data-span-chip="w4"][aria-checked="true"]').count()) === 1 && (await whenSays()).includes("Last 4 weeks"), "Last 4 weeks picked stays Last 4 weeks (the thumbs don't rewrite it)", await whenSays());
-    await p.locator('[data-calm-button="when"]').click();
+    ok((await p.locator('[data-span-chip="w4"][aria-checked="true"]').count()) === 1 && (await only()).includes("Last 4 weeks"), "Last 4 weeks picked stays Last 4 weeks (the thumbs don't rewrite it)", await only());
 
     await pickTeam("all");
     await p.waitForURL((u) => !u.search.includes("team="), { timeout: 15000 }).catch(() => {});

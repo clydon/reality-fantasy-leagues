@@ -7,6 +7,7 @@ import { NavLink } from "../nav";
 import { colourField } from "../sports/team-field";
 import { useShowColour } from "../tune-in";
 import { paths, type ShowTab } from "../routes";
+import { seasonShort, seasonWord } from "@/lib/game/season-name.js";
 
 // A show space's frame (the mock's .sbar and .tabbar, show.js showBar / tabBar): the show bar with the show's art
 // behind it, tall on Tonight and compact on the other tabs (sticky, under the Read-only plate while one's on: --nd-top,
@@ -62,6 +63,8 @@ export interface ShowBarShow {
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   /** A landscape image (TMDB's backdrop, often wordless): when there is one it fills the bar; else the poster does. */
   backdropUrl?: string | null;
@@ -90,7 +93,7 @@ export function ShowBar({
   below?: ReactNode;
   progress?: ReactNode;
 }) {
-  const season = show.seasonNumber ? `S${show.seasonNumber}` : null;
+  const season = seasonShort(show);
   // A wide image fills the tall bar under the same fade, so the name sits on its dark left; a poster keeps to the right.
   const wide = !!show.backdropUrl;
   // The show's own colour (Prime Time: a show owns its bar as a team owns its half): its field where the name sits, fading into the
@@ -145,7 +148,7 @@ export function ShowBar({
           <h1 className="type-caption mt-auto px-2 pt-6 text-[40px] leading-[.9] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
             {show.name.replace(/^The /, "")}
             {show.seasonNumber && (
-              <small className="mt-1.5 block text-row font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">Season {show.seasonNumber}</small>
+              <small className="mt-1.5 block text-row font-semibold normal-case tracking-normal opacity-90 [font-stretch:100%]">{seasonWord(show)}</small>
             )}
           </h1>
           {below}

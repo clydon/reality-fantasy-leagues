@@ -38,6 +38,7 @@ const { sendPush } = require("../src/lib/server/push-core.js");
 const { sendOpened } = require("../src/lib/server/draft-pushes.js");
 const { remindMessage, shortEp } = require("../src/lib/server/remind-moves.js");
 const { loadSeasons, isSeasonLive } = require("./season-clock.js");
+const { seasonTail } = require("../src/lib/game/season-name.js");
 const SheetDues = require("./sheet-dues.js");
 const { finalResultsAt } = require("../src/lib/game/final-results.js");
 
@@ -320,7 +321,7 @@ async function finalResults(pool, season, leagues, now, opts) {
   }
   if (!due.size) return 0;
   const { rows: names } = await pool.query("SELECT name FROM shows WHERE id = $1", [season.show_id]);
-  const label = `${names[0]?.name ?? "Your show"} ${season.season_number}`;
+  const label = `${names[0]?.name ?? "Your show"}${await tailOf(pool, season)}`;
   let sent = 0;
   for (const [n, leagueIds] of due) {
     // Who the other results pushes reach (push-targets.ts leagueMemberUserIds, ghosts too): not someone still catching up.
@@ -515,6 +516,11 @@ function enqueue(queue, r) {
 }
 
 const showNames = new Map();
+/** A season's name after its show's (" 51"; what its network calls it, where that's something else: src/lib/game/season-name.js). */
+async function tailOf(pool, season) {
+  const { rows } = await pool.query("SELECT called FROM show_seasons WHERE id = $1", [season.id]);
+  return seasonTail({ seasonNumber: season.season_number, seasonCalled: rows[0]?.called ?? null });
+}
 /** "Survivor 51" and its short word for an episode ("Ep"; a sport's "Wk", "G"...). */
 async function seasonWords(pool, season) {
   if (!showNames.has(season.show_id)) {
@@ -522,7 +528,7 @@ async function seasonWords(pool, season) {
     showNames.set(season.show_id, { name: row?.name ?? "Your show", ep: shortEp(row?.episode_term) });
   }
   const w = showNames.get(season.show_id);
-  return { label: `${String(w.name).replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")} ${season.season_number}`, ep: w.ep };
+  return { label: `${String(w.name).replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${await tailOf(pool, season)}`, ep: w.ep };
 }
 
 /** One person's reminder for one show's episode: remind-moves.js's words, the bell's key saying which episode it's about. */

@@ -23,7 +23,7 @@ Anything else is somewhere a person would look for it, and More is gone:
 | Couch points, Trophies | the couch's name |
 | Previously on | who's on a show (a tap on its faces): "The story so far", that show's |
 | By the numbers | the same sheet's "The season in numbers", and the show's cast |
-| Where everyone is, on every show | **gone:** each channel says it already, and a tap there has everyone. By person is what was missing |
+| Who's seen what, on every show | **gone:** each channel says it already, and a tap there has everyone. By person is what was missing |
 | Two to ask, in On the couch | the person's own row |
 | Hide from guide | **gone:** what's hidden stays out, and a day's list has one tap to bring it back |
 
@@ -68,7 +68,10 @@ It had never had a design pass; it's Home's own language now.
 
 - **Ask them** (`lib/server/watch-ask.ts`, migration 0502): nobody shares a thing I haven't got, so their own Home asks each of them "What do you watch?",
   one time ever, whichever Home they have; Pick my shows is the first evening's own page of posters, then Home. Whoever asks isn't told who'd been asked
-  or who answered. **One switch, off:** the desk's Settings, "Friends ask each other what they watch". The user hasn't said yes or no to it for theirs.
+  or who answered. **On since 0512** (2026-12-24, the user's yes); one switch, the desk's Settings, "Friends ask each other what they watch".
+  - **One time** is a second and a half in front of them: the app put away with no answer is one. An answer given with no signal is told to the server the next time that phone's on
+    Home, and a Home a phone kept from before the answer never asks. It's not put over the tour or anything else that's open.
+  - **Not put to** somebody who keeps what they watch to themselves (they've said, and what they'd pick would reach nobody), to somebody on no couch now, or to an admin looking as them.
 - **Talked about last night** (`tv-listings.ts` lastNightsTalk, `talkOf`): the shows with the most comments on their episode threads, and how many. One ask
   of Reddit a day, in the listings job; only the show and the count are kept, never a title or a word. Built against the stand-in: **its first real try
   is after release** (read app_settings `tv_talk` the morning after).

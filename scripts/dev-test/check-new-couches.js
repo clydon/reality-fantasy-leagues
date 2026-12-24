@@ -152,11 +152,11 @@ async function newcomer(pool, who) {
     await as.kat.call("POST", `/api/couches/${couch}/games/${L.outlast}`, { action: "ask" });
     const bs = (await as.alex.call("GET", `/api/seasons/${sid}/backstage?couch=${couch}`)).body;
     const req = bs.needs?.find((n) => n.id === "request");
-    check(req?.title === "zt_nd_kat asked to join Outlast" && /New to the couch/.test(req.detail), "alex's Needs you: kat asked to join Outlast", JSON.stringify(req));
+    check(req?.title === "zt_nd_kat asked to join Couch Cup" && /New to the couch/.test(req.detail), "alex's Needs you: kat asked to join Couch Cup, by its own name", JSON.stringify(req));
     check((await as.jordan.call("POST", `/api/couches/${couch}/requests/${req?.request?.id}`, { letIn: true })).status === 403, "a player can't answer it");
     const letIn = await as.alex.call("POST", `/api/couches/${couch}/requests/${req?.request?.id}`, { letIn: true });
     check(letIn.status === 200 && (await outlastFor("kat")).you.letIn === true, "alex lets her in", JSON.stringify(letIn.body));
-    check((await lines()).includes("Let zt_nd_kat into Outlast"), "Recent changes: Let zt_nd_kat into Outlast");
+    check((await lines()).includes("Let zt_nd_kat into Couch Cup"), "Recent changes: Let zt_nd_kat into Couch Cup");
     check(!(await as.alex.call("GET", `/api/seasons/${sid}/backstage?couch=${couch}`)).body.needs.some((n) => n.id === "request"), "the request is gone from Needs you");
 
     const opt = (await as.kat.call("GET", `/api/couches/${couch}/games/${L.outlast}?start=6`)).body;
@@ -178,7 +178,7 @@ async function newcomer(pool, who) {
     const seat = (await pool.query("SELECT results_seen_through FROM league_memberships WHERE league_id = $1 AND user_id = $2", [L.outlast, katId])).rows[0];
     check(seat?.results_seen_through === 0, "her mark stays where she is (0): she reveals the rest like anyone behind", JSON.stringify(seat));
     check((await pool.query("SELECT outcome FROM game_join_requests WHERE league_id = $1 AND user_id = $2 AND outcome IS NOT NULL ORDER BY created_at DESC LIMIT 1", [L.outlast, katId])).rows[0]?.outcome === "joined", "the let-in is used");
-    check((await lines()).includes("zt_nd_kat joined Outlast from Episode 6"), "Recent changes: zt_nd_kat joined Outlast from Episode 6");
+    check((await lines()).includes("zt_nd_kat joined Couch Cup from Episode 6"), "Recent changes: zt_nd_kat joined Couch Cup from Episode 6");
     check((await as.kat.call("POST", `/api/couches/${couch}/games/${L.outlast}`, { action: "join", start: 6, team })).status === 409, "joining twice: 409");
 
     // ---- Survival Pool: catching up ----
@@ -186,7 +186,7 @@ async function newcomer(pool, who) {
     check(popt.starts?.live === 6 && popt.starts.catchUp === 1 && popt.team === 0, "Survival Pool: live from 6 or catch up from 1, no team", JSON.stringify(popt.starts));
     const pj = await as.kat.call("POST", `/api/couches/${couch}/games/${L.pool}`, { action: "join", start: 1 });
     check(pj.status === 200 && pj.body.catchingUp === true, "kat joins Survival Pool, catching up from Episode 1", JSON.stringify(pj.body));
-    check((await lines()).includes("zt_nd_kat joined Survival Pool, catching up from Episode 1"), "Recent changes: catching up from Episode 1");
+    check((await lines()).includes("zt_nd_kat joined Pool Party, catching up from Episode 1"), "Recent changes: catching up from Episode 1");
     const view = (await as.kat.call("GET", `/api/seasons/${sid}/games?couch=${couch}`)).body;
     const poolView = view.games?.find((g) => g.leagueId === L.pool);
     check(poolView?.catchingUp && poolView.catchUp?.week === 1 && poolView.catchUp.latest === 5 && poolView.pick?.open && poolView.pick.episode === 1, "her Survival Pool: Episode 1 of 5, its pick open", JSON.stringify({ cu: poolView?.catchingUp, c: poolView?.catchUp, p: poolView?.pick && { e: poolView.pick.episode, o: poolView.pick.open }, keys: Object.keys(poolView ?? {}) }));
@@ -385,7 +385,7 @@ async function newcomer(pool, who) {
       await page.evaluate((id) => localStorage.setItem("gys.couch", id), couch);
       await page.goto(`${BASE}/show/${sid}/backstage`);
       await page.locator('[data-runner-jobs] [data-request="zt_nd_jordan"]').waitFor({ timeout: 30_000 });
-      check(/zt_nd_jordan asked to join Outlast/.test(await page.locator('[data-request="zt_nd_jordan"]').innerText()), "Games you run's Needs you: jordan asked to join Outlast");
+      check(/zt_nd_jordan asked to join Couch Cup/.test(await page.locator('[data-request="zt_nd_jordan"]').innerText()), "Games you run's Needs you: jordan asked to join Couch Cup");
       await fits("Games you run", page);
       await shot("backstage-request", page);
       await page.locator('[data-request="zt_nd_jordan"] [data-let-in]').click();

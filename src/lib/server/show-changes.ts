@@ -13,6 +13,7 @@ import { pushRulebook } from "./desk-rulebooks";
 import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
 import { reachCopies } from "./ours";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Something the rulebook doesn't have (docs/PLAN-new-design.md step 6c part 2; rulebooks phase 5, community-confirmed;
 // the mock's rulebook.js rbNewCard). When an answer for an episode says the show changed how it's played (research's
@@ -249,8 +250,8 @@ async function checkAndAdd(noticeId: string, runId: string, seasonId: string, ep
     if (!book) throw new Error("The season has no rulebook");
     const r = book.row;
     const now = blocksAt(r.blocks, await inForceEdits(pool, r.id), Infinity);
-    const { rows: s } = await pool.query("SELECT s.name, s.listing, ss.season_number, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
-    const prompt = buildRulebookPrompt({ show: s[0] ? askedAs({ name: s[0].name, listing: s[0].listing }) : r.name, season: s[0] ? `season ${s[0].season_number}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
+    const { rows: s } = await pool.query("SELECT s.name, s.listing, ss.season_number, ss.called, ss.status FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
+    const prompt = buildRulebookPrompt({ show: s[0] ? askedAs({ name: s[0].name, listing: s[0].listing }) : r.name, season: s[0] ? `season ${askedSeason({ season_number: s[0].season_number, called: s[0].called })}` : undefined, airing: s[0]?.status === "airing", template: now, change: { episode, note } });
     const { answer } = await askBot(prompt, { bot, use: { feature: "show-change", trigger: "person", seasonId, episode, userId, ref: `run:${runId}` } });
     const { rows: cast } = await pool.query("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]);
     const review = reviewRulebook(parseRulebookAnswer(answer), { castNames: cast.map((c) => c.name), keep: (now.customMoments ?? []).map((m) => m.label) });
@@ -317,7 +318,7 @@ export interface DeskNotice {
 /** The couches' show changes the desk decides: one sent there, and a split (as many say it's new as say it isn't). */
 export async function deskNotices(): Promise<DeskNotice[]> {
   const { rows } = await pool.query(
-    `SELECT n.id, n.season_id, n.episode_number, n.note, n.status, n.line, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS season, ss.rulebook_id
+    `SELECT n.id, n.season_id, n.episode_number, n.note, n.status, n.line, ${SEASON_NAME_SQL} AS season, ss.rulebook_id
        FROM rulebook_notices n JOIN show_seasons ss ON ss.id = n.season_id JOIN shows s ON s.id = ss.show_id
       WHERE n.status IN ('open', 'desk') ORDER BY n.created_at`
   );

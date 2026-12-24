@@ -3,7 +3,7 @@ import { hubNotes } from "./episode-notes";
 import StateLogic from "@/lib/game/state-logic.js";
 import { asItStands } from "./answer-points";
 import { repeatedReveals, revealedThrough, type AirTime } from "@/lib/game/chat-fold";
-import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
+import { accoladesOf, fieldOf, playedOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type PlayedGame, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
 import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
 import { ALL, hubCards, madeOf } from "./cards";
@@ -26,13 +26,14 @@ import { cutRule, cutSide } from "@/lib/game/cut-stand";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
-import { couchLines, inChat, inNight, LINES_COUNTED, quickOf, readerAt, SPORT_SEASONS } from "./said";
+import { couchLines, inChat, inNight, LINES_COUNTED, marksAt, quickOf, readerAt, SPORT_SEASONS } from "./said";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game, type SeasonHeader } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
 import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
 import { watchingNow, type WatchingNow } from "./watching-now";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The hub's couch, for More on the couch, your profile's numbers and the feed (docs/PLAN-new-design.md step 8; GET
 // /api/couches/[id]/hub): every game the couch plays, read as you may see it, turned into head to head, the trophy
@@ -58,12 +59,19 @@ export interface PlayingGame {
   label: string;
   /** A sport's one game's when ("Week 12"; BACKLOG 305), else null. */
   when: string | null;
+  /** A pick on one sports game or on one week of them, by its league ("football/nfl"): the league's own Games tab keeps those, so your record says
+   *  how many and never lists them. Absent on a season's game, a show's or a sport's. */
+  picks?: string;
   artUrl: string | null;
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
   of: number;
-  /** Your points in it, in a game counted in points (your record's rows: settings/you-record.tsx); null in any other. */
+  /** Your points in it, in a game won by points (your record's rows: settings/you-record.tsx); null in any other. */
   points?: number | null;
+  /** How many you've won and lost in it, in a game won head to head: what decides it, in place of its points. */
+  record?: { wins: number; losses: number; ties: number } | null;
+  /** Your longest run of right picks in it, in a pool won by one. */
+  run?: number;
   through: number;
   /** How many places you went up (down: under 0) with the last episode you've seen; absent where you held, or there was none before it. */
   moved?: number;
@@ -124,6 +132,9 @@ export interface CouchHub {
   couchId: string;
   rankings: Rankings | null;
   trophies: TrophyShelf | null;
+  /** The games you've all played against each other, with everybody's place as far as you've seen: who's won what, and what's behind a head to
+   *  head (couch-standings.ts winsOf, gamesBetween). */
+  played?: PlayedGame[];
   /** Every game of yours on the couch (Commercial break's "You're playing" is the ones still going; each poster's best). */
   games: PlayingGame[];
   accolades: Accolade[];
@@ -137,7 +148,7 @@ export interface CouchHub {
   /** Who on the couch is watching something right now, a show or a game, live or at their own pace (watching-now.ts): the top of On
    *  the couch, and the one piece of sports activity it carries (docs/design-round/couch-quiet-journey.md). */
   watching: WatchingNow[];
-  /** Run it back (step 10 part 2b): a finished game of yours, and the show's next season to play it again on. */
+  /** Play it again (step 10 part 2b): a finished game of yours, and the show's next season to play it again on. */
   again: { leagueId: string; seasonId: string; label: string }[];
 }
 
@@ -350,16 +361,20 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   // the couch's standings.
   const markedBy = (of: Iterable<readonly [string, number]>, on: Awaited<typeof behindRead>) => new Map([...of].map(([id, m]) => [id, Math.min(m, on.get(id)?.before ?? EVERYTHING)] as const));
   const feedRead = keptRead ? sw.time("feed", feedFor(user, couchId, people, list, Promise.all([keptRead, behindRead]).then(([m, on]) => markedBy(m, on)), schedulesRead, headersRead)) : null;
-  const accoladesRead = sw.time("accolades", accoladesFor(user, couchId, people));
-  for (const p of [headersRead, schedulesRead, keptRead, feedRead, accoladesRead]) p?.catch(() => {}); // each awaited below
+  const coldRead = via ? null : today(ids, user.id, seasonIds);
+  // How far you are on each, for what's counted: only what you may read (said.ts LINES_COUNTED).
+  const youAt = keptRead ?? coldRead!.then((c) => c.marks);
+  const accoladesRead = sw.time("accolades", accoladesFor(user, couchId, people, youAt));
+  const pointsRead = youAt.then((m) => couchPointCounts(couchId, people.map((p) => p.userId), user.id, m));
+  for (const p of [headersRead, schedulesRead, keptRead, feedRead, accoladesRead, coldRead, pointsRead]) p?.catch(() => {}); // each awaited below
   const [headers, cold, seated, schedules, points, behind] = await Promise.all([
     headersRead,
-    via ? null : today(ids, user.id, seasonIds),
+    coldRead,
     via && ids.length
       ? pool.query("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 ORDER BY seat_slot, created_at", [ids, user.id])
       : null,
     schedulesRead,
-    couchPointCounts(couchId, people.map((p) => p.userId), user.id),
+    pointsRead,
     behindRead,
   ]);
   const mine = new Map<string, string>();
@@ -448,6 +463,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       // From the second episode it counts: before the first everyone's level.
       const was = me && g.from != null && g.through > g.from ? g.before?.find((r) => r.userId === user.id) : undefined;
       const moved = was ? was.place - me!.place : 0;
+      const league = headers.get(g.seasonId)?.sportsLeague;
+      const picks = league && (g.when || (g.span && g.span.from === g.span.to)) ? league : null;
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -456,6 +473,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         gameType: g.gameType,
         label: g.label,
         when: g.when ?? null,
+        ...(picks ? { picks } : {}),
         artUrl: g.artUrl,
         // A place only once the game has counted an episode you've seen: before its start everyone's level (no "Best 1st").
         // Nor before anyone has a point, where points are the measure (part 15: "1ST" on the show's poster for everyone in an over or under).
@@ -463,7 +481,9 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         rank: me && g.rows.length > 1 && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
-        points: me && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
+        points: me && !me.record && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
+        ...(me?.record && g.from != null && g.through >= g.from ? { record: me.record } : {}),
+        ...(g.pool && me?.best && (g.lead?.module ?? "streak") === "streak" && g.from != null && g.through >= g.from ? { run: me.best } : {}),
         through: g.through,
         ...(moved ? { moved } : {}),
         ended: g.ended,
@@ -489,6 +509,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     couchId,
     rankings,
     trophies,
+    played: playedOf(standings, people),
     games: yours,
     accolades,
     you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
@@ -537,24 +558,28 @@ export async function stillWatching(standings: GameStanding[], archived: Readonl
  * who follow it openly and share Where I am, only on seasons you've finished yourself (so it says nothing your finale's verdict
  * doesn't) and two or more of them watch. Read beside the games' standings, and made of both once those are in.
  */
-async function accoladesFor(user: SessionUser, couchId: string, people: Person[]): Promise<(standings: GameStanding[]) => Accolade[]> {
+async function accoladesFor(user: SessionUser, couchId: string, people: Person[], youAt: Promise<ReadonlyMap<string, number>>): Promise<(standings: GameStanding[]) => Accolade[]> {
   const [{ follows, headers }, { rows }, { rows: reacted }, { rows: along }, { rows: finishes }] = await Promise.all([
     followsOf(user.id, people.map((p) => p.userId)).then(async (all) => {
       const follows = all.filter((f) => f.following && !f.private);
       return { follows, headers: await seasonHeaders(follows.map((f) => f.seasonId)) };
     }),
-    pool.query(
-      `SELECT c.user_id, count(*)::int AS n FROM ${LINES_COUNTED("$1", "$2::uuid")} c
-        WHERE ${inChat("c")} AND c.created_at > now() - interval '30 days' GROUP BY c.user_id`,
-      [user.id, couchId]
+    youAt.then((m) =>
+      pool.query(
+        `SELECT c.user_id, count(*)::int AS n FROM ${LINES_COUNTED("$1", "$2::uuid", ["$3", "$4"])} c
+          WHERE ${inChat("c")} AND c.created_at > now() - interval '30 days' GROUP BY c.user_id`,
+        [user.id, couchId, ...marksAt(m)]
+      )
     ),
-    pool.query(
-      `SELECT r.user_id, count(*)::int AS n
-         FROM (SELECT c.user_id, c.season_id, c.created_at FROM ${LINES_COUNTED("$2", "$1::uuid")} c WHERE ${inNight("c")}
-               UNION ALL SELECT w.user_id, w.season_id, w.created_at FROM watch_reactions w WHERE w.couch_id = $1 AND ${quickOf("w")}) r
-        WHERE r.created_at > now() - interval '30 days' AND ${sharesSql("reactions", "r.user_id", "r.season_id")}
-        GROUP BY r.user_id`,
-      [couchId, user.id]
+    youAt.then((m) =>
+      pool.query(
+        `SELECT r.user_id, count(*)::int AS n
+           FROM (SELECT c.user_id, c.season_id, c.created_at FROM ${LINES_COUNTED("$2", "$1::uuid", ["$3", "$4"])} c WHERE ${inNight("c")}
+                 UNION ALL SELECT w.user_id, w.season_id, w.created_at FROM watch_reactions w WHERE w.couch_id = $1 AND ${quickOf("w")}) r
+          WHERE r.created_at > now() - interval '30 days' AND ${sharesSql("reactions", "r.user_id", "r.season_id")}
+          GROUP BY r.user_id`,
+        [couchId, user.id, ...marksAt(m)]
+      )
     ),
     // A watch along counts once its clock has run a minute (opening one and closing it isn't watching along).
     pool.query(
@@ -703,7 +728,7 @@ async function feedFor(
   const headers = new Map([...heads, ...[...on].flatMap(([id, x]) => (x.header ? [[id, x.header] as const] : []))]);
   const label = (seasonId: string) => {
     const h = headers.get(seasonId);
-    return h ? `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}` : "";
+    return h ? `${h.show.name.replace(/^The /, "")}${seasonTail(h)}` : "";
   };
   const items: FeedItem[] = [];
   const shown = open.filter((m) => !m.held);
@@ -761,7 +786,7 @@ async function feedFor(
       name: (p.userId && member.get(p.userId)) || "",
       at: p.at,
       seasonId: p.seasonId,
-      label: `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+      label: `${h.show.name.replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`,
       episode: p.episode,
       how: p.how,
       startsAt: p.startsAt,
@@ -780,7 +805,7 @@ async function feedFor(
       name: member.get(c.user_id) ?? "",
       at: new Date(c.at).toISOString(),
       seasonId: c.season_id,
-      label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+      label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`,
       episode: c.episode,
     });
   }
@@ -795,7 +820,7 @@ async function feedFor(
       name: member.get(w.user_id) ?? "",
       at: new Date(w.created_at).toISOString(),
       seasonId: w.season_id,
-      label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+      label: `${h.show.name.replace(/^The /, "")}${seasonTail(h)}`,
     });
   }
   return { feed: items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, FEED_SIZE), talk };

@@ -6,7 +6,8 @@
 // Each case is a league made in memory (never written to any database): a real season's rulebook, cast and accepted results from a local
 // copy, through --through (7), and a made-up couch playing it (you, Maya, Dev, and Alex, who runs it); then the server's own way to the
 // page (GhostLogic.viewFor, pointGroups, scoring-page.ts scoringPage; gameView for the game beside it). PNGs of the first view and the
-// whole page per case and width, in outDir. What it can't show: navigation, the real routes, signing in (check-scoring-page.js does).
+// whole page per case and width, in outDir. Changing the points works there too: what a draft would do is worked out by the same functions
+// the server uses (scoring-sets.ts), asked over the page's own address; nothing's saved. What it can't show: navigation, the real routes, signing in (check-scoring-page.js does).
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
@@ -18,6 +19,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src"),
 const { buildDemoState } = jiti("../../src/lib/game/demo-season-builder.ts");
 const { gameView } = jiti("../../src/lib/game/game-view.ts");
 const { scoringPage } = jiti("../../src/lib/game/scoring-page.ts");
+const { applyPoints, effectOf, pointChanges, standingsOf } = jiti("../../src/lib/game/scoring-sets.ts");
 const { pointGroups } = jiti("../../src/lib/game/formats/rulebook-describe.js");
 const S = jiti("../../src/lib/game/state-logic.js");
 const { launch } = require("./browser");
@@ -73,8 +75,36 @@ async function league(pool, { show, n, through = THROUGH, each = 5, start = 3, f
   return { s, book, name: season.name, n, art: season.backdrop_url ?? season.art_url };
 }
 
+/** What the points route says of a draft, or of the sets to pick from, for a case (server/game-points.ts, with no database). */
+function answer(c, body) {
+  const { l, seat, mark } = c.made;
+  const at = (s) => {
+    const view = S.spanView(S.GhostLogic.viewFor(s, seat, mark));
+    const f = S.formatOf(view);
+    const groups = pointGroups(l.book.blocks, { compiled: f.data, aliases: l.book.aliases, points: view.settings.eventPoints, ownership: view.settings.ownershipMode, seen: mark ?? Infinity, names: true });
+    return { view, read: scoringPage(view, seat, groups, l.book) };
+  };
+  const drafted = (draft, saved) => {
+    const s = JSON.parse(JSON.stringify(c.made.s));
+    const wrong = applyPoints(s, draft, saved);
+    if (wrong) throw new Error(wrong);
+    return at(s);
+  };
+  const saved = (key) => c.saved?.find((x) => `saved:${x.id}` === key) ?? null;
+  if (body) {
+    const [was, now] = [at(c.made.s), drafted(body, saved(body.set))];
+    return { effect: effectOf(was.view, now.view, seat, { before: was.read.receipts, after: now.read.receipts }) };
+  }
+  const say = (key) => {
+    const { view, read } = key === "own" ? at(c.made.s) : drafted({ set: key, points: {} }, saved(key));
+    const mine = seat && read.through ? standingsOf(view).get(seat) : null;
+    return { key, counts: read.moments.filter((m) => m.points !== 0).length, ...(mine ?? {}) };
+  };
+  return { sets: ["own", "show", "nominus", ...(c.saved ?? []).map((x) => `saved:${x.id}`)].map(say), saved: c.saved ?? [] };
+}
+
 /** What the page is handed: as the points route and the games read make them, for a seat (null: watching) at a mark. */
-function handed(l, { seat = 0, mark = null, role = "member", change = null, name = "Fantasy league", starts = null } = {}) {
+function handed(l, { seat = 0, mark = null, role = "member", change = null, name = "Fantasy league", starts = null, saved = null, changed = null } = {}) {
   const s = JSON.parse(JSON.stringify(l.s));
   change?.(s);
   const me = seat === null ? null : s.players[seat].id;
@@ -89,7 +119,7 @@ function handed(l, { seat = 0, mark = null, role = "member", change = null, name
     words: { episode: "Episode", episodes: "Episodes", ep: "Ep", names: null, people: "Castaways", peopleTab: "Castaways" }, couch: { id: "c", name: "The couch", members: [] },
     upNext: starts ? { number: g.from, airAt: starts, live: false } : { number: through + 1, airAt: null, live: false }, seenThrough: through,
   };
-  return { g, show, art: l.art, scoring: scoringPage(view, me, groups, l.book) };
+  return { g, show, art: l.art, scoring: { ...scoringPage(view, me, groups, l.book), ...(changed ? { changed: changed(s, view, me) } : {}) }, saved, made: { l, s, seat: me, mark } };
 }
 
 async function build(to) {
@@ -110,11 +140,13 @@ async function build(to) {
   };
   await esbuild.build({
     stdin: {
-      contents: `import { createRoot } from "react-dom/client"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { ScoringPage } from "@/new/show/scoring-page";
+      contents: `import { createRoot } from "react-dom/client"; import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; import { ScoringPage } from "@/new/show/scoring-page"; import { ToastHost } from "@/new/ui/toast";
+        // Everybody's own face, as the home read has them.
+        const faces = (g) => { const q = new QueryClient(); q.setQueryData(["new-design", "home"], { user: { id: "none", name: "" }, couches: [{ id: "c", name: "The couch", members: g.table.map((r) => ({ userId: r.userId ?? r.playerId, name: r.name })) }], games: [], shows: [] }); return q; };
         const q = new URLSearchParams(location.search); const real = window.fetch;
         real("/case/" + q.get("case") + ".json").then((r) => r.json()).then((c) => {
-          window.fetch = (u, o) => String(u.url ?? u).includes("/points") ? (q.get("wait") ? new Promise(() => {}) : q.get("fail") ? Promise.resolve(new Response("{}", { status: 500 })) : Promise.resolve(new Response(JSON.stringify({ scoring: c.scoring }), { headers: { "content-type": "application/json" } }))) : real(u, o);
-          createRoot(document.getElementById("root")).render(<QueryClientProvider client={new QueryClient()}><ScoringPage show={c.show} games={[c.g]} art={c.art} /></QueryClientProvider>);
+          window.fetch = (u, o) => String(u.url ?? u).includes("/points") && (o?.method === "POST" || String(u.url ?? u).includes("sets=1")) ? real("/case/" + q.get("case") + "/points", { method: "POST", body: o?.body ?? "" }) : String(u.url ?? u).includes("/points") ? (q.get("wait") ? new Promise(() => {}) : q.get("fail") ? Promise.resolve(new Response("{}", { status: 500 })) : Promise.resolve(new Response(JSON.stringify({ scoring: c.scoring }), { headers: { "content-type": "application/json" } }))) : real(u, o);
+          createRoot(document.getElementById("root")).render(<QueryClientProvider client={faces(c.g)}><ScoringPage show={c.show} games={[c.g]} art={c.art} /><ToastHost /></QueryClientProvider>);
         });`,
       loader: "tsx", resolveDir: root,
     },
@@ -130,9 +162,18 @@ async function build(to) {
 }
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp" };
-function serve(from) {
-  const server = http.createServer((q, r) => {
+function serve(from, cases = {}) {
+  const server = http.createServer(async (q, r) => {
     const p = decodeURIComponent(new URL(q.url, "http://x").pathname);
+    if (q.method === "POST") {
+      let body = "";
+      for await (const x of q) body += x;
+      try {
+        return r.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(answer(cases[p.split("/")[2]][0], body ? JSON.parse(body) : null)));
+      } catch (e) {
+        return r.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: e.message }));
+      }
+    }
     const file = [path.join(from, p === "/" ? "index.html" : p), path.join(root, "public", p)].find((f) => (f.startsWith(from) || f.startsWith(path.join(root, "public"))) && fs.existsSync(f) && fs.statSync(f).isFile());
     if (!file) return r.writeHead(404).end();
     r.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
@@ -168,18 +209,48 @@ async function main() {
     failed: [handed(s51), "&fail=1"],
     long: [((c) => ((c.show.header.show.name = "The Great International Baking Championship of the World"), c))(handed(s51, { name: "Thursday Night Couch Champions League" })), ""],
   };
+  // Changing them (release 2): what somebody taps to get there, one after another.
+  const runs = { role: "commissioner" };
+  const own = (s) => (s.settings.eventPoints = { idolFound: 4, votedWithMajority: 0 });
+  const mom = { id: "00000000-0000-4000-8000-000000000001", name: "Mom rules", base: "nominus", by: "You", mine: true, points: { rewardWin: 1.5, idolFound: 5 } };
+  const alex = { id: "00000000-0000-4000-8000-000000000002", name: "Idols only", base: "clear", by: "Alex", mine: false, points: { idolFound: 4 } };
+  const plus = '[data-points-step="0.5"]', minus = '[data-points-step="-0.5"]';
+  // Alex changed two of them from the show's: what it did is worked out, as the server would (game-points.ts lastChange).
+  const was = (s, view, me) => {
+    const before = JSON.parse(JSON.stringify(s));
+    applyPoints(before, { set: "show", points: {} }, null);
+    const old = S.spanView(S.GhostLogic.viewFor(before, me, null));
+    return { who: "Alex", at: new Date(Date.now() - 60e3).toISOString(), things: pointChanges(old, view), total: { was: standingsOf(old).get(me).total, now: standingsOf(view).get(me).total } };
+  };
+  Object.assign(cases, {
+    "run-open": [handed(s51, runs), "", "rewardWin"],
+    "run-change": [handed(s51, runs), "", "rewardWin", [plus, plus]],
+    "run-changed": [handed(s51, runs), "", "rewardWin", [plus, plus, '[data-moment="rewardWin"]']],
+    "run-own": [handed(s51, { ...runs, change: own }), ""],
+    "run-reset": [handed(s51, { ...runs, change: own }), "", null, ["[data-points-reset]"]],
+    "run-sets": [handed(s51, { ...runs, change: own, saved: [mom, alex] }), "", null, ["[data-pick-set]"]],
+    "run-nominus": [handed(s51, runs), "", null, ["[data-pick-set]", '[data-set="nominus"]']],
+    "run-clear": [handed(s51, runs), "", null, ["[data-pick-set]", "[data-points-clear]"]],
+    "run-clear-some": [handed(s51, runs), "", null, ["[data-pick-set]", "[data-points-clear]", "[data-count] >> nth=0", '[data-count="idolFound"]']],
+    "run-name": [handed(s51, runs), "", "rewardWin", [plus, "[data-points-name]"]],
+    "run-mom": [handed(s51, { ...runs, saved: [mom, alex] }), "", null, ["[data-pick-set]", '[data-saved="Mom rules"] [data-set]']],
+    "run-soon": [handed(s51, { ...runs, mark: 0, starts: "2027-01-08T01:00:00Z" }), "", "rewardWin", [plus]],
+    "run-behind": [handed(s51, { ...runs, mark: 3 }), "", "rewardWin", [plus]],
+    "told": [handed(s51, { change: own, changed: was }), "", null, ["[data-points-changed] button"]],
+  });
+  void minus;
   const lab = path.join(root, ".ui-atlas", "scoring", "page");
   await build(lab);
   fs.mkdirSync(path.join(lab, "case"), { recursive: true });
   fs.mkdirSync(out, { recursive: true });
-  for (const [k, [c]] of Object.entries(cases)) fs.writeFileSync(path.join(lab, "case", `${k}.json`), JSON.stringify(c));
-  const srv = await serve(lab);
+  for (const [k, [c]] of Object.entries(cases)) fs.writeFileSync(path.join(lab, "case", `${k}.json`), JSON.stringify({ ...c, made: undefined }));
+  const srv = await serve(lab, cases);
   const browser = await launch();
   const only = opt("only", "").split(",").filter(Boolean);
   let bad = 0;
   try {
     for (const width of opt("widths", "390").split(",").map(Number)) {
-      for (const [k, [, q, open]] of Object.entries(cases)) {
+      for (const [k, [, q, open, taps = []]] of Object.entries(cases)) {
         if (only.length && !only.includes(k)) continue;
         const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
         const p = await ctx.newPage();
@@ -189,9 +260,10 @@ async function main() {
         await p.goto(`${srv.url}?case=${k}&page=scoring&game=zt${q}`);
         await p.locator(k === "failed" ? "text=Try again" : k === "waiting" ? "[aria-busy]" : "[data-moment]").first().waitFor({ timeout: 20000 });
         if (open) await p.locator(`[data-moment="${open}"]`).click();
+        for (const t of taps) await p.locator(t).first().click({ timeout: 8000 });
         await p.evaluate(() => document.fonts.ready);
         await p.waitForLoadState("networkidle").catch(() => undefined);
-        await p.waitForTimeout(600);
+        await p.waitForTimeout(taps.length ? 1400 : 600);
         await p.screenshot({ path: path.join(out, `${width}-${k}.png`) });
         const tall = await p.evaluate(() => document.querySelector("[role=dialog]").scrollHeight);
         const wide = await p.evaluate(() => { const d = document.querySelector("[role=dialog]"); return d.scrollWidth - d.clientWidth; });
@@ -210,7 +282,7 @@ async function main() {
   }
   process.exit(bad ? 1 : 0);
 }
-module.exports = { build, serve, league, handed };
+module.exports = { build, serve, league, handed, answer };
 if (require.main === module)
   main().catch((e) => {
     console.log(e.stack || e);

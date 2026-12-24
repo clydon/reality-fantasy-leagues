@@ -10,6 +10,7 @@ import {
   normName,
   pickArt,
   replaceablePhoto,
+  seasonCharacters,
   tmdbCredits,
   tvmazeCredits,
   wikiHitIs,
@@ -23,6 +24,7 @@ import { pool, withLeagueLock } from "./db";
 import { cutFor, type ShowCut, type StoredCut } from "./show-cuts";
 import { episodeGuestCast, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
 import { applyApprovedCastToLeagues, seasonCastRows } from "./season-cast";
+import { askedSeason, SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Show and season art and cast photos, found on their own (docs/RESEARCH-show-art-and-cast-photos.md; migration 0139; the
 // pure half is src/lib/game/show-art.ts). When a show or season is made, its cast arrives, an admin asks, or the daily
@@ -216,9 +218,9 @@ export async function castAnchor(seasonId: string, listingsBase?: string): Promi
   try {
     const s = await linkedSeason(seasonId, listingsBase);
     if (!s) return { season: null, year: null, credits: [] };
-    const { rows } = await pool.query("SELECT name FROM show_seasons WHERE id = $1", [seasonId]);
+    const { rows } = await pool.query("SELECT name, called FROM show_seasons WHERE id = $1", [seasonId]);
     const own = (rows[0]?.name as string | null)?.trim();
-    const season = s.season_number > 1900 ? (own ?? null) : `season ${s.season_number}${own && !/^season\b/i.test(own) ? ` ("${own}")` : ""}`;
+    const season = s.season_number > 1900 ? (own ?? null) : `season ${askedSeason({ season_number: s.season_number, called: rows[0]?.called })}${own && !/^season\b/i.test(own) ? ` ("${own}")` : ""}`;
     const year = s.premiere ? Number(s.premiere.slice(0, 4)) : null;
     if (s.kind === "sport") return { season, year, credits: [] };
     let credits: Credit[] = s.tmdb_id && tmdbOn() ? await tmdbSeasonCredits(s).catch(() => []) : [];
@@ -234,7 +236,8 @@ export async function castAnchor(seasonId: string, listingsBase?: string): Promi
  *  credits to tell, six or more). Why, in a sentence, else null. */
 export function notThisSeason(names: string[], credits: Credit[]): string | null {
   if (credits.length < 6 || names.length < 3) return null;
-  const hit = names.filter((n) => matchCredit(n, credits)).length;
+  // A team of two is credited by its people: either of them says it's this season's.
+  const hit = names.filter((n) => [n, ...(n.includes(" & ") ? n.split(" & ") : [])].some((x) => matchCredit(x, credits))).length;
   if (hit * 2 >= names.length) return null;
   const them = credits.slice(0, 3).map((c) => c.names[0]).join(", ");
   return `That isn't this season's cast: only ${hit} of the ${names.length} are in its TV listing (which has ${them} and more).`;
@@ -257,6 +260,14 @@ async function tmdbSeasonCredits(s: SeasonRow): Promise<Credit[]> {
   if (!s.tmdb_id) return [];
   const r = await tmdb<{ cast?: TmdbAggregateCast[] }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}/aggregate_credits`);
   return tmdbCredits(r?.cast);
+}
+
+/** Who's in a scripted season: its regulars by TMDB's credits for that season ([] when it has none, or TMDB isn't there). */
+export async function charactersOf(seasonId: string, listingsBase?: string): Promise<ReturnType<typeof seasonCharacters>> {
+  const s = await linkedSeason(seasonId, listingsBase);
+  if (!s?.tmdb_id || !tmdbOn()) return [];
+  const r = await tmdb<{ cast?: TmdbAggregateCast[] }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}/aggregate_credits`);
+  return seasonCharacters(r?.cast);
 }
 
 /** TVmaze's guest cast of a season's first two episodes (how it lists a reality season's people). */
@@ -728,7 +739,7 @@ async function artRows(showId: string, db: Pick<PoolClient, "query"> = pool, loc
   const { rows } = await db.query(`SELECT ${ART_COLUMNS} FROM shows WHERE id = $1${lock ? " FOR UPDATE" : ""}`, [showId]);
   if (!rows.length) throw new Error("Show not found");
   const { rows: seasons } = await db.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, ss.season_number, ss.art_url, ss.art_by_hand
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name, ss.season_number, ss.art_url, ss.art_by_hand
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.show_id = $1 ORDER BY ss.season_number DESC`,
     [showId]
   );

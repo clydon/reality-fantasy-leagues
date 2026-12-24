@@ -6,7 +6,7 @@
 // show bar's and the progress control's place on a show's Tonight (a sport's keeps them). Its frame paints from the first frame on
 // the cached show; the answer and the strip hold their places until the page is known, never a guess.
 import { useMemo, type ReactNode } from "react";
-import { couchPeople, type ShowData } from "../../screens/show-space";
+import { couchPeople, type ShowData } from "../use-show";
 import { useSeasonStats } from "../../data";
 import { useMe } from "../../session";
 import { Avatar, useNow } from "../../ui/bars";
@@ -19,6 +19,7 @@ import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
 import { facesShown } from "@/lib/game/people-named";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 const NO_TITLES: Record<number, string> = {};
 
@@ -65,7 +66,7 @@ export function TonightHeader({
   const { play } = useLook();
   const h = show.header!;
   const a = lab ? answerFor(show, lab, now) : null;
-  const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const title = `${h.show.name.replace(/^ZT\s+/, "")}${seasonTail(h)}`;
   return (
     // The art's room: at least the phone's height less Due, the one action and the tab bar (so on a tall phone the first view ends at
     // the one action, the art filling the rest), never less than its content (fix 1: on a short phone the art band is its content,
@@ -126,7 +127,7 @@ function HeldStrip() {
 
 /**
  * The couch in words under the strip (PFD R4: once as a picture, once in words): who's with you in one sentence, a line for each person
- * elsewhere ("Sam · Ep 6 · 2 behind"), and how many play here without sharing; the whole is the door to where everyone is (the old
+ * elsewhere ("Sam · Ep 6 · 2 behind"), and how many play here without sharing; the whole is the door to who's seen what (the old
  * ruler's). Solo: "Watching solo". Read-only (the desk): the couch and the game, as the old frame's line said.
  */
 function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
@@ -185,7 +186,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
       {couchId ? (
         <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
           {body}
-          <span className="sr-only">: where everyone is</span>
+          <span className="sr-only">: who&rsquo;s seen what</span>
         </button>
       ) : (
         <div data-a2-couch className="px-2 py-1">{body}</div>

@@ -25,10 +25,12 @@ import { Btn, BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useReducedMotion } from "../welcome/hooks";
-import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, seasonLine, useShowSearch, type SearchRow } from "./search";
+import { AddNewBlock, ListingsCredit, ScopeSwitch, SearchNote, ShowGroups, SuggestionCard, whenLine, useShowSearch, type SearchRow } from "./search";
 import { CouchFollows, LeagueTiles, SportsCard, SportsRows, useCouchFollows, useRankedSports, useTeamSearch, type TeamPick } from "../sports/search";
 import { WhereAsk, type SeasonPick, type WhereSeason } from "./where";
 import { epName, episodeWordFromTitles, type GameLabel } from "@/lib/game/show-words";
+import { couchsShows, onShelves } from "@/lib/shelf";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The watching sheets (docs/PLAN-new-design.md step 10 part 1), opened from anywhere signed in with openWatching:
 //   add    Add a show (the mock's refine.js addShowSheet): "Search or add a show", suggestions before you type (what the
@@ -324,13 +326,12 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
   });
   useEffect(() => () => void run_.current++, []);
 
-  // Before you type: what the couch watches that you don't, then what's on now or coming up, six at most.
+  // Before you type: what the couch watches that you don't, six at most.
   const suggestions = useMemo(() => {
     const out: { key: string; title: string; sub: string; art: string | null; position: string; who?: { id: string; name: string }[]; s: WhereSeason; ready: boolean }[] = [];
-    for (const h of home?.couchShows ?? []) {
+    for (const h of couchsShows(home?.couchShows ?? [], mine, watchers)) {
       const who = watchers(h.seasonId);
-      if (!who.length || mine.has(h.seasonId)) continue;
-      const label = `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+      const label = `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "")}${seasonTail(h)}`;
       out.push({
         key: h.seasonId,
         title: label,
@@ -342,12 +343,13 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
         ready: h.ready !== false,
       });
     }
-    for (const c of catalog.filter((x) => x.wall && !mine.has(x.seasonId))) {
-      if (out.some((o) => o.key === c.seasonId)) continue;
-      out.push({ key: c.seasonId, title: c.label, sub: seasonLine(c), art: c.artUrl, position: c.artPosition, s: c, ready: c.ready });
-    }
     return out.slice(0, 6);
-  }, [home, catalog, mine, watchers]);
+  }, [home, mine, watchers]);
+  // Then what's on now, starting soon and just over, a shelf each: every one ready the moment it's added.
+  const shelves = useMemo(() => {
+    const said = new Set(suggestions.map((x) => x.key));
+    return onShelves(catalog.filter((c) => !mine.has(c.seasonId) && !said.has(c.seasonId)));
+  }, [catalog, mine, suggestions]);
 
   // Added: it gets ready by itself (Getting it ready: its rules, its cast, then the episodes that are out unless switched off), and
   // the sheet plays it; with nothing to get, the toast as before.
@@ -611,14 +613,28 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
                 <div data-before-typing={scope}>
                   {/* The couch's teams first when the couch follows more teams than it watches shows you don't have (the first view's gap). */}
                   {scope === "all" && couchFollows.length > suggestions.length && <CouchFollows teams={couchFollows} onOpen={pickTeam} />}
-                  {suggestions.length ? (
+                  {suggestions.length || shelves.length ? (
                     <>
-                    {!practice && <p className="mt-5 text-row font-bold">{suggestions[0].who ? "What your couch watches" : "On now"}</p>}
-                    <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5" data-suggestions>
-                      {suggestions.map((x) => (
-                        <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} who={x.who} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
+                      {suggestions.length > 0 && (
+                        <section data-suggestions className="mt-5">
+                          {!practice && <h3 className="text-row font-bold">What your couch watches</h3>}
+                          <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5">
+                            {suggestions.map((x) => (
+                              <SuggestionCard key={x.key} title={x.title} sub={x.sub} art={x.art} position={x.position} who={x.who} on={mine.has(x.key)} onClick={() => pickSeason(x.s, x.ready)} />
+                            ))}
+                          </div>
+                        </section>
+                      )}
+                      {shelves.map((shelf) => (
+                        <section key={shelf.key} data-shelf={shelf.key} className="mt-7 first:mt-5">
+                          <h3 className="text-row font-bold">{shelf.title}</h3>
+                          <div className="mt-3 grid grid-cols-3 gap-x-2.5 gap-y-5">
+                            {shelf.shows.map((c) => (
+                              <SuggestionCard key={c.seasonId} title={c.label} sub={whenLine(c)} art={c.artUrl} position={c.artPosition} on={false} onClick={() => pickSeason(c, c.ready)} />
+                            ))}
+                          </div>
+                        </section>
                       ))}
-                    </div>
                     </>
                   ) : (
                     (scope === "shows" || !couchFollows.length) && (
@@ -665,7 +681,7 @@ function AddShowSheet({ open, practice, scope: firstScope, onOpenChange }: { ope
               </>
             )}
             {/* TVmaze's credit goes with its listings where they're shown: under them, never under a folded row (piece 3: below the first view). */}
-            {(q.trim() ? scope !== "sports" && !folded && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!suggestions.length) && <ListingsCredit />}
+            {(q.trim() ? scope !== "sports" && !folded && search.rows.some((r) => r.kind === "listing") : scope !== "sports" && !!(suggestions.length || shelves.length)) && <ListingsCredit />}
           </>
         )}
         {step?.kind === "season" && (

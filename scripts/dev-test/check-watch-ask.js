@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: "What do you watch?", asked once (src/lib/server/watch-ask.ts, migration 0502): with its switch off nobody can ask or is shown it; on, a
-// couch's others are asked one time ever, by whoever asked first, and answering ends it. No server and no browser: the code itself, on the local
-// database, with made-up people (zt-wa-*) taken down at the end and the switch put back as it was.
+// couch's others are asked one time ever, by whoever asked first, and answering ends it; it isn't put to somebody who keeps what they watch to
+// themselves, nor to somebody on no couch now. No server and no browser: the code itself, on the local database, with made-up people (zt-wa-*) taken
+// down at the end and the switch put back as it was.
 //
 //   node scripts/dev-test/check-watch-ask.js
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -51,6 +52,15 @@ const put = (v) => pool.query("INSERT INTO app_settings (key, value, updated_at)
     await answeredWatchAsk(id("bo"));
     await ask("cy");
     check((await home("bo")).asked_by === null, "answered: never again, whoever asks", await home("bo"));
+
+    const share = (on) => pool.query("UPDATE user_settings SET share_where = $2 WHERE user_id = $1", [id("ann"), on]);
+    await share(false);
+    check((await home("ann")).asked_by === null && (await home("cy")).askable.length === 0, "ann keeps what she watches to herself: it isn't put to her, and nobody's told", [await home("ann"), await home("cy")]);
+    await share(true);
+    check((await home("ann")).asked_by === "Cy", "shared again, it is");
+    await pool.query("DELETE FROM couch_members WHERE user_id = $1", [id("ann")]);
+    check((await home("ann")).asked_by === null, "on no couch now, there's nobody to tell", await home("ann"));
+    await pool.query("INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, 'owner')", [couch, id("ann")]);
 
     await put(false);
     const off = await home("ann");

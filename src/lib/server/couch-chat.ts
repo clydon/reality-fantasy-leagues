@@ -232,14 +232,17 @@ export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText
   return { id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(gif ? { gif } : {}), at: new Date(m.created_at).toISOString(), edited: false, reactions: {} };
 }
 
-/** A line of this conversation's new words, by whoever may change it: held as one its writer typed now would be. */
-export async function editInChat(scope: ChatScope, line: { user_id: string | null }, messageId: string, text: unknown) {
-  return editMessage(messageId, text, line.user_id ? await placeOf(line.user_id, scope, null) : { episode: await lastOut(scope.seasonId), authorSeen: null });
+/** A line of this conversation's new words, by whoever may change it (`by`): held as one typed now would be, by its writer or by them, whichever is
+ *  further on. */
+export async function editInChat(by: SessionUser, scope: ChatScope, line: { user_id: string | null; asked: boolean }, messageId: string, text: unknown) {
+  const places = await Promise.all([...new Set([by.id, line.user_id ?? by.id])].map((id) => placeOf(id, scope, null)));
+  const seen = places.flatMap((p) => (p.authorSeen === null ? [] : [p.authorSeen]));
+  return editMessage(messageId, text, { episode: Math.max(...places.map((p) => p.episode)), authorSeen: seen.length ? Math.max(...seen) : null, asked: line.asked });
 }
 
 /** A message in this conversation, for reacting, editing or removing; 404 when it isn't one, or it waits for you (`unfold`: unless you've
  *  asked to be shown it). */
-export async function messageInScope(user: SessionUser, scope: ChatScope, messageId: string, unfold: number | null = null): Promise<{ user_id: string | null; type: string }> {
+export async function messageInScope(user: SessionUser, scope: ChatScope, messageId: string, unfold: number | null = null): Promise<{ user_id: string | null; type: string; asked: boolean }> {
   return lineToChange(await roomFor(user, scope, unfold), messageId);
 }
 

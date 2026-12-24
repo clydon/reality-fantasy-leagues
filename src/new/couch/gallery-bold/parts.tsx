@@ -268,7 +268,7 @@ export function StatTable({ rows, title = "Points for each stat", first = 8 }: {
  * taller than a third of the screen (the user, 2026-12-13: opened, a draft's sentence covered the screen it sits over), scrolling
  * inside itself.
  */
-function Summary({ text, className }: { text: string; className: string }) {
+export function Summary({ text, className }: { text: string; className: string }) {
   const [all, setAll] = useState(false);
   const parts = text.split(/(?<=[:.;])\s/);
   if (all)
@@ -304,11 +304,11 @@ export function StartBar({ line, label, tells, asked, onStart, onAsk, disabled, 
         // The game as set, in the engine's sentence (B2, decision 8): its first clause the lead, the rest quiet; three lines at most,
         // a tap reads it all (B3's checks: a long game's sentence took half the screen).
         <Summary text={summary} className={warn ? "mb-1" : "mb-2.5"} />
-      ) : (
+      ) : (disabled ?? line) ? (
         <p className={`truncate text-center text-detail text-muted-foreground ${warn && !disabled ? "mb-0.5" : "mb-2"}`} data-gallery-stretch>
           {disabled ?? line}
         </p>
-      )}
+      ) : null}
       {warn && !disabled && (
         <p data-gallery-start-warn className="mb-1 flex flex-wrap items-center justify-center gap-x-1.5 text-center text-body-small leading-snug">
           <span>{warn.text}</span>

@@ -20,6 +20,7 @@ import { repeatedReveals } from "@/lib/game/chat-fold";
 import { heldNames } from "@/lib/game/said";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Chat (the mock's show.js tabChat and watching.js wChat; docs/PLAN-new-design.md step 4): the couch's one chat about
 // this show (its games' chat, which classic shows as the linked group's, or the couch's own on a show it only
@@ -208,7 +209,7 @@ export function Chat({ seasonId, show }: { seasonId: string; show: ShowData }) {
     actions.read(newest).catch(() => {});
   }, [newest, data?.you.canPost]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const showName = show.header ? `${show.header.show.name}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : "this show";
+  const showName = show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this show";
   // One line above the keyboard: the show is in the bar (step 9).
   const placeholder = "Message the couch";
   const now = useNow(false);
@@ -556,6 +557,7 @@ export function Composer({ placeholder, onSend, onGif, above, onHeight, keep }: 
       <form
         ref={box}
         data-composer
+        data-toast-floor
         onSubmit={(e) => {
           e.preventDefault();
           send();

@@ -95,20 +95,22 @@ export async function toggleReaction(messageId: string, userId: string, rawEmoji
 
 /**
  * A message's new text (marked edited), with its reactions. What it says now is held as it would be typed now: on a show, to `now`, the episode and
- * mark a line of its writer's gets there today, never less than it had (one that says it's on an episode stays on that one); on a sport's game
+ * mark a line typed there gets today, never less than it had (one that says it's on an episode stays on that one, but for a ready question, `asked`:
+ * in other words it's a line like any other); on a sport's game
  * that's begun, to this moment of it.
  */
-export async function editMessage(messageId: string, rawText: unknown, now?: { episode: number; authorSeen: number | null }): Promise<ChatMessage> {
+export async function editMessage(messageId: string, rawText: unknown, now?: { episode: number; authorSeen: number | null; asked?: boolean }): Promise<ChatMessage> {
   const text = messageText(rawText);
-  const typed = "text IS DISTINCT FROM $1 AND sports_league IS NULL AND COALESCE(said_in, 'show') = 'show'";
+  const typed = "text IS DISTINCT FROM $1 AND sports_league IS NULL AND (COALESCE(said_in, 'show') = 'show' OR ($5::boolean AND said_in = 'episode'))";
   // A GIF is sent as it is (0156): it can be removed, not edited.
   const updated = await pool.query<RawMessage>(
     `UPDATE chat_messages SET text=$1, edited_at=now(),
+            said_in = CASE WHEN ${typed} AND said_in = 'episode' THEN 'show' ELSE said_in END,
             episode = CASE WHEN ${typed} THEN GREATEST(episode, $3::int) ELSE episode END,
             author_seen = CASE WHEN ${typed} AND author_seen IS NOT NULL THEN GREATEST(author_seen, $4::int) ELSE author_seen END,
             sports_moment = CASE WHEN text IS DISTINCT FROM $1 AND sports_event IS NOT NULL AND COALESCE(sports_event_at <= now(), true) THEN GREATEST(sports_moment, floor(extract(epoch FROM now()) * 1000)::bigint) ELSE sports_moment END
       WHERE id=$2 AND gif IS NULL RETURNING ${MESSAGE_COLUMNS}`,
-    [text, messageId, now?.episode ?? null, now?.authorSeen ?? null]
+    [text, messageId, now?.episode ?? null, now?.authorSeen ?? null, !!now?.asked]
   );
   if (!updated.rows.length) throw new HttpError(400, "A GIF can't be edited");
   return (await withReactions(updated.rows))[0];

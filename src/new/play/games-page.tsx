@@ -10,7 +10,7 @@ import { openStartGame } from "../couch/start-game";
 import { byEpisode, LONG_KINDS, whyWords } from "../couch/ready/ready";
 import { useCouchHub, useCurrentCouch, useHome, useWhatIf, useWhatIfs, type Home, type HomeShow } from "../data";
 import { paths } from "../routes";
-import { useShow } from "../screens/show-space";
+import { useShow } from "../show/use-show";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { PageHeader } from "../ui/bars";
 import { Btn } from "../ui/parts";
@@ -18,6 +18,7 @@ import { ShowArt } from "../ui/show-bar";
 import type { Run } from "./run-card";
 import { WhatIf } from "./what-if";
 import { YourRow, type Hub } from "./your-row";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Games (docs/PLAN-play.md slice 3; docs/design-round/first-card-shape.md): a place to find something to play. Your games in one row, where
 // you are in each; then the wall, one kind of game at a time, already played by the engine on a show you watch with your couch in it, never
@@ -41,7 +42,7 @@ const wallShows = (home: Home | undefined) =>
     // One with a few episodes to go before one that's nearly over: a game wants room to be played.
     .filter((s) => leftOf(s) !== 0)
     .sort((a, b) => Number((leftOf(a) ?? 9) <= 2) - Number((leftOf(b) ?? 9) <= 2) || Number(b.status === "airing") - Number(a.status === "airing") || seen(b) - seen(a));
-const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(s)}`;
 
 export function GamesPage() {
   const { data: home } = useHome();

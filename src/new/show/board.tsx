@@ -15,7 +15,7 @@ import { toast } from "../ui/toast";
 import { useAction } from "../ui/busy";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { episodesOf, type ShowData } from "../screens/show-space";
+import { episodesOf, type ShowData } from "./use-show";
 import { PlaceChip } from "../ui/place-chip";
 import { CardNight } from "./bingo";
 import { CallsNight } from "./calls";

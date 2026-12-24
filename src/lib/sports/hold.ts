@@ -45,6 +45,14 @@ export function holdFrom(lnow: Pick<LeagueNow, "weeks" | "days" | "from"> | null
   return eastMidnight(eastDay(now, -3));
 }
 
+/** The days (the East's) whose games can be in the window now: what a screen reads to know which are held, always back to where the window starts. Never from
+ *  today on: on the Sunday Thursday's game is still held, and past midnight last night's. */
+export function windowDays(lnow: Pick<LeagueNow, "weeks" | "days" | "from" | "to">, now: number): { from: string; to: string } {
+  const today = eastDay(now);
+  if (lnow.weeks.length) return lnow.from ? { from: lnow.from, to: lnow.to ?? today } : { from: eastDay(now, -6), to: today };
+  return { from: eastDay(now, lnow.days.length ? -2 : -3), to: today };
+}
+
 /** Whether a game is outside the window (began before it), so seen by its age. A game with no start is never aged. */
 export const agedOut = (at: string | null | undefined, from: number | null | undefined): boolean => !!at && from != null && Date.parse(at) < from;
 

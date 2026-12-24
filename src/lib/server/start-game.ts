@@ -34,6 +34,7 @@ import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { PLAYED, regularEnd } from "./air-times";
 import { sportsGameNames } from "./sports/game-names";
 import { followsOf, games, seasonHeaders, type Game } from "./show-space";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Start a game that fits (docs/PLAN-new-design.md step 10 part 2b; the mock's rulebook.js newGameW, rbGameLine, RB_FITS and
 // RB_NOFIT). Anyone on a couch starts a season game on a show that's set up, from the next episode to air: only the games
@@ -52,7 +53,7 @@ import { followsOf, games, seasonHeaders, type Game } from "./show-space";
 // Recent changes and the couch's feed, and, with Tell the couch, one push to everyone else on it. Everyone else joins
 // from the Games tab as step 9's joins do (shared or no teams: anyone on the couch; exclusive: ask first).
 //
-// Run it back: the same game on the show's next season, with its name and settings, from a game whose season is over; and a
+// Play it again: the same game on the show's next season, with its name and settings, from a game whose season is over; and a
 // game over a span that's over, on the next span of its season (spans.ts nextSpan: the next series after a series, else the
 // same number of episodes again), until a game of its kind has started there since.
 //
@@ -181,7 +182,7 @@ export interface StartOptions {
   runs: { choices: PaceMode[]; recommended: PaceMode; exclusive: PaceMode; alone: PaceMode | null };
   /** The couch it's started on; null for your own (a sport's game on no couch: C4). */
   couch: { id: string | null; name: string; members: number };
-  /** Run it back: the game it plays again (the same game, name and settings), and, when that was a span, the next one's last
+  /** Play it again: the game it plays again (the same game, name and settings), and, when that was a span, the next one's last
    *  episode (to start with; null: to the season's end). `label` says which it was ("ZT Survivor 51 · Episodes 6–7"). `phase`:
    *  it started when a phase did, and this season has that phase still to come (the sheet starts it there too). */
   again: {
@@ -461,7 +462,7 @@ export async function startOptions(
   if (againId) {
     if (!isUuid(againId)) throw new HttpError(404, "That game isn't here");
     const { rows } = await pool.query(
-      `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type, s.name AS show, ss.season_number, ss.id AS season_id,
+      `SELECT l.id, l.name, l.settings->>'leagueTypeId' AS type, s.name AS show, ss.season_number, ss.called, ss.id AS season_id,
               l.settings->'startEpisode' AS start_episode, l.settings->'endEpisode' AS end_episode,
               l.settings->>'startPhase' AS start_phase, l.settings->'questions' AS questions
          FROM leagues l JOIN league_memberships m ON m.league_id = l.id AND m.user_id = $2
@@ -483,7 +484,7 @@ export async function startOptions(
       gameName: key === "questions" ? SHEET : (fits.find((g) => g.key === key)?.name ?? r.name),
       key,
       // The same season's: just its span ("Episodes 6–7"); another's, the season too.
-      label: last && r.season_id === seasonId ? spanName(last.from, last.to, part) : `${plain(r.show)} ${r.season_number}${last ? ` · ${spanName(last.from, last.to, part)}` : ""}`,
+      label: last && r.season_id === seasonId ? spanName(last.from, last.to, part) : `${plain(r.show)}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}${last ? ` · ${spanName(last.from, last.to, part)}` : ""}`,
       to,
       phase: r.start_phase && phases.some((p) => p.id === r.start_phase) ? (r.start_phase as string) : null,
       // A Prediction Sheet asks again what it asked, as far as this season's rules can (the season's only to its end).
@@ -499,10 +500,10 @@ export async function startOptions(
   let nextSeason: StartOptions["nextSeason"] = null;
   if (over && h.ready !== false) {
     const { rows } = await pool.query(
-      `SELECT id, season_number FROM show_seasons WHERE show_id = $1 AND season_number > $2 AND status <> 'completed' ORDER BY season_number LIMIT 1`,
+      `SELECT id, season_number, called FROM show_seasons WHERE show_id = $1 AND season_number > $2 AND status <> 'completed' ORDER BY season_number LIMIT 1`,
       [h.show.id, h.seasonNumber ?? 0]
     );
-    if (rows.length) nextSeason = { seasonId: rows[0].id, label: `${show} ${rows[0].season_number}` };
+    if (rows.length) nextSeason = { seasonId: rows[0].id, label: `${show}${seasonTail({ seasonNumber: rows[0].season_number, seasonCalled: rows[0].called })}` };
   }
 
   return {
@@ -511,7 +512,7 @@ export async function startOptions(
     onAir,
     underway,
     late: late && !!lateAt,
-    label: `${show}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+    label: `${show}${seasonTail(h)}`,
     show,
     artUrl: h.show.artUrl,
     kind: (blocks.kind ?? h.show.kind) as RulebookKind,
@@ -580,7 +581,7 @@ export function gameName(
   maker?: { userId: string; name: string } | null
 ): string {
   if (!one) return freeName(want, here);
-  // Run it back brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
+  // Play it again brings the old game's name, its episode with it ("Prediction sheet · Episode 20"): that ending goes before the new one
   // (the branch review, 2026-11-19), as the archive reads a kind (spans.ts kindOf).
   if (!typed) want = kindOf(want);
   // A team's game by its name ("Prop sheet · Week 11 at Bengals"), else the show's word and number.
@@ -694,7 +695,7 @@ export async function startGame(
   // Or when a phase still to come starts (step A3): it waits for it.
   const phase = body.phase == null ? null : opts.phases.find((p) => p.id === body.phase) ?? null;
   if (body.phase != null && !phase) throw new HttpError(400, "Pick a phase of the season still to come");
-  // Run it back with nothing said plays as the game it runs back did (its pace is how that couch plays it); a start with a phase is
+  // Play it again with nothing said plays as the game it plays again did (its pace is how that couch plays it); a start with a phase is
   // live (paceAsked).
   const kept = opts.again ? (await leagueStates([opts.again.leagueId])).get(opts.again.leagueId)?.settings : undefined;
   const carried = body.pace == null && kept && !opts.ownPace ? (kept.ownPace && !phase ? "own" : kept.lockAtAir ? "strict" : null) : null;
@@ -857,8 +858,7 @@ export async function startGame(
     seasonId,
     leagueId,
     starter,
-    show: opts.show,
-    gameName: choice.name,
+    gameName: name,
     label: opts.label,
     from: phase ? `when ${phase.name} starts` : `${opts.part.singular === "episode" ? "Episode" : opts.part.singular.replace(/^./, (c) => c.toUpperCase())} ${opts.from}${pace === "own" ? ", at your own pace" : ""}`,
     span,
@@ -867,7 +867,7 @@ export async function startGame(
 }
 
 /**
- * Run it back on the trophy shelf and a finished show's Games tab: for each finished game of yours on the couch, the show's
+ * Play it again on the trophy shelf and a finished show's Games tab: for each finished game of yours on the couch, the show's
  * next season that's set up and still to finish, when the couch has no game of that kind there yet. A game over a span that's
  * over, on a season still airing: its next span there ("ZT Survivor 51 · Episodes 8–9"), until a game of its kind has started
  * there since it ended.
@@ -893,7 +893,7 @@ export async function runItBack(
     const ids = [...new Set(finished.filter((f) => f.span).map((f) => f.seasonId))];
     const [schedules, { rows: seasons }] = await Promise.all([
       seasonSchedules(ids, now),
-      pool.query("SELECT ss.id, ss.season_number, s.name, s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[]) AND ss.status <> 'completed'", [ids]),
+      pool.query("SELECT ss.id, ss.season_number, ss.called, s.name, s.episode_term FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[]) AND ss.status <> 'completed'", [ids]),
     ]);
     for (const r of seasons) airing.add(r.id as string);
     for (const f of spans) {
@@ -905,11 +905,11 @@ export async function runItBack(
       const to = nextSpan(await spanEpisodes(f.seasonId, schedule, false), from, f.span!);
       if (to === null) continue;
       const w = showWords({ episode: season.episode_term });
-      out.push({ leagueId: f.leagueId, seasonId: f.seasonId, label: `${plain(season.name)} ${season.season_number} · ${spanName(from, to, { singular: w.episode.toLowerCase(), plural: w.episodes.toLowerCase() })}` });
+      out.push({ leagueId: f.leagueId, seasonId: f.seasonId, label: `${plain(season.name)}${seasonTail({ seasonNumber: season.season_number, seasonCalled: season.called })} · ${spanName(from, to, { singular: w.episode.toLowerCase(), plural: w.episodes.toLowerCase() })}` });
     }
   }
   const { rows } = await pool.query(
-    `SELECT DISTINCT ON (ss.id) ss.id AS from_season, nx.id, s.name, nx.season_number
+    `SELECT DISTINCT ON (ss.id) ss.id AS from_season, nx.id, s.name, nx.season_number, nx.called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        JOIN show_seasons nx ON nx.show_id = ss.show_id AND nx.season_number > ss.season_number AND nx.status <> 'completed'
       WHERE ss.id = ANY($1::uuid[]) AND s.set_up_at IS NOT NULL
@@ -921,7 +921,7 @@ export async function runItBack(
     if (f.span && airing.has(f.seasonId)) continue;
     const next = rows.find((r) => r.from_season === f.seasonId);
     if (!next || there.some((g) => g.seasonId === next.id && g.gameType === f.gameType)) continue;
-    out.push({ leagueId: f.leagueId, seasonId: next.id, label: `${plain(next.name)} ${next.season_number}` });
+    out.push({ leagueId: f.leagueId, seasonId: next.id, label: `${plain(next.name)}${seasonTail({ seasonNumber: next.season_number, seasonCalled: next.called })}` });
   }
   return out;
 }

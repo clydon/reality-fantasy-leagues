@@ -11,7 +11,7 @@ async function loadSeasons(pool, where, params = []) {
   // No default: auto-research's was its own switch, and a caller that forgot would read every season or none without a word.
   if (typeof where !== "string" || !where.trim()) throw new Error("loadSeasons: say which seasons (a WHERE over ss and s)");
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, s.slug, s.id AS show_id,
+    `SELECT ss.id, ss.season_number, ss.called, s.slug, s.id AS show_id,
             to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
             ss.episode_count, ss.status, ss.release, ss.drop_at,
             ss.bot_research_on, ss.bot_research_schedule, ss.bot_research_since, ss.episode_minutes,

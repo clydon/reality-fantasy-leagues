@@ -323,7 +323,7 @@ function Where({ st, w, pace }: { st: Stage; w: Watch; pace: string | null }) {
     else if (upcoming && cols.length < 4) cols.push(dot("next", upcoming.n, w.nextDay ?? "Next", false));
   }
   return (
-    <button type="button" data-where={w.who.length} onClick={() => open(w)} aria-label={`Where everyone is on ${w.s.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on Episode ${x.n}` : "not started"}`).join(", ")}`} className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+    <button type="button" data-where={w.who.length} onClick={() => open(w)} aria-label={`Who’s seen what of ${w.s.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on Episode ${x.n}` : "not started"}`).join(", ")}`} className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
       {(cols.length > 1 || w.s.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
       {/* All of us at the end of a season: we stand at the end of its line. */}
       {cols.length === 1 && w.s.over && <span />}
