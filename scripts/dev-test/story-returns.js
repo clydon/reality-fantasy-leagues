@@ -22,7 +22,7 @@ async function shot(dir, name, alt, cut) {
   const data = await img.webp({ quality: 84 }).toBuffer();
   return `<img src="data:image/webp;base64,${data.toString("base64")}" width="${width / 2}" height="${tall / 2}" alt="${alt}">`;
 }
-const frame = (img, tag, words) => `<figure>${tag ? `<span class="tag ${tag === "Now" ? "was" : "new"}">${tag}</span>` : ""}${img}<figcaption>${words}</figcaption></figure>`;
+const frame = (img, tag, words) => `<figure>${tag ? `<span class="tag ${tag === "With this" ? "new" : "was"}">${tag}</span>` : ""}<button type="button" class="open" aria-label="See it full size">${img}</button><figcaption>${words}</figcaption></figure>`;
 const pair = (a, b) => `<div class="row">${a}${b}</div>`;
 
 (async () => {
@@ -33,8 +33,8 @@ const pair = (a, b) => `<div class="row">${a}${b}</div>`;
     card: await shot(NOW, "back-alex-face-1", "Cal's card: out in Episode 3, back since Episode 6"),
     revealOut: await shot(NOW, "back-alex-reveal-04", "The reveal's next slide: Fay, evicted by house vote"),
     reveal: await shot(NOW, "back-alex-reveal-03", "A slide of the reveal: Cal Keep, back in the game, out since Episode 3, still on your team"),
-    lastWas: await shot(WAS, "back-alex-lasttime-1", "Tonight today: Fay out"),
-    last: await shot(NOW, "back-alex-lasttime-1", "Tonight: Cal back, Fay out"),
+    lastWas: await shot(WAS, "back-alex-lasttime-1", "Tonight today: Fay out", [115, 370]),
+    last: await shot(NOW, "back-alex-lasttime-1", "Tonight: Cal back, Fay out", [115, 370]),
     epWas: await shot(WAS, "back-alex-episode-1", "Episode 6's page today, led by Fay"),
     ep: await shot(NOW, "back-alex-episode-1", "Episode 6's page, led by Cal, back in"),
     outlastWas: await shot(WAS, "back-alex-outlast-1", "Outlast today: 2nd, 2 points behind Riley, Cal went home"),
@@ -63,6 +63,10 @@ p, ol { margin: 0; max-width: 62ch; }
 .quiet { color: var(--quiet); }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
 figure { margin: 0; min-width: 0; display: grid; gap: 8px; }
+.open { all: unset; display: block; cursor: zoom-in; }
+.open:focus-visible { outline: 3px solid var(--back); outline-offset: 3px; border-radius: 6px; }
+dialog { border: 0; padding: 0; margin: auto; background: transparent; width: min(420px, 100vw); max-width: 100vw; max-height: 100dvh; cursor: zoom-out; }
+dialog::backdrop { background: rgba(4, 6, 10, .88); }
 img { display: block; width: 100%; height: auto; border-radius: 6px; outline: 1px solid var(--edge); outline-offset: -1px; }
 figcaption { font-size: 15px; line-height: 1.4; color: var(--quiet); }
 .tag { justify-self: start; font-stretch: 75%; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: 14px; padding: 4px 18px 4px 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 100%, 0 100%); }
@@ -78,13 +82,13 @@ ol b { display: block; }
 <section>
   <h1>Somebody came back</h1>
   <p class="lead">Until now, once somebody left a show they were out for good in every game, even if the show let them back in. This is what it looks like when they return.</p>
-  <p class="quiet">Both shows here are made up, and so is everybody in them. In The Long House, viewers vote Cal back in on Episode 6, three episodes after the eviction. “Now” is the same season on the pages as they were without this.</p>
+  <p class="quiet">Both shows here are made up, and so is everybody in them. In The Long House, viewers vote Cal back in on Episode 6, three episodes after the eviction. “Now” is the same season on the pages as they were without this. Tap any picture to see it full size.</p>
 </section>
 
 <section>
   <h2>The reveal tells it first</h2>
   <p>Cal's return is a slide of its own, before who went home. It says how long they were out, and whether they're still on your team.</p>
-  ${pair(frame(s.reveal, "With this", "The new slide."), frame(s.revealOut, "", "The next one, as it already was."))}
+  ${pair(frame(s.reveal, "With this", "The new slide."), frame(s.revealOut, "Already there", "The slide after it."))}
 </section>
 
 <section>
@@ -136,7 +140,13 @@ ol b { display: block; }
     <li><b>Whoever left in between moves up one place from that night on.</b> The older nights keep the place they gave at the time, so Gus reads 6th on Episode 5's own page and 7th in Outlast now.</li>
   </ol>
 </section>
-</main>`;
+</main>
+<dialog aria-label="Full size"></dialog>
+<script>
+const big = document.querySelector("dialog");
+document.querySelectorAll(".open").forEach((b) => b.addEventListener("click", () => { big.replaceChildren(b.firstElementChild.cloneNode()); big.showModal(); }));
+big.addEventListener("click", () => big.close());
+</script>`;
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, html);
   console.log(OUT, `${(html.length / 1e6).toFixed(1)} MB`);
