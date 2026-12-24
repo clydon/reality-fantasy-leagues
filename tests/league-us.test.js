@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { duePlate, nothingDue, countOf, saidTable, onNow, dayWords, gamesWords, lengthOf, lineName, iconOf, whosIn, moveLine, leftList, ownDue } = jiti("../src/lib/sports/us.ts");
+const { duePlate, nothingDue, countOf, saidTable, onNow, dayWords, gamesWords, lengthOf, lineName, iconOf, whosIn, moveLine, leftList, ownDue, cameOf, pairOf, pairAside, rightIn, sheetUnder } = jiti("../src/lib/sports/us.ts");
 
 const TZ = "America/New_York";
 const THURSDAY = Date.parse("2026-12-24T17:00:00Z"); // noon
@@ -92,6 +92,34 @@ test("the table as it's said: the week that's going, who has picks left (a count
   assert.equal(gamesWords("Last week"), "Last week’s games");
   const held = saidTable({ unit: "week", cols: [{ key: "last", label: "Last week", rounds: ["2026-12-16"] }, { key: "season", label: "Season", rounds: null }], rounds: [], people: [person("me", [n(0, 0, { held: 3, picked: 3 }), n(4, 6)], { you: true })], due: null });
   assert.deepEqual([held.held, held.latest.label, held.people[0].counts[0].held], [true, "Last week", true]);
+});
+
+// A round as the read says it: each game "away home", its state and who won.
+const real = (id, state, winner = null) => ({ id, at: null, away: `${id}A`, home: `${id}B`, state, score: null, winner: winner && (winner === "tie" ? "tie" : `${id}${winner}`), fav: null });
+const round = (games, picks) => ({ games, picks: picks.map(([who, game, side]) => ({ who, game, side: side === "draw" ? side : `${game}${side}` })) });
+
+test("me and a friend: only games that have begun, split by whether we took the same team", () => {
+  const w = round(
+    [real("a", "final", "A"), real("b", "final", "B"), real("c", "final", "tie"), real("d", "final", "A"), real("e", "on"), real("later", "to come"), real("off", "off")],
+    [["me", "a", "A"], ["riley", "a", "B"], ["me", "b", "B"], ["riley", "b", "B"], ["riley", "c", "A"], ["me", "d", "B"], ["me", "e", "A"], ["riley", "e", "B"], ["me", "later", "A"], ["me", "off", "A"], ["riley", "off", "A"]]
+  );
+  const x = pairOf(w, "me", "riley");
+  assert.deepEqual(Object.fromEntries(Object.entries(x).map(([k, xs]) => [k, xs.map((g) => g.id)])), { differ: ["a", "e"], same: ["b"], onlyThem: ["c"], onlyYou: ["d"] }, "mine on a game to come isn't one only I picked");
+  const riley = { id: "riley", name: "Riley" };
+  assert.deepEqual(["differ", "same", "onlyThem", "onlyYou"].map((k) => pairAside(w, x, k, "me", riley)), ["You got 1, Riley got 0", "1 right", null, "0 right"], "a tie's nobody's, so there's nothing to say of it");
+});
+
+test("a pick on a game I'm holding says nothing of how it went, nor does any count with it in", () => {
+  const w = round([real("a", "final", "A"), real("h", "held")], [["me", "a", "A"], ["riley", "a", "B"], ["me", "h", "A"], ["riley", "h", "B"]]);
+  assert.equal(cameOf(w.games[1], "hA"), "held");
+  const x = pairOf(w, "me", "riley");
+  assert.deepEqual([x.differ.length, pairAside(w, x, "differ", "me", { id: "riley", name: "Riley" }), rightIn(w, "me", x.differ)], [2, null, null]);
+});
+
+test("what came of a pick, a draw among them; what stands under somebody's number", () => {
+  assert.deepEqual([cameOf(real("a", "final", "A"), "aA"), cameOf(real("a", "final", "A"), "aB"), cameOf(real("a", "final", "tie"), "aA"), cameOf(real("a", "final", "tie"), "draw"), cameOf(real("a", "final", "A"), "draw"), cameOf(real("a", "on"), "aA")], ["right", "wrong", "tie", "right", "wrong", "waiting"]);
+  const none = n(0, 0);
+  assert.deepEqual([sheetUnder(n(9, 15), true), sheetUnder({ ...none, held: 3, picked: 3 }, true), sheetUnder({ ...none, picked: 10 }, true), sheetUnder(none, true), sheetUnder(none, false)], ["of 15", "hidden", "picked", "not yet", undefined], "a nought reads as a bad week, so nothing's said");
 });
 
 test("what's on: now, then a day at a time, then this week's, then the season's; what's over isn't on", () => {

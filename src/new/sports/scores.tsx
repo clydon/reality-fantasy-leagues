@@ -350,7 +350,7 @@ function gameScoreOf(g: GameMoment | null, { switches, shownSet, places, recordi
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
  * for the toast ("Bills at Chiefs shown"). What's hidden wears the crossed eye (the Scores strip's tile, a card); the open eye is this button's alone.
  */
-export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
+export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null, bare = false }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** The eye alone, on a line with no room for its words (a week's games, each with everybody's picks). */ bare?: boolean; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
   const [busy, setBusy] = useState(false);
   if (!ids.length) return null;
   const many = ids.length > 1;
@@ -359,6 +359,7 @@ export function ShowButton({ ids, league, name, className = "", data, week = nul
       type="button"
       {...data}
       data-show-button={ids.length}
+      aria-label={bare ? `Show ${name ?? "the score"}` : undefined}
       disabled={busy}
       onClick={(e) => {
         e.stopPropagation();
@@ -373,11 +374,15 @@ export function ShowButton({ ids, league, name, className = "", data, week = nul
       }}
       className={`nd-press group inline-flex h-11 flex-none items-center disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-foreground ${className}`}
     >
-      <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
-        <Eye className="size-4" aria-hidden />
-        {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
-        {what ?? (week ? `Show ${week}` : many ? "Show all" : "Show score")}
-      </span>
+      {bare ? (
+        <Eye className="size-[18px] text-muted-foreground" aria-hidden />
+      ) : (
+        <span className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2.5 text-[13.5px] font-bold outline-1 -outline-offset-1 outline-edge">
+          <Eye className="size-4" aria-hidden />
+          {/* A week's says which (the part 8 check: "Show all" read as every score on the account). */}
+          {what ?? (week ? `Show ${week}` : many ? "Show all" : "Show score")}
+        </span>
+      )}
     </button>
   );
 }
